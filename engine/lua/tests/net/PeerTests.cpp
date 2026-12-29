@@ -113,7 +113,6 @@ TEST_F(PeerTest, PlaysASessionOverAWebSocketServerFromLua) {
     EXPECT_NE(fixture.lua("server:addPeer()").find("A WebSocket server holds one peer at a time, which it already has."), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebSocketServer({port = 70000})").find("A WebSocket server listens on a port from 0 to 65535"), std::string::npos);
     EXPECT_NE(fixture.lua("net.newWebSocketServer({address = '::'})").find("Unknown option \"address\""), std::string::npos);
-    EXPECT_NE(fixture.lua("net.connectWebSocket('ws://127.0.0.1:1', {reconnect = true}):addPeer()").find("A WebSocket that reconnects carries no peer"), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

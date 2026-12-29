@@ -122,6 +122,11 @@ int LobbyBinding::receive(lua_State* L) {
             lua_setfield(L, -2, "code");
         }
 
+        if (event.kind == haylen::net::Lobby::EventKind::ConnectionChanged) {
+            lua::Stack::push(L, event.connected);
+            lua_setfield(L, -2, "connected");
+        }
+
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
@@ -178,11 +183,13 @@ int LobbyBinding::getMembers(lua_State* L) {
     const std::span<const haylen::net::Lobby::Member> members = lua::Userdata::check<haylen::net::Lobby>(L, 1).getMembers();
     lua_createtable(L, static_cast<int>(members.size()), 0);
     for (std::size_t index = 0; index < members.size(); ++index) {
-        lua_createtable(L, 0, 2);
+        lua_createtable(L, 0, 3);
         lua::Stack::push(L, std::string_view(members[index].id));
         lua_setfield(L, -2, "id");
         lua::Stack::push(L, std::string_view(members[index].name));
         lua_setfield(L, -2, "name");
+        lua::Stack::push(L, members[index].connected);
+        lua_setfield(L, -2, "connected");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 

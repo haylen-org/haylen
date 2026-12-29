@@ -1,5 +1,6 @@
 #include "net/LobbiesService.hpp"
 
+#include <algorithm>
 #include <string>
 #include <utility>
 
@@ -89,6 +90,8 @@ LobbyServerClient LobbiesService::openServer(const LobbiesClient::ServerOptions&
     ContractArguments::set(settings.maxFailedJoinsPerMinute, options.maxFailedJoinsPerMinute);
     ContractArguments::set(settings.maxAddressFailedJoinsPerMinute, options.maxAddressFailedJoinsPerMinute);
     ContractArguments::set(settings.greetingTimeout, options.greetingTimeout);
+    ContractArguments::set(settings.resumeWindow, options.resumeWindow);
+    settings.resumeWindow = std::max(settings.resumeWindow, 0.0);
     std::shared_ptr<LobbyServer> server = ContractArguments::checked([&] { return plugin.createLobbyServer(settings); });
     servers.push_back(std::make_unique<HeldServer>(*this, std::move(server)));
     return servers.back()->getClient();

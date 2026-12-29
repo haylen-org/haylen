@@ -100,7 +100,7 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     fixture.runLua(R"(
         net = require('haylen.net')
         holder = {}
-        lobbies = net.newLobbyServer({maxMembers = 8})
+        lobbies = net.newLobbyServer({maxMembers = 8, resumeWindow = 0.5})
         lobbies:addPeer(net.newPeer('test.Local', 'server'))
         first = net.connectLobbies('test.First', {peer = net.newPeer('test.Local', 'client'), playerName = 'Ana', owner = holder})
         second = net.connectLobbies('test.Second', {peer = net.newPeer('test.Local', 'client'), playerName = 'Bruno'})
@@ -141,6 +141,8 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     fixture.runLua("holder = nil collectgarbage() collectgarbage()");
     ASSERT_TRUE(playUntil("first.state == 'closed'"));
     fixture.runLua("lobbies:close()");
+    ASSERT_TRUE(playUntil("second.state == 'reconnecting'"));
+    EXPECT_EQ(fixture.lua("return guest.state"), "entered");
     ASSERT_TRUE(playUntil("second.state == 'closed'"));
     EXPECT_EQ(fixture.lua("return second.message .. ' ' .. guest.state"), "The connection to the lobby server ended. closed");
     EXPECT_NE(fixture.lua("net.connectLobbies('test.Third', {playerName = 'Ana'})").find("The option \"peer\" of \"connectLobbies\" is missing."), std::string::npos);

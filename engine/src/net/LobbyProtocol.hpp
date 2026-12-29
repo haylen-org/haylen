@@ -16,10 +16,10 @@
 
 namespace haylen::net {
 
-// The messages that a lobby server and its players exchange over a peer. Each one starts with its kind, a byte, and holds only the fields of that kind, integers of variable length, texts after their length and the data of a lobby as a map. A place is the number that a player gives its place in one lobby, a member is the number of a player in a lobby, and a station is the number of the peer that a member opened there, which no later peer of the lobby takes again, so nothing that was sent to a peer reaches the next one. The reader treats every byte as hostile and throws `std::invalid_argument` for a message that breaks its form.
+// The messages that a lobby server and its players exchange over a peer. Each one starts with its kind, a byte, and holds only the fields of that kind, integers of variable length, texts after their length and the data of a lobby as a map. A place is the number that a player gives its place in one lobby, a member is the number of a player in a lobby, and a station is the number of the peer that a member opened there, which no later peer of the lobby takes again, so nothing that was sent to a peer reaches the next one. A player that lost its connection comes back with the number and the secret of its greeting, and the server then tells every place of it again. The reader treats every byte as hostile and throws `std::invalid_argument` for a message that breaks its form.
 class LobbyProtocol final {
   public:
-    static constexpr std::uint32_t kVersion = 2;
+    static constexpr std::uint32_t kVersion = 3;
 
     // The largest text of a name, an ID or an invite code, the largest signal of a direct connection, the largest data of a lobby and the most lobbies that one search answers, which together fit in one message.
     static constexpr std::size_t kMaxTextSize = 128;
@@ -38,7 +38,7 @@ class LobbyProtocol final {
     static constexpr std::uint32_t kUdpWay = 2;
 
     enum class Kind : std::uint8_t {
-        // The first message of a player, with the version of the protocol and the name that it shows.
+        // The first message of a player, with the version of the protocol, the name that it shows, and the number and the secret of its last greeting when it comes back.
         Hello = 1,
         Host,
         Join,
@@ -63,6 +63,13 @@ class LobbyProtocol final {
         Found,
         PeerOpened,
         PeerClosed,
+        // The answer to the greeting: the number and the secret that the player comes back with, how long the server keeps its places, and whether it came back, after everything that the server tells of its places then.
+        Greeted,
+        // The server tells a place of a player that came back again from here to `Settled`: the station of its peer, the owner, the data, every member and every peer that it reaches.
+        Resumed,
+        Settled,
+        // A member lost its connection to the server or came back.
+        ConnectionChanged,
     };
 
     struct FoundLobby {
@@ -81,6 +88,16 @@ class LobbyProtocol final {
         std::uint32_t count = 0;
         std::uint32_t ways = 0;
 
+        // The number of the connection between two peers, which grows each time the server opens it again, so nothing of the earlier one passes for the later one.
+        std::uint32_t epoch = 0;
+
+        // The milliseconds that the server keeps the places of a player that lost its connection.
+        std::uint32_t window = 0;
+
+        // Whether the player came back in `Greeted`, and whether the two peers reached each other before in `PeerOpened`.
+        bool again = false;
+        bool connected = false;
+
         // The bytes that the server carries for the player in a second.
         std::uint32_t bytesPerSecond = 0;
         Peer::Role role = Peer::Role::Member;
@@ -88,6 +105,7 @@ class LobbyProtocol final {
         LobbyRefusal refusal = LobbyRefusal::NotFound;
         std::string text{};
         std::string code{};
+        std::string secret{};
         core::Variant data{};
         std::vector<FoundLobby> found{};
     };

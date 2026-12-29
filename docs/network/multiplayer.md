@@ -910,7 +910,7 @@ end
 
 function MatchScene:enter()
     net.connectLobbies('my-game.Lobbies', {
-        peer = net.connectWebSocket('wss://play.example.com'):addPeer(),
+        peer = net.connectWebSocket('wss://play.example.com', {reconnect = true}):addPeer(),
         playerName = 'Ana',
         iceServers = {{urls = {'stun:play.example.com:7401'}}},
         owner = self,
@@ -1033,6 +1033,35 @@ haylen.spawn(function()
         print(found.lobby)
     end
 end)
+```
+
+### When a connection is lost
+
+A phone in a lift loses its connection for some seconds, and so does a WebSocket of a phone that changes from the Wi-Fi to the mobile network. The lobby waits for it, `60` seconds unless the server sets another `resumeWindow`, so nobody has to type the invite code again.
+
+| Who lost the connection | What the game sees | What the game does |
+| --- | --- | --- |
+| This player | The `state` of its connection is `'reconnecting'`, and the lobby stays `'entered'`. | It shows a sign and goes on. The connection comes back by itself. |
+| Another member | The lobby reports `connectionChanged`, and the `connected` of the member is `false`. | It keeps the place of the member and shows that it is away. |
+| A member that did not come back in time | The lobby reports `left`. | It gives the place away or ends the match. |
+| This player, for too long | The `state` of its connection and of the lobby is `'closed'`, with the reason in `message`. | It goes back to the menu. |
+
+The match itself hears the same through its peer. Two players with a direct way play on and notice nothing. A player that only the relay reaches leaves the peer at once and joins it again with the same ID. So a `left` of the peer means that the player is out of reach now, and a `left` of the lobby means that it is gone. A match that waits for its players pauses at the first one and ends at the second one, while the matches of this guide end at the first one.
+
+This function returns the line that the screen shows above the match, or nothing while everybody is there. Keep the connection that `net.connectLobbies` returns in `self.connection`:
+
+```lua
+function MatchScene:readAway()
+    if self.connection.state == 'reconnecting' then
+        return 'The connection is lost. Trying again.'
+    end
+
+    for _, member in ipairs(self.lobby.members) do
+        if not member.connected then
+            return member.name .. ' lost the connection and may come back.'
+        end
+    end
+end
 ```
 
 ## Direct connections and the relay

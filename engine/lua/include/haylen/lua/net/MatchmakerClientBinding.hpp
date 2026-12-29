@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe327c25213cabf8dbd023317d8ed5676db03753dd0f2ff1607f36cb17380430`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `924db9151c148cc19268d9c1ab3b9e00062a967fe4084fa7fb39ac444961ad58`.
 #pragma once
 
 #include <array>
@@ -87,7 +87,7 @@ class MatchmakerClientBinding final {
     }
 
     static void pushNetLobbyEvent(lua_State* L, const haylen::net::LobbyClient::Event& value) {
-        lua_createtable(L, 0, 8);
+        lua_createtable(L, 0, 9);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.lobby);
@@ -104,6 +104,8 @@ class MatchmakerClientBinding final {
         lua_setfield(L, -2, "data");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
+        haylen::lua::Stack::push(L, value.connected);
+        lua_setfield(L, -2, "connected");
     }
 
     static void pushNetMatchmakerFound(lua_State* L, const haylen::net::MatchmakerClient::Found& value) {

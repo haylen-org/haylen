@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ByteWriter.hpp"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JobSystem.hpp"
@@ -23,6 +25,7 @@
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/PeerProvider.hpp"
 #include "haylen/net/WebSocket.hpp"
+#include "net/LobbyProtocol.hpp"
 #include "net/PairedPeerConnections.hpp"
 #include "net/PeerContractTest.hpp"
 #include "net/PeerMembersContractTest.hpp"
@@ -82,6 +85,72 @@ class LobbyConnectionTest : public ::testing::Test {
         std::string address;
     };
 
+    // The peer of a player whose network goes away and comes back, as the one of a session that joins again by itself.
+    class RoamingPeer final : public PeerProvider {
+      public:
+        explicit RoamingPeer(std::shared_ptr<LocalNetwork> value) : network(std::move(value)), peer(network->addPeer(Peer::Role::Client)) {}
+
+        void drop() {
+            peer.reset();
+            left = true;
+        }
+
+        void comeBack() {
+            peer.emplace(network->addPeer(Peer::Role::Client));
+        }
+
+        [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override {
+            return peer ? peer->getLocalPlayer() : 0;
+        }
+
+        [[nodiscard]] Peer::Role getRole() noexcept override {
+            return Peer::Role::Client;
+        }
+
+        [[nodiscard]] std::uint64_t getMaxMessageSize(Peer::Channel) noexcept override {
+            return network->getOptions().maxReliableSize;
+        }
+
+        void send(std::uint32_t player, Peer::Channel channel, std::span<const std::byte> data) override {
+            peer.value().send(player, channel, data);
+        }
+
+        void receive(HaylenSink sink) noexcept override {
+            if (std::exchange(left, false)) {
+                const HaylenNetPeerEvent item = PeerClient::Event::toC({.kind = Peer::EventKind::Left, .player = 1});
+                sink.write(sink.user, &item);
+            }
+
+            if (!peer) {
+                return;
+            }
+
+            // clang-format off
+            peer->receive([sink](const Peer::Event& event) {
+                const HaylenNetPeerEvent item = PeerClient::Event::toC(event);
+                sink.write(sink.user, &item);
+            });
+            // clang-format on
+        }
+
+        [[nodiscard]] Peer::Stats getStats(std::uint32_t player) override {
+            return peer.value().getStats(player);
+        }
+
+        void disconnect(std::uint32_t player) override {
+            peer.value().disconnect(player);
+        }
+
+        void release() noexcept override {
+            peer.reset();
+        }
+
+      private:
+        std::shared_ptr<LocalNetwork> network;
+        std::optional<Peer> peer;
+        bool left = false;
+    };
+
     // A lobby server on two networks inside the process, as a server that pages and native apps reach by different transports, and the players that connect to it. Each step moves the time by 10 milliseconds, and a message takes 30 to the server while the direct connections of the players carry it in one step, so what goes directly overtakes what went through the server.
     class Venue final {
       public:
@@ -108,7 +177,14 @@ class LobbyConnectionTest : public ::testing::Test {
                 options.peerConnections = peerConnections->getClient();
             }
 
-            return connections.emplace_back(LobbyConnection::create(networks.at(network)->addPeer(Peer::Role::Client), options));
+            roaming.push_back(std::make_unique<RoamingPeer>(networks.at(network)));
+            return connections.emplace_back(LobbyConnection::create(Peer(roaming.back()->getClient()), options));
+        }
+
+        // The network of a player goes away and comes back, which takes nothing from its direct connections.
+        [[nodiscard]] RoamingPeer& getNetworkOf(const LobbyConnection& connection) const {
+            const auto found = std::ranges::find_if(connections, [&connection](const std::shared_ptr<LobbyConnection>& held) { return held.get() == &connection; });
+            return *roaming.at(static_cast<std::size_t>(found - connections.begin()));
         }
 
         // A client of the server that writes its bytes itself.
@@ -177,6 +253,7 @@ class LobbyConnectionTest : public ::testing::Test {
         std::unique_ptr<AddressedPeer> addressed;
         std::shared_ptr<PairedPeerConnections> peerConnections = std::make_shared<PairedPeerConnections>();
         std::shared_ptr<LobbyServer> server;
+        std::vector<std::unique_ptr<RoamingPeer>> roaming;
         std::vector<std::shared_ptr<LobbyConnection>> connections;
         double time = 0.0;
     };
@@ -244,6 +321,108 @@ class LobbyConnectionTest : public ::testing::Test {
         }
 
         return names;
+    }
+
+    // What the lobby reported since the last call, each as its kind, the member and whether the member is connected.
+    [[nodiscard]] static std::vector<std::string> newsOf(Lobby& lobby) {
+        std::vector<std::string> news;
+        // clang-format off
+        lobby.receive([&news](const Lobby::Event& event) {
+            const std::string state = event.kind == Lobby::EventKind::ConnectionChanged ? (event.connected ? " connected" : " away") : "";
+            news.push_back(std::string(core::EnumNames<Lobby::EventKind>::name(event.kind)) + " " + event.member + state);
+        });
+        // clang-format on
+        return news;
+    }
+
+    // The kinds and the players of what a peer heard since the last call besides messages, and its messages.
+    [[nodiscard]] static std::vector<std::string> heardBy(const Peer& peer) {
+        std::vector<PeerHarness::Received> events;
+        PeerHarness::take(peer, events);
+        std::vector<std::string> heard;
+        for (const PeerHarness::Received& event : events) {
+            const std::string player = std::to_string(event.player);
+            heard.push_back(event.kind == Peer::EventKind::Received ? event.data : (event.kind == Peer::EventKind::Joined ? "joined " : "left ") + player);
+        }
+
+        return heard;
+    }
+
+    // Two members of one lobby whose peers reach each other directly, or through the server alone.
+    struct Match {
+        LobbyConnection& first;
+        LobbyConnection& second;
+        std::shared_ptr<Lobby> host;
+        std::shared_ptr<Lobby> guest;
+        Peer hostPeer;
+        Peer guestPeer;
+    };
+
+    [[nodiscard]] static Match startMatch(Venue& venue, bool direct) {
+        LobbyConnection& first = *venue.connect("Ana", direct);
+        LobbyConnection& second = *venue.connect("Bruno", direct);
+        std::shared_ptr<Lobby> host = venue.host(first, {});
+        std::shared_ptr<Lobby> guest = venue.join(second, host->getId());
+        Peer hostPeer = Venue::openPeer(first, *host, Peer::Role::Member);
+        Peer guestPeer = Venue::openPeer(second, *guest, Peer::Role::Member);
+        venue.run(100);
+        EXPECT_NE(hostPeer.getStats(guestPeer.getLocalPlayer()).relayed, direct);
+        EXPECT_NE(guestPeer.getStats(hostPeer.getLocalPlayer()).relayed, direct);
+        for (const Peer* peer : {&hostPeer, &guestPeer}) {
+            EXPECT_EQ(heardBy(*peer).size(), 1U);
+        }
+
+        static_cast<void>(newsOf(*host));
+        static_cast<void>(newsOf(*guest));
+        return {.first = first, .second = second, .host = std::move(host), .guest = std::move(guest), .hostPeer = std::move(hostPeer), .guestPeer = std::move(guestPeer)};
+    }
+
+    // Sends one numbered message each way over both reliable channels in each step.
+    static void exchange(Venue& venue, const Match& match, int steps, std::vector<std::string>& sent) {
+        for (int step = 0; step < steps; ++step) {
+            for (const Peer::Channel channel : {Peer::Channel::ReliableOrdered, Peer::Channel::ReliableUnordered}) {
+                match.hostPeer.send(match.guestPeer.getLocalPlayer(), channel, PeerHarness::bytesOf(std::to_string(sent.size())));
+                match.guestPeer.send(match.hostPeer.getLocalPlayer(), channel, PeerHarness::bytesOf(std::to_string(sent.size())));
+            }
+
+            sent.push_back(std::to_string(sent.size()));
+            venue.step();
+        }
+    }
+
+    // Moves what the peer received to the ends of the lists of its two reliable channels, and fails for a player that left.
+    static void collect(const Peer& peer, std::vector<std::string>& ordered, std::vector<std::string>& unordered) {
+        std::vector<PeerHarness::Received> events;
+        PeerHarness::take(peer, events);
+        for (PeerHarness::Received& event : events) {
+            ASSERT_EQ(event.kind, Peer::EventKind::Received);
+            (event.channel == Peer::Channel::ReliableOrdered ? ordered : unordered).push_back(std::move(event.data));
+        }
+    }
+
+    // A connection that writes the messages of the protocol itself.
+    static void say(const Peer& client, const LobbyProtocol::Message& message) {
+        core::ByteWriter writer;
+        LobbyProtocol::write(writer, message);
+        client.send(1, Peer::Channel::ReliableOrdered, writer.getBytes());
+    }
+
+    [[nodiscard]] static LobbyProtocol::Message greetingOf(const Peer& client) {
+        LobbyProtocol::Message greeting;
+        // clang-format off
+        client.receive([&greeting](const Peer::Event& event) {
+            if (event.kind != Peer::EventKind::Received) {
+                return;
+            }
+
+            LobbyProtocol::Message message = LobbyProtocol::read(event.data);
+            if (message.kind == LobbyProtocol::Kind::Greeted) {
+                greeting = std::move(message);
+            }
+        });
+        // clang-format on
+        EXPECT_EQ(greeting.kind, LobbyProtocol::Kind::Greeted);
+        return greeting;
     }
 
     // Changes the data of the lobby until its bytes pass what the smallest server carries for a player.
@@ -386,7 +565,7 @@ TEST_F(LobbyConnectionTest, DropsAPlayerThatBreaksTheProtocolAndKeepsTheOthers) 
     Venue venue({});
     LobbyConnection& connection = *venue.connect("Ana", false);
     const std::shared_ptr<Lobby> lobby = venue.host(connection, {});
-    const std::string_view hello("\x01\x00\x02\x00", 4);
+    const std::string_view hello("\x01\x00\x03\x00\x00\x00", 6);
     const std::vector<std::vector<std::string_view>> attempts{
         // No message, a kind that no protocol has and a request before the greeting.
         {std::string_view()},
@@ -395,7 +574,7 @@ TEST_F(LobbyConnectionTest, DropsAPlayerThatBreaksTheProtocolAndKeepsTheOthers) 
         // A second greeting, a message that only the server sends, a name that ends past the message and bytes after the end of one.
         {hello, hello},
         {hello, std::string_view("\x0D\x01\x00", 3)},
-        {std::string_view("\x01\x00\x02\x7F"
+        {std::string_view("\x01\x00\x03\x7F"
                           "a",
                           5)},
         {hello, std::string_view("\x05\x01\x00", 3)},
@@ -641,9 +820,208 @@ TEST_F(LobbyConnectionTest, TellsAClientOfALobbyThatItsServerNeverCame) {
     EXPECT_EQ(events[0].player, 0U);
 }
 
-// Whoever holds a lobby, a peer or a search of a connection hears that it ended.
-TEST_F(LobbyConnectionTest, EndsEverythingOfTheConnectionWhenTheServerCloses) {
+// Two players drop at the same moment, as when the server goes away, and the match between them never hears of it.
+TEST_F(LobbyConnectionTest, ADirectMatchGoesOnWhileTheServerIsAwayAndAfterItCameBack) {
     Venue venue({});
+    const Match match = startMatch(venue, true);
+    std::vector<std::string> sent;
+    exchange(venue, match, 50, sent);
+    venue.getNetworkOf(match.first).drop();
+    venue.getNetworkOf(match.second).drop();
+    exchange(venue, match, 500, sent);
+    EXPECT_EQ(match.first.getState(), LobbyConnection::State::Reconnecting);
+    EXPECT_EQ(match.host->getState(), Lobby::State::Entered);
+    EXPECT_EQ(venue.getServer().getStats().players, 0U);
+
+    // The data that the owner sets meanwhile reaches the server once it is back.
+    const core::Variant data = modeOf("race", core::Variant::fromInteger(3));
+    match.host->replaceData(data);
+    venue.getNetworkOf(match.first).comeBack();
+    exchange(venue, match, 100, sent);
+    EXPECT_EQ(match.first.getState(), LobbyConnection::State::Connected);
+    venue.getNetworkOf(match.second).comeBack();
+    exchange(venue, match, 100, sent);
+    EXPECT_EQ(match.second.getState(), LobbyConnection::State::Connected);
+    EXPECT_EQ(match.guest->getData(), data);
+    EXPECT_EQ(match.guest->getOwner(), match.host->getLocalMember());
+
+    // The way through the server works again, which takes the match over as the direct connection ends.
+    EXPECT_FALSE(match.hostPeer.getStats(match.guestPeer.getLocalPlayer()).relayed);
+    venue.getPeerConnections().cut();
+    exchange(venue, match, 100, sent);
+    venue.run(100);
+    EXPECT_TRUE(match.hostPeer.getStats(match.guestPeer.getLocalPlayer()).relayed);
+    for (const Peer* peer : {&match.hostPeer, &match.guestPeer}) {
+        std::vector<std::string> ordered;
+        std::vector<std::string> unordered;
+        collect(*peer, ordered, unordered);
+        EXPECT_EQ(ordered, sent);
+        std::ranges::sort(unordered, {}, [](const std::string& text) { return std::stoi(text); });
+        EXPECT_EQ(unordered, sent);
+    }
+}
+
+// The match outlives the lobby when nobody brings the server back, until one of the players leaves it.
+TEST_F(LobbyConnectionTest, ADirectMatchOutlivesAServerThatStaysAway) {
+    Venue venue({.resumeWindow = 5.0});
+    const Match match = startMatch(venue, true);
+    std::string failure;
+    venue.getServer().close();
+    venue.getNetworkOf(match.first).drop();
+    venue.getNetworkOf(match.second).drop();
+    match.first.getMatchmaker().findLobbies({}, core::ContractCallback::make<MatchmakerClient::Found>([&failure](const MatchmakerClient::Found& answer) { failure = answer.message; }));
+    std::vector<std::string> sent;
+    exchange(venue, match, 400, sent);
+    EXPECT_EQ(failure, "The connection to the lobby server ended.");
+    EXPECT_EQ(match.host->getState(), Lobby::State::Entered);
+
+    exchange(venue, match, 200, sent);
+    EXPECT_EQ(match.first.getState(), LobbyConnection::State::Closed);
+    EXPECT_EQ(match.first.getMessage(), "The connection to the lobby server ended.");
+    EXPECT_EQ(match.host->getState(), Lobby::State::Closed);
+    venue.run(10);
+    std::vector<std::string> ordered;
+    std::vector<std::string> unordered;
+    collect(match.guestPeer, ordered, unordered);
+    EXPECT_EQ(ordered, sent);
+    EXPECT_FALSE(match.first.isOver());
+
+    match.guestPeer.disconnect(match.hostPeer.getLocalPlayer());
+    venue.run(10);
+    EXPECT_EQ(heardBy(match.hostPeer).back(), "left " + match.guest->getLocalMember());
+}
+
+// Whoever waits in a lobby sees who is away, and a player that the server alone reaches leaves the match and joins it again.
+TEST_F(LobbyConnectionTest, ShowsWhoIsAwayAndJoinsARelayedPlayerAgain) {
+    Venue venue({});
+    const Match match = startMatch(venue, false);
+    const std::string host = match.host->getLocalMember();
+    const std::string guest = match.guest->getLocalMember();
+    match.guestPeer.send(match.hostPeer.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("before"));
+    venue.run(10);
+    venue.getNetworkOf(match.second).drop();
+    venue.run(100);
+    EXPECT_EQ(newsOf(*match.host), std::vector<std::string>{"connectionChanged " + guest + " away"});
+    EXPECT_FALSE(match.host->getMembers()[1].connected);
+    EXPECT_EQ(heardBy(match.hostPeer), (std::vector<std::string>{"before", "left " + guest}));
+    EXPECT_EQ(heardBy(match.guestPeer), std::vector<std::string>{"left " + host});
+
+    // Somebody who enters meanwhile sees it too, and the one who is away hears of the new member as it comes back.
+    LobbyConnection& third = *venue.connect("Caio", false);
+    const std::shared_ptr<Lobby> late = venue.join(third, match.host->getId());
+    venue.run(10);
+    ASSERT_EQ(late->getMembers().size(), 3U);
+    EXPECT_FALSE(late->getMembers()[1].connected);
+
+    venue.getNetworkOf(match.second).comeBack();
+    venue.run(50);
+    EXPECT_EQ(newsOf(*match.host), (std::vector<std::string>{"joined " + late->getLocalMember(), "connectionChanged " + guest + " connected"}));
+    EXPECT_EQ(newsOf(*match.guest), std::vector<std::string>{"joined " + late->getLocalMember()});
+    EXPECT_TRUE(late->getMembers()[1].connected);
+    EXPECT_EQ(heardBy(match.hostPeer), std::vector<std::string>{"joined " + guest});
+    EXPECT_EQ(heardBy(match.guestPeer), std::vector<std::string>{"joined " + host});
+
+    std::vector<std::string> sent;
+    exchange(venue, match, 100, sent);
+    venue.run(20);
+    for (const Peer* peer : {&match.hostPeer, &match.guestPeer}) {
+        std::vector<std::string> ordered;
+        std::vector<std::string> unordered;
+        collect(*peer, ordered, unordered);
+        EXPECT_EQ(ordered, sent);
+        EXPECT_EQ(unordered.size(), sent.size());
+    }
+}
+
+// The direct connection ends while the server is away, which one side may notice before the other, so the two start again together.
+TEST_F(LobbyConnectionTest, StartsAgainWithAPlayerWhoseDirectConnectionEndedMeanwhile) {
+    Venue venue({});
+    const Match match = startMatch(venue, true);
+    const std::string host = match.host->getLocalMember();
+    const std::string guest = match.guest->getLocalMember();
+    venue.getNetworkOf(match.second).drop();
+    venue.run(20);
+    match.hostPeer.send(match.guestPeer.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("lost"));
+    venue.getPeerConnections().cut();
+    venue.run(20);
+    EXPECT_EQ(heardBy(match.hostPeer), std::vector<std::string>{"left " + guest});
+    EXPECT_EQ(heardBy(match.guestPeer), std::vector<std::string>{"left " + host});
+
+    venue.getNetworkOf(match.second).comeBack();
+    venue.run(100);
+    EXPECT_EQ(heardBy(match.hostPeer), std::vector<std::string>{"joined " + guest});
+    EXPECT_EQ(heardBy(match.guestPeer), std::vector<std::string>{"joined " + host});
+    match.hostPeer.send(match.guestPeer.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("new"));
+    venue.run(20);
+    EXPECT_EQ(heardBy(match.guestPeer), std::vector<std::string>{"new"});
+}
+
+// The owner keeps its lobby while it is away. After the window the server names the next one, and nobody hears the old one any more.
+TEST_F(LobbyConnectionTest, AnOwnerKeepsItsLobbyForTheWindowAlone) {
+    Venue venue({.resumeWindow = 5.0});
+    const Match match = startMatch(venue, true);
+    const std::string host = match.host->getLocalMember();
+    const std::string guest = match.guest->getLocalMember();
+    venue.getNetworkOf(match.first).drop();
+    venue.run(450);
+    EXPECT_EQ(match.guest->getOwner(), host);
+    venue.getNetworkOf(match.first).comeBack();
+    venue.run(200);
+    EXPECT_EQ(match.guest->getOwner(), host);
+    EXPECT_EQ(match.host->getState(), Lobby::State::Entered);
+    EXPECT_EQ(newsOf(*match.guest), (std::vector<std::string>{"connectionChanged " + host + " away", "connectionChanged " + host + " connected"}));
+    EXPECT_TRUE(heardBy(match.guestPeer).empty());
+
+    venue.getNetworkOf(match.first).drop();
+    venue.run(550);
+    EXPECT_EQ(newsOf(*match.guest), (std::vector<std::string>{"connectionChanged " + host + " away", "left " + host, "ownerChanged " + guest}));
+    EXPECT_EQ(heardBy(match.guestPeer), std::vector<std::string>{"left " + host});
+    EXPECT_EQ(heardBy(match.hostPeer), std::vector<std::string>{"left " + guest});
+    EXPECT_EQ(match.host->getState(), Lobby::State::Closed);
+    EXPECT_EQ(venue.getServer().getStats().members, 1U);
+}
+
+// The secret of a greeting brings its player back over one connection at a time, for as long as the server keeps its places.
+TEST_F(LobbyConnectionTest, OnlyTheSecretOfAPlayerTakesItsPlacesInTheWindow) {
+    Venue venue({.resumeWindow = 2.0});
+    std::optional<Peer> first(venue.addClient());
+    std::optional<Peer> second(venue.addClient());
+    const Peer guessing = venue.addClient();
+    const Peer late = venue.addClient();
+    venue.run(10);
+    say(*first, {.kind = LobbyProtocol::Kind::Hello, .count = LobbyProtocol::kVersion, .text = "Ana"});
+    say(*first, {.kind = LobbyProtocol::Kind::Host, .place = 1, .count = 2, .data = core::Variant::fromMap({})});
+    venue.run(20);
+    const LobbyProtocol::Message greeting = greetingOf(*first);
+    EXPECT_FALSE(greeting.again);
+    EXPECT_EQ(greeting.window, 2000U);
+    EXPECT_EQ(greeting.secret.size(), 32U);
+
+    say(guessing, {.kind = LobbyProtocol::Kind::Hello, .member = greeting.member, .count = LobbyProtocol::kVersion, .secret = std::string(32, '0')});
+    venue.run(20);
+    const LobbyProtocol::Message stranger = greetingOf(guessing);
+    EXPECT_FALSE(stranger.again);
+    EXPECT_NE(stranger.member, greeting.member);
+
+    // A second connection with the secret ends the first one.
+    const LobbyProtocol::Message back{.kind = LobbyProtocol::Kind::Hello, .member = greeting.member, .count = LobbyProtocol::kVersion, .secret = greeting.secret};
+    say(*second, back);
+    venue.run(20);
+    EXPECT_TRUE(greetingOf(*second).again);
+    EXPECT_EQ(heardBy(*first).back(), "left 1");
+    EXPECT_EQ(venue.getServer().getStats().lobbies, 1U);
+
+    second.reset();
+    venue.run(250);
+    EXPECT_EQ(venue.getServer().getStats().lobbies, 0U);
+    say(late, back);
+    venue.run(20);
+    EXPECT_FALSE(greetingOf(late).again);
+}
+
+// Whoever holds a lobby, a peer or a search of a connection hears that it ended, at once where the server keeps no player for later.
+TEST_F(LobbyConnectionTest, EndsEverythingOfTheConnectionWhenTheServerCloses) {
+    Venue venue({.resumeWindow = 0.0});
     LobbyConnection& first = *venue.connect("Ana", false);
     LobbyConnection& second = *venue.connect("Bruno", false);
     const std::shared_ptr<Lobby> host = venue.host(first, {});

@@ -108,13 +108,19 @@ void Lobby::apply(const LobbyClient::Event& event) {
     case EventKind::OwnerChanged:
         owner = event.member;
         break;
+    case EventKind::ConnectionChanged:
+        if (const auto member = std::ranges::find(members, event.member, &Member::id); member != members.end()) {
+            member->connected = event.connected;
+        }
+
+        break;
     case EventKind::Closed:
         state = State::Closed;
         message = event.message;
         break;
     }
 
-    events.push_back({.kind = event.kind, .member = std::string(event.member), .name = std::string(event.name), .message = std::string(event.message)});
+    events.push_back({.kind = event.kind, .member = std::string(event.member), .name = std::string(event.name), .message = std::string(event.message), .connected = event.connected});
 }
 
 } // namespace haylen::net

@@ -753,6 +753,10 @@
             {
               "name": "closed",
               "documentation": "The player is no longer in the lobby, such as when the owner removed it or the matchmaker ended the lobby, and the lobby reports nothing more."
+            },
+            {
+              "name": "connectionChanged",
+              "documentation": "A member lost its connection to the matchmaker, which keeps its place for a while, or came back."
             }
           ]
         }
@@ -780,7 +784,7 @@
             {
               "name": "member",
               "type": "string",
-              "documentation": "The ID of the member that joined, left or owns the lobby now, and of the player of this lobby for `entered`."
+              "documentation": "The ID of the member that joined, left, owns the lobby now or whose connection changed, and of the player of this lobby for `entered`."
             },
             {
               "name": "name",
@@ -801,6 +805,11 @@
               "name": "message",
               "type": "string",
               "documentation": "The sentence of `failed` and the reason of `closed`."
+            },
+            {
+              "name": "connected",
+              "type": "bool",
+              "documentation": "Whether the member is connected, which `connectionChanged` carries. A member that joins counts as connected."
             }
           ]
         }
@@ -842,7 +851,8 @@
           "values": [
             {"name": "connecting", "documentation": "The server has not answered yet, and what the lobbies ask waits for it."},
             {"name": "connected", "documentation": "The server takes the requests of the lobbies."},
-            {"name": "closed", "documentation": "The connection ended, and its name is free again."}
+            {"name": "closed", "documentation": "The connection ended, and its name is free again."},
+            {"name": "reconnecting", "documentation": "The connection to the server was lost, and the lobbies wait for it to come back. The players that the peers reach directly stay."}
           ]
         }
       ],
@@ -1688,7 +1698,8 @@
             {"name": "maxBytesPerSecond", "type": "f64", "documentation": "The bytes that the server carries for one player in a second, 262144 or more, and 1048576 by default."},
             {"name": "maxFailedJoinsPerMinute", "type": "f64", "documentation": "The joins of one player that name no lobby, at once and then in each minute, 1 or more, and 10 by default."},
             {"name": "maxAddressFailedJoinsPerMinute", "type": "f64", "documentation": "The same limit for all the players of one address together, 60 by default."},
-            {"name": "greetingTimeout", "type": "f64", "documentation": "The seconds that a connection has to greet the server as a player before it ends, 5 for 0."}
+            {"name": "greetingTimeout", "type": "f64", "documentation": "The seconds that a connection has to greet the server as a player before it ends, 5 for 0."},
+            {"name": "resumeWindow", "type": "f64", "documentation": "The seconds in which a player whose connection ended comes back to its lobbies, 60 for 0. A value below 0 lets no player come back."}
           ]
         }
       ],

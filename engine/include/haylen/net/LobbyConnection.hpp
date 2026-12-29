@@ -37,6 +37,7 @@ class LobbyPlace;
 class LobbyTransport;
 
 // The connection of one player to a `LobbyServer` over a client peer of any transport. It is a matchmaker, whose lobbies are those of the server, and a transport, whose peers join the members of a lobby, so a game that names them reaches the lobbies of its own server as it reaches those of a store. A peer of a lobby reaches the others through the server at once and moves each of them to a direct connection once one opens, without losing or reordering a message, where the networks of the two players allow it.
+// A connection whose peer loses the server is `Reconnecting`: it waits for the peer to join again, as the one of a UDP session and of a WebSocket with `reconnect` do, and then takes its lobbies back, which the server keeps for a while. The members that it reaches directly stay all along. Once the server kept them for no longer, the connection closes, and those members stay until the holder of the peer lets it go.
 class LobbyConnection final : public std::enable_shared_from_this<LobbyConnection> {
   public:
     // The name that the other members of a lobby see, whether the peers look for direct connections and the STUN and TURN servers that help them. Two apps with UDP sockets connect over UDP, through the STUN servers that both name, and WebRTC reaches a page of a browser. With `localAddresses` the members of a lobby learn the addresses of this player in its own network, over either way, so two players of one house reach each other where their router sends no packet back into its own network. A peer whose own connection fails closes this one at once, and so does a server that the peer did not reach within `timeout` seconds of the first update, over any transport. The network plugin gives what opens the connections: the function that makes a session over UDP, which is empty on a platform without UDP sockets, and the service of the platform for WebRTC.
@@ -54,6 +55,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
         Connecting,
         Connected,
         Closed,
+        Reconnecting,
     };
 
     // The largest messages of a peer of a lobby, which leave room for its headers in the largest message of a server and in one packet of a network. A connection whose server carries less carries less too.
@@ -88,6 +90,11 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     // Reads what the server sent, moves the direct connections on and tells whether anything arrived, with the seconds of a steady clock. The network plugin calls it at the start of every frame.
     bool update(double now);
 
+    // Whether the connection closed and no peer of a lobby still reaches players directly, so nothing is left to update.
+    [[nodiscard]] bool isOver() const noexcept {
+        return state == State::Closed && lobbyPeers.empty();
+    }
+
     // Whether a peer of a lobby has events that wait for its reader.
     [[nodiscard]] bool hasEvents() const noexcept;
 
@@ -99,6 +106,9 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     friend class LobbyPeer;
     friend class LobbyPlace;
     friend class LobbyTransport;
+
+    static constexpr std::string_view kEnded = "The connection to the lobby server ended.";
+    static constexpr double kMillisecondsPerSecond = 1000.0;
 
     LobbyConnection(Peer value, const Options& settings);
 
@@ -116,6 +126,14 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
 
     void hear(const Peer::Event& event);
     void endWait();
+
+    // Greets the server over a connection that opened, with what brings the player back to its places.
+    void greet(std::uint32_t server);
+    void hearGreeting(std::uint32_t player, std::string value, double window, bool again);
+
+    // Ends what the server alone carried once it is gone, and waits for it to come back.
+    void loseServer();
+    [[nodiscard]] std::vector<std::uint32_t> getPlaceNumbers() const;
     void read(std::span<const std::byte> data, Peer::Channel channel);
     void answerSearch(std::uint32_t request, std::span<const HaylenNetMatchmakerLobbyInfo> lobbies, std::string_view failure);
     void finish(std::string reason);
@@ -125,7 +143,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     void report(const core::ContractCallback& listener, const HaylenStruct& arguments);
     void raiseFailures();
 
-    // Sends the message that the writer holds, which waits until the server answers.
+    // Sends the message that the writer holds, which waits while no server is there.
     void sendWritten();
 
     // Sends a message to another peer of the lobby through the server, whose header the peer on the other side reads.
@@ -145,6 +163,12 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     std::unique_ptr<LobbyOutbox> outbox;
     double time = 0.0;
     std::optional<double> connectingSince;
+
+    // What the greeting of the server told: the number and the secret of the player, which no log and no event names, and the seconds that the server keeps its places from the loss on.
+    std::uint32_t number = 0;
+    std::string secret;
+    double resumeWindow = 0.0;
+    double lostAt = 0.0;
     std::uint32_t nextNumber = 1;
     std::map<std::uint32_t, std::unique_ptr<LobbyPlace>> places;
     std::map<std::uint32_t, core::ContractCallback> searches;
@@ -152,6 +176,9 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
 
     // While the connection reads, a callback may let go of what reports to it or close the connection, which then waits until the reading ends.
     bool updating = false;
+
+    // Whether the app itself closes the connection, which also ends the players that its peers reach directly.
+    bool closing = false;
     std::optional<std::string> ending;
     std::vector<std::unique_ptr<LobbyPlace>> removedPlaces;
     std::vector<std::unique_ptr<LobbyPeer>> removedPeers;
@@ -164,7 +191,7 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::LobbyConnection::State> : EnumTable<haylen::net::LobbyConnection::State> {
-    static constexpr std::array<Entry, 3> kNames{{{"connecting", Value::Connecting}, {"connected", Value::Connected}, {"closed", Value::Closed}}};
+    static constexpr std::array<Entry, 4> kNames{{{"connecting", Value::Connecting}, {"connected", Value::Connected}, {"closed", Value::Closed}, {"reconnecting", Value::Reconnecting}}};
 };
 
 } // namespace haylen::core

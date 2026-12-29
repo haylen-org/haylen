@@ -48,13 +48,16 @@ void LobbyPeer::send(std::uint32_t to, PeerClient::Channel channel, std::span<co
 
     Link& link = getLink(to);
     if (link.sendsDirectly && !reachesDirectly(link)) {
-        fallBack(link);
+        fallBack(to, link);
+        if (isLeaving(to)) {
+            return;
+        }
     }
 
     if (channel == Peer::Channel::Unreliable) {
         if (link.sendsDirectly) {
             sendDirectly(link, Kind::Message, channel, 0, data);
-        } else {
+        } else if (!link.settling) {
             relay(link, Kind::Message, channel, 0, data);
         }
     } else {
@@ -68,12 +71,15 @@ void LobbyPeer::send(std::uint32_t to, PeerClient::Channel channel, std::span<co
     }
 }
 
-// A message that finds no room takes no number, since the other side would wait for it forever.
+// A message that finds no room takes no number, since the other side would wait for it forever. One that waits for the answer to a connection opened again stays with those that went directly, which go through the server then.
 void LobbyPeer::sendReliable(Link& link, Peer::Channel channel, std::span<const std::byte> data) {
     Stream& stream = channel == Peer::Channel::ReliableOrdered ? link.ordered : link.unordered;
     const std::uint64_t number = stream.sent + 1;
-    if (link.sendsDirectly) {
-        sendDirectly(link, Kind::Message, channel, number, data);
+    if (link.sendsDirectly || link.settling) {
+        if (link.sendsDirectly) {
+            sendDirectly(link, Kind::Message, channel, number, data);
+        }
+
         stream.kept.push_back({.number = number, .data = {data.begin(), data.end()}});
         stream.keptBytes += data.size() + kEntryCost;
     } else {
@@ -154,34 +160,165 @@ std::uint32_t LobbyPeer::getWays() const noexcept {
     return offered;
 }
 
-// A player may open its peer while the answer to this one is still on its way, which then names it again. Both sides know the ways of each other, so they take the same one, and the lower station offers the direct connection, so the two never offer at once.
-void LobbyPeer::join(std::uint32_t other, std::uint32_t otherPlayer, std::uint32_t otherWays) {
+// A player may open its peer while the answer to this one is still on its way, which then names it again.
+void LobbyPeer::join(const LobbyProtocol::Message& opened) {
     if (station == 0) {
         return;
     }
 
+    if (!opened.again) {
+        addLink(opened.member, opened.station, opened.ways, opened.epoch);
+        return;
+    }
+
+    // The player opened another peer meanwhile, so the connection to the earlier one is over.
+    auto found = links.find(opened.member);
+    if (found != links.end() && found->second.station != opened.station) {
+        endLink(opened.member);
+        found = links.end();
+    }
+
+    const bool kept = found != links.end();
+    if (kept) {
+        found->second.epoch = opened.epoch;
+        found->second.away = false;
+        found->second.settling = true;
+    } else {
+        openings.insert_or_assign(opened.station, Opening{.player = opened.member, .epoch = opened.epoch, .ways = opened.ways});
+    }
+
+    tellReopened(opened.station, opened.epoch, kept);
+}
+
+// Both sides know the ways of each other, so they take the same one, and the lower station offers the direct connection, so the two never offer at once.
+void LobbyPeer::addLink(std::uint32_t other, std::uint32_t otherStation, std::uint32_t otherWays, std::uint32_t epoch) {
     const auto shared = std::ranges::find_if(ways, [otherWays](const Way& way) { return way.session && (way.bit & otherWays) != 0; });
-    const Link& link = links.insert_or_assign(otherPlayer, Link{.station = other, .way = shared != ways.end() ? &*shared : nullptr}).first->second;
+    const Link& link = links.insert_or_assign(other, Link{.station = otherStation, .ways = otherWays, .way = shared != ways.end() ? &*shared : nullptr, .epoch = epoch}).first->second;
     reached = true;
-    events.add(Peer::EventKind::Joined, otherPlayer, Peer::Channel::ReliableOrdered, {});
-    if (station < other) {
+    events.add(Peer::EventKind::Joined, other, Peer::Channel::ReliableOrdered, {});
+    if (station < otherStation) {
         connectDirectly(link, std::nullopt);
     }
 }
 
-void LobbyPeer::leave(std::uint32_t other) {
-    const auto found = findStation(other);
-    if (found == links.end()) {
+void LobbyPeer::tellReopened(std::uint32_t otherStation, std::uint32_t epoch, bool kept) {
+    header.clear();
+    header.writeVarint(epoch);
+    writeMark(Kind::Reopened, 0);
+    const std::array<std::byte, 1> answer{static_cast<std::byte>(kept ? 1 : 0)};
+    connection->relay(placeNumber, otherStation, Peer::Channel::ReliableOrdered, header.getBytes(), answer);
+}
+
+// Two sides that both kept the connection go on where they were. Whoever kept it alone hears the player leave and join again, as the other side did.
+void LobbyPeer::hearReopened(std::uint32_t otherStation, std::uint32_t epoch, core::ByteReader& reader) {
+    const bool otherKept = reader.readInteger<std::uint8_t>() != 0;
+    if (const auto opening = openings.find(otherStation); opening != openings.end()) {
+        const Opening opened = opening->second;
+        openings.erase(opening);
+        addLink(opened.player, otherStation, opened.ways, epoch);
+        readEarly(otherStation, epoch);
         return;
     }
 
-    if (reachesDirectly(found->second)) {
-        found->second.way->peer->disconnect(other);
+    const auto found = findStation(otherStation);
+    if (otherKept) {
+        found->second.settling = false;
+        if (found->second.fellBack) {
+            relayKept(found->second);
+        }
+    } else {
+        const std::uint32_t other = found->first;
+        const std::uint32_t otherWays = found->second.ways;
+        endLink(other);
+        addLink(other, otherStation, otherWays, epoch);
     }
 
-    const std::uint32_t left = found->first;
-    links.erase(found);
-    addLeave(left);
+    readEarly(otherStation, epoch);
+}
+
+void LobbyPeer::readEarly(std::uint32_t otherStation, std::uint32_t epoch) {
+    for (const EarlyMessage& message : std::exchange(early, {})) {
+        if (message.station != otherStation) {
+            early.push_back(message);
+            continue;
+        }
+
+        earlyBytes -= message.data.size() + kEntryCost;
+        const auto found = findStation(otherStation);
+        if (message.epoch == epoch && found != links.end() && !read(found->first, found->second, message.channel, message.data)) {
+            disconnect(found->first);
+        }
+    }
+}
+
+void LobbyPeer::leave(std::uint32_t other) {
+    openings.erase(other);
+    if (const auto found = findStation(other); found != links.end()) {
+        endLink(found->first);
+    }
+}
+
+void LobbyPeer::endLink(std::uint32_t other) {
+    const Link& link = links.at(other);
+    if (reachesDirectly(link)) {
+        link.way->peer->disconnect(link.station);
+    }
+
+    links.erase(other);
+    addLeave(other);
+}
+
+// A direct connection that both sides use goes on without the server. One that only starts to open needs the signals that the server carries.
+void LobbyPeer::keepDirect(std::uint32_t other) {
+    Link& link = links.at(other);
+    if (link.sendsDirectly && reachesDirectly(link)) {
+        link.away = true;
+        link.settling = false;
+    } else {
+        endLink(other);
+    }
+}
+
+std::vector<std::uint32_t> LobbyPeer::getPlayers() const {
+    std::vector<std::uint32_t> players;
+    players.reserve(links.size());
+    for (const auto& [other, link] : links) {
+        players.push_back(other);
+    }
+
+    return players;
+}
+
+void LobbyPeer::loseServer() {
+    openings.clear();
+    early.clear();
+    earlyBytes = 0;
+    for (const std::uint32_t other : getPlayers()) {
+        keepDirect(other);
+    }
+}
+
+void LobbyPeer::loseMember(std::uint32_t other) {
+    std::erase_if(openings, [other](const auto& entry) { return entry.second.player == other; });
+    if (links.contains(other)) {
+        keepDirect(other);
+    }
+}
+
+void LobbyPeer::endUntold(core::FunctionRef<bool(std::uint32_t)> isAway) {
+    for (const std::uint32_t other : getPlayers()) {
+        if (links.at(other).away && !isAway(other)) {
+            endLink(other);
+        }
+    }
+}
+
+void LobbyPeer::detach() {
+    place = nullptr;
+    loseServer();
+    if (role == Peer::Role::Client && !reached) {
+        addLeave(kNoPlayer);
+    }
 }
 
 // A signal may arrive after the station closed or after its connection ended, where no direct connection opens any more.
@@ -214,9 +351,49 @@ bool LobbyPeer::reachesDirectly(const Link& link) noexcept {
 }
 
 void LobbyPeer::hear(std::uint32_t other, Peer::Channel channel, std::span<const std::byte> data) {
-    const auto found = findStation(other);
-    if (found != links.end() && !read(found->first, found->second, channel, data)) {
+    if (readRelayed(other, channel, data)) {
+        return;
+    }
+
+    if (const auto found = findStation(other); found != links.end()) {
         disconnect(found->first);
+    }
+}
+
+// Another member wrote the bytes. What belongs to an earlier connection of the two players is over, and what overtook the answer to a new one waits for it.
+bool LobbyPeer::readRelayed(std::uint32_t otherStation, Peer::Channel channel, std::span<const std::byte> data) {
+    const auto opening = openings.find(otherStation);
+    const auto found = findStation(otherStation);
+    if (opening == openings.end() && found == links.end()) {
+        return true;
+    }
+
+    try {
+        core::ByteReader reader(data);
+        const auto epoch = reader.readVarint();
+        if (epoch != (opening != openings.end() ? opening->second.epoch : found->second.epoch)) {
+            return true;
+        }
+
+        const std::span<const std::byte> message = reader.readBytes(reader.getRemaining());
+        if (opening == openings.end() && !found->second.settling) {
+            return read(found->first, found->second, channel, message);
+        }
+
+        core::ByteReader answer(message);
+        if (static_cast<Kind>(answer.readVarint()) == Kind::Reopened) {
+            hearReopened(otherStation, static_cast<std::uint32_t>(epoch), answer);
+            return true;
+        }
+
+        if (channel != Peer::Channel::Unreliable) {
+            early.push_back({.station = otherStation, .epoch = static_cast<std::uint32_t>(epoch), .channel = channel, .data = {message.begin(), message.end()}});
+            earlyBytes += message.size() + kEntryCost;
+        }
+
+        return earlyBytes <= kMaxAheadBytes;
+    } catch (const std::invalid_argument&) {
+        return false;
     }
 }
 
@@ -238,7 +415,7 @@ bool LobbyPeer::read(std::uint32_t other, Link& link, Peer::Channel channel, std
             return take(other, link, channel, mark >> kKindBits, content);
         case Kind::Fallback:
             if (!link.fellBack) {
-                fallBack(link);
+                fallBack(other, link);
             }
 
             return true;
@@ -358,6 +535,11 @@ void LobbyPeer::listen(Way& way) {
             return;
         }
 
+        // A connection that opens needs the server, and without it the signals reach nobody.
+        if (place == nullptr || place->isLost()) {
+            return;
+        }
+
         LobbyProtocol::write(connection->writer, {.kind = LobbyProtocol::Kind::Signal, .place = placeNumber, .station = event.player, .text = std::string(event.text)});
         connection->sendWritten();
     });
@@ -369,7 +551,7 @@ void LobbyPeer::listen(Way& way) {
 
 // The direct connection measures its own round trip.
 void LobbyPeer::measure(Link& link, double now) {
-    if (link.sendsDirectly || now - link.pingedAt < kPingInterval) {
+    if (link.sendsDirectly || link.settling || now - link.pingedAt < kPingInterval) {
         return;
     }
 
@@ -421,7 +603,7 @@ void LobbyPeer::hearSession(const Way& way, const Peer::Event& event) {
         link.sendsDirectly = true;
         return;
     case Peer::EventKind::Left:
-        fallBack(link);
+        fallBack(other, link);
         return;
     case Peer::EventKind::Received:
         if (!read(other, link, event.channel, event.data)) {
@@ -432,14 +614,26 @@ void LobbyPeer::hearSession(const Way& way, const Peer::Event& event) {
     }
 }
 
-// The other side may not have noticed yet that the connection ended, so it hears it through the server.
-void LobbyPeer::fallBack(Link& link) {
+// A connection that the server opened again waits for the answer of the other side first.
+void LobbyPeer::fallBack(std::uint32_t other, Link& link) {
+    if (link.away) {
+        endLink(other);
+        return;
+    }
+
     link.sendsDirectly = false;
     link.fellBack = true;
     if (reachesDirectly(link)) {
         link.way->peer->disconnect(link.station);
     }
 
+    if (!link.settling) {
+        relayKept(link);
+    }
+}
+
+// The other side may not have noticed yet that the connection ended, so it hears it through the server.
+void LobbyPeer::relayKept(Link& link) {
     relay(link, Kind::Fallback, Peer::Channel::ReliableOrdered, 0, {});
     for (const KeptMessage& message : link.ordered.kept) {
         relay(link, Kind::Message, Peer::Channel::ReliableOrdered, message.number, message.data);
@@ -458,6 +652,7 @@ void LobbyPeer::fallBack(Link& link) {
 // A client whose lobby ended before its server joined hears it leave too.
 void LobbyPeer::end() {
     place = nullptr;
+    openings.clear();
     while (!links.empty()) {
         const std::uint32_t left = links.begin()->first;
         links.erase(links.begin());
@@ -479,18 +674,20 @@ void LobbyPeer::addLeave(std::uint32_t other) {
     events.add(Peer::EventKind::Left, other, Peer::Channel::ReliableOrdered, {});
 }
 
-void LobbyPeer::writeHeader(Kind kind, std::uint64_t number) {
-    header.clear();
+void LobbyPeer::writeMark(Kind kind, std::uint64_t number) {
     header.writeVarint((number << kKindBits) | static_cast<std::uint64_t>(kind));
 }
 
 void LobbyPeer::relay(const Link& link, Kind kind, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> data) {
-    writeHeader(kind, number);
+    header.clear();
+    header.writeVarint(link.epoch);
+    writeMark(kind, number);
     connection->relay(placeNumber, link.station, channel, header.getBytes(), data);
 }
 
 void LobbyPeer::sendDirectly(const Link& link, Kind kind, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> data) {
-    writeHeader(kind, number);
+    header.clear();
+    writeMark(kind, number);
     header.writeBytes(data);
     link.way->peer->send(link.station, channel, header.getBytes());
 }

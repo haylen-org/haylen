@@ -269,10 +269,26 @@ TEST_F(WebSocketServerTest, RefusesAServerThatSendsNoWelcome) {
     EXPECT_EQ(events[0].player, 0U);
 }
 
-TEST_F(WebSocketServerTest, RefusesAPeerOnASocketThatReconnects) {
+// The peer of a socket that reconnects leaves its server and joins it again as another player.
+TEST_F(WebSocketServerTest, JoinsAgainOverASocketThatReconnects) {
     const Peer server = harness.getServer().addPeer();
-    const std::shared_ptr<WebSocket> socket = harness.connect({}, {.reconnect = {.enabled = true}});
-    EXPECT_THROW(static_cast<void>(socket->addPeer()), std::logic_error);
+    const std::shared_ptr<WebSocket> socket = harness.connect({}, {.reconnect = {.enabled = true, .initialDelay = 0.0F}});
+    const Peer client = socket->addPeer();
+    ASSERT_EQ(harness.waitFor(client, 1).front().kind, Peer::EventKind::Joined);
+    ASSERT_EQ(harness.waitFor(server, 1).front().player, 2U);
+    server.disconnect(2);
+
+    const std::vector<PeerHarness::Received> events = harness.waitFor(client, 2);
+    ASSERT_EQ(events.size(), 2U);
+    EXPECT_EQ(events[0].kind, Peer::EventKind::Left);
+    EXPECT_EQ(events[1].kind, Peer::EventKind::Joined);
+    EXPECT_EQ(client.getLocalPlayer(), 3U);
+
+    client.send(server.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("again"));
+    const std::vector<PeerHarness::Received> heard = harness.waitFor(server, 3);
+    ASSERT_EQ(heard.size(), 3U);
+    EXPECT_EQ(heard.back().player, 3U);
+    EXPECT_EQ(heard.back().data, "again");
 }
 
 } // namespace haylen::net

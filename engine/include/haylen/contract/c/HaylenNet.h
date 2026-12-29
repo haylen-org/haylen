@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `87b9a8093ee878f77a1e94d3d4893143bbcb32805a27095107d6f622444d0e3c`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `881f279e52458e87e45adeaa66361175f501a989f650e7d85a6f8ce4679efc1c`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -137,7 +137,7 @@ typedef struct HaylenNetUdpSocketEvent {
 static const uint64_t HAYLEN_NET_UDP_SOCKET_EVENT_TYPE = 0x49E366D00342B327ULL;
 
 // What happened to the lobby.
-enum HaylenNetLobbyEventKind { HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED = 0, HAYLEN_NET_LOBBY_EVENT_KIND_FAILED = 1, HAYLEN_NET_LOBBY_EVENT_KIND_JOINED = 2, HAYLEN_NET_LOBBY_EVENT_KIND_LEFT = 3, HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED = 4, HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED = 5, HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED = 6 };
+enum HaylenNetLobbyEventKind { HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED = 0, HAYLEN_NET_LOBBY_EVENT_KIND_FAILED = 1, HAYLEN_NET_LOBBY_EVENT_KIND_JOINED = 2, HAYLEN_NET_LOBBY_EVENT_KIND_LEFT = 3, HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED = 4, HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED = 5, HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED = 6, HAYLEN_NET_LOBBY_EVENT_KIND_CONNECTION_CHANGED = 7 };
 
 // What happened to the lobby, with what it carries, which stays valid while the callback runs.
 typedef struct HaylenNetLobbyEvent {
@@ -150,13 +150,14 @@ typedef struct HaylenNetLobbyEvent {
     uint32_t maxMembers;
     HaylenVariant data;
     HaylenString message;
+    bool connected;
 } HaylenNetLobbyEvent;
 
 // The id of the type of `HaylenNetLobbyEvent`, the hash of `haylen.net.Lobby.Event`.
 static const uint64_t HAYLEN_NET_LOBBY_EVENT_TYPE = 0x0FB8A3EB091AF069ULL;
 
 // Where the connection is.
-enum HaylenNetLobbyConnectionState { HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTING = 0, HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTED = 1, HAYLEN_NET_LOBBY_CONNECTION_STATE_CLOSED = 2 };
+enum HaylenNetLobbyConnectionState { HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTING = 0, HAYLEN_NET_LOBBY_CONNECTION_STATE_CONNECTED = 1, HAYLEN_NET_LOBBY_CONNECTION_STATE_CLOSED = 2, HAYLEN_NET_LOBBY_CONNECTION_STATE_RECONNECTING = 3 };
 
 // How busy the server is.
 typedef struct HaylenNetLobbyServerStats {
@@ -468,6 +469,7 @@ typedef struct HaylenNetLobbiesServerOptions {
     double maxFailedJoinsPerMinute;
     double maxAddressFailedJoinsPerMinute;
     double greetingTimeout;
+    double resumeWindow;
 } HaylenNetLobbiesServerOptions;
 
 // The id of the type of `HaylenNetLobbiesServerOptions`, the hash of `haylen.net.Lobbies.ServerOptions`.

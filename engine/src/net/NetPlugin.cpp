@@ -211,7 +211,7 @@ bool NetPlugin::updateLobbies(double now, core::FailureList& failures) {
         failures.attempt([&] { heard = held->update(now) || heard; });
     }
 
-    std::erase_if(lobbyConnections, [](const std::shared_ptr<LobbyConnection>& connection) { return connection->getState() == LobbyConnection::State::Closed; });
+    std::erase_if(lobbyConnections, [](const std::shared_ptr<LobbyConnection>& connection) { return connection->isOver(); });
     return heard;
 }
 

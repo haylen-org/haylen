@@ -39,16 +39,22 @@ void LobbyOutbox::sendReliable(Peer::Channel channel, double cost, std::span<con
     waitingBytes += bytes.size();
 }
 
-void LobbyOutbox::open(Peer& value, std::uint32_t player) noexcept {
+void LobbyOutbox::open(Peer& value, std::uint32_t player, std::span<const std::byte> greeting) {
     peer = &value;
     server = player;
+    waiting.push_front({.channel = Peer::Channel::ReliableOrdered, .cost = 0.0, .bytes = {greeting.begin(), greeting.end()}});
+    waitingBytes += greeting.size();
+}
+
+void LobbyOutbox::suspend() noexcept {
+    peer = nullptr;
+    waiting.clear();
+    waitingBytes = 0;
 }
 
 void LobbyOutbox::close() noexcept {
     closed = true;
-    peer = nullptr;
-    waiting.clear();
-    waitingBytes = 0;
+    suspend();
 }
 
 void LobbyOutbox::flush(double now) {

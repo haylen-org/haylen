@@ -40,14 +40,18 @@ class Lobby final {
     struct Member {
         std::string id;
         std::string name;
+
+        // Whether the member is connected to the service of the lobby. One that lost its connection is away and keeps its place for a while.
+        bool connected = true;
     };
 
-    // What happened to the lobby: the member that joined, left or owns the lobby now, the name of a member that joined, and the sentence of a failure or the reason of a close.
+    // What happened to the lobby: the member that joined, left or owns the lobby now, the name of a member that joined, whether the member is connected now, and the sentence of a failure or the reason of a close.
     struct Event {
         EventKind kind = EventKind::Entered;
         std::string member;
         std::string name;
         std::string message;
+        bool connected = false;
     };
 
     // Asks the matchmaker for a new lobby that the player owns. Throws `core::ContractError` when the matchmaker refuses the options.

@@ -42,6 +42,12 @@ class LobbyProtocol::Writing final {
         }
     }
 
+    void flag(bool value) {
+        writer.writeInteger(static_cast<std::uint8_t>(value ? 1 : 0));
+    }
+
+    void skipRest() const noexcept {}
+
     void found(const std::vector<FoundLobby>& lobbies) {
         writer.writeVarint(lobbies.size());
         for (const FoundLobby& lobby : lobbies) {
@@ -127,6 +133,15 @@ class LobbyProtocol::Reading final {
         value = core::Variant::fromMap(std::move(entries));
     }
 
+    void flag(bool& value) {
+        value = reader.readInteger<std::uint8_t>() != 0;
+    }
+
+    // The greeting of another version holds what only that version knows.
+    void skipRest() {
+        reader.skip(reader.getRemaining());
+    }
+
     void found(std::vector<FoundLobby>& lobbies) {
         const std::uint64_t count = reader.readVarint();
         if (count > kMaxFound) {
@@ -183,7 +198,14 @@ template <typename Archive, typename Subject> void LobbyProtocol::visit(Archive&
     switch (message.kind) {
     case Kind::Hello:
         archive.number(message.count);
+        if (message.count != kVersion) {
+            archive.skipRest();
+            return;
+        }
+
         archive.text(message.text, kMaxTextSize);
+        archive.number(message.member);
+        archive.text(message.secret, kMaxTextSize);
         return;
     case Kind::Host:
         archive.number(message.count);
@@ -240,6 +262,23 @@ template <typename Archive, typename Subject> void LobbyProtocol::visit(Archive&
         archive.number(message.member);
         archive.choice(message.role, Peer::Role::Member);
         archive.number(message.ways);
+        archive.number(message.epoch);
+        archive.flag(message.again);
+        return;
+    case Kind::Greeted:
+        archive.number(message.member);
+        archive.text(message.secret, kMaxTextSize);
+        archive.number(message.window);
+        archive.flag(message.again);
+        return;
+    case Kind::Resumed:
+        archive.number(message.station);
+        return;
+    case Kind::Settled:
+        return;
+    case Kind::ConnectionChanged:
+        archive.number(message.member);
+        archive.flag(message.connected);
         return;
     case Kind::Relay:
         break;

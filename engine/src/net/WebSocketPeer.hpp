@@ -34,9 +34,10 @@ class WebSocketPeer final : public PeerProvider {
     // How the sentences of a welcome that the peer refuses name it, after the sentence that names the server.
     static constexpr std::string_view kWelcome = "welcome of the server";
 
-    // What the socket hands its peer: every message, and the end of a connection.
+    // What the socket hands its peer: a connection that opened, every message, and the end of a connection, which is the last one or comes before the next attempt of a socket that reconnects.
+    void hearOpen() noexcept;
     void hear(std::string_view message, bool binary);
-    void hearEnd();
+    void hearEnd(bool last);
 
     // Reads the IDs and the largest message of the session, and throws `std::invalid_argument` with the sentence that says what is wrong with them.
     void readWelcome(std::string_view text);
@@ -56,7 +57,7 @@ class WebSocketPeer final : public PeerProvider {
     std::uint64_t receivedBytes = 0;
     bool joined = false;
 
-    // Whether the peer heard its server leave, after which nothing that still arrives reaches it.
+    // Whether the peer heard its server leave, after which nothing that still arrives reaches it until the next connection opens.
     bool left = false;
 };
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `465ae3f92dbc38df59aa6eca9165df45bb811cb5f3caf1b674f00118a8f1d878`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `58c9194e190696f69c6396de36b601541a36b9af08aab03547c32d38c6d01a5d`.
 #pragma once
 
 #include <array>
@@ -26,6 +26,7 @@ class LobbyClient final {
         DataChanged,
         OwnerChanged,
         Closed,
+        ConnectionChanged,
     };
 
     // What happened to the lobby, with what it carries, which stays valid while the callback runs.
@@ -41,6 +42,7 @@ class LobbyClient final {
         std::uint32_t maxMembers{};
         haylen::core::Variant data{};
         std::string_view message{};
+        bool connected{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetLobbyEvent toC(const Event& value) {
@@ -55,6 +57,7 @@ class LobbyClient final {
             result.maxMembers = value.maxMembers;
             result.data = haylen::core::ContractValues::toC(value.data);
             result.message = haylen::core::ContractValues::toC(value.message);
+            result.connected = value.connected;
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetLobbyEvent& value) {
@@ -67,6 +70,7 @@ class LobbyClient final {
             result.maxMembers = value.maxMembers;
             result.data = haylen::core::ContractValues::fromC(value.data);
             result.message = haylen::core::ContractValues::fromC(value.message);
+            result.connected = value.connected;
             result.next = value.header.next;
             return result;
         }
@@ -118,7 +122,7 @@ class LobbyClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::LobbyClient::EventKind> : EnumTable<haylen::net::LobbyClient::EventKind> {
-    static constexpr std::array<Entry, 7> kNames{{{"entered", Value::Entered}, {"failed", Value::Failed}, {"joined", Value::Joined}, {"left", Value::Left}, {"dataChanged", Value::DataChanged}, {"ownerChanged", Value::OwnerChanged}, {"closed", Value::Closed}}};
+    static constexpr std::array<Entry, 8> kNames{{{"entered", Value::Entered}, {"failed", Value::Failed}, {"joined", Value::Joined}, {"left", Value::Left}, {"dataChanged", Value::DataChanged}, {"ownerChanged", Value::OwnerChanged}, {"closed", Value::Closed}, {"connectionChanged", Value::ConnectionChanged}}};
 };
 
 } // namespace haylen::core

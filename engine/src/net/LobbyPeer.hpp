@@ -11,12 +11,15 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/ByteReader.hpp"
 #include "haylen/core/ByteWriter.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/net/DirectSession.hpp"
 #include "haylen/net/Peer.hpp"
 #include "haylen/net/PeerProvider.hpp"
 #include "haylen/net/SignalledSession.hpp"
 #include "haylen/net/WebRtcSession.hpp"
+#include "net/LobbyProtocol.hpp"
 #include "net/PeerEvents.hpp"
 
 namespace haylen::net {
@@ -25,8 +28,12 @@ class LobbyConnection;
 class LobbyPlace;
 
 // The peer that joins the members of a lobby, whose players are the numbers of the members. Every message starts through the lobby server and goes directly once a direct connection to the player opens. Both ways carry the reliable messages of a channel under one count, so the other side puts those that overtook each other back in order and drops one that comes twice. A message that went directly stays here until the other side confirmed it, so when the direct connection ends, whatever was on its way goes again through the server, and nobody notices more than a moment of delay.
+// The players that the server alone reaches leave once either side loses the server, and the ones with a direct connection stay. When the server opens the connection of two players again, each side tells the other whether it kept the earlier one. It goes on only if both did, and otherwise both sides start a new one, whose player joined again.
 class LobbyPeer final : public PeerProvider {
   public:
+    // The most bytes that the peer writes in front of a message: its epoch and its mark.
+    static constexpr std::uint64_t kHeaderSize = 15;
+
     // The sessions open the direct connections over UDP and over WebRTC, and each one is null where the platform or the options of the connection lack it.
     LobbyPeer(std::shared_ptr<LobbyConnection> owner, LobbyPlace& value, Peer::Role peerRole, std::shared_ptr<DirectSession> udp, std::shared_ptr<WebRtcSession> browser);
     ~LobbyPeer() override;
@@ -42,7 +49,7 @@ class LobbyPeer final : public PeerProvider {
 
     // What the server tells: the station of this peer, the peers that it reaches, the signals of their direct connections and the messages that it carried.
     void open(std::uint32_t value);
-    void join(std::uint32_t other, std::uint32_t otherPlayer, std::uint32_t otherWays);
+    void join(const LobbyProtocol::Message& opened);
     void leave(std::uint32_t other);
     void signal(std::uint32_t other, std::string_view text);
     void hear(std::uint32_t other, Peer::Channel channel, std::span<const std::byte> data);
@@ -50,8 +57,18 @@ class LobbyPeer final : public PeerProvider {
     // Moves the direct connections on and measures the way through the server.
     void update(double now);
 
+    // Either this side or a member lost the server, so only a direct connection still reaches it.
+    void loseServer();
+    void loseMember(std::uint32_t other);
+
+    // Ends the players that neither came back with the server nor are away themselves, once the server told all.
+    void endUntold(core::FunctionRef<bool(std::uint32_t)> isAway);
+
     // Every player leaves, since the player is no longer in the lobby.
     void end();
+
+    // The server is gone for good, and the peer keeps the players that it reaches directly.
+    void detach();
 
     // The ways of `LobbyProtocol` that this side opens direct connections over.
     [[nodiscard]] std::uint32_t getWays() const noexcept;
@@ -78,6 +95,8 @@ class LobbyPeer final : public PeerProvider {
         Fallback,
         Ping,
         Pong,
+        // Whether the side kept the connection that the server opened again.
+        Reopened,
     };
 
     struct KeptMessage {
@@ -106,9 +125,15 @@ class LobbyPeer final : public PeerProvider {
     // The connection to a player: its station, the way that both sides open direct connections over, which is null where they share none, whether this side sends directly and whether the one direct connection of the two ended.
     struct Link {
         std::uint32_t station = 0;
+        std::uint32_t ways = 0;
         Way* way = nullptr;
         bool sendsDirectly = false;
         bool fellBack = false;
+
+        // The number that the server gave the connection, whether either side lost the server meanwhile, so nothing goes through it, and whether the answer of the other side to a new number is still on its way.
+        std::uint32_t epoch = 0;
+        bool away = false;
+        bool settling = false;
         Stream ordered{};
         Stream unordered{};
         std::uint64_t sentBytes = 0;
@@ -117,6 +142,21 @@ class LobbyPeer final : public PeerProvider {
         double pingedAt = 0.0;
         double answeredAt = 0.0;
         double confirmedAt = 0.0;
+    };
+
+    // A connection that the server opened again and that this side did not keep, which joins once the other side answered.
+    struct Opening {
+        std::uint32_t player = 0;
+        std::uint32_t epoch = 0;
+        std::uint32_t ways = 0;
+    };
+
+    // A message through the server that overtook the answer of the other side.
+    struct EarlyMessage {
+        std::uint32_t station = 0;
+        std::uint32_t epoch = 0;
+        Peer::Channel channel = Peer::Channel::ReliableOrdered;
+        std::vector<std::byte> data;
     };
 
     // The events that a reading hands over, with the peer that follows them.
@@ -142,12 +182,13 @@ class LobbyPeer final : public PeerProvider {
     [[nodiscard]] bool isLeaving(std::uint32_t other) const noexcept;
     [[nodiscard]] Link& getLink(std::uint32_t other);
     void sendReliable(Link& link, Peer::Channel channel, std::span<const std::byte> data);
-    void writeHeader(Kind kind, std::uint64_t number);
+    void writeMark(Kind kind, std::uint64_t number);
     void relay(const Link& link, Kind kind, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> data);
     void sendDirectly(const Link& link, Kind kind, Peer::Channel channel, std::uint64_t number, std::span<const std::byte> data);
     void deliver(std::uint32_t other, Link& link, Peer::Channel channel, std::span<const std::byte> data);
 
-    // Reads a message that came either way, and tells whether it kept the form that every peer writes.
+    // Reads a message that came through the server, which belongs to the connection of its epoch, and one that came either way, and tells whether it kept the form that every peer writes.
+    [[nodiscard]] bool readRelayed(std::uint32_t otherStation, Peer::Channel channel, std::span<const std::byte> data);
     [[nodiscard]] bool read(std::uint32_t other, Link& link, Peer::Channel channel, std::span<const std::byte> data);
     void answerPing(Link& link, std::span<const std::byte> content);
     [[nodiscard]] static double readTime(std::span<const std::byte> content);
@@ -162,8 +203,23 @@ class LobbyPeer final : public PeerProvider {
     void measure(Link& link, double now);
     void sendConfirmation(Link& link, double now);
 
-    // Sends everything through the server from now on, with what the direct connection may have lost first.
-    void fallBack(Link& link);
+    // Ends the direct connection and sends everything through the server from now on, with what it may have lost first, or ends the player where no server is there.
+    void fallBack(std::uint32_t other, Link& link);
+    void relayKept(Link& link);
+
+    // Ends the player on this side alone.
+    void endLink(std::uint32_t other);
+
+    // Leaves the players that a direct connection reaches, which the server carries nothing of meanwhile, and ends the others.
+    void keepDirect(std::uint32_t other);
+    [[nodiscard]] std::vector<std::uint32_t> getPlayers() const;
+
+    void addLink(std::uint32_t other, std::uint32_t otherStation, std::uint32_t otherWays, std::uint32_t epoch);
+    void tellReopened(std::uint32_t otherStation, std::uint32_t epoch, bool kept);
+
+    // Reads whether the other side kept the connection, which both sides then go on with or start over.
+    void hearReopened(std::uint32_t otherStation, std::uint32_t epoch, core::ByteReader& reader);
+    void readEarly(std::uint32_t otherStation, std::uint32_t epoch);
     void addLeave(std::uint32_t other);
 
     // The ID that names no player, for the server of a lobby that never joined.
@@ -182,6 +238,11 @@ class LobbyPeer final : public PeerProvider {
     // The ways in the order that two players who both offer them take: UDP reaches the other player without the handshakes of WebRTC, which a page of a browser alone needs.
     std::array<Way, 2> ways;
     std::map<std::uint32_t, Link> links;
+
+    // The connections that wait for the answer of the other side by their stations, and what came through the server before it.
+    std::map<std::uint32_t, Opening> openings;
+    std::vector<EarlyMessage> early;
+    std::size_t earlyBytes = 0;
     PeerEvents events;
     core::ByteWriter header;
     double updatedAt = 0.0;

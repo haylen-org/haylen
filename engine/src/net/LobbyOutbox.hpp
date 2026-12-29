@@ -31,8 +31,13 @@ class LobbyOutbox final {
         return waitingBytes < kMaxWaitingBytes;
     }
 
-    // Opens the way to the server, a player of the peer, and closes it. Everything waits until the way opens, and nothing goes out once it closed.
-    void open(Peer& value, std::uint32_t player) noexcept;
+    // Opens the way to the server, a player of the peer, with the greeting that goes before everything that waits.
+    void open(Peer& value, std::uint32_t player, std::span<const std::byte> greeting);
+
+    // Drops what waits once the connection ended. What comes after that waits until another one opens.
+    void suspend() noexcept;
+
+    // Nothing goes out any more.
     void close() noexcept;
 
     // Sends what waits as far as the transport and the rate take it.

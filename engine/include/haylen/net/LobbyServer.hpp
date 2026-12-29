@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@ class LobbyServer final {
     // What one server takes: its lobbies, the members of each lobby, the lobbies that one player is in at once, the requests that a player makes in a second, where a search counts as ten, and the bytes that the server carries for a player in a second. A message or a signal counts its bytes and the data of a lobby its bytes for each member. The connections of the players keep to those bytes by themselves. A player that passes them for longer than a few seconds loses its signals and its messages without a guarantee, and leaves its lobby with a reliable message or new data.
     // The joins that name no lobby are counted for each player and for each address, so nobody finds a private lobby by trying invite codes over many connections. Both are the joins at once and those of a minute after, and the server then refuses every join until time makes room. The players behind one router or one proxy share an address.
     // A connection that does not greet the server as a player within `greetingTimeout` seconds ends, so silent ones never fill the places of the peers.
+    // A player whose connection ends keeps its places for `resumeWindow` seconds and comes back to them with the secret of its greeting, while the other members see that it is away. After them, or at once for 0, it leaves its lobbies.
     struct Options {
         std::uint32_t maxLobbies = 1000;
         std::uint32_t maxMembers = 64;
@@ -36,6 +38,7 @@ class LobbyServer final {
         double maxFailedJoinsPerMinute = 10.0;
         double maxAddressFailedJoinsPerMinute = 60.0;
         double greetingTimeout = 5.0;
+        double resumeWindow = 60.0;
     };
 
     // The players that are connected, the lobbies with all their members, and the bytes of the messages that the server carried between players since it started.
@@ -82,9 +85,11 @@ class LobbyServer final {
         std::vector<std::uint32_t> cut;
     };
 
+    struct Client;
+
     struct Member {
         std::uint32_t number = 0;
-        ClientKey client;
+        Client* client = nullptr;
         std::uint32_t place = 0;
         Station station;
     };
@@ -100,10 +105,14 @@ class LobbyServer final {
         std::uint32_t owner = 0;
         std::uint32_t nextMember = 1;
         std::uint32_t nextStation = 1;
+        std::uint32_t nextEpoch = 1;
     };
 
-    // A player that the server ended, or that left by itself, keeps its entry until the end of the update, so the rest of its messages change nothing.
+    // A player, whose number and secret bring it back to its places over another connection. It has no key while it is away. A player that the server ended, or whose connection turned out to have ended, keeps its entry until the end of the update, so the rest of its messages change nothing.
     struct Client {
+        std::uint32_t number = 0;
+        std::string secret;
+        std::optional<ClientKey> key;
         std::string name;
         std::string address;
         std::map<std::uint32_t, Lobby*> places;
@@ -111,20 +120,22 @@ class LobbyServer final {
         std::unique_ptr<RateLimit> bytes;
         std::unique_ptr<RateLimit> failedJoins;
 
-        // When the server ends a player that has not greeted it yet or that it refused, which closes the connection itself once it read why.
+        // When the server ends a player that has not greeted it yet, that it refused, which closes the connection itself once it read why, or that is away.
         double deadline = 0.0;
         bool greeted = false;
         bool refused = false;
         bool ended = false;
-        bool left = false;
+        bool lost = false;
     };
 
     // The letters and digits of an invite code, without the ones that look alike, and how many a code has.
     static constexpr std::string_view kCodeLetters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     static constexpr std::size_t kCodeSize = 6;
     static constexpr std::size_t kIdBytes = 8;
+    static constexpr std::size_t kSecretBytes = 16;
     static constexpr double kSearchCost = 10.0;
     static constexpr double kSecondsPerMinute = 60.0;
+    static constexpr double kMillisecondsPerSecond = 1000.0;
 
     // The seconds of bytes that a player may send at once, since a network that stood still hands over what it held together.
     static constexpr double kBurstSeconds = 4.0;
@@ -132,31 +143,49 @@ class LobbyServer final {
     explicit LobbyServer(const Options& value);
 
     void hear(ClientKey key, const Peer::Event& event);
-    void answer(ClientKey key, Client& client, std::span<const std::byte> data);
-    void greet(ClientKey key, Client& client, std::uint32_t version, std::string name);
-    void host(ClientKey key, Client& client, std::uint32_t place, std::uint32_t maxMembers, MatchmakerClient::Visibility visibility, core::Variant data);
-    void join(ClientKey key, Client& client, std::uint32_t place, std::string_view lobby);
-    void replaceData(ClientKey key, Client& client, std::uint32_t place, core::Variant data, std::size_t size);
-    void find(ClientKey key, std::uint32_t request, const core::Variant& filter);
-    void openPeer(ClientKey key, const Client& client, std::uint32_t place, Peer::Role role, std::uint32_t ways);
-    void closePeer(ClientKey key, const Client& client, std::uint32_t place);
-    void cut(ClientKey key, const Client& client, std::uint32_t place, std::uint32_t station);
-    void signal(ClientKey key, Client& client, std::uint32_t place, std::uint32_t station, std::string text);
-    void relay(ClientKey key, Client& client, Peer::Channel channel, std::span<const std::byte> data);
+    void answer(Client& client, std::span<const std::byte> data);
+    void greet(Client& client, std::uint32_t version, std::string name, Client* held);
+    void host(Client& client, std::uint32_t place, std::uint32_t maxMembers, MatchmakerClient::Visibility visibility, core::Variant data);
+    void join(Client& client, std::uint32_t place, std::string_view lobby);
+    void replaceData(Client& client, std::uint32_t place, core::Variant data, std::size_t size);
+    void find(Client& client, std::uint32_t request, const core::Variant& filter);
+    void openPeer(Client& client, std::uint32_t place, Peer::Role role, std::uint32_t ways);
+    void closePeer(const Client& client, std::uint32_t place);
+    void cut(const Client& client, std::uint32_t place, std::uint32_t station);
+    void signal(Client& client, std::uint32_t place, std::uint32_t station, std::string text);
+    void relay(Client& client, Peer::Channel channel, std::span<const std::byte> data);
 
-    void enter(ClientKey key, Client& client, std::uint32_t place, Lobby& lobby);
-    void leave(ClientKey key, Client& client, std::uint32_t place);
-    void refuse(ClientKey key, std::uint32_t place, LobbyRefusal refusal);
+    void enter(Client& client, std::uint32_t place, Lobby& lobby);
+    void leave(Client& client, std::uint32_t place);
+    void refuse(Client& client, std::uint32_t place, LobbyRefusal refusal);
     void closeStation(Lobby& lobby, Member& member);
+
+    // Tells the member every member of the lobby, itself among them, and who of them is away.
+    void tellMembers(const Lobby& lobby, const Member& member);
+    void tellConnection(const Lobby& lobby, const Member& member);
+
+    // Opens the connections between the peer of the member and the ones that it reaches, which each side hears of the other.
+    void introduce(Lobby& lobby, const Member& member, bool again);
+
+    // Takes the connection of a player away, which stays in its lobbies for the window or ends.
+    void lose(Client& client);
+    void leaveAway(Client& client);
+
+    // The player with the number and the secret of a greeting that still holds places, or null.
+    [[nodiscard]] Client* findHeld(std::uint32_t number, std::string_view secret);
+    void resume(Client& held, Client& fresh);
+
+    // Ends the players whose time ran out, then the connections that broke the protocol or turned out to have ended.
     void endOverdue() noexcept;
     void removeEnded();
     void disconnect(ClientKey key) const;
 
     [[nodiscard]] static bool reaches(const Station& from, const Station& to) noexcept;
-    [[nodiscard]] static Member& getMember(Lobby& lobby, ClientKey key);
+    [[nodiscard]] static Member& getMember(Lobby& lobby, const Client& client);
     [[nodiscard]] static Member* findStation(Lobby& lobby, std::uint32_t station) noexcept;
     [[nodiscard]] Lobby* findLobby(std::string_view name) noexcept;
     [[nodiscard]] std::uint32_t getRate() const noexcept;
+    [[nodiscard]] std::uint32_t getWindow() const noexcept;
     [[nodiscard]] std::string makeId() const;
     [[nodiscard]] std::string makeCode() const;
 
@@ -164,12 +193,20 @@ class LobbyServer final {
     [[nodiscard]] bool canFailJoin(Client& client);
     void countFailedJoin(Client& client);
 
-    // Writes the bytes of the writer to a player, whose connection may have ended without the server having read it, so the player then leaves at the end of the update.
-    void send(ClientKey key, Peer::Channel channel);
+    // Writes the bytes of the writer to a player that is not away, whose connection may have ended without the server having read it, so the player is then lost at the end of the update.
+    void send(Client& client, Peer::Channel channel);
 
     Options options;
     std::vector<Peer> peers;
-    std::map<ClientKey, Client> clients;
+
+    // The players by their numbers and those with a connection by the key of it.
+    std::map<std::uint32_t, std::unique_ptr<Client>> clients;
+    std::map<ClientKey, Client*> connections;
+    std::uint32_t nextClient = 1;
+
+    // The connections that another one of the same player took the place of, which end after the update read every peer.
+    std::vector<ClientKey> replaced;
+
     std::map<std::string, std::unique_ptr<Lobby>, std::less<>> lobbies;
     std::map<std::string, Lobby*, std::less<>> codes;
     std::unique_ptr<HostLimits> addressFailedJoins;

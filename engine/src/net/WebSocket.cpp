@@ -154,10 +154,6 @@ void WebSocket::close(int code, std::string_view reason) {
 }
 
 Peer WebSocket::addPeer() {
-    if (reconnect.enabled) {
-        throw std::logic_error("A WebSocket that reconnects carries no peer, since every connection of a session is a new player.");
-    }
-
     if (state == State::Closing || state == State::Closed) {
         throw Failure::makeError(Failure::Code::NotOpen, "The WebSocket to \"" + url + "\" closes, so it carries no peer.");
     }
@@ -233,6 +229,10 @@ bool WebSocket::pump() {
             connected = true;
             pendingPing.reset();
             state = State::Open;
+            if (peer) {
+                peer->hearOpen();
+            }
+
             failures.add(opened.emitCollecting());
             break;
         case WebSocketTransport::Event::Kind::Received:
@@ -282,7 +282,7 @@ bool WebSocket::finishConnection(int code, std::string_view reason, core::Failur
     transport.reset();
     state = canReconnect() ? State::Reconnecting : State::Closed;
     if (peer) {
-        peer->hearEnd();
+        peer->hearEnd(state == State::Closed);
     }
 
     if (std::exchange(connected, false)) {

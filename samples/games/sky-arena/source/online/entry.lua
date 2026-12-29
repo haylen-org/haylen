@@ -29,7 +29,7 @@ function Entry:connect(place)
     local overSocket = haylen.platform == 'web' or Address.isWhole(self.server)
     local valid, link
     if overSocket then
-        valid, link = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner})
+        valid, link = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner, reconnect = place == 'lobby'})
     else
         local host, port = Address.session(self.server, place)
         valid, link = pcall(net.newUdpSession, {host = host, port = port})
@@ -68,6 +68,7 @@ function Entry:code()
     return self.lobby and self.lobby.state == 'entered' and self.lobby.code or nil
 end
 
+-- A match of a lobby goes on between its players without the server of the lobby, so only its own end counts once it began.
 function Entry:update()
     if self.failure then
         return
@@ -75,14 +76,16 @@ function Entry:update()
 
     if self.match and self.match.ended then
         self.failure = self.match.ended
-    elseif self.connection and self.connection.state == 'closed' then
-        self:fail('server', self.connection.message)
-    elseif self.lobby and (self.lobby.state == 'failed' or self.lobby.state == 'closed') then
-        self:fail('code', self.lobby.message)
-    elseif self.lobby and self.lobby.state == 'entered' and not self.match then
-        self.match = self:open()
     elseif not self.lobby then
         self:watchServer()
+    elseif self.match then
+        return
+    elseif self.connection.state == 'closed' then
+        self:fail('server', self.connection.message)
+    elseif self.lobby.state == 'failed' or self.lobby.state == 'closed' then
+        self:fail('code', self.lobby.message)
+    elseif self.lobby.state == 'entered' then
+        self.match = self:open()
     end
 end
 

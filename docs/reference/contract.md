@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 526 of the contract.
+The engine follows version 528 of the contract.
 
 ## The context ai
 
@@ -11300,6 +11300,7 @@ What happened to the lobby.
 | `dataChanged` | The owner changed the data of the lobby. |
 | `ownerChanged` | Another member owns the lobby, such as when its owner left. |
 | `closed` | The player is no longer in the lobby, such as when the owner removed it or the matchmaker ended the lobby, and the lobby reports nothing more. |
+| `connectionChanged` | A member lost its connection to the matchmaker, which keeps its place for a while, or came back. |
 
 #### The struct `Lobby.Event` of net
 
@@ -11310,11 +11311,12 @@ What happened to the lobby, with what it carries, which stays valid while the ca
 | `kind` | `enum<EventKind>` | What happened. |
 | `lobby` | `string` | The ID of the lobby, which `entered` carries. |
 | `code` | `string` | The code that invites a player to the lobby, which `entered` carries, or an empty text when the matchmaker has no codes. |
-| `member` | `string` | The ID of the member that joined, left or owns the lobby now, and of the player of this lobby for `entered`. |
+| `member` | `string` | The ID of the member that joined, left, owns the lobby now or whose connection changed, and of the player of this lobby for `entered`. |
 | `name` | `string` | The name that the member shows, which `joined` carries. |
 | `maxMembers` | `u32` | The most members of the lobby, which `entered` carries. |
 | `data` | `variant` | The data of the lobby, a map of texts, numbers and booleans, which `entered` and `dataChanged` carry. |
 | `message` | `string` | The sentence of `failed` and the reason of `closed`. |
+| `connected` | `bool` | Whether the member is connected, which `connectionChanged` carries. A member that joins counts as connected. |
 
 ### `haylen.net.LobbyConnection`
 
@@ -11337,6 +11339,7 @@ Where the connection is.
 | `connecting` | The server has not answered yet, and what the lobbies ask waits for it. |
 | `connected` | The server takes the requests of the lobbies. |
 | `closed` | The connection ended, and its name is free again. |
+| `reconnecting` | The connection to the server was lost, and the lobbies wait for it to come back. The players that the peers reach directly stay. |
 
 ### `haylen.net.LobbyServer`
 
@@ -11738,6 +11741,7 @@ What a server takes. A field of 0 takes the default that it names.
 | `maxFailedJoinsPerMinute` | `f64` | The joins of one player that name no lobby, at once and then in each minute, 1 or more, and 10 by default. |
 | `maxAddressFailedJoinsPerMinute` | `f64` | The same limit for all the players of one address together, 60 by default. |
 | `greetingTimeout` | `f64` | The seconds that a connection has to greet the server as a player before it ends, 5 for 0. |
+| `resumeWindow` | `f64` | The seconds in which a player whose connection ended comes back to its lobbies, 60 for 0. A value below 0 lets no player come back. |
 
 ### `haylen.net.Peers`
 

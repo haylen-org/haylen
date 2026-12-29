@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
+#include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -20,13 +23,27 @@ class LobbyPlace final : public LobbyProvider {
   public:
     LobbyPlace(std::shared_ptr<LobbyConnection> holder, std::uint32_t value, core::ContractCallback callback) noexcept;
 
-    void setData(const core::Variant& data) override;
+    void setData(const core::Variant& value) override;
     void release() noexcept override;
 
     void hear(const LobbyProtocol::Message& message);
 
     // Reports that the player is in the lobby no more, or that it never entered, with the reason.
     void end(std::string_view reason);
+
+    // The connection to the server ended, which ends a place that the player has not entered yet and keeps the others until the server tells of them again.
+    void loseServer(std::string_view reason);
+
+    // Ends a place whose server is gone for good, whose peer keeps the players that it reaches directly.
+    void detach(std::string_view reason);
+
+    // Whether the place waits for the server to tell of it again.
+    [[nodiscard]] bool isLost() const noexcept {
+        return lost;
+    }
+
+    // Asks the server to open the peer of the place, or leaves that to the return of the server.
+    void askForPeer();
 
     // Hands the place the one peer that joins its members, or takes it away.
     void setPeer(LobbyPeer* value);
@@ -64,6 +81,12 @@ class LobbyPlace final : public LobbyProvider {
     };
 
     void hearPeer(const LobbyProtocol::Message& message);
+    void hearMember(const LobbyProtocol::Message& message);
+
+    // Reports what changed while the player was away, once the server told all that it knows of the place.
+    void settle();
+
+    void finish(std::string_view reason);
     void report(const LobbyClient::Event& event) const;
 
     std::shared_ptr<LobbyConnection> connection;
@@ -73,6 +96,16 @@ class LobbyPlace final : public LobbyProvider {
     std::string id;
     std::uint32_t member = 0;
     std::uint32_t owner = 0;
+    core::Variant data;
+
+    // The data that the owner asked for and that the server has not told yet, which goes again after a lost connection.
+    std::optional<core::Variant> wantedData;
+
+    // The members and whether each one is connected to the server, and who of them the server told after a lost connection so far.
+    std::map<std::uint32_t, bool> members;
+    std::set<std::uint32_t> told;
+    std::uint32_t toldStation = 0;
+    bool lost = false;
     LobbyPeer* peer = nullptr;
 
     // The peers that were released before the server answered them, whose answers belong to nobody.

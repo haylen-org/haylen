@@ -1066,7 +1066,7 @@ A matchmaker is the interface `haylen.net.Matchmaker`, a service where players m
 | `failed` | The matchmaker could not make or join the lobby, and `message` says why. |
 | `closed` | The player left with `close`, the matchmaker closed the lobby, or the matchmaker left the app. |
 
-A lobby that entered reports `entered` first, then its owner with `ownerChanged` and each of its members with `joined`, the player of the lobby too. Afterwards it reports `joined` and `left` as members come and go, `ownerChanged` when the owner left and another member owns the lobby, and `dataChanged` when the owner replaced the data, a map of texts, numbers and booleans that searches filter by. A lobby that failed or closed reports nothing more, and closing it leaves the lobby without reporting anything to its own player.
+A lobby that entered reports `entered` first, then its owner with `ownerChanged` and each of its members with `joined`, the player of the lobby too. Afterwards it reports `joined` and `left` as members come and go, `connectionChanged` when a member lost its connection to the matchmaker or came back, `ownerChanged` when the owner left and another member owns the lobby, and `dataChanged` when the owner replaced the data, a map of texts, numbers and booleans that searches filter by. A lobby that failed or closed reports nothing more, and closing it leaves the lobby without reporting anything to its own player.
 
 ```lua
 local net = require('haylen.net')
@@ -1106,7 +1106,7 @@ A game without a store has lobbies too. A `net::LobbyServer`, `net.newLobbyServe
 local net = require('haylen.net')
 
 -- Every member reaches every other one, wherever they play.
-net.connectLobbies('my-game.Lobbies', {peer = net.connectWebSocket('wss://play.example.com'):addPeer(), playerName = 'Ana', owner = self})
+net.connectLobbies('my-game.Lobbies', {peer = net.connectWebSocket('wss://play.example.com', {reconnect = true}):addPeer(), playerName = 'Ana', owner = self})
 local lobby = net.joinLobby('my-game.Lobbies', 'K7QX4M')
 
 -- Once the lobby entered:
@@ -1122,7 +1122,10 @@ local peer = net.newPeer('my-game.Lobbies', 'member', {lobby = lobby.id})
 - A direct connection that ends moves its two players back to the server. Every reliable message carries a number, both ways share the count, and the sender keeps what went directly until the other side confirmed it, so nothing is lost, doubled or put out of order. What waits for a confirmation is bounded: past 64 MB the connection of the two players ends, and the log says why.
 - The server carries a bounded number of bytes for each player in a second, which it tells the player as it enters. The peers send at that rate: what a lost direct connection leaves behind and the messages of the app wait for their turn, and `send` fails with the code `busy` once more than 4 MB wait.
 - The server takes a bounded number of lobbies, members, requests and bytes from every player, and a player that breaks the protocol loses its connection alone. It keeps no account of anyone, so a game that needs to know who a player is checks a [connect token](#connect-tokens) or its own backend first.
-- A player that loses its connection to the lobby server leaves its lobbies and their peers, those with a direct connection too.
+- A player that loses its connection to the lobby server keeps its place for `resumeWindow` seconds, `60` by default. The other members see that it is away: its `connected` turns `false`, and the lobby reports `connectionChanged`. An owner stays the owner meanwhile. After the window the player leaves, the server names the next owner, and everybody ends the connection to the old one.
+- A match goes on without the server between all players with a direct connection. A player that the server alone reaches leaves at once, since what was on its way is lost, and joins again once both are back.
+- The connection comes back by itself over a transport that does: a WebSocket with `reconnect` and a UDP session, whose player joins again. Until then its state is `reconnecting`. The player shows the secret that the server gave it at the start, so nobody else takes its place, and a second connection with the secret ends the first one.
+- A server that is gone for good, such as one that started again, closes the lobby, while the peers keep their direct players until the app closes them.
 
 ```cpp
 #include "haylen/core/Engine.hpp"

@@ -41,10 +41,7 @@ std::shared_ptr<LobbyConnection> LobbyConnection::create(Peer peer, const Option
     return std::shared_ptr<LobbyConnection>(new LobbyConnection(std::move(peer), options));
 }
 
-LobbyConnection::LobbyConnection(Peer value, const Options& settings) : options(settings), matchmaker(std::make_unique<LobbyMatchmaker>(*this)), transport(std::make_unique<LobbyTransport>(*this)), peer(std::move(value)), outbox(std::make_unique<LobbyOutbox>()) {
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Hello, .count = LobbyProtocol::kVersion, .text = options.playerName});
-    sendWritten();
-}
+LobbyConnection::LobbyConnection(Peer value, const Options& settings) : options(settings), matchmaker(std::make_unique<LobbyMatchmaker>(*this)), transport(std::make_unique<LobbyTransport>(*this)), peer(std::move(value)), outbox(std::make_unique<LobbyOutbox>()) {}
 
 LobbyConnection::~LobbyConnection() = default;
 
@@ -57,7 +54,7 @@ TransportClient LobbyConnection::getTransport() noexcept {
 }
 
 bool LobbyConnection::update(double now) {
-    if (state == State::Closed) {
+    if (isOver()) {
         return false;
     }
 
@@ -68,6 +65,10 @@ bool LobbyConnection::update(double now) {
     core::FailureList raised;
     // clang-format off
     raised.attempt([this, &heard] {
+        if (!peer) {
+            return;
+        }
+
         peer->receive([this, &heard](const Peer::Event& event) {
             hear(event);
             heard = true;
@@ -96,8 +97,13 @@ bool LobbyConnection::update(double now) {
     return heard || hasEvents();
 }
 
-// The peer tells that its connection failed, while a server that takes the connection and never answers keeps it silent.
+// The peer tells that its connection failed, while a server that takes the connection and never answers keeps it silent. A server that keeps the places of the player no longer has nothing to come back to.
 void LobbyConnection::endWait() {
+    if (state == State::Reconnecting && !ending && time - lostAt >= resumeWindow) {
+        ending = kEnded;
+        return;
+    }
+
     if (state != State::Connecting || ending) {
         return;
     }
@@ -114,9 +120,15 @@ bool LobbyConnection::hasEvents() const noexcept {
 
 void LobbyConnection::close() {
     if (state == State::Connected) {
+        for (const std::uint32_t place : getPlaceNumbers()) {
+            LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Leave, .place = place});
+            sendWritten();
+        }
+
         outbox->flush(time);
     }
 
+    closing = true;
     finish("The app closed the connection to the lobby server.");
 }
 
@@ -127,16 +139,79 @@ void LobbyConnection::hear(const Peer::Event& event) {
 
     switch (event.kind) {
     case Peer::EventKind::Joined:
-        state = State::Connected;
-        outbox->open(*peer, event.player);
+        greet(event.player);
         return;
     case Peer::EventKind::Left:
-        ending = state == State::Connecting ? "The lobby server did not answer." : "The connection to the lobby server ended.";
+        if (state == State::Connecting) {
+            ending = "The lobby server did not answer.";
+        } else if (resumeWindow <= 0.0) {
+            ending = kEnded;
+        } else {
+            loseServer();
+        }
+
         return;
     case Peer::EventKind::Received:
         read(event.data, event.channel);
         return;
     }
+}
+
+// A connection that comes back is open again only once the server answered the greeting, since it tells of the places first.
+void LobbyConnection::greet(std::uint32_t server) {
+    if (state == State::Connecting) {
+        state = State::Connected;
+    }
+
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Hello, .member = number, .count = LobbyProtocol::kVersion, .text = options.playerName, .secret = secret});
+    outbox->open(*peer, server, writer.getBytes());
+}
+
+// The server tells of every place that it kept before it answers, so the ones that still wait for that are gone.
+void LobbyConnection::hearGreeting(std::uint32_t player, std::string value, double window, bool again) {
+    number = player;
+    secret = std::move(value);
+    resumeWindow = window;
+    if (state != State::Reconnecting) {
+        return;
+    }
+
+    state = State::Connected;
+    for (const std::uint32_t place : getPlaceNumbers()) {
+        if (const auto found = places.find(place); found != places.end() && found->second->isLost()) {
+            found->second->detach(again ? kEnded : "The lobby server no longer knows the player, so its lobbies ended.");
+        }
+    }
+}
+
+void LobbyConnection::loseServer() {
+    outbox->suspend();
+    if (state == State::Reconnecting) {
+        return;
+    }
+
+    state = State::Reconnecting;
+    lostAt = time;
+    while (!searches.empty()) {
+        answerSearch(searches.begin()->first, {}, kEnded);
+    }
+
+    for (const std::uint32_t place : getPlaceNumbers()) {
+        if (const auto found = places.find(place); found != places.end()) {
+            found->second->loseServer(kEnded);
+        }
+    }
+}
+
+// The holders of the places let go of them while they hear what happened, so whoever walks through them takes their numbers first.
+std::vector<std::uint32_t> LobbyConnection::getPlaceNumbers() const {
+    std::vector<std::uint32_t> numbers;
+    numbers.reserve(places.size());
+    for (const auto& [place, held] : places) {
+        numbers.push_back(place);
+    }
+
+    return numbers;
 }
 
 // The holder of a place may have let it go while the message was on its way, which then belongs to nobody.
@@ -158,6 +233,11 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
             return;
         }
 
+        if (received.kind == LobbyProtocol::Kind::Greeted) {
+            hearGreeting(received.member, received.secret, received.window / kMillisecondsPerSecond, received.again);
+            return;
+        }
+
         if (received.kind == LobbyProtocol::Kind::Found) {
             std::vector<HaylenNetMatchmakerLobbyInfo> lobbies;
             lobbies.reserve(received.found.size());
@@ -175,6 +255,9 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
 
         if (const auto place = places.find(received.place); place != places.end()) {
             place->second->hear(received);
+        } else if (received.kind == LobbyProtocol::Kind::Resumed) {
+            LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Leave, .place = received.place});
+            sendWritten();
         }
     } catch (const std::invalid_argument&) {
         ending = "The lobby server sent a message that this version of Haylen does not understand.";
@@ -202,7 +285,7 @@ void LobbyConnection::raiseFailures() {
     raised.raise();
 }
 
-// Whoever waits for an answer or holds a place hears the reason, and the peers that reached members see them leave.
+// Whoever waits for an answer or holds a place hears the reason. The peers see the members leave that the server carried, and all of them once the app itself closed the connection, whose server then hears that the player leaves.
 void LobbyConnection::finish(std::string reason) {
     if (state == State::Closed) {
         return;
@@ -214,6 +297,7 @@ void LobbyConnection::finish(std::string reason) {
     }
 
     const std::shared_ptr<LobbyConnection> held = shared_from_this();
+    const bool lost = state == State::Reconnecting;
     state = State::Closed;
     message = std::move(reason);
     outbox->close();
@@ -223,14 +307,16 @@ void LobbyConnection::finish(std::string reason) {
         answerSearch(searches.begin()->first, {}, message);
     }
 
-    std::vector<std::uint32_t> numbers;
-    for (const auto& [number, place] : places) {
-        numbers.push_back(number);
-    }
+    for (const std::uint32_t place : getPlaceNumbers()) {
+        const auto found = places.find(place);
+        if (found == places.end()) {
+            continue;
+        }
 
-    for (const std::uint32_t number : numbers) {
-        if (const auto place = places.find(number); place != places.end()) {
-            place->second->end(message);
+        if (lost && !closing) {
+            found->second->detach(message);
+        } else {
+            found->second->end(message);
         }
     }
 
@@ -311,8 +397,7 @@ PeerClient LobbyConnection::openPeer(Peer::Role role, const core::Variant& trans
 
     LobbyPeer& opened = *lobbyPeers.emplace_back(std::make_unique<LobbyPeer>(shared_from_this(), place, role, makeDirectSession(), std::move(webRtc)));
     place.setPeer(&opened);
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::OpenPeer, .place = place.getNumber(), .ways = opened.getWays(), .role = role});
-    sendWritten();
+    place.askForPeer();
     return opened.getClient();
 }
 
@@ -327,8 +412,8 @@ std::shared_ptr<DirectSession> LobbyConnection::makeDirectSession() const {
 }
 
 LobbyPlace& LobbyConnection::addPlace(core::ContractCallback events) {
-    const std::uint32_t number = nextNumber++;
-    return *places.emplace(number, std::make_unique<LobbyPlace>(shared_from_this(), number, std::move(events))).first->second;
+    const std::uint32_t place = nextNumber++;
+    return *places.emplace(place, std::make_unique<LobbyPlace>(shared_from_this(), place, std::move(events))).first->second;
 }
 
 // The peer of the place stays with its holder, who sees every member leave.
@@ -352,7 +437,7 @@ void LobbyConnection::removePlace(LobbyPlace& place) noexcept {
 void LobbyConnection::removePeer(LobbyPeer& lobbyPeer) noexcept {
     if (LobbyPlace* place = lobbyPeer.getPlace(); place != nullptr) {
         place->setPeer(nullptr);
-        if (state != State::Closed) {
+        if (state != State::Closed && !place->isLost()) {
             LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::ClosePeer, .place = place->getNumber()});
             sendWritten();
         }
@@ -383,7 +468,7 @@ void LobbyConnection::requireRoom() const {
 
 // The messages of a lobby carry the headers of the server and of the peers, and an unreliable one fits in one packet of every transport.
 std::uint64_t LobbyConnection::getMaxMessageSize(Peer::Channel channel) const noexcept {
-    constexpr std::uint64_t kHeaders = LobbyProtocol::kRelayHeaderSize + 10;
+    constexpr std::uint64_t kHeaders = LobbyProtocol::kRelayHeaderSize + LobbyPeer::kHeaderSize;
     const std::uint64_t most = channel == Peer::Channel::Unreliable ? kMaxUnreliableSize : kMaxReliableSize;
     const std::uint64_t carried = peer ? peer->getMaxMessageSize(channel) : most;
     return carried > kHeaders ? std::min(most, carried - kHeaders) : 0;

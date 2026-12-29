@@ -642,6 +642,7 @@ Makes a [`LobbyServer`](#lobbyserver), the meeting place of the players of a gam
 | `maxFailedJoinsPerMinute` | number | `10` | The joins of one player that name no lobby, `1` or more, at once and then in each minute. Beyond them the server refuses every join of the player until time makes room. |
 | `maxAddressFailedJoinsPerMinute` | number | `60` | The same limit for all the players of one address together, so nobody tries invite codes over many connections. The addresses of one IPv6 network count as one, and players behind one router or one proxy share an address. |
 | `greetingTimeout` | number | `5` | The seconds that a new connection has to greet the server as a player, above `0`. `net.connectLobbies` greets by itself as soon as its peer joined, so only connections that never become a player end, and they cannot fill the `maxConnections` of the server. |
+| `resumeWindow` | number | `60` | The seconds in which a player whose connection ended comes back to its lobbies, `0` or more, where `0` lets no player come back. Meanwhile the other members see it with [`connected`](#lobbymembers) `false`, and it keeps its place, its member number and the lobby that it owns. After them it leaves. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the server. |
 
 ```lua
@@ -658,12 +659,12 @@ Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyco
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `peer` | `haylen.Peer` | Required | The peer of a client that reaches the server, of any transport. The connection takes it, so the app no longer uses it. |
+| `peer` | `haylen.Peer` | Required | The peer of a client that reaches the server, of any transport. The connection takes it, so the app no longer uses it. The peer of a WebSocket with [`reconnect`](#reconnection) and the one of a UDP session come back by themselves after a lost connection, and the lobbies with them. |
 | `playerName` | string | `''` | The name of the player that the other members of a lobby see, up to 128 bytes. |
 | `direct` | boolean | `true` | Whether the peers of a lobby look for a direct connection to each player, over UDP between two native apps and over WebRTC when one of them runs in a page. With `false` the server carries every message, and no player learns the address of another one. |
 | `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). Native apps ask those that start with `stun:`, such as the UDP session of the lobby server itself, and without one they connect directly only through `localAddresses`. |
 | `localAddresses` | boolean | `false` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
-| `timeout` | number | `10` | The seconds within which `peer` has to reach the server, above `0`, over any transport. After them, or as soon as the connection of `peer` fails, the connection closes with the message `The lobby server did not answer.`. |
+| `timeout` | number | `10` | The seconds within which `peer` has to reach the server, above `0`, over any transport. A WebSocket with `reconnect` tries again until then. After them, or as soon as the connection of `peer` fails for good, the connection closes with the message `The lobby server did not answer.`. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the connection. |
 
 The transport takes the option `lobby` with the ID of a lobby that the player entered. Any member opens a peer with the role `'member'`, which reaches every other one, or the owner opens the `'server'` and the others the `'client'`. The ID of each player is the number of its member, so `peer.localPlayer` is `tonumber(lobby.localMember)`. A message goes through the server until a direct connection to its player opens, and again if that connection ends, without being lost or reordered.
@@ -674,7 +675,7 @@ local net = require('haylen.net')
 local Scene = {}
 
 function Scene:enter()
-    local socket = net.connectWebSocket('wss://play.example.com')
+    local socket = net.connectWebSocket('wss://play.example.com', {reconnect = true})
     net.connectLobbies('my-game.Lobbies', {peer = socket:addPeer(), playerName = 'Ana', owner = self})
     self.lobby = net.hostLobby('my-game.Lobbies', {maxMembers = 4, data = {mode = 'race'}})
 end
@@ -927,7 +928,7 @@ end)
 
 ### socket:addPeer()
 
-Makes the [peer](#peer) of a client of a session over the socket and returns it. The peer joins the server of [`net.newWebSocketServer`](#netnewwebsocketserveroptions), or a server of another language that speaks its form, once the welcome of the server arrives, and its `localPlayer` is the ID that the welcome gives, `0` before. Every message of the socket then reaches the peer, and the `message` event hears none. Add the peer right after connecting or in the `connected` event, before the first message of the server arrives. A server that breaks the form of the messages reaches the `error` event with a sentence that says why, and the socket closes. The peer hears the server leave when the connection ends, and closing the peer closes the socket.
+Makes the [peer](#peer) of a client of a session over the socket and returns it. The peer joins the server of [`net.newWebSocketServer`](#netnewwebsocketserveroptions), or a server of another language that speaks its form, once the welcome of the server arrives, and its `localPlayer` is the ID that the welcome gives, `0` before. Every message of the socket then reaches the peer, and the `message` event hears none. A socket with the option `reconnect` brings the peer back after a lost connection: the peer hears its server leave, and once the socket connected again it hears the server join and has another `localPlayer`, since the server takes every connection for a new player. Add the peer right after connecting or in the `connected` event, before the first message of the server arrives. A server that breaks the form of the messages reaches the `error` event with a sentence that says why, and the socket closes. The peer hears the server leave when the connection ends, and closing the peer closes the socket.
 
 ```lua
 local net = require('haylen.net')
@@ -2364,7 +2365,7 @@ A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lob
 
 ### lobby:receive()
 
-Returns the list of the events that arrived since the last call, in the order they arrived. Each event is a table with `kind`, and with `member`, `name` and `message` where the kind carries them. Once it entered, a lobby reports `ownerChanged` and then `joined` for every member, its own player among them, before anything else.
+Returns the list of the events that arrived since the last call, in the order they arrived. Each event is a table with `kind`, and with `member`, `name`, `message` and `connected` where the kind carries them. Once it entered, a lobby reports `ownerChanged` and then `joined` for every member, its own player among them, before anything else.
 
 | Kind | Meaning |
 | --- | --- |
@@ -2374,6 +2375,7 @@ Returns the list of the events that arrived since the last call, in the order th
 | `'left'` | The member `member` left. |
 | `'dataChanged'` | The owner replaced the data, which [`lobby.data`](#lobbydata) holds. |
 | `'ownerChanged'` | The member `member` owns the lobby. |
+| `'connectionChanged'` | The member `member` lost its connection to the matchmaker, with `connected` set to `false`, or came back, with `connected` set to `true`. |
 | `'closed'` | The matchmaker closed the lobby or left the app, and `message` says why. |
 
 ```lua
@@ -2396,7 +2398,8 @@ The lobbies of a [lobby server](#lobbyserver) fail or close with these sentences
 | `The server holds as many lobbies as it takes.` | The server holds `maxLobbies` lobbies. |
 | `The player sent more bytes than the lobby server carries for one player, so it left the lobby.` | What the player sent passed `maxBytesPerSecond`. |
 | `Too many joins named no lobby. Wait a moment, check the invite code and join again.` | The failed joins of the player or of its address passed `maxFailedJoinsPerMinute` or `maxAddressFailedJoinsPerMinute`. |
-| `The connection to the lobby server ended.` | The server closed, the network went away or the player broke the limits of the server. |
+| `The connection to the lobby server ended.` | The server or the network went away and did not come back in time, or the player broke the limits of the server. |
+| `The lobby server no longer knows the player, so its lobbies ended.` | The player came back after the `resumeWindow` of the server, or the server started again. |
 | `The app closed the connection to the lobby server.` | The connection closed or its owner ended. |
 
 ### lobby:replaceData(data)
@@ -2475,11 +2478,11 @@ print(lobby.data.mode)
 
 #### lobby.members
 
-Read-only list of the members of the lobby in the order they came in, each a table with `id` and `name`.
+Read-only list of the members of the lobby in the order they came in, each a table with `id`, `name` and `connected`, which is `false` while the member lost its connection to the matchmaker and may still come back.
 
 ```lua
 for _, member in ipairs(lobby.members) do
-    print(member.name)
+    print(member.name .. (member.connected and '' or ' (away)'))
 end
 ```
 
@@ -2507,7 +2510,7 @@ lobbies:addPeer(net.newUdpSession({role = 'server', port = 7401, maxConnections 
 
 ### server:stats()
 
-Returns a table with the `players` that are connected, the `lobbies`, the `members` of all of them and the `relayedBytes` that the server carried between players since it started.
+Returns a table with the `players` that are connected, the `lobbies`, the `members` of all of them, those who are away too, and the `relayedBytes` that the server carried between players since it started.
 
 ```lua
 local stats = lobbies:stats()
@@ -2524,11 +2527,13 @@ lobbies:close()
 
 ## LobbyConnection
 
-A `LobbyConnection`, named `haylen.LobbyConnection` in messages, is the connection of the player to a lobby server, which [`net.connectLobbies`](#netconnectlobbiesname-options) makes. It lasts until it closes, its owner ends or the app stops, whether or not the app holds it. When it ends, the lobbies of the player turn `'closed'`, every player leaves the peers of those lobbies, the direct ones too, and the name is free again.
+A `LobbyConnection`, named `haylen.LobbyConnection` in messages, is the connection of the player to a lobby server, which [`net.connectLobbies`](#netconnectlobbiesname-options) makes. It lasts until it closes, its owner ends or the app stops, whether or not the app holds it. When it ends, the lobbies of the player turn `'closed'` and the name is free again. The players of the peers leave too, the direct ones included when the app closed the connection. After a server that stayed away, the direct ones stay until the app closes the peer.
+
+When the connection to the server is lost, the state turns `'reconnecting'` and the lobbies stay `'entered'`. The players that a peer reaches directly play on, and the ones that the server alone reaches leave. Once the connection is back, the lobbies report what changed meanwhile, and those players join again. A server that stays away longer than its `resumeWindow` ends the connection.
 
 ### connection:close()
 
-Leaves every lobby and ends the connection. Closing a closed connection does nothing.
+Leaves every lobby, which the other members hear at once, and ends the connection. Closing a closed connection does nothing.
 
 ```lua
 connection:close()
@@ -2538,7 +2543,7 @@ connection:close()
 
 #### connection.state
 
-Read-only string: `'connecting'` until the server answers, `'connected'` and `'closed'`.
+Read-only string: `'connecting'` until the server answers, `'connected'`, `'reconnecting'` while the server is away and `'closed'`.
 
 ```lua
 print(connection.state) -- connected
@@ -2806,6 +2811,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The option "timeout" of a lobby connection is a number of seconds above 0.` | The option is not above `0` or not finite. |
 | `The options "maxFailedJoinsPerMinute" and "maxAddressFailedJoinsPerMinute" of a lobby server are numbers of 1 or more.` | One of the options is below `1` or not finite. |
 | `The option "greetingTimeout" of a lobby server is a number of seconds above 0.` | The option is `0`, negative or not finite. |
+| `The option "resumeWindow" of a lobby server is a number of seconds of 0 or more.` | The option is negative or not finite. |
 | `A lobby server serves its lobbies on the peer of a server, such as the one of "net.newWebSocketServer".` | The method `server:addPeer` of a lobby server got a peer with another role. |
 | `A lobby server needs a peer with a "maxMessageSize" of 109407 or more, which the answer of a search takes at most, and this one has <size>.` | The session of the peer of `server:addPeer` takes smaller messages. |
 | `The peers of one lobby server need the same "maxMessageSize", and this one has <size> while the others have <size>.` | The session of the peer of `server:addPeer` takes a different largest message than the ones before it. |
@@ -2835,7 +2841,6 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The matchmaker "<name>" was removed before it answered.` | The plugin of the matchmaker removed it, or ended, while `net.findLobbiesAsync` waited for it. |
 | `The player is not in the lobby, which has not entered yet, failed or closed.` | The method `lobby:replaceData` ran on a lobby whose state is not `'entered'`. |
 | The sentence of the plugin | A transport, a matchmaker or an authenticator of a plugin refused a call, such as a role that a transport does not serve or data that a matchmaker does not take. |
-| `A WebSocket that reconnects carries no peer, since every connection of a session is a new player.` | The method `socket:addPeer` ran on a socket with the option `reconnect`. |
 | `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |
 | `The WebSocket to "<url>" carries one peer, which it already has.` | The method `socket:addPeer` ran a second time. |
 | `A command history takes from 1 to 64 players, and <count> is not.` | The option `players` of `net.newCommandHistory` is out of its range. |

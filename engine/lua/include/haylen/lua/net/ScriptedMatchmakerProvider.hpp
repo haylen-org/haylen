@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9c767785e2d70c6fcd86914c6b0f19595452f3d502475b91ed45d024f7e578ee`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `131f85eb06adb8f0be3843d613dee6dbc4a5ea1c7a9706fcb4324110e087e8ef`.
 #pragma once
 
 #include <cstddef>
@@ -118,6 +118,7 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
         haylen::lua::ContractValues::readField(L, table, "maxMembers", [&] { result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::VariantConverter::read(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "connected", [&] { result.connected = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

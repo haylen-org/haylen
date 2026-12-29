@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `911c423f5def05802bc331703ac76f9d6b0383543120c8e918ab8a23239c5efa`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9f47728e2f66f185cbaaa31f5b9455c27619fb24e1a7b8f416cbdc8ca7d16d7d`.
 #pragma once
 
 #include <array>
@@ -21,6 +21,7 @@ class LobbyConnectionClient final {
         Connecting,
         Connected,
         Closed,
+        Reconnecting,
     };
 
     static constexpr std::string_view kName = "haylen.net.LobbyConnection";
@@ -74,7 +75,7 @@ class LobbyConnectionClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::LobbyConnectionClient::State> : EnumTable<haylen::net::LobbyConnectionClient::State> {
-    static constexpr std::array<Entry, 3> kNames{{{"connecting", Value::Connecting}, {"connected", Value::Connected}, {"closed", Value::Closed}}};
+    static constexpr std::array<Entry, 4> kNames{{{"connecting", Value::Connecting}, {"connected", Value::Connected}, {"closed", Value::Closed}, {"reconnecting", Value::Reconnecting}}};
 };
 
 } // namespace haylen::core
