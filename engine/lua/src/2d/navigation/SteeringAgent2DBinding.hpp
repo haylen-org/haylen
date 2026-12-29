@@ -10,12 +10,12 @@
 
 namespace haylen::lua::navigation2d {
 
-// Installs the `SteeringAgent2D` class of `haylen.navigation2d` and its function `newAgent`.
+// Installs the `SteeringAgent2D` class of `haylen.navigation2d` and its function `newSteeringAgent`.
 class SteeringAgent2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates an agent with `newAgent({position, velocity, maxSpeed, maxForce, wanderDistance, wanderRadius, wanderJitter, seed})`.
+    // Creates an agent with `newSteeringAgent({position, velocity, maxSpeed, maxForce, wanderDistance, wanderRadius, wanderJitter, seed})`.
     static int create(lua_State* L);
 
   private:

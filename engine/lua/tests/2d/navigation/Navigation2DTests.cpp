@@ -55,12 +55,12 @@ TEST_F(Navigation2DTest, FindsPathsAndSteersAgents) {
 
     // clang-format off
     fixture.runLua(R"(
-        agent = navigation2d.newAgent({position = {0, 0}, maxSpeed = 100, maxForce = 50, seed = 3, wanderJitter = 2})
-        twin = navigation2d.newAgent({position = {0, 0}, maxSpeed = 100, maxForce = 50, seed = 3, wanderJitter = 2})
+        agent = navigation2d.newSteeringAgent({position = {0, 0}, maxSpeed = 100, maxForce = 50, seed = 3, wanderJitter = 2})
+        twin = navigation2d.newSteeringAgent({position = {0, 0}, maxSpeed = 100, maxForce = 50, seed = 3, wanderJitter = 2})
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("local force = agent:seek({10, 0}) return force.x .. ',' .. force.y"), "100.0,0.0");
-    EXPECT_EQ(fixture.lua("return agent:flee(navigation2d.newAgent({position = {5, 0}}).position).x .. ' ' .. agent:arrive({50, 0}, 100).x"), "-100.0 50.0");
+    EXPECT_EQ(fixture.lua("return agent:flee(navigation2d.newSteeringAgent({position = {5, 0}}).position).x .. ' ' .. agent:arrive({50, 0}, 100).x"), "-100.0 50.0");
     EXPECT_EQ(fixture.lua("return agent:separation({{5, 0}, {0, 0}}, 10).x"), "-50.0");
     EXPECT_EQ(fixture.lua("agent:apply({100, 0}, 1) return agent.position.x .. ' ' .. agent.velocity.x"), "50.0 50.0");
     EXPECT_EQ(fixture.lua("agent.position = {0, 0} agent.velocity = {0, 0} agent.maxSpeed = 20 return agent.maxSpeed .. ' ' .. agent.maxForce"), "20.0 50.0");
@@ -76,7 +76,7 @@ TEST_F(Navigation2DTest, FindsPathsAndSteersAgents) {
     EXPECT_NE(fixture.lua("grid:findPath({0, 0}, {1, 1}, {cheap = true})").find("Unknown option \"cheap\""), std::string::npos);
     EXPECT_NE(fixture.lua("grid:setWalkable({9, 9}, true)").find("outside the navigation grid"), std::string::npos);
     EXPECT_NE(fixture.lua("grid:setCost({0, 0}, 0)").find("at least 1"), std::string::npos);
-    EXPECT_NE(fixture.lua("navigation2d.newAgent({speed = 3})").find("Unknown option \"speed\""), std::string::npos);
+    EXPECT_NE(fixture.lua("navigation2d.newSteeringAgent({speed = 3})").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(fixture.lua("grid:smoothPath({{x = 'a'}})").find("The field \"[1]\" of \"smoothPath\" is invalid: number expected, got string."), std::string::npos);
 }
 
@@ -498,7 +498,7 @@ TEST_F(Navigation2DTest, MovesAvoidingAgentsWithoutOverlaps) {
 }
 
 TEST_F(Navigation2DTest, SteersWithFlockingAndAvoidance) {
-    fixture.runLua("agent = navigation2d.newAgent({maxSpeed = 100})");
+    fixture.runLua("agent = navigation2d.newSteeringAgent({maxSpeed = 100})");
 
     EXPECT_EQ(lua("local force = agent:alignment({{0, 10}, {0, 30}}) return force.x .. ' ' .. force.y"), "0.0 100.0");
     EXPECT_EQ(lua("local force = agent:cohesion({{10, 0}, {30, 0}}) return force.x .. ' ' .. force.y"), "100.0 0.0");

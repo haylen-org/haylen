@@ -240,7 +240,7 @@ level:addPolygon({{300, 150}, {500, 150}, {500, 450}, {300, 450}}, {area = 'none
 level:addPolygon({{700, 300}, {900, 250}, {950, 600}, {650, 650}}, {area = 'none'})
 local mesh = navigation2d.buildNavMesh(level)
 
-local ogre = navigation2d.newAgent({position = {100, 100}, maxSpeed = 140})
+local ogre = navigation2d.newSteeringAgent({position = {100, 100}, maxSpeed = 140})
 local radius = 24
 
 scene.push({
@@ -485,7 +485,7 @@ local scene = require('haylen.scene')
 
 local birds = {}
 for index = 1, 30 do
-    birds[index] = navigation2d.newAgent({position = {index * 13 % 200, index * 29 % 200}, maxSpeed = 110, seed = index})
+    birds[index] = navigation2d.newSteeringAgent({position = {index * 13 % 200, index * 29 % 200}, maxSpeed = 110, seed = index})
 end
 local food = {600, 300}
 

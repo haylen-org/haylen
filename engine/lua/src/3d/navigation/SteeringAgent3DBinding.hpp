@@ -10,12 +10,12 @@
 
 namespace haylen::lua::navigation3d {
 
-// Installs the `SteeringAgent3D` class of `haylen.navigation3d` and its function `newAgent`.
+// Installs the `SteeringAgent3D` class of `haylen.navigation3d` and its function `newSteeringAgent`.
 class SteeringAgent3DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates an agent with `newAgent({position, velocity, maxSpeed, maxForce, wanderDistance, wanderRadius, wanderJitter, seed})`.
+    // Creates an agent with `newSteeringAgent({position, velocity, maxSpeed, maxForce, wanderDistance, wanderRadius, wanderJitter, seed})`.
     static int create(lua_State* L);
 
   private:

@@ -26,7 +26,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.buildVolume(geometry, settings)`](#navigation3dbuildvolumegeometry-settings) | A baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.buildVolumeAsync(geometry, settings)`](#navigation3dbuildvolumeasyncgeometry-settings) | A promise of a baked navigation volume | [NavVolume3D](#navvolume3d) |
 | [`navigation3d.newGraph()`](#navigation3dnewgraph) | An empty waypoint graph | [NavGraph3D](#navgraph3d) |
-| [`navigation3d.newAgent(options)`](#navigation3dnewagentoptions) | A steering agent | [SteeringAgent3D](#steeringagent3d) |
+| [`navigation3d.newSteeringAgent(options)`](#navigation3dnewsteeringagentoptions) | A steering agent | [SteeringAgent3D](#steeringagent3d) |
 | [`navigation3d.newTeleportArc(options)`](#navigation3dnewteleportarcoptions) | The arc of a teleport | [TeleportArc3D](#teleportarc3d) |
 
 ### Settings
@@ -1220,7 +1220,7 @@ print(roads.size, roads:closestPoint({0, 0, 0})) -- 0 nil
 
 ## SteeringAgent3D
 
-A `SteeringAgent3D` is a moving body for steering behaviors in meters, such as a bird, a fish or a drone, which [`navigation3d.newAgent`](#navigation3dnewagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec3`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. The [`SteeringAgent2D`](navigation2d.md#steeringagent2d) of `haylen.navigation2d` has the same behaviors in the units of 2D.
+A `SteeringAgent3D` is a moving body for steering behaviors in meters, such as a bird, a fish or a drone, which [`navigation3d.newSteeringAgent`](#navigation3dnewsteeringagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec3`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. The [`SteeringAgent2D`](navigation2d.md#steeringagent2d) of `haylen.navigation2d` has the same behaviors in the units of 2D.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -1232,7 +1232,7 @@ A `SteeringAgent3D` is a moving body for steering behaviors in meters, such as a
 | `wanderRadius` | number | read and write | The radius of that sphere. |
 | `wanderJitter` | number | read and write | How fast the wander target drifts around the sphere, in radians per second. |
 
-### navigation3d.newAgent(options)
+### navigation3d.newSteeringAgent(options)
 
 Returns a [`SteeringAgent3D`](#steeringagent3d). The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
@@ -1250,7 +1250,7 @@ Returns a [`SteeringAgent3D`](#steeringagent3d). The table `options` is optional
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local gull = navigation3d.newAgent({position = {0, 12, 0}, maxSpeed = 6, seed = 7})
+local gull = navigation3d.newSteeringAgent({position = {0, 12, 0}, maxSpeed = 6, seed = 7})
 print(gull.position.y, gull.maxSpeed) -- 12.0 6.0
 ```
 
@@ -1262,7 +1262,7 @@ Return the change that turns the velocity toward `target` at full speed, away fr
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
-local drone = navigation3d.newAgent({position = {-10, 5, 0}})
+local drone = navigation3d.newSteeringAgent({position = {-10, 5, 0}})
 
 scene.push({
     update = function(self, dt)
@@ -1278,7 +1278,7 @@ Return the push away from every position of `neighbors` closer than `radius`, st
 ```lua
 local navigation3d = require('haylen.navigation3d')
 
-local fish = navigation3d.newAgent()
+local fish = navigation3d.newSteeringAgent()
 local neighbors = {{1, 0, 0}, {0, 1, 0}}
 fish:apply(fish:separation(neighbors, 2) + fish:cohesion(neighbors) * 0.2, 1 / 60)
 ```
@@ -1291,7 +1291,7 @@ Returns a sideways swerve around the closest `Sphere3D` that the path ahead of t
 local m = require('haylen.math')
 local navigation3d = require('haylen.navigation3d')
 
-local bird = navigation3d.newAgent({velocity = {3, 0, 0}})
+local bird = navigation3d.newSteeringAgent({velocity = {3, 0, 0}})
 print(bird:avoid({m.sphere3d({4, 0.2, 0}, 1)}, 6))
 ```
 
@@ -1303,7 +1303,7 @@ The method `wander` returns the change that follows a target drifting around a s
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
-local moth = navigation3d.newAgent({position = {0, 2, 0}, maxSpeed = 1.5, seed = 3})
+local moth = navigation3d.newSteeringAgent({position = {0, 2, 0}, maxSpeed = 1.5, seed = 3})
 
 scene.push({
     update = function(self, dt)

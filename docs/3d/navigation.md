@@ -374,7 +374,7 @@ local scene = require('haylen.scene')
 
 local school = {}
 for index = 1, 20 do
-    school[index] = navigation3d.newAgent({position = {index % 5, 2 + index // 5, 0}, maxSpeed = 2, seed = index})
+    school[index] = navigation3d.newSteeringAgent({position = {index % 5, 2 + index // 5, 0}, maxSpeed = 2, seed = index})
 end
 local reef = {20, 3, 0}
 

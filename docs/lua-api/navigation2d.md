@@ -24,7 +24,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation2d.mesh(world, name)`](#navigation2dmeshworld-name-and-navigation2dcrowdworld-name) | The mesh of the world with that name, or `nil` | [Agent2D](#agent2d) |
 | [`navigation2d.crowd(world, name)`](#navigation2dmeshworld-name-and-navigation2dcrowdworld-name) | The crowd of that mesh, or `nil` | [Agent2D](#agent2d) |
 | [`navigation2d.agent(component)`](#navigation2dagentcomponent) | The agent of an `agent2d` component | [Agent2D](#agent2d) |
-| [`navigation2d.newAgent(options)`](#navigation2dnewagentoptions) | A steering agent | [SteeringAgent2D](#steeringagent2d) |
+| [`navigation2d.newSteeringAgent(options)`](#navigation2dnewsteeringagentoptions) | A steering agent | [SteeringAgent2D](#steeringagent2d) |
 | [`navigation2d.newAvoidance(flocking)`](#navigation2dnewavoidanceflocking) | A group of agents that avoid each other | [Avoidance2D](#avoidance2d) |
 
 ### Cells
@@ -1492,7 +1492,7 @@ The component, the mesh that the agent walks or will join, the crowd that it is 
 
 ## SteeringAgent2D
 
-A `SteeringAgent2D` is a moving body for steering behaviors, which [`navigation2d.newAgent`](#navigation2dnewagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec2`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. Targets and neighbors are a `Vec2` or a table `{x, y}` or `{x = 0, y = 0}`. The [`SteeringAgent3D`](navigation3d.md#steeringagent3d) of `haylen.navigation3d` has the same behaviors in meters.
+A `SteeringAgent2D` is a moving body for steering behaviors, which [`navigation2d.newSteeringAgent`](#navigation2dnewsteeringagentoptions) returns. Each behavior returns the change of velocity it wants, as a `Vec2`. The app adds up the behaviors it uses, and `agent:apply` turns the velocity toward the sum within `maxForce` and moves the agent. Targets and neighbors are a `Vec2` or a table `{x, y}` or `{x = 0, y = 0}`. The [`SteeringAgent3D`](navigation3d.md#steeringagent3d) of `haylen.navigation3d` has the same behaviors in meters.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -1507,14 +1507,14 @@ A `SteeringAgent2D` is a moving body for steering behaviors, which [`navigation2
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local moth = navigation2d.newAgent({wanderJitter = 3})
+local moth = navigation2d.newSteeringAgent({wanderJitter = 3})
 moth.wanderRadius = 60
 moth.wanderJitter = 8
 moth.position = {200, 120}
 print(moth.wanderDistance, moth.wanderRadius, moth.position.x) -- 60.0 60.0 200.0
 ```
 
-### navigation2d.newAgent(options)
+### navigation2d.newSteeringAgent(options)
 
 Returns a [`SteeringAgent2D`](#steeringagent2d). The table `options` is optional.
 
@@ -1532,7 +1532,7 @@ Returns a [`SteeringAgent2D`](#steeringagent2d). The table `options` is optional
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local bat = navigation2d.newAgent({position = {100, 100}, maxSpeed = 90, maxForce = 300, wanderJitter = 6, seed = 42})
+local bat = navigation2d.newSteeringAgent({position = {100, 100}, maxSpeed = 90, maxForce = 300, wanderJitter = 6, seed = 42})
 print(bat.position, bat.maxSpeed) -- Vec2(100.0, 100.0) 90.0
 ```
 
@@ -1543,7 +1543,7 @@ Returns the change that turns the velocity toward `target` at full speed. An age
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local hound = navigation2d.newAgent()
+local hound = navigation2d.newSteeringAgent()
 hound:apply(hound:seek({300, 0}), 1 / 60)
 print(hound.velocity.x > 0) -- true
 ```
@@ -1555,7 +1555,7 @@ Returns the change that turns the velocity away from `threat` at full speed. An 
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local rabbit = navigation2d.newAgent({position = {10, 0}})
+local rabbit = navigation2d.newSteeringAgent({position = {10, 0}})
 rabbit:apply(rabbit:flee({0, 0}), 1 / 60)
 print(rabbit.velocity.x > 0) -- true
 ```
@@ -1567,7 +1567,7 @@ Returns the change that moves toward `target` and slows down evenly inside `slow
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local car = navigation2d.newAgent()
+local car = navigation2d.newSteeringAgent()
 for _ = 1, 600 do
     car:apply(car:arrive({200, 0}, 80), 1 / 60)
 end
@@ -1581,7 +1581,7 @@ Returns a push away from every position of the list `neighbors` that is closer t
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local sheep = navigation2d.newAgent({position = {0, 0}})
+local sheep = navigation2d.newSteeringAgent({position = {0, 0}})
 print(sheep:separation({{10, 0}, {0, 10}}, 30))
 ```
 
@@ -1592,7 +1592,7 @@ Returns the change that turns the velocity toward the average of the list of nei
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local bird = navigation2d.newAgent()
+local bird = navigation2d.newSteeringAgent()
 print(bird:alignment({{0, 50}, {10, 40}}), bird:alignment({}))
 ```
 
@@ -1603,7 +1603,7 @@ Returns the change that seeks the center of the list of neighbor `positions`, wh
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local fish = navigation2d.newAgent()
+local fish = navigation2d.newSteeringAgent()
 print(fish:cohesion({{100, 0}, {100, 100}}))
 ```
 
@@ -1614,7 +1614,7 @@ Returns a sideways swerve around the closest circle that the path ahead of the a
 ```lua
 local navigation2d = require('haylen.navigation2d')
 
-local boat = navigation2d.newAgent()
+local boat = navigation2d.newSteeringAgent()
 boat.velocity = {100, 0}
 print(boat:avoid({{center = {60, 5}, radius = 20}}, 120))
 ```
@@ -1627,7 +1627,7 @@ Returns the change that follows a target drifting around a circle ahead of the a
 local navigation2d = require('haylen.navigation2d')
 local scene = require('haylen.scene')
 
-local firefly = navigation2d.newAgent({maxSpeed = 40})
+local firefly = navigation2d.newSteeringAgent({maxSpeed = 40})
 
 scene.push({
     update = function(self, dt)
@@ -1646,10 +1646,10 @@ local navigation2d = require('haylen.navigation2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local leader = navigation2d.newAgent({position = {-300, 0}, maxSpeed = 140})
+local leader = navigation2d.newSteeringAgent({position = {-300, 0}, maxSpeed = 140})
 local followers = {}
 for index = 1, 5 do
-    followers[index] = navigation2d.newAgent({position = {-300 - index * 20, index * 10}, maxSpeed = 120, seed = index})
+    followers[index] = navigation2d.newSteeringAgent({position = {-300 - index * 20, index * 10}, maxSpeed = 120, seed = index})
 end
 local goal = {300, -100}
 local rocks = {{center = {0, -40}, radius = 50}}

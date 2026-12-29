@@ -26,7 +26,7 @@ int Navigation2DBinding::open(lua_State* L) {
         {"decodeNavMesh", &lua::Binding::native<&NavMesh2DBinding::decode>},
         {"capabilities", &lua::Binding::native<&NavMesh2DBinding::backendCapabilities>},
         {"newCrowd", &lua::Binding::native<&Crowd2DBinding::create>},
-        {"newAgent", &lua::Binding::native<&SteeringAgent2DBinding::create>},
+        {"newSteeringAgent", &lua::Binding::native<&SteeringAgent2DBinding::create>},
         {"newAvoidance", &lua::Binding::native<&Avoidance2DBinding::create>},
         {"newGraph", &lua::Binding::native<&navigation::NavGraphBinding<ScriptedGraph2D>::create>},
         {"setMesh", &lua::Binding::native<&Agent2DBinding::setMesh>},

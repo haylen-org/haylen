@@ -314,12 +314,12 @@ TEST_F(Navigation3DTest, BakesThePillarsOfItsGeometry) {
 
 // A steering agent of 3D turns toward and away from points in meters and wanders the same way for the same seed.
 TEST_F(Navigation3DTest, SteersAnAgentThroughSpace) {
-    fixture.runLua("agent = navigation3d.newAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3}) twin = navigation3d.newAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3})");
+    fixture.runLua("agent = navigation3d.newSteeringAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3}) twin = navigation3d.newSteeringAgent({position = {0, 0, 0}, maxSpeed = 10, seed = 3})");
 
     EXPECT_EQ(lua("return agent:seek({0, 0, -20}).z .. ' ' .. agent:flee({0, 0, 5}).z .. ' ' .. agent:arrive({0, 0, -5}, 10).z"), "-10.0 -10.0 -5.0");
     EXPECT_EQ(lua("local a, b = agent:wander(0.1), twin:wander(0.1) return tostring(a.x == b.x and a.y == b.y and a.z == b.z)"), "true");
     EXPECT_EQ(lua("agent:apply({0, 4, 0}, 1) return agent.velocity.y .. ' ' .. agent.maxSpeed"), "4.0 10.0");
-    EXPECT_NE(lua("navigation3d.newAgent({speed = 3})").find("Unknown option \"speed\"."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.newSteeringAgent({speed = 3})").find("Unknown option \"speed\"."), std::string::npos);
 }
 
 // The meshes, volumes and crowds of Lua draw in the views of 3D under the drawing `navigation3d` while they live.
