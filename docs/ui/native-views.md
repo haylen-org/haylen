@@ -8,7 +8,6 @@ A native view is a view that the system draws, not the engine. A map of the syst
 
 ```lua
 local ui = require('haylen.ui')
-local json = require('json')
 
 local page = ui.mount(ui.column{
     gap = 12,
@@ -18,7 +17,7 @@ local page = ui.mount(ui.column{
         onFailed = function(event) print(event.message) end,
         onNativeEvent = function(event)
             if event.kind == 'moved' then
-                print(json.decode(event.data).zoom)
+                print(event.data.zoom)
             end
         end,
         ui.label{text = 'Loading the map'},
@@ -43,7 +42,7 @@ local answer = map:callAsync('showRoute', {to = 'Airport'}):await()
 print(answer.minutes)
 ```
 
-The view reports events of its own, which reach the node as `nativeEvent` with the `kind` that the plugin gives the event and its JSON in `data`.
+The view reports events of its own, which reach the node as `nativeEvent` with the `kind` that the plugin gives the event and the value that it carries in `data`, such as a table.
 
 ## A view at a rectangle
 

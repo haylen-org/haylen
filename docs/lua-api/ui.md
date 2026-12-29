@@ -1702,19 +1702,18 @@ The node takes one child, its placeholder, which shows until the view is ready, 
 | --- | --- | --- |
 | `ready` | none | The view shows its content, and a picture of a view shows the frames of the video stream of its plugin. |
 | `fail` | `code`, `message` | The view failed, a picture of a view names a video stream that its plugin has not opened, or the platform shows no native views, with the sentence that says why. The `code` is `'notFound'` when the plugin added no view of the name, `'unsupported'` when the platform cannot show it, the code that the plugin gave its failure, and `'failed'` otherwise. |
-| `nativeEvent` | `kind`, `data` | The plugin sent an event of the view, with its kind and its JSON as text. |
+| `nativeEvent` | `kind`, `data` | The plugin sent an event of the view, with its kind and the value that it carries, such as a table of its fields, or `nil`. |
 
 The method [`node:callAsync`](#nodecallasyncmethod-params-options) of the handle of the node calls the plugin of the view.
 
 ```lua
 local ui = require('haylen.ui')
-local json = require('json')
 
 local page = ui.mount(ui.column{
     ui.nativeView{id = 'map', plugin = 'maps', view = 'map', params = {zoom = 12}, width = 360, height = 320,
         onNativeEvent = function(event)
             if event.kind == 'moved' then
-                print(json.decode(event.data).latitude)
+                print(event.data.latitude)
             end
         end,
         ui.label{text = 'Loading the map'},
@@ -1944,7 +1943,7 @@ Indices count from 1 in every event.
 | `scrollEnd` | `offset`, `item` | Scrolling by the player or a `scrollTo` came to rest, with the first item in view whole. |
 | `endReached`, `startReached` | `count` | The items in view came within `endThreshold` items of the end or the start. It reports once per item count, so an app appends a page at a time. |
 | `refresh` | none | The finger let go of a pull past the theme `refreshDistance`. |
-| `loadFailed` | `first`, `count`, `message` | The promise of a page of [`collection:setPages`](#collectionsetpagesoptions) rejected, with the items it left out and the reason. The page loads again by itself. |
+| `fail` | `first`, `count`, `code`, `message` | The promise of a page of [`collection:setPages`](#collectionsetpagesoptions) rejected, with the items it left out and the reason. The page loads again by itself. |
 | `dragStart` | `item`, `index` | The player lifted an item of a reorderable collection with the pointer, or picked it up with accept. |
 | `reorder` | `item`, `from`, `to` | The player dropped the item that was at `from` on the place `to` of a reorderable collection. The call `collection:move(event.from, event.to)` makes the move. |
 | the event of a part | its values, `part`, `cell` | A part of a cell reported it, such as `click` of a button or `change` of a toggle. The value `part` is the name of the part, and `cell` is a table with the `item`, `index` and `type` of the item it shows. |
@@ -6167,7 +6166,7 @@ Shows a list too long to build at once, which a loader gives a page at a time. T
 
 An unknown option raises `Unknown option "<key>".`. A missing count raises `The option "count" is required.`, and a count out of range `The option "count" must be from 0 to 16777216.`. A page size or a page limit below 1 raises `The option "pageSize" must be at least 1.`, or the same for `maxPages`. A `load` that is not a function raises `The option "load" must be a function.`.
 
-A page whose promise rejects, such as one whose server did not answer, leaves its items on the `placeholder` type, sends the event `loadFailed` and loads again while the view needs it: after `1` second, and after a pause twice as long for each failure in a row, up to `30` seconds. A loader that raises an error or answers with something else stops the app, like an error inside a binder:
+A page whose promise rejects, such as one whose server did not answer, leaves its items on the `placeholder` type, sends the event `fail` and loads again while the view needs it: after `1` second, and after a pause twice as long for each failure in a row, up to `30` seconds. A loader that raises an error or answers with something else stops the app, like an error inside a binder:
 
 - `The page loader of the collection "<id>" must return a list of items or a promise of one.`
 - `The page loader of the collection "<id>" returned <count> items for a page of <length>.`

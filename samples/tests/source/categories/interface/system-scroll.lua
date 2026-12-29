@@ -2,7 +2,6 @@
 local datetime = require('datetime')
 local haylen = require('haylen')
 local input = require('haylen.input')
-local json = require('json')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -107,8 +106,7 @@ end
 
 function SystemScroll:heardSystem(event)
     if event.kind == 'rested' then
-        local fling = json.decode(event.data)
-        self:set('systemFling', {text = SystemScroll.describe('system', fling.heights, fling.seconds)})
+        self:set('systemFling', {text = SystemScroll.describe('system', event.data.heights, event.data.seconds)})
         self:set('pause', {text = string.format('The app paused for %.2f seconds at most while the system scrolled.', self.longestPause)})
         self.longestPause = 0
     end

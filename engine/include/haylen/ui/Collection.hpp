@@ -187,14 +187,15 @@ class Collection : public Component {
 
     // The source could not bring the items from `first`, from one, which it asks for again after a pause.
     struct LoadFailed {
-        static constexpr std::string_view kName = "loadFailed";
+        static constexpr std::string_view kName = "fail";
 
         std::size_t first = 0;
         std::size_t count = 0;
+        std::string code;
         std::string message;
 
         static void describe(core::TypeBuilder<LoadFailed>& type) {
-            type.name("CollectionLoadFailed").category(core::TypeDescriptor::Category::Event).field<&LoadFailed::first>("first").field<&LoadFailed::count>("count").field<&LoadFailed::message>("message");
+            type.name("CollectionLoadFailed").category(core::TypeDescriptor::Category::Event).field<&LoadFailed::first>("first").field<&LoadFailed::count>("count").field<&LoadFailed::code>("code").field<&LoadFailed::message>("message");
         }
     };
 

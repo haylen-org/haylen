@@ -1,6 +1,5 @@
 -- The app of the native views check of the web: a menu button, a button that changes the parameters of the view and a button over a list that scrolls, which holds a focusable native view of the layered mode and a button after it, and logs every press, every pick of the menu, every focus of a button and every event of the view, while `haylen engine test --target web` clicks, tabs and scrolls through the page and compares the element of the view with its node in the mirror of the UI for screen readers.
 local accessibility = require('haylen.accessibility')
-local json = require('json')
 local log = require('haylen.log')
 local ui = require('haylen.ui')
 
@@ -14,8 +13,7 @@ function Check.button(id, text, autofocus)
 end
 
 function Check.heard(event)
-    local data = json.decode(event.data)
-    log.info(string.format('The native views check heard %s on %s.', event.kind, data.name))
+    log.info(string.format('The native views check heard %s on %s.', event.kind, event.data.name))
 end
 
 -- The panel takes no parameters once it is made, so it fails at the change.

@@ -68,7 +68,7 @@ The plugin adds three views that the `nativeView` nodes of a GUI show, as the [n
 local ui = require('haylen.ui')
 
 ui.mount(ui.nativeView{plugin = 'native-demo', view = 'video', height = 240,
-    onNativeEvent = function(event) print(event.kind, event.data) end,
+    onNativeEvent = function(event) print(event.kind, event.data.mode) end,
     ui.label{text = 'Starting the view'},
 })
 ```

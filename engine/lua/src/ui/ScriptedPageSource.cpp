@@ -167,7 +167,8 @@ int ScriptedPageSource::finishPage(lua_State* L, int, lua_KContext) {
         }
 
         if (!lua_isnil(L, -1)) {
-            source->fail(request.page, request.ticket, luaL_tolstring(L, -1, nullptr));
+            const haylen::core::Failure failure = readFailure(L, -1);
+            source->fail(request.page, request.ticket, failure);
             return 0;
         }
 
@@ -183,7 +184,22 @@ int ScriptedPageSource::finishPage(lua_State* L, int, lua_KContext) {
     // clang-format on
 }
 
-void ScriptedPageSource::fail(std::size_t page, std::uint64_t ticket, std::string_view message) {
+// A reason in the shape of the failures of the API keeps its code, and any other value, such as the text of an error, is a failure without one of its own.
+haylen::core::Failure ScriptedPageSource::readFailure(lua_State* L, int index) {
+    const lua::StackScope scope(L);
+    const int reason = lua_absindex(L, index);
+    haylen::core::Failure failure{.code = std::string(haylen::core::Failure::kFailed), .message = luaL_tolstring(L, reason, nullptr), .data = {}};
+    if (lua_istable(L, reason) && lua_getfield(L, reason, "code") == LUA_TSTRING) {
+        failure.code = lua::Stack::read<std::string>(L, -1);
+        if (lua_getfield(L, reason, "message") == LUA_TSTRING) {
+            failure.message = lua::Stack::read<std::string>(L, -1);
+        }
+    }
+
+    return failure;
+}
+
+void ScriptedPageSource::fail(std::size_t page, std::uint64_t ticket, const haylen::core::Failure& failure) {
     const auto found = pages.find(page);
     if (found == pages.end() || found->second.ticket != ticket || found->second.loaded) {
         return;
@@ -191,8 +207,8 @@ void ScriptedPageSource::fail(std::size_t page, std::uint64_t ticket, std::strin
 
     const std::size_t first = page * options.pageSize;
     const std::size_t length = getPageLength(page);
-    haylen::core::Log::warning("The collection \"{}\" could not load its items {} to {}, and asks for them again while they are in view. {}", collection.getId(), first + 1, first + length, message);
-    failed.emit({.index = first, .count = length, .message = message});
+    haylen::core::Log::warning("The collection \"{}\" could not load its items {} to {}, and asks for them again while they are in view. {}", collection.getId(), first + 1, first + length, failure.message);
+    failed.emit({.index = first, .count = length, .code = failure.code, .message = failure.message});
 
     const double pause = std::min(kFirstPause * std::exp2(found->second.failures++), kLongestPause);
     // clang-format off

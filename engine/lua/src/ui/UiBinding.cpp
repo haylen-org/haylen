@@ -59,6 +59,7 @@
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
+#include "haylen/ui/native/NativeView.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
 #include "runtime/Owners.hpp"
 #include "toolkit/StackScope.hpp"
@@ -442,6 +443,11 @@ void UiBinding::pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const h
     lua_setfield(L, -2, "name");
     if (const haylen::ui::NodeEvent::Cell* cell = event.getCell()) {
         pushCell(L, *cell);
+    }
+
+    if (const auto* native = event.as<haylen::ui::NativeView::Event>()) {
+        lua::VariantConverter::push(L, native->data);
+        lua_setfield(L, -2, "data");
     }
 
     pushRoot(L);

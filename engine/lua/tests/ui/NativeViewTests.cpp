@@ -44,7 +44,7 @@ TEST_F(NativeViewTest, CallsThePluginOfTheViewAndHearsItsEvents) {
         heard = {}
         page = ui.mount(ui.column{ui.nativeView{id = 'map', plugin = 'maps', view = 'map', params = {zoom = 3}, width = 200, height = 100,
             onReady = function() heard[#heard + 1] = 'ready' end,
-            onNativeEvent = function(event) heard[#heard + 1] = event.kind .. ' ' .. event.data end}}, {placement = 'screen'})
+            onNativeEvent = function(event) heard[#heard + 1] = event.kind .. ' ' .. event.data.x end}}, {placement = 'screen'})
         map = page:node('map')
     )");
     // clang-format on
@@ -62,7 +62,7 @@ TEST_F(NativeViewTest, CallsThePluginOfTheViewAndHearsItsEvents) {
     ASSERT_TRUE(script.frameUntil([&] { return script.lua("return #heard") == "2"; }));
     getViews().getLast().report({.kind = haylen::platform::NativeViewsClient::EventKind::Plugin, .name = "moved", .data = R"({"x":1})"});
     ASSERT_TRUE(script.frameUntil([&] { return script.lua("return #heard") == "3"; }));
-    EXPECT_EQ(script.lua("return table.concat(heard, ', ')"), R"(ready, zoom 12, moved {"x":1})");
+    EXPECT_EQ(script.lua("return table.concat(heard, ', ')"), "ready, zoom 12, moved 1");
 
     EXPECT_NE(script.lua("map:callAsync('setZoom', {view = 2})").find("hold no \"view\""), std::string::npos);
     script.runLua("label = ui.mount(ui.label{id = 'title', text = 'Map'}, {placement = 'screen'})");

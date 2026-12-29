@@ -6,6 +6,7 @@
 #include <span>
 #include <string_view>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
 
@@ -44,7 +45,8 @@ class CollectionSource {
     struct Failure {
         std::size_t index = 0;
         std::size_t count = 0;
-        std::string_view message;
+        std::string_view code = core::Failure::kFailed;
+        std::string_view message{};
     };
 
     CollectionSource() = default;

@@ -396,7 +396,7 @@ TEST_F(CollectionTest, LoadsAPageThatFailedAgain) {
         ui = require('haylen.ui')
         jobs = require('haylen.jobs')
         loads, failures = 0, {}
-        gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, placeholder = 'wait', onLoadFailed = function(event) failures[#failures + 1] = event end, types = {
+        gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, placeholder = 'wait', onFail = function(event) failures[#failures + 1] = event end, types = {
             entry = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}},
             wait = {template = ui.label{part = 'state', text = 'Loading', height = 60}},
         }}})
@@ -405,7 +405,7 @@ TEST_F(CollectionTest, LoadsAPageThatFailedAgain) {
             loads = loads + 1
             local attempt = loads
             return jobs.spawn(function()
-                if attempt == 1 then error('The server did not answer.', 0) end
+                if attempt == 1 then error({code = 'timeout', message = 'The server did not answer.'}, 0) end
                 local page = {}
                 for i = 1, count do page[i] = {id = 'e' .. i, type = 'entry', title = 'Entry'} end
                 return page
@@ -414,7 +414,7 @@ TEST_F(CollectionTest, LoadsAPageThatFailedAgain) {
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #failures") == "1"; }));
-    EXPECT_EQ(fixture.lua("return failures[1].first .. ' ' .. failures[1].count .. ' ' .. tostring(failures[1].message:find('The server did not answer.', 1, true) ~= nil)"), "1 10 true");
+    EXPECT_EQ(fixture.lua("return failures[1].first .. ' ' .. failures[1].count .. ' ' .. failures[1].code .. ' ' .. failures[1].message"), "1 10 timeout The server did not answer.");
     EXPECT_EQ(fixture.lua("return pages:cellOf(1).type .. ' ' .. loads"), "wait 1");
     EXPECT_EQ(getEngine().getError(), nullptr);
 

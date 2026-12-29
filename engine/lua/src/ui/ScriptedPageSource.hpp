@@ -10,6 +10,7 @@
 
 #include <lua.hpp>
 
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/ui/CollectionSource.hpp"
@@ -91,7 +92,8 @@ class ScriptedPageSource final : public haylen::ui::CollectionSource, public std
     [[nodiscard]] const Page* findLoaded(std::size_t index) const;
     void load(std::size_t page);
     void dropPending(std::size_t page, std::uint64_t ticket);
-    void fail(std::size_t page, std::uint64_t ticket, std::string_view message);
+    [[nodiscard]] static haylen::core::Failure readFailure(lua_State* L, int index);
+    void fail(std::size_t page, std::uint64_t ticket, const haylen::core::Failure& failure);
     void dropFarthest();
     void drop(std::size_t page);
 

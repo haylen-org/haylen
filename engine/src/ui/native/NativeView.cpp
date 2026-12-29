@@ -4,11 +4,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
+#include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Json.hpp"
+#include "haylen/core/JsonReader.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
@@ -21,6 +27,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
+#include "core/VariantJson.hpp"
 #include "ui/ContractInput.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/native/NativeViewCompositor.hpp"
@@ -266,6 +273,16 @@ void NativeView::fail(Context& context, core::Failure failure) {
     context.emit(*this, Failed{.code = std::move(failure.code), .message = std::move(failure.message)});
 }
 
+// An event whose data is no JSON is left out and named, and the view goes on.
+void NativeView::tell(Context& context, const std::string& kind, const std::string& data) {
+    try {
+        const core::Json value = data.empty() ? core::Json() : core::JsonReader::parseSubject(data, std::format("event \"{}\" of the plugin \"{}\"", kind, plugin));
+        context.emit(*this, Event{.kind = kind, .data = core::VariantJson::fromJson(value)});
+    } catch (const std::invalid_argument& failure) {
+        core::Log::error("{}", failure.what());
+    }
+}
+
 void NativeView::deliverNotices(Context& context) {
     if (platformView == nullptr) {
         return;
@@ -303,7 +320,7 @@ void NativeView::deliverNotices(Context& context) {
         case Kind::PreferredSize:
             break;
         case Kind::Plugin:
-            context.emit(*this, Event{.kind = notice.name, .data = notice.data});
+            tell(context, notice.name, notice.data);
             break;
         }
     });

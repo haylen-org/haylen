@@ -10,7 +10,7 @@ local NativeLayers = haylen.class('NativeLayers', Test)
 NativeLayers.code = [[
 ui.stack{height = 260, align = 'stretch',
     ui.nativeView{plugin = 'native-demo', view = 'video', interaction = 'cooperative', style = {radius = 16},
-        onNativeEvent = function(event) print(event.kind, event.data) end,
+        onNativeEvent = function(event) print(event.kind) end,
         ui.label{text = 'Starting the view'},
     },
     ui.button{text = 'Over the view', position = 'absolute', inset = {top = 12, ['end'] = 12}},
@@ -68,7 +68,7 @@ end
 
 function NativeLayers:viewEvent(entry, event)
     if event.kind == 'tapped' then
-        self.results:set('tap', 'pass', NativeLayers.tapName, string.format('The view "%s" heard a tap: %s.', entry.view, event.data))
+        self.results:set('tap', 'pass', NativeLayers.tapName, string.format('The view "%s" heard a tap in the mode "%s".', entry.view, event.data.mode))
     end
 end
 

@@ -11,6 +11,7 @@
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/math/Rect2D.hpp"
@@ -68,15 +69,15 @@ class NativeView final : public Component {
         }
     };
 
-    // The plugin sent an event of the view, with the kind that the plugin names it by, such as `moved`, and its JSON as text, since the event of every node already carries the name `nativeEvent`.
+    // The plugin sent an event of the view, with the kind that the plugin names it by, such as `moved`, and the value that the plugin gave, such as a map of its fields, which no property of a type holds, since the event of every node already carries the name `nativeEvent`.
     struct Event {
         static constexpr std::string_view kName = "nativeEvent";
 
         std::string kind;
-        std::string data;
+        core::Variant data;
 
         static void describe(core::TypeBuilder<Event>& type) {
-            type.name("NativeViewEvent").category(core::TypeDescriptor::Category::Event).field<&Event::kind>("kind").field<&Event::data>("data");
+            type.name("NativeViewEvent").category(core::TypeDescriptor::Category::Event).field<&Event::kind>("kind");
         }
     };
 
@@ -136,6 +137,9 @@ class NativeView final : public Component {
     void showView(Context& context);
     void fail(Context& context, core::Failure failure);
     void deliverNotices(Context& context);
+
+    // Emits an event of the plugin with the value of its JSON.
+    void tell(Context& context, const std::string& kind, const std::string& data);
     [[nodiscard]] std::optional<core::Failure> showPicture(Context& context);
     void place(Context& context);
     void followFocus(Context& context);
