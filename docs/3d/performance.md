@@ -216,6 +216,19 @@ Quality.apply(graphics3d.newCamera(), 'medium')
 
 The [adaptive quality](rendering.md#adaptive-quality) lowers that choice by itself in the moments that cost too much and on a device that gets hot. It is on from the start, and a measure of what a scene costs turns it off first, so the numbers compare the same work.
 
+Measure at full size for another reason too: a GPU with room to spare lowers its clock. This is one view of the fast picture of Haylen Lanterns on an Apple TV 4K of 2017, whose A10X draws it at several shares of its size with the adaptive quality off:
+
+| Share of the size on each side | Time of the GPU |
+| --- | --- |
+| 1 | 21.7 ms |
+| 0.9 | 18.8 ms |
+| 0.8 | 16.4 ms |
+| 0.7 | 14.3 ms |
+| 0.6 | 13.9 ms |
+| 0.5 | 13.8 ms |
+
+From 0.7 down the pixels halve and the time stays, since the clock falls with the work. So a time below the one between two frames does not tell how much room is left. The adaptive quality therefore follows the pace of the frames. In tests on that device it held Haylen Lanterns near 0.85 and a heavier city of Haylen Bolts between 0.6 and 0.7, both at about 60 frames in a second. These numbers show how it works and promise nothing for another scene or device.
+
 ## What a frame costs
 
 The views of a frame skip what their cameras cannot see, sort their draws and choose their lights on the job system, in parallel, with no Lua involved. A frame that draws what the frame before it drew allocates nothing: the views keep their images, their G-buffers, their lists of draws and lights and their buffers, the effects keep their images for each view, and the pipelines live with the programs once a view made them. The thin G-buffer draws the opaque and masked surfaces once more, outlines add a pass of their instances and two passes over the part of the view that they reach, and ambient occlusion adds a pass at a quarter of the pixels of the view and one at all of them, while the lit surfaces of a view without effects read no occlusion image at all, through programs of their own. Only the frame thread records the passes and the draws.
