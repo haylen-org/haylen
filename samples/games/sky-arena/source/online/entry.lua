@@ -101,7 +101,7 @@ function Entry:join(role)
     return net.newPeer(Entry.lobbies, role, {lobby = self.lobby.id})
 end
 
--- Hears from the socket or the session itself that no server answers, also while a lobby still waits for one.
+-- Hears from the socket or the session itself that no server answers. A socket that was refused tells it at once, while a lobby waits out its time for the server.
 function Entry:watchServer()
     if self.socket and self.socket.state == 'closed' then
         self:fail('server', 'The WebSocket to the server closed.')
