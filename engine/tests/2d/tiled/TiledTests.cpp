@@ -1,6 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cmath>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -703,6 +705,40 @@ TEST_F(MapTest, FillsInTheClassMembersOfItsProject) {
     // clang-format on
     EXPECT_EQ(failure(R"({"propertyTypes": [{"type": "class", "members": []}]})"), R"(The file "maps/game.tiled-project" lacks the key "propertyTypes[0].name".)");
     EXPECT_EQ(failure(R"({"propertyTypes": [{"type": "class", "name": "Spawn", "members": [{"name": ""}]}]})"), R"(The key "propertyTypes[0].members[0].name" of "maps/game.tiled-project" needs a name, not "".)");
+}
+
+// A renderer that bakes the cells around a dug tile again visits those cells alone, in the order that the whole layer draws them, whatever the render order and the chunks of the map.
+TEST_F(MapTest, VisitsTheCellsOfAnAreaInTheOrderOfTheLayer) {
+    using Cell = std::array<int, 2>;
+    Layer2D grid{.name = "ground", .kind = Layer2D::Kind::Tile, .width = 40, .height = 30};
+    grid.gids.assign(1200, 1);
+    grid.gids[5 * 40 + 6] = 0;
+
+    Layer2D endless{.name = "ground", .kind = Layer2D::Kind::Tile, .infinite = true};
+    for (const Cell origin : {Cell{0, 0}, Cell{-16, -16}, Cell{16, 0}, Cell{0, -16}}) {
+        endless.chunks.push_back({.x = origin[0], .y = origin[1], .width = 16, .height = 16, .gids = std::vector<std::uint32_t>(256, 1)});
+    }
+
+    const Map2D::CellArea area{.left = -3, .top = -2, .right = 20, .bottom = 9};
+    for (const Map2D::RenderOrder order : {Map2D::RenderOrder::RightDown, Map2D::RenderOrder::RightUp, Map2D::RenderOrder::LeftDown, Map2D::RenderOrder::LeftUp}) {
+        Map2D map;
+        map.renderOrder = order;
+        for (const Layer2D* layer : {&grid, &endless}) {
+            std::vector<Cell> expected;
+            // clang-format off
+            map.forEachCell(*layer, [&](int column, int row, std::uint32_t) {
+                if (column >= area.left && column < area.right && row >= area.top && row < area.bottom) {
+                    expected.push_back({column, row});
+                }
+            });
+            // clang-format on
+
+            std::vector<Cell> visited;
+            map.forEachCell(*layer, area, [&visited](int column, int row, std::uint32_t) { visited.push_back({column, row}); });
+            EXPECT_FALSE(visited.empty());
+            EXPECT_EQ(visited, expected);
+        }
+    }
 }
 
 } // namespace haylen::tiled

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -177,6 +178,17 @@ class Map2D final : public assets::SharedAsset<Map2D> {
     // Visits the cells of a tile layer that hold a tile in the order the map renders them, calling `visit(column, row, gid)`.
     template <typename Visit> void forEachCell(const Layer2D& layer, Visit&& visit) const;
 
+    // Cells from the column `left` and the row `top` up to `right` and `bottom`, which lie outside.
+    struct CellArea {
+        int left = 0;
+        int top = 0;
+        int right = 0;
+        int bottom = 0;
+    };
+
+    // Visits the cells of an area alone, in the same order, so what follows a change of a few cells never walks the whole layer.
+    template <typename Visit> void forEachCell(const Layer2D& layer, const CellArea& area, Visit&& visit) const;
+
     // Returns the bottom-left corner where a cell places its tile image.
     [[nodiscard]] math::Vec2 getCellAnchor(int column, int row) const noexcept;
 
@@ -247,14 +259,24 @@ class Map2D final : public assets::SharedAsset<Map2D> {
 };
 
 template <typename Visit> void Map2D::forEachCell(const Layer2D& layer, Visit&& visit) const {
+    constexpr int kFirst = std::numeric_limits<int>::min();
+    constexpr int kLast = std::numeric_limits<int>::max();
+    forEachCell(layer, CellArea{.left = kFirst, .top = kFirst, .right = kLast, .bottom = kLast}, std::forward<Visit>(visit));
+}
+
+template <typename Visit> void Map2D::forEachCell(const Layer2D& layer, const CellArea& area, Visit&& visit) const {
     const bool reverseRows = renderOrder == RenderOrder::RightUp || renderOrder == RenderOrder::LeftUp;
     const bool reverseColumns = renderOrder == RenderOrder::LeftDown || renderOrder == RenderOrder::LeftUp;
     // clang-format off
     const auto visitGrid = [&](int left, int top, int columns, int rows, const std::vector<std::uint32_t>& gids) {
-        for (int step = 0; step < rows; ++step) {
-            const int row = reverseRows ? rows - 1 - step : step;
-            for (int across = 0; across < columns; ++across) {
-                const int column = reverseColumns ? columns - 1 - across : across;
+        const int firstRow = std::max(area.top, top) - top;
+        const int firstColumn = std::max(area.left, left) - left;
+        const int visitedRows = std::min(area.bottom, top + rows) - top - firstRow;
+        const int visitedColumns = std::min(area.right, left + columns) - left - firstColumn;
+        for (int step = 0; step < visitedRows; ++step) {
+            const int row = firstRow + (reverseRows ? visitedRows - 1 - step : step);
+            for (int across = 0; across < visitedColumns; ++across) {
+                const int column = firstColumn + (reverseColumns ? visitedColumns - 1 - across : across);
                 const std::uint32_t gid = gids[static_cast<std::size_t>(row * columns + column)];
                 if (gid != 0) {
                     visit(left + column, top + row, gid);
@@ -271,7 +293,9 @@ template <typename Visit> void Map2D::forEachCell(const Layer2D& layer, Visit&& 
 
     std::vector<const Layer2D::Chunk*> chunks;
     for (const Layer2D::Chunk& chunk : layer.chunks) {
-        chunks.push_back(&chunk);
+        if (chunk.x < area.right && chunk.y < area.bottom && chunk.x + chunk.width > area.left && chunk.y + chunk.height > area.top) {
+            chunks.push_back(&chunk);
+        }
     }
 
     std::sort(chunks.begin(), chunks.end(), [](const Layer2D::Chunk* lhs, const Layer2D::Chunk* rhs) { return lhs->y != rhs->y ? lhs->y < rhs->y : lhs->x < rhs->x; });

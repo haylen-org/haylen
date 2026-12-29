@@ -3,11 +3,14 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <limits>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/tiled/MapQuery2D.hpp"
@@ -177,7 +180,7 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, 
     const bool partial = cache.baked;
 
     // clang-format off
-    map->forEachCell(layer, [&](int column, int row, std::uint32_t gid) {
+    const auto place = [&](int column, int row, std::uint32_t gid) {
         const math::Vec2 anchor = map->getCellAnchor(column, row) + state.offset;
         const RegionKey key = regionOf(column, row, anchor.y, rows);
         if (partial && !cache.stale.contains(key)) {
@@ -211,8 +214,16 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, 
         } else {
             region.runs.back().instances.push_back(instance);
         }
-    });
+    };
     // clang-format on
+
+    if (partial) {
+        for (const tiled::Map2D::CellArea& area : findStaleAreas(cache, rows)) {
+            map->forEachCell(layer, area, place);
+        }
+    } else {
+        map->forEachCell(layer, place);
+    }
 
     // Stale regions whose cells all emptied disappear, and the others replace their old batches.
     if (partial) {
@@ -235,6 +246,23 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, 
     cache.stale.clear();
     cache.offset = state.offset;
     cache.baked = true;
+}
+
+// Regions that stand on one y share their block of columns with others, whose cells the bake skips, so each block is walked once.
+std::vector<tiled::Map2D::CellArea> TileMapRenderer2D::findStaleAreas(const LayerCache& cache, bool rows) {
+    std::vector<tiled::Map2D::CellArea> areas;
+    std::set<int> blocks;
+    for (const auto& [band, block] : cache.stale) {
+        const int left = block * kRegionCells;
+        if (!rows) {
+            const int top = static_cast<int>(band) * kRegionCells;
+            areas.push_back({.left = left, .top = top, .right = left + kRegionCells, .bottom = top + kRegionCells});
+        } else if (blocks.insert(block).second) {
+            areas.push_back({.left = left, .top = std::numeric_limits<int>::min(), .right = left + kRegionCells, .bottom = std::numeric_limits<int>::max()});
+        }
+    }
+
+    return areas;
 }
 
 void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options) {

@@ -134,6 +134,9 @@ class TileMapRenderer2D final {
     // Bakes a tile layer into regions of 32 by 32 cells, or into rows of cells that stand on the same y for `ysort`. A layer that baked before bakes only its stale regions again.
     void bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, bool rows) const;
 
+    // The areas of cells that hold every cell of the stale regions of a layer.
+    [[nodiscard]] static std::vector<tiled::Map2D::CellArea> findStaleAreas(const LayerCache& cache, bool rows);
+
     // Lists the indices of the objects an object layer draws, visible tile and text objects, in the order they draw.
     [[nodiscard]] static std::vector<std::size_t> drawnObjects(const tiled::Layer2D& layer);
     [[nodiscard]] math::Vec2 parallaxOffset(const Inherited& state, const View& view) const noexcept;
