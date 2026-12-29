@@ -37,7 +37,7 @@ void PlayArea::render(Context& context, const math::Rect2D&) {
     Widgets::showFocusRing(context, bounds, itemId, radius);
 }
 
-// A border as wide as the radius runs around the area with its inner edge on the rounded corners of the area, clipped to the area, so it covers the corners of the game and nothing past the edges.
+// A border as wide as the radius runs around the area with its inner edge on the rounded corners of the area. It draws clipped to the four bands along the edges of the area, since it covers nothing in the middle, where a border as large as the game would cost the GPU as much as a picture over the game.
 void PlayArea::paint(PaintContext& paintContext, Painter& painter) {
     if (radius <= 0.0F) {
         return;
@@ -47,9 +47,13 @@ void PlayArea::paint(PaintContext& paintContext, Painter& painter) {
     const float corner = std::min(radius, std::min(area.width, area.height) * 0.5F);
     const float reach = corner * 2.0F;
     const math::Color color = cornerColor.value_or(paintContext.getContext().getColor(Theme::Color::Background));
-    painter.pushClip(area);
-    painter.drawShape({.bounds = area.inset(math::Insets::uniform(-corner)), .radii = {reach, reach, reach, reach}, .color = math::Color::transparent(), .borderWidth = corner, .borderColor = color});
-    painter.popClip();
+    const graphics2d::Shape2D frame{.bounds = area.inset(math::Insets::uniform(-corner)), .radii = {reach, reach, reach, reach}, .color = math::Color::transparent(), .borderWidth = corner, .borderColor = color};
+    const math::Rect2D sides = area.inset(math::Insets{0.0F, corner, 0.0F, corner});
+    for (const math::Rect2D& band : {math::Rect2D{area.x, area.y, area.width, corner}, math::Rect2D{area.x, sides.getBottom(), area.width, corner}, math::Rect2D{area.x, sides.y, corner, sides.height}, math::Rect2D{area.getRight() - corner, sides.y, corner, sides.height}}) {
+        painter.pushClip(band);
+        painter.drawShape(frame);
+        painter.popClip();
+    }
 }
 
 bool PlayArea::describeAccessibility(Context&, platform::AccessibilityElement& element) const {

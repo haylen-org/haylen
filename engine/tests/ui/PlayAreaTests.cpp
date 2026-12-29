@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 #include <string>
 #include <vector>
@@ -241,7 +242,7 @@ TEST_F(PlayAreaTest, NavigatesWithATelevisionRemote) {
     EXPECT_EQ(findLastEvent("click").id, "back");
 }
 
-// A rounded play area covers the corners of the game outside its curve with the color around it, and only inside its bounds.
+// A rounded play area covers the corners of the game outside its curve with the color around it, clipped to the bands along the edges of the area, so no draw covers the middle of the game.
 TEST_F(PlayAreaTest, CoversTheCornersOfARoundedPlayArea) {
     getUi().unmount(*gui);
     auto rounded = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "playArea", "id": "stage", "width": 600, "height": 400, "radius": 16, "cornerColor": "#FF101418"}]})");
@@ -250,11 +251,11 @@ TEST_F(PlayAreaTest, CoversTheCornersOfARoundedPlayArea) {
     const std::optional<math::Color> parsed = math::Color::parse("#FF101418");
     ASSERT_TRUE(parsed.has_value());
     const math::Color corner = *parsed;
-    bool covered = false;
+    int covered = 0;
     const DrawListPlayer::Drawn drawn = inspect(getUi());
     for (const graphics2d::Shape2D& shape : drawn.shapes) {
         if (shape.borderColor == corner) {
-            covered = true;
+            ++covered;
             const math::Rect2D inner = shape.bounds.inset(math::Insets::uniform(shape.borderWidth));
             EXPECT_NEAR(inner.x, stage.x, 0.01F);
             EXPECT_NEAR(inner.y, stage.y, 0.01F);
@@ -265,7 +266,10 @@ TEST_F(PlayAreaTest, CoversTheCornersOfARoundedPlayArea) {
         }
     }
 
-    EXPECT_TRUE(covered);
+    EXPECT_EQ(covered, 4);
+    for (const math::Rect2D& band : {math::Rect2D{stage.x, stage.y, 600.0F, 16.0F}, math::Rect2D{stage.x, stage.y + 384.0F, 600.0F, 16.0F}, math::Rect2D{stage.x, stage.y + 16.0F, 16.0F, 368.0F}, math::Rect2D{stage.x + 584.0F, stage.y + 16.0F, 16.0F, 368.0F}}) {
+        EXPECT_TRUE(std::ranges::any_of(drawn.clips, [&band](const math::Rect2D& clip) { return std::abs(clip.x - band.x) < 0.01F && std::abs(clip.y - band.y) < 0.01F && std::abs(clip.width - band.width) < 0.01F && std::abs(clip.height - band.height) < 0.01F; })) << band.x << " " << band.y;
+    }
 }
 
 // Without a corner color the corners take the background of the theme, the color of the screen behind the GUIs, which a theme or a style changes.
