@@ -82,9 +82,10 @@ function Atmosphere:enter()
 
     local tree = nodes3d.tree(scene.world(self))
     self.sun = tree:add({name = 'Sun'})
-    self.sun:addComponent('light3d', {skyBody = 'sun', color = '#FFFAF2', intensity = 10, castsShadows = true})
+    self.sunLight = self.sun:addComponent('light3d', {skyBody = 'sun', color = '#FFFAF2', intensity = 10, castsShadows = true})
     self.moon = tree:add({name = 'Moon'})
-    self.moonLight = self.moon:addComponent('light3d', {skyBody = 'moon', color = '#CCE0FF', intensity = 0.04, castsShadows = true})
+    self.moonLight = self.moon:addComponent('light3d', {skyBody = 'moon', color = '#CCE0FF', intensity = 0.04, castsShadows = false})
+    self.night = false
     local sky = tree:add({name = 'Sky'})
     graphics3d.setEnvironment(sky:addComponent('environment3d'), self.sky)
     self.clock = sky:addComponent('timeOfDay3d', {hour = start.hour, day = start.day, latitude = math.rad(start.latitude), north = math.rad(90), moonAge = start.moonAge})
@@ -396,8 +397,8 @@ function Atmosphere:source()
     local lines = {
         string.format("local environment = lighting3d.newEnvironment({sky = 'atmosphere'%s%s})", stars, air),
         "graphics3d.setEnvironment(sky:addComponent('environment3d'), environment)",
-        "sun:addComponent('light3d', {skyBody = 'sun', intensity = 10, castsShadows = true})",
-        "moon:addComponent('light3d', {skyBody = 'moon', intensity = 0.04, castsShadows = true})",
+        "sun:addComponent('light3d', {skyBody = 'sun', intensity = 10, castsShadows = not night})",
+        "moon:addComponent('light3d', {skyBody = 'moon', intensity = 0.04, castsShadows = night})",
         string.format("sky:addComponent('timeOfDay3d', {hour = %.1f, day = %d, latitude = math.rad(%.0f), moonAge = %.1f, dayLength = %d})", clock:get('hour'), clock:get('day'), math.deg(clock:get('latitude')), clock:get('moonAge'), clock:get('dayLength')),
     }
 
@@ -422,6 +423,13 @@ function Atmosphere:update(dt)
     end
     local place = self.altitude > 0 and string.format('%d km over the sea level', self.altitude) or 'at the sea level'
     local minutes = math.floor(hour * 60) % 1440
+    -- A view holds the shadow map of one light of the sky, so the sun casts shadows by day and the moon by night.
+    local night = Atmosphere.heightOf(self.sun) < 0
+    if night ~= self.night then
+        self.night = night
+        self.sunLight:set('castsShadows', not night)
+        self.moonLight:set('castsShadows', night)
+    end
     self:status(string.format('%02d:%02d, sun at %.0f degrees, moon at %.0f degrees, bay %s', minutes // 60, minutes % 60, Atmosphere.heightOf(self.sun), Atmosphere.heightOf(self.moon), place))
 end
 
