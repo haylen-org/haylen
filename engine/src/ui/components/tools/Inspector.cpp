@@ -310,14 +310,14 @@ void Inspector::followEditors() {
 // Every row holds its label in a column as wide as `labelWidth`, whose tooltip is the hint of the property, then its editor, which the row turns off for a read-only property, and then its unit.
 void Inspector::refreshTypes() {
     core::Json rowTypes = core::Json::object();
-    rowTypes[std::string(kGroupType)] = {{"template", {{"kind", "sectionTitle"}, {"bind", {{"text", "label"}}}}}, {"interactive", false}};
+    rowTypes[std::string(kGroupType)] = {{"template", {{"kind", "haylen.sectionTitle"}, {"bind", {{"text", "label"}}}}}, {"interactive", false}};
 
     // clang-format off
     editors->forEach([&](std::string_view cellType, const core::Json& cell) {
-        const core::Json label{{"kind", "label"}, {"width", labelWidth}, {"wrap", false}, {"bind", {{"text", "label"}, {"tooltip", "hint"}}}};
-        const core::Json editor{{"kind", "row"}, {"gap", 0}, {"grow", 1}, {"bind", {{"enabled", "editable"}}}, {"children", core::Json::array({cell})}};
-        const core::Json unit{{"kind", "label"}, {"wrap", false}, {"bind", {{"text", "unit"}, {"visible", "hasUnit"}}}};
-        const core::Json row{{"kind", "row"}, {"style", {{"padding", {"space.small", "space.medium"}}}}, {"children", {label, editor, unit}}};
+        const core::Json label{{"kind", "haylen.label"}, {"width", labelWidth}, {"wrap", false}, {"bind", {{"text", "label"}, {"tooltip", "hint"}}}};
+        const core::Json editor{{"kind", "haylen.row"}, {"gap", 0}, {"grow", 1}, {"bind", {{"enabled", "editable"}}}, {"children", core::Json::array({cell})}};
+        const core::Json unit{{"kind", "haylen.label"}, {"wrap", false}, {"bind", {{"text", "unit"}, {"visible", "hasUnit"}}}};
+        const core::Json row{{"kind", "haylen.row"}, {"style", {{"padding", {"space.small", "space.medium"}}}}, {"children", {label, editor, unit}}};
         rowTypes[std::string(cellType)] = {{"template", row}, {"interactive", false}};
     });
     // clang-format on

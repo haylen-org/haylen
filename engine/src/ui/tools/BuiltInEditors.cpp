@@ -33,14 +33,14 @@ void BuiltInEditors::addKinds(PropertyEditors& editors) {
     integer["bind"].update({{"min", "min"}, {"max", "max"}, {"step", "step"}});
     core::Json number = makeNumberField("value", kNumberDecimals);
     number["bind"].update({{"min", "min"}, {"max", "max"}, {"step", "step"}});
-    const core::Json slider{{"kind", "slider"}, {"grow", 1}, {"showValue", false}, {"bind", {{"value", "value"}, {"min", "sliderMin"}, {"max", "sliderMax"}, {"step", "step"}, {"visible", "ranged"}}}};
+    const core::Json slider{{"kind", "haylen.slider"}, {"grow", 1}, {"showValue", false}, {"bind", {{"value", "value"}, {"min", "sliderMin"}, {"max", "sliderMax"}, {"step", "step"}, {"visible", "ranged"}}}};
 
-    editors.add({.type = "boolean", .property = {}}, {.cell = {{"kind", "toggle"}, {"bind", {{"checked", "value"}}}}, .show = &showBool, .read = &readBool, .accepts = &acceptsBool}, {});
+    editors.add({.type = "boolean", .property = {}}, {.cell = {{"kind", "haylen.toggle"}, {"bind", {{"checked", "value"}}}}, .show = &showBool, .read = &readBool, .accepts = &acceptsBool}, {});
     editors.add({.type = "integer", .property = {}}, {.cell = std::move(integer), .show = &showInteger, .read = &readInteger, .accepts = &acceptsInteger}, {});
     editors.add({.type = "number", .property = {}}, {.cell = makeRow({slider, number}), .show = &showNumber, .read = &readNumber, .accepts = &acceptsNumber}, {});
     editors.add({.type = "string", .property = {}}, {.cell = makeTextField("value", ""), .show = &showString, .read = &readString, .accepts = &acceptsString}, {});
-    editors.add({.type = std::string(PropertyEditors::kChoice), .property = {}}, {.cell = {{"kind", "combo"}, {"grow", 1}, {"bind", {{"items", "choices"}, {"selected", "value"}}}}, .show = &showChoice, .read = &readChoice, .accepts = &acceptsChoice}, {});
-    editors.add({.type = "color", .property = {}}, {.cell = {{"kind", "colorField"}, {"bind", {{"value", "value"}}}}, .show = &showColor, .read = &readColor, .accepts = &acceptsColor}, {});
+    editors.add({.type = std::string(PropertyEditors::kChoice), .property = {}}, {.cell = {{"kind", "haylen.combo"}, {"grow", 1}, {"bind", {{"items", "choices"}, {"selected", "value"}}}}, .show = &showChoice, .read = &readChoice, .accepts = &acceptsChoice}, {});
+    editors.add({.type = "color", .property = {}}, {.cell = {{"kind", "haylen.colorField"}, {"bind", {{"value", "value"}}}}, .show = &showColor, .read = &readColor, .accepts = &acceptsColor}, {});
 
     for (const Kind kind : {Kind::Vec2, Kind::Vec3, Kind::Dvec3, Kind::Vec4, Kind::Quat}) {
         core::Json fields = core::Json::array();
@@ -55,7 +55,7 @@ void BuiltInEditors::addKinds(PropertyEditors& editors) {
 }
 
 void BuiltInEditors::addStyles(PropertyEditors& editors) {
-    const core::Json swatch{{"kind", "colorField"}, {"bind", {{"value", "color"}, {"visible", "isColor"}}}};
+    const core::Json swatch{{"kind", "haylen.colorField"}, {"bind", {{"value", "color"}, {"visible", "isColor"}}}};
     editors.add({.type = std::string(PropertyEditors::kPaint), .property = {}}, {.cell = makeRow({swatch, makeTextField("text", "Color, role or gradient")}), .show = &showPaint, .read = &readPaint, .accepts = &acceptsPaint}, {});
 
     core::Json sides = core::Json::array();
@@ -83,7 +83,7 @@ void BuiltInEditors::addStyles(PropertyEditors& editors) {
     }
 
     shadow.push_back(makeTextField("color", "Color"));
-    shadow.push_back({{"kind", "checkbox"}, {"text", "Inset"}, {"bind", {{"checked", "inset"}}}});
+    shadow.push_back({{"kind", "haylen.checkbox"}, {"text", "Inset"}, {"bind", {{"checked", "inset"}}}});
     editors.add({.type = std::string(PropertyEditors::kShadow), .property = {}}, {.cell = makeRow(std::move(shadow)), .show = &showShadow, .read = &readShadow, .accepts = &acceptsShadow}, {});
 
     core::Json width = makeNumberField("width", kLengthDecimals);
@@ -94,7 +94,7 @@ void BuiltInEditors::addStyles(PropertyEditors& editors) {
         styles.push_back({{"id", style}, {"text", style}});
     }
 
-    const core::Json style = makeNamed({{"kind", "combo"}, {"items", std::move(styles)}, {"bind", {{"selected", "style"}}}}, "style");
+    const core::Json style = makeNamed({{"kind", "haylen.combo"}, {"items", std::move(styles)}, {"bind", {{"selected", "style"}}}}, "style");
     editors.add({.type = std::string(PropertyEditors::kBorder), .property = {}}, {.cell = makeRow({std::move(width), makeTextField("color", "Color"), style}), .show = &showBorder, .read = &readBorder, .accepts = &acceptsBorder}, {});
 }
 
@@ -107,16 +107,16 @@ core::Json BuiltInEditors::makeNamed(core::Json node, std::string_view field) {
 
 // The fields that no longer show their numbers side by side, such as at a large text scale, wrap onto more lines.
 core::Json BuiltInEditors::makeRow(core::Json children) {
-    return {{"kind", "row"}, {"gap", 8}, {"lineGap", 8}, {"wrap", true}, {"grow", 1}, {"children", std::move(children)}};
+    return {{"kind", "haylen.row"}, {"gap", 8}, {"lineGap", 8}, {"wrap", true}, {"grow", 1}, {"children", std::move(children)}};
 }
 
 // A number field takes any number unless the fields of its editor bind its range.
 core::Json BuiltInEditors::makeNumberField(std::string_view field, int decimals) {
-    return {{"kind", "numberField"}, {"grow", 1}, {"minWidth", 0}, {"decimals", decimals}, {"step", 1}, {"min", std::numeric_limits<double>::lowest()}, {"max", std::numeric_limits<double>::max()}, {"bind", {{"value", field}}}};
+    return {{"kind", "haylen.numberField"}, {"grow", 1}, {"minWidth", 0}, {"decimals", decimals}, {"step", 1}, {"min", std::numeric_limits<double>::lowest()}, {"max", std::numeric_limits<double>::max()}, {"bind", {{"value", field}}}};
 }
 
 core::Json BuiltInEditors::makeTextField(std::string_view field, std::string_view placeholder) {
-    core::Json node{{"kind", "textField"}, {"grow", 1}, {"minWidth", 0}, {"bind", {{"value", field}}}};
+    core::Json node{{"kind", "haylen.textField"}, {"grow", 1}, {"minWidth", 0}, {"bind", {{"value", field}}}};
     if (!placeholder.empty()) {
         node["placeholder"] = placeholder;
     }

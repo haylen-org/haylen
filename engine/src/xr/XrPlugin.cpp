@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/LifetimesClient.hpp"
@@ -55,7 +56,7 @@ void XrPlugin::start(core::Engine& engine) {
 
     // The button that enters XR joins the UI of an app that keeps the UI.
     if (ui::Ui* ui = engine.findService<ui::Ui>()) {
-        button = ui->getComponents().add<XrButton>(std::string(XrButton::kKind), [this] { return std::make_unique<XrButton>(xr); }, getLifetime());
+        button = ui->getComponents().add<XrButton>(core::BuiltInName::write(XrButton::kKind), [this] { return std::make_unique<XrButton>(xr); }, getLifetime());
     }
 }
 

@@ -7,6 +7,7 @@
 #include <iterator>
 
 #include "debug/InspectorWindow.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Key.hpp"
@@ -123,12 +124,12 @@ core::Json SelectionOverlay::buildTree() const {
         items.push_back({{"id", core::EnumNames<graphics::GizmoMode>::name(mode)}, {"text", getModeLabel(mode)}});
     }
 
-    core::Json modes{{"kind", "segmentedControl"}, {"id", kModesId}, {"items", std::move(items)}, {"selected", core::EnumNames<graphics::GizmoMode>::name(shownMode)}};
-    core::Json space{{"kind", "button"}, {"id", kSpaceId}, {"text", getSpaceLabel(shownSpace)}};
-    core::Json bar{{"kind", "row"}, {"id", kBarId}, {"align", "center"}, {"margin", {{"top", kBarGap}}}, {"visible", barShown}, {"children", core::Json::array({std::move(modes), std::move(space)})}};
-    core::Json top{{"kind", "column"}, {"children", core::Json::array({std::move(bar)})}};
-    core::Json drawn{{"kind", SelectionSurface::kKind}, {"id", kSurfaceId}};
-    return {{"kind", "stack"}, {"theme", ui::Theme::kDebugName}, {"children", core::Json::array({std::move(drawn), std::move(top)})}};
+    core::Json modes{{"kind", "haylen.segmentedControl"}, {"id", kModesId}, {"items", std::move(items)}, {"selected", core::EnumNames<graphics::GizmoMode>::name(shownMode)}};
+    core::Json space{{"kind", "haylen.button"}, {"id", kSpaceId}, {"text", getSpaceLabel(shownSpace)}};
+    core::Json bar{{"kind", "haylen.row"}, {"id", kBarId}, {"align", "center"}, {"margin", {{"top", kBarGap}}}, {"visible", barShown}, {"children", core::Json::array({std::move(modes), std::move(space)})}};
+    core::Json top{{"kind", "haylen.column"}, {"children", core::Json::array({std::move(bar)})}};
+    core::Json drawn{{"kind", core::BuiltInName::write(SelectionSurface::kKind)}, {"id", kSurfaceId}};
+    return {{"kind", "haylen.stack"}, {"theme", ui::Theme::kDebugName}, {"children", core::Json::array({std::move(drawn), std::move(top)})}};
 }
 
 // A segment that a drag picks goes back to the mode that drags, since the drag keeps its mode until it ends.

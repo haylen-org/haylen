@@ -16,6 +16,7 @@
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/PropertyReader.hpp"
+#include "ui/components/containers/Scroll.hpp"
 
 namespace haylen::ui {
 
@@ -101,7 +102,7 @@ void CellTemplate::flatten(const core::Json& node, std::size_t parent, std::size
 
     // Every kind that builds on a collection scrolls, such as a data grid, so a template rejects it with the scroll.
     const std::unique_ptr<Component> probe = registry.create(kindName);
-    if (kindName == "scroll" || dynamic_cast<const Collection*>(probe.get()) != nullptr) {
+    if (dynamic_cast<const Scroll*>(probe.get()) != nullptr || dynamic_cast<const Collection*>(probe.get()) != nullptr) {
         throw std::invalid_argument("The template of the type \"" + name + "\" cannot hold a \"scroll\" or a kind of collection, such as \"collection\" or \"dataGrid\".");
     }
 

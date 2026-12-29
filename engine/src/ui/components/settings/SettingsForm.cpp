@@ -4,6 +4,7 @@
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
+#include "ui/components/text/SectionTitle.hpp"
 
 namespace haylen::ui {
 
@@ -49,7 +50,7 @@ float SettingsForm::getSpacingBefore(Context& context, const Component& child, b
     }
 
     const float spacing = context.getMetric(Theme::Metric::ItemSpacing);
-    return child.getKind() == "sectionTitle" ? spacing * 2.0F : spacing * 0.5F;
+    return dynamic_cast<const SectionTitle*>(&child) != nullptr ? spacing * 2.0F : spacing * 0.5F;
 }
 
 } // namespace haylen::ui

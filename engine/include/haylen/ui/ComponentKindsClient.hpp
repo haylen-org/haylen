@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `15ab8e3b177fec3cfa3937c9aa38882b2877ce3cea56f3d7298f37f48e2652f9`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b3681693ced28c5862503b007e51437a19309bb72740e0655c0c170aed34ca09`.
 #pragma once
 
 #include <cstdint>
@@ -15,7 +15,7 @@
 
 namespace haylen::ui {
 
-// The client of the service `haylen.ui.ComponentKinds`, which calls the table of its provider. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
+// The client of the service `haylen.ui.ComponentKinds`, which calls the table of its provider. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. A kind of a plugin or an app that takes the name of a built-in kind without replacing it answers that name, and the full name, such as `haylen.button`, always means the built-in kind or the one that replaces it.
 class ComponentKindsClient final {
   public:
     // What the nodes of a kind are: the type of their properties, the children they hold, the parts, style properties and variants that styles name, whether the focus reaches them and what makes them a control.

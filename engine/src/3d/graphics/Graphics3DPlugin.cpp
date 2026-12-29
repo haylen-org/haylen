@@ -429,7 +429,7 @@ void Graphics3DPlugin::addModelViews(core::Engine& engine) {
     }
 
     ui::ComponentRegistry& components = ui->getComponents();
-    const std::string kind(ModelView3D::kKind);
+    const std::string kind = core::BuiltInName::write(ModelView3D::kKind);
     modelViews = components.add<ModelView3D>(kind, [&engine] { return std::make_unique<ModelView3D>(engine); }, getLifetime());
     modelPreviews = components.getFilePreviews().add("model3d", {.kind = kind, .property = "model"}, getLifetime());
 }

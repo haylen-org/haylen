@@ -765,11 +765,10 @@ TEST_F(UiServicesTest, EndsTheGuisThatAnAppStillHoldsAsItStops) {
     }
 }
 
-TEST_F(UiServicesTest, RefusesAKindThatTakesTheNameOfAnotherOrNamesNoType) {
+TEST_F(UiServicesTest, RefusesAKindThatReplacesNoneOrNamesNoType) {
     frames(1);
     const auto kinds = getEngine().getClient<ComponentKindsClient>();
     DialKind& kind = dialKind.emplace(addDialType());
-    EXPECT_EQ(resultOf([&] { kinds.add("button", {.type = kind.type}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { kinds.add("gauge", {.type = 1'000'000U}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_NOT_FOUND);
     EXPECT_EQ(resultOf([&] { kinds.add("gauge", {.type = kind.type, .replaces = true}, kind.getClient(), test::Owners::make(getEngine())); }), HAYLEN_RESULT_INVALID);
 }
@@ -966,6 +965,25 @@ TEST_F(UiServicesTest, ReplacesABuiltInKindWhileItLives) {
     frames(2);
     EXPECT_EQ(kind.dials.size(), 1U);
     EXPECT_GT(getBounds(*builtIn, "play").width, 0.0F);
+}
+
+// A kind of a plugin that takes the name of a built-in kind without replacing it builds the nodes that trees name short, while the full name and the GUIs of the engine keep the built-in kind, and a theme styles each one by its own name.
+TEST_F(UiServicesTest, AnswersTheNameOfABuiltInKindWithoutReplacingIt) {
+    frames(1);
+    const auto kinds = getEngine().getClient<ComponentKindsClient>();
+    DialKind& kind = dialKind.emplace(addDialType());
+    const HaylenOwner owner = test::Owners::make(getEngine());
+    kinds.add("button", {.type = kind.type}, kind.getClient(), owner);
+    EXPECT_EQ(resultOf([&] { kinds.add("button", {.type = kind.type}, kind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { kinds.add("haylen.gauge", {.type = kind.type}, kind.getClient(), owner); }), HAYLEN_RESULT_INVALID);
+
+    getUi().addTheme(getEngine(), core::JsonReader(core::Json::parse(R"({"name": "wide", "components": {"button": {"width": 90}, "haylen.button": {"width": 210}}})"), "theme.json"));
+    getUi().setTheme("wide");
+    auto gui = mount(R"({"kind": "column", "align": "start", "alignItems": "start", "children": [{"kind": "button", "id": "dial", "level": 2}, {"kind": "haylen.button", "id": "play", "text": "Play"}]})");
+    frames(2);
+    ASSERT_EQ(kind.dials.size(), 1U);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "dial").width, 90.0F);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "play").width, 210.0F);
 }
 
 // A layer of a plugin takes the pointer from the GUIs under it and paints over them until it is removed.

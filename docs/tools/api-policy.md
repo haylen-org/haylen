@@ -197,7 +197,7 @@ Only the engine takes the prefix `haylen.`. The plugin set refuses it for a plug
 
 What an app or a plugin adds by name to a registry of the engine keeps its name when a later version of the engine takes the same one:
 
-- An easing, a component type and a transition effect of an app answers its short name before a built-in one, until its connection ends. The built-in one always answers its full name, such as `haylen.quadOut` or `haylen.fade`.
+- An easing, a component type of nodes, a component kind of the UI and a transition effect of an app answers its short name before a built-in one, until its connection ends. The built-in one always answers its full name, such as `haylen.quadOut`, `haylen.label` or `haylen.fade`.
 - An event, an asset type, an interpolator and a motion that a later version of the engine adds is known to scripts by its full name alone, `haylen.<name>`, so a short name that a script already uses keeps its meaning.
 - Nothing that an app or a plugin adds starts with `haylen.`, and two things that apps and plugins add under one name stay an error, which names it.
 

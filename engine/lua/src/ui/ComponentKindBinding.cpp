@@ -71,7 +71,8 @@ int ComponentKindBinding::add(lua_State* L) {
     const lua::Owners::Listener listener = lua::Owners::readOwner(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     if (engine.getPhase() == haylen::core::Engine::Phase::Reload) {
-        requireSameNodes(engine, components.findKind(name), description, properties, name);
+        const haylen::ui::KindDescriptor* answering = components.findKind(name);
+        requireSameNodes(engine, answering != nullptr && !answering->isBuiltIn() ? answering : nullptr, description, properties, name);
     }
 
     description.type = &PropertySlots::describe(engine.getTypes(), getTypeName(name), properties, owner);

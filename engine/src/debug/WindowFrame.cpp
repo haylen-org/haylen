@@ -56,11 +56,11 @@ core::Json WindowFrame::buildTree(ui::Ui& ui) const {
     const float left = window->getSide() == Window::Side::Start ? safe.x + kMargin : safe.getRight() - width - kMargin;
     const math::Vec2 place = ui.getContext().toDesign(math::Vec2{left, safe.y + kMargin});
 
-    core::Json body{{"kind", "column"}, {"id", Window::kBodyId}, {"children", window->buildBody()}};
-    core::Json area{{"kind", "scroll"}, {"scrollbar", true}, {"fill", true}, {"grow", 1}, {"children", core::Json::array({std::move(body)})}};
-    core::Json frame{{"kind", "window"}, {"id", kWindowId}, {"theme", ui::Theme::kDebugName}, {"title", std::string(window->getTitle())}, {"closable", true}, {"x", place.x}, {"y", place.y}, {"width", width}, {"height", height}};
+    core::Json body{{"kind", "haylen.column"}, {"id", Window::kBodyId}, {"children", window->buildBody()}};
+    core::Json area{{"kind", "haylen.scroll"}, {"scrollbar", true}, {"fill", true}, {"grow", 1}, {"children", core::Json::array({std::move(body)})}};
+    core::Json frame{{"kind", "haylen.window"}, {"id", kWindowId}, {"theme", ui::Theme::kDebugName}, {"title", std::string(window->getTitle())}, {"closable", true}, {"x", place.x}, {"y", place.y}, {"width", width}, {"height", height}};
     frame["children"] = core::Json::array({std::move(area)});
-    return {{"kind", "column"}, {"children", core::Json::array({std::move(frame)})}};
+    return {{"kind", "haylen.column"}, {"children", core::Json::array({std::move(frame)})}};
 }
 
 bool WindowFrame::deliver() {

@@ -40,7 +40,7 @@ TEST_F(PropertyEditorsServiceTest, EditsAPropertyWithTheEditorOfAPluginInCWhileI
     EXPECT_EQ(found.editor->read(kGain, gain, "percent", 25.0), core::Variant::fromNumber(0.25));
     EXPECT_THROW(static_cast<void>(found.editor->read(kGain, gain, "percent", "loud")), std::invalid_argument);
 
-    EXPECT_EQ(findCell(core::Variant::fromString("loud")), "textField");
+    EXPECT_EQ(findCell(core::Variant::fromString("loud")), "haylen.textField");
     fixture.retire();
     EXPECT_NE(findCell(gain), "slider");
 }

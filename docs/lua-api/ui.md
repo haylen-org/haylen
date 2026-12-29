@@ -4910,7 +4910,7 @@ ui.mount(card)
 
 #### ui.kinds()
 
-Returns a sorted list of the names of every component kind: the 82 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds.
+Returns a sorted list of the names of every component kind: the 82 kinds of this page, the kinds that C++ plugins register and the kinds that [`ui.addComponent`](#uiaddcomponentkind-definition-options) adds. A kind of the engine whose name a kind of the app or a plugin answers stands under its full name, such as `haylen.label`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -4924,7 +4924,23 @@ end
 
 Adds a component kind of the app, whose nodes take the properties that it declares, hold the tree that its function `build` returns for them and draw what its function `paint` records under that tree, and returns a [`Connection`](signal.md#connection) that removes it. A kind joins the module like the kinds of the engine, so `ui.profileCard{title = 'Ada'}` builds its node, and a GUI builds the tree of a node again whenever a property of the node changes, through [`gui:set`](#guisetid-properties) or the [handle of the node](#guinodeid). The node takes the size of its tree, or the size that its `width` and `height` give it when the kind has no `build`, and its properties reach tweens and the inspector like the properties of any other kind. The kind lasts until the connection disconnects or its owner ends, after which trees no longer build it while the nodes it made keep the tree that they made last. A name whose kind left takes a kind again, with the same properties as before. A module that [reloads](hot-reload.md#how-a-module-reloads) adds its kind again while the nodes stay on the screen: they keep the values of their properties and build and paint with the new functions and styles.
 
-The name of a kind is letters and digits that start with a lowercase letter, such as `'profileCard'`. The definition takes these keys:
+The name of a kind is letters and digits that start with a lowercase letter, such as `'profileCard'`. A kind that takes the name of a kind of the engine answers that name in the trees, the calls and the themes of the app until its connection ends, so a kind that a later version of the engine adds breaks no app. The full name, such as `haylen.label`, always means the kind of the engine, and the GUIs that the engine builds itself, such as an alert, keep to it:
+
+```lua
+local ui = require('haylen.ui')
+
+-- The label of the app writes its text in the text of the engine, which the full name reaches.
+ui.addComponent('label', {
+    properties = {text = ''},
+    build = function(label)
+        return ui.node('haylen.label', {text = '> ' .. label.text})
+    end,
+})
+
+ui.mount(ui.label{text = 'Ready'})
+```
+
+The definition takes these keys:
 
 | Key | Type | Meaning |
 | --- | --- | --- |
@@ -4961,10 +4977,10 @@ Each entry of the list of `paint` is a table whose key `draw` names its drawing.
 These errors can happen:
 
 - A name that is not letters and digits starting with a lowercase letter raises `A component kind of Lua needs a name of letters and digits that starts with a lowercase letter, such as "profileCard".`.
-- A name that a kind holds, a kind of the engine among them, raises `The component kind "<kind>" is already registered.`.
+- A name that another kind of the app or of a plugin holds raises `The component kind "<kind>" is already registered.`.
 - A definition without `build` and `paint`, or with another value than a function in either, raises `The component kind "<kind>" needs the function "build", which returns the node table of the tree of a node from its properties, the function "paint", which records the drawings of a node into a list, or both.`.
 - A default value of another type raises `The property "<name>" of the component kind "<kind>" takes a boolean, a number, a string, a vector, a quaternion or a color as its default value.`, and a property that every node takes, such as `width`, raises `The property "<name>" of the component kind "<kind>" is a property of every node. Give it another name.`.
-- A kind added again with other properties, or with another `range`, `options`, `unit`, `group`, `hint` or `asset` of one, raises `The component kind "<kind>" holds other properties than the type of the name that the app added before, or its name belongs to a type of the engine. Restart the app to change the properties of a component kind.`.
+- A kind added again with other properties, or with another `range`, `options`, `unit`, `group`, `hint` or `asset` of one, raises `The component kind "<kind>" holds other properties than the type of the name that the app added before. Restart the app to change the properties of a component kind.`.
 - A kind that a hot reload adds again with other `parts`, `states` or `styleProperties` restarts the app with the reason `The component kind "<kind>" holds other parts, states or style properties than the nodes that show were made with. Restart the app to change them.`.
 - A `variants` that is no table raises `The "variants" of the component kind "<kind>" must map the name of each variant to its style, such as "{primary = {background = 'accent'}}".`, and a style that names a part the kind does not have raises `The property "style.<part>" of a "<kind>" names no part of a "<kind>", whose parts are <parts>.`, with `variants.<variant>.<part>` for the style of a variant.
 - A `styleProperties` that is no table raises `The style properties of the component kind "<kind>" must map the name of each to its initial value, a color or a number, such as {needle = 'accent', needleWidth = 2}.`, an initial value of another type raises `The style property "<name>" of the component kind "<kind>" takes a color or a finite number as its initial value.`, a name that is not letters and digits starting with a lowercase letter raises `The style property "<name>" of the component kind "<kind>" needs a name of letters and digits that starts with a lowercase letter, such as "needleColor".`, and the name of a part raises `The style property "<name>" of the component kind "<kind>" has the name of a part of the kind. Give it another name.`.

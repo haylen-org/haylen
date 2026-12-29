@@ -73,7 +73,7 @@ core::Json StatsWindow::makeGrid(std::string_view id, float height, std::initial
         described.push_back(std::move(entry));
     }
 
-    return {{"kind", "dataGrid"}, {"id", id}, {"height", height}, {"columns", std::move(described)}};
+    return {{"kind", "haylen.dataGrid"}, {"id", id}, {"height", height}, {"columns", std::move(described)}};
 }
 
 core::Json StatsWindow::buildBody() {
@@ -89,8 +89,8 @@ core::Json StatsWindow::buildBody() {
     shownLog.clear();
     connected = nullptr;
 
-    const auto label = [](std::string_view id) { return core::Json{{"kind", "label"}, {"id", id}, {"text", ""}}; };
-    const auto column = [](std::string_view id, core::Json children) { return core::Json{{"kind", "column"}, {"id", id}, {"children", std::move(children)}}; };
+    const auto label = [](std::string_view id) { return core::Json{{"kind", "haylen.label"}, {"id", id}, {"text", ""}}; };
+    const auto column = [](std::string_view id, core::Json children) { return core::Json{{"kind", "haylen.column"}, {"id", id}, {"children", std::move(children)}}; };
 
     core::Json items = core::Json::array();
     for (const Section& section : kSections) {
@@ -101,7 +101,7 @@ core::Json StatsWindow::buildBody() {
     const core::Json sections = core::Json::array({
         makeGrid("profiler", kTableHeight, {"Scope", "Time in ms", "Calls"}),
         column("scenesSection", core::Json::array({label("noScenes"), makeGrid("scenes", kTableHeight, {"Scene", "State", "Mode", "Transparent"})})),
-        column("drawingsSection", core::Json::array({{{"kind", "label"}, {"text", kDrawingsHint}, {"color", "textMuted"}}, column("drawings", core::Json::array())})),
+        column("drawingsSection", core::Json::array({{{"kind", "haylen.label"}, {"text", kDrawingsHint}, {"color", "textMuted"}}, column("drawings", core::Json::array())})),
         makeGrid("rendering", kTableHeight, {"Counter", "Value"}),
         column("layoutSection", core::Json::array({label("layoutWork"), label("layoutRoots")})),
         column("resourcesSection", core::Json::array({label("memory"), label("trackedMemory"), label("counts"), label("assets"), label("voices"), label("bodies"), column("pools", core::Json::array())})),
@@ -111,10 +111,10 @@ core::Json StatsWindow::buildBody() {
         column("monitors", core::Json::array()),
         column("log", core::Json::array()),
     });
-    const core::Json frames{{"kind", "chart"}, {"id", "frames"}, {"height", kChartHeight}, {"min", 0.0}, {"max", kFrameChartMaximum}, {"series", core::Json::array({{{"id", "frames"}, {"values", core::Json::array()}}})}};
+    const core::Json frames{{"kind", "haylen.chart"}, {"id", "frames"}, {"height", kChartHeight}, {"min", 0.0}, {"max", kFrameChartMaximum}, {"series", core::Json::array({{{"id", "frames"}, {"values", core::Json::array()}}})}};
     return core::Json::array({
         label("frame"), label("frameDetail"), frames, label("eventLoop"), label("stale"),
-        {{"kind", "accordion"}, {"id", "sections"}, {"multiple", true}, {"items", items}, {"expanded", core::Json::array({"profiler", "scenes", "drawings", "rendering", "layout", "resources", "monitors", "log"})}, {"children", sections}},
+        {{"kind", "haylen.accordion"}, {"id", "sections"}, {"multiple", true}, {"items", items}, {"expanded", core::Json::array({"profiler", "scenes", "drawings", "rendering", "layout", "resources", "monitors", "log"})}, {"children", sections}},
     });
     // clang-format on
 }
@@ -306,7 +306,7 @@ void StatsWindow::updateDrawings(ui::Gui& gui) {
         shownChecks.clear();
         for (std::size_t index = 0; index < drawingNames.size(); ++index) {
             const bool checked = debug.isDrawing(drawingNames[index]);
-            toggles.push_back({{"kind", "toggle"}, {"id", formatId(kDrawingPrefix, index)}, {"text", drawingNames[index]}, {"checked", checked}});
+            toggles.push_back({{"kind", "haylen.toggle"}, {"id", formatId(kDrawingPrefix, index)}, {"text", drawingNames[index]}, {"checked", checked}});
             shownChecks.push_back(checked);
         }
 
@@ -378,7 +378,7 @@ void StatsWindow::updatePools(ui::Gui& gui) {
         shownPools.clear();
         forgetTexts(kPoolPrefix);
         for (std::size_t index = 0; index < pools.size(); ++index) {
-            bars.push_back({{"kind", "progress"}, {"id", formatId(kPoolPrefix, index)}});
+            bars.push_back({{"kind", "haylen.progress"}, {"id", formatId(kPoolPrefix, index)}});
             shownPools.emplace_back(pools[index].name);
         }
 
@@ -449,8 +449,8 @@ void StatsWindow::updateMonitors(ui::Gui& gui) {
         shownMonitors.clear();
         forgetTexts(kMonitorValuePrefix);
         for (std::size_t index = 0; index < monitors.size(); ++index) {
-            charts.push_back({{"kind", "label"}, {"id", formatId(kMonitorValuePrefix, index)}, {"text", ""}});
-            charts.push_back({{"kind", "chart"}, {"id", formatId("monitor", index)}, {"height", kMonitorHeight}, {"series", core::Json::array({{{"id", "values"}, {"values", core::Json::array()}}})}});
+            charts.push_back({{"kind", "haylen.label"}, {"id", formatId(kMonitorValuePrefix, index)}, {"text", ""}});
+            charts.push_back({{"kind", "haylen.chart"}, {"id", formatId("monitor", index)}, {"height", kMonitorHeight}, {"series", core::Json::array({{{"id", "values"}, {"values", core::Json::array()}}})}});
             shownMonitors.push_back(monitors[index]->getName());
         }
 
@@ -477,7 +477,7 @@ void StatsWindow::updateLog(ui::Gui& gui) {
 
     core::Json lines = core::Json::array();
     for (const LogLine& entry : log) {
-        lines.push_back({{"kind", "label"}, {"text", entry.message}, {"color", getLevelColor(entry.level)}});
+        lines.push_back({{"kind", "haylen.label"}, {"text", entry.message}, {"color", getLevelColor(entry.level)}});
     }
 
     gui.replaceChildren("log", lines);

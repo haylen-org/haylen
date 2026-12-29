@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `12e86075440c6255c0a804ff82ea90881ce76e295662f7992ede17a4123d84de`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `362bdca446e546072adc595a91e93380c70e2a7b616a85c79d904751f16e58fa`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1157,7 +1157,7 @@ typedef struct HaylenUiMessageStylesTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenUiComponentKindsTable`.
 static const char HAYLEN_UI_COMPONENT_KINDS_SERVICE[] = "haylen.ui.ComponentKinds";
 
-// The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
+// The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. A kind of a plugin or an app that takes the name of a built-in kind without replacing it answers that name, and the full name, such as `haylen.button`, always means the built-in kind or the one that replaces it.
 typedef struct HaylenUiComponentKindsTable {
     // Adds a kind under an owner whose end removes it, after which trees no longer build it while its nodes on screen stay until their GUI unmounts. Every property of the registered type becomes a property of the kind, which lays the node out again and paints it when it changes. A kind that replaces a built-in kind builds every node of that name until it leaves, when the built-in kind builds them again.
     HaylenResult (*add)(void* self, HaylenString kind, const HaylenUiComponentKindsDescription* description, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error);

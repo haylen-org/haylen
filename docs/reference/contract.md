@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 607 of the contract.
+The engine follows version 608 of the contract.
 
 ## The context ai
 
@@ -23060,7 +23060,7 @@ In Lua: the module `haylen.ui` reaches it.
 
 ### `haylen.ui.ComponentKinds`
 
-A registry service. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. The C++ layer calls it through `ui::ComponentKindsClient` and implements it through `ui::ComponentKindsProvider`.
+A registry service. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. A kind of a plugin or an app that takes the name of a built-in kind without replacing it answers that name, and the full name, such as `haylen.button`, always means the built-in kind or the one that replaces it. The C++ layer calls it through `ui::ComponentKindsClient` and implements it through `ui::ComponentKindsProvider`.
 
 In Lua: the module `haylen.ui` reaches it.
 
@@ -23081,7 +23081,7 @@ What the nodes of a kind are: the type of their properties, the children they ho
 | `styleProperties` | `variant` | The values of the style that the kind declares for itself, a map from the name of each to its initial value, a color as the styles write it, such as `accent` or `#FFE5484D`, or a number, which the styles of the kind and of the theme set under `properties`, or nothing. |
 | `styles` | `variant` | The style of the kind, a map with the `style` of the kind and its `variants` by name, in the form of the component styles of a theme, which the styles of the theme apply over, or nothing. |
 | `focusable` | `bool` | Whether the focus reaches the nodes, from the keys, the gamepads, the remotes, a press and the screen readers. |
-| `replaces` | `bool` | Whether the kind replaces the built-in kind of its name while it lives. |
+| `replaces` | `bool` | Whether the kind replaces the built-in kind of its name while it lives, also in the trees that the engine builds. |
 | `control` | `object<ComponentControl> or none` | What makes the nodes a control, or none for nodes that only lay out and paint. |
 
 ### `haylen.ui.FilePreviews`

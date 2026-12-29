@@ -69,7 +69,7 @@ core::Json AlertScreen::buildAlertTree() const {
         buttons.push_back({{"id", action->id}, {"text", action->text}, {"variant", variant}});
     }
 
-    core::Json tree = {{"kind", "dialog"}, {"buttons", std::move(buttons)}};
+    core::Json tree = {{"kind", "haylen.dialog"}, {"buttons", std::move(buttons)}};
     if (!alert.title.is_null()) {
         tree["title"] = alert.title;
     }
@@ -85,25 +85,25 @@ core::Json AlertScreen::buildAlertTree() const {
 core::Json AlertScreen::buildSheetTree() const {
     core::Json children = core::Json::array();
     if (!alert.title.is_null()) {
-        children.push_back({{"kind", "label"}, {"text", alert.title}, {"font", "button"}, {"color", "textMuted"}, {"textAlign", "center"}});
+        children.push_back({{"kind", "haylen.label"}, {"text", alert.title}, {"font", "button"}, {"color", "textMuted"}, {"textAlign", "center"}});
     }
 
     if (!alert.message.is_null()) {
-        children.push_back({{"kind", "label"}, {"text", alert.message}, {"font", "caption"}, {"color", "textMuted"}, {"textAlign", "center"}});
+        children.push_back({{"kind", "haylen.label"}, {"text", alert.message}, {"font", "caption"}, {"color", "textMuted"}, {"textAlign", "center"}});
     }
 
     const Navigation::Alert::Action* cancel = alert.findCancel();
     for (const Navigation::Alert::Action& action : alert.actions) {
         if (&action != cancel) {
-            children.push_back({{"kind", "button"}, {"id", action.id}, {"text", action.text}, {"variant", action.role == Navigation::Alert::Role::Destructive ? "destructive" : "default"}, {"align", "stretch"}});
+            children.push_back({{"kind", "haylen.button"}, {"id", action.id}, {"text", action.text}, {"variant", action.role == Navigation::Alert::Role::Destructive ? "destructive" : "default"}, {"align", "stretch"}});
         }
     }
 
     if (cancel != nullptr) {
-        children.push_back({{"kind", "button"}, {"id", cancel->id}, {"text", cancel->text}, {"variant", "default"}, {"align", "stretch"}});
+        children.push_back({{"kind", "haylen.button"}, {"id", cancel->id}, {"text", cancel->text}, {"variant", "default"}, {"align", "stretch"}});
     }
 
-    return {{"kind", "column"}, {"padding", 28}, {"alignItems", "stretch"}, {"children", std::move(children)}};
+    return {{"kind", "haylen.column"}, {"padding", 28}, {"alignItems", "stretch"}, {"children", std::move(children)}};
 }
 
 // The screen hears the events of its own GUI, so the answer of the dialog or the press of a button chooses an action.

@@ -36,9 +36,9 @@ core::Json FilePreview::makeChildren() {
 core::Json FilePreview::makeFallback() const {
     const std::string_view path = file;
     const std::string_view name = path.substr(path.find_last_of('/') + 1);
-    core::Json title{{"kind", "label"}, {"text", name}, {"font", "heading"}, {"textAlign", "center"}};
-    core::Json caption{{"kind", "label"}, {"text", PropertyWriter::toJson(noPreviewText)}, {"font", "caption"}, {"textAlign", "center"}, {"wrap", true}};
-    return core::Json{{"kind", "column"}, {"justify", "center"}, {"alignItems", "center"}, {"children", core::Json::array({std::move(title), std::move(caption)})}};
+    core::Json title{{"kind", "haylen.label"}, {"text", name}, {"font", "heading"}, {"textAlign", "center"}};
+    core::Json caption{{"kind", "haylen.label"}, {"text", PropertyWriter::toJson(noPreviewText)}, {"font", "caption"}, {"textAlign", "center"}, {"wrap", true}};
+    return core::Json{{"kind", "haylen.column"}, {"justify", "center"}, {"alignItems", "center"}, {"children", core::Json::array({std::move(title), std::move(caption)})}};
 }
 
 math::Vec2 FilePreview::measureContent(LayoutContext& layout, const Constraints& constraints) {

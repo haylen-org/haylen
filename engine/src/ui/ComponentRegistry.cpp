@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "core/VariantJson.hpp"
+#include "haylen/core/BuiltInName.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/ui/style/ComponentStyle.hpp"
@@ -26,12 +27,12 @@ std::string ComponentRegistry::describeTaken(std::string_view kind) {
     return "The component kind \"" + std::string(kind) + "\" is already registered.";
 }
 
-const std::string& ComponentRegistry::requireFree(const std::string& kind) const {
+const std::string& ComponentRegistry::requireFree(const std::string& kind, const Kinds& held) {
     if (kind.empty()) {
         throw std::invalid_argument("A component kind needs a name.");
     }
 
-    if (kinds.contains(kind)) {
+    if (held.contains(kind)) {
         throw std::invalid_argument(describeTaken(kind));
     }
 
@@ -39,8 +40,7 @@ const std::string& ComponentRegistry::requireFree(const std::string& kind) const
 }
 
 const std::string& ComponentRegistry::requireReplaceable(const std::string& kind) const {
-    const auto found = kinds.find(kind);
-    if (found == kinds.end() || !found->second->builtIn) {
+    if (!builtIns.contains(kind)) {
         throw std::invalid_argument("The component kind \"" + kind + "\" replaces a built-in kind, but no built-in kind has that name.");
     }
 
@@ -52,7 +52,7 @@ const std::string& ComponentRegistry::requireReplaceable(const std::string& kind
 }
 
 bool ComponentRegistry::canAdd(std::string_view kind) const {
-    return !contains(kind) || added.canWait(kind);
+    return !additions.contains(kind) || added.canWait(kind);
 }
 
 core::Connection ComponentRegistry::add(std::string kind, Kind description, const core::Lifetime& lifetime) {
@@ -60,12 +60,16 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, cons
         throw std::invalid_argument("The component kind \"" + kind + "\" needs the registered type of its properties and the function that makes its nodes.");
     }
 
+    core::BuiltInName::refuse(kind);
+    const std::string fullName = description.replaces ? core::BuiltInName::write(kind) : std::string();
+
     // A kind that waits for the one that holds its name takes the name only once that one left.
-    if (!added.canWait(kind)) {
-        static_cast<void>(description.replaces ? requireReplaceable(kind) : requireFree(kind));
+    if (!added.canWait(description.replaces ? fullName : kind)) {
+        static_cast<void>(description.replaces ? requireReplaceable(kind) : requireFree(kind, additions));
     }
 
     auto descriptor = std::make_shared<KindDescriptor>(kind, common.get());
+    descriptor->fullName = fullName;
     descriptor->type = description.type;
     descriptor->parts = common->parts;
     descriptor->parts.insert(descriptor->parts.end(), description.parts.begin(), description.parts.end());
@@ -102,12 +106,37 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, cons
 }
 
 void ComponentRegistry::addEntry(const std::shared_ptr<RegisteredKind>& entry) {
-    const std::string& name = entry->replaces ? requireReplaceable(entry->name) : requireFree(entry->name);
-    (entry->replaces ? replacements : kinds).emplace(name, entry);
+    if (entry->replaces) {
+        replacements.emplace(requireReplaceable(entry->name), entry);
+    } else {
+        Kinds& held = entry->builtIn ? builtIns : additions;
+        held.emplace(requireFree(entry->name, held), entry);
+    }
+
+    tellCovered(entry->name);
 }
 
 void ComponentRegistry::removeEntry(const RegisteredKind& entry) {
-    (entry.replaces ? replacements : kinds).erase(entry.name);
+    const std::string name = entry.name;
+    if (entry.replaces) {
+        replacements.erase(name);
+    } else {
+        (entry.builtIn ? builtIns : additions).erase(name);
+    }
+
+    tellCovered(name);
+}
+
+// The nodes of the kind resolve their styles again, since the short name in a theme now means the other kind.
+void ComponentRegistry::tellCovered(std::string_view kind) {
+    const bool covered = additions.contains(kind);
+    for (const Kinds* held : {&builtIns, &replacements}) {
+        const auto found = held->find(kind);
+        if (found != held->end() && found->second->descriptor->covered != covered) {
+            found->second->descriptor->covered = covered;
+            ++found->second->descriptor->getThemeUse().revision;
+        }
+    }
 }
 
 // The nodes that show keep the values of their properties, their style by the names of the parts, and the description, which takes the styles of the added kind.
@@ -210,12 +239,20 @@ core::Variant ComponentRegistry::readValue(const core::TypeDescriptor::Property&
 }
 
 const RegisteredKind* ComponentRegistry::findEntry(std::string_view kind) const {
-    if (const auto replaced = replacements.find(kind); replaced != replacements.end()) {
+    const std::optional<std::string_view> full = core::BuiltInName::read(kind);
+    if (!full) {
+        if (const auto addition = additions.find(kind); addition != additions.end()) {
+            return addition->second.get();
+        }
+    }
+
+    const std::string_view name = full.value_or(kind);
+    if (const auto replaced = replacements.find(name); replaced != replacements.end()) {
         return replaced->second.get();
     }
 
-    const auto found = kinds.find(kind);
-    return found != kinds.end() ? found->second.get() : nullptr;
+    const auto found = builtIns.find(name);
+    return found != builtIns.end() ? found->second.get() : nullptr;
 }
 
 std::unique_ptr<Component> ComponentRegistry::create(std::string_view kind) const {
@@ -235,10 +272,13 @@ bool ComponentRegistry::contains(std::string_view kind) const {
 
 std::vector<std::string> ComponentRegistry::getKinds() const {
     std::vector<std::string> names;
-    for (const auto& [kind, entry] : kinds) {
-        names.push_back(kind);
+    for (const Kinds* held : {&builtIns, &additions}) {
+        for (const auto& [name, entry] : *held) {
+            names.push_back(entry->descriptor->getKey());
+        }
     }
 
+    std::ranges::sort(names);
     return names;
 }
 
@@ -248,10 +288,10 @@ const KindDescriptor* ComponentRegistry::findKind(std::string_view kind) const {
 }
 
 void ComponentRegistry::changeTheme(const Theme::Changes& changes) {
-    for (const auto* entries : {&kinds, &replacements}) {
-        for (const auto& [name, entry] : *entries) {
+    for (const Kinds* held : {&builtIns, &replacements, &additions}) {
+        for (const auto& [name, entry] : *held) {
             KindDescriptor::ThemeUse& use = entry->descriptor->getThemeUse();
-            const bool styled = std::ranges::find(changes.kinds, name) != changes.kinds.end();
+            const bool styled = std::ranges::any_of(changes.kinds, [&name](std::string_view kind) { return core::BuiltInName::read(kind).value_or(kind) == name; });
             if (styled || use.reads.intersects(changes.tokens)) {
                 ++use.revision;
             }

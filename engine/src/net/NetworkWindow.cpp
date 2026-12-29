@@ -40,12 +40,12 @@ core::Json NetworkWindow::buildBody() {
     // clang-format off
     const core::Json profiles = core::Json::array({{{"id", "none"}, {"text", "None"}}, {{"id", "wifi"}, {"text", "Wi-Fi"}}, {{"id", "mobile"}, {"text", "Mobile"}}, {{"id", "poor"}, {"text", "Poor"}}});
     return core::Json::array({
-        {{"kind", "label"}, {"text", "Simulated network"}},
-        {{"kind", "segmentedControl"}, {"id", "profile"}, {"items", profiles}, {"selected", "none"}},
-        {{"kind", "label"}, {"id", "conditions"}, {"text", ""}, {"color", "textMuted"}},
-        {{"kind", "dataGrid"}, {"id", "connections"}, {"height", kTableHeight}, {"columns", std::move(columns)}},
-        {{"kind", "button"}, {"id", "record"}, {"text", "Record the match"}},
-        {{"kind", "label"}, {"id", "failure"}, {"text", ""}, {"color", "dangerText"}, {"visible", false}},
+        {{"kind", "haylen.label"}, {"text", "Simulated network"}},
+        {{"kind", "haylen.segmentedControl"}, {"id", "profile"}, {"items", profiles}, {"selected", "none"}},
+        {{"kind", "haylen.label"}, {"id", "conditions"}, {"text", ""}, {"color", "textMuted"}},
+        {{"kind", "haylen.dataGrid"}, {"id", "connections"}, {"height", kTableHeight}, {"columns", std::move(columns)}},
+        {{"kind", "haylen.button"}, {"id", "record"}, {"text", "Record the match"}},
+        {{"kind", "haylen.label"}, {"id", "failure"}, {"text", ""}, {"color", "dangerText"}, {"visible", false}},
     });
     // clang-format on
 }

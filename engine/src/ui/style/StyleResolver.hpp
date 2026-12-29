@@ -44,11 +44,11 @@ class StyleResolver final {
                 visitor(*found->second, StyleLayer::Kind, variant);
             }
 
-            if (const ComponentStyle* style = theme.findComponentStyle(kind.getName(), {})) {
+            if (const ComponentStyle* style = findOfKind({})) {
                 visitor(*style, StyleLayer::Theme, std::string_view());
             }
 
-            if (const ComponentStyle* style = variant.empty() ? nullptr : theme.findComponentStyle(kind.getName(), variant)) {
+            if (const ComponentStyle* style = variant.empty() ? nullptr : findOfKind(variant)) {
                 visitor(*style, StyleLayer::Variant, variant);
             }
 
@@ -89,6 +89,12 @@ class StyleResolver final {
         [[nodiscard]] std::uint8_t getReach(StyleKey from, StyleKey to) const noexcept;
 
       private:
+        // The style that the theme gives the kind, or one of its variants, under its full name or else under the name that trees write for it, or null.
+        [[nodiscard]] const ComponentStyle* findOfKind(std::string_view variantName) const noexcept {
+            const ComponentStyle* style = kind.isBuiltIn() ? theme.findComponentStyle(kind.getFullName(), variantName) : nullptr;
+            return style != nullptr ? style : theme.findComponentStyle(kind.getKey(), variantName);
+        }
+
         const ComponentStyle& defaults;
         const KindDescriptor& kind;
         const Theme& theme;

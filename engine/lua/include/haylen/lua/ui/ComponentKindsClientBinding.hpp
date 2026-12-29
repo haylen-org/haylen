@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d6664868af7d6502c6f309dab470cd719d11021a78ab63132f9439ea9ba07970`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `04590527fc93c070fbf73a1e052d70b7c16f6cc1711a220c5c0c07dc177c40e5`.
 #pragma once
 
 #include <array>
@@ -23,7 +23,7 @@
 
 namespace haylen::lua::ui {
 
-// The client of the service `haylen.ui.ComponentKinds` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
+// The client of the service `haylen.ui.ComponentKinds` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. A kind of a plugin or an app that takes the name of a built-in kind without replacing it answers that name, and the full name, such as `haylen.button`, always means the built-in kind or the one that replaces it.
 class ComponentKindsClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.ui.ComponentKinds";

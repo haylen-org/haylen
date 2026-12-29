@@ -29,8 +29,9 @@ struct RegisteredKind {
     // Whether the kind builds the nodes of the built-in kind of its name while it lives.
     bool replaces = false;
 
+    // The name that no other kind that lasts until its owner ends has, the full one for a kind of the engine and for one that replaces it, so a kind of an app never waits for them.
     [[nodiscard]] const std::string& getName() const noexcept {
-        return name;
+        return descriptor->isBuiltIn() ? descriptor->getFullName() : name;
     }
 };
 

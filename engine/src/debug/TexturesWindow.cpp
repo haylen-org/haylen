@@ -51,15 +51,15 @@ core::Json TexturesWindow::buildBody() {
     pictureShown = false;
 
     // The range takes any number that a texture of floats holds.
-    const core::Json range{{"kind", "numberField"}, {"decimals", 4}, {"step", 0.05}, {"min", std::numeric_limits<float>::lowest()}, {"max", std::numeric_limits<float>::max()}};
-    const core::Json whole{{"kind", "numberField"}, {"min", 0}, {"max", 0}};
+    const core::Json range{{"kind", "haylen.numberField"}, {"decimals", 4}, {"step", 0.05}, {"min", std::numeric_limits<float>::lowest()}, {"max", std::numeric_limits<float>::max()}};
+    const core::Json whole{{"kind", "haylen.numberField"}, {"min", 0}, {"max", 0}};
 
     // clang-format off
     return core::Json::array({
-        {{"kind", "combo"}, {"id", "texture"}, {"placeholder", "No texture"}, {"items", core::Json::array()}},
-        {{"kind", "label"}, {"id", "info"}, {"text", kHint}, {"color", "textMuted"}},
-        {{"kind", "imageView"}, {"id", "view"}, {"height", kViewHeight}, {"visible", false}},
-        {{"kind", "label"}, {"id", "pixel"}, {"text", ""}, {"color", "textMuted"}, {"visible", false}},
+        {{"kind", "haylen.combo"}, {"id", "texture"}, {"placeholder", "No texture"}, {"items", core::Json::array()}},
+        {{"kind", "haylen.label"}, {"id", "info"}, {"text", kHint}, {"color", "textMuted"}},
+        {{"kind", "haylen.imageView"}, {"id", "view"}, {"height", kViewHeight}, {"visible", false}},
+        {{"kind", "haylen.label"}, {"id", "pixel"}, {"text", ""}, {"color", "textMuted"}, {"visible", false}},
         makeField("mipLevel", "Mip level", whole),
         makeField("layer", "Layer", whole),
         makeFaces(),
@@ -74,8 +74,8 @@ core::Json TexturesWindow::makeField(std::string_view id, std::string_view text,
     field["id"] = id;
     field["grow"] = 1;
     field["minWidth"] = 0;
-    const core::Json label{{"kind", "label"}, {"text", text}, {"width", 140}};
-    return {{"kind", "row"}, {"id", std::format("{}Row", id)}, {"align", "center"}, {"visible", false}, {"children", core::Json::array({label, std::move(field)})}};
+    const core::Json label{{"kind", "haylen.label"}, {"text", text}, {"width", 140}};
+    return {{"kind", "haylen.row"}, {"id", std::format("{}Row", id)}, {"align", "center"}, {"visible", false}, {"children", core::Json::array({label, std::move(field)})}};
 }
 
 // The channels show by their letters, `RGBA`, `RGB`, `R`, `G`, `B` and `A`.
@@ -90,7 +90,7 @@ core::Json TexturesWindow::makeChannels() {
         items.push_back({{"id", name}, {"text", std::move(text)}});
     }
 
-    return {{"kind", "segmentedControl"}, {"id", "channels"}, {"selected", kAutomatic}, {"items", std::move(items)}, {"visible", false}};
+    return {{"kind", "haylen.segmentedControl"}, {"id", "channels"}, {"selected", kAutomatic}, {"items", std::move(items)}, {"visible", false}};
 }
 
 // The faces of a cube come in the order of its layers.
@@ -100,7 +100,7 @@ core::Json TexturesWindow::makeFaces() {
         items.push_back({{"id", std::to_string(items.size())}, {"text", face}});
     }
 
-    return {{"kind", "segmentedControl"}, {"id", "face"}, {"selected", "0"}, {"items", std::move(items)}, {"visible", false}};
+    return {{"kind", "haylen.segmentedControl"}, {"id", "face"}, {"selected", "0"}, {"items", std::move(items)}, {"visible", false}};
 }
 
 void TexturesWindow::choose(const graphics::Texture& texture, const graphics::TextureDisplay& value) {

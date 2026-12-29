@@ -185,7 +185,7 @@ haylen::core::Json UiBinding::convertNode(lua_State* L, int index, int handlers,
             lua_setfield(L, collected, event->c_str());
             hasHandlers = true;
         } else if (const std::string name = lua::Stack::read<std::string>(L, key); name != "children") {
-            json[name] = kind == "collection" && name == "types" ? convertTypes(L, value, depth, count) : convertValue(L, value, name, kind);
+            json[name] = name == "types" && isCollection(L, kind) ? convertTypes(L, value, depth, count) : convertValue(L, value, name, kind);
         }
 
         lua_pop(L, 1);
@@ -287,6 +287,11 @@ haylen::core::Json UiBinding::convertComponentTree(lua_State* L, int index, std:
     return tree;
 }
 
+bool UiBinding::isCollection(lua_State* L, std::string_view kind) {
+    const haylen::ui::KindDescriptor* found = getUi(L).getComponents().findKind(kind);
+    return found != nullptr && found->isBuiltIn() && found->getName() == "collection";
+}
+
 // Converts the types of a collection, whose templates are node tables without handlers. Values of any other shape go to the collection as they are, which reports what is wrong with them.
 haylen::core::Json UiBinding::convertTypes(lua_State* L, int index, std::size_t depth, std::size_t& count) {
     if (lua_type(L, index) != LUA_TTABLE) {
@@ -344,7 +349,7 @@ haylen::core::Json UiBinding::convertProperties(lua_State* L, int index, int col
             luaL_argcheck(L, lua_type(L, key) == LUA_TSTRING, index, "property names must be strings");
             const std::string name = lua::Stack::read<std::string>(L, key);
             std::size_t count = 0;
-            json[name] = kind == "collection" && name == "types" ? convertTypes(L, value, 1, count) : convertValue(L, value, name, kind);
+            json[name] = name == "types" && isCollection(L, kind) ? convertTypes(L, value, 1, count) : convertValue(L, value, name, kind);
         }
 
         lua_pop(L, 1);
@@ -748,7 +753,7 @@ int UiBinding::guiHitTest(lua_State* L) {
     lua_createtable(L, 0, 2);
     lua::Stack::push(L, std::string_view(node->getId()));
     lua_setfield(L, -2, "id");
-    lua::Stack::push(L, std::string_view(node->getKindDescriptor().getName()));
+    lua::Stack::push(L, node->getKind());
     lua_setfield(L, -2, "kind");
     return 1;
 }
@@ -1416,7 +1421,7 @@ int UiBinding::gestureDecisions(lua_State* L) {
         if (node != nullptr) {
             lua::Stack::push(L, std::string_view(node->getId()));
             lua_setfield(L, -2, "id");
-            lua::Stack::push(L, std::string_view(node->getKindDescriptor().getName()));
+            lua::Stack::push(L, node->getKind());
             lua_setfield(L, -2, "kind");
         }
 

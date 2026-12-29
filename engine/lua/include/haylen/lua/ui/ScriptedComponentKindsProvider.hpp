@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fe40d153a44337f79245c6cf9a65c7e191565836656603b9178f8aaadef7dc01`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a1f7b2c201b2b14ca1e1ca5db44dac6c17de3b515d4bb0ffc9ddc83eb76f347f`.
 #pragma once
 
 #include <cstddef>
@@ -19,7 +19,7 @@
 
 namespace haylen::lua::ui {
 
-// The provider of the service `haylen.ui.ComponentKinds` that a Lua table gives, calling the method of the table with the name of each function. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.
+// The provider of the service `haylen.ui.ComponentKinds` that a Lua table gives, calling the method of the table with the name of each function. The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{"kind": "gauge", "level": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. A kind of a plugin or an app that takes the name of a built-in kind without replacing it answers that name, and the full name, such as `haylen.button`, always means the built-in kind or the one that replaces it.
 class ScriptedComponentKindsProvider final : public haylen::ui::ComponentKindsProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedComponentKindsProvider() noexcept : ScriptedProvider(kName) {}

@@ -23,7 +23,7 @@ TEST_F(FilePreviewsServiceTest, ShowsTheFilesOfATypeWithTheViewOfAPluginInCWhile
     fixture.retire();
     view = previews.find("video");
     ASSERT_NE(view, nullptr);
-    EXPECT_EQ(view->kind, "videoView");
+    EXPECT_EQ(view->kind, "haylen.videoView");
 }
 
 } // namespace haylen::ui

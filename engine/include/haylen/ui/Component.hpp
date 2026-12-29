@@ -798,9 +798,9 @@ class Component {
     // Describes the properties that every kind shares, such as `visible` and `margin`.
     static void describe(KindBuilder<Component>& builder);
 
-    // The name of the kind of the node, such as `slider`.
+    // The name that trees write for the kind of the node, such as `slider`, as `KindDescriptor::getKey` gives it.
     [[nodiscard]] std::string_view getKind() const noexcept {
-        return kindDescriptor->getName();
+        return kindDescriptor->getKey();
     }
 
     // The description of the kind of the node, which the registry that made the node holds.

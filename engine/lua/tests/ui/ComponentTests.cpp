@@ -151,7 +151,7 @@ TEST_F(ComponentTest, AddsTheViewOfAFilePreviewFromLua) {
     EXPECT_EQ(getLuaFixture().lua("local preview = gui:get('preview') return preview.file .. ' ' .. preview.noPreviewText"), "audio/tone.wav Nothing");
 
     getLuaFixture().runLua("shown:disconnect()");
-    EXPECT_EQ(previews.find("sound")->kind, "soundView");
+    EXPECT_EQ(previews.find("sound")->kind, "haylen.soundView");
     EXPECT_NE(getLuaFixture().lua("ui.addFilePreview{type = 'sound', kind = 'label'}").find("A view of file previews needs the asset type of its files, the kind of its node and the property of the kind that takes the file."), std::string::npos);
 }
 
@@ -429,6 +429,34 @@ TEST_F(ComponentTest, TweensThePropertiesOfANodeByName) {
     EXPECT_EQ(script.lua("return tostring(rawequal(volume, doc:node('volume')))"), "false");
 }
 
+// A kind of a script answers the name of a kind of the engine in the trees of the app until it ends, the full name goes on to mean the kind of the engine, and the nodes of the engine that show before keep their kind.
+TEST_F(ComponentTest, AnswersTheNameOfAKindOfTheEngineWithAKindOfAScript) {
+    test::LuaFixture& script = getLuaFixture();
+    // clang-format off
+    script.runLua(R"(
+        ui = require('haylen.ui')
+        early = ui.mount(ui.column{ui.label{id = 'early', text = 'Early'}}, {placement = 'screen'})
+        kind = ui.addComponent('label', {properties = {text = ''}, build = function(label)
+            return ui.node('haylen.label', {id = 'inner', text = '> ' .. label.text})
+        end})
+        doc = ui.mount(ui.column{ui.label{id = 'own', text = 'Ready'}, ui['haylen.label']{id = 'full', text = 'Full'}}, {placement = 'screen'})
+    )");
+    // clang-format on
+    script.frames(1);
+    EXPECT_EQ(script.lua("return doc:get('inner').text .. ' ' .. doc:node('own').kind .. ' ' .. doc:node('inner').kind .. ' ' .. early:node('early').kind"), "> Ready label haylen.label haylen.label");
+
+    script.runLua("early:set('early', {wrap = false, text = 'Later'}) doc:set('own', {text = 'Go'})");
+    script.frames(1);
+    EXPECT_EQ(script.lua("return early:get('early').text .. ' ' .. doc:get('inner').text"), "Later > Go");
+    EXPECT_EQ(script.lua("local names = {} for _, name in ipairs(ui.kinds()) do names[name] = true end return tostring(names.label) .. ' ' .. tostring(names['haylen.label'])"), "true true");
+
+    script.runLua("doc:close() kind:disconnect()");
+    EXPECT_EQ(script.lua("return early:node('early').kind"), "label");
+    script.runLua("doc = ui.mount(ui.label{id = 'own', text = 'Plain', wrap = false}, {placement = 'screen'})");
+    script.frames(1);
+    EXPECT_EQ(script.lua("return doc:get('own').text"), "Plain");
+}
+
 // A kind of a script builds the tree of each node from its properties, again once a property changes, and ends with its connection, after which a kind of the name with the same properties takes its place.
 TEST_F(ComponentTest, BuildsTheNodesOfAKindOfAScriptFromTheirProperties) {
     test::LuaFixture& script = getLuaFixture();
@@ -458,7 +486,7 @@ TEST_F(ComponentTest, BuildsTheNodesOfAKindOfAScriptFromTheirProperties) {
 
     EXPECT_NE(script.lua("ui.mount(ui.profileCard{ui.label{}})").find("The component kind \"profileCard\" makes the children of its nodes from their properties, so its node takes no \"children\"."), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('profileCard', definition)").find("The component kind \"profileCard\" is already registered."), std::string::npos);
-    EXPECT_NE(script.lua("ui.addComponent('label', definition)").find("The component kind \"label\" is already registered."), std::string::npos);
+    EXPECT_NE(script.lua("ui.addComponent('haylen.card', definition)").find("starts with a lowercase letter"), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('Card', definition)").find("starts with a lowercase letter"), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('emptyCard', {properties = {}})").find("The component kind \"emptyCard\" needs the function \"build\""), std::string::npos);
     EXPECT_NE(script.lua("ui.addComponent('emptyCard', {build = print, size = 2})").find("Unknown option \"size\"."), std::string::npos);

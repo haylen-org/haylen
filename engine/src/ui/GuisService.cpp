@@ -84,7 +84,7 @@ const core::Variant& GuisService::get(HaylenHandle gui, std::string_view node, s
     requireNode(*found, node);
     const KindDescriptor& kind = found->find(node)->getKindDescriptor();
     if (!property.empty() && kind.findProperty(property) == nullptr) {
-        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The property \"{}\" of {} does not exist.", property, PropertyReader::describeKind(kind.getName())));
+        throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The property \"{}\" of {} does not exist.", property, PropertyReader::describeKind(kind.getKey())));
     }
 
     const core::Json properties = *found->getProperties(node);

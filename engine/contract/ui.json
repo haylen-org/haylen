@@ -5092,7 +5092,7 @@
     {
       "name": "ComponentKinds",
       "kind": "registry",
-      "documentation": "The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{\"kind\": \"gauge\", \"level\": 0.5}`, and the kinds that replace a built-in kind of the same name while they live.",
+      "documentation": "The kinds of nodes that plugins add to the UI, which the trees of the GUIs name like the built-in kinds, such as `{\"kind\": \"gauge\", \"level\": 0.5}`, and the kinds that replace a built-in kind of the same name while they live. A kind of a plugin or an app that takes the name of a built-in kind without replacing it answers that name, and the full name, such as `haylen.button`, always means the built-in kind or the one that replaces it.",
       "lua": {
         "module": "haylen.ui"
       },
@@ -5112,7 +5112,7 @@
             {
               "name": "kind",
               "type": "string",
-              "documentation": "The name of the kind in `camelCase`, which no other kind takes unless the description replaces the built-in kind of that name, such as `gauge` or `button`."
+              "documentation": "The name of the kind in `camelCase`, such as `gauge` or `button`, which no other added kind holds and which starts with no `haylen.`."
             },
             {
               "name": "description",
@@ -5189,7 +5189,7 @@
             {
               "name": "replaces",
               "type": "bool",
-              "documentation": "Whether the kind replaces the built-in kind of its name while it lives."
+              "documentation": "Whether the kind replaces the built-in kind of its name while it lives, also in the trees that the engine builds."
             },
             {
               "name": "control",

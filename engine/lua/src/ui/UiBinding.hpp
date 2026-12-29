@@ -93,6 +93,10 @@ class UiBinding final {
     // Reads the value of a property of a kind, and names the property when it holds what no property takes, such as a function or a color object.
     [[nodiscard]] static haylen::core::Json convertValue(lua_State* L, int index, std::string_view name, std::string_view kind);
     [[nodiscard]] static haylen::core::Json convertTypes(lua_State* L, int index, std::size_t depth, std::size_t& count);
+
+    // Whether the name means the collection of the engine, whose types hold templates.
+    [[nodiscard]] static bool isCollection(lua_State* L, std::string_view kind);
+
     [[nodiscard]] static haylen::core::Json convertProperties(lua_State* L, int index, int collected, std::string_view kind);
     static void collectIds(const haylen::core::Json& node, std::vector<std::string>& ids);
     [[nodiscard]] static bool pushHandlers(lua_State* L, const haylen::ui::Gui& gui);

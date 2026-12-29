@@ -260,10 +260,10 @@ core::Json GridColumns::buildTypes(bool indented) const {
         (columns[column].pinned ? pinned : scrolled).push_back(std::move(cell));
     }
 
-    core::Json moving{{"kind", "row"}, {"part", kScrolledPart}, {"gap", 0}, {"width", 0}, {"grow", 1}, {"minWidth", bodyMinimum}, {"children", std::move(scrolled)}};
-    core::Json body{{"kind", "row"}, {"part", kBodyPart}, {"gap", 0}, {"width", 0}, {"grow", 1}, {"style", {{"clip", "bounds"}}}, {"children", core::Json::array({std::move(moving)})}};
+    core::Json moving{{"kind", "haylen.row"}, {"part", kScrolledPart}, {"gap", 0}, {"width", 0}, {"grow", 1}, {"minWidth", bodyMinimum}, {"children", std::move(scrolled)}};
+    core::Json body{{"kind", "haylen.row"}, {"part", kBodyPart}, {"gap", 0}, {"width", 0}, {"grow", 1}, {"style", {{"clip", "bounds"}}}, {"children", core::Json::array({std::move(moving)})}};
     pinned.push_back(std::move(body));
-    core::Json row{{"kind", "row"}, {"gap", 0}, {"children", std::move(pinned)}};
+    core::Json row{{"kind", "haylen.row"}, {"gap", 0}, {"children", std::move(pinned)}};
     return core::Json{{"row", {{"template", std::move(row)}, {"interactive", true}}}};
 }
 
@@ -271,16 +271,16 @@ core::Json GridColumns::buildTypes(bool indented) const {
 core::Json GridColumns::buildCell(const Column& column, bool indented) const {
     core::Json cell;
     if (column.type == Type::Check) {
-        cell = core::Json{{"kind", "spacer"}, {"part", column.key}};
+        cell = core::Json{{"kind", "haylen.spacer"}, {"part", column.key}};
     } else {
-        cell = core::Json{{"kind", "label"}, {"part", column.key}, {"bind", {{"text", column.key}}}, {"wrap", false}, {"textAlign", PropertyWriter::toChoice(column.align)}, {"style", {{"padding", {"space.small", "space.medium"}}}}};
+        cell = core::Json{{"kind", "haylen.label"}, {"part", column.key}, {"bind", {{"text", column.key}}}, {"wrap", false}, {"textAlign", PropertyWriter::toChoice(column.align)}, {"style", {{"padding", {"space.small", "space.medium"}}}}};
     }
 
     if (indented) {
         cell["grow"] = 1;
         cell["width"] = 0;
-        core::Json indent{{"kind", "spacer"}, {"width", 0}, {"bind", {{"width", kIndentField}}}};
-        cell = core::Json{{"kind", "row"}, {"gap", 0}, {"children", {std::move(indent), std::move(cell)}}};
+        core::Json indent{{"kind", "haylen.spacer"}, {"width", 0}, {"bind", {{"width", kIndentField}}}};
+        cell = core::Json{{"kind", "haylen.row"}, {"gap", 0}, {"children", {std::move(indent), std::move(cell)}}};
     }
 
     if (const std::optional<float> width = getFixedWidth(column)) {

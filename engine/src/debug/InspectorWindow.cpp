@@ -59,11 +59,11 @@ core::Json InspectorWindow::buildBody() {
     // clang-format off
     const core::Json columns = core::Json::array({{{"key", "name"}, {"text", "Name"}}, {{"key", "value"}, {"text", "Value"}}});
     return core::Json::array({
-        {{"kind", "label"}, {"id", "status"}, {"text", kHint}, {"color", "textMuted"}},
-        {{"kind", "toggle"}, {"id", "pick"}, {"text", kPickLabel}, {"checked", shownPicking}, {"visible", picks}},
-        {{"kind", "treeTable"}, {"id", "values"}, {"height", kTableHeight}, {"grow", kTableHeight / kFieldsHeight}, {"selection", "single"}, {"expanded", core::Json::array({kOpenRoot})}, {"columns", columns}, {"items", core::Json::array()}},
-        {{"kind", "label"}, {"id", "editing"}, {"text", kEditorHint}},
-        {{"kind", "inspector"}, {"id", "fields"}, {"height", kFieldsHeight}, {"grow", 1}},
+        {{"kind", "haylen.label"}, {"id", "status"}, {"text", kHint}, {"color", "textMuted"}},
+        {{"kind", "haylen.toggle"}, {"id", "pick"}, {"text", kPickLabel}, {"checked", shownPicking}, {"visible", picks}},
+        {{"kind", "haylen.treeTable"}, {"id", "values"}, {"height", kTableHeight}, {"grow", kTableHeight / kFieldsHeight}, {"selection", "single"}, {"expanded", core::Json::array({kOpenRoot})}, {"columns", columns}, {"items", core::Json::array()}},
+        {{"kind", "haylen.label"}, {"id", "editing"}, {"text", kEditorHint}},
+        {{"kind", "haylen.inspector"}, {"id", "fields"}, {"height", kFieldsHeight}, {"grow", 1}},
     });
     // clang-format on
 }

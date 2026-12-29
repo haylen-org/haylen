@@ -102,9 +102,22 @@ class KindDescriptor final {
     KindDescriptor(const KindDescriptor&) = delete;
     KindDescriptor& operator=(const KindDescriptor&) = delete;
 
-    // The name of the kind that trees name, such as `slider`.
+    // The short name of the kind, such as `slider`.
     [[nodiscard]] const std::string& getName() const noexcept {
         return name;
+    }
+
+    // The name that trees, themes and scripts write for the kind, which is its short name, or its full one while a kind of an app or a plugin answers the short one.
+    [[nodiscard]] const std::string& getKey() const noexcept {
+        return covered ? fullName : name;
+    }
+
+    // Whether the kind belongs to the engine or replaces one of the engine, so its full name, such as `haylen.slider`, always means it.
+    [[nodiscard]] bool isBuiltIn() const noexcept {
+        return !fullName.empty();
+    }
+    [[nodiscard]] const std::string& getFullName() const noexcept {
+        return fullName;
     }
     [[nodiscard]] const KindDescriptor* getBase() const noexcept {
         return base;
@@ -187,6 +200,8 @@ class KindDescriptor final {
     friend class ComponentRegistry;
 
     std::string name;
+    std::string fullName;
+    bool covered = false;
     const KindDescriptor* base;
     const core::TypeDescriptor* type = nullptr;
 

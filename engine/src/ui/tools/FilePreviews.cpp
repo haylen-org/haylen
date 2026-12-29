@@ -9,10 +9,10 @@ namespace haylen::ui {
 
 // The views of the engine last as long as the previews, so they need no owner.
 FilePreviews::FilePreviews(const assets::Manager& manager) : assets(manager) {
-    views.add("texture", {.kind = "imageView", .property = "image"}, {});
-    views.add("vectorImage", {.kind = "imageView", .property = "image"}, {});
-    views.add("sound", {.kind = "soundView", .property = "sound"}, {});
-    views.add("video", {.kind = "videoView", .property = "video"}, {});
+    views.add("texture", {.kind = "haylen.imageView", .property = "image"}, {});
+    views.add("vectorImage", {.kind = "haylen.imageView", .property = "image"}, {});
+    views.add("sound", {.kind = "haylen.soundView", .property = "sound"}, {});
+    views.add("video", {.kind = "haylen.videoView", .property = "video"}, {});
 }
 
 core::Connection FilePreviews::add(std::string type, View view, core::Lifetime owner) {

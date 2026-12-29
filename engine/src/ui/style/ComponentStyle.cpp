@@ -31,7 +31,7 @@ void ComponentStyle::requireKind(const KindDescriptor& kind, std::string_view pa
     for (const auto& [name, part] : parts) {
         const std::string partPath = std::string(path) + "." + name;
         if (std::ranges::find(known, name) == known.end()) {
-            throw std::invalid_argument(PropertyReader::describeProperty(partPath) + " names no part of " + PropertyReader::describeKind(kind.getName()) + ", whose parts are " + listNames(partNames) + ".");
+            throw std::invalid_argument(PropertyReader::describeProperty(partPath) + " names no part of " + PropertyReader::describeKind(kind.getKey()) + ", whose parts are " + listNames(partNames) + ".");
         }
 
         requireProperties(part, kind, partPath);
@@ -59,7 +59,7 @@ void ComponentStyle::requireProperties(const StyleBlock& block, const KindDescri
         const std::size_t index = requireStyleProperty(kind, name, path + ".properties." + name);
         const bool color = std::holds_alternative<Style::Color>(value);
         if (color != declared[index].isColor()) {
-            throw std::invalid_argument(PropertyReader::describeProperty(path + ".properties." + name) + " takes " + (declared[index].isColor() ? "a color" : "a number") + ", as the style property \"" + name + "\" of " + PropertyReader::describeKind(kind.getName()) + " does.");
+            throw std::invalid_argument(PropertyReader::describeProperty(path + ".properties." + name) + " takes " + (declared[index].isColor() ? "a color" : "a number") + ", as the style property \"" + name + "\" of " + PropertyReader::describeKind(kind.getKey()) + " does.");
         }
     }
 
@@ -75,7 +75,7 @@ std::size_t ComponentStyle::requireStyleProperty(const KindDescriptor& kind, std
     }
 
     if (declared.empty()) {
-        throw std::invalid_argument(PropertyReader::describeProperty(path) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", which declares none.");
+        throw std::invalid_argument(PropertyReader::describeProperty(path) + " names no style property of " + PropertyReader::describeKind(kind.getKey()) + ", which declares none.");
     }
 
     std::vector<std::string_view> names;
@@ -83,7 +83,7 @@ std::size_t ComponentStyle::requireStyleProperty(const KindDescriptor& kind, std
         names.emplace_back(property.name);
     }
 
-    throw std::invalid_argument(PropertyReader::describeProperty(path) + " names no style property of " + PropertyReader::describeKind(kind.getName()) + ", whose style properties are " + listNames(names) + ".");
+    throw std::invalid_argument(PropertyReader::describeProperty(path) + " names no style property of " + PropertyReader::describeKind(kind.getKey()) + ", whose style properties are " + listNames(names) + ".");
 }
 
 std::string ComponentStyle::listNames(std::span<const std::string_view> names) {
