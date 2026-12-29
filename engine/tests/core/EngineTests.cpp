@@ -268,29 +268,20 @@ TEST_F(EngineTest, TracksAppStatesFromPlatformEvents) {
     EXPECT_EQ(engine.getAppState(), Engine::AppState::Active);
 }
 
-TEST_F(EngineTest, TreatsInterruptionsAsInactiveTime) {
+TEST_F(EngineTest, StaysActiveWhileTheSystemHoldsItsSound) {
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
     std::vector<std::string> states;
     const test::EventLog events(engine, states, {"appActive", "appInactive", "appBackground", "interruptionBegan", "interruptionEnded"});
 
-    // A phone call keeps the app inactive even when its window gets the focus back, and going away and back keeps the interruption until it ends.
+    // Another app that takes the sound for good never gives it back, so the app goes on and its state follows its window alone.
     for (const platform::Event::Type type : {platform::Event::Type::InterruptionBegan, platform::Event::Type::FocusLost, platform::Event::Type::FocusGained, platform::Event::Type::Suspended, platform::Event::Type::Resumed}) {
         engine.handleEvent({.type = type});
     }
 
-    EXPECT_EQ(engine.getAppState(), Engine::AppState::Inactive);
-    engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
     EXPECT_EQ(engine.getAppState(), Engine::AppState::Active);
-    EXPECT_EQ(states, (std::vector<std::string>{"appInactive", "interruptionBegan", "appBackground", "appInactive", "appActive", "interruptionEnded"}));
-
-    // An interruption that ends while the window has no focus leaves the app inactive until the focus returns.
-    engine.handleEvent({.type = platform::Event::Type::FocusLost});
-    engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
     engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
-    EXPECT_EQ(engine.getAppState(), Engine::AppState::Inactive);
-    engine.handleEvent({.type = platform::Event::Type::FocusGained});
-    EXPECT_EQ(engine.getAppState(), Engine::AppState::Active);
+    EXPECT_EQ(states, (std::vector<std::string>{"interruptionBegan", "appInactive", "appActive", "appBackground", "appActive", "interruptionEnded"}));
 }
 
 TEST_F(EngineTest, ComesBackInactiveWhileTheWindowLacksTheFocus) {

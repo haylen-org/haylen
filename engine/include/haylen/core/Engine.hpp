@@ -471,7 +471,7 @@ class Engine final {
         }
     };
 
-    // The system interrupted the app, such as with a phone call or another app that took the audio focus, or the interruption ended. The engine has already made the app inactive or active again as the focus allows.
+    // The system took the sound of the app, such as for a phone call or for another app that took the audio focus, or gave it back. The state of the app stays as it is, since only the sound is gone.
     struct InterruptionBegan {
         static void describe(TypeBuilder<InterruptionBegan>& type) {
             type.name("InterruptionBegan").category(TypeDescriptor::Category::Event);

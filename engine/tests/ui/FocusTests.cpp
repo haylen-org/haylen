@@ -256,8 +256,8 @@ TEST_F(FocusTest, StopsNavigatingWithAKeyHeldWhenTheWindowLostTheFocus) {
     key(input::Key::Down);
     ASSERT_TRUE(isRingVisible());
 
-    // An app that an interruption made inactive already holds a key, whose release goes to the window that takes the focus, so the key must not keep moving the focus.
-    getEngine().handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    // An app that is inactive already hears a key of a window without the focus, whose release goes to the window that takes the focus, so the key must not keep moving the focus.
+    getEngine().handleEvent({.type = platform::Event::Type::FocusLost});
     getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Down});
     frames();
     ASSERT_TRUE(isFocused(*gui, "b"));

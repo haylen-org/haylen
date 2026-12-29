@@ -267,14 +267,10 @@ void EnginePlatform::receive(const Event& event) {
         applyWindowAttachment(event.type == Event::Type::WindowAttached);
         break;
     case Event::Type::InterruptionBegan:
-        // An interruption of the system, such as a phone call or another app taking the audio focus, makes a foreground app inactive until it ends.
-        interrupted = true;
-        refreshForegroundState();
+        // An interruption takes the sound alone, so an app whose window has the focus stays active and plays on without it.
         events.emit(core::Engine::InterruptionBegan{});
         break;
     case Event::Type::InterruptionEnded:
-        interrupted = false;
-        refreshForegroundState();
         events.emit(core::Engine::InterruptionEnded{});
         break;
     case Event::Type::AudioServicesReset:
@@ -424,9 +420,9 @@ core::Engine::AppState EnginePlatform::getSuspendedState() const noexcept {
     return state.providedDisplays.hasForeground() ? core::Engine::AppState::Inactive : core::Engine::AppState::Background;
 }
 
-// An app in the foreground is active only while its window has the focus, no interruption of the system holds it and no native UI of a plugin covers it, also when it comes back from the background.
+// An app in the foreground is active only while its window has the focus and no native UI of a plugin covers it, also when it comes back from the background.
 core::Engine::AppState EnginePlatform::getForegroundState() const noexcept {
-    return focused && !interrupted && !covered ? core::Engine::AppState::Active : core::Engine::AppState::Inactive;
+    return focused && !covered ? core::Engine::AppState::Active : core::Engine::AppState::Inactive;
 }
 
 // Covered content must never play under native UI, so a cover halts and mutes the app whatever the lifecycle options say. The covers of the platform, of the engine parts of plugins and the screen of a plugin all count. The app state changes last, because its listeners may fail.

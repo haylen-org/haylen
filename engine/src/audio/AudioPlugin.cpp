@@ -127,6 +127,7 @@ void AudioPlugin::start(core::Engine& engine) {
     output.setHoldingPlays(engine.getSnapshots().isResimulating());
     background = false;
     backgroundPlaying = false;
+    heldByPlatform = false;
     if (engine.getAppState() == core::Engine::AppState::Background) {
         enterBackground(engine);
     }
@@ -137,7 +138,7 @@ void AudioPlugin::start(core::Engine& engine) {
     bufferingConnection = core::ScopedConnection(output.bufferingChanged.connect([&engine](const Mixer::AudioBuffering& change) { engine.getEvents().emit(change); }));
     failureConnection = core::ScopedConnection(output.playbackFailed.connect([&engine](const Mixer::AudioPlaybackFailed& failure) { engine.getEvents().emit(failure); }));
 
-    // The mixer follows the facts of the platform before the listeners of the app hear them, so what they read of the audio is already true. Because iOS does not always report the end of an interruption, the audio comes back whenever the app becomes active again, as Apple recommends, and an output that the system refused tries to open again then. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
+    // The mixer follows the facts of the platform before the listeners of the app hear them, so what they read of the audio is already true. Because iOS does not always report the end of an interruption, one that the audio device reported ends whenever the app becomes active again, as Apple recommends, while the platform always tells the end of its own, and an output that the system refused tries to open again then. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
     core::EventBus& events = engine.getEvents();
     const core::EventBus::Options first{.priority = core::EventBus::kBeforeApp};
     listeners.add(events.on<core::Engine::Paused>([&output](const core::Engine::Paused&, core::EventBus::Event&) { output.setProcessPaused(true); }, first));
@@ -147,7 +148,9 @@ void AudioPlugin::start(core::Engine& engine) {
         leaveBackground();
         applyMute(engine);
         followHeadphones();
-        endInterruption(engine);
+        if (!heldByPlatform) {
+            endInterruption(engine);
+        }
     }, first));
     listeners.add(events.on<core::Engine::AppInactive>([this, &engine](const core::Engine::AppInactive&, core::EventBus::Event&) {
         leaveBackground();
@@ -157,9 +160,15 @@ void AudioPlugin::start(core::Engine& engine) {
         enterBackground(engine);
         applyMute(engine);
     }, first));
+    listeners.add(events.on<core::Engine::InterruptionBegan>([this, &engine](const core::Engine::InterruptionBegan&, core::EventBus::Event&) {
+        heldByPlatform = true;
+        handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionBegan);
+    }, first));
+    listeners.add(events.on<core::Engine::InterruptionEnded>([this, &engine](const core::Engine::InterruptionEnded&, core::EventBus::Event&) {
+        heldByPlatform = false;
+        handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionEnded);
+    }, first));
     // clang-format on
-    listeners.add(events.on<core::Engine::InterruptionBegan>([this, &engine](const core::Engine::InterruptionBegan&, core::EventBus::Event&) { handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionBegan); }, first));
-    listeners.add(events.on<core::Engine::InterruptionEnded>([this, &engine](const core::Engine::InterruptionEnded&, core::EventBus::Event&) { handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionEnded); }, first));
     listeners.add(events.on<core::Engine::AudioServicesReset>([&output](const core::Engine::AudioServicesReset&, core::EventBus::Event&) { output.restartOutput(); }, first));
 
     // A sound that a step plays already played when the step ran the first time, so the steps that play again after a restore start none.
@@ -280,14 +289,14 @@ void AudioPlugin::setBackground(core::Engine& engine, bool value) {
     followBackground(engine);
 }
 
-// The system gives the sound back to an app that is active and to one in the background that plays there, such as a music player whose phone call ended while the person uses another app. Any other app takes it back once it is active.
+// The system gives the sound back to an app that is active and to one in the background that plays there, such as a music player whose phone call ended while the person uses another app. Any other app takes it back once it is active. The end that the audio device reports leaves an interruption of the platform as it is.
 void AudioPlugin::handleDeviceEvent(core::Engine& engine, Mixer::DeviceEvent deviceEvent) {
     switch (deviceEvent) {
     case Mixer::DeviceEvent::InterruptionBegan:
         beginInterruption(engine);
         break;
     case Mixer::DeviceEvent::InterruptionEnded:
-        if (engine.getAppState() == core::Engine::AppState::Active || (background && engine.isBackgroundAudio())) {
+        if (!heldByPlatform && (engine.getAppState() == core::Engine::AppState::Active || (background && engine.isBackgroundAudio()))) {
             endInterruption(engine);
         }
 
@@ -317,6 +326,7 @@ void AudioPlugin::beginInterruption(core::Engine& engine) {
 }
 
 void AudioPlugin::endInterruption(core::Engine& engine) {
+    heldByPlatform = false;
     Mixer& output = getMixer();
     const bool interrupted = output.isInterrupted();
     if (interrupted) {

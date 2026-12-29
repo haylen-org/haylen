@@ -96,6 +96,9 @@ class AudioPlugin final : public core::Plugin, public Audio {
     // Whether the app is in the background, and whether its output plays there, which it does while the app plays in the background and a voice plays.
     bool background = false;
     bool backgroundPlaying = false;
+
+    // Whether the platform told that an interruption began and has yet to tell its end, which it always does, so an app that becomes active meanwhile stays without the sound.
+    bool heldByPlatform = false;
 };
 
 } // namespace haylen::audio

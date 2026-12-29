@@ -52,7 +52,7 @@ class Outputs;
 class Screens;
 class System;
 
-// The side of one engine that faces the platform: the services of the platform that the engine owns, the state of the app with its focus, covers, interruptions and window, the sound in the background, the news of the window and of the system that the app hears as events, the links, the safe area, the fold, the cutouts, the status bar and the turn screen.
+// The side of one engine that faces the platform: the services of the platform that the engine owns, the state of the app with its focus, covers and window, the sound in the background, the news of the window and of the system that the app hears as events, the links, the safe area, the fold, the cutouts, the status bar and the turn screen.
 class EnginePlatform final {
   public:
     // Makes the services of the platform once the GPU device, the job system and the event bus of the engine exist.
@@ -221,13 +221,12 @@ class EnginePlatform final {
     // The request that frees the mouse while the error screen shows.
     core::Connection errorMouse;
 
-    // An app in the foreground is active only while its window has the focus, no interruption of the system, such as a phone call, holds it and no native UI of a plugin covers it.
+    // An app in the foreground is active only while its window has the focus and no native UI of a plugin covers it.
     bool focused = true;
     // Whether the platform put the window of the app in the background, while a display that a plugin provides may still show the app, such as a car display while the phone is locked.
     bool windowSuspended = false;
     // Whether the app has a window, which an engine that a hold started without one lacks.
     bool windowAttached;
-    bool interrupted = false;
     bool covered = false;
 
     // Whether the screen of a plugin that covers the app is opaque, so the app draws nothing under it.

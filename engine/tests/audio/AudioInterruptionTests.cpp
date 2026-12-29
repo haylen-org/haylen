@@ -209,7 +209,7 @@ TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {
 
     engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
     EXPECT_TRUE(audio.isInterrupted());
-    EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Inactive);
+    EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Active);
     engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
     EXPECT_FALSE(audio.isInterrupted());
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
@@ -231,6 +231,30 @@ TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {
     EXPECT_TRUE(audio.isProcessPaused());
     engine.setPaused(false);
     EXPECT_FALSE(audio.isProcessPaused());
+}
+
+// Music that the person starts from the notification shade takes the sound for good, so the game under it plays on in silence once the shade closes, and takes the sound back only as it asks for it.
+TEST_F(AudioInterruptionTest, ClosingTheShadeLeavesTheSoundWithTheAppThatTookIt) {
+    test::FakePlatformAudioSession session;
+    session.answers.endInterruption = [](HaylenCallback answer) { platform::ContractAnswers::hold(answer)({.state = platform::SystemAnswer::State::Granted}); };
+    test::EngineFixture fixture({}, nullptr, withSession(session));
+    core::Engine& engine = fixture.engine();
+    Mixer& audio = engine.getService<Audio>().getMixer();
+    listen(engine);
+
+    engine.handleEvent({.type = platform::Event::Type::FocusLost});
+    engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    engine.handleEvent({.type = platform::Event::Type::FocusGained});
+    fixture.frames(1);
+    EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Active);
+    EXPECT_TRUE(audio.isInterrupted());
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted"}));
+
+    ask(engine);
+    ASSERT_EQ(answers.size(), 1U);
+    EXPECT_EQ(answers.back().state, platform::SystemAnswer::State::Granted);
+    EXPECT_FALSE(audio.isInterrupted());
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
 }
 
 // The audio session of a web page tells an interruption through its playback, which pauses the sound without taking the app out of its active state, as the audio session of an iPhone does.

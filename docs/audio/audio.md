@@ -832,7 +832,7 @@ On the web, the audio session of the browser tells the interruptions, such as a 
 
 An interruption that ends while the app is in the background ends at once in an app that [plays there](#playing-in-the-background), so the music of a player goes on after a phone call while the person uses another app. In any other app that is not active it waits until the app is active again, because iOS gives the audio back to such an app only then. When the system still refuses the audio at that moment, the interruption ends all the same. The app then goes on [without an audio output](#without-an-audio-output) until the system gives the audio back.
 
-Some interruptions never end by themselves. On Android, music that the person starts in another app takes the audio focus for good, and iOS does not always tell the end of an interruption. The voices of the app then wait until the app becomes active again. A person who presses play, in the app or in the controls of the system, wants the sound now, so the app [asks for it back](#asking-for-the-sound).
+Some interruptions never end by themselves. On Android, music that the person starts in another app takes the audio focus for good. The system never gives it back by itself, so the voices of the app wait until the app comes back from the background or asks for the sound. Closing the notification shade is neither, so the music that the person started there goes on over the game. iOS does not always tell the end of an interruption, and the voices then wait until the app becomes active again. A person who presses play, in the app or in the controls of the system, wants the sound now, so the app [asks for it back](#asking-for-the-sound).
 
 When the output moves to another device, such as headphones that are unplugged, the engine publishes `audioRouteChanged`. A music player pauses its track there. Every output tells the moves of its route the same way, the system outputs through the audio library of the engine and the audio outputs of a page or a port through the count of moves of `haylen.audio.Output`, and the engine opens the output again in the same frame where the new route has other speakers for the mix. The first speakers that an output learns are no move, such as those that a page reads once the first output of the app made its audio context, since the app heard no route before them. The [events by platform](../core/lifecycle.md#events-by-platform) list what each platform reports. When iOS, tvOS or Mac Catalyst reset their media services, every audio output of the app falls silent. The engine publishes this as the event `audioServicesReset` and opens the audio device again, as `audio.restartOutput()` does.
 
@@ -858,9 +858,48 @@ end)
 Interruptions reach the engine in two ways, and both take the same path:
 
 - The miniaudio device reports the interruptions and route changes of the iOS audio session, and the route changes of AAudio, and the audio output of a page or a port counts the moves of its route.
-- The platform reports what the device cannot see, which the engine publishes as the events `interruptionBegan` and `interruptionEnded`. These also make the app inactive while they last.
+- The platform reports what the device cannot see, which the engine publishes as the events `interruptionBegan` and `interruptionEnded`.
 
 On Android the activity turns the audio focus into those events. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground, and a session that mixes again lets go of the focus and ends the interruption, since the app then plays along with the app that took it. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
+
+### Playing on without sound
+
+An interruption takes the sound alone. The app keeps its state and goes on, so a game stays playable while the person listens to music of another app. Show that the sound is off, and let the person bring it back:
+
+```lua
+local audio = require('haylen.audio')
+local events = require('haylen.events')
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+local ui = require('haylen.ui')
+
+local Game = {}
+
+function Game:enter()
+    self.gui = ui.mount(ui.button{
+        id = 'sound',
+        text = 'Turn the sound on',
+        visible = audio.interrupted(),
+        onClick = function() self:takeSound() end,
+    }, {owner = self})
+
+    events.on('audioInterrupted', function() self.gui:set('sound', {visible = true}) end, {owner = self})
+    events.on('audioResumed', function() self.gui:set('sound', {visible = false}) end, {owner = self})
+end
+
+function Game:takeSound()
+    haylen.spawn(function()
+        local _, message = audio.endInterruptionAsync({owner = self}):await()
+        if message then
+            ui.showMessage{style = 'toast', text = message}
+        end
+    end, {owner = self})
+end
+
+scene.push(Game)
+```
+
+A game that should wait instead, such as for a call, pauses itself in `audioInterrupted`, as the example above does.
 
 ### Asking for the sound
 
