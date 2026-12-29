@@ -23,6 +23,7 @@ from haylen.pipeline.ui_test_run import UiTestRun
 from haylen.platforms.apple.ios_devices import IosDevices
 from haylen.platforms.apple.mac_keyboard import MacKeyboard
 from haylen.platforms.apple.simulator_content_size import SimulatorContentSize
+from haylen.platforms.apple.simulator_face import SimulatorFace
 from haylen.platforms.apple.simulator_menu import SimulatorMenu
 from haylen.platforms.apple.ui_test_results import UiTestResults
 from haylen.platforms.apple.unified_log import UnifiedLog
@@ -269,9 +270,10 @@ class AppleUiTests:
             raise BuildError(f"The UI tests passed, but the engine logged {len(errors)} errors meanwhile, the first being: {errors[0]}")
 
     def answer_on_simulator(self, results: UiTestResults, content_size: SimulatorContentSize, udid: str, name: str, identifier: str, line: str) -> None:
-        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, sets the content size of the simulator that a test asks for, and connects the CarPlay display again or locks the simulator when a test asks for it."""
+        """Keeps the test that a line of the run ends as failed, samples the app when a line reports a failure as it happens, sets the content size of the simulator that a test asks for, shows the simulator the face that a test asks for, and connects the CarPlay display again or locks the simulator when a test asks for it."""
         results.record(line)
         content_size.answer(line)
+        SimulatorFace(self.context.process, udid).answer(line)
         if UiTestResults.FAILURE.search(line):
             self.sample_app(udid, identifier, results.folder)
         SimulatorMenu(self.context.process).answer(line, name)

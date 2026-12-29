@@ -36,6 +36,8 @@ class FormTests: TestProjectCase {
         try saveScreenshot("form-sent")
     }
 
+#if targetEnvironment(simulator)
+    // The system asks for the face of the person before it fills a password, which only a simulator takes from a test.
     func testASavedPasswordFillsTheSignInForm() throws {
         guard #available(iOS 18, *) else {
             throw XCTSkip("The Passwords app, where the test keeps its sign in, comes with iOS 18.")
@@ -43,9 +45,11 @@ class FormTests: TestProjectCase {
 
         removeSavedPassword()
         addTeardownBlock { [self] in
+            setFaceEnrolled(false)
             removeSavedPassword()
         }
         savePassword()
+        setFaceEnrolled(true)
         app.activate()
 
         // The app has no associated domain, so the keyboard offers every saved password behind its Passwords button, and the person picks the sign in of the test there.
@@ -53,7 +57,15 @@ class FormTests: TestProjectCase {
         email.tap()
         waitFor(app.keyboards.firstMatch)
         waitFor(app.descendants(matching: .button).matching(NSPredicate(format: "label ==[c] %@", "Passwords")).firstMatch).tap()
-        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch).tap()
+        // The face stays in front of the phone until the system shows the saved passwords.
+        let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", Self.username)).firstMatch
+        waitUntil("The system does not show the saved sign in after it saw the face.") {
+            if !saved.exists {
+                showFace()
+            }
+            return saved.exists
+        }
+        saved.tap()
 
         let password = element("Password")
         let bullets = String(repeating: "\u{2022}", count: Self.password.count)
@@ -62,6 +74,7 @@ class FormTests: TestProjectCase {
         }
         try saveScreenshot("form-autofilled")
     }
+#endif
 
     // Keeps the sign in of the test in the Passwords app, as a person adds a password there by hand. The app suggests a password of its own, which the one of the test takes the place of.
     func savePassword() {

@@ -318,6 +318,18 @@ class HaylenUiTestCase: XCTestCase {
 #endif
 
 #if os(iOS) && targetEnvironment(simulator)
+    // Enrolls a face in a simulator with Face ID, or forgets it, as the menu Features > Face ID of the Simulator app does, which the runner cannot reach, so the test asks "haylen app test" in a line of its output. The system fills no saved password on a phone without a face, a finger or a passcode.
+    func setFaceEnrolled(_ enrolled: Bool) {
+        print("HaylenFace: \(enrolled ? "enroll" : "forget")")
+        fflush(stdout)
+    }
+
+    // Shows the simulator the enrolled face once, which answers Face ID while the system looks for a face and does nothing otherwise.
+    func showFace() {
+        print("HaylenFace: show")
+        fflush(stdout)
+    }
+
     // Connects the CarPlay display of the Simulator app again, as a car that the phone connects to, so CarPlay starts the app for its Dashboard. Only the menu of the Simulator app attaches that display, which the runner cannot reach, so the test asks "haylen app test" in a line of its output, and the run turns the display off and on through the menu. The test then waits for what CarPlay starts.
     func connectCarPlay() {
         print("HaylenConnectCarPlay")
