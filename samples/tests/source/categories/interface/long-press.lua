@@ -14,7 +14,7 @@ ui.list{items = files, onSelect = function(event) if event.clicks == 2 then open
     onLongPress = function(event) showOptions(event.item) end}]]
 
 LongPress.files = {{id = 'map', text = 'Map'}, {id = 'letter', text = 'Letter'}, {id = 'route', text = 'Route'}, {id = 'cargo', text = 'Cargo'}}
-LongPress.slots = {{id = 'coin', icon = 'coin'}, {id = 'key', icon = 'key'}, {id = 'gem', icon = 'gem'}}
+LongPress.pockets = {{id = 'coin', icon = 'coin'}, {id = 'key', icon = 'key'}, {id = 'gem', icon = 'gem'}}
 -- The words for the count of a click.
 LongPress.counts = {'Click', 'Double click', 'Triple click'}
 
@@ -64,7 +64,7 @@ end
 
 function LongPress:slots()
     local slots = {}
-    for index, slot in ipairs(LongPress.slots) do
+    for index, slot in ipairs(LongPress.pockets) do
         slots[index] = {id = slot.id, image = layout.icon(slot.icon), accessibilityLabel = slot.id}
     end
     return slots
