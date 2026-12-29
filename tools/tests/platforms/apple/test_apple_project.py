@@ -174,9 +174,9 @@ class AppleProjectTest:
         )
 
     def test_the_swift_module_of_a_release_keeps_no_folder_of_the_machine(self, apple):
-        target = AppleFixture.spec(apple.prepare(apple.app({})))["targets"]["App"]
-        assert target["settings"]["configs"]["Release"]["SWIFT_SERIALIZE_DEBUGGING_OPTIONS"] == "NO"
-        assert target["settings"]["configs"]["Release"]["SWIFT_ENABLE_EXPLICIT_MODULES"] == "NO"
+        release = AppleFixture.spec(apple.prepare(apple.app({})))["settings"]["configs"]["Release"]
+        assert release["SWIFT_SERIALIZE_DEBUGGING_OPTIONS"] == "NO"
+        assert release["SWIFT_ENABLE_EXPLICIT_MODULES"] == "NO"
 
         app = apple.app({"platforms": {"apple": {"buildSettings": {"SWIFT_ENABLE_EXPLICIT_MODULES": "YES"}}}}, name="leaky")
         with pytest.raises(InvalidManifestError, match=re.escape('"platforms.apple.buildSettings.SWIFT_ENABLE_EXPLICIT_MODULES" is "YES", while the Release configuration')):
@@ -287,6 +287,17 @@ class AppleProjectTest:
         assert spec["targets"]["Shelf"]["type"] == "app-extension"
         assert {"target": "Shelf", "embed": True} in spec["targets"]["App"]["dependencies"]
         assert AppleFixture.plist(prepared, "extensions/Shelf/Info.plist")["NSExtension"] == {"NSExtensionPointIdentifier": "com.apple.tv-top-shelf"}
+
+    def test_every_target_of_a_release_ships_without_symbols(self, apple):
+        app = apple.app({"plugins": {"watch": {}}})
+        self.watch(apple, app)
+        spec = AppleFixture.spec(apple.prepare(app))
+        release = spec["settings"]["configs"]["Release"]
+        assert (release["DEPLOYMENT_POSTPROCESSING"], release["STRIP_INSTALLED_PRODUCT"], release["STRIP_STYLE"]) == ("YES", "YES", "all")
+        assert set(spec["targets"]) == {"App", "Watch", "WatchWidgets"}
+        for target in spec["targets"].values():
+            assert not release.keys() & target["settings"]["base"].keys()
+            assert "configs" not in target["settings"]
 
     def test_devices_sign_the_extensions_with_the_team_of_the_app(self, apple):
         app = apple.app({"plugins": {"shelf": {}}, "platforms": {"apple": {"team": "ABCDE12345"}}})

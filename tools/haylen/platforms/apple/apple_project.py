@@ -533,7 +533,6 @@ class AppleProject:
 
     def spec(self, entitlements: bool, native: AppleNativeLibraries.Placement, extensions: Mapping[str, dict], clip: AppClip | None) -> dict:
         settings = self.settings(native, entitlements)
-        release = dict(AppleBuildSettings.RELEASE)
         config = {"Debug": self.in_project(AppleProject.CONFIG), "Release": self.in_project(AppleProject.CONFIG)}
         scripts = [Frozen.thaw(contribution.fields) for contribution in self.project.of_type(AppleContributions.BUILD_SCRIPT)]
         app: dict = {
@@ -542,7 +541,7 @@ class AppleProject:
             "configFiles": config,
             "sources": self.sources(AppleProject.PACKAGE, AppleProject.INFO_PLIST, AppleProject.ENTITLEMENTS if entitlements else None),
             "dependencies": self.dependencies(native, extensions),
-            "settings": {"base": settings, "configs": {"Release": release}},
+            "settings": {"base": settings},
             "scheme": {},
         }
         if scripts:
@@ -559,7 +558,7 @@ class AppleProject:
                 "configFiles": config,
                 "sources": self.sources(AppClip.PACKAGE, AppClip.INFO_PLIST, AppClip.ENTITLEMENTS),
                 "dependencies": self.dependencies(native, {}),
-                "settings": {"base": clip_settings, "configs": {"Release": release}},
+                "settings": {"base": clip_settings},
             }
             if scripts:
                 targets[AppClip.TARGET]["postBuildScripts"] = scripts
@@ -567,8 +566,8 @@ class AppleProject:
         spec: dict = {
             "name": "App",
             "options": {"deploymentTarget": {self.target.xcode_platform: str(self.project.minimum_system_version.value)}},
-            # The app and the app extensions of the plugins compile their Swift in the Swift 6 language mode, with its checks of data races.
-            "settings": {"base": {"SWIFT_VERSION": "6.0"}},
+            # Every target, the app, its App Clip, the app extensions of the plugins and the watch app alike, compiles its Swift in the Swift 6 language mode, with its checks of data races, and ships without symbols in a release.
+            "settings": {"base": {"SWIFT_VERSION": "6.0"}, "configs": {"Release": dict(AppleBuildSettings.RELEASE)}},
             "targets": targets,
         }
         packages = self.packages()
