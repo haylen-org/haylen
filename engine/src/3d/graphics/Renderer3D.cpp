@@ -1891,8 +1891,10 @@ std::optional<PathTracing3D::Progress> Renderer3D::findPathTracing(const std::sh
         return view.tracer && view.capture == 0 && view.drawnFrame == state->shared.frame && view.identity.world.lock() == world && view.givenCamera == camera;
     });
     // clang-format on
+    // A view whose next sky is still on its way goes on with the image of the one before, which is no answer for the world as it is now.
     const WorldBuffer3D* const buffer = state->worldRecords.findBuffer(world);
-    const bool current = found != state->shared.views.end() && buffer != nullptr && found->tracer->isCurrent(*world, camera, buffer->scene.get());
+    const bool shows = found != state->shared.views.end() && !found->awaitsSky;
+    const bool current = shows && buffer != nullptr && found->tracer->isCurrent(*world, camera, buffer->scene.get());
     return current ? found->tracer->getProgress() : PathTracing3D::Progress{.total = camera.pathTracing->samples};
 }
 
