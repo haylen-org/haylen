@@ -39,7 +39,7 @@ class NetBinding final {
     static void install(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 5> kSocketOptions{"protocols", "maxMessageSize", "connectTimeout", "reconnect", "owner"};
+    static constexpr std::array<std::string_view, 6> kSocketOptions{"protocols", "maxMessageSize", "connectTimeout", "keepAlive", "reconnect", "owner"};
     static constexpr std::array<std::string_view, 5> kReconnectOptions{"initialDelay", "maxDelay", "multiplier", "jitter", "maxAttempts"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 

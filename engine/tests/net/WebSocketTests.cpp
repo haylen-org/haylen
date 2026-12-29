@@ -101,6 +101,25 @@ class WebSocketTest : public WebSocketFixture {
         test::LoopbackServer server{[this](test::LoopbackPeer& peer) { serve(peer); }};
     };
 
+    // Opens the connection and then reads without a word, like a server behind a network that the phone left.
+    class FrozenServer final {
+      public:
+        [[nodiscard]] std::string getUrl() const {
+            return server.getUrl("ws");
+        }
+
+      private:
+        static void serve(test::LoopbackPeer& peer) {
+            test::LoopbackWebSocket socket(peer);
+            const std::optional<test::LoopbackWebSocket::Request> request = socket.readRequest();
+            if (request && socket.accept(*request)) {
+                while (peer.read()) {}
+            }
+        }
+
+        test::LoopbackServer server{[](test::LoopbackPeer& peer) { serve(peer); }};
+    };
+
     // Waits for the first message of a client and then sends it a few large binary messages before it reads anything more, while the client still sends, the way two sides that both stream do, and finally reports what the client sent.
     class FloodServer final {
       public:
@@ -357,6 +376,68 @@ TEST_F(WebSocketTest, TimesOutAttemptsThatNeverOpen) {
     EXPECT_THROW(WebSocket(jobs, server.getUrl("ws"), {.connectTimeout = 0.0F}), std::invalid_argument);
     EXPECT_THROW(WebSocket(jobs, server.getUrl("ws"), {.connectTimeout = std::numeric_limits<float>::infinity()}), std::invalid_argument);
     EXPECT_THROW(WebSocket(jobs, server.getUrl("ws"), {.connectTimeout = 3601.0F}), std::invalid_argument);
+}
+
+// A phone that changes its network leaves a connection that nothing ends, which the socket finds by a ping that stays without an answer, and then it connects again.
+TEST_F(WebSocketTest, FindsAConnectionThatDiedInSilence) {
+    const FrozenServer server;
+    double now = 0.0;
+    WebSocket socket(jobs, server.getUrl(), {.keepAlive = 5.0F, .reconnect = {.enabled = true}, .clock = [&now] { return now; }});
+    std::vector<int> ends;
+    std::string failure;
+    socket.disconnected.connect([&ends](int code, std::string_view) { ends.push_back(code); });
+    // clang-format off
+    socket.failed.connect([&failure](const Failure& reason) {
+        failure = reason.message;
+        EXPECT_EQ(reason.code, Failure::Code::Timeout);
+    });
+    // clang-format on
+    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
+
+    // The hours that a halted app sleeps count as one second.
+    now += 7200.0;
+    socket.pump();
+    for (int second = 0; second < 8; ++second) {
+        now += 1.0;
+        socket.pump();
+    }
+
+    EXPECT_EQ(socket.getState(), WebSocket::State::Open);
+    EXPECT_TRUE(ends.empty());
+
+    now += 1.0;
+    socket.pump();
+    EXPECT_EQ(socket.getState(), WebSocket::State::Reconnecting);
+    EXPECT_EQ(ends, std::vector<int>{1006});
+    EXPECT_NE(failure.find("did not answer for 10 seconds"), std::string::npos) << failure;
+}
+
+TEST_F(WebSocketTest, KeepsAQuietConnectionWhoseServerAnswers) {
+    const EchoServer server;
+    double now = 0.0;
+    WebSocket socket(jobs, server.getUrl(), {.keepAlive = 5.0F, .clock = [&now] { return now; }});
+    int pongs = 0;
+    socket.ponged.connect([&pongs](std::string_view) { ++pongs; });
+    ASSERT_TRUE(pumpUntil(socket, [&] { return socket.getState() == WebSocket::State::Open; }));
+    for (int round = 0; round < 3; ++round) {
+        for (int second = 0; second < 5; ++second) {
+            now += 1.0;
+            socket.pump();
+        }
+
+        // The answer of the server is the only event of the quiet connection, and the app hears nothing of it.
+        bool answered = false;
+        // clang-format off
+        ASSERT_TRUE(waitUntil([&socket, &answered] {
+            answered = socket.pump() || answered;
+            return answered;
+        }));
+        // clang-format on
+        EXPECT_EQ(socket.getState(), WebSocket::State::Open);
+    }
+
+    EXPECT_EQ(pongs, 0);
+    EXPECT_THROW(WebSocket(jobs, server.getUrl(), {.keepAlive = -1.0F}), std::invalid_argument);
 }
 
 TEST_F(WebSocketTest, GivesUpAnUpgradeRequestWithTheConnectTimeout) {

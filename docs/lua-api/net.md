@@ -17,6 +17,7 @@ Starts connecting to `url` in the background and returns a [`WebSocket`](#websoc
 | `protocols` | list of strings | none | The subprotocols, names of message formats that the app and the server agree on, which the socket offers in the header `Sec-WebSocket-Protocol`. Each one is a token of HTTP, one or more visible ASCII characters other than `( ) < > @ , ; : \ " / [ ] ? = { }`, and appears once. The property [`socket.protocol`](#socketprotocol) tells which one the server picked. |
 | `maxMessageSize` | integer | `16777216` | The largest message in bytes that the socket accepts from the server, from `1` to `2147483647`, which is 16 MiB by default. On native builds a larger message reports `error` with `The server sent a WebSocket message larger than the maximum of <size> bytes.` and ends the connection with code `1009`. In the browser the limits of the browser apply instead. |
 | `connectTimeout` | number | `10` | The seconds an attempt may take to open, above `0` and at most `3600`. An attempt that has not opened in time fails with code `1006` on every platform. A socket that reconnects gives every attempt this time. |
+| `keepAlive` | number | `20` | The seconds without a word of the server after which the socket pings it, from `0` to `3600`. A server that leaves the ping without an answer for as long again counts as lost, so the connection ends with code `1006` and a socket with `reconnect` connects again. So a phone that changes from Wi-Fi to the mobile network finds out in less than a minute. The value `0` waits until the system gives the connection up. In the browser, which sends no pings for a page, the option does nothing. |
 | `owner` | table or userdata | none | An object, such as a scene, whose end closes the socket with code `1000`, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 | `reconnect` | boolean or table | `false` | The value `true` turns [reconnection](#reconnection) on with its defaults, and a table turns it on with the settings it changes. |
 
@@ -873,7 +874,7 @@ end)
 
 ### socket:ping(payload)
 
-Sends a ping frame with the string `payload`, an empty string by default. The server answers with a pong frame that carries the same payload to the `pong` event. A ping without an answer tells a dead connection apart from a quiet one. Native builds send the ping themselves.
+Sends a ping frame with the string `payload`, an empty string by default. The server answers with a pong frame that carries the same payload to the `pong` event. A ping without an answer tells a dead connection apart from a quiet one, which the option `keepAlive` of [`net.connectWebSocket`](#netconnectwebsocketurl-options) does by itself. Native builds send the ping themselves.
 
 Browsers answer the pings of a server on their own, but they give pages no way to send one. So in the browser build `ping` raises `The WebSockets of this platform cannot send ping frames.`, and an app that needs a heartbeat there sends an ordinary message that its server answers. Pinging while the socket is not open raises `The WebSocket to "<url>" is not open.`, and a payload longer than 125 bytes raises `A WebSocket ping carries at most 125 bytes.`.
 
@@ -2654,6 +2655,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The WebSocket subprotocol "<name>" is listed twice.` | The option `protocols` names a subprotocol twice. |
 | `A WebSocket needs a maximum message size between 1 and 2147483647 bytes.` | The option `maxMessageSize` is `0` or above `2147483647`. |
 | `A WebSocket needs a connect timeout above 0 and at most 3600 seconds.` | The option `connectTimeout` is not above `0` and at most `3600`. |
+| `A WebSocket needs a keep-alive from 0 to 3600 seconds.` | The option `keepAlive` is not from `0` to `3600`. |
 | `WebSocket reconnection needs finite delays from zero up with the maximum at least the initial one, a finite multiplier of at least 1, a jitter between 0 and 1 and a maximum of attempts of at least 0.` | A key of `reconnect` is out of its range or is not a finite number. |
 | `An owner must be a table or a userdata, not <type>.` | The option `owner` of a function or a method is another type. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
@@ -2906,6 +2908,7 @@ These messages reach the `error` event of a socket. A connection that did not op
 
 | Message | Cause |
 | --- | --- |
+| `The server of the WebSocket "<url>" did not answer for <seconds> seconds, so the connection counts as lost.` | The server left the ping of the option `keepAlive` without an answer, such as after the device changed its network. |
 | `The WebSocket connection to "<url>" did not open within <seconds> seconds.` | An attempt did not open within `connectTimeout`, on every platform. This also covers browsers that would wait minutes for a server that never answers. |
 | `The WebSocket connection to "<url>" failed. The server refused the connection.` | Nothing listens on the port, on native builds. |
 | `The WebSocket connection to "<url>" failed. The host "<host>" was not found.` | The host name does not resolve, on native builds. |

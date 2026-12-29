@@ -57,7 +57,7 @@ haylen::net::WebSocket::Reconnect NetBinding::readReconnect(lua_State* L, int in
     return reconnect;
 }
 
-// Opens a WebSocket with `connectWebSocket(url, {protocols = {...}, maxMessageSize = bytes, connectTimeout = seconds, reconnect = true or {...}, owner = value})`. The socket keeps delivering events until it closes, even when the app no longer holds it, and a socket with an owner closes when the owner ends.
+// Opens a WebSocket with `connectWebSocket(url, {protocols = {...}, maxMessageSize = bytes, connectTimeout = seconds, keepAlive = seconds, reconnect = true or {...}, owner = value})`. The socket keeps delivering events until it closes, even when the app no longer holds it, and a socket with an owner closes when the owner ends.
 int NetBinding::connectWebSocket(lua_State* L) {
     std::string url = lua::Stack::read<std::string>(L, 1);
     haylen::net::WebSocket::Options options;
@@ -66,6 +66,7 @@ int NetBinding::connectWebSocket(lua_State* L) {
         fields->read("protocols", options.protocols);
         fields->read("maxMessageSize", options.maxMessageSize);
         fields->read("connectTimeout", options.connectTimeout);
+        fields->read("keepAlive", options.keepAlive);
         if (lua_getfield(L, 2, "reconnect") != LUA_TNIL) {
             options.reconnect = readReconnect(L, lua_gettop(L));
         }

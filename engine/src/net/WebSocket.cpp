@@ -48,7 +48,7 @@ bool WebSocket::isToken(std::string_view text) noexcept {
     return !text.empty() && std::ranges::all_of(text, visible);
 }
 
-WebSocket::WebSocket(core::JobSystem& jobSystem, std::string address, Options options) : url(std::move(address)), protocols(std::move(options.protocols)), maxMessageSize(options.maxMessageSize), connectTimeout(options.connectTimeout), reconnect(options.reconnect), failureHint(std::move(options.failureHint)), platformWebSockets(options.platformWebSockets), jobs(jobSystem), clock(options.clock ? std::move(options.clock) : Clock(&getSteadySeconds)), random(options.seed != 0 ? options.seed : std::random_device{}()), inbox(std::make_shared<Inbox>()) {
+WebSocket::WebSocket(core::JobSystem& jobSystem, std::string address, Options options) : url(std::move(address)), protocols(std::move(options.protocols)), maxMessageSize(options.maxMessageSize), connectTimeout(options.connectTimeout), keepAlive(options.keepAlive), reconnect(options.reconnect), failureHint(std::move(options.failureHint)), platformWebSockets(options.platformWebSockets), jobs(jobSystem), clock(options.clock ? std::move(options.clock) : Clock(&getSteadySeconds)), random(options.seed != 0 ? options.seed : std::random_device{}()), inbox(std::make_shared<Inbox>()) {
     std::ignore = WebSocketProtocol::parseAddress(url);
 
     for (auto offered = protocols.begin(); offered != protocols.end(); ++offered) {
@@ -67,6 +67,10 @@ WebSocket::WebSocket(core::JobSystem& jobSystem, std::string address, Options op
 
     if (!(connectTimeout > 0.0F && connectTimeout <= kMaxConnectTimeout)) {
         throw std::invalid_argument("A WebSocket needs a connect timeout above 0 and at most 3600 seconds.");
+    }
+
+    if (!(keepAlive >= 0.0F && keepAlive <= kMaxConnectTimeout)) {
+        throw std::invalid_argument("A WebSocket needs a keep-alive from 0 to 3600 seconds.");
     }
 
     const bool finite = std::isfinite(reconnect.initialDelay) && std::isfinite(reconnect.maxDelay) && std::isfinite(reconnect.multiplier) && std::isfinite(reconnect.jitter);
@@ -245,7 +249,10 @@ bool WebSocket::pump() {
                 pendingPing.reset();
             }
 
-            failures.add(ponged.emitCollecting(event.text));
+            if (event.text != kKeepAlivePayload) {
+                failures.add(ponged.emitCollecting(event.text));
+            }
+
             break;
         case WebSocketTransport::Event::Kind::Failed:
             failures.add(failed.emitCollecting(Failure{.code = event.failure, .message = FailureHint::append(event.text, failureHint)}));
@@ -256,15 +263,18 @@ bool WebSocket::pump() {
         }
     }
 
+    // The end of a lost connection takes a fresh inbox, so nothing reads the events after it.
+    const bool heard = !events.empty();
+    events.clear();
+    checkSilence(heard, failures);
+
     // The bytes that the transport wrote leave the count only here, so a frame sees the count fall between its pumps and never while its code runs.
     if (transport) {
         bufferedAmount = transport->getBufferedAmount();
     }
 
-    const bool delivered = !events.empty() || state != before;
-    events.clear();
     failures.raise();
-    return delivered;
+    return heard || state != before;
 }
 
 // A transport reports nothing after closing, so the next attempt opens a fresh one, and the disconnect listeners already see the state that follows.
@@ -304,6 +314,39 @@ void WebSocket::checkConnectTimeout(core::FailureList& failures) {
     inbox = std::make_shared<Inbox>();
     transport.reset();
     const std::string sentence = FailureHint::append(std::format("The WebSocket connection to \"{}\" did not open within {:g} seconds.", url, connectTimeout), failureHint);
+    failures.add(failed.emitCollecting(Failure{.code = Failure::Code::Timeout, .message = sentence}));
+    static_cast<void>(finishConnection(kAbnormalClosure, {}, failures));
+}
+
+void WebSocket::checkSilence(bool heard, core::FailureList& failures) {
+    const double now = clock();
+    const double passed = std::min(now - std::exchange(pumpedAt, now), kMaxSilenceStep);
+    if (state != State::Open || !transport || heard) {
+        silence = 0.0;
+        pinged = false;
+        return;
+    }
+
+    if (keepAlive == 0.0F || platformWebSockets.isPresent()) {
+        return;
+    }
+
+    silence += passed;
+    if (!pinged && silence >= static_cast<double>(keepAlive)) {
+        transport->ping(std::string(kKeepAlivePayload));
+        pinged = true;
+        silence = 0.0;
+        return;
+    }
+
+    if (!pinged || silence < static_cast<double>(keepAlive)) {
+        return;
+    }
+
+    // The abandoned transport may still deliver into the inbox it was given, which a fresh inbox leaves behind.
+    inbox = std::make_shared<Inbox>();
+    transport.reset();
+    const std::string sentence = FailureHint::append(std::format("The server of the WebSocket \"{}\" did not answer for {:g} seconds, so the connection counts as lost.", url, keepAlive * 2.0F), failureHint);
     failures.add(failed.emitCollecting(Failure{.code = Failure::Code::Timeout, .message = sentence}));
     static_cast<void>(finishConnection(kAbnormalClosure, {}, failures));
 }

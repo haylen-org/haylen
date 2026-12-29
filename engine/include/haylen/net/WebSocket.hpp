@@ -60,6 +60,9 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
         std::vector<std::string> protocols{};
         std::size_t maxMessageSize = 16U * 1024U * 1024U;
         float connectTimeout = 10.0F;
+
+        // The seconds of silence after which the socket pings the server, and the seconds that the server then has to answer, after which the connection counts as lost, or 0 for a socket that waits for the system to notice. A phone that changes its network leaves connections behind that nothing ends for many minutes. The WebSockets of a platform, such as the page of a browser, send no pings, so their connections stay with the platform.
+        float keepAlive = 20.0F;
         Reconnect reconnect{};
         std::string failureHint{};
         Clock clock{};
@@ -149,6 +152,12 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     static const Options& kDefaultOptions;
     static constexpr float kMaxConnectTimeout = 3600.0F;
     static constexpr std::size_t kMaxPingPayload = 125;
+
+    // What the pings of the socket itself carry, whose pongs no listener hears.
+    static constexpr std::string_view kKeepAlivePayload = "haylen-keep-alive";
+
+    // The most seconds that one pump adds to the silence, so the time that a halted app spends asleep tells nothing about the server.
+    static constexpr double kMaxSilenceStep = 1.0;
     static constexpr int kAbnormalClosure = 1006;
     static constexpr std::string_view kSeparators = "()<>@,;:\\\"/[]?={}";
 
@@ -163,6 +172,9 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     bool finishConnection(int code, std::string_view reason, core::FailureList& failures);
     void checkConnectTimeout(core::FailureList& failures);
 
+    // Pings a server that is silent for too long and ends the connection of one that leaves the ping unanswered.
+    void checkSilence(bool heard, core::FailureList& failures);
+
     // Ends the peer and closes the socket, or tells the app why the server broke the form of the messages of its peer and closes it.
     void removePeer();
     void refuse(Failure::Code code, std::string_view sentence);
@@ -171,6 +183,7 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     std::vector<std::string> protocols;
     std::size_t maxMessageSize = 0;
     float connectTimeout = 0.0F;
+    float keepAlive = 0.0F;
     Reconnect reconnect;
     std::string failureHint;
     platform::WebSocketsClient platformWebSockets;
@@ -190,6 +203,11 @@ class WebSocket final : public std::enable_shared_from_this<WebSocket> {
     std::optional<std::string> pendingPing;
     double pingSentAt = 0.0;
     std::optional<double> roundTrip;
+
+    // The seconds without a word of the server on the open connection, whether the socket pinged it since, and the time of the last pump.
+    double silence = 0.0;
+    bool pinged = false;
+    double pumpedAt = 0.0;
     std::size_t bufferedAmount = 0;
     int attempt = 0;
     bool connected = false;
