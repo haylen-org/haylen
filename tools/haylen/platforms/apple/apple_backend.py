@@ -15,6 +15,7 @@ from haylen.model.device import Device
 from haylen.model.environment_report import EnvironmentReport
 from haylen.model.launch_request import LaunchRequest
 from haylen.model.operation import Operation
+from haylen.model.package_request import PackageRequest
 from haylen.model.platform_description import PlatformDescription
 from haylen.model.prebuild_request import PrebuildRequest
 from haylen.model.prebuilt_library import PrebuiltLibrary
@@ -34,6 +35,7 @@ from haylen.platforms.apple.apple_app_check import AppleAppCheck
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
 from haylen.platforms.apple.apple_launcher import AppleLauncher
+from haylen.platforms.apple.apple_packages import ApplePackages
 from haylen.platforms.apple.apple_platform import ApplePlatform
 from haylen.platforms.apple.apple_prebuild import ApplePrebuild
 from haylen.platforms.apple.apple_project import AppleProject
@@ -49,7 +51,7 @@ from haylen.toolchains.xcode_tools import XcodeTools
 
 
 class AppleBackend(PlatformBackend):
-    """The backend of macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS on their devices and simulators. Lua and C++ apps go through one generated XcodeGen project with one app target, which compiles the Swift, Objective-C, C and C++ sources of its plugins and of a C++ app, links `Haylen.xcframework` of the Apple SDK, and the Lua layer of `HaylenLua.xcframework` for an app that runs Lua, and resolves the Swift packages of the plugins with Xcode. It builds with xcodebuild into the build folder of the product, verifies the built app and runs it on this Mac, a simulator or a device. The target `macos` is the default target of C++ apps on macOS."""
+    """The backend of macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS on their devices and simulators. Lua and C++ apps go through one generated XcodeGen project with one app target, which compiles the Swift, Objective-C, C and C++ sources of its plugins and of a C++ app, links `Haylen.xcframework` of the Apple SDK, and the Lua layer of `HaylenLua.xcframework` for an app that runs Lua, and resolves the Swift packages of the plugins with Xcode. It builds with xcodebuild into the build folder of the product, verifies the built app, runs it on this Mac, a simulator or a device and packages it for the people and the stores that take it. The target `macos` is the default target of C++ apps on macOS."""
 
     NAME = "apple"
     VERSION = Repository.engine_version()
@@ -58,7 +60,7 @@ class AppleBackend(PlatformBackend):
 
     def describe(self) -> PlatformDescription:
         host = Host.architecture()
-        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.DEVICES, Operation.TEST, Operation.CHECK})
+        operations = frozenset({Operation.PREPARE, Operation.BUILD, Operation.VERIFY, Operation.PREBUILD, Operation.RUN, Operation.PACKAGE, Operation.DEVICES, Operation.TEST, Operation.CHECK})
         targets = tuple(target.describe(host) for target in ApplePlatform.ALL)
         return PlatformDescription(
             name=AppleBackend.NAME,
@@ -166,6 +168,17 @@ class AppleBackend(PlatformBackend):
                 f'The target "{target}" runs on this Mac, so "app run" takes no "--device" for it. Name the target of the device, such as "ios-simulator" or "ios", or leave out "--device".'
             )
         return None
+
+    def package_architectures(self, target: str) -> tuple[str, ...] | None:
+        """A Mac app ships for both processors of the Mac, whichever one builds it."""
+        apple = ApplePlatform.named(target)
+        return tuple(apple.target.architectures) if apple.runs_on_mac else None
+
+    def check_package(self, product: ResolvedProduct, request: PackageRequest) -> None:
+        ApplePackages(self.context, product).check(request)
+
+    def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
+        return ApplePackages(self.context, product.prepared.product).package(product, request)
 
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         AppleLauncher(self.context).run(product, launch, ApplePlatform.named(product.prepared.product.target_name))

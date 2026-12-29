@@ -180,13 +180,18 @@ Checks that the backend of the target packages apps, or that a plugin of the app
 | `windows`, `linux` | `installer`: the Inno Setup installer of Windows, or the `.deb` package and the AppImage of Linux, whose AppImage needs the `category` of the app and the AppImage generator of CPack, which CMake has from 4.2. | None. |
 | `windows` | `msix`: the MSIX package of the installed app, signed with the certificate that the environment names, whose subject is its publisher. | None. |
 | `windows`, `linux` | `steam`: the depots of the app and of its named packs with the build scripts of SteamPipe. | `appId`, `depots` as `<name>=<id>` once per depot, such as `--option depots=windows=481` for one depot, and `branch`. |
+| `macos`, `catalyst` | `dmg`: the disk image of the app, signed with the Developer ID identity that the environment names, notarized and stapled, or signed ad hoc without one. | None. |
+| `macos`, `catalyst` | `pkg`: the installer package of the Mac App Store. | None. |
+| `ios`, `tvos`, `visionos` | `ipa`: the archive of the app, signed for where it goes. | `method`, which has no default: `app-store-connect`, `release-testing`, `enterprise` or `debugging`. |
 | `server` | `container`: the container image of a Linux server, which Docker builds and tags `<executable>:<version>`. | None. |
 | `android` | `bundle`: the Android App Bundle with its asset packs, for phones, tablets and Android TV. | None. |
 | `android` | `wear`: the Android App Bundle of a build for the watches of Wear OS, `<identifier>-wear.aab`, which a build profile whose `formats` name `wear` builds. | None. |
 | `android` | `automotive`: the Android App Bundle of a build for the cars of Android Automotive OS, `<identifier>-automotive.aab`, which a build profile whose `formats` name `automotive` builds. | None. |
 | `android` | `apks`: the APK set of a connected device, built from the bundle in the local testing mode of Google Play and installed. | `device`. |
 
-Result: `formats` (the formats it made), `files` (the paths of the packages) and `build` (the build folder of the product).
+A Mac app ships for both processors of the Mac unless `--architecture` names one.
+
+Result: `formats` (the formats it made), `files` (the paths of the packages), `build` (the build folder of the product) and `warnings` (the warnings of the command, such as a disk image that is signed ad hoc).
 
 ### app sign
 

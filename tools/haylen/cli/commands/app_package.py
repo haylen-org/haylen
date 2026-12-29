@@ -18,7 +18,7 @@ from haylen.pipeline.report_printer import ReportPrinter
 
 class AppPackageCommand(Command):
     PATH = ("app", "package")
-    HELP = 'Build an app for a target, in the Release configuration by default, verify it and package it for distribution in a format of the backend of the target, such as "installer" or "steam" on Windows and Linux, and "bundle", "wear", "automotive" or "apks" on Android, or in a format that a tool extension of a plugin adds. A build profile packages the app in every format that it names unless "--format" names one of them.'
+    HELP = 'Build an app for a target, in the Release configuration by default, verify it and package it for distribution in a format of the backend of the target, such as "installer" or "steam" on Windows and Linux, "dmg" and "pkg" on the Mac, "ipa" on the devices of Apple, and "bundle", "wear", "automotive" or "apks" on Android, or in a format that a tool extension of a plugin adds. A build profile packages the app in every format that it names unless "--format" names one of them.'
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_product(parser, target_required=True, configuration=Configuration.RELEASE)
@@ -29,24 +29,31 @@ class AppPackageCommand(Command):
 
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         pipeline = session.pipeline
-        request = Arguments.request(arguments, session, arguments.previous_release)
+        request = pipeline.package_request(Arguments.request(arguments, session, arguments.previous_release))
         resolved = pipeline.resolve(request, build_sdk=True)
-        formats = AppPackageCommand.formats(arguments.format, resolved.app.profile)
-        for format_name in formats:
-            pipeline.require_format(resolved, format_name)
+        output = Path(arguments.output).expanduser().resolve() if arguments.output else request.app_folder / "dist"
+        options = OptionValues.parse(arguments.option)
+        packages = [PackageRequest(format_name, output, options) for format_name in AppPackageCommand.formats(arguments.format, resolved.app.profile)]
+        for package in packages:
+            pipeline.require_format(resolved, package)
         product = pipeline.build(pipeline.prepare(resolved))
         report = pipeline.verify(product)
         ReportPrinter.verification(report, session.terminal, f"`{Repository.shown(product.path)}`")
 
-        output = Path(arguments.output).expanduser().resolve() if arguments.output else request.app_folder / "dist"
         files = []
-        for format_name in formats:
-            session.terminal.step(f'Packaging "{product.prepared.product.app.name}" for "{request.target}" as "{format_name}"')
-            packaged = pipeline.package(product, PackageRequest(format_name, output, OptionValues.parse(arguments.option)))
+        for package in packages:
+            session.terminal.step(f'Packaging "{product.prepared.product.app.name}" for "{request.target}" as "{package.format}"')
+            packaged = pipeline.package(product, package)
             for file in packaged:
-                session.terminal.success(f"Packaged `{Repository.shown(Path(file))}`.")
+                session.terminal.success(f"Packaged `{Repository.shown(Path(file))}`{AppPackageCommand.size(Path(file))}.")
             files.extend(packaged)
-        return {"formats": list(formats), "files": files, "build": str(ProductFolders.of(request.app_folder, product.prepared.product.identity).root)}
+        build = str(ProductFolders.of(request.app_folder, product.prepared.product.identity).root)
+        return {"formats": [package.format for package in packages], "files": files, "build": build, "warnings": list(session.terminal.warnings)}
+
+    @staticmethod
+    def size(file: Path) -> str:
+        """The size of a package that is one file, as the end of a sentence."""
+        return f", {file.stat().st_size / 1_000_000:.1f} MB" if file.is_file() else ""
 
     @staticmethod
     def formats(named: str | None, profile: BuildProfile | None) -> tuple[str, ...]:

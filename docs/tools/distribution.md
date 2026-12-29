@@ -999,6 +999,9 @@ The command `app package` builds an app in the Release configuration, verifies i
 | `linux` | `installer` | `<executable>_<version>_<arch>.deb`, which installs into `/usr` with the dependencies that `dpkg-shlibdeps` finds in the executable, and GIO and the sound servers as recommendations. And `<executable>-<version>-<arch>.AppImage`, one file that runs on any distribution without installing, with the AppImage tools that the tooling downloads into `.tools`. |
 | `windows` | `msix` | `<executable>-<version>-<architecture>.msix`, the MSIX package that Windows installs with a double click and the Microsoft Store takes, as the next paragraphs describe. |
 | `windows`, `linux` | `steam` | The depots and build scripts of SteamPipe, the upload system of Steam, as the next section describes. |
+| `macos`, `catalyst` | `dmg` | `<name>-<version>.dmg`, the disk image from which a person copies the app into Applications, as [packages for Apple platforms](#packages-for-apple-platforms) describe. |
+| `macos`, `catalyst` | `pkg` | `<name>-<version>-<target>.pkg`, the installer package of the Mac App Store. |
+| `ios`, `tvos`, `visionos` | `ipa` | `<name>-<version>-<target>.ipa`, the archive of the app for the App Store, for testers or for a company. |
 | `server` | `container` | The container image `<executable>:<version>` of a Linux server, which Docker builds from the `Dockerfile` of the project of the server, with the build folder of the image in `<executable>-container/`, as the [dedicated server guide](../network/dedicated-server.md#building-and-publishing-the-server) describes. |
 | `android` | `bundle` | The Android App Bundle for the upload to Google Play, with its asset packs, for phones, tablets and Android TV, and the bundle `<identifier>-companion.aab` of the Wear OS app of a [companion](#companion-apps) next to it. |
 | `android` | `wear`, `automotive` | The Android App Bundle of a build for watches or cars, which a build profile of that format builds, as [watches and cars](#watches-and-cars) describe. |
@@ -1030,7 +1033,35 @@ The `Name` and the `Publisher` of that file win. Without a certificate in the en
 
 The `.deb` reaches Debian, Ubuntu and the distributions based on them through their package manager, which resolves the libraries of the system that the app links. The AppImage serves every other distribution with one file that needs no installation, no permission of the administrator and no runtime. The packages link the C library and the graphics libraries of the system that builds them. So they run on distributions as new as that one or newer, and a release that reaches older ones builds on the oldest distribution it supports.
 
-The Apple backend has no package format. An archive for App Store Connect comes from Xcode, from the `App.xcodeproj` that a Release preparation generates in the build folder of the product.
+### Packages for Apple platforms
+
+An Apple package holds the app that the command built and verified. Nothing compiles a second time, so what ships is what the verification read. A package of a Mac app holds the code of Apple silicon and of Intel Macs, which macOS still runs on, while `app build` and `app run` build only for the processor of this Mac. The option `--architecture` picks one of them.
+
+```sh
+haylen app package ~/apps/my-game --target macos --format dmg
+haylen app package ~/apps/my-game --target macos --format pkg
+haylen app package ~/apps/my-game --target ios --format ipa --option method=app-store-connect
+```
+
+The environment names what signs, and the command prints none of it:
+
+| Variable | Value |
+| --- | --- |
+| `HAYLEN_APPLE_DEVELOPER_ID` | The name of the Developer ID identity in the keychain, such as `Developer ID Application: My Company (AB12CD34EF)`, for the format `dmg`. |
+| `HAYLEN_APPLE_API_KEY` | The path of the private key of the App Store Connect API, `AuthKey_<key ID>.p8`. |
+| `HAYLEN_APPLE_API_KEY_ID` | The key ID of that key. |
+| `HAYLEN_APPLE_API_ISSUER` | The issuer ID of the team. |
+| `HAYLEN_APPLE_TEAM` | The team, unless `platforms.apple.team` of `haylen.json` names it. |
+
+| Format | What the command does |
+| --- | --- |
+| `dmg` | Signs every library and bundle inside the app and then the app with the identity and the hardened runtime, sends it to the notary of Apple, staples the ticket, makes the disk image with a link to `Applications`, and signs, notarizes and staples the image. The app then opens on every Mac without a warning, also without a connection. An answer of the notary that is no approval fails the command with the report of the notary. |
+| `pkg` | Hands Xcode the app as an archive with its symbols, which exports the package for the Mac App Store and signs it with the certificates of the team. |
+| `ipa` | Does the same for a device. The option `method` says where the app goes, and the command stops without it: `app-store-connect` for TestFlight and the App Store, `release-testing` for the registered devices of testers, `enterprise` for the devices of a company, or `debugging` for the registered devices of the team. |
+
+With the API key Xcode signs in the cloud, and without it Xcode signs with the account that it knows on this Mac. No command uploads a package to a store.
+
+Without an identity the format `dmg` packs the app as this Mac built it, signed ad hoc. The command warns, since other Macs refuse such an app until the person allows it in the settings of the system. The other two formats always need the team. An identity without the API key stops before the build, since macOS opens what the identity signs only once Apple notarized it.
 
 ### Build profiles
 

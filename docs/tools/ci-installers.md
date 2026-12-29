@@ -17,8 +17,8 @@ Every step that builds runs the command `haylen` of the engine checkout with `--
 | Job | Runner | Result |
 | --- | --- | --- |
 | `engine-apple` | macOS | The Apple SDK of macOS, iOS and tvOS and the desktop SDK of the Mac that builds them, kept in the cache for the Apple jobs. |
-| `macos` | macOS | `<name>.dmg`, a disk image signed with Developer ID, notarized and stapled, and `<name>-macos.zip` with the stapled app. |
-| `mac-app-store` | macOS | `<name>.pkg`, the installer package signed for the Mac App Store, uploaded to App Store Connect on a tag. |
+| `macos` | macOS | `<name>-<version>.dmg`, a disk image signed with Developer ID, notarized and stapled, whose app runs on Apple silicon and on Intel Macs. |
+| `mac-app-store` | macOS | `<name>-<version>-macos.pkg`, the installer package signed in the cloud for the Mac App Store, uploaded to App Store Connect on a tag. |
 | `ios-tvos` | macOS | The `.ipa` archives of iOS and tvOS, signed in the cloud for App Store Connect and uploaded on a tag. |
 | `android` | Linux | The App Bundle `.aab`, signed with the upload key, for Google Play. |
 | `windows` | Windows | `<executable>-<version>-setup.exe`, the installer signed with the code signing certificate. |
@@ -56,22 +56,13 @@ The secrets live in the settings of the repository, under Secrets and variables,
 
 | Secret | Value |
 | --- | --- |
+| `APPLE_TEAM_ID` | The team ID of the Apple Developer Program, which signs every Apple build. |
 | `ASC_API_KEY` | The private key of an App Store Connect API key, the text of its file `AuthKey_<key ID>.p8`. |
 | `ASC_ISSUER_ID` | The issuer ID of the API keys of the team. |
 | `ASC_KEY_ID` | The key ID of the API key. |
 | `KEYCHAIN_PWD` | The password of the temporary keychain that each macOS job creates for its certificates. |
 | `MACOS_CERTIFICATE` | The Developer ID Application certificate with its private key, as a `.p12` file in Base64. |
 | `MACOS_CERTIFICATE_PWD` | The password of that `.p12` file. |
-| `MAS_APP_CERTIFICATE` | The certificate that signs apps for the Mac App Store, Apple Distribution or Mac App Distribution, with its private key, as a `.p12` file in Base64. |
-| `MAS_APP_CERTIFICATE_PWD` | The password of that `.p12` file. |
-| `MAS_APP_IDENTITY` | The name of that signing identity, such as `Apple Distribution: My Company (AB12CD34EF)`. |
-| `MAS_INSTALLER_CERTIFICATE` | The Mac Installer Distribution certificate with its private key, as a `.p12` file in Base64. |
-| `MAS_INSTALLER_CERTIFICATE_PWD` | The password of that `.p12` file. |
-| `MAS_INSTALLER_IDENTITY` | The name of the installer identity, such as `3rd Party Mac Developer Installer: My Company (AB12CD34EF)`. |
-| `MAS_PROVISION_PROFILE` | The Mac App Store provisioning profile of the app, a `.provisionprofile` file in Base64. |
-| `NOTARIZATION_PASSWORD` | An app-specific password of the Apple Account that notarizes. |
-| `NOTARIZATION_TEAM_ID` | The team ID of the Apple Developer Program, which also signs every Apple build. |
-| `NOTARIZATION_USERNAME` | The email address of the Apple Account that notarizes. |
 | `SIGNING_IDENTITY` | The name of the Developer ID identity, such as `Developer ID Application: My Company (AB12CD34EF)`. |
 | `HAYLEN_CONTENT_KEYS` | The key folder of the app as a tar archive in Base64. |
 | `ANDROID_KEYSTORE` | The upload keystore of the app in Base64. |
@@ -84,17 +75,13 @@ The secrets live in the settings of the repository, under Secrets and variables,
 
 ### How to make each secret
 
-**App Store Connect API key (`ASC_API_KEY`, `ASC_ISSUER_ID`, `ASC_KEY_ID`).** In App Store Connect, open Users and Access, then Integrations, then App Store Connect API. Generate a team key with the Admin role, which lets Xcode create the distribution certificates and profiles of iOS and tvOS in the cloud. The page shows the issuer ID above the list of keys, and the key ID in the row of the key. Download the `.p8` file, which App Store Connect offers only once. Store its whole text, from `-----BEGIN PRIVATE KEY-----` to `-----END PRIVATE KEY-----`, as `ASC_API_KEY`.
+**App Store Connect API key (`ASC_API_KEY`, `ASC_ISSUER_ID`, `ASC_KEY_ID`).** In App Store Connect, open Users and Access, then Integrations, then App Store Connect API. Generate a team key with the Admin role, which lets Xcode create the distribution certificates and profiles of iOS, tvOS and the Mac App Store in the cloud and tells the notary your team. The page shows the issuer ID above the list of keys, and the key ID in the row of the key. Download the `.p8` file, which App Store Connect offers only once. Store its whole text, from `-----BEGIN PRIVATE KEY-----` to `-----END PRIVATE KEY-----`, as `ASC_API_KEY`.
 
 **Keychain password (`KEYCHAIN_PWD`).** Any long random text, such as the output of `openssl rand -base64 32`. Each macOS job creates a keychain of its own with it, imports the certificates there and loses it with the runner.
 
 **Developer ID certificate (`MACOS_CERTIFICATE`, `MACOS_CERTIFICATE_PWD`, `SIGNING_IDENTITY`).** The Account Holder of the team creates a Developer ID Application certificate under Certificates, Identifiers and Profiles of the developer account. It starts from a certificate signing request that Keychain Access makes with Certificate Assistant, Request a Certificate From a Certificate Authority. Once the certificate is in the login keychain, Keychain Access exports it with its private key from My Certificates as a `.p12` file with a password, which is `MACOS_CERTIFICATE_PWD`. The command `base64 -i developer-id.p12 | pbcopy` copies the text of `MACOS_CERTIFICATE`. The command `security find-identity -v -p codesigning` lists the name of the identity for `SIGNING_IDENTITY`.
 
-**Mac App Store certificates (`MAS_APP_CERTIFICATE`, `MAS_APP_CERTIFICATE_PWD`, `MAS_APP_IDENTITY`, `MAS_INSTALLER_CERTIFICATE`, `MAS_INSTALLER_CERTIFICATE_PWD`, `MAS_INSTALLER_IDENTITY`).** Create an Apple Distribution certificate, or a Mac App Distribution one, and a Mac Installer Distribution certificate in the developer account the same way. Export each with its private key as a `.p12` file with its own password, and store them in Base64 as above. The command `security find-identity -v -p codesigning` lists the name of the app identity, and `security find-identity -v -p basic` the name of the installer identity.
-
-**Provisioning profile (`MAS_PROVISION_PROFILE`).** Under Profiles of the developer account, create a Mac App Store Connect distribution profile for the App ID of the app with the Mac App Store certificate. Download it and store the output of `base64 -i my-game.provisionprofile` as the secret. A profile expires with its certificate, and a new certificate needs a new profile.
-
-**Notarization (`NOTARIZATION_USERNAME`, `NOTARIZATION_PASSWORD`, `NOTARIZATION_TEAM_ID`).** The username is the email address of an Apple Account of the team. Its app-specific password comes from Sign-In and Security, App-Specific Passwords, on the page of the Apple Account. The command `xcrun notarytool store-credentials` checks the three values on a Mac before they become secrets. The team ID is the ten characters that the Membership details of the developer account show.
+**Team (`APPLE_TEAM_ID`).** The ten characters that the Membership details of the developer account show.
 
 **Content keys (`HAYLEN_CONTENT_KEYS`).** On macOS, the command `tar -c -C ~/Library/Application\ Support/Haylen/keys com.example.mygame | base64` prints the secret, with the identifier of the app. On Linux the folder is `~/.config/haylen/keys`, and the command `base64 -w 0` keeps the text on one line. On Windows it is `%APPDATA%\Haylen\keys`. The folder holds the keys of every release of the app, so a key added with `haylen content keys my-game --rotate` goes into the secret again.
 
@@ -156,7 +143,10 @@ jobs:
     needs: engine-apple
     runs-on: xcode-27
     env:
-      HAYLEN_APPLE_TEAM: ${{ secrets.NOTARIZATION_TEAM_ID }}
+      HAYLEN_APPLE_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      HAYLEN_APPLE_API_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      HAYLEN_APPLE_API_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      HAYLEN_APPLE_DEVELOPER_ID: ${{ secrets.SIGNING_IDENTITY }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -174,14 +164,17 @@ jobs:
             haylen/.tools
             haylen/build/sdk
           key: haylen-apple-${{ env.HAYLEN_REF }}
-      - name: Restore the content keys of the app
+      - name: Restore the content keys of the app and the App Store Connect API key
         env:
           HAYLEN_CONTENT_KEYS: ${{ secrets.HAYLEN_CONTENT_KEYS }}
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
         run: |
           HAYLEN_KEYS_DIR="$RUNNER_TEMP/haylen-keys"
           echo "HAYLEN_KEYS_DIR=$HAYLEN_KEYS_DIR" >> "$GITHUB_ENV"
           mkdir -p "$HAYLEN_KEYS_DIR"
           echo "$HAYLEN_CONTENT_KEYS" | base64 --decode | tar -x -C "$HAYLEN_KEYS_DIR"
+          echo "HAYLEN_APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          printf '%s' "$ASC_API_KEY" > "$RUNNER_TEMP/AuthKey.p8"
       - name: Import the Developer ID certificate into a keychain of this run
         env:
           KEYCHAIN_PWD: ${{ secrets.KEYCHAIN_PWD }}
@@ -197,49 +190,8 @@ jobs:
           security import "$RUNNER_TEMP/developer-id.p12" -k "$KEYCHAIN" -P "$MACOS_CERTIFICATE_PWD" -T /usr/bin/codesign
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PWD" "$KEYCHAIN"
           security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
-      - name: Generate the Xcode project with the protected release and the bootstrap
-        run: |
-          project=$(haylen/haylen --json app prepare "$APP" --target macos --config Release | jq -r .result.project)
-          echo "PROJECT=$project" >> "$GITHUB_ENV"
-      - name: Archive the app signed with Developer ID
-        env:
-          SIGNING_IDENTITY: ${{ secrets.SIGNING_IDENTITY }}
-          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
-        run: |
-          xcodebuild archive -project "$PROJECT" -scheme App -configuration Release \
-            -destination "generic/platform=macOS" -archivePath "$RUNNER_TEMP/macos.xcarchive" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$SIGNING_IDENTITY" DEVELOPMENT_TEAM="$NOTARIZATION_TEAM_ID" \
-            OTHER_CODE_SIGN_FLAGS="--timestamp --keychain $KEYCHAIN"
-          options="$RUNNER_TEMP/export.plist"
-          plutil -create xml1 "$options"
-          plutil -insert method -string developer-id "$options"
-          plutil -insert signingStyle -string manual "$options"
-          plutil -insert signingCertificate -string "$SIGNING_IDENTITY" "$options"
-          plutil -insert teamID -string "$NOTARIZATION_TEAM_ID" "$options"
-          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/macos.xcarchive" -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$options"
-      - name: Notarize the app, then pack it into a notarized disk image
-        env:
-          SIGNING_IDENTITY: ${{ secrets.SIGNING_IDENTITY }}
-          NOTARIZATION_USERNAME: ${{ secrets.NOTARIZATION_USERNAME }}
-          NOTARIZATION_PASSWORD: ${{ secrets.NOTARIZATION_PASSWORD }}
-          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
-        run: |
-          bundle=$(find "$RUNNER_TEMP/export" -maxdepth 1 -name "*.app" | head -n 1)
-          name=$(basename "$bundle" .app)
-          notarize() {
-            xcrun notarytool submit "$1" --apple-id "$NOTARIZATION_USERNAME" --password "$NOTARIZATION_PASSWORD" --team-id "$NOTARIZATION_TEAM_ID" --wait
-          }
-          mkdir -p dist "$RUNNER_TEMP/image"
-          ditto -c -k --keepParent "$bundle" "$RUNNER_TEMP/notarize.zip"
-          notarize "$RUNNER_TEMP/notarize.zip"
-          xcrun stapler staple "$bundle"
-          ditto -c -k --keepParent "$bundle" "dist/$name-macos.zip"
-          cp -R "$bundle" "$RUNNER_TEMP/image/"
-          ln -s /Applications "$RUNNER_TEMP/image/Applications"
-          hdiutil create -volname "$name" -srcfolder "$RUNNER_TEMP/image" -ov -format UDZO "dist/$name.dmg"
-          codesign --sign "$SIGNING_IDENTITY" --timestamp --keychain "$KEYCHAIN" "dist/$name.dmg"
-          notarize "dist/$name.dmg"
-          xcrun stapler staple "dist/$name.dmg"
+      - name: Build the app for both processors and pack it into a signed and notarized disk image
+        run: haylen/haylen --verbose app package "$APP" --target macos --format dmg -o dist
       - uses: actions/upload-artifact@v7
         with:
           name: macos
@@ -249,7 +201,9 @@ jobs:
     needs: engine-apple
     runs-on: xcode-27
     env:
-      HAYLEN_APPLE_TEAM: ${{ secrets.NOTARIZATION_TEAM_ID }}
+      HAYLEN_APPLE_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      HAYLEN_APPLE_API_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      HAYLEN_APPLE_API_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -267,81 +221,27 @@ jobs:
             haylen/.tools
             haylen/build/sdk
           key: haylen-apple-${{ env.HAYLEN_REF }}
-      - name: Restore the content keys of the app
+      - name: Restore the content keys of the app and the App Store Connect API key
         env:
           HAYLEN_CONTENT_KEYS: ${{ secrets.HAYLEN_CONTENT_KEYS }}
+          ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
         run: |
           HAYLEN_KEYS_DIR="$RUNNER_TEMP/haylen-keys"
           echo "HAYLEN_KEYS_DIR=$HAYLEN_KEYS_DIR" >> "$GITHUB_ENV"
           mkdir -p "$HAYLEN_KEYS_DIR"
           echo "$HAYLEN_CONTENT_KEYS" | base64 --decode | tar -x -C "$HAYLEN_KEYS_DIR"
-      - name: Import the Mac App Store certificates and the provisioning profile
-        env:
-          KEYCHAIN_PWD: ${{ secrets.KEYCHAIN_PWD }}
-          MAS_APP_CERTIFICATE: ${{ secrets.MAS_APP_CERTIFICATE }}
-          MAS_APP_CERTIFICATE_PWD: ${{ secrets.MAS_APP_CERTIFICATE_PWD }}
-          MAS_INSTALLER_CERTIFICATE: ${{ secrets.MAS_INSTALLER_CERTIFICATE }}
-          MAS_INSTALLER_CERTIFICATE_PWD: ${{ secrets.MAS_INSTALLER_CERTIFICATE_PWD }}
-          MAS_PROVISION_PROFILE: ${{ secrets.MAS_PROVISION_PROFILE }}
-        run: |
-          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
-          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
-          security create-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p "$KEYCHAIN_PWD" "$KEYCHAIN"
-          echo "$MAS_APP_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/mas-app.p12"
-          echo "$MAS_INSTALLER_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/mas-installer.p12"
-          security import "$RUNNER_TEMP/mas-app.p12" -k "$KEYCHAIN" -P "$MAS_APP_CERTIFICATE_PWD" -T /usr/bin/codesign
-          security import "$RUNNER_TEMP/mas-installer.p12" -k "$KEYCHAIN" -P "$MAS_INSTALLER_CERTIFICATE_PWD" -T /usr/bin/productbuild
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PWD" "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN" login.keychain-db
-          profile="$RUNNER_TEMP/mas.provisionprofile"
-          echo "$MAS_PROVISION_PROFILE" | base64 --decode > "$profile"
-          uuid=$(security cms -D -i "$profile" | plutil -extract UUID raw -)
-          for folder in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
-            mkdir -p "$folder"
-            cp "$profile" "$folder/$uuid.provisionprofile"
-          done
-          echo "PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
-      - name: Generate the Xcode project with the protected release and the bootstrap
-        run: |
-          project=$(haylen/haylen --json app prepare "$APP" --target macos --config Release | jq -r .result.project)
-          echo "PROJECT=$project" >> "$GITHUB_ENV"
-      - name: Archive the app and export the installer package for the Mac App Store
-        env:
-          MAS_APP_IDENTITY: ${{ secrets.MAS_APP_IDENTITY }}
-          MAS_INSTALLER_IDENTITY: ${{ secrets.MAS_INSTALLER_IDENTITY }}
-          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
-        run: |
-          archive="$RUNNER_TEMP/mac-app-store.xcarchive"
-          xcodebuild archive -project "$PROJECT" -scheme App -configuration Release \
-            -destination "generic/platform=macOS" -archivePath "$archive" \
-            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="$MAS_APP_IDENTITY" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
-            DEVELOPMENT_TEAM="$NOTARIZATION_TEAM_ID" OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN"
-          identifier=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleIdentifier" "$archive/Info.plist")
-          options="$RUNNER_TEMP/export.plist"
-          plutil -create xml1 "$options"
-          /usr/libexec/PlistBuddy \
-            -c "Add :method string app-store-connect" \
-            -c "Add :destination string export" \
-            -c "Add :signingStyle string manual" \
-            -c "Add :teamID string $NOTARIZATION_TEAM_ID" \
-            -c "Add :signingCertificate string $MAS_APP_IDENTITY" \
-            -c "Add :installerSigningCertificate string $MAS_INSTALLER_IDENTITY" \
-            -c "Add :provisioningProfiles dict" \
-            -c "Add :provisioningProfiles:$identifier string $PROFILE_UUID" \
-            "$options"
-          xcodebuild -exportArchive -archivePath "$archive" -exportPath dist -exportOptionsPlist "$options"
+          echo "HAYLEN_APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          printf '%s' "$ASC_API_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+      - name: Build the app for both processors and export the installer package, signed in the cloud
+        run: haylen/haylen --verbose app package "$APP" --target macos --format pkg -o dist
       - name: Upload the package to App Store Connect
         if: startsWith(github.ref, 'refs/tags/')
         env:
           ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
         run: |
           mkdir -p "$HOME/.appstoreconnect/private_keys"
-          printf '%s' "$ASC_API_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
-          xcrun altool --upload-app --type macos --file dist/*.pkg --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          printf '%s' "$ASC_API_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_$HAYLEN_APPLE_API_KEY_ID.p8"
+          xcrun altool --upload-app --type macos --file dist/*.pkg --apiKey "$HAYLEN_APPLE_API_KEY_ID" --apiIssuer "$HAYLEN_APPLE_API_ISSUER"
       - uses: actions/upload-artifact@v7
         with:
           name: mac-app-store
@@ -351,16 +251,16 @@ jobs:
     needs: engine-apple
     runs-on: xcode-27
     env:
-      HAYLEN_APPLE_TEAM: ${{ secrets.NOTARIZATION_TEAM_ID }}
+      HAYLEN_APPLE_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      HAYLEN_APPLE_API_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      HAYLEN_APPLE_API_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - target: ios
-            platform: iOS
             type: ios
           - target: tvos
-            platform: tvOS
             type: appletvos
     steps:
       - uses: actions/checkout@v7
@@ -388,42 +288,18 @@ jobs:
           echo "HAYLEN_KEYS_DIR=$HAYLEN_KEYS_DIR" >> "$GITHUB_ENV"
           mkdir -p "$HAYLEN_KEYS_DIR"
           echo "$HAYLEN_CONTENT_KEYS" | base64 --decode | tar -x -C "$HAYLEN_KEYS_DIR"
-          echo "ASC_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "HAYLEN_APPLE_API_KEY=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
           printf '%s' "$ASC_API_KEY" > "$RUNNER_TEMP/AuthKey.p8"
-      - name: Generate the Xcode project with the protected release and the bootstrap
-        run: |
-          project=$(haylen/haylen --json app prepare "$APP" --target ${{ matrix.target }} --config Release | jq -r .result.project)
-          echo "PROJECT=$project" >> "$GITHUB_ENV"
-      - name: Archive the app and export it for App Store Connect, signed in the cloud
-        env:
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          NOTARIZATION_TEAM_ID: ${{ secrets.NOTARIZATION_TEAM_ID }}
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          authentication=(-allowProvisioningUpdates -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-          archive="$RUNNER_TEMP/$PLATFORM.xcarchive"
-          xcodebuild archive -project "$PROJECT" -scheme App -configuration Release \
-            -destination "generic/platform=$PLATFORM" -archivePath "$archive" "${authentication[@]}" \
-            CODE_SIGN_STYLE=Automatic DEVELOPMENT_TEAM="$NOTARIZATION_TEAM_ID"
-          options="$RUNNER_TEMP/export.plist"
-          plutil -create xml1 "$options"
-          plutil -insert method -string app-store-connect "$options"
-          plutil -insert destination -string export "$options"
-          plutil -insert signingStyle -string automatic "$options"
-          plutil -insert teamID -string "$NOTARIZATION_TEAM_ID" "$options"
-          xcodebuild -exportArchive -archivePath "$archive" -exportPath dist -exportOptionsPlist "$options" "${authentication[@]}"
+      - name: Build the app and export it for App Store Connect, signed in the cloud
+        run: haylen/haylen --verbose app package "$APP" --target ${{ matrix.target }} --format ipa --option method=app-store-connect -o dist
       - name: Upload the archive to App Store Connect
         if: startsWith(github.ref, 'refs/tags/')
         env:
           ASC_API_KEY: ${{ secrets.ASC_API_KEY }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          TYPE: ${{ matrix.type }}
         run: |
           mkdir -p "$HOME/.appstoreconnect/private_keys"
-          printf '%s' "$ASC_API_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
-          xcrun altool --upload-app --type "$TYPE" --file dist/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          printf '%s' "$ASC_API_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_$HAYLEN_APPLE_API_KEY_ID.p8"
+          xcrun altool --upload-app --type ${{ matrix.type }} --file dist/*.ipa --apiKey "$HAYLEN_APPLE_API_KEY_ID" --apiIssuer "$HAYLEN_APPLE_API_ISSUER"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.target }}
@@ -633,13 +509,13 @@ jobs:
 
 **Content keys.** Every job restores the key folder of the app into the temporary folder of the runner and names it with `HAYLEN_KEYS_DIR`. There the tooling never creates keys. So a missing or wrong secret stops the build, instead of producing a release that installed apps cannot read.
 
-**The Apple projects.** The Apple backend has no command that archives or exports an app, so the Apple jobs hand the project it generates to Xcode. The command `app prepare --config Release` generates the Xcode project of the target with the protected release and its bootstrap, without building it, and prints the path of `App.xcodeproj` in its JSON result, which `jq` reads. Every Apple app has the one scheme `App`. The variable `HAYLEN_APPLE_TEAM` names the team that signs the apps of devices, unless `platforms.apple.team` of `haylen.json` names it.
+**The Apple packages.** The command `app package` builds the app in the Release configuration, with the protected release and its bootstrap, verifies it and packs that same build, as the [distribution guide](distribution.md#packages-for-apple-platforms) describes. The jobs name the team and the App Store Connect API key in the environment, which the command never prints.
 
-**macOS with Developer ID.** The job imports the certificate into a keychain of its own. It archives the scheme `App` with the Developer ID identity and the hardened runtime of the generated project, and exports the app with the method `developer-id`. It notarizes a zip of the app with `notarytool` and staples the ticket to the app. It packs the stapled app into a disk image with a link to `Applications`, signs the image, and notarizes and staples the image too. So the app opens without a warning on a Mac without a connection.
+**macOS with Developer ID.** The job imports the certificate into a keychain of its own and names its identity in `HAYLEN_APPLE_DEVELOPER_ID`. The format `dmg` builds the app for both processors of the Mac, signs it with the hardened runtime, sends it to the notary of Apple, staples the ticket, packs it into a disk image with a link to `Applications`, and signs, notarizes and staples the image too. So the app opens without a warning on a Mac without a connection.
 
-**Mac App Store.** The job imports both Mac App Store certificates and installs the provisioning profile under its UUID. It archives with the distribution identity and the profile, and exports the installer package with the method `app-store-connect`, which signs the package with the installer identity. On a tag it uploads the package with `altool` and the API key.
+**Mac App Store.** The format `pkg` exports the installer package, which Xcode signs in the cloud with the API key, so the job needs no certificate and no provisioning profile. On a tag it uploads the package with `altool` and the same key.
 
-**iOS and tvOS.** The jobs archive the scheme `App` of the targets `ios` and `tvos` with automatic signing. The API key lets Xcode sign in the cloud, with the distribution certificate and the profiles of the team. The jobs export the `.ipa` with the method `app-store-connect` and upload it on a tag.
+**iOS and tvOS.** The format `ipa` with the method `app-store-connect` exports the archive, signed in the cloud as well, and the job uploads it on a tag.
 
 **Android.** The job installs the NDK and the platform that the [build guide](build.md#requirements) lists for Android, and builds the Android SDK and the desktop SDK of the runner. The command `app package --format bundle` builds the app in the Release configuration, with the protected release and the library of the app for every ABI, verifies it and copies the App Bundle into `dist`. Gradle, which the tooling downloads, keeps the Android dependencies that it downloads in `~/.gradle/caches/modules-2`, which a cache of their own keeps under a key of the engine at `HAYLEN_REF` and of the manifest, the lock and the plugins of the app, so a run asks Maven Central for them only after one of those changed. Maven Central answers a runner that asks too often with the status 429, Too Many Requests, which fails the build. Gradle signs the bundle with the upload key that the variables `HAYLEN_RELEASE_STORE_FILE`, `HAYLEN_RELEASE_STORE_PASSWORD`, `HAYLEN_RELEASE_KEY_ALIAS` and `HAYLEN_RELEASE_KEY_PASSWORD` describe, which never reach a file of the generated project.
 

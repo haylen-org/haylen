@@ -210,12 +210,19 @@ class AppPipeline:
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         self.backend(product.prepared.product, Operation.RUN).run(product, launch)
 
-    def require_format(self, product: ResolvedProduct, format_name: str) -> None:
-        """Fails before a build for a package format that no plugin of the app adds and that the backend of the target cannot make, since it packages nothing, and for a format that a plugin does not work in."""
+    def package_request(self, request: ProductRequest) -> ProductRequest:
+        """The request of `app package`, which builds the architectures that the backend of the target ships unless the request names its own."""
+        if request.architectures is not None:
+            return request
+        backend = self.registry.entry(request.target).backend
+        return dataclasses.replace(request, architectures=backend.package_architectures(request.target))
+
+    def require_format(self, product: ResolvedProduct, request: PackageRequest) -> None:
+        """Fails before a build for a package that no plugin of the app adds and that the backend of the target cannot make, and for a format that a plugin does not work in."""
         steps = ToolSteps(self.context, product)
-        steps.check_format(format_name)
-        if format_name not in steps.formats():
-            self.require(product, Operation.PACKAGE)
+        steps.check_format(request.format)
+        if request.format not in steps.formats():
+            self.backend(product, Operation.PACKAGE).check_package(product, request)
 
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
         """Packages a built product in a format that a plugin adds or else through the backend of its target, after the package steps of the plugins, and signs the packages with the signers of the plugins."""

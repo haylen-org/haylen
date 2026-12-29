@@ -89,7 +89,6 @@ class DesktopMsix:
             self.context.process.run(["cmake", f"-DFILE={package}", "-P", project / "signing.cmake"], cwd=tree.folder)
         else:
             self.context.terminal.info("The package stays unsigned, since the environment names no certificate, so only the Microsoft Store takes it, which signs it.")
-        self.context.terminal.success(f"Packaged `{Repository.shown(package)}`.")
         return (str(package),)
 
     def publisher(self, given: str, signed: bool) -> str:

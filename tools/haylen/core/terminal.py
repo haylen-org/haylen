@@ -91,6 +91,8 @@ class Terminal:
         # Whether the tools print their whole output in the terminal, which `--verbose` turns on, and the log that keeps it otherwise.
         self.verbose = False
         self.log = log
+        # The warnings of the command as plain text, which its result repeats for whoever reads only the result.
+        self.warnings: list[str] = []
         # The line that the developer types in the console of a running app, which the terminal keeps at the bottom while it prints, and the lock that keeps the prints of every thread whole.
         self.prompt: Callable[[], str] | None = None
         self.lock = threading.RLock()
@@ -363,7 +365,8 @@ class Terminal:
         self.write(f"{self.sign(Terminal.Sign.PASSED)} {Terminal.render(message, self.stdout_color)}")
 
     def warning(self, message: str, *notes: str) -> None:
-        """Prints a warning with the notes that tell what to do about it, each on a line of its own."""
+        """Prints a warning with the notes that tell what to do about it, each on a line of its own, and keeps it for the result of the command."""
+        self.warnings.append(" ".join(Terminal.plain(text) for text in (message, *notes)))
         lines = [f"{Terminal.paint('Warning:', self.stderr_color, Terminal.WARNING)} {Terminal.render(message, self.stderr_color)}"]
         lines += [f"  {Terminal.render(note, self.stderr_color)}" for note in notes]
         self.write("\n".join(lines), error=True)

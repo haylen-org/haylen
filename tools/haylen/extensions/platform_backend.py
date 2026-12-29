@@ -66,6 +66,14 @@ class PlatformBackend(ABC):
     def run(self, product: BuildProduct, launch: LaunchRequest) -> None:
         raise MissingOperationError(f'The backend "{self.describe().name}" does not run apps.')
 
+    def package_architectures(self, target: str) -> tuple[str, ...] | None:
+        """The architectures that `app package` builds, such as both of the Mac, which a run on one machine does not need, or None for the default architectures of the target. An `--architecture` of the command wins over them."""
+        return None
+
+    def check_package(self, product: ResolvedProduct, request: PackageRequest) -> None:
+        """Fails for a request that the backend cannot package, such as a format that needs an option or a credential that the machine lacks, before anything builds."""
+        return
+
     def package(self, product: BuildProduct, request: PackageRequest) -> tuple[str, ...]:
         raise MissingOperationError(f'The backend "{self.describe().name}" does not package apps.')
 

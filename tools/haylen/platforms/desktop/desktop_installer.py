@@ -56,7 +56,6 @@ class DesktopInstaller:
         for package in sorted(path for path in staging.iterdir() if path.is_file() and path.suffix in DesktopInstaller.PACKAGES):
             shutil.copy2(package, request.output / package.name)
             packaged.append(str(request.output / package.name))
-            self.context.terminal.success(f"Packaged `{Repository.shown(request.output / package.name)}`.")
         if not packaged:
             raise BuildError(f"CPack made no package in `{Repository.shown(staging)}`. Its output in the log of the command shows why.")
         return tuple(packaged)
