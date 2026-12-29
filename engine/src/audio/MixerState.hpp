@@ -17,6 +17,7 @@
 #include "audio/BufferSource.hpp"
 #include "audio/Device.hpp"
 #include "audio/EffectChain.hpp"
+#include "audio/Fader.hpp"
 #include "audio/ReaderSource.hpp"
 #include "audio/SendSplitter.hpp"
 #include "audio/SpeakerPanner.hpp"
@@ -57,6 +58,9 @@ struct MixerState {
         Bus* parent = nullptr;
         ma_sound_group group{};
         std::unique_ptr<EffectChain> effects;
+
+        // The volume and the mute as the mix hears them, which the effects of the bus own.
+        Fader* fader = nullptr;
         core::ProcessMode processMode = core::ProcessMode::Inherit;
         Mixer::PanningModel panningModel = Mixer::PanningModel::Inherit;
         float volume = 1.0F;

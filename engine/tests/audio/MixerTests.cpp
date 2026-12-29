@@ -56,6 +56,49 @@ TEST_F(MixerTest, MixesVoicesThroughBuses) {
     EXPECT_EQ(mixer.getBusName(Mixer::kUi), "ui");
 }
 
+// Loud voices add up past full scale inside the mix, which only the limiter of the master bus or the output brings back, so a bus that a volume slider lowered hands on the whole wave.
+TEST_F(MixerTest, NeverClipsABusWhoseVolumeMoved) {
+    const Sound sine = makeSine(480.0F, 0.7F);
+    for (int count = 0; count < 4; ++count) {
+        mixer.play(sine, {.loop = true});
+    }
+
+    EXPECT_NEAR(settledPeak(4800), 2.8F, 0.01F);
+    mixer.setBusVolume(Mixer::kSfx, 0.8F);
+    EXPECT_NEAR(settledPeak(4800), 2.24F, 0.01F);
+    mixer.setBusVolume(Mixer::kSfx, 1.0F);
+    EXPECT_NEAR(settledPeak(4800), 2.8F, 0.01F) << "A bus that went back to full volume plays as one that never moved.";
+}
+
+// A step between two samples is a click, so a volume that jumps and a mute glide, while a bus that plays nothing takes them at once.
+TEST_F(MixerTest, GlidesTheVolumeAndTheMuteOfABus) {
+    const Sound tone = makeTone(toFrames(1.0F));
+    mixer.setBusVolume(Mixer::kSfx, 0.0F);
+    const Mixer::VoiceId voice = mixer.play(tone, {.loop = true});
+    EXPECT_EQ(peak(480), 0.0F) << "The first sound after a change already plays at the new volume.";
+
+    mixer.setBusVolume(Mixer::kSfx, 1.0F);
+    const float rise = largestStep(4800);
+    mixer.setBusMuted(Mixer::kSfx, true);
+    const float mute = largestStep(4800);
+    mixer.setBusMuted(Mixer::kSfx, false);
+    const float unmute = largestStep(4800);
+    for (const float step : {rise, mute, unmute}) {
+        EXPECT_GT(step, 0.0F);
+        EXPECT_LT(step, 0.002F);
+    }
+
+    // A fade that the app asks for runs whole, also from silence.
+    mixer.stop(voice);
+    peak(4800);
+    mixer.setBusVolume(Mixer::kSfx, 0.0F);
+    peak(4800);
+    mixer.setBusVolume(Mixer::kSfx, 1.0F, 0.2F);
+    mixer.play(tone, {.loop = true});
+    EXPECT_NEAR(peak(toFrames(0.1F)), 0.25F, 0.01F);
+    EXPECT_NEAR(peak(toFrames(0.11F)), 0.5F, 0.001F);
+}
+
 TEST_F(MixerTest, DeliversEveryDeviceEventWhenAListenerFails) {
     std::vector<Mixer::DeviceEvent> heard;
     // clang-format off

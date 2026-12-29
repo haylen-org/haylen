@@ -345,6 +345,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/EffectRules.cpp
   src/audio/EffectsService.cpp
   src/audio/Emitter.cpp
+  src/audio/Fader.cpp
   src/audio/Fft.cpp
   src/audio/FilterEffect.cpp
   src/audio/Flanger.cpp

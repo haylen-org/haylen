@@ -743,7 +743,7 @@ void Mixer::setBusVolume(BusId id, float volume, float fadeSeconds) {
     requireFade(fadeSeconds);
     MixerState::Bus& bus = state->getBus(id);
     bus.volume = std::max(0.0F, volume);
-    ma_sound_group_set_fade_in_milliseconds(&bus.group, -1.0F, state->getFaderVolume(bus), MixerState::toMilliseconds(fadeSeconds));
+    bus.fader->fadeTo(state->getFaderVolume(bus), fadeSeconds);
 }
 
 float Mixer::getBusVolume(BusId bus) const {
@@ -769,7 +769,7 @@ void Mixer::setYield(Session::Yield value) {
     }
 
     MixerState::Bus& master = state->getBus(kMaster);
-    ma_sound_group_set_fade_in_milliseconds(&master.group, -1.0F, state->getFaderVolume(master), MixerState::toMilliseconds(kDuckSeconds));
+    master.fader->fadeTo(state->getFaderVolume(master), kDuckSeconds);
     const bool paused = value == Session::Yield::Pause;
     if (paused == (previous == Session::Yield::Pause)) {
         return;
@@ -796,7 +796,7 @@ bool Mixer::isVoiceOutput() const noexcept {
 void Mixer::setBusMuted(BusId id, bool muted) {
     MixerState::Bus& bus = state->getBus(id);
     bus.muted = muted;
-    ma_sound_group_set_volume(&bus.group, muted ? 0.0F : 1.0F);
+    bus.fader->setMuted(muted);
 }
 
 bool Mixer::isBusMuted(BusId bus) const {

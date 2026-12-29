@@ -128,6 +128,7 @@ void MixerState::relayout(const ChannelLayout& value) {
     for (std::size_t index = buses.size(); index > 0; --index) {
         Bus& bus = *buses[index - 1];
         busEffects[index - 1] = bus.effects->release();
+        bus.fader = nullptr;
         bus.effects.reset();
         ma_sound_group_uninit(&bus.group);
     }
@@ -257,9 +258,9 @@ void MixerState::connect(Bus& bus) {
     }
 
     bus.effects = std::make_unique<EffectChain>(engine, &bus.group, bus.parent != nullptr ? &bus.parent->group : ma_engine_get_endpoint(&engine));
-    ma_sound_group_set_volume(&bus.group, bus.muted ? 0.0F : 1.0F);
-    const float volume = getFaderVolume(bus);
-    ma_sound_group_set_fade_in_milliseconds(&bus.group, volume, volume, 0);
+    auto fader = std::make_shared<Fader>(getFaderVolume(bus), bus.muted);
+    bus.fader = fader.get();
+    bus.effects->addLeading(std::move(fader));
 }
 
 float MixerState::getFaderVolume(const Bus& bus) const noexcept {

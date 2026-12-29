@@ -176,6 +176,17 @@ class MixerFixture : public ::testing::Test {
         return loudest;
     }
 
+    // Mixes the frames and returns the largest step between two neighbours of the left channel.
+    float largestStep(std::size_t count) {
+        const std::vector<float> left = renderLeft(count);
+        float step = 0.0F;
+        for (std::size_t frame = 1; frame < left.size(); ++frame) {
+            step = std::max(step, std::abs(left[frame] - left[frame - 1]));
+        }
+
+        return step;
+    }
+
     // The mixer renders ahead in small periods, so changes show up in the output one period later.
     float settledPeak(std::size_t count) {
         peak(2048);
