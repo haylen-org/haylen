@@ -1,6 +1,7 @@
 #include "text/GlyphAtlas.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstddef>
 #include <stdexcept>
 #include <utility>
@@ -10,7 +11,7 @@
 
 namespace haylen::text {
 
-GlyphAtlas::GlyphAtlas(graphics::Device& graphicsDevice, std::shared_ptr<const FontFile> fontFile, float pixelScale, int spreadPixels, int size, std::weak_ptr<GlyphFields> glyphFields, std::uint32_t firstPage) : device(graphicsDevice), file(std::move(fontFile)), scale(pixelScale), spread(spreadPixels), fields(std::move(glyphFields)), firstSide(size), nextPage(firstPage) {
+GlyphAtlas::GlyphAtlas(graphics::Device& graphicsDevice, std::shared_ptr<const FontFile> fontFile, float pixelScale, int spreadPixels, int size, std::weak_ptr<GlyphFields> glyphFields, std::uint32_t firstPage) : device(graphicsDevice), file(std::move(fontFile)), scale(pixelScale), spread(spreadPixels), fields(std::move(glyphFields)), firstSide(roundUp(size, graphicsDevice.getMaxTextureSize())), nextPage(firstPage) {
     addPage();
     device.follow({.refill = [this] { refill(); }}, lifetime.getLifetime());
     if (const std::shared_ptr<GlyphFields> maker = fields.lock()) {
@@ -24,6 +25,10 @@ GlyphAtlas::~GlyphAtlas() {
     }
 }
 
+int GlyphAtlas::roundUp(int side, int most) noexcept {
+    return std::min(static_cast<int>(std::bit_ceil(static_cast<unsigned>(side))), most);
+}
+
 // A glyph that does not fit the last page grows it, and one that a page of the largest side has no room for starts another page.
 GlyphAtlas::Place GlyphAtlas::add(std::uint32_t glyph, const DistanceField& box) {
     const int most = device.getMaxTextureSize();
@@ -31,7 +36,7 @@ GlyphAtlas::Place GlyphAtlas::add(std::uint32_t glyph, const DistanceField& box)
         throw std::runtime_error("The glyph is larger than the largest font atlas the device can hold.");
     }
 
-    const int side = std::min(most, std::max({kPageSide, firstSide, box.width + 2, box.height + 2}));
+    const int side = roundUp(std::max({kPageSide, firstSide, box.width + 2, box.height + 2}), most);
     if (pages.empty()) {
         addPage();
     }

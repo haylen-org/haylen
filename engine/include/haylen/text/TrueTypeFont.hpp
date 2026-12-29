@@ -19,7 +19,7 @@ class GlyphAtlas;
 // A font of outlines, a TrueType or OpenType font or a face of a font format, shaped by the shapers of its typesetter or by HarfBuzz and rendered through the pages of a signed distance field atlas, which grow in number as new glyphs are used and go again once nothing draws them and the memory of the device asks for it, so text stays sharp at any size and takes outlines, weights and soft edges. The glyphs with colors of their own, such as color emoji of the `COLR` table, draw in their own colors as vector images instead.
 class TrueTypeFont final : public Font {
   public:
-    // The spread is how far in pixels at the bake size the distance field reaches past the edge of a glyph, which bounds outlines, weights, glows and blurred shadows. The bake size, the spread and the atlas size must be positive and at most the maximum texture size of the device. The face picks a font of a collection, a `.ttc` file, by its index from 0, and a file of one font has only the face 0.
+    // The spread is how far in pixels at the bake size the distance field reaches past the edge of a glyph, which bounds outlines, weights, glows and blurred shadows. The bake size, the spread and the atlas size must be positive and at most the maximum texture size of the device, and the atlas size, the first side of a page, rounds up to a power of two. The face picks a font of a collection, a `.ttc` file, by its index from 0, and a file of one font has only the face 0.
     struct Options {
         float bakeSize = 48.0F;
         int spread = 8;

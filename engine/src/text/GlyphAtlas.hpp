@@ -143,6 +143,9 @@ class GlyphAtlas final {
         std::optional<graphics::Device::Region> changed{};
     };
 
+    // The next power of two, at most the largest side of a texture. The text program moves a point of a glyph to an exact place of the page, which a side of a power of two keeps exact.
+    [[nodiscard]] static int roundUp(int side, int most) noexcept;
+
     [[nodiscard]] static std::size_t countBytes(int width, int height) noexcept;
     [[nodiscard]] Page* findPage(std::uint32_t number) noexcept;
     [[nodiscard]] const Page* findPage(std::uint32_t number) const noexcept;
