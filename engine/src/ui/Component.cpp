@@ -1857,10 +1857,9 @@ void Component::reportSwipe(Context& context) {
         return;
     }
 
-    using Direction = Swiped::Direction;
     const math::Vec2 way = press->position - press->start;
-    const Direction across = way.x < 0.0F ? Direction::Left : Direction::Right;
-    const Direction along = way.y < 0.0F ? Direction::Up : Direction::Down;
+    const Swiped::Direction across = way.x < 0.0F ? Swiped::Direction::Left : Swiped::Direction::Right;
+    const Swiped::Direction along = way.y < 0.0F ? Swiped::Direction::Up : Swiped::Direction::Down;
     const math::Vec2 point = context.toDesign(press->position);
     const float speed = way.getLength() / std::max(*press->swiped, 1.0F / 1000.0F);
     context.emit(*this, Swiped{.x = point.x, .y = point.y, .direction = std::fabs(way.x) > std::fabs(way.y) ? across : along, .deltaX = way.x, .deltaY = way.y, .speed = speed, .device = press->device});
