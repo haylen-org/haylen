@@ -5312,11 +5312,11 @@ local graphics2d = require('haylen.graphics2d')
 local field = graphics2d.newDistanceField({area = {0, 0, 2048, 2048}, columns = 1024, rows = 1024})
 async.spawn(function()
     field:buildAsync({boxes = {{100, 100, 400, 50}, {900, 300, 60, 600}}}):await()
-    print(field:distance({0, 0}))
+    print(field:distanceAt({0, 0}))
 end)
 ```
 
-### field:distance(point)
+### field:distanceAt(point)
 
 Returns the distance from `point` to the nearest edge, blended between the four cells around it and negative inside a closed shape. A point outside the area adds its distance to the area, and a field without shapes answers about a million. A point that is not a number has a distance that is not a number either.
 
@@ -5325,10 +5325,10 @@ local graphics2d = require('haylen.graphics2d')
 
 local field = graphics2d.newDistanceField({area = {0, 0, 200, 200}})
 field:build({circles = {{center = {100, 100}, radius = 50}}})
-print(field:distance({100, 100}), field:distance({180, 100}))
+print(field:distanceAt({100, 100}), field:distanceAt({180, 100}))
 ```
 
-### field:normal(point)
+### field:normalAt(point)
 
 Returns the direction away from the nearest shape at `point` as a `Vec2` of length 1, or a zero vector where the field is flat, and a point that is not finite gives a zero vector.
 
@@ -5337,7 +5337,7 @@ local graphics2d = require('haylen.graphics2d')
 
 local field = graphics2d.newDistanceField({area = {0, 0, 200, 200}})
 field:build({boxes = {{80, 80, 40, 40}}})
-local away = field:normal({150, 100})
+local away = field:normalAt({150, 100})
 print(away.x, away.y)
 ```
 

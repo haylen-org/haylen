@@ -18,7 +18,7 @@ class DistanceField2DTest : public ::testing::Test {
             particles2d = require('haylen.particles2d')
             field = graphics2d.newDistanceField({area = {0, 0, 100, 100}, columns = 100, rows = 100})
             function measure(at)
-                return string.format('%.1f', field:distance(at))
+                return string.format('%.1f', field:distanceAt(at))
             end
         )");
         // clang-format on
@@ -57,7 +57,7 @@ TEST_F(DistanceField2DTest, MeasuresShapesAndDrawsThem) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     EXPECT_EQ(lua("return measure({50.5, 50.5}) .. ' ' .. measure({80.5, 50.5}) .. ' ' .. measure({10.5, 10.5}) .. ' ' .. measure({80.5, 15.5})"), "-19.3 10.5 -4.5 5.5");
-    EXPECT_EQ(lua("local normal = field:normal({80.5, 50}) return tostring(normal.x > 0.99 and math.abs(normal.y) < 0.01)"), "true");
+    EXPECT_EQ(lua("local normal = field:normalAt({80.5, 50}) return tostring(normal.x > 0.99 and math.abs(normal.y) < 0.01)"), "true");
     EXPECT_EQ(lua("return field.columns .. ' ' .. field.rows .. ' ' .. field.area.width .. ' ' .. field.cellSize.x .. ' ' .. tostring(field.texture ~= nil)"), "100 100 100.0 1.0 true");
 }
 
