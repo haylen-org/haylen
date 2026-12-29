@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `350500c99f2347836ec3c96611204195c0282de994dae422cf7d0289ac715fdc`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `565c69f8c4d26fbc3062b432aa9a2e664d2ad41e4e12cbd7927e2daddb401440`.
 #pragma once
 
 #include <cstdint>
@@ -50,6 +50,7 @@ class AppConfigProvider {
         return {};
     }
 
+    [[nodiscard]] virtual std::string_view getSettings(std::string_view plugin) noexcept = 0;
     [[nodiscard]] virtual std::string_view getSection(std::string_view name) noexcept = 0;
 
   protected:
@@ -58,12 +59,16 @@ class AppConfigProvider {
   private:
     HaylenObject inner{};
 
+    static HaylenString getSettingsEntry(void* self, HaylenString plugin) noexcept {
+        return core::ContractGuard::call({core::ContractChecks::Thread::Frame, AppConfigClient::kName, "getSettings", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<AppConfigProvider*>(self)->getSettings(core::ContractValues::fromC(plugin))); });
+    }
+
     static HaylenString getSectionEntry(void* self, HaylenString name) noexcept {
         return core::ContractGuard::call({core::ContractChecks::Thread::Frame, AppConfigClient::kName, "getSection", {}}, [&]() noexcept { return core::ContractValues::toC(static_cast<AppConfigProvider*>(self)->getSection(core::ContractValues::fromC(name))); });
     }
 
     [[nodiscard]] static const HaylenCoreAppConfigTable& getTable() noexcept {
-        static constexpr HaylenCoreAppConfigTable table{.getSection = &AppConfigProvider::getSectionEntry};
+        static constexpr HaylenCoreAppConfigTable table{.getSettings = &AppConfigProvider::getSettingsEntry, .getSection = &AppConfigProvider::getSectionEntry};
         return table;
     }
 };

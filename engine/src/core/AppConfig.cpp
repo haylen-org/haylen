@@ -355,7 +355,7 @@ std::vector<std::string> AppConfig::readEngineList(const JsonReader& section, st
 }
 
 AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::string& id) {
-    entry.requireObject({"path", "git", "ref", "archive", "parameters"});
+    entry.requireObject({"path", "git", "ref", "archive", "parameters", "settings"});
 
     Plugin plugin;
     readPluginText(entry, "path", plugin.path);
@@ -373,6 +373,10 @@ AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::stri
 
     if (const std::optional<JsonReader> parameters = entry.find("parameters")) {
         plugin.parameters = parameters->requireObject().getValue();
+    }
+
+    if (const std::optional<JsonReader> settings = entry.find("settings")) {
+        plugin.settings = settings->requireObject().getValue();
     }
 
     return plugin;
@@ -960,6 +964,10 @@ Json AppConfig::toJson() const {
     Json pluginsJson = Json::object();
     for (const auto& [id, plugin] : plugins) {
         Json written = {{"parameters", plugin.parameters}};
+        if (!plugin.settings.is_null()) {
+            written["settings"] = plugin.settings;
+        }
+
         if (!plugin.path.empty()) {
             written["path"] = plugin.path;
         }

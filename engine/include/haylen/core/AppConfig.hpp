@@ -256,13 +256,14 @@ struct AppConfig {
     // The native libraries the app ships by name, which the backend of each target builds and places in the app. The engine keeps the section as `haylen.json` wrote it.
     Json native = Json::object();
 
-    // A plugin that the app uses: where the tooling takes it from, an empty `path`, `git` and `archive` meaning the folder `plugins/<id>` of the app, and the values of its parameters as `haylen.json` wrote them. The package always holds the plugin at `plugins/<id>`, with its `plugin.json` and its Lua modules, wherever it comes from.
+    // A plugin that the app uses: where the tooling takes it from, an empty `path`, `git` and `archive` meaning the folder `plugins/<id>` of the app, and the values of its parameters and its settings as `haylen.json` wrote them, where null settings are those that the app left out. The package always holds the plugin at `plugins/<id>`, with its `plugin.json` and its Lua modules, wherever it comes from.
     struct Plugin {
         std::string path;
         std::string git;
         std::string ref;
         std::string archive;
         Json parameters = Json::object();
+        Json settings = nullptr;
 
         friend bool operator==(const Plugin&, const Plugin&) = default;
     };
@@ -282,10 +283,10 @@ struct AppConfig {
     // The `engine` section of `haylen.json`.
     EnginePlugins engine;
 
-    // The sections of `haylen.json` that the plugins of the app read, such as the `lua` section of the Lua layer and the `physics3d` section of the 3D physics plugin, by name and as `haylen.json` wrote them.
+    // The sections of `haylen.json` that the plugins of the engine read, or the plugins that take their places, such as the `lua` section of the Lua layer and the `physics3d` section of the 3D physics plugin, by name and as `haylen.json` wrote them.
     std::map<std::string, Json, std::less<>> sections;
 
-    // Reads every present field and validates it, keeping the sections that the plugins of the app read, which `PluginSet::getConfigSections` names, in `sections`. Throws `std::invalid_argument` with the offending field on bad values and on a key that neither the engine nor a plugin of the app reads.
+    // Reads every present field and validates it, keeping the sections that the plugins of the plugin set read, which `PluginSet::getConfigSections` names, in `sections`. Throws `std::invalid_argument` with the offending field on bad values and on a key that neither the engine nor a plugin of the set reads.
     [[nodiscard]] static AppConfig fromJson(const Json& document, std::span<const std::string_view> pluginSections = {});
 
     // Reads like `fromJson` for a reader of the manifest of an app that runs none of its plugins, such as the content tool or an app that shows another app, which reads the identity of the app and a section that it knows, keeping every key that the engine does not read in `sections` as `haylen.json` wrote it, since the schema of the tooling checks them when the app builds and the plugins that read them check them when the app runs.
@@ -311,7 +312,7 @@ struct AppConfig {
     static constexpr std::uint32_t kMaxBuild = 2'100'000'000;
 
   private:
-    // Whether a reader keeps only the sections that the plugins of the app read, or every key that the engine does not read.
+    // Whether a reader keeps only the sections that the plugins of the set read, or every key that the engine does not read.
     enum class Sections : std::uint8_t {
         Named,
         Every,

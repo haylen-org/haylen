@@ -332,19 +332,36 @@
     {
       "name": "AppConfig",
       "kind": "singleton",
-      "documentation": "The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started.",
-      "lua": {"module": "haylen.plugins"},
+      "documentation": "The settings that `haylen.json` gives the plugins of the app, and its sections that the definitions of plugins read, as the engine read them when the app started.",
+      "lua": {"module": "haylen.bridge"},
       "functions": [
         {
+          "name": "getSettings",
+          "documentation": "Returns the JSON text of the `settings` that the entry of a plugin in the `plugins` of `haylen.json` holds, or an empty text when the app gives the plugin none.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [
+            {
+              "name": "plugin",
+              "type": "string",
+              "documentation": "The id of the plugin, such as `maps`."
+            }
+          ],
+          "returns": {
+            "type": "string",
+            "documentation": "The JSON text of the settings, which stays valid while the engine runs."
+          }
+        },
+        {
           "name": "getSection",
-          "documentation": "Returns the JSON text of a section of `haylen.json` that a plugin of the app reads, as `haylen.json` writes it, or an empty text when `haylen.json` has no section of that name.",
+          "documentation": "Returns the JSON text of a section of `haylen.json` that the definition of a plugin reads, such as the section of a part of the engine that the plugin takes the place of, or an empty text when `haylen.json` has no section of that name.",
           "thread": "frame",
           "errors": [],
           "parameters": [
             {
               "name": "name",
               "type": "string",
-              "documentation": "The name of the section, such as `maps`."
+              "documentation": "The name of the section, such as `physics2d`."
             }
           ],
           "returns": {

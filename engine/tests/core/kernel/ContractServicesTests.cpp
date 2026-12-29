@@ -654,17 +654,19 @@ TEST_F(ContractServicesTest, EndsEveryJobOnceOnTheFrameThread) {
     EXPECT_EQ(ended.back().job, later);
 }
 
-// The engine part of a plugin reads the section of `haylen.json` that the `sections` of its `plugin.json` describe, and an empty text for a section that the app leaves out.
-TEST_F(ContractServicesTest, HandsPluginsTheSectionsOfHaylenJsonThatTheyRead) {
+// The engine part of a plugin reads the settings of its entry of `haylen.json`, and an empty text for a plugin that the app gives none.
+TEST_F(ContractServicesTest, HandsPluginsTheirSettingsAndTheSectionsOfHaylenJson) {
     // clang-format off
     test::EngineFixture fixture({
-        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"maps": {}}, "maps": {"style": "dark"}})"},
-        {"plugins/maps/plugin.json", R"({"contract": 1, "id": "maps", "name": "Maps", "version": "1.0.0", "description": "Draws maps.", "platforms": ["macos"], "sections": {"maps": {"type": "object"}}})"},
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"maps": {"settings": {"style": "dark"}}}, "physics2d": {"subSteps": 8}})"},
+        {"plugins/maps/plugin.json", R"({"contract": 1, "id": "maps", "name": "Maps", "version": "1.0.0", "description": "Draws maps.", "platforms": ["macos"], "settings": {"type": "object"}})"},
     });
     // clang-format on
     const AppConfigClient config = find<AppConfigClient>(fixture.engine());
-    EXPECT_EQ(Json::parse(config.getSection("maps")), Json::parse(R"({"style": "dark"})"));
-    EXPECT_TRUE(config.getSection("weather").empty());
+    EXPECT_EQ(Json::parse(config.getSettings("maps")), Json::parse(R"({"style": "dark"})"));
+    EXPECT_TRUE(config.getSettings("weather").empty());
+    EXPECT_EQ(Json::parse(config.getSection("physics2d")), Json::parse(R"({"subSteps": 8})"));
+    EXPECT_TRUE(config.getSection("maps").empty());
 }
 
 TEST_F(ContractServicesTest, ReadsSkipsAndRefusesTheStructsThatACallChains) {

@@ -307,6 +307,7 @@ A platform without the native part of the plugin answers its calls with the code
 | `id` | string | The id of the plugin, such as `'ads'`. |
 | `version` | string | The `version` of its `plugin.json`. |
 | `parameters` | table | The parameter values of the plugin in `haylen.json`, over the `default` of every parameter of its `plugin.json`. The native parts receive the same values. |
+| `settings` | table | The [settings](../platform/plugins.md#settings-of-a-plugin) that `haylen.json` gives the plugin, as a new table, empty when the app gives none. |
 | `native` | boolean | Whether the native part of the plugin runs on this platform. The handle reads it anew every time, since a native library may declare the native part later. |
 
 The properties are read-only.

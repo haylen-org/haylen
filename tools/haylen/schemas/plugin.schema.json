@@ -117,11 +117,9 @@
             "propertyNames": {"pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$"},
             "additionalProperties": {"$ref": "haylen.schema.json#/$defs/nativeLibrary"}
         },
-        "sections": {
+        "settings": {
             "type": "object",
-            "description": "The sections of haylen.json that the plugin reads, by their keys in camelCase, each with the JSON Schema that the tooling checks the section of an app with. The engine keeps each section for the plugin, which reads it in Lua, in C++ and through the plugin contract.",
-            "propertyNames": {"pattern": "^[a-z][A-Za-z0-9]*$"},
-            "additionalProperties": {"type": "object", "description": "The JSON Schema of the section."}
+            "description": "The JSON Schema of the settings that an app gives the plugin under \"settings\" of its entry in the \"plugins\" of haylen.json, which the tooling checks them with. The plugin reads them in Lua, in C++ and through the plugin contract."
         },
         "permissions": {
             "type": "array",

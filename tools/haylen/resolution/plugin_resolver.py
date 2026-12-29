@@ -18,6 +18,7 @@ from haylen.model.plugin_manifest import PluginManifest
 from haylen.model.plugin_reference import PluginReference
 from haylen.model.resolved_plugin import ResolvedPlugin
 from haylen.resolution.parameter_substitution import ParameterSubstitution
+from haylen.resolution.plugin_settings import PluginSettings
 from haylen.resolution.plugin_source import PluginSource
 
 
@@ -141,7 +142,14 @@ class PluginResolver:
     def parameter_values(self, reference: PluginReference, manifest: PluginManifest, platform: str) -> tuple[dict[str, object], list[str]]:
         """Checks the values that `haylen.json` gives a plugin and returns the ones that apply to a platform with the defaults applied."""
         key = f"plugins.{manifest.id}.parameters"
-        problems = [f'The key "{key}.{name}" is no parameter of the plugin "{manifest.id}".' for name in reference.parameters if name not in manifest.parameters]
+        unknown = [name for name in reference.parameters if name not in manifest.parameters]
+        settings = PluginSettings.names(manifest)
+        problems = [
+            f'The key "{key}.{name}" is a setting of the plugin "{manifest.id}". Move it to "plugins.{manifest.id}.settings.{name}".'
+            if name in settings
+            else f'The key "{key}.{name}" is no parameter of the plugin "{manifest.id}".'
+            for name in unknown
+        ]
         values: dict[str, object] = {}
         for name, parameter in manifest.parameters.items():
             if parameter.secret and name in reference.parameters:

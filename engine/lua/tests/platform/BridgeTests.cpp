@@ -355,7 +355,7 @@ TEST(BridgeTest, ReceivesTheBatchedEventsOfAFrameAsOneList) {
 TEST(BridgeTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     // clang-format off
     test::LuaFixture fixture({
-        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {"parameters": {"testMode": true}}, "sign-in": {}}})"},
+        {"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "plugins": {"ads-kit": {"parameters": {"testMode": true}, "settings": {"style": "dark", "sizes": [320, 728]}}, "sign-in": {}}})"},
         {"plugins/ads-kit/plugin.json", R"({"contract": 1, "id": "ads-kit", "version": "1.2.0", "platforms": ["ios"], "parameters": {"testMode": {"type": "boolean", "default": false}, "placement": {"type": "string", "default": "bottom"}, "appId": {"type": "string"}}})"},
         {"plugins/sign-in/plugin.json", R"({"contract": 1, "id": "sign-in", "version": "2.0", "platforms": ["ios"]})"},
         {"plugins/ads-kit/source/init.lua", "local handle = require('haylen.bridge').plugin('ads-kit') return {handle = handle}"},
@@ -374,6 +374,7 @@ TEST(BridgeTest, HandsPluginModulesTheHandlesOfTheirPlugins) {
     // clang-format on
     EXPECT_EQ(fixture.lua("return table.concat({ads.id, ads.version, tostring(ads.native), getmetatable(ads)}, ' ')"), "ads-kit 1.2.0 true haylen.NativePlugin");
     EXPECT_EQ(fixture.lua("return table.concat({tostring(ads.parameters.testMode), ads.parameters.placement, tostring(ads.parameters.appId)}, ' ')"), "true bottom nil");
+    EXPECT_EQ(fixture.lua("return ads.settings.style .. ' ' .. ads.settings.sizes[2] .. ' ' .. tostring(next(bridge.plugin('sign-in').settings))"), "dark 728 nil");
     EXPECT_EQ(fixture.lua("local all = bridge.plugins() return table.concat({#all, all[1].id, all[1].version, tostring(all[1].native), all[2].id, all[2].version, tostring(all[2].native)}, ' ')"), "2 ads-kit 1.2.0 true sign-in 2.0 false");
     EXPECT_EQ(fixture.lua("return tostring(bridge.plugin('sign-in').native)"), "false");
 

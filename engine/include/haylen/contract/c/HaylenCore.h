@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5cc31eb00130c68f30f1e1f7939b933187e3fccbc6c2f1a1d5d8ec23475cf5b4`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c4ffe6c383dfc28405f530035a403fb2dbbcc4da05da0d60ea5fffec6db1f6da`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -663,9 +663,11 @@ typedef struct HaylenCoreAppTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenCoreAppConfigTable`.
 static const char HAYLEN_CORE_APP_CONFIG_SERVICE[] = "haylen.core.AppConfig";
 
-// The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started.
+// The settings that `haylen.json` gives the plugins of the app, and its sections that the definitions of plugins read, as the engine read them when the app started.
 typedef struct HaylenCoreAppConfigTable {
-    // Returns the JSON text of a section of `haylen.json` that a plugin of the app reads, as `haylen.json` writes it, or an empty text when `haylen.json` has no section of that name.
+    // Returns the JSON text of the `settings` that the entry of a plugin in the `plugins` of `haylen.json` holds, or an empty text when the app gives the plugin none.
+    HaylenString (*getSettings)(void* self, HaylenString plugin);
+    // Returns the JSON text of a section of `haylen.json` that the definition of a plugin reads, such as the section of a part of the engine that the plugin takes the place of, or an empty text when `haylen.json` has no section of that name.
     HaylenString (*getSection)(void* self, HaylenString name);
 } HaylenCoreAppConfigTable;
 

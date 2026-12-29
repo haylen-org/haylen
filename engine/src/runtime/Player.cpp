@@ -49,7 +49,6 @@
 #include "platform/LaunchOptions.hpp"
 #include "platform/LaunchStack.hpp"
 #include "platform/PageShaders.hpp"
-#include "platform/PluginManifest.hpp"
 #include "platform/RuntimeServices.hpp"
 #include "platform/SystemStateService.hpp"
 #include "runtime/GraphicsApiOrder.hpp"
@@ -538,8 +537,7 @@ Player::App Player::load(const std::function<std::shared_ptr<io::Package>()>& op
         const core::AppConfig::EnginePlugins enginePlugins = core::AppConfig::readEnginePlugins(*app.package);
         app.plugins.emplace(core::Engine::createPlugins(getEngineSetup(), *app.application, getKernel().getProgram().builtIns, enginePlugins, getKernel().getProgram().appPlugins, app.package));
         app.plugins->check(core::PluginDefinition::Scope::Engine);
-        const std::vector<std::string> sections = PluginManifest::readConfigSections(*app.plugins, *app.package);
-        app.config = core::AppConfig::fromPackage(*app.package, std::vector<std::string_view>(sections.begin(), sections.end()));
+        app.config = core::AppConfig::fromPackage(*app.package, app.plugins->getConfigSections());
         app.application->configure(app.config);
     } catch (const std::exception& error) {
         if (app.package == nullptr) {

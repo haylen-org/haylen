@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a294e467c02864780edd2d16db6f8308efd97ec4e3b52598fe790775f8d34f17`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a248dc4281a916e4665c3bc2b9e58d4feda7b5475e65d89536f2305fddbc2710`.
 #pragma once
 
 #include <functional>
@@ -13,11 +13,20 @@ namespace haylen::test {
 class FakeCoreAppConfig final : public haylen::core::AppConfigProvider {
   public:
     struct Answers {
+        std::function<std::string_view(std::string_view plugin)> getSettings;
         std::function<std::string_view(std::string_view name)> getSection;
     };
 
     Answers answers;
     std::vector<std::string_view> calls;
+
+    [[nodiscard]] std::string_view getSettings(std::string_view plugin) noexcept override {
+        calls.emplace_back("getSettings");
+        if (answers.getSettings) {
+            return answers.getSettings(plugin);
+        }
+        return {};
+    }
 
     [[nodiscard]] std::string_view getSection(std::string_view name) noexcept override {
         calls.emplace_back("getSection");

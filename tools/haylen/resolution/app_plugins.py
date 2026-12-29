@@ -122,7 +122,9 @@ class AppPlugins:
 
         document = self.document()
         listed = document.setdefault("plugins", {})
-        values = dict(listed.get(manifest.id, {}).get("parameters", {}))
+        before = listed.get(manifest.id, {})
+        values = dict(before.get("parameters", {}))
+        settings = {"settings": before["settings"]} if "settings" in before else {}
         copy = self.folder / "plugins" / manifest.id
         if reference and copy.exists() and copy.resolve() != source:
             Folders.remove(copy)
@@ -135,7 +137,7 @@ class AppPlugins:
         for name, parameter in manifest.parameters.items():
             if name not in values and parameter.required and not parameter.secret:
                 values[name] = ""
-        listed[manifest.id] = {**(origin if reference else {}), **({"parameters": values} if values else {})}
+        listed[manifest.id] = {**(origin if reference else {}), **({"parameters": values} if values else {}), **settings}
         self.save(document)
         lock = self.lock.without(manifest.id)
         if reference and repository:

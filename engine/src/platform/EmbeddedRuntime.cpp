@@ -49,7 +49,6 @@
 #include "platform/LaunchStack.hpp"
 #include "platform/NativeOverlays.hpp"
 #include "platform/NativeRepliesService.hpp"
-#include "platform/PluginManifest.hpp"
 #include "platform/ProvidedDisplays.hpp"
 #include "platform/ScreenOpenersService.hpp"
 #include "platform/SystemStateService.hpp"
@@ -641,8 +640,7 @@ void EmbeddedRuntime::open(std::shared_ptr<io::Package> source) {
         plugins.emplace(core::Engine::createPlugins(setup, *application, program.builtIns, enginePlugins, appPlugins, current.package));
         plugins->addBuiltIn(std::make_unique<EmbeddedHostPlugin>(current.channel));
         plugins->check(core::PluginDefinition::Scope::Engine);
-        const std::vector<std::string> sections = PluginManifest::readConfigSections(*plugins, *current.package);
-        config = core::AppConfig::fromPackage(*current.package, std::vector<std::string_view>(sections.begin(), sections.end()));
+        config = core::AppConfig::fromPackage(*current.package, plugins->getConfigSections());
         application->configure(config);
     } catch (const std::exception& error) {
         core::Log::error("The embedded app could not be loaded: {}", core::ExceptionText::describe(error));

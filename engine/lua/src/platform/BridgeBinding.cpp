@@ -234,6 +234,12 @@ int BridgeBinding::getPluginParameters(lua_State* L) {
     return 1;
 }
 
+// The settings that `haylen.json` gives the plugin.
+int BridgeBinding::getPluginSettings(lua_State* L) {
+    lua::JsonConverter::push(L, lua::Userdata::check<haylen::platform::NativePlugin>(L, 1).settings);
+    return 1;
+}
+
 // The platform may load the native part of the plugin after the handle was made, so the handle asks every time.
 int BridgeBinding::isPluginNative(lua_State* L) {
     const std::vector<std::string> loaded = lua::Runtime::getEngine(L).getNativeParts();
@@ -326,7 +332,7 @@ haylen::platform::Screens::Options BridgeBinding::readScreenOptions(lua_State* L
 }
 
 int BridgeBinding::open(lua_State* L) {
-    lua::ClassBuilder<haylen::platform::NativePlugin>(L).property("id", &lua::Binding::native<&getPluginId>).property("version", &lua::Binding::native<&getPluginVersion>).property("parameters", &lua::Binding::native<&getPluginParameters>).property("native", &lua::Binding::native<&isPluginNative>).function("callAsync", &lua::Binding::native<&callPluginAsync>).function("send", &lua::Binding::native<&sendToPlugin>).function("on", &lua::Binding::native<&onPlugin>).function("videoStream", &lua::Binding::native<&videoStreamOfPlugin>).function("audioStream", &lua::Binding::native<&audioStreamOfPlugin>).function("openScreenAsync", &lua::Binding::native<&openScreenOfPluginAsync>).install();
+    lua::ClassBuilder<haylen::platform::NativePlugin>(L).property("id", &lua::Binding::native<&getPluginId>).property("version", &lua::Binding::native<&getPluginVersion>).property("parameters", &lua::Binding::native<&getPluginParameters>).property("settings", &lua::Binding::native<&getPluginSettings>).property("native", &lua::Binding::native<&isPluginNative>).function("callAsync", &lua::Binding::native<&callPluginAsync>).function("send", &lua::Binding::native<&sendToPlugin>).function("on", &lua::Binding::native<&onPlugin>).function("videoStream", &lua::Binding::native<&videoStreamOfPlugin>).function("audioStream", &lua::Binding::native<&audioStreamOfPlugin>).function("openScreenAsync", &lua::Binding::native<&openScreenOfPluginAsync>).install();
 
     const auto functions = std::to_array<luaL_Reg>({
         {"callAsync", &lua::Binding::native<&callAsync>},

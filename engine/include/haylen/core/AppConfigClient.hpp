@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `0a02ba8d08f2540a26394cd970630d52a0450b07f3235af0e8ed2e61c3cf4063`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `7c9edd25c9fd1c67cc1c75973b5ffd6ad01f8453eb63bed777f44a86dc948b53`.
 #pragma once
 
 #include <string_view>
@@ -10,7 +10,7 @@
 
 namespace haylen::core {
 
-// The client of the service `haylen.core.AppConfig`, which calls the table of its provider. The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started.
+// The client of the service `haylen.core.AppConfig`, which calls the table of its provider. The settings that `haylen.json` gives the plugins of the app, and its sections that the definitions of plugins read, as the engine read them when the app started.
 class AppConfigClient final {
   public:
     static constexpr std::string_view kName = "haylen.core.AppConfig";
@@ -23,6 +23,10 @@ class AppConfigClient final {
     }
     [[nodiscard]] HaylenObject getObject() const noexcept {
         return {table, self};
+    }
+
+    [[nodiscard]] std::string_view getSettings(std::string_view plugin) const noexcept {
+        return core::ContractValues::fromC(table->getSettings(self, core::ContractValues::toC(plugin)));
     }
 
     [[nodiscard]] std::string_view getSection(std::string_view name) const noexcept {

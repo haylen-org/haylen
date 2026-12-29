@@ -90,6 +90,14 @@ class AppPluginsTest:
 
         assert AppPluginsTest.plugins(app) == {"store": {"parameters": {"region": ""}}}
 
+    def test_adding_a_plugin_again_keeps_the_values_that_the_app_gave_it(self, tmp_path):
+        fixture = ToolingFixture(tmp_path)
+        app = fixture.app({"plugins": {"store": {"parameters": {"region": "south"}, "settings": {"theme": "dark"}}}})
+        source = fixture.plugin(fixture.folder / "shared", "store", {"parameters": AppPluginsTest.PARAMETERS})
+        AppPlugins(fixture.context, app).add(str(source), None, None, reference=False)
+
+        assert AppPluginsTest.plugins(app) == {"store": {"parameters": {"region": "south"}, "settings": {"theme": "dark"}}}
+
     def test_the_list_says_whether_the_variable_of_a_secret_is_set_without_its_value(self, tmp_path):
         fixture = ToolingFixture(tmp_path)
         app = fixture.app({"plugins": {"store": {"parameters": {"region": "south"}}}})

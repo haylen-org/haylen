@@ -79,7 +79,7 @@ class PluginDefinition final {
     // Uses a service, whose provider the host writes into `resolved` before the plugin starts.
     void require(std::string_view service, HaylenObject& resolved, Need need = Need::Required);
 
-    // Reads the section of `haylen.json` with this name, which the engine then keeps for the plugin instead of refusing it.
+    // Reads a section of `haylen.json` of a part of the engine that the plugin is or takes the place of, such as `physics2d`, which the engine then keeps for it instead of refusing it. What a plugin of the app takes for itself are the settings of its entry in `plugins`.
     void readSection(std::string_view section);
 
     // Hooks a function to a stage of the frame, such as `core::Stages::kUpdate`, or to a stage that a plugin of the set adds. The hooks of a stage run after the hooks of the plugins that `after` names and before those of the plugins that `before` names, and otherwise in the order the plugins start.

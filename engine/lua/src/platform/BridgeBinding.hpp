@@ -71,6 +71,7 @@ class BridgeBinding final {
     static int getPluginId(lua_State* L);
     static int getPluginVersion(lua_State* L);
     static int getPluginParameters(lua_State* L);
+    static int getPluginSettings(lua_State* L);
     static int isPluginNative(lua_State* L);
     [[nodiscard]] static std::string getPluginName(lua_State* L);
     static int callPluginAsync(lua_State* L);

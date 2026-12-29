@@ -29,11 +29,11 @@ TEST(FakesTest, RecordCallsAndAnswerWhatTheTestSets) {
 // A fake without an answer gives an empty value, and an answer that fails reaches the caller as the failure of the call.
 TEST(FakesTest, AnswerEmptyValuesAndPassFailuresToTheCaller) {
     FakeCoreAppConfig config;
-    EXPECT_TRUE(config.getClient().getSection("maps").empty());
+    EXPECT_TRUE(config.getClient().getSettings("maps").empty());
 
-    config.answers.getSection = [](std::string_view name) { return name == "maps" ? std::string_view(R"({"zoom": 3})") : std::string_view(); };
-    EXPECT_EQ(config.getClient().getSection("maps"), R"({"zoom": 3})");
-    EXPECT_EQ(config.calls, (std::vector<std::string_view>{"getSection", "getSection"}));
+    config.answers.getSettings = [](std::string_view plugin) { return plugin == "maps" ? std::string_view(R"({"zoom": 3})") : std::string_view(); };
+    EXPECT_EQ(config.getClient().getSettings("maps"), R"({"zoom": 3})");
+    EXPECT_EQ(config.calls, (std::vector<std::string_view>{"getSettings", "getSettings"}));
 
     FakeCoreLog log;
     log.answers.write = [](const core::LogClient::Record&) { throw std::runtime_error("The log is full."); };

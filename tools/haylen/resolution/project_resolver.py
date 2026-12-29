@@ -38,7 +38,7 @@ from haylen.resolution.app_package import AppPackage
 from haylen.resolution.contribution_merger import ContributionMerger
 from haylen.resolution.language_runtimes import LanguageRuntimes
 from haylen.resolution.plugin_resolver import PluginResolver
-from haylen.resolution.plugin_sections import PluginSections
+from haylen.resolution.plugin_settings import PluginSettings
 from haylen.resolution.product_contributions import ProductContributions
 from haylen.resolution.static_linking import StaticLinking
 from haylen.sdk.sdk_selector import SdkSelector
@@ -86,7 +86,7 @@ class ProjectResolver:
         entry.backend.check_app(app, description.name)
         targets = ProjectResolver.targets(description, request, app)
         loaded = self.plugins.load(request.configuration)
-        PluginSections.check(app, (manifest for _, manifest in loaded))
+        PluginSettings.check(app, (manifest for _, manifest in loaded))
         ProjectResolver.check_plugin_parts(loaded, self.registry.plugin_parts())
         types = ProjectResolver.contribution_types(self.registry, description.platform)
         resolved = self.plugins.for_platform(loaded, description.platform, types, entry.description.plugin_parts)

@@ -9,8 +9,8 @@
 
 namespace haylen::platform {
 
-NativePlugin NativePlugin::read(const io::Package& package, std::string_view id, const core::Json& parameters) {
-    return fromManifest(PluginManifest::read(package, id), id, parameters);
+NativePlugin NativePlugin::read(const io::Package& package, std::string_view id, const core::AppConfig::Plugin& entry) {
+    return fromManifest(PluginManifest::read(package, id), id, entry);
 }
 
 // A plugin waits until every plugin it depends on is placed, and plugins that wait on one another could never load.
@@ -24,7 +24,7 @@ std::vector<NativePlugin> NativePlugin::readAll(const io::Package& package, cons
             }
         }
 
-        waiting.emplace_back(fromManifest(manifest, id, entry.parameters), manifest.getDependencies());
+        waiting.emplace_back(fromManifest(manifest, id, entry), manifest.getDependencies());
     }
 
     std::vector<NativePlugin> all;
@@ -51,8 +51,12 @@ std::vector<NativePlugin> NativePlugin::readAll(const io::Package& package, cons
     return all;
 }
 
-NativePlugin NativePlugin::fromManifest(const PluginManifest& manifest, std::string_view id, const core::Json& parameters) {
-    NativePlugin plugin{.id = std::string(id), .version = manifest.getVersion(), .parameters = parameters};
+NativePlugin NativePlugin::fromManifest(const PluginManifest& manifest, std::string_view id, const core::AppConfig::Plugin& entry) {
+    NativePlugin plugin{.id = std::string(id), .version = manifest.getVersion(), .parameters = entry.parameters};
+    if (!entry.settings.is_null()) {
+        plugin.settings = entry.settings;
+    }
+
     for (const auto& [name, value] : manifest.getDefaults().items()) {
         if (!plugin.parameters.contains(name)) {
             plugin.parameters[name] = value;

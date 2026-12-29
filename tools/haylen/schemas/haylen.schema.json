@@ -4,7 +4,6 @@
     "description": "The manifest of a Haylen app, which the tooling and the engine read.",
     "type": "object",
     "additionalProperties": false,
-    "patternProperties": {"^[a-z][A-Za-z0-9]*$": {"description": "A section that a plugin of the app reads, which the sections of its plugin.json describe and check."}},
     "properties": {
         "name": {"type": ["string", "null"], "description": "The name that people read, \"Haylen App\" when it is missing, empty or null."},
         "identifier": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9-]*(\\.[A-Za-z][A-Za-z0-9-]*)+$", "description": "The identifier in reverse domain form, two or more words of letters, digits and dashes joined by dots, each of which starts with a letter, such as \"com.example.game\", which every Release build, app for a device and store package needs. An app without one takes an identifier that the tooling generates for its folder."},
@@ -644,7 +643,8 @@
                 "git": {"type": "string", "minLength": 1},
                 "ref": {"type": "string", "minLength": 1},
                 "archive": {"type": "string", "minLength": 1, "description": "A zip file that holds the plugin, an https address or a path relative to the app folder, which \"haylen.lock\" pins by its SHA-256."},
-                "parameters": {"type": "object"}
+                "parameters": {"type": "object"},
+                "settings": {"type": "object", "description": "The settings of the app that the plugin reads while the app runs, which the \"settings\" of its plugin.json describe and check."}
             },
             "dependentRequired": {"ref": ["git"]},
             "not": {"required": ["git", "archive"]}

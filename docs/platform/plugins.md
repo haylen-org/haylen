@@ -180,7 +180,7 @@ The tooling loads every plugin that `haylen.json` lists from where its entry tak
 - A plugin written for a newer version of the plugin contract than the one of the engine.
 - A plugin whose dependency `haylen.json` does not list, or lists in an older version or another major version.
 - A permission that two plugins of the app declare.
-- A key of `haylen.json` that is no key of Haylen and no section of a plugin of the app, or a section whose value its schema refuses, as [sections of haylen.json](#sections-of-haylenjson) lists.
+- Settings of a plugin that its schema refuses or that the plugin does not read, as [settings of a plugin](#settings-of-a-plugin) lists.
 - A value for a parameter that the plugin does not declare.
 - A value of the wrong type.
 - A required parameter without a value for the platform.
@@ -223,23 +223,41 @@ An entry without `path`, `git` and `archive` is the folder `plugins/<id>/` of th
 
 A `file` parameter is a path relative to the app folder. Files such as `Services-Info.plist` and `services.json` belong outside `source/` and `content/`, for example under `config/`. So they never ship in the package, and the backends copy them into the generated projects that need them.
 
-### Sections of haylen.json
+### Settings of a plugin
 
-A plugin takes settings that apply to the whole app, and not to one platform, from a section of `haylen.json` that bears a name of its own, such as `maps`. The `sections` of its [`plugin.json`](../reference/plugin-json.md#sections) name the section and give the JSON Schema of its value.
+A plugin takes settings that apply to the whole app, and that it reads while the app runs, from the `settings` of its entry in the `plugins` of `haylen.json`. The [`settings`](../reference/plugin-json.md#settings) of its `plugin.json` give the JSON Schema of the object.
 
 ```json
 {
-    "plugins": {"maps": {}},
-    "maps": {"style": "dark", "zoom": 12}
+    "plugins": {
+        "maps": {"settings": {"style": "dark", "zoom": 12}}
+    }
 }
 ```
 
-When the app builds, the tooling first refuses a section that takes the name of a key of Haylen, a section that two plugins of the app declare and a schema that is no valid JSON Schema. Then it checks every key of `haylen.json` that is no key of Haylen against the sections of the plugins of the app, and fails with every problem at once:
+Parameters fill in the native project when the app builds, such as a key of a service in the `Info.plist`, and the native parts receive them, while the Lua API and the engine part of the plugin read settings only while the app runs. So a parameter is one plain value, and settings take any shape that their schema allows, such as a list of objects. One entry holds both:
 
-- A key that no plugin of the app reads, with the advice to remove it or to add the plugin that reads it.
-- A value that the schema of its section refuses, with the key as the app writes it, such as `maps.style`, and the plugin that reads the section.
+```json
+{
+    "plugins": {
+        "maps": {
+            "parameters": {"iosApiKey": "ios-key-1234"},
+            "settings": {"style": "dark", "zoom": 12}
+        }
+    }
+}
+```
 
-When the app runs, the engine keeps the sections of the plugins that `plugins/<id>/plugin.json` of the package describes, next to the sections that the definitions of plugins name in `configSections`. The engine part of a plugin reads a section as JSON text through `getSection` of the service `haylen.core.AppConfig`, which answers an empty text when `haylen.json` has no such section, and the Lua part reads it as a table with [`plugins.section`](../lua-api/plugins.md#pluginssectionname).
+When the app builds, the tooling checks the settings of every plugin against its schema, and an app that gives none as an empty object, and fails with every problem at once:
+
+- A value that the schema refuses or a key that it requires, with the key as the app writes it, such as `plugins.maps.settings.style`.
+- A parameter among the settings, or a setting among the parameters, with the key where it belongs.
+- Settings of a plugin whose `plugin.json` has no `settings`, which nothing would read.
+- A schema that is no valid JSON Schema.
+
+When the app runs, the Lua API of the plugin reads them as the table [`handle.settings`](../lua-api/bridge.md#nativeplugin), which is empty when the app gives none, and its engine part as JSON text through `getSettings` of the service `haylen.core.AppConfig`, which answers an empty text then. Every key at the top of `haylen.json` belongs to Haylen, so a plugin never adds one, and a key that Haylen gains later never takes a name from a plugin.
+
+A plugin that takes the place of a part of the engine, such as the 2D physics, also reads the section of that part, such as `physics2d`. The definition of its engine part names the section in `configSections`, and the service hands it over through `getSection`.
 
 ### References
 

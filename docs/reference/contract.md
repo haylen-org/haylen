@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 569 of the contract.
+The engine follows version 570 of the contract.
 
 ## The context ai
 
@@ -3129,13 +3129,14 @@ An argument that the launch of the process gave the app.
 
 ### `haylen.core.AppConfig`
 
-A singleton service. The sections of `haylen.json` that the plugins of the app read, which the `sections` of their `plugin.json` and the sections that their definitions read name, as the engine read them when the app started. The C++ layer calls it through `core::AppConfigClient` and implements it through `core::AppConfigProvider`.
+A singleton service. The settings that `haylen.json` gives the plugins of the app, and its sections that the definitions of plugins read, as the engine read them when the app started. The C++ layer calls it through `core::AppConfigClient` and implements it through `core::AppConfigProvider`.
 
-In Lua: the module `haylen.plugins` reaches it.
+In Lua: the module `haylen.bridge` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getSection(name: string)` | `string` | `frame` | None | Returns the JSON text of a section of `haylen.json` that a plugin of the app reads, as `haylen.json` writes it, or an empty text when `haylen.json` has no section of that name. |
+| `getSettings(plugin: string)` | `string` | `frame` | None | Returns the JSON text of the `settings` that the entry of a plugin in the `plugins` of `haylen.json` holds, or an empty text when the app gives the plugin none. |
+| `getSection(name: string)` | `string` | `frame` | None | Returns the JSON text of a section of `haylen.json` that the definition of a plugin reads, such as the section of a part of the engine that the plugin takes the place of, or an empty text when `haylen.json` has no section of that name. |
 
 ### `haylen.core.Log`
 

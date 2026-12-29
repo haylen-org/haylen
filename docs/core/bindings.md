@@ -9,7 +9,7 @@ A binding module is a library of its own that links `haylen::engine` and reaches
 The module brings three parts:
 
 - An application, a `core::Application` that adds the plugin of the runtime in `configurePlugins` and runs the entry of the app in `start`, such as `source/main.lua` for Lua.
-- The plugin of the runtime, a `core::Plugin` that makes the runtime of the language in its `start`, reads its section of `haylen.json` with `readSection`, runs the code of the app in the stages of the frame it hooks and closes the runtime in its `stop`.
+- The plugin of the runtime, a `core::Plugin` that makes the runtime of the language in its `start`, reads its [settings](../platform/plugins.md#settings-of-a-plugin) through the service `haylen.core.AppConfig`, runs the code of the app in the stages of the frame it hooks and closes the runtime in its `stop`.
 - The bindings, one for each context of the engine, which turn the C++ API into the API of the language with the same names and the same vocabulary.
 
 ```cpp
@@ -32,7 +32,6 @@ class RuntimePlugin final : public haylen::core::Plugin {
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("scripts");
         definition.provide(*this);
-        definition.readSection("scripts");
         definition.hook<&RuntimePlugin::update>(haylen::core::Stages::kUpdate);
     }
 
