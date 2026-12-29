@@ -9,9 +9,11 @@ import static org.junit.Assert.assertTrue;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityManager;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.FrameLayout;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
@@ -164,7 +166,7 @@ public class HaylenAccessibilityTreeTest {
     // A screen reader follows the control that tells that it took the focus. A control that lost the focus tells a change of itself alone, as a view of Android does, since a reader that followed it would move the focus of the UI back to it, and the two would never rest.
     @Test
     public void tellsOnlyTheControlThatTookTheFocusAsFocused() {
-        instrumentation.getUiAutomation();
+        turnServicesOn();
         List<String> told = new ArrayList<>();
         instrumentation.runOnMainSync(() -> listenTo(told));
         focused = 7;
@@ -184,9 +186,21 @@ public class HaylenAccessibilityTreeTest {
 
         @Override
         public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo node) {
-            super.onInitializeAccessibilityNodeInfo(node);
             node.setFocusable(isFocusable());
+            super.onInitializeAccessibilityNodeInfo(node);
         }
+    }
+
+    // A view tells its events only while a service runs, which the test runner is once it connected and Android told this process.
+    private void turnServicesOn() {
+        instrumentation.getUiAutomation();
+        AccessibilityManager manager = instrumentation.getTargetContext().getSystemService(AccessibilityManager.class);
+        long deadline = SystemClock.uptimeMillis() + 10_000;
+        while (!manager.isEnabled() && SystemClock.uptimeMillis() < deadline) {
+            SystemClock.sleep(20);
+        }
+
+        assertTrue("Android turned no accessibility service on.", manager.isEnabled());
     }
 
     // Puts the view under a parent that keeps the events of its elements, and gives it the input focus, as the surface of the app has it.
