@@ -174,7 +174,7 @@ class AndroidProjectTest:
             "platforms": ["android"],
             "identifier": "com.example.level",
             "name": "Island level",
-            "extensions": ["level"],
+            "extensions": [".level"],
             "mimeTypes": ["application/x-island-level", "application/octet-stream"],
         }
         fixture.plugin(app, "files", {"contributions": [level]})
@@ -370,8 +370,8 @@ class AndroidProjectTest:
             {
                 "parameters": {"services": {"type": "file", "description": "The services file."}},
                 "contributions": [
-                    {"type": "android.projectFile", "platforms": ["android"], "from": "${services}", "to": "app/services.json"},
-                    {"type": "android.projectFile", "platforms": ["android"], "from": "proguard.txt", "to": "app/cloud-rules.txt"},
+                    {"type": "android.projectFile", "platforms": ["android"], "file": "${services}", "destination": "app/services.json"},
+                    {"type": "android.projectFile", "platforms": ["android"], "file": "proguard.txt", "destination": "app/cloud-rules.txt"},
                 ],
             },
         )
@@ -389,7 +389,7 @@ class AndroidProjectTest:
     def test_a_plugin_file_never_replaces_a_generated_file(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         app = fixture.app({"plugins": {"rogue": {}}})
-        plugin = fixture.plugin(app, "rogue", {"contributions": [{"type": "android.projectFile", "platforms": ["android"], "from": "build.txt", "to": "app/build.gradle.kts"}]})
+        plugin = fixture.plugin(app, "rogue", {"contributions": [{"type": "android.projectFile", "platforms": ["android"], "file": "build.txt", "destination": "app/build.gradle.kts"}]})
         (plugin / "build.txt").write_text("", encoding="utf-8")
 
         with pytest.raises(InvalidContributionError, match=re.escape('places "app/build.gradle.kts" in the Android project, which the project generates itself')):

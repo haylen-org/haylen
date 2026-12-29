@@ -108,7 +108,7 @@ class AppleVerifier:
         if variants:
             checks += self.app_clip(bundle, variants[0], resolved)
 
-        absent_resources = [str(contribution.fields["path"]).rsplit("/", 1)[-1] for contribution in project.of_type(AppleContributions.RESOURCE)]
+        absent_resources = [str(contribution.fields["file"]).rsplit("/", 1)[-1] for contribution in project.of_type(AppleContributions.RESOURCE)]
         absent_resources = [name for name in absent_resources if not (bundle.resources / name).exists()]
         checks.append(self.check("resources", not absent_resources, "The app holds the resources of its plugins.", f"The app lacks the resources {', '.join(absent_resources)} of its plugins."))
 

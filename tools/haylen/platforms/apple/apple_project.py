@@ -238,7 +238,7 @@ class AppleProject:
                 "LSItemContentTypes": [file_type.identifier],
                 "LSHandlerRank": "Owner" if file_type.owned else "Alternate",
             }
-            tags = {"public.filename-extension": list(file_type.extensions), "public.mime-type": list(file_type.mime_types)}
+            tags = {"public.filename-extension": [extension.removeprefix(".") for extension in file_type.extensions], "public.mime-type": list(file_type.mime_types)}
             declaration = {"UTTypeIdentifier": file_type.identifier, "UTTypeDescription": file_type.name, "UTTypeConformsTo": ["public.data"], "UTTypeTagSpecification": tags}
             declarations = "UTExportedTypeDeclarations" if file_type.owned else "UTImportedTypeDeclarations"
             values: dict[str, object] = {"CFBundleDocumentTypes": [document], declarations: [declaration]}
@@ -496,7 +496,7 @@ class AppleProject:
 
     def resource(self, contribution: MergedContribution) -> Path:
         """The file of a resource of a plugin: a file of the plugin, or a file of the app that a `file` parameter of the plugin names."""
-        value = str(contribution.fields["path"])
+        value = str(contribution.fields["file"])
         plugin = next(plugin for plugin in self.project.plugins if plugin.id == contribution.owners[0])
         names_file = any(parameter.type == "file" and plugin.parameters.get(name) == value for name, parameter in plugin.manifest.parameters.items())
         path = (self.product.app.folder if names_file else contribution.folders[0]) / value

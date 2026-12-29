@@ -54,7 +54,7 @@ class DesktopLinks:
             for mime_type in file_type.mime_types:
                 lines.append(f'  <mime-type type="{html.escape(mime_type)}">')
                 lines.append(f"    <comment>{html.escape(file_type.name)}</comment>")
-                lines += [f'    <glob pattern="*.{html.escape(extension)}"/>' for extension in file_type.extensions]
+                lines += [f'    <glob pattern="*{html.escape(extension)}"/>' for extension in file_type.extensions]
                 lines.append("  </mime-type>")
         lines.append("</mime-info>")
         return "\n".join(lines) + "\n"
@@ -84,9 +84,9 @@ class DesktopLinks:
             entries.append(DesktopLinks.Entry(f"{name}\\shell\\open\\command", "", f'"{DesktopLinks.PROGRAM}" {option} "%1"'))
         for file_type in file_types:
             for extension in file_type.extensions:
-                entries.append(DesktopLinks.Entry(f".{extension}\\OpenWithProgids", file_type.identifier, "", "uninsdeletevalue"))
+                entries.append(DesktopLinks.Entry(f"{extension}\\OpenWithProgids", file_type.identifier, "", "uninsdeletevalue"))
                 if file_type.owned:
-                    entries.append(DesktopLinks.Entry(f".{extension}", "", file_type.identifier, "uninsdeletevalue"))
+                    entries.append(DesktopLinks.Entry(extension, "", file_type.identifier, "uninsdeletevalue"))
         return entries
 
     @staticmethod

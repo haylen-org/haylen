@@ -103,11 +103,11 @@ class DesktopLinksTest:
             "platforms": ["windows", "linux"],
             "identifier": "com.example.level",
             "name": "Island level",
-            "extensions": ["level", "lvl"],
+            "extensions": [".level", ".lvl"],
             "mimeTypes": ["application/x-island-level"],
             "owned": True,
         }
-        picture = {"type": "fileType", "platforms": ["windows", "linux"], "identifier": "public.png", "name": "Picture", "extensions": ["png"], "mimeTypes": ["image/png"]}
+        picture = {"type": "fileType", "platforms": ["windows", "linux"], "identifier": "public.png", "name": "Picture", "extensions": [".png"], "mimeTypes": ["image/png"]}
         fixture.plugin(app, "files", ["windows", "linux"], [level, picture])
         return app
 

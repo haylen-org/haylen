@@ -58,7 +58,7 @@
             "kind": "appExtension",
             "point": "com.apple.widgetkit-extension",
             "sources": "widget",
-            "minimumVersion": "17.0",
+            "minimumSystemVersion": "17.0",
             "frameworks": ["SwiftUI.framework", "WidgetKit.framework"],
             "infoPlist": {"NativeDemoAppGroup": "${appGroup}"},
             "entitlements": {"com.apple.security.application-groups": ["${appGroup}"]}
@@ -68,7 +68,7 @@
             "platforms": ["ios", "catalyst", "visionos", "macos", "android", "windows", "linux", "web"],
             "identifier": "com.haylen.plugins.nativedemo.note",
             "name": "Native Demo note",
-            "extensions": ["demonote"],
+            "extensions": [".demonote"],
             "mimeTypes": ["application/x-native-demo-note"],
             "owned": true
         },

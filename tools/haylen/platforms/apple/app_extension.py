@@ -60,6 +60,6 @@ class AppExtension:
             "dependencies": [{"sdk": framework} for framework in fields.get("frameworks", [])],
             "settings": {"base": settings},
         }
-        if "minimumVersion" in fields:
-            spec["deploymentTarget"] = fields["minimumVersion"]
+        if "minimumSystemVersion" in fields:
+            spec["deploymentTarget"] = fields["minimumSystemVersion"]
         return name, spec

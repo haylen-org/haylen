@@ -250,7 +250,7 @@ class WebProject:
         fixed = WebProject.MANIFEST_FIXED
         if file_types:
             manifest["file_handlers"] = [
-                {"action": "./", "accept": {mime_type: [f".{extension}" for extension in file_type.extensions] for mime_type in file_type.mime_types}} for file_type in file_types
+                {"action": "./", "accept": {mime_type: list(file_type.extensions) for mime_type in file_type.mime_types}} for file_type in file_types
             ]
             fixed = (*fixed, "file_handlers")
         for contribution in self.product.primary.of_type(WebContributions.MANIFEST):

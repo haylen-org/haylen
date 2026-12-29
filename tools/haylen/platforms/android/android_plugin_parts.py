@@ -80,14 +80,14 @@ class AndroidPluginParts:
         plugins = {plugin.id: plugin for plugin in product.plugins}
         placed = []
         for contribution in product.primary.of_type(AndroidContributions.PROJECT_FILE):
-            if contribution.field("from") is None:
+            if contribution.field("file") is None:
                 continue
             owner = plugins[contribution.owners[0]]
             folder = product.app.folder if AndroidPluginParts.names_app_file(owner, contribution) else contribution.folders[0]
-            source = folder / str(contribution.field("from"))
+            source = folder / str(contribution.field("file"))
             if not source.exists():
                 raise InvalidContributionError(f"The file `{Repository.shown(source)}` that `{contribution.origins[0]}` places in the Android project does not exist.", origin=contribution.origins[0])
-            placed.append((str(contribution.field("to")), source))
+            placed.append((str(contribution.field("destination")), source))
         return tuple(placed)
 
     @staticmethod
@@ -96,7 +96,7 @@ class AndroidPluginParts:
         for raw in plugin.manifest.contributions:
             if raw.type != AndroidContributions.PROJECT_FILE or ParameterSubstitution.apply(raw.fields, plugin.parameters) != contribution.fields:
                 continue
-            whole = PluginManifest.PLACEHOLDER.fullmatch(str(raw.fields.get("from", "")))
+            whole = PluginManifest.PLACEHOLDER.fullmatch(str(raw.fields.get("file", "")))
             return whole is not None and plugin.manifest.parameters[whole[1]].type == "file"
         return False
 

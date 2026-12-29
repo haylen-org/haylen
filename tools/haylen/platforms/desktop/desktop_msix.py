@@ -154,7 +154,7 @@ class DesktopMsix:
                 association = ElementTree.SubElement(extension, f"{uap3}FileTypeAssociation", {"Name": name, "Parameters": '--file "%1"'})
                 supported = ElementTree.SubElement(association, f"{uap}SupportedFileTypes")
                 for file_extension in file_type.extensions:
-                    ElementTree.SubElement(supported, f"{uap}FileType", {"ContentType": file_type.mime_types[0]}).text = f".{file_extension.lower()}"
+                    ElementTree.SubElement(supported, f"{uap}FileType", {"ContentType": file_type.mime_types[0]}).text = file_extension.lower()
                 ElementTree.SubElement(association, f"{uap}DisplayName").text = file_type.name
         # The text of the manifest declares only the namespaces that its elements use, so the list of the ones to ignore names no other.
         written = ElementTree.tostring(root, encoding="unicode")

@@ -328,7 +328,7 @@ class WebBackendTest:
             WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product))
 
     def test_the_file_types_of_plugins_join_the_file_handlers_of_the_manifest(self, fixture: DesktopFixture):
-        level = {"type": "fileType", "platforms": ["web"], "identifier": "com.example.level", "name": "Island level", "extensions": ["level", "lvl"], "mimeTypes": ["application/x-island-level"]}
+        level = {"type": "fileType", "platforms": ["web"], "identifier": "com.example.level", "name": "Island level", "extensions": [".level", ".lvl"], "mimeTypes": ["application/x-island-level"]}
         app = fixture.app({"plugins": {"files": {}}}, "garden")
         fixture.plugin(app, "files", ["web"], [level])
         product = fixture.resolve(app, "web")

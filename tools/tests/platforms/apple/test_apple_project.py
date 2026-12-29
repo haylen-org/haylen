@@ -109,7 +109,7 @@ class AppleProjectTest:
 
     def test_a_resource_of_a_plugin_never_takes_the_name_of_the_plugin_list(self, apple):
         app = apple.app({"plugins": {"camera": {}}})
-        folder = apple.plugin(app, "camera", {"platforms": ["ios"], "contributions": [{"type": "apple.resource", "platforms": ["ios"], "path": PluginList.FILE}]})
+        folder = apple.plugin(app, "camera", {"platforms": ["ios"], "contributions": [{"type": "apple.resource", "platforms": ["ios"], "file": PluginList.FILE}]})
         (folder / PluginList.FILE).write_text("{}\n", encoding="utf-8")
         with pytest.raises(InvalidContributionError, match=re.escape(f'The plugin "camera" places "{PluginList.FILE}" at the root of the app bundle, where the app keeps the list of its plugins.')):
             apple.prepare(app)
@@ -426,12 +426,12 @@ class AppleProjectTest:
             "platforms": ["ios", "catalyst", "macos"],
             "identifier": "com.example.level",
             "name": "Island level",
-            "extensions": ["level"],
+            "extensions": [".level"],
             "mimeTypes": ["application/x-island-level"],
             "role": "editor",
             "owned": True,
         }
-        picture = {"type": "fileType", "platforms": ["ios", "catalyst", "macos"], "identifier": "public.png", "name": "Picture", "extensions": ["png"], "mimeTypes": ["image/png"]}
+        picture = {"type": "fileType", "platforms": ["ios", "catalyst", "macos"], "identifier": "public.png", "name": "Picture", "extensions": [".png"], "mimeTypes": ["image/png"]}
         apple.plugin(app, "files", {"platforms": ["ios", "catalyst", "macos"], "contributions": [level, picture]})
 
         ios = AppleFixture.plist(apple.prepare(app), "Info.plist")

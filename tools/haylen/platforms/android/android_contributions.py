@@ -111,9 +111,9 @@ class AndroidContributions:
             ),
             (
                 AndroidContributions.PROJECT_FILE,
-                {"from": text, "to": relative},
-                ("to",),
-                ("to",),
+                {"file": text, "destination": relative},
+                ("destination",),
+                ("destination",),
                 MergeMode.UNIQUE,
                 "A copy into the Android project: a file of the plugin, or a file parameter that names a file of the app, which is left out while the parameter has no value.",
             ),

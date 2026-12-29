@@ -30,7 +30,7 @@ class DesktopMsixTest:
 
     def built(self, fixture: DesktopFixture, version: str = "1.2.3") -> BuildProduct:
         app = fixture.app({"name": "Notes", "version": version, "build": 7, "company": "Notes Studio", "plugins": {"links": {}}}, "notes")
-        level = {"type": "fileType", "platforms": ["windows"], "identifier": "com.example.Note", "name": "Note", "extensions": ["note"], "mimeTypes": ["text/x-note"]}
+        level = {"type": "fileType", "platforms": ["windows"], "identifier": "com.example.Note", "name": "Note", "extensions": [".note"], "mimeTypes": ["text/x-note"]}
         fixture.plugin(app, "links", ["windows"], [{"type": "urlScheme", "platforms": ["windows"], "scheme": "notes"}, level])
         product = fixture.resolve(app, "windows", Configuration.RELEASE)
         folders = DesktopFixture.folders(product)

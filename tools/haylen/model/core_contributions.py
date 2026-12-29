@@ -116,8 +116,8 @@ class CoreContributions:
                     "type": "array",
                     "minItems": 1,
                     "uniqueItems": True,
-                    "items": {"type": "string", "pattern": "^[A-Za-z0-9]+(\\.[A-Za-z0-9]+)*$"},
-                    "description": 'The extensions of the files of the type without their dot, such as "level".',
+                    "items": {"type": "string", "pattern": "^(\\.[A-Za-z0-9]+)+$"},
+                    "description": 'The extensions of the files of the type with their dot, such as ".level".',
                 },
                 "mimeTypes": {
                     "type": "array",

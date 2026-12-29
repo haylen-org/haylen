@@ -70,7 +70,7 @@ class AppleContributions:
             "kind": {"enum": ["appExtension", "extensionKit"], "description": "An app extension of NSExtension or an extension of ExtensionKit."},
             "point": {"type": "string", "minLength": 1, "description": "The identifier of the extension point."},
             "sources": path,
-            "minimumVersion": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$"},
+            "minimumSystemVersion": {"type": "string", "pattern": "^\\d+(\\.\\d+){0,2}$"},
             "frameworks": {"type": "array", "items": AppleContributions.SYSTEM_FRAMEWORK, "uniqueItems": True},
             "infoPlist": {"type": "object"},
             "entitlements": {"type": "object"},
@@ -96,7 +96,7 @@ class AppleContributions:
             (AppleContributions.INFO_PLIST, AppleContributions.VALUES, (), MergeMode.DICTIONARY, "Keys of the Info.plist of the app."),
             (AppleContributions.ENTITLEMENTS, AppleContributions.VALUES, (), MergeMode.DICTIONARY, "Entitlements that the app is signed with."),
             (AppleContributions.PRIVACY, AppleContributions.VALUES, (), MergeMode.DICTIONARY, "Keys of the privacy manifest of the app."),
-            (AppleContributions.RESOURCE, schema(["path"], {"path": path}), (), MergeMode.ACCUMULATE, "A file or bundle that the app holds at the root of its resources."),
+            (AppleContributions.RESOURCE, schema(["file"], {"file": path}), (), MergeMode.ACCUMULATE, "A file or bundle that the app holds at the root of its resources."),
             (AppleContributions.BUILD_SCRIPT, schema(["name", "script"], script), (), MergeMode.ACCUMULATE, "A shell script that runs after the app builds."),
             (AppleContributions.ASSET_PACKS, schema([], {"prefetch": names}), (), MergeMode.EXCLUSIVE, "The delivery of the named packs of the content as asset packs of Background Assets."),
         )
