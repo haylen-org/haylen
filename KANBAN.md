@@ -27227,7 +27227,7 @@ No Android, cada letra digitada vira um passo próprio de desfazer: depois de es
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 5/10
-- **Progress:** A causa foi achada e provada no Moto: a engine liga o OpenGL ES antes de a janela existir e depois acha que a janela já está ligada ao desenho, então nunca manda essa ligação. O driver fica com o estado de uma janela que não existe, e a página sai vazia sem nenhum erro. Uma passada numa outra imagem escondia o defeito por acaso. O conserto está sendo escrito e vale também para a volta ao app.
+- **Progress:** No Moto, mandar de verdade a ligação da janela no começo do desenho traz a página de volta. A engine deixa essa ligação de fora quando acha que ela já foi feita, enquanto todas as outras que lemos a mandam em cada passada da janela. Um primeiro conserto, com uma superfície de um pixel desde o começo, não resolveu, travou a placa em duas páginas e foi descartado. O conserto agora é mandar a ligação sempre, e falta dizer qual chamada faz o driver perder o estado.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
@@ -27236,7 +27236,7 @@ No Moto G8 com OpenGL ES, toda página que desenha numa passada só mostra apena
 
 #### Acceptance criteria
 
-- [x] A causa está no card, e ele diz se o defeito é novo ou antigo.
+- [ ] A causa está no card, e ele diz se o defeito é novo ou antigo.
 - [ ] As páginas GUI-001, PRT-013 e TXT-009 aparecem certas no Moto com OpenGL ES, com imagem.
 - [ ] As mesmas páginas foram vistas no WebGL2.
 - [ ] Um teste roda num aparelho ou emulador com uma janela de verdade e falha sem o conserto.
