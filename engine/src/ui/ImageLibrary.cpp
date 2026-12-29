@@ -23,13 +23,67 @@ namespace haylen::ui {
 
 ImageLibrary::ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget) : assets(assetManager), device(graphicsDevice), jobs(jobSystem), spareBudget(budget) {}
 
+ImageLibrary::~ImageLibrary() = default;
+
+// The images of a name lie in the order they were added. A blocked one keeps its place and answers nothing.
+struct ImageLibrary::Named final : core::Connection::Link {
+    Named(ImageLibrary& holder, std::string_view given, core::Lifetime holding) : library(holder), name(given), owner(std::move(holding)) {}
+    ~Named() override {
+        ending.disconnect();
+    }
+
+    Named(const Named&) = delete;
+    Named& operator=(const Named&) = delete;
+
+    void disconnect() override {
+        library.remove(*this);
+    }
+    [[nodiscard]] bool isConnected() const noexcept override {
+        return !owner.isEnded();
+    }
+    void setBlocked(bool state) override {
+        library.revision += static_cast<std::uint64_t>(blocked != state);
+        blocked = state;
+    }
+    [[nodiscard]] bool isBlocked() const noexcept override {
+        return blocked;
+    }
+
+    ImageLibrary& library;
+    std::string name;
+    core::Lifetime owner;
+    core::Connection ending{};
+    graphics::Texture texture{};
+    std::shared_ptr<Vector> vector{};
+    bool blocked = false;
+};
+
+template <typename Visit> void ImageLibrary::visitVectors(const Visit& visit) const {
+    for (const auto& [path, vector] : vectors) {
+        visit(*vector);
+    }
+
+    for (const auto& [name, images] : named) {
+        for (const std::shared_ptr<Named>& image : images) {
+            if (image->vector != nullptr) {
+                visit(*image->vector);
+            }
+        }
+    }
+}
+
 // What the UI drew once answers without asking the asset types, so a frame that draws it again allocates nothing.
 bool ImageLibrary::isVector(std::string_view path) const {
+    if (isNamed(path)) {
+        const Named* image = findNamed(path);
+        return image != nullptr && image->vector != nullptr;
+    }
+
     if (vectors.contains(path)) {
         return true;
     }
 
-    const bool texture = isNamed(path) || std::ranges::any_of(files, [path](const auto& loaded) { return loaded.contains(path); });
+    const bool texture = std::ranges::any_of(files, [path](const auto& loaded) { return loaded.contains(path); });
     return !texture && assets.findTypeForPath(path) == "vectorImage";
 }
 
@@ -46,60 +100,83 @@ bool ImageLibrary::isNamed(std::string_view path) noexcept {
     return path.starts_with('@') && path.find('/') == std::string_view::npos;
 }
 
-void ImageLibrary::checkName(std::string_view name) {
-    if (!isNamed(name) || name.size() < 2) {
-        throw std::invalid_argument("A UI image made at run time has a name that starts with \"@\" and holds no \"/\", such as \"@minimap\", not \"" + std::string(name) + "\".");
-    }
-}
-
-void ImageLibrary::setTexture(std::string_view name, graphics::Texture texture) {
-    checkName(name);
-    ++revision;
-
+core::Connection ImageLibrary::addTexture(std::string_view name, graphics::Texture texture, core::Lifetime owner) {
     if (!texture.isValid()) {
         throw std::invalid_argument("The UI image \"" + std::string(name) + "\" needs a texture.");
     }
 
-    remove(name);
-    named.insert_or_assign(std::string(name), std::move(texture));
+    const auto image = std::make_shared<Named>(*this, name, std::move(owner));
+    image->texture = std::move(texture);
+    return add(image);
 }
 
-// A vector image set in code rasterizes for the pixels it covers like an SVG file of the package.
-void ImageLibrary::setVector(std::string_view name, graphics::VectorImage image) {
-    checkName(name);
-    ++revision;
-
-    if (!image.isValid()) {
+// A vector image built in code rasterizes for the pixels it covers like an SVG file of the package.
+core::Connection ImageLibrary::addVector(std::string_view name, graphics::VectorImage value, core::Lifetime owner) {
+    if (!value.isValid()) {
         throw std::invalid_argument("The UI image \"" + std::string(name) + "\" needs a vector image.");
     }
 
-    remove(name);
-    vectors.insert_or_assign(std::string(name), Vector{.image = std::move(image)});
+    const auto image = std::make_shared<Named>(*this, name, std::move(owner));
+    image->vector = std::make_shared<Vector>(Vector{.image = std::move(value)});
+    return add(image);
 }
 
-void ImageLibrary::remove(std::string_view name) {
-    if (const auto found = named.find(name); found != named.end()) {
+core::Connection ImageLibrary::add(const std::shared_ptr<Named>& image) {
+    if (!isNamed(image->name) || image->name.size() < 2) {
+        throw std::invalid_argument("A UI image made at run time has a name that starts with \"@\" and holds no \"/\", such as \"@minimap\", not \"" + image->name + "\".");
+    }
+
+    if (image->owner.isEnded()) {
+        return {};
+    }
+
+    std::vector<std::shared_ptr<Named>>& images = named[image->name];
+    std::erase_if(images, [&image](const std::shared_ptr<Named>& held) { return held->owner == image->owner; });
+    images.push_back(image);
+    ++revision;
+    image->ending = image->owner.onEnd([this, held = image.get()] { remove(*held); });
+    return core::Connection(image);
+}
+
+void ImageLibrary::remove(const Named& image) {
+    const auto found = named.find(image.name);
+    if (found == named.end()) {
+        return;
+    }
+
+    // The entry may hold the last reference to the image, whose name finds its place in the map.
+    std::vector<std::shared_ptr<Named>>& images = found->second;
+    const std::size_t left = std::erase_if(images, [&image](const std::shared_ptr<Named>& held) { return held.get() == &image; });
+    revision += left;
+    if (images.empty()) {
         named.erase(found);
-        ++revision;
-    }
-
-    if (const auto found = vectors.find(name); found != vectors.end()) {
-        vectors.erase(found);
     }
 }
 
-const graphics::Texture& ImageLibrary::requireTexture(std::string_view name) const {
+const ImageLibrary::Named* ImageLibrary::findNamed(std::string_view name) const noexcept {
     const auto found = named.find(name);
     if (found == named.end()) {
-        throw std::runtime_error("The UI image \"" + std::string(name) + "\" could not be loaded. No image of that name was set with \"ui.setImage\".");
+        return nullptr;
     }
 
-    return found->second;
+    const auto answering = std::ranges::find_if(found->second.rbegin(), found->second.rend(), [](const std::shared_ptr<Named>& image) { return !image->blocked; });
+    return answering == found->second.rend() ? nullptr : answering->get();
+}
+
+const ImageLibrary::Named& ImageLibrary::requireNamed(std::string_view name) const {
+    const Named* image = findNamed(name);
+    if (image == nullptr) {
+        throw std::runtime_error("The UI image \"" + std::string(name) + "\" could not be loaded. No image of that name was added with \"ui.addImage\".");
+    }
+
+    return *image;
 }
 
 graphics::Texture ImageLibrary::getTexture(std::string_view path, graphics::Texture::Filter filter, float scale) {
-    if (isNamed(path) && !vectors.contains(path)) {
-        return requireTexture(path);
+    if (isNamed(path)) {
+        if (const Named& image = requireNamed(path); image.vector == nullptr) {
+            return image.texture;
+        }
     }
 
     if (!isVector(path)) {
@@ -111,7 +188,8 @@ graphics::Texture ImageLibrary::getTexture(std::string_view path, graphics::Text
         return file.texture;
     }
 
-    Vector& vector = requestVector(path);
+    const std::shared_ptr<Vector>& requested = requestVector(path);
+    Vector& vector = *requested;
     if (!vector.image.isValid()) {
         if (!vector.attempts.failure) {
             markWaiting();
@@ -130,7 +208,7 @@ graphics::Texture ImageLibrary::getTexture(std::string_view path, graphics::Text
     // A document whose raster failed draws with those it has until it is due again.
     const bool failed = vector.attempts.failure.has_value();
     if (!failed || isDue(vector.attempts)) {
-        requestRaster(std::string(path), vector, step);
+        requestRaster(std::string(path), requested, step);
     }
 
     if (vector.rasters.empty()) {
@@ -150,8 +228,9 @@ graphics::Texture ImageLibrary::getTexture(std::string_view path, graphics::Text
 }
 
 math::Vec2 ImageLibrary::getSize(std::string_view path, graphics::Texture::Filter filter) {
-    if (isNamed(path) && !vectors.contains(path)) {
-        return requireTexture(path).getSize();
+    if (isNamed(path)) {
+        const Named& image = requireNamed(path);
+        return image.vector == nullptr ? image.texture.getSize() : image.vector->image.getSize();
     }
 
     if (!isVector(path)) {
@@ -167,7 +246,7 @@ math::Vec2 ImageLibrary::getSize(std::string_view path, graphics::Texture::Filte
         return {};
     }
 
-    const Vector& vector = requestVector(path);
+    const Vector& vector = *requestVector(path);
     if (!vector.image.isValid()) {
         if (!vector.attempts.failure) {
             markWaiting();
@@ -268,20 +347,24 @@ void ImageLibrary::load(const std::string& path, graphics::Texture::Filter filte
     // clang-format on
 }
 
-ImageLibrary::Vector& ImageLibrary::requestVector(std::string_view path) {
+const std::shared_ptr<ImageLibrary::Vector>& ImageLibrary::requestVector(std::string_view path) {
+    if (isNamed(path)) {
+        return requireNamed(path).vector;
+    }
+
     const auto found = vectors.find(path);
     if (found == vectors.end()) {
-        Vector& vector = vectors.emplace(std::string(path), Vector{}).first->second;
-        load(std::string(path), vector);
+        const std::shared_ptr<Vector>& vector = vectors.emplace(std::string(path), std::make_shared<Vector>()).first->second;
+        load(std::string(path), *vector);
         return vector;
     }
 
-    Vector& vector = found->second;
+    Vector& vector = *found->second;
     if (isDue(vector.attempts) && !vector.image.isValid() && !vector.load) {
         load(found->first, vector);
     }
 
-    return vector;
+    return found->second;
 }
 
 void ImageLibrary::load(const std::string& path, Vector& vector) {
@@ -289,7 +372,7 @@ void ImageLibrary::load(const std::string& path, Vector& vector) {
 
     // clang-format off
     vector.load->onDone([this, path](const assets::Handle<graphics::VectorImage>& done) {
-        Vector& entry = vectors[path];
+        Vector& entry = *vectors.at(path);
         if (const assets::LoadError* error = done.getError()) {
             fail(path, entry.attempts, error->getFailure());
         } else {
@@ -321,8 +404,14 @@ const core::Failure* ImageLibrary::findFailure(std::string_view path, graphics::
         return &*file->second.attempts.failure;
     }
 
-    const auto vector = vectors.find(path);
-    return vector != vectors.end() && vector->second.attempts.failure ? &*vector->second.attempts.failure : nullptr;
+    const Vector* shown = nullptr;
+    if (const Named* image = findNamed(path)) {
+        shown = image->vector.get();
+    } else if (const auto vector = vectors.find(path); vector != vectors.end()) {
+        shown = vector->second.get();
+    }
+
+    return shown != nullptr && shown->attempts.failure ? &*shown->attempts.failure : nullptr;
 }
 
 void ImageLibrary::scheduleRetry() noexcept {
@@ -341,9 +430,7 @@ void ImageLibrary::scheduleRetry() noexcept {
         }
     }
 
-    for (const auto& [path, vector] : vectors) {
-        consider(vector.attempts);
-    }
+    visitVectors([&consider](const Vector& vector) { consider(vector.attempts); });
 }
 
 void ImageLibrary::retryFailures() noexcept {
@@ -353,28 +440,26 @@ void ImageLibrary::retryFailures() noexcept {
         }
     }
 
-    for (auto& [path, vector] : vectors) {
-        vector.attempts.due = 0.0;
-    }
+    visitVectors([](Vector& vector) { vector.attempts.due = 0.0; });
 
     nextDue = 0.0;
 }
 
-void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int step) {
-    if (!vector.pending.insert(step).second) {
+void ImageLibrary::requestRaster(const std::string& path, const std::shared_ptr<Vector>& vector, int step) {
+    if (!vector->pending.insert(step).second) {
         return;
     }
 
     // clang-format off
-    jobs.run([image = vector.image, step] {
+    jobs.run([image = vector->image, step] {
         return image.rasterize(getStepScale(step));
-    }, [this, path, step, image = vector.image](core::Result<graphics::Image> result) {
-        const auto found = vectors.find(path);
-        if (found == vectors.end() || !(found->second.image == image)) {
+    }, [this, path, step, held = std::weak_ptr(vector)](core::Result<graphics::Image> result) {
+        const std::shared_ptr<Vector> kept = held.lock();
+        if (kept == nullptr) {
             return;
         }
 
-        Vector& entry = found->second;
+        Vector& entry = *kept;
         entry.pending.erase(step);
 
         if (!result.isOk()) {
@@ -408,11 +493,13 @@ std::size_t ImageLibrary::getBytes() const noexcept {
         }
     }
 
-    for (const auto& [path, vector] : vectors) {
+    // clang-format off
+    visitVectors([&bytes](const Vector& vector) {
         for (const auto& [step, raster] : vector.rasters) {
             bytes += raster.texture.getResource()->getBytes();
         }
-    }
+    });
+    // clang-format on
 
     return bytes;
 }
@@ -434,14 +521,16 @@ void ImageLibrary::release(std::size_t budget) {
         }
     }
 
-    for (auto& [path, vector] : vectors) {
+    // clang-format off
+    visitVectors([this, &bytes](Vector& vector) {
         for (auto& [step, raster] : vector.rasters) {
             if (isSpare(raster.texture)) {
                 spares.push_back({.frame = raster.frame, .bytes = raster.texture.getResource()->getBytes(), .texture = &raster.texture});
                 bytes += spares.back().bytes;
             }
         }
-    }
+    });
+    // clang-format on
 
     if (bytes <= budget) {
         return;
@@ -462,9 +551,11 @@ void ImageLibrary::release(std::size_t budget) {
         std::erase_if(loaded, [](const auto& entry) { return !entry.second.texture.isValid() && !entry.second.attempts.failure && !entry.second.load; });
     }
 
-    for (auto& [path, vector] : vectors) {
+    // clang-format off
+    visitVectors([](Vector& vector) {
         std::erase_if(vector.rasters, [](const auto& entry) { return !entry.second.texture.isValid(); });
-    }
+    });
+    // clang-format on
 }
 
 } // namespace haylen::ui

@@ -1,4 +1,4 @@
--- The faces of the people: SVG documents drawn from a few shapes in the style of the repository, a round face with dots for eyes, rosy cheeks and a smile under one of six haircuts, read with graphics.newVectorImage and named for the UI with ui.setImage, so every person has a face of a few hundred bytes that stays sharp at every size.
+-- The faces of the people: SVG documents drawn from a few shapes in the style of the repository, a round face with dots for eyes, rosy cheeks and a smile under one of six haircuts, read with graphics.newVectorImage and named for the UI with ui.addImage, so every person has a face of a few hundred bytes that stays sharp at every size.
 local graphics = require('haylen.graphics')
 local ui = require('haylen.ui')
 
@@ -67,14 +67,14 @@ end
 -- Names the face of a person for the UI and returns the name.
 function Avatars.register(id, seed)
     local name = '@avatar-' .. id
-    ui.setImage(name, graphics.newVectorImage(Avatars.document(seed)))
+    ui.addImage(name, graphics.newVectorImage(Avatars.document(seed)))
     return name
 end
 
 -- Names the face of the person who uses the app with a ring, for the tab of the profile while it shows.
 function Avatars.registerRing(id, seed)
     local name = '@avatar-' .. id .. '-ring'
-    ui.setImage(name, graphics.newVectorImage(Avatars.document(seed, true)))
+    ui.addImage(name, graphics.newVectorImage(Avatars.document(seed, true)))
     return name
 end
 

@@ -128,7 +128,8 @@ The sheets, dialogs, popovers and other [presentations](../ui/navigation.md) and
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.addTheme({name = 'frosted', metrics = {overlayBlur = 24, overlayOpacity = 0.72}}, 'dark'))
+ui.addTheme({name = 'frosted', metrics = {overlayBlur = 24, overlayOpacity = 0.72}})
+ui.setTheme('frosted')
 ```
 
 ## Dithered fades

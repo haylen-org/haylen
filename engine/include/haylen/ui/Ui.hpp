@@ -85,6 +85,7 @@ class SoundLibrary;
 class SurfaceRunner;
 class TextEditMenuView;
 class TextHandlesView;
+class ThemeFiles;
 class ThemeFonts;
 class VideoLibrary;
 
@@ -290,7 +291,7 @@ class Ui final {
     // The name of the theme that the UI starts with and draws in the place of one that left.
     static constexpr std::string_view kDefaultTheme = "dark";
 
-    // Adds a theme under its name until its owner ends or the connection that it returns ends. The theme added last under a name answers, and the one before it answers again once that one leaves, those of the engine included, on the screen and for the nodes that name it. A theme without an owner takes the place of the one without an owner that its name had, so a theme that an app builds again and again never piles up. The sounds of the theme start loading in the background.
+    // Adds a theme under its name until its owner ends or the connection that it returns ends. The theme added last under a name answers, and the one before it answers again once that one leaves, those of the engine included, on the screen and for the nodes that name it. An owner holds one theme of a name, so another one of the same owner, or of none, takes the place of the one before it and a theme that an app builds again and again never piles up. The sounds of the theme start loading in the background.
     core::Connection addTheme(ui::Theme theme, core::Lifetime lifetime = {});
 
     // Returns the theme that answers a name, or null for a name that none does. It stays valid until the frame ends.
@@ -306,11 +307,14 @@ class Ui final {
     // Reads a theme from its JSON definition on top of the theme named `base` and adds it under an owner. It builds again once another theme answers the name of its base, such as after the file of the base changed, and keeps its look while none does. A theme with the name of its base starts from the one that it covers. The fonts of its `fontFiles` whose names no family of the app or the engine answers join the font library for as long as the UI holds the theme. Throws for a sound file that the package does not hold, and for a base that starts from a theme of this name itself.
     AddedTheme deriveTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme, core::Lifetime lifetime = {});
 
-    // Derives a theme as `deriveTheme` does and returns its name.
-    std::string addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme, core::Lifetime lifetime = {});
+    // Derives a theme as `deriveTheme` does and returns the connection that takes it out.
+    core::Connection addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base = kDefaultTheme, core::Lifetime lifetime = {});
 
-    // Loads a theme file as the asset `theme` on top of the theme named `base`, which registers it, and keeps the asset while the UI runs, so the theme builds again whenever its file changes. Returns the theme name.
-    std::string loadTheme(core::Engine& engine, std::string_view path, std::string_view base = kDefaultTheme);
+    // Loads a theme file as the asset `theme` on top of the theme named `base`, which adds it, and keeps the asset, so the theme builds again whenever its file changes, until the owner ends or the connection that it returns ends. The theme stays while another call holds the same file on the same base.
+    core::Connection loadTheme(core::Engine& engine, std::string_view path, std::string_view base = kDefaultTheme, core::Lifetime lifetime = {});
+
+    // Adds the theme of a file as its asset loads, and again as its file changes, which only the asset type `theme` calls.
+    void addThemeFile(core::Engine& engine, const std::shared_ptr<ui::Theme>& asset, const core::JsonReader& definition, std::string_view base);
 
     // The direction of the whole UI, which mirrors its layouts and sets the direction its text reads in when right to left. The direction `Auto` follows the direction the localization catalog declares for the current language, and nodes with a direction of their own keep it.
     void setDirection(text::Direction value) noexcept {
@@ -511,10 +515,8 @@ class Ui final {
     core::NamedStack<std::shared_ptr<const ui::Theme>> themes;
     std::optional<std::uint64_t> themesRevision;
     std::unique_ptr<ui::DerivedThemes> derivedThemes;
+    std::unique_ptr<ui::ThemeFiles> themeFiles;
     std::unique_ptr<ui::ThemeFonts> themeFonts;
-
-    // The connections of the themes without an owner by their names.
-    std::map<std::string, core::Connection, std::less<>> standingThemes;
 
     // The theme that each name last answered with, where a name whose themes left holds the default theme, which tells what changes for the nodes that name it.
     std::map<std::string, std::shared_ptr<const ui::Theme>, std::less<>> answeredThemes;
@@ -555,9 +557,6 @@ class Ui final {
     std::unique_ptr<ui::SoundLibrary> sounds;
     std::unique_ptr<ui::PixelReads> pixelReads;
     std::unique_ptr<ui::VideoLibrary> videos;
-
-    // The theme assets that `loadTheme` loaded, which reload in place as their files change.
-    std::vector<std::shared_ptr<const ui::Theme>> themeAssets;
 
     // The family of each name of the font library as the UI last saw it with the revision of its fonts, and the revision of the library then.
     std::map<std::string, ShownFamily, std::less<>> shownFamilies;

@@ -110,7 +110,7 @@ function Style.register()
             onTooltip = color.paper,
             shadow = '#29141418',
         },
-    }, 'light')
+    }, {base = 'light'})
 end
 
 return Style

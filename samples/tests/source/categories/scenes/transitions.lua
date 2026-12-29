@@ -76,7 +76,7 @@ function Transitions:init(entry)
 end
 
 function Transitions:enter()
-    ui.setImage(Transitions.preview.image, self.previewTarget)
+    ui.addImage(Transitions.preview.image, self.previewTarget, {owner = self})
     scene.addEffect('bars', Transitions.bars, {owner = self})
     local options = self.options
     local buttons = {}
@@ -120,11 +120,6 @@ function Transitions:enter()
     }
     self:set('status', {text = 'Pick an effect to push the island with it.'})
     self:describeNext()
-end
-
-function Transitions:exit()
-    ui.removeImage(Transitions.preview.image)
-    Transitions.super.exit(self)
 end
 
 -- The next card shows the island by day and by night in turns.

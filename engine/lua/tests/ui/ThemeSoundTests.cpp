@@ -46,7 +46,7 @@ class ThemeSoundTest : public ::testing::Test, public test::LuaUiFixture {
 
     // Registers a theme from a Lua table and switches to it, and gives its sounds the frames they take to arrive.
     void useTheme(const std::string& definition) {
-        getFixture().runLua("ui.setTheme(ui.addTheme(" + definition + "))");
+        getFixture().runLua("local theme = " + definition + " ui.addTheme(theme) ui.setTheme(theme.name)");
         frames(2);
     }
 
@@ -184,7 +184,7 @@ TEST_F(ThemeSoundTest, ReadsTheSoundsOfThemesAndRejectsBrokenOnes) {
 
     // A theme takes the sounds of its base, and removes one with false.
     getFixture().runLua("ui.addTheme({name = 'base', sounds = {press = {sound = 'ui/short.wav'}, toggle = {sound = 'ui/short.wav'}}})");
-    getFixture().runLua("ui.setTheme(ui.addTheme({name = 'derived', sounds = {toggle = false}}, 'base'))");
+    getFixture().runLua("ui.addTheme({name = 'derived', sounds = {toggle = false}}, {base = 'base'}) ui.setTheme('derived')");
     EXPECT_EQ(getFixture().lua("return ui.themeSound('press').sound .. ' ' .. tostring(ui.themeSound('toggle'))"), "ui/short.wav nil");
 }
 

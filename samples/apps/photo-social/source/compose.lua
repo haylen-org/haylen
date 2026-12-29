@@ -1,4 +1,4 @@
--- The post being made: the picture, its crop and its filter, and the images of its steps. The previews are made on the task pool from the decoded picture and named for the UI with ui.setImage, so changing the filter never holds up a frame.
+-- The post being made: the picture, its crop and its filter, and the images of its steps. The previews are made on the task pool from the decoded picture and named for the UI with ui.addImage, so changing the filter never holds up a frame.
 local async = require('async')
 local graphics = require('haylen.graphics')
 local ui = require('haylen.ui')
@@ -31,7 +31,7 @@ function Compose.prepare()
     Compose.image, Compose.texture = nil, nil
     local stand = Photos.texture(graphics.newImage(2, 2, Photos.byId[photo].tone))
     for _, filter in ipairs(Photos.filters) do
-        ui.setImage(Compose.thumbName(filter.id), stand)
+        ui.addImage(Compose.thumbName(filter.id), stand)
     end
     return async.promise(function()
         local image = Photos.decode(photo):await()
@@ -43,7 +43,7 @@ function Compose.prepare()
         local middle = image:crop({half, half, Compose.thumbSize, Compose.thumbSize})
         for _, filter in ipairs(Photos.filters) do
             local thumb = middle:applyAsync(filter.effects):await()
-            ui.setImage(Compose.thumbName(filter.id), Photos.texture(thumb))
+            ui.addImage(Compose.thumbName(filter.id), Photos.texture(thumb))
         end
         Compose.render():await()
     end)
@@ -63,7 +63,7 @@ function Compose.render()
             return false
         end
         Compose.texture = Photos.texture(made)
-        ui.setImage(Compose.preview, Compose.texture)
+        ui.addImage(Compose.preview, Compose.texture)
         return true
     end)
 end
@@ -75,7 +75,7 @@ function Compose.finish()
     end
     Compose.made = Compose.made + 1
     local name = '@post-made-' .. Compose.made
-    ui.setImage(name, Compose.texture)
+    ui.addImage(name, Compose.texture)
     return name
 end
 

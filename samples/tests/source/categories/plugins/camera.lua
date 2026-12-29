@@ -11,7 +11,7 @@ local Camera = haylen.class('Camera', DemoTest)
 
 Camera.code = [[
 local started, message = demo.startCamera()  -- Or 'front', which a device may lack.
-ui.setImage('@native-camera', demo.cameraStream().texture)
+ui.addImage('@native-camera', demo.cameraStream().texture)
 local photo = demo.takePhotoAsync():await()
 local texture = graphics.newTexture(photo.jpeg)
 demo.startMicrophone()]]
@@ -67,9 +67,6 @@ function Camera:exit()
     self.left = true
     self:stopCamera()
     self:stopMicrophone()
-    if self.photo then
-        ui.removeImage(Camera.snapshot)
-    end
     Camera.super.exit(self)
 end
 
@@ -106,7 +103,7 @@ function Camera:toggleCamera(facing)
             local state = self.cameraFrames >= Camera.framesToPass and 'pass' or 'waiting'
             self.results:set(key, state, name, string.format('%d frames of the %s of %d by %d pixels reached the texture through %s.', self.cameraFrames, camera, self.cameraFeed.width, self.cameraFeed.height, started.language))
         end)
-        ui.setImage(Camera.viewfinder, self.cameraFeed.texture)
+        ui.addImage(Camera.viewfinder, self.cameraFeed.texture, {owner = self})
         self:set('cameraFrame', {image = Camera.viewfinder, visible = true})
         self:set('cameraOff', {visible = false})
         self:set(key, {text = 'Stop ' .. Camera.buttons[key]})
@@ -132,7 +129,6 @@ function Camera:stopCamera()
     self:set('cameraOff', {visible = true})
     self:set(self.cameraKey, {text = 'Start ' .. Camera.buttons[self.cameraKey]})
     self:set('photo', {enabled = false})
-    ui.removeImage(Camera.viewfinder)
 end
 
 function Camera:takePhoto()
@@ -152,7 +148,7 @@ function Camera:takePhoto()
             return
         end
         self.photo = texture
-        ui.setImage(Camera.snapshot, texture)
+        ui.addImage(Camera.snapshot, texture, {owner = self})
         self:set('photoFrame', {image = Camera.snapshot, visible = true})
         self:set('noPhoto', {visible = false})
         local jpeg = photo.jpeg:sub(1, 2) == '\255\216'

@@ -7,6 +7,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/Window.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
@@ -106,6 +107,7 @@ class TexturesWindow final : public Window {
     std::weak_ptr<graphics::TextureResource> chosen;
     graphics::TextureDisplay display;
     graphics::RenderTarget picture;
+    core::Connection pictureName;
 
     std::vector<graphics::Texture> living;
     std::vector<Entry> listed;

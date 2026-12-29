@@ -19,6 +19,7 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/localization/LocalizationPlugin.hpp"
@@ -120,7 +121,7 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     ASSERT_TRUE(fixture->frameUntil([&] { return getBounds(*gui, "icon").width > 0.0F; }));
     EXPECT_EQ(getBounds(*gui, "icon").getSize(), math::Vec2(32.0F, 32.0F));
 
-    EXPECT_EQ(getUi().loadTheme(getEngine(), "themes/wood.json", "light"), "wood");
+    getUi().loadTheme(getEngine(), "themes/wood.json", "light");
     getUi().setTheme("wood");
     EXPECT_EQ(getUi().getTheme().getName(), "wood");
     EXPECT_EQ(getUi().getThemes(), (std::vector<std::string>{"dark", "darkHighContrast", "debug", "light", "lightHighContrast", "wood"}));
@@ -145,12 +146,37 @@ TEST_F(ComponentAssetTest, LoadsImagesThemesAndTranslations) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// Two owners hold one file, whose theme leaves with the last of them, and loading the file again brings it back.
+TEST_F(ComponentAssetTest, TakesAThemeFileOutWithTheLastOwnerThatHoldsIt) {
+    const auto isKnown = [this] { return getUi().findTheme("wood") != nullptr; };
+    core::LifetimeSource menu;
+    core::LifetimeSource play;
+    getUi().loadTheme(getEngine(), "themes/wood.json", "dark", menu.getLifetime());
+    getUi().loadTheme(getEngine(), "themes/wood.json", "dark", menu.getLifetime());
+    core::Connection loaded = getUi().loadTheme(getEngine(), "themes/wood.json", "dark", play.getLifetime());
+    getUi().setTheme("wood");
+    menu.end();
+    frames(2);
+    EXPECT_TRUE(isKnown());
+
+    loaded.disconnect();
+    frames(2);
+    EXPECT_FALSE(isKnown());
+    EXPECT_EQ(getUi().getTheme().getName(), "dark");
+
+    getUi().loadTheme(getEngine(), "themes/wood.json", "dark", play.getLifetime());
+    EXPECT_TRUE(isKnown());
+    frames(2);
+    EXPECT_EQ(getUi().getTheme().getName(), "wood");
+}
+
 TEST_F(ComponentAssetTest, LoadsImagesWithTheFilterOfTheTheme) {
     const auto loaded = [&] { return getUi().getContext().getImage("ui/icon.png", {16.0F, 16.0F}); };
     ASSERT_TRUE(fixture->frameUntil([&] { return loaded().isValid(); }));
     EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Linear);
 
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/sharp.json"));
+    getUi().loadTheme(getEngine(), "themes/sharp.json");
+    getUi().setTheme("smooth");
     EXPECT_FALSE(loaded().isValid());
     ASSERT_TRUE(fixture->frameUntil([&] { return loaded().isValid(); }));
     EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Nearest);
@@ -194,7 +220,8 @@ TEST_F(ComponentAssetTest, DrawsCarouselArrowsAbovePagesThatFillIt) {
 
 // Once a GUI has drawn, its frames allocate nothing more than frames without it: the texts, rich texts, shapes, nine-slices and fades of the frame live in storage that frames reuse, and literal texts reach the draws without copies.
 TEST_F(ComponentAssetTest, DrawsFramesWithoutAllocating) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    getUi().loadTheme(getEngine(), "themes/wood.json");
+    getUi().setTheme("wood");
     // clang-format off
     const auto measure = [this] {
         frames(5);
@@ -249,7 +276,8 @@ TEST_F(ComponentAssetTest, DrawsFramesWithoutAllocating) {
 }
 
 TEST_F(ComponentAssetTest, DrawsTogglesInTheirTrackInEveryState) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    getUi().loadTheme(getEngine(), "themes/wood.json");
+    getUi().setTheme("wood");
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "toggle", "id": "sound", "checked": true}]})");
 
     // A switch that is on fills the groove of its track, whose frame stays around the fill.
@@ -267,7 +295,8 @@ TEST_F(ComponentAssetTest, DrawsTogglesInTheirTrackInEveryState) {
 
 // A switch that turned while it was hidden shows at its side at once, since only a turn that the person sees slides.
 TEST_F(ComponentAssetTest, ShowsASwitchThatTurnedWhileItWasHiddenAtItsSide) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    getUi().loadTheme(getEngine(), "themes/wood.json");
+    getUi().setTheme("wood");
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "toggle", "id": "sound", "checked": true}]})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/fill.png"); }));
 
@@ -281,7 +310,8 @@ TEST_F(ComponentAssetTest, ShowsASwitchThatTurnedWhileItWasHiddenAtItsSide) {
 
 // The track of a switch keeps its place and its size while the switch turns, and the fill of the on state covers the same groove in every frame of the animation instead of growing or shrinking across it.
 TEST_F(ComponentAssetTest, KeepsTheTrackOfASwitchStillWhileItTurns) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    getUi().loadTheme(getEngine(), "themes/wood.json");
+    getUi().setTheme("wood");
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "toggle", "id": "sound", "checked": true}]})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/fill.png"); }));
     const auto steady = drawFrame();
@@ -322,7 +352,8 @@ TEST_F(ComponentAssetTest, PaintsTheSelectionOverTheImageOfACheckedToolbarButton
     EXPECT_EQ(bold.getStyle().getNode().box.background.color, getUi().getContext().getColor(Theme::Color::Selection));
     EXPECT_EQ(bold.getStyle().getNode().imageCover, math::Color::transparent());
 
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    getUi().loadTheme(getEngine(), "themes/wood.json");
+    getUi().setTheme("wood");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/panel.png"); }));
     EXPECT_EQ(bold.getLayer(PaintLayer::Highlight).getDraws().count<graphics2d::DrawList2D::NineSlice>(), 1U);
     EXPECT_EQ(plain.getLayer(PaintLayer::Highlight).getDraws().count<graphics2d::DrawList2D::NineSlice>(), 1U);
@@ -333,7 +364,8 @@ TEST_F(ComponentAssetTest, PaintsTheSelectionOverTheImageOfACheckedToolbarButton
 }
 
 TEST_F(ComponentAssetTest, PaintsTooltipsWithTheThemeSurface) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    getUi().loadTheme(getEngine(), "themes/wood.json");
+    getUi().setTheme("wood");
     auto gui = mount(R"({"kind": "stack", "children": [{"kind": "label", "id": "hint", "text": "Axe", "tooltip": "Chops trees", "align": "start"}]})");
     EXPECT_FALSE(drawFrame().contains("ui/panel.png"));
 
@@ -348,7 +380,8 @@ TEST_F(ComponentAssetTest, PaintsTooltipsWithTheThemeSurface) {
 }
 
 TEST_F(ComponentAssetTest, ShowsATooltipAfterTheMouseWhereItFitsAndBelowItByTheEdge) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/wood.json"));
+    getUi().loadTheme(getEngine(), "themes/wood.json");
+    getUi().setTheme("wood");
     frames();
     const math::Rect2D display = getUi().getBackend().getDisplayRect();
     ASSERT_GT(display.width, 0.0F);
@@ -377,7 +410,8 @@ TEST_F(ComponentAssetTest, ShowsATooltipAfterTheMouseWhereItFitsAndBelowItByTheE
 }
 
 TEST_F(ComponentAssetTest, DrawsRadioMarksWithTheirSurfaces) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
+    getUi().loadTheme(getEngine(), "themes/plates.json");
+    getUi().setTheme("plates");
     mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "radioGroup", "items": [{"id": "easy", "text": "Easy"}, {"id": "hard", "text": "Hard"}], "selected": "easy"}]})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/dot.png"); }));
     const auto drawn = drawFrame();
@@ -389,7 +423,8 @@ TEST_F(ComponentAssetTest, DrawsRadioMarksWithTheirSurfaces) {
 }
 
 TEST_F(ComponentAssetTest, HighlightsTheRowsOfListsWithTheCellSurfaces) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
+    getUi().loadTheme(getEngine(), "themes/plates.json");
+    getUi().setTheme("plates");
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "list", "id": "crew", "width": 400, "height": 300, "items": [{"id": "ana", "text": "Ana"}, {"id": "leo", "text": "Leo"}], "selected": "ana"}]})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/row.png"); }));
     const math::Rect2D chosen = drawFrame().at("ui/row.png");
@@ -402,7 +437,8 @@ TEST_F(ComponentAssetTest, HighlightsTheRowsOfListsWithTheCellSurfaces) {
 }
 
 TEST_F(ComponentAssetTest, FramesTheTitlesOfWindowsAndDialogsWithTheTitleBar) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
+    getUi().loadTheme(getEngine(), "themes/plates.json");
+    getUi().setTheme("plates");
     auto gui = mount(R"({"kind": "window", "id": "bag", "title": "Bag", "x": 100, "y": 100, "width": 500, "height": 400})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/bar.png"); }));
     const math::Rect2D window = getBounds(*gui, "bag");
@@ -424,7 +460,8 @@ TEST_F(ComponentAssetTest, FramesTheTitlesOfWindowsAndDialogsWithTheTitleBar) {
 }
 
 TEST_F(ComponentAssetTest, CapsWindowsWithTheTitleBarAndTheirCloseButtonOfTheTheme) {
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
+    getUi().loadTheme(getEngine(), "themes/plates.json");
+    getUi().setTheme("plates");
     auto gui = mount(R"({"kind": "window", "id": "bag", "title": "Bag", "x": 100, "y": 100, "width": 500, "height": 400, "closable": true})");
     ASSERT_TRUE(fixture->frameUntil([&] { return drawFrame().contains("ui/close.png"); }));
     const math::Rect2D window = getBounds(*gui, "bag");
@@ -463,7 +500,8 @@ TEST_F(ComponentAssetTest, KeepsTheTextOfMessagesInsideThePaddingOfTheirSurface)
     const float flat = measure();
     EXPECT_GT(flat, 0.0F);
 
-    getUi().setTheme(getUi().loadTheme(getEngine(), "themes/plates.json"));
+    getUi().loadTheme(getEngine(), "themes/plates.json");
+    getUi().setTheme("plates");
     frames(2);
     EXPECT_FLOAT_EQ(measure(), flat + 40.0F);
 }

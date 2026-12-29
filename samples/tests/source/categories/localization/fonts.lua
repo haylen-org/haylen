@@ -13,7 +13,8 @@ Fonts.code = [[
 local family = text.newFontFamily({regular = text.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
 text.addFontFamily('text', family)
 text.addFontFamily('alone', text.newFontFamily({regular = text.defaultFont(), systemFonts = false}))
-ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = {font = 'text'}, title = {font = 'text'}}}, 'dark'))
+ui.addTheme({name = 'localized', fonts = {body = {font = 'text'}, title = {font = 'text'}}})
+ui.setTheme('localized')
 ui.richText{text = '[b]日本語[/b] こんにちは', font = 'heading'}
 family:resolve(utf8.codepoint('語')).font]]
 

@@ -13,7 +13,8 @@ local preferences = require('systems.preferences')
 
 assets.defineGroups('preload.json')
 input.loadActions(assets.json('input/actions.json'))
-ui.setTheme(ui.loadTheme('ui/theme.json', 'dark'))
+ui.loadTheme('ui/theme.json')
+ui.setTheme('lanternCove')
 preferences.start()
 
 local voyage = Voyage(Launch.read(haylen.launchArguments()))

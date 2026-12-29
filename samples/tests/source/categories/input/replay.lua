@@ -47,8 +47,8 @@ local kHashPrime = 16777619
 
 function Replay:enter()
     self:loadActions(kActions)
-    ui.setImage('@replayLeft', graphics.newVectorImage(kArrowLeft))
-    ui.setImage('@replayRight', graphics.newVectorImage(kArrowRight))
+    ui.addImage('@replayLeft', graphics.newVectorImage(kArrowLeft), {owner = self})
+    ui.addImage('@replayRight', graphics.newVectorImage(kArrowRight), {owner = self})
     self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
     self.backdrop = Backdrop()
     self.time = 0
@@ -74,8 +74,6 @@ end
 function Replay:exit()
     Replay.super.exit(self)
     input.clearVirtual()
-    ui.removeImage('@replayLeft')
-    ui.removeImage('@replayRight')
 end
 
 function Replay:resetWorld(randomState)

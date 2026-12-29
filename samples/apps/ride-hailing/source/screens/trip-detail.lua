@@ -23,7 +23,7 @@ function TripDetail:tree()
     self.route = Rides.route(from, to)
     self.target = graphics.newRenderTarget(TripDetail.mapSize[1], TripDetail.mapSize[2], {filter = 'linear'})
     self.mapName = '@route-' .. trip.id
-    ui.setImage(self.mapName, self.target)
+    ui.addImage(self.mapName, self.target, {owner = self})
     self.map = MapView()
     local bounds = MapView.bounds(self.route, 600)
     local zoom = math.min((TripDetail.mapSize[1] - 160) / bounds.width, (TripDetail.mapSize[2] - 160) / bounds.height)
@@ -74,10 +74,6 @@ end
 
 function TripDetail:costRow(text, value, font)
     return ui.row{gap = Style.space.s, ui.label{text = text, font = font or 'body', color = font and 'text' or 'textMuted', grow = 1}, ui.label{text = value, font = font or 'body'}}
-end
-
-function TripDetail:remove()
-    ui.removeImage(self.mapName)
 end
 
 -- Draws the route into its render target, which the picture of the page shows.

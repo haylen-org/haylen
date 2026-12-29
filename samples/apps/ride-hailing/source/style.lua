@@ -125,7 +125,7 @@ function Style.register()
             onTooltip = color.paper,
             shadow = '#3315161A',
         },
-    }, 'light')
+    }, {base = 'light'})
 end
 
 return Style

@@ -104,7 +104,7 @@ function Style.register()
             track = '#FF1E1B33',
             shadow = '#401E1B33',
         },
-    }, 'dark')
+    })
 end
 
 return Style

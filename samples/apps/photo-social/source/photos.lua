@@ -1,4 +1,4 @@
--- The photos of the app: twelve painted pictures that every post, story and profile reuses. Each one shows whole or as a close crop around its subject with a filter, made on the task pool from the decoded picture and named for the UI with ui.setImage, so twelve files give twenty-four looks. Until a look is ready its name shows the mean color of its picture, so nothing waits on the frame thread.
+-- The photos of the app: twelve painted pictures that every post, story and profile reuses. Each one shows whole or as a close crop around its subject with a filter, made on the task pool from the decoded picture and named for the UI with ui.addImage, so twelve files give twenty-four looks. Until a look is ready its name shows the mean color of its picture, so nothing waits on the frame thread.
 local assets = require('haylen.assets')
 local async = require('async')
 local graphics = require('haylen.graphics')
@@ -79,15 +79,15 @@ end
 function Photos.start()
     for _, photo in ipairs(Photos.list) do
         local stand = Photos.texture(graphics.newImage(2, 2, photo.tone))
-        ui.setImage(Photos.look(photo.id, 'full'), stand)
-        ui.setImage(Photos.look(photo.id, 'close'), stand)
+        ui.addImage(Photos.look(photo.id, 'full'), stand)
+        ui.addImage(Photos.look(photo.id, 'close'), stand)
     end
     async.spawn(function()
         for _, photo in ipairs(Photos.list) do
             local image = Photos.decode(photo.id):await()
-            ui.setImage(Photos.look(photo.id, 'full'), Photos.texture(image))
+            ui.addImage(Photos.look(photo.id, 'full'), Photos.texture(image))
             local close = image:crop(Photos.closeArea(photo)):applyAsync(Photos.filterById[photo.filter].effects):await()
-            ui.setImage(Photos.look(photo.id, 'close'), Photos.texture(close))
+            ui.addImage(Photos.look(photo.id, 'close'), Photos.texture(close))
         end
     end)
 end

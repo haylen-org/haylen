@@ -13,7 +13,9 @@
 #include <vector>
 
 #include "haylen/assets/Handle.hpp"
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Failure.hpp"
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/VectorImage.hpp"
@@ -48,6 +50,7 @@ class ImageLibrary final {
     static constexpr double kLongestRetryDelay = 64.0;
 
     ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget = kSpareBudget);
+    ~ImageLibrary();
 
     ImageLibrary(const ImageLibrary&) = delete;
     ImageLibrary& operator=(const ImageLibrary&) = delete;
@@ -96,13 +99,12 @@ class ImageLibrary final {
     // Releases every texture that nothing shows, as a low memory warning of the system asks.
     void releaseUnshown();
 
-    // Gives an image made at run time a name that every image value of the UI takes, such as the texture of a render target that a minimap renders into or a vector image built in code, in place of the image of that name. Names start with `@` and hold no `/`, which every path of the content of a plugin does. Throws `std::invalid_argument` for another name or an empty source.
-    void setTexture(std::string_view name, graphics::Texture texture);
-    void setVector(std::string_view name, graphics::VectorImage image);
-    void remove(std::string_view name);
+    // Gives an image made at run time a name that every image value of the UI takes, such as the texture of a render target that a minimap renders into or a vector image built in code, until the owner ends or the connection is disconnected. The image added last under a name answers it, and the one before it answers again once that one leaves. An owner holds one image of a name, so another one of the same owner, or of none, takes the place of the one before it. Names start with `@` and hold no `/`, which every path of the content of a plugin does. Throws `std::invalid_argument` for another name or an empty source.
+    core::Connection addTexture(std::string_view name, graphics::Texture texture, core::Lifetime owner = {});
+    core::Connection addVector(std::string_view name, graphics::VectorImage image, core::Lifetime owner = {});
 
     [[nodiscard]] static bool isNamed(std::string_view path) noexcept;
-    // Tells whether the UI draws a path through the vector images: a name that `setVector` gave, or a file whose extension loads as the asset type `vectorImage`, such as an SVG document or a file of a format of a plugin.
+    // Tells whether the UI draws a path through the vector images: a name that `addVector` gave, or a file whose extension loads as the asset type `vectorImage`, such as an SVG document or a file of a format of a plugin.
     [[nodiscard]] bool isVector(std::string_view path) const;
     [[nodiscard]] static int getStep(float scale) noexcept;
     [[nodiscard]] static float getStepScale(int step) noexcept;
@@ -142,6 +144,9 @@ class ImageLibrary final {
         std::set<int> pending{};
     };
 
+    // An image made at run time, a texture or a vector image, with the link of its connection.
+    struct Named;
+
     // A texture that nothing shows, with the frame that asked for it last.
     struct Spare {
         std::uint64_t frame = 0;
@@ -160,21 +165,28 @@ class ImageLibrary final {
     }
     // Finds when the next picture that failed is due after the time of the frame.
     void scheduleRetry() noexcept;
-    static void checkName(std::string_view name);
-    [[nodiscard]] const graphics::Texture& requireTexture(std::string_view name) const;
-    [[nodiscard]] Vector& requestVector(std::string_view path);
-    void requestRaster(const std::string& path, Vector& vector, int step);
+    core::Connection add(const std::shared_ptr<Named>& image);
+    void remove(const Named& image);
+
+    // The image that answers a name, or null when none does.
+    [[nodiscard]] const Named* findNamed(std::string_view name) const noexcept;
+    [[nodiscard]] const Named& requireNamed(std::string_view name) const;
+    [[nodiscard]] const std::shared_ptr<Vector>& requestVector(std::string_view path);
+    void requestRaster(const std::string& path, const std::shared_ptr<Vector>& vector, int step);
     [[nodiscard]] int clampStep(const graphics::VectorImage& image, int step) const noexcept;
     // Whether the library alone holds the texture, so no draw, recording or script shows it.
     [[nodiscard]] static bool isSpare(const graphics::Texture& texture) noexcept;
     void release(std::size_t budget);
 
+    // Calls the function with every vector image, those of the files and those of the names.
+    template <typename Visit> void visitVectors(const Visit& visit) const;
+
     assets::Manager& assets;
     graphics::Device& device;
     core::JobSystem& jobs;
     std::array<std::map<std::string, File, std::less<>>, 2> files;
-    std::map<std::string, Vector, std::less<>> vectors;
-    std::map<std::string, graphics::Texture, std::less<>> named;
+    std::map<std::string, std::shared_ptr<Vector>, std::less<>> vectors;
+    std::map<std::string, std::vector<std::shared_ptr<Named>>, std::less<>> named;
     core::LifetimeSource lifetime;
     std::size_t spareBudget;
     std::vector<Spare> spares;

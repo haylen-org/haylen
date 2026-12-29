@@ -28,7 +28,7 @@ function Batches:enter()
     self.chartTarget = graphics.newRenderTarget(Batches.chartSize[1], Batches.chartSize[2], {filter = 'linear'})
     self.chartCamera = graphics2d.newCamera()
     self.chartCamera.anchor = 'topLeft'
-    ui.setImage(Batches.chart, self.chartTarget)
+    ui.addImage(Batches.chart, self.chartTarget, {owner = self})
     self.connections = {
         demo.on('burst', function(list) self:receive(list) end),
         demo.on('burstDone', function(done) self:finish(done) end),
@@ -55,7 +55,6 @@ function Batches:exit()
     for _, connection in ipairs(self.connections) do
         connection:disconnect()
     end
-    ui.removeImage(Batches.chart)
     Batches.super.exit(self)
 end
 

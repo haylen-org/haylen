@@ -73,6 +73,7 @@ class UiBinding final {
     // The longest transition between two themes, in seconds.
     static constexpr float kMaximumTransition = 10.0F;
     static constexpr std::array<std::string_view, 1> kOwnerFields{"owner"};
+    static constexpr std::array<std::string_view, 2> kThemeFields{"base", "owner"};
     static constexpr std::array<std::string_view, 3> kPopupFields{"side", "align", "gap"};
     static constexpr float kMinimumTextScale = 0.5F;
     static constexpr float kMaximumTextScale = 4.0F;
@@ -152,14 +153,16 @@ class UiBinding final {
     }
     static int theme(lua_State* L);
     static int themes(lua_State* L);
+
+    // The theme that the option `base` names, or the default one.
+    [[nodiscard]] static std::string readThemeBase(const std::optional<lua::Options>& options);
     static int loadTheme(lua_State* L);
     static int addTheme(lua_State* L);
     static int themeColor(lua_State* L);
     static int themeMetric(lua_State* L);
     static int themeFont(lua_State* L);
     static int themeImageFilter(lua_State* L);
-    static int setImage(lua_State* L);
-    static int removeImage(lua_State* L);
+    static int addImage(lua_State* L);
     static int themeSurface(lua_State* L);
     static int themeSound(lua_State* L);
     static int on(lua_State* L);

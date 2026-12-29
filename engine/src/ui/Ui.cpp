@@ -76,6 +76,7 @@
 #include "ui/PresentationView.hpp"
 #include "ui/SoundLibrary.hpp"
 #include "ui/SurfaceRunner.hpp"
+#include "ui/ThemeFiles.hpp"
 #include "ui/ThemeFonts.hpp"
 #include "ui/VideoLibrary.hpp"
 #include "ui/components/BuiltInComponents.hpp"
@@ -88,7 +89,7 @@
 
 namespace haylen::ui {
 
-Ui::Ui() : derivedThemes(std::make_unique<ui::DerivedThemes>()), themeFonts(std::make_unique<ui::ThemeFonts>()) {
+Ui::Ui() : derivedThemes(std::make_unique<ui::DerivedThemes>()), themeFiles(std::make_unique<ui::ThemeFiles>()), themeFonts(std::make_unique<ui::ThemeFonts>()) {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const auto added = std::make_shared<const ui::Theme>(std::move(theme));
         themes.add(added->getName(), added, {});
@@ -296,7 +297,7 @@ void Ui::stop(core::Engine& engine) {
     images.reset();
     sounds.reset();
     videos.reset();
-    themeAssets.clear();
+    themeFiles->clear();
     shownFamilies.clear();
     libraryRevision.reset();
 
@@ -1263,13 +1264,7 @@ core::Connection Ui::placeTheme(const std::shared_ptr<const ui::Theme>& theme, c
     }
 
     const std::string& name = theme->getName();
-    const bool standing = !lifetime.hasOwner();
-    core::Connection connection = themes.add(name, theme, std::move(lifetime));
-    if (standing) {
-        core::Connection before = std::exchange(standingThemes[name], connection);
-        before.disconnect();
-    }
-
+    core::Connection connection = themes.put(name, theme, std::move(lifetime));
     answeredThemes.try_emplace(name, theme);
     if (sounds) {
         sounds->load(*theme);
@@ -1279,6 +1274,7 @@ core::Connection Ui::placeTheme(const std::shared_ptr<const ui::Theme>& theme, c
 }
 
 void Ui::noticeThemes() {
+    themeFiles->follow();
     const std::uint64_t revision = themes.getRevision();
     if (!context || revision == themesRevision) {
         return;
@@ -1514,18 +1510,21 @@ std::shared_ptr<const ui::Theme> Ui::buildTheme(core::Engine& engine, const core
     return theme;
 }
 
-std::string Ui::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base, core::Lifetime lifetime) {
-    return deriveTheme(engine, definition, base, std::move(lifetime)).theme->getName();
+core::Connection Ui::addTheme(core::Engine& engine, const core::JsonReader& definition, std::string_view base, core::Lifetime lifetime) {
+    return deriveTheme(engine, definition, base, std::move(lifetime)).connection;
 }
 
-std::string Ui::loadTheme(core::Engine& engine, std::string_view path, std::string_view base) {
-    std::shared_ptr<const ui::Theme> theme = engine.getAssets().load<std::shared_ptr<const ui::Theme>>("theme", path, core::Json{{"base", base}});
-    std::string name = theme->getName();
-    if (std::ranges::find(themeAssets, theme) == themeAssets.end()) {
-        themeAssets.push_back(std::move(theme));
-    }
+core::Connection Ui::loadTheme(core::Engine& engine, std::string_view path, std::string_view base, core::Lifetime lifetime) {
+    const std::shared_ptr<const ui::Theme> theme = engine.getAssets().load<std::shared_ptr<const ui::Theme>>("theme", path, core::Json{{"base", base}});
+    core::Connection connection = themeFiles->hold(theme, std::move(lifetime));
+    noticeThemes();
+    return connection;
+}
 
-    return name;
+void Ui::addThemeFile(core::Engine& engine, const std::shared_ptr<ui::Theme>& asset, const core::JsonReader& definition, std::string_view base) {
+    AddedTheme added = deriveTheme(engine, definition, base);
+    *asset = *added.theme;
+    themeFiles->add(asset, std::move(added.connection));
 }
 
 // The code that a hot reload runs next may mount the GUIs again, so the GUIs that show now keep what the person did to them for the GUIs that take their place.

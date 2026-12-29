@@ -63,7 +63,7 @@ function Window:enter()
     self.previewTarget = graphics.newRenderTarget(Window.previewSize[1], Window.previewSize[2], {filter = 'linear'})
     self.previewCamera = graphics2d.newCamera()
     self.previewCamera.anchor = 'topLeft'
-    ui.setImage(Window.preview, self.previewTarget)
+    ui.addImage(Window.preview, self.previewTarget, {owner = self})
     for _, name in ipairs(Window.events) do
         events.on(name, function(value)
             self:record(name, value)
@@ -138,7 +138,6 @@ function Window:exit()
     window.setKeepScreenOnAsync(self.screenKeptOn)
     viewport.setSafeAreaSimulation(self.simulation)
     ui.setSafeAreaVisible(self.safeAreaVisible)
-    ui.removeImage(Window.preview)
     Window.super.exit(self)
 end
 

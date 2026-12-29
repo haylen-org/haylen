@@ -36,6 +36,18 @@ template <typename Value> class NamedStack final {
         return std::ranges::any_of(entries, [name](const std::shared_ptr<Entry>& entry) { return entry->name == name && entry->isConnected() && !entry->owner.isRetiring(); });
     }
 
+    // Adds a value in the place of the one that the same owner, or none, gave the name, so an owner that adds a name again and again never piles its values up.
+    Connection put(std::string name, Value value, Lifetime owner) {
+        const auto before = std::ranges::find_if(entries, [&](const std::shared_ptr<Entry>& entry) { return entry->isConnected() && entry->name == name && entry->owner == owner; });
+        const std::shared_ptr<Entry> replaced = before != entries.end() ? *before : nullptr;
+        Connection connection = add(std::move(name), std::move(value), std::move(owner));
+        if (replaced != nullptr) {
+            replaced->disconnect();
+        }
+
+        return connection;
+    }
+
     // Returns the value that answers the name, which stays until the next call that is not const, or null when none does.
     [[nodiscard]] const Value* find(std::string_view name) const noexcept {
         for (const std::shared_ptr<Entry>& entry : std::views::reverse(entries)) {

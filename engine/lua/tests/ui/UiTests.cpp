@@ -513,7 +513,7 @@ TEST_F(UiTest, SwitchesThemesAndReadsInputCapture) {
     EXPECT_NE(fixture.lua("ui.setTheme('marble')").find("no theme named \"marble\""), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(ui.usingPointer()) .. tostring(ui.usingKeyboard())"), "falsefalse");
     EXPECT_NE(fixture.lua("ui.loadTheme('themes/none.json')").find("The package file \"test/content/themes/none.json\" was not found."), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.addTheme({name = 'pixel', fontFiles = {pixel = 'fonts/none.ttf'}}, 'dark')").find("The package file \"test/content/fonts/none.ttf\" was not found."), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({name = 'pixel', fontFiles = {pixel = 'fonts/none.ttf'}})").find("The package file \"test/content/fonts/none.ttf\" was not found."), std::string::npos);
 }
 
 // The functions of Lua answer from the router of input, so a layer that a plugin puts above the GUIs uses the pointer and the keyboard as a GUI does.
@@ -609,28 +609,32 @@ TEST(UiThemeTest, ReadsAndAddsThemes) {
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'joined', fonts = {body = {ligatures = 'no'}}})").find("The key \"fonts.body.ligatures\" of the table of \"ui.addTheme\" needs true or false, not \"no\"."), std::string::npos);
 
     // clang-format off
-    EXPECT_EQ(fixture.lua(R"(
-        return ui.addTheme({
+    fixture.runLua(R"(
+        added = ui.addTheme({
             name = 'mint',
             imageFilter = 'linear',
             colors = {accent = '#FF00AA88'},
             metrics = {controlHeight = 80},
             fonts = {title = {size = 72}},
             surfaces = {panel = {image = 'ui/panel.png', slice = 4, padding = {1, 2, 3, 4}, tint = '#FF808080', colorize = true}},
-        }, 'light')
-    )"), "mint");
+        }, {base = 'light'})
+    )");
     // clang-format on
     fixture.runLua("ui.setTheme('mint')");
     EXPECT_EQ(fixture.lua("return ui.themeColor('accent'):toHex() .. ' ' .. ui.themeColor('window'):toHex() .. ' ' .. ui.themeMetric('controlHeight') .. ' ' .. ui.themeFont('title').size .. ' ' .. ui.themeImageFilter()"), "#FF00AA88 #FFF4F5F9 80.0 72.0 linear");
     EXPECT_EQ(fixture.lua("local s = ui.themeSurface('panel') return tostring(s.slice):match('^haylen.NineSlice2D') .. ' ' .. s.scale .. ' ' .. table.concat(s.padding, ',') .. ' ' .. s.tint:toHex() .. ' ' .. tostring(s.colorize)"), "haylen.NineSlice2D 1.0 1.0,2.0,3.0,4.0 #FF808080 true");
     EXPECT_EQ(fixture.lua("return table.concat(ui.themes(), ',')"), "dark,darkHighContrast,debug,light,lightHighContrast,mint");
 
+    fixture.runLua("added:disconnect()");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return table.concat(ui.themes(), ',')"), "dark,darkHighContrast,debug,light,lightHighContrast");
+
     EXPECT_NE(fixture.lua("ui.themeColor('purple')").find("The theme has no color role named \"purple\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.themeMetric('height')").find("The theme has no metric named \"height\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.themeFont('huge')").find("The theme has no font role named \"huge\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.themeSurface('floor')").find("The theme has no surface named \"floor\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ui.addTheme({colors = {}})").find("The table of \"ui.addTheme\" lacks the key \"name\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("ui.addTheme({name = 'x'}, 'marble')").find("no theme named \"marble\" to start from"), std::string::npos);
+    EXPECT_NE(fixture.lua("ui.addTheme({name = 'x'}, {base = 'marble'})").find("no theme named \"marble\" to start from"), std::string::npos);
 }
 
 TEST(UiThemeTest, FollowsTheContrastAndTransparencyOfTheSystem) {
@@ -644,7 +648,7 @@ TEST(UiThemeTest, FollowsTheContrastAndTransparencyOfTheSystem) {
     EXPECT_EQ(fixture.lua("return ui.theme() .. ' ' .. ui.themeColor('text'):toHex() .. ' ' .. ui.themeColor('focus'):toHex()"), "dark #FFFFFFFF #FFFFD60A");
     fixture.runLua("ui.setTheme('light')");
     EXPECT_EQ(fixture.lua("return ui.themeColor('text'):toHex()"), "#FF000000");
-    fixture.runLua("ui.setTheme(ui.addTheme({name = 'glass', colors = {tooltip = '#C01B1E2B'}}, 'light'))");
+    fixture.runLua("ui.addTheme({name = 'glass', colors = {tooltip = '#C01B1E2B'}}, {base = 'light'}) ui.setTheme('glass')");
     fixture.device().setAccessibilitySettings({.reducedTransparency = true});
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return ui.themeColor('text'):toHex() .. ' ' .. ui.themeColor('tooltip'):toHex() .. ' ' .. ui.themeColor('hover'):toHex()"), "#FF1B1E2B #FF1B1E2B #0F000000");
@@ -654,9 +658,9 @@ TEST(UiThemeTest, FollowsTheContrastAndTransparencyOfTheSystem) {
     fixture.frames(1);
     // clang-format off
     fixture.runLua(R"(
-        ui.addTheme({name = 'calm', colors = {text = '#FF102030'}}, 'dark')
-        ui.addTheme({name = 'bold', colors = {text = '#FF00FF00'}, highContrast = false}, 'dark')
-        ui.addTheme({name = 'soft', colors = {text = '#FF405060'}, highContrast = 'bold'}, 'dark')
+        ui.addTheme({name = 'calm', colors = {text = '#FF102030'}})
+        ui.addTheme({name = 'bold', colors = {text = '#FF00FF00'}, highContrast = false})
+        ui.addTheme({name = 'soft', colors = {text = '#FF405060'}, highContrast = 'bold'})
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("ui.setTheme('calm') return ui.themeColor('text'):toHex()"), "#FFFFFFFF");
@@ -725,7 +729,7 @@ TEST(UiThemeTest, BlursWhatLiesBehindWhatFloats) {
     EXPECT_EQ(count("12, 1"), 0);
     EXPECT_GT(count("12, 0.6"), 0);
 
-    fixture.runLua("ui.setTheme(ui.addTheme({name = 'frosted', metrics = {overlayBlur = 16, overlayOpacity = 0.7}}, 'dark'))");
+    fixture.runLua("ui.addTheme({name = 'frosted', metrics = {overlayBlur = 16, overlayOpacity = 0.7}}) ui.setTheme('frosted')");
     fixture.frames(3);
     EXPECT_GT(count("nil, nil"), 0);
     EXPECT_EQ(count("0, nil"), 0);

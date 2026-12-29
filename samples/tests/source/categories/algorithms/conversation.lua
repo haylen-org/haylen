@@ -48,7 +48,7 @@ function Conversation:enter()
     self.target = graphics.newRenderTarget(Conversation.pictureSize[1], Conversation.pictureSize[2], {filter = 'linear'})
     self.pictureCamera = graphics2d.newCamera()
     self.pictureCamera.anchor = 'topLeft'
-    ui.setImage(Conversation.picture, self.target)
+    ui.addImage(Conversation.picture, self.target, {owner = self})
     local choices = {}
     for index = 1, Conversation.choiceCount do
         choices[index] = ui.button{id = 'choice' .. index, text = '', align = 'stretch', onClick = function() self:choose(index) end}
@@ -91,11 +91,6 @@ function Conversation:enter()
     self:begin()
     self:advance()
     self:choose(1)
-end
-
-function Conversation:exit()
-    ui.removeImage(Conversation.picture)
-    Conversation.super.exit(self)
 end
 
 function Conversation:begin()

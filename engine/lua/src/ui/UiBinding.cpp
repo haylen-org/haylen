@@ -1156,22 +1156,34 @@ int UiBinding::themes(lua_State* L) {
     return 1;
 }
 
-// Loads a theme file with `loadTheme(path[, base])` and returns its name.
+// Loads a theme file with `loadTheme(path, {base, owner})` and returns the `Connection` that takes it out.
 int UiBinding::loadTheme(lua_State* L) {
-    const std::string base = lua_isnoneornil(L, 2) ? std::string("dark") : lua::Stack::read<std::string>(L, 2);
-    lua::Stack::push(L, getUi(L).loadTheme(lua::Runtime::getEngine(L), lua::Stack::read<std::string_view>(L, 1), base));
+    const auto path = lua::Stack::read<std::string_view>(L, 1);
+    const std::optional<lua::Options> options = lua::Options::find(L, 2, {kThemeFields});
+    const std::string base = readThemeBase(options);
+    const lua::Owners::Listener owner = lua::Owners::readOwner(L, options);
+    lua::Owners::pushConnection(L, owner, getUi(L).loadTheme(lua::Runtime::getEngine(L), path, base, owner.lifetime));
     return 1;
 }
 
-// Registers a theme from a table in the theme file format with `addTheme(definition, base, {owner})` and returns its name.
+// Adds a theme from a table in the theme file format with `addTheme(definition, {base, owner})` and returns the `Connection` that takes it out.
 int UiBinding::addTheme(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    const std::string base = lua_isnoneornil(L, 2) ? std::string("dark") : lua::Stack::read<std::string>(L, 2);
     const haylen::core::Json definition = lua::JsonConverter::read(L, 1);
-    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOwnerFields}));
-    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    lua::Stack::push(L, getUi(L).addTheme(lua::Runtime::getEngine(L), haylen::core::JsonReader::fromTable(definition, "ui.addTheme"), base, lifetime));
+    const std::optional<lua::Options> options = lua::Options::find(L, 2, {kThemeFields});
+    const std::string base = readThemeBase(options);
+    const lua::Owners::Listener owner = lua::Owners::readOwner(L, options);
+    lua::Owners::pushConnection(L, owner, getUi(L).addTheme(lua::Runtime::getEngine(L), haylen::core::JsonReader::fromTable(definition, "ui.addTheme"), base, owner.lifetime));
     return 1;
+}
+
+std::string UiBinding::readThemeBase(const std::optional<lua::Options>& options) {
+    std::string base(haylen::ui::Ui::kDefaultTheme);
+    if (options) {
+        options->read("base", base);
+    }
+
+    return base;
 }
 
 int UiBinding::themeColor(lua_State* L) {
@@ -1202,27 +1214,25 @@ int UiBinding::themeImageFilter(lua_State* L) {
     return 1;
 }
 
-// Names an image made at run time with `ui.setImage(name, source)`, from a texture, a render target, a vector image or an image, which turns into a texture with the image filter of the theme.
-int UiBinding::setImage(lua_State* L) {
+// Names an image made at run time with `ui.addImage(name, source, {owner})`, from a texture, a render target, a vector image or an image, which turns into a texture with the image filter of the theme, and returns the `Connection` that takes it out.
+int UiBinding::addImage(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, 1);
+    const lua::Owners::Listener owner = lua::Owners::readOwner(L, 3);
     haylen::ui::ImageLibrary& library = getUi(L).getImages();
+    haylen::core::Connection connection;
     if (const auto* target = lua::Userdata::test<haylen::graphics::RenderTarget>(L, 2)) {
-        library.setTexture(name, target->getTexture());
+        connection = library.addTexture(name, target->getTexture(), owner.lifetime);
     } else if (const auto* vector = lua::Userdata::test<haylen::graphics::VectorImage>(L, 2)) {
-        library.setVector(name, *vector);
+        connection = library.addVector(name, *vector, owner.lifetime);
     } else if (const auto* image = lua::Userdata::test<haylen::graphics::Image>(L, 2)) {
         const haylen::graphics::Texture::Filter filter = getUi(L).getImageFilter();
-        library.setTexture(name, lua::Runtime::getEngine(L).getGraphics().createTexture(*image, {.filter = filter}));
+        connection = library.addTexture(name, lua::Runtime::getEngine(L).getGraphics().createTexture(*image, {.filter = filter}), owner.lifetime);
     } else {
-        library.setTexture(name, lua::Userdata::check<haylen::graphics::Texture>(L, 2));
+        connection = library.addTexture(name, lua::Userdata::check<haylen::graphics::Texture>(L, 2), owner.lifetime);
     }
 
-    return 0;
-}
-
-int UiBinding::removeImage(lua_State* L) {
-    getUi(L).getImages().remove(lua::Stack::read<std::string_view>(L, 1));
-    return 0;
+    lua::Owners::pushConnection(L, owner, std::move(connection));
+    return 1;
 }
 
 // Returns a font role of the active theme as `{font, size, lineHeight, bold, italic, ligatures}`, where a line is as tall as one the face of the role lays out at its size.
@@ -1668,8 +1678,7 @@ int UiBinding::open(lua_State* L) {
         {"themeSurface", &lua::Binding::native<&themeSurface>},
         {"themeSound", &lua::Binding::native<&themeSound>},
         {"themeImageFilter", &lua::Binding::native<&themeImageFilter>},
-        {"setImage", &lua::Binding::native<&setImage>},
-        {"removeImage", &lua::Binding::native<&removeImage>},
+        {"addImage", &lua::Binding::native<&addImage>},
         {"covering", &lua::Binding::native<&covering>},
         {"usingPointer", &lua::Binding::native<&usingPointer>},
         {"gestureDecisions", &lua::Binding::native<&gestureDecisions>},

@@ -87,7 +87,8 @@ local preferences = require('systems.preferences')
 
 assets.defineGroups(assets.json('preload.json'))
 input.loadActions(assets.json('input/actions.json'))
-ui.setTheme(ui.loadTheme('ui/theme.json', 'dark'))
+ui.loadTheme('ui/theme.json')
+ui.setTheme('harbor')
 preferences.apply()
 
 scene.push(require('scenes.boot').new())

@@ -2353,7 +2353,7 @@ The media views show what a tool or an app looks at closely, as the [media views
 
 #### ui.imageView(properties)
 
-An image view shows an image to look at closely, such as a picture of the package, a texture or a render target that [`ui.setImage`](#uisetimagename-source) names. At a `zoom` of 1 the image fits the view, whole inside it with `fit = 'contain'` or filling it with `fit = 'cover'`, and a larger zoom makes it that many times larger. The vertical wheel and the trackpad zoom in and out around the place under the pointer, and two fingers that pinch the view zoom around the middle between them and move the image with it. While the image is larger than the view, the mouse drags it and a finger moves it along each axis it spills over, while a finger that drags along another axis scrolls the area around the view. The image always covers the view along each axis it is larger than the view and stays in its middle along the others. Without a size of its own, the view takes the natural size of its image.
+An image view shows an image to look at closely, such as a picture of the package, a texture or a render target that [`ui.addImage`](#uiaddimagename-source-options) names. At a `zoom` of 1 the image fits the view, whole inside it with `fit = 'contain'` or filling it with `fit = 'cover'`, and a larger zoom makes it that many times larger. The vertical wheel and the trackpad zoom in and out around the place under the pointer, and two fingers that pinch the view zoom around the middle between them and move the image with it. While the image is larger than the view, the mouse drags it and a finger moves it along each axis it spills over, while a finger that drags along another axis scrolls the area around the view. The image always covers the view along each axis it is larger than the view and stays in its middle along the others. Without a size of its own, the view takes the natural size of its image.
 
 The view takes the focus as a whole, and while the image is larger than the view the arrow keys, a gamepad and a remote move it by a tenth of the view. Past the end of the image, the direction moves the focus on. It reports the pixel of the image under the mouse, or under the pointer that holds it, each time the pointer moves onto another one, with its color. The color comes from the pixels on the CPU in the same frame while the app keeps the image loaded as an `image` asset, which [`assets.loaded`](assets.md#assetsloadedpath-type-options) tells, and otherwise back from the GPU a frame or more later, which the field `delayed` of the event marks. A checkerboard shows through the transparent parts of the image, or the `background` color when the app gives one. A `channel` of `'red'`, `'green'`, `'blue'` or `'alpha'` shows that channel of the image alone as gray, where the alpha shows the opaque parts white over the checkerboard or the background. Screen readers read the view as an image, with its `text` as the label and the zoom as the value.
 
@@ -3091,7 +3091,8 @@ local rows = {}
 for index = 1, 80 do
     rows[index] = ui.label{text = 'Row ' .. index}
 end
-ui.setTheme(ui.addTheme({name = 'calm', scrollPhysics = 'clamp'}))
+ui.addTheme({name = 'calm', scrollPhysics = 'clamp'})
+ui.setTheme('calm')
 ui.mount(ui.scroll{height = 400, scrollPhysics = 'stretch', ui.column{children = rows}})
 ```
 
@@ -3321,9 +3322,16 @@ local ui = require('haylen.ui')
 print(table.concat(ui.themes(), ', '))
 ```
 
-#### ui.loadTheme(path, base)
+#### ui.loadTheme(path, options)
 
-Loads a [theme file](#theme-files) from the package assets as the asset type `theme` of [`haylen.assets`](assets.md#asset-types) and registers the theme under its name. The theme starts from the registered theme `base`, which is `'dark'` by default, so the file lists only what it changes. It builds again whenever another theme answers the name of its base, such as after a hot reload of the file of the base, through any number of bases. Once no theme of that name is left, it keeps its look and the log says so, until one comes back. The images of its surfaces and the fonts that `fontFiles` lists load first, and the theme brings [those fonts](#fonts). A theme with the name of a registered theme replaces it, and when that theme is active, the change shows at once. The UI keeps the asset while the app runs, so hot reload builds the theme again whenever its file changes. It returns the theme name and does not switch to it.
+Loads a [theme file](#theme-files) from the package assets as the asset type `theme` of [`haylen.assets`](assets.md#asset-types), adds the theme under the `name` of the file and returns the [`Connection`](signal.md#connection) that takes it out. It does not switch to the theme, which [`ui.setTheme`](#uisetthemename-options) does.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `base` | string | `'dark'` | The name of the theme that this one starts from, so the file lists only what it changes. |
+| `owner` | table or userdata | the [default owner](../core/lifecycle.md#subscription-scopes) | Takes the theme out when it ends. |
+
+The theme builds again whenever its file changes and whenever another theme answers the name of its base, such as after a hot reload of the file of the base, through any number of bases. Once no theme of that name is left, it keeps its look and the log says so, until one comes back. The images of its surfaces and the fonts that `fontFiles` lists load first, and the theme brings [those fonts](#fonts). A theme with the name of another theme takes its place, and when that theme is active, the change shows at once. The theme stays while something else holds the same file on the same base, such as another scene that loaded it.
 
 These errors can happen:
 
@@ -3335,24 +3343,24 @@ These errors can happen:
 ```lua
 local ui = require('haylen.ui')
 
-local name = ui.loadTheme('themes/wood.json', 'light')
-ui.setTheme(name)
+ui.loadTheme('themes/wood.json', {base = 'light'})
+ui.setTheme('wood')
 ```
 
-#### ui.addTheme(definition, base, options)
+#### ui.addTheme(definition, options)
 
-Registers a theme from a Lua table in the [theme file](#theme-files) format, the way `ui.loadTheme` registers a file. The theme starts from the registered theme `base`, which is `'dark'` by default, and follows it as a loaded theme does. It returns the theme name and does not switch to it. The table `options` takes `owner`, a table or a userdata, and the theme ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. The theme added last under a name answers, and the one before it answers again once that one ends, while a theme without an owner takes the place of the one without an owner that its name had. The UI keeps the name that the app chose, so it draws the theme `dark` once the last theme of that name ends, with a line in the log, and shows a theme of the name again once one is added. It raises the errors of `ui.loadTheme`, and a `definition` that is not a table raises an argument error.
+Adds a theme from a Lua table in the [theme file](#theme-files) format, the way `ui.loadTheme` adds a file, and returns the [`Connection`](signal.md#connection) that takes it out. The options are the `base` and the `owner` of [`ui.loadTheme`](#uiloadthemepath-options), and the theme follows its base as a loaded theme does. The theme added last under a name answers, and the one before it answers again once that one ends. An owner holds one theme of a name, so another call with the same name and owner, or with no owner at all, puts its theme in the place of the one before it. The UI keeps the name that the app chose, so it draws the theme `dark` once the last theme of that name ends, with a line in the log, and shows a theme of the name again once one is added. It raises the errors of `ui.loadTheme`, and a `definition` that is not a table raises an argument error.
 
 ```lua
 local ui = require('haylen.ui')
 
-local name = ui.addTheme({
+ui.addTheme({
     name = 'night',
     colors = {accent = '#FF00AA88'},
     metrics = {controlHeight = 72},
     fonts = {title = {size = 64}},
-}, 'dark')
-ui.setTheme(name)
+})
+ui.setTheme('night')
 ```
 
 #### Theme files
@@ -3416,7 +3424,8 @@ A theme of `ui.addTheme` names `the table of "ui.addTheme"` in place of the file
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.loadTheme('themes/wood.json', 'light'))
+ui.loadTheme('themes/wood.json', {base = 'light'})
+ui.setTheme('wood')
 ui.mount(ui.panel{
     align = 'center',
     ui.pageHeader{title = 'Workshop'},
@@ -3769,7 +3778,8 @@ text.addFontFamily('story', text.newFontFamily({regular = assets.font('fonts/ser
 text.addFontFamily('pixel', assets.font('fonts/pixel.fnt', {filter = 'nearest'}), {owner = self})
 
 -- Labels draw Japanese from the fallback, and headings draw with the bold face.
-ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}))
+ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}})
+ui.setTheme('story')
 ui.mount(ui.column{ui.label{text = 'Chapter 1', font = 'heading'}, ui.label{text = '灯台守の物語'}})
 ```
 
@@ -3864,7 +3874,8 @@ Borders of an SVG surface that do not fit inside the document stop the app once 
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.loadTheme('themes/parchment.json'))
+ui.loadTheme('themes/parchment.json')
+ui.setTheme('parchment')
 ```
 
 #### ui.themeSurface(surface)
@@ -3901,7 +3912,8 @@ Returns the texture filter that the pictures of components load with in the acti
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.addTheme({name = 'painted', imageFilter = 'linear'}))
+ui.addTheme({name = 'painted', imageFilter = 'linear'})
+ui.setTheme('painted')
 print(ui.themeImageFilter())
 ```
 
@@ -3942,13 +3954,14 @@ These errors can happen:
 local audio = require('haylen.audio')
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.addTheme({name = 'arcade', sounds = {
+ui.addTheme({name = 'arcade', sounds = {
     press = {sound = 'audio/ui/click.ogg', volume = 0.8},
     focus = {sound = 'audio/ui/tick.ogg', interval = 0.08},
     toggle = {sound = 'audio/ui/switch.ogg'},
     step = {sound = 'audio/ui/step.ogg', volume = 0.6},
     type = {sound = 'audio/ui/key.ogg', volume = 0.7},
-}}, 'dark'))
+}})
+ui.setTheme('arcade')
 
 ui.mount(ui.column{
     ui.button{text = 'Play'},
@@ -4945,7 +4958,7 @@ Each entry of the list of `paint` is a table whose key `draw` names its drawing.
 | --- | --- | --- |
 | `'shape'` | `bounds` and the options of [`graphics2d.drawShape`](graphics2d.md#graphics2ddrawshaperect-options) | A rectangle, an ellipse, a ring or an arc with rounded corners, a border and a soft edge. |
 | `'text'` | `bounds`, `text`, `font`, `color`, `part`, `align` | A paragraph that wraps inside `bounds` in a font of the theme, `'body'` by default, aligned `'start'`, `'center'` or `'end'`, without a `color` in the text color of the part that `part` names, or else in the text color of the theme. |
-| `'image'` | `bounds`, `image`, `tint`, `radius` | A picture of the package or a name of [`ui.setImage`](#uisetimagename-source), fitted into `bounds` with rounded corners. |
+| `'image'` | `bounds`, `image`, `tint`, `radius` | A picture of the package or a name of [`ui.addImage`](#uiaddimagename-source-options), fitted into `bounds` with rounded corners. |
 | `'line'` | `points`, `width`, `color`, `closed` | A line through the points, one list of numbers with x then y for each point, 1 unit wide by default and closed when `closed` is `true`. |
 | `'polygon'` | `points`, `color` | A filled polygon through the points, one list of numbers with x then y for each point. |
 | `'box'` | `bounds`, `part` | The box of a part of the kind in its style, its variant and its theme: its background, border, corners and shadows. |
@@ -5138,7 +5151,7 @@ The tables of properties name these types.
 | length | A non-negative number, or `'auto'` to let the content decide. |
 | insets | One number for every side, `{vertical, horizontal}`, `{top, right, bottom, left}`, or a table of the [sides](#sides) it sets, such as `{top = 8, start = 16}`. Every value is non-negative. |
 | sides | The forms of insets, where a side may be negative and a side that is not set stays free. |
-| image | A path relative to the package `content/` folder, the path of a file of a plugin, such as `@ocean-kit/icons/buoy.png`, or the name of an image made at run time, which [`ui.setImage`](#uisetimagename-source) gives. An empty path names no picture, so nothing shows in its place. |
+| image | A path relative to the package `content/` folder, the path of a file of a plugin, such as `@ocean-kit/icons/buoy.png`, or the name of an image made at run time, which [`ui.addImage`](#uiaddimagename-source-options) gives. An empty path names no picture, so nothing shows in its place. |
 | tone | `'neutral'`, `'accent'`, `'success'`, `'warning'`, `'danger'` or `'information'`. |
 | variant | `'default'`, `'primary'`, `'destructive'`, `'toolbar'`, `'icon'` or `'link'`, as [button](#uibuttonproperties) describes. |
 | items | A list of [items](#items). |
@@ -5200,16 +5213,18 @@ ui.mount(ui.list{
 })
 ```
 
-#### ui.setImage(name, source)
+#### ui.addImage(name, source, options)
 
-Gives an image made at run time a name, which every image value of the UI takes, in place of the image that had that name. An image, an icon, an avatar, an image button, the icon of a button or the picture of a list item then shows it like a file of the package. The `source` is one of these:
+Gives an image made at run time a name, which every image value of the UI takes, and returns the [`Connection`](signal.md#connection) that takes the name away. An image, an icon, an avatar, an image button, the icon of a button or the picture of a list item then shows it like a file of the package. The `source` is one of these:
 
 - A `Texture`.
 - A `RenderTarget`, whose texture shows what the target renders every frame, such as a minimap or a portrait of the player. Its transparent parts, soft edges and glows blend with the GUI behind them as the canvases drew them, so a view of 3D with a transparent clear color shows like a picture without a background.
 - A `VectorImage`, which rasterizes for the pixels it covers, like an SVG file.
 - An `Image`, which becomes a texture with the image filter of the theme.
 
-Names start with `@` and hold no `/`, so they never clash with a file of the content of a plugin, such as `@ocean-kit/icons/buoy.png`. Another name raises `A UI image made at run time has a name that starts with "@" and holds no "/", such as "@minimap", not "<name>".`. A component that shows a name that nothing gives stops the app with `The UI image "@name" could not be loaded. No image of that name was set with "ui.setImage".`.
+The option `owner`, a table or a userdata, ends the image with its owner, such as a scene that draws a minimap, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. An owner holds one image of a name, so another call with the same name and owner, or with no owner at all, puts its image in the place of the one before it. The image that another owner added last answers the name, and the one before it answers again once that one ends.
+
+Names start with `@` and hold no `/`, so they never clash with a file of the content of a plugin, such as `@ocean-kit/icons/buoy.png`. Another name raises `A UI image made at run time has a name that starts with "@" and holds no "/", such as "@minimap", not "<name>".`. A component that shows a name that no image has stops the app with `The UI image "@name" could not be loaded. No image of that name was added with "ui.addImage".`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -5219,30 +5234,17 @@ local ui = require('haylen.ui')
 
 local minimap = graphics.newRenderTarget(240, 160)
 local camera = graphics2d.newCamera()
-ui.setImage('@minimap', minimap)
-ui.mount(ui.image{image = '@minimap', width = 240, height = 160, radius = 12})
 
 scene.push({
+    enter = function(self)
+        ui.addImage('@minimap', minimap, {owner = self})
+        ui.mount(ui.image{image = '@minimap', width = 240, height = 160, radius = 12}, {owner = self})
+    end,
     render = function(self)
         graphics2d.beginTarget(minimap, camera, {clear = '#FF1B5E20'})
         graphics2d.drawCircle(0, 0, 8, '#FFFFEB3B')
     end,
 })
-```
-
-#### ui.removeImage(name)
-
-Takes the name away from the image made at run time that had it. A component that still shows the name then stops the app with the error of a missing name, as [`ui.setImage`](#uisetimagename-source) describes.
-
-```lua
-local graphics = require('haylen.graphics')
-local ui = require('haylen.ui')
-
-ui.setImage('@portrait', graphics.newRenderTarget(128, 128))
-local hud = ui.mount(ui.image{id = 'portrait', image = '@portrait'})
-
-hud:set('portrait', {visible = false})
-ui.removeImage('@portrait')
 ```
 
 #### Events and handlers
@@ -7919,7 +7921,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The property "items" of a "<kind>" cannot nest items, which only a tree does.` | Raised by [Items](#items), as its section explains. |
 | `The property "items.children" of a "tree" must be a list of items.` | Raised by [Items](#items), as its section explains. |
 | `The property "items.iconColor" of a "<kind>" must name a theme color such as "accent" or "textMuted", or be "false".` | Raised by [Items](#items), as its section explains. |
-| `A UI image made at run time has a name that starts with "@" and holds no "/", such as "@minimap", not "<name>".` | Raised by `ui.setImage`, as its section explains. |
+| `A UI image made at run time has a name that starts with "@" and holds no "/", such as "@minimap", not "<name>".` | Raised by `ui.addImage`, as its section explains. |
 | `The property "<key>" of a "<kind>" does not exist.` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |
 | `The property "<key>" of a "<kind>" takes a boolean, a number, a string or a table of them, not a <type>.` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |
 | `The property "<key>" of a "<kind>" takes no function. A handler of an event starts with "on" and an upper-case letter, such as "onClick".` | Raised by [Events and handlers](#events-and-handlers), as its section explains. |

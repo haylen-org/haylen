@@ -19,7 +19,7 @@ graphics2d.beginTarget(map, overview, {clear = '#FF2AA6BC', visibilityMask = 4})
 graphics2d.addCanvasOverlay(function(kind) drawAxes(kind) end)  -- Over every canvas as it closes.
 camera:debugDraw({layer = 10, visibility = 4})  -- The view and the limits of the main camera.
 rig:debugDraw({layer = 10, visibility = 4})  -- The free box and the target of its rig.
-ui.setImage('@overview', map)  -- The panel shows the target of the overview.]]
+ui.addImage('@overview', map)  -- The panel shows the target of the overview.]]
 
 -- The overview renders the island at a tenth of its size into a target that the panel shows.
 Debug.zoom = 0.1
@@ -49,7 +49,7 @@ function Debug:init(entry)
 end
 
 function Debug:enter()
-    ui.setImage(Debug.image, self.target)
+    ui.addImage(Debug.image, self.target, {owner = self})
     local legend = {}
     for index, entry in ipairs(Debug.legend) do
         legend[index] = ui.statusIndicator{text = entry[1], tone = 'accent', style = {colors = {accent = entry[2]}}}
@@ -72,11 +72,6 @@ function Debug:enter()
             ui.grid{columns = 2, gap = 8, children = legend},
         },
     }
-end
-
-function Debug:exit()
-    Debug.super.exit(self)
-    ui.removeImage(Debug.image)
 end
 
 -- Draws the axes of the world over the canvases that a camera of the island looks through, the view and the overview, and leaves those of the UI alone.

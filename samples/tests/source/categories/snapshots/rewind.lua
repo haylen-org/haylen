@@ -73,7 +73,7 @@ function Rewind:enter()
     self.walker = assets.texture('sprites/sheets/walker.png', {filter = 'linear'})
     self.backdrop = Backdrop()
     for side, path in pairs(Rewind.arrows) do
-        ui.setImage('@rewind-' .. side, graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="' .. path .. '" fill="#FFFFFF" stroke="#15172A" stroke-width="4" stroke-linejoin="round"/></svg>'))
+        ui.addImage('@rewind-' .. side, graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path d="' .. path .. '" fill="#FFFFFF" stroke="#15172A" stroke-width="4" stroke-linejoin="round"/></svg>'), {owner = self})
     end
     self.results = Results(self.entry.code)
     self.time = 0
@@ -117,9 +117,6 @@ function Rewind:exit()
     Rewind.super.exit(self)
     snapshots.discard(self.newest + 1)
     input.clearVirtual()
-    for side in pairs(Rewind.arrows) do
-        ui.removeImage('@rewind-' .. side)
-    end
 end
 
 function Rewind:resize(area)

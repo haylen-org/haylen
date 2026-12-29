@@ -9,10 +9,11 @@ local layout = require('categories.interface.layout')
 local ThemeSounds = haylen.class('ThemeSounds', Test)
 
 ThemeSounds.code = [[
-ui.setTheme(ui.addTheme({name = 'sounding', sounds = {
+ui.addTheme({name = 'sounding', sounds = {
     press = {sound = 'audio/ui/click.ogg', volume = 0.8}, focus = {sound = 'audio/ui/focus.ogg', interval = 0.08},
     toggle = {sound = 'audio/ui/toggle.ogg'}, step = {sound = 'audio/ui/step.ogg', volume = 0.6}, type = {sound = 'audio/ui/key.ogg', volume = 0.7},
-}}, 'dark'))
+}})
+ui.setTheme('sounding')
 ui.button{text = 'Silent', style = {sounds = {press = false}}}
 ui.button{text = 'Confirm', style = {sounds = {press = {sound = 'audio/ui/confirm.ogg'}}}}
 audio.setBusMuted('ui', true)  -- Every theme sound plays through the bus "ui" unless it names another.]]
@@ -27,7 +28,8 @@ ThemeSounds.sounds = {
 
 function ThemeSounds:enter()
     self.started = {theme = ui.theme(), muted = audio.busMuted('ui')}
-    ui.setTheme(ui.addTheme({name = 'sounding', sounds = ThemeSounds.sounds}, self.started.theme))
+    ui.addTheme({name = 'sounding', sounds = ThemeSounds.sounds}, {base = self.started.theme, owner = self})
+    ui.setTheme('sounding')
     audio.setBusMuted('ui', false)
     self:frame{
         hint = 'Press the buttons, flip the choices, drag the slider and type in the field. Move the focus with the arrows, Tab or a gamepad to hear its tick, and hold a direction to hear the ticks stay apart. The switch mutes the bus "ui".',

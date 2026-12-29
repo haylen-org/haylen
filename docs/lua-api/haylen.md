@@ -838,7 +838,7 @@ async.spawn(function()
         return
     end
     if info.logo then
-        ui.setImage('@demo', info.logo:match('%.svg$') and graphics.newVectorImage(info.logoBytes) or graphics.newTexture(info.logoBytes))
+        ui.addImage('@demo', info.logo:match('%.svg$') and graphics.newVectorImage(info.logoBytes) or graphics.newTexture(info.logoBytes))
     end
     ui.mount(ui.row{gap = 12, ui.image{image = info.logo and '@demo' or 'ui/app.svg', width = 48, height = 48}, ui.label{text = info.name}})
 end)

@@ -124,7 +124,7 @@ void TexturesWindow::release() {
         return;
     }
 
-    engine.getService<ui::Ui>().getImages().remove(kPicture);
+    pictureName.disconnect();
     picture = {};
     pictureShown = false;
 }
@@ -276,7 +276,7 @@ void TexturesWindow::draw(ui::Gui& gui, const graphics::Texture& texture) {
     const int height = std::max(1, static_cast<int>(size.y * scale));
     if (!picture.isValid() || picture.getWidth() != width || picture.getHeight() != height) {
         picture = engine.getGraphics().createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Nearest}, {.announcesLoss = false});
-        engine.getService<ui::Ui>().getImages().setTexture(kPicture, picture.getTexture());
+        pictureName = engine.getService<ui::Ui>().getImages().addTexture(kPicture, picture.getTexture());
     }
 
     if (!pictureShown) {

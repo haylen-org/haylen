@@ -27,7 +27,7 @@ end
 
 function Cockpit:enter()
     Style.load()
-    Console.installIcons(self.consoleIcons)
+    Console.installIcons(self.consoleIcons, self)
     local images = {
         rear = assets.texture('images/car-rear.png', {filter = 'linear', mipmaps = true}),
         top = assets.texture('images/car-top.png', {filter = 'linear', mipmaps = true}),
@@ -114,7 +114,6 @@ function Cockpit:render()
 end
 
 function Cockpit:exit()
-    Console.removeIcons()
     self.media:close()
 end
 

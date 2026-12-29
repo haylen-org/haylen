@@ -76,7 +76,7 @@ function StatusBar:backgroundButtons()
     for index, background in ipairs(StatusBar.backgrounds) do
         local color = StatusBar.colors[background.id]
         local swatch = color and string.format('<circle cx="12" cy="12" r="10" fill="#%s" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/>', color:sub(4)) or '<circle cx="12" cy="12" r="9.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/><path d="M5.5 18.5 18.5 5.5" stroke="#FFFFFF" stroke-opacity="0.6" stroke-width="1.5"/>'
-        ui.setImage('@swatch-' .. background.id, graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' .. swatch .. '</svg>'))
+        ui.addImage('@swatch-' .. background.id, graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">' .. swatch .. '</svg>'), {owner = self})
         buttons[index] = ui.button{id = 'color-' .. background.id, text = background.text, icon = '@swatch-' .. background.id, iconColor = false, variant = 'toolbar', checked = background.id == self.color, grow = 1, onClick = function()
             self:pickBackground(background.id)
         end}
@@ -105,9 +105,6 @@ end
 
 function StatusBar:exit()
     self:playFilm(false)
-    for _, background in ipairs(StatusBar.backgrounds) do
-        ui.removeImage('@swatch-' .. background.id)
-    end
     window.setStatusBar(self.initialBar)
     window.setStatusBarColor(self.initialColor)
     StatusBar.super.exit(self)

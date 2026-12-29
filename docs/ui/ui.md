@@ -837,7 +837,7 @@ A theme holds every color, metric, font, surface and sound that the components u
 
 The engine ships the theme `dark`, which is active at start, and the theme `light`. The function `ui.setTheme(name)` switches every GUI at once, and `ui.setTheme(name, {transition = 'motion.medium'})` moves every color, size and shadow to the new theme over a duration of the theme instead. Only the kinds of nodes that read a value that changed draw again, and a switch keeps the focus, the scroll and the selection of every GUI.
 
-An app adds its own theme with a JSON file and [`ui.loadTheme(path, base)`](../lua-api/ui.md#uiloadthemepath-base). The new theme starts from the theme `base`, `dark` by default, so the file lists only what it changes and follows the base when that one changes, such as a light and a dark theme over one file with the colors of a brand. Loading a file whose `name` matches a registered theme replaces that theme, and the change shows at once when it is active. A theme file is the asset `theme`, whose images and fonts load first, and hot reload builds it again whenever the file changes. Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. The [theme files](../lua-api/ui.md#theme-files) reference lists every key.
+An app adds its own theme with a JSON file and [`ui.loadTheme(path, options)`](../lua-api/ui.md#uiloadthemepath-options). The new theme starts from the theme `base`, `dark` by default, so the file lists only what it changes and follows the base when that one changes, such as a light and a dark theme over one file with the colors of a brand. Loading a file whose `name` matches a registered theme replaces that theme, and the change shows at once when it is active. A theme file is the asset `theme`, whose images and fonts load first, and hot reload builds it again whenever the file changes. Unknown keys, roles, metrics and surfaces are errors, so a typo never goes unnoticed. The [theme files](../lua-api/ui.md#theme-files) reference lists every key.
 
 ```json
 {
@@ -852,7 +852,8 @@ An app adds its own theme with a JSON file and [`ui.loadTheme(path, base)`](../l
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.loadTheme('ui/harbor.json', 'dark'))
+ui.loadTheme('ui/harbor.json')
+ui.setTheme('harbor')
 ```
 
 Haylen Island loads its theme this way at startup, in its `source/main.lua`.
@@ -862,7 +863,7 @@ A theme also holds tokens: a palette of named colors, spaces, radii, levels of e
 ```lua
 local ui = require('haylen.ui')
 
-ui.addTheme({name = 'brand', palette = {brand = '#FF2F6FDE'}, colors = {accent = 'palette.brand'}, tokens = {density = 'compact'}}, 'dark')
+ui.addTheme({name = 'brand', palette = {brand = '#FF2F6FDE'}, colors = {accent = 'palette.brand'}, tokens = {density = 'compact'}})
 ui.setTheme('brand', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
 local card = ui.card{style = {padding = 'space.medium', radius = 'radius.large', elevation = 'elevation.2'}}
 ```
@@ -871,7 +872,7 @@ local card = ui.card{style = {padding = 'space.medium', radius = 'radius.large',
 
 A theme lasts until its owner ends, and the theme added last under a name answers, so a plugin brings a theme of its own or replaces one of the app, or of the engine, by adding a theme under its name. The theme before it answers again once the owner of the new one ends. The UI keeps the name that the app chose: once the last theme of that name leaves, it draws the theme `dark` and the log says which theme is missing, and a theme that comes under the name shows again, so a plugin or a module that reloads never leaves the app in another theme. A node that names a theme in its `theme` property raises an error once no theme of the name is left.
 
-A script adds a theme with [`ui.addTheme`](../lua-api/ui.md#uiaddthemedefinition-base-options), C++ with `ui::Ui::addTheme`, and a plugin of any language with the service `haylen.ui.Themes` of the [plugin contract](../reference/contract.md), which takes the JSON text of a theme file.
+A script adds a theme with [`ui.addTheme`](../lua-api/ui.md#uiaddthemedefinition-options), C++ with `ui::Ui::addTheme`, and a plugin of any language with the service `haylen.ui.Themes` of the [plugin contract](../reference/contract.md), which takes the JSON text of a theme file.
 
 ```cpp
 #include "haylen/ui/ThemesClient.hpp"
@@ -970,11 +971,12 @@ Contrast and motion settings never change the sounds: the high contrast theme pl
 local audio = require('haylen.audio')
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.addTheme({name = 'clicky', sounds = {
+ui.addTheme({name = 'clicky', sounds = {
     press = {sound = 'audio/ui/click.ogg'},
     focus = {sound = 'audio/ui/tick.ogg', volume = 0.6, interval = 0.08},
     toggle = {sound = 'audio/ui/switch.ogg'},
-}}, 'dark'))
+}})
+ui.setTheme('clicky')
 
 ui.mount(ui.column{gap = 16,
     ui.button{text = 'Start'},
@@ -1010,7 +1012,8 @@ The folder `samples/tests/content/interface/themes/fantasy/` holds an image them
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.loadTheme('interface/themes/fantasy/theme.json', 'dark'))
+ui.loadTheme('interface/themes/fantasy/theme.json')
+ui.setTheme('fantasy')
 ```
 
 - Every surface names the atlas in `image` and its piece in `source`. So the whole theme is one texture of 1152 by 764 pixels, and its draws batch together. The tool `samples/tests/tools/interface/pack-fantasy-theme.py` packs the painted pieces into the atlas, writes the theme file and cuts the sheet of icons.
@@ -1595,7 +1598,8 @@ local ui = require('haylen.ui')
 
 text.addFontFamily('world', text.newFontFamily({regular = assets.font('fonts/body.ttf'), fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf')}}))
 local role = {font = 'world'}
-ui.setTheme(ui.addTheme({name = 'world', fonts = {body = role, caption = role, button = role, heading = role, title = role}}, 'dark'))
+ui.addTheme({name = 'world', fonts = {body = role, caption = role, button = role, heading = role, title = role}})
+ui.setTheme('world')
 ui.setDirection('auto')
 localization.setLanguage('ar')
 ui.mount(ui.card{
@@ -1615,13 +1619,13 @@ The color `currentColor` of an SVG document paints white, so the UI can tint it.
 
 A picture that no screen shows anymore stays in memory for the next screen that shows it, while such pictures fit a budget, `ImageLibrary::kSpareBudget` in `engine/include/haylen/ui/ImageLibrary.hpp`. Past the budget, the ones shown longest ago go first, and a low memory warning of the system takes them all. So an app that goes from screen to screen keeps the memory of the pictures in view and a bounded rest. An SVG document that changes during hot reload shows once the app restarts. The property `radius` of `ui.image` rounds the corners of a picture, such as a photo on a card.
 
-An image made while the app runs, such as a minimap from a render target, takes a name that starts with `@` and holds no `/` through [`ui.setImage`](../lua-api/ui.md#uisetimagename-source). Every picture of the UI then shows it like a file.
+An image made while the app runs, such as a minimap from a render target, takes a name that starts with `@` and holds no `/` through [`ui.addImage`](../lua-api/ui.md#uiaddimagename-source-options). Every picture of the UI then shows it like a file.
 
 ```lua
 local graphics = require('haylen.graphics')
 local ui = require('haylen.ui')
 
-ui.setImage('@minimap', graphics.newRenderTarget(240, 160))
+ui.addImage('@minimap', graphics.newRenderTarget(240, 160))
 ui.mount(ui.row{gap = 16,
     ui.icon{image = 'icons/heart.svg', size = 48, color = 'danger'},
     ui.image{image = 'ui/photo.jpg', width = 320, height = 200, fit = 'cover', radius = 16},

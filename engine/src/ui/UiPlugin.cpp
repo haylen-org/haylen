@@ -139,12 +139,14 @@ void UiPlugin::addThemeType(core::Engine& engine) {
         },
         .decode = [](assets::Manager::Request& request) { return readTheme(request); },
         .finalize = [this, &engine](core::Json document, const assets::Manager::Request& request) {
-            return std::make_shared<ui::Theme>(*ui.deriveTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>()).theme);
+            auto theme = std::make_shared<ui::Theme>(ui::Theme::dark());
+            ui.addThemeFile(engine, theme, core::JsonReader(document, request.path), request.options.at("base").get<std::string>());
+            return theme;
         },
         .view = [](std::shared_ptr<ui::Theme> theme) { return std::shared_ptr<const ui::Theme>(std::move(theme)); },
         .reload = [this, &engine](const std::shared_ptr<ui::Theme>& theme, assets::Manager::Request& request) {
             const core::Json document = readTheme(request);
-            *theme = *ui.deriveTheme(engine, core::JsonReader(document, request.path), request.options.at("base").get<std::string>()).theme;
+            ui.addThemeFile(engine, theme, core::JsonReader(document, request.path), request.options.at("base").get<std::string>());
         },
         .dependencies = [&engine](const core::Json& document, const assets::Manager::Request& request) { return findThemeFiles(engine.getAssets(), document, request); },
     }, getLifetime());

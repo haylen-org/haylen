@@ -1,4 +1,4 @@
--- The function `video.load` opens a video file of the package with the decoder of the platform, and the texture of the video draws like any other: as a framed sprite on the stage, as a smaller sprite that turns on a card of its own, and as an image of the UI that `ui.setImage` names. The sound plays on the music bus.
+-- The function `video.load` opens a video file of the package with the decoder of the platform, and the texture of the video draws like any other: as a framed sprite on the stage, as a smaller sprite that turns on a card of its own, and as an image of the UI that `ui.addImage` names. The sound plays on the music bus.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
@@ -12,7 +12,7 @@ local Playback = haylen.class('Playback', Test)
 Playback.code = [[
 self.clip = video.load('video/clip.mp4', {autoplay = true, loop = true, owner = self})
 self.clip:on('ready', function()
-    ui.setImage('@clip', self.clip.texture)  -- The video as an image of the UI.
+    ui.addImage('@clip', self.clip.texture)  -- The video as an image of the UI.
 end, {owner = self})
 graphics2d.draw(self.clip.texture, x, y, {width = width, height = height})
 self.clip.time = 0]]
@@ -25,7 +25,7 @@ function Playback:enter()
     self.clip = video.load('video/clip.mp4', {autoplay = true, loop = true, owner = self})
     self.clip:on('ready', function()
         self:note(string.format('Ready: %d by %d pixels, %.2f seconds.', self.clip.width, self.clip.height, self.clip.duration))
-        ui.setImage('@clip', self.clip.texture)
+        ui.addImage('@clip', self.clip.texture, {owner = self})
         self:set('picture', {visible = true})
     end, {owner = self})
     self.clip:on('complete', function() self:note('The clip ended.') end, {owner = self})
@@ -54,11 +54,6 @@ function Playback:note(line)
     table.insert(self.events, 1, line)
     self.events[4] = nil
     self:set('events', {text = table.concat(self.events, '\n')})
-end
-
-function Playback:exit()
-    ui.removeImage('@clip')
-    Playback.super.exit(self)
 end
 
 function Playback:update(dt)

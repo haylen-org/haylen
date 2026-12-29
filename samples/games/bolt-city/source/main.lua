@@ -13,7 +13,8 @@ local preferences = require('systems.preferences')
 
 assets.defineGroups('preload.json')
 input.loadActions(assets.json('input/actions.json'))
-ui.setTheme(ui.loadTheme('ui/theme.json', 'dark'))
+ui.loadTheme('ui/theme.json')
+ui.setTheme('boltCity')
 preferences.start()
 
 local streets = Streets(Launch.read(haylen.launchArguments()), false)

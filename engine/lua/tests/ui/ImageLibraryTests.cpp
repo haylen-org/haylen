@@ -128,7 +128,8 @@ TEST_F(ImageLibraryTest, TintsThePicturesOfItemsLikeTheirText) {
 }
 
 TEST_F(ImageLibraryTest, PaintsThemeSurfacesWithSvgDocuments) {
-    getUi().setTheme(getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "vector", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 20, "scale": 2, "padding": 8}}})"), "theme.json"), "dark"));
+    getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "vector", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 20, "scale": 2, "padding": 8}}})"), "theme.json"));
+    getUi().setTheme("vector");
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "panel", "id": "box", "width": 400, "height": 300, "children": [{"kind": "label", "id": "inside", "text": "Inside"}]}]})");
 
     // The raster covers the pixels of the borders at their scale, and the frame draws with it.
@@ -143,7 +144,8 @@ TEST_F(ImageLibraryTest, PaintsThemeSurfacesWithSvgDocuments) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 
     // Borders that do not fit inside the document stop the app once it loaded.
-    getUi().setTheme(getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "wide", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 60}}})"), "theme.json"), "dark"));
+    getUi().addTheme(getEngine(), haylen::core::JsonReader(haylen::core::Json::parse(R"({"name": "wide", "surfaces": {"panel": {"image": "icons/square.svg", "slice": 60}}})"), "theme.json"));
+    getUi().setTheme("wide");
     ASSERT_TRUE(getFixture().frameUntil([&] { return getEngine().getError() != nullptr; }));
     EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The borders of a nine-slice must fit inside its source rectangle"), std::string::npos);
 }
@@ -163,7 +165,7 @@ TEST_F(ImageLibraryTest, ReadsSvgPicturesAndCornersFromLua) {
     // clang-format on
 }
 
-// Images made at run time take names that every image value of the UI takes: a render target that renders every frame, a texture, an image and a vector image.
+// Images made at run time take names that every image value of the UI takes: a render target that renders every frame, a texture, an image and a vector image. The image added last under a name answers it, until its owner or its connection ends.
 TEST_F(ImageLibraryTest, ShowsTexturesRenderTargetsAndImagesMadeAtRunTime) {
     // clang-format off
     getFixture().runLua(R"(
@@ -172,10 +174,13 @@ TEST_F(ImageLibraryTest, ShowsTexturesRenderTargetsAndImagesMadeAtRunTime) {
         graphics2d = require('haylen.graphics2d')
         minimap = graphics.newRenderTarget(64, 32)
         camera = graphics2d.newCamera()
-        ui.setImage('@minimap', minimap)
-        ui.setImage('@swatch', graphics.newTexture(8, 8, {fill = '#FF00FF00'}))
-        ui.setImage('@stamp', graphics.newImage(10, 6, '#FFFF0000'))
-        ui.setImage('@badge', graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><rect width="24" height="12" fill="#3366FF"/></svg>'))
+        ui.addImage('@minimap', minimap)
+        swatch = ui.addImage('@swatch', graphics.newTexture(8, 8, {fill = '#FF00FF00'}))
+        scene = {}
+        stamp = ui.addImage('@stamp', graphics.newImage(10, 6, '#FFFF0000'))
+        ui.addImage('@stamp', graphics.newImage(4, 4), {owner = scene})
+        ui.addImage('@stamp', graphics.newImage(8, 8), {owner = scene}):disconnect()
+        ui.addImage('@badge', graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 12"><rect width="24" height="12" fill="#3366FF"/></svg>'))
         require('haylen.scene').push({render = function()
             graphics2d.beginTarget(minimap, camera, {clear = '#FF203040'})
             graphics2d.drawCircle(0, 0, 10, '#FFFFFFFF')
@@ -192,14 +197,14 @@ TEST_F(ImageLibraryTest, ShowsTexturesRenderTargetsAndImagesMadeAtRunTime) {
 
     haylen::ui::ImageLibrary& library = getUi().getImages();
     EXPECT_EQ(library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F).getSize(), haylen::math::Vec2(8.0F, 8.0F));
-    library.remove("@swatch");
+    getFixture().runLua("swatch:disconnect()");
     EXPECT_THROW(static_cast<void>(library.getTexture("@swatch", haylen::graphics::Texture::Filter::Linear, 1.0F)), std::runtime_error);
-    EXPECT_NE(getFixture().lua("ui.setImage('minimap', minimap)").find("A UI image made at run time has a name that starts with \"@\" and holds no \"/\", such as \"@minimap\", not \"minimap\"."), std::string::npos);
-    EXPECT_NE(getFixture().lua("ui.setImage('@x', 5)").find("haylen.Texture expected"), std::string::npos);
-    getFixture().runLua("ui.removeImage('@stamp')");
+    EXPECT_NE(getFixture().lua("ui.addImage('minimap', minimap)").find("A UI image made at run time has a name that starts with \"@\" and holds no \"/\", such as \"@minimap\", not \"minimap\"."), std::string::npos);
+    EXPECT_NE(getFixture().lua("ui.addImage('@x', 5)").find("haylen.Texture expected"), std::string::npos);
+    getFixture().runLua("stamp:disconnect()");
     getFixture().frames(2);
     ASSERT_NE(getFixture().engine().getError(), nullptr);
-    EXPECT_NE(std::string(getFixture().engine().getError()->what()).find("The UI image \"@stamp\" could not be loaded. No image of that name was set with \"ui.setImage\"."), std::string::npos);
+    EXPECT_NE(std::string(getFixture().engine().getError()->what()).find("The UI image \"@stamp\" could not be loaded. No image of that name was added with \"ui.addImage\"."), std::string::npos);
 }
 
 } // namespace haylen::lua::ui

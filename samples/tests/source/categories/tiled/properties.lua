@@ -19,23 +19,20 @@ print(guard.properties.watches, guard.properties.route[2])  -- An object id, and
 
 local kGuardSize = 72
 
--- The names of the swatches made for the color properties, which the test gives back when it exits.
-Properties.swatches = {}
-
 -- Returns the name of a round swatch of a color, made once, which a tree item shows as its picture.
-function Properties.swatch(color)
+function Properties:swatch(color)
     local hex = color:toHex()
     local name = '@property-color-' .. hex:sub(2)
-    if not Properties.swatches[name] then
-        Properties.swatches[name] = true
+    if not self.swatches[name] then
+        self.swatches[name] = true
         local svg = string.format('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#%s" fill-opacity="%.3f" stroke="#1E1B33" stroke-width="2"/></svg>', hex:sub(4), color.a)
-        ui.setImage(name, graphics.newVectorImage(svg))
+        ui.addImage(name, graphics.newVectorImage(svg), {owner = self})
     end
     return name
 end
 
 -- Class values arrive as tables of their members and lists as sequences, so both open into children, and a color shows its swatch.
-function Properties.items(prefix, properties, types)
+function Properties:items(prefix, properties, types)
     local names = {}
     for name in pairs(properties) do
         names[#names + 1] = name
@@ -47,12 +44,12 @@ function Properties.items(prefix, properties, types)
         local id = prefix .. '/' .. tostring(name)
         local kind = types and types[name] or type(value)
         if type(value) == 'table' then
-            result[#result + 1] = {id = id, text = tostring(name), caption = kind == 'table' and (#value > 0 and 'list' or 'class') or kind, children = Properties.items(id, value)}
+            result[#result + 1] = {id = id, text = tostring(name), caption = kind == 'table' and (#value > 0 and 'list' or 'class') or kind, children = self:items(id, value)}
         else
             local item = {id = id, text = string.format('%s = %s', tostring(name), tostring(value)), caption = kind}
             if type(value) == 'userdata' and value.toHex then
                 item.caption = 'color'
-                item.image = Properties.swatch(value)
+                item.image = self:swatch(value)
                 item.iconColor = false
             end
             result[#result + 1] = item
@@ -62,6 +59,7 @@ function Properties.items(prefix, properties, types)
 end
 
 function Properties:enter()
+    self.swatches = {}
     self.map = MapTest.loadMap('tiled/maps/properties.tmj')
     self.renderer = graphics2d.newTileMapRenderer(self.map)
     local map = self.map
@@ -82,7 +80,7 @@ function Properties:enter()
     local tree = {}
     self.owners = {}
     for _, owner in ipairs(owners) do
-        tree[#tree + 1] = {id = owner.id, text = owner.text, children = Properties.items(owner.id, owner.properties, owner.types)}
+        tree[#tree + 1] = {id = owner.id, text = owner.text, children = self:items(owner.id, owner.properties, owner.types)}
         self.owners[owner.id] = owner
     end
     local bounds = map.pixelBounds
@@ -103,14 +101,6 @@ end
 function Properties:select(id)
     local owner = self.owners[id:match('^[^/]+')]
     self.selected = owner and owner.object
-end
-
-function Properties:exit()
-    for name in pairs(Properties.swatches) do
-        ui.removeImage(name)
-    end
-    Properties.swatches = {}
-    Properties.super.exit(self)
 end
 
 -- The haunted zone draws as the drifting mist of the color its property names, the guard as a character standing on its point, and the treasure as the chest of its tile, each named in a pill.

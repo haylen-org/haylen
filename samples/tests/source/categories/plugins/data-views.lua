@@ -27,7 +27,7 @@ DataViews.sharedName = 'The native part reads and writes a view of the app'
 
 function DataViews:enter()
     self.texture = graphics.newTexture(DataViews.width, DataViews.height, {dynamic = true, filter = 'linear'})
-    ui.setImage(DataViews.picture, self.texture)
+    ui.addImage(DataViews.picture, self.texture, {owner = self})
     self:frame{
         hint = 'The frames start when the test opens. Run the check of a shared view again to see that it holds.',
         focus = 'shared',
@@ -52,11 +52,6 @@ function DataViews:enter()
         self:share()
         self:stream()
     end)
-end
-
-function DataViews:exit()
-    ui.removeImage(DataViews.picture)
-    DataViews.super.exit(self)
 end
 
 -- Asks for one frame after the other for as long as the test runs, each a new view that the texture reads in place.

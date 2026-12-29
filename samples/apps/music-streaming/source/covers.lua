@@ -1,4 +1,4 @@
--- The covers of the albums and mixes: SVG documents made from a style and the colors of a genre, read with graphics.newVectorImage and named for the UI with ui.setImage, so hundreds of covers cost a few hundred bytes each and rasterize only when they show.
+-- The covers of the albums and mixes: SVG documents made from a style and the colors of a genre, read with graphics.newVectorImage and named for the UI with ui.addImage, so hundreds of covers cost a few hundred bytes each and rasterize only when they show.
 local graphics = require('haylen.graphics')
 local math2d = require('haylen.math')
 local ui = require('haylen.ui')
@@ -64,7 +64,7 @@ end
 -- Reads every cover of the catalog and names it for the UI.
 function Covers.register()
     for name, spec in pairs(Catalog.coverSpecs) do
-        ui.setImage(name, graphics.newVectorImage(Covers.document(spec)))
+        ui.addImage(name, graphics.newVectorImage(Covers.document(spec)))
     end
 end
 
@@ -81,7 +81,7 @@ function Covers.glow(genreId, reach)
     local night = math2d.color(Style.color.night)
     local image = graphics.newImage(4, 256)
     image:fillGradient({angle = math.pi / 2, stops = {{0, Covers.deep(genreId, 0.55)}, {reach, night}, {1, night}}})
-    ui.setImage(name, graphics.newTexture(image, {filter = 'linear'}))
+    ui.addImage(name, graphics.newTexture(image, {filter = 'linear'}))
     Covers.glows[name] = true
     return name
 end

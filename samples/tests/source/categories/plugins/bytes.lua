@@ -12,7 +12,7 @@ Bytes.code = [[
 local echoed = demo.echoBytesAsync(data):await()
 print(echoed.data == data)
 local image = demo.generatedImageAsync(384, 216):await()
-ui.setImage('@native-picture', graphics.newTexture(image.png))]]
+ui.addImage('@native-picture', graphics.newTexture(image.png))]]
 
 Bytes.imageWidth = 384
 Bytes.imageHeight = 216
@@ -65,13 +65,6 @@ function Bytes:enter()
     self:run()
 end
 
-function Bytes:exit()
-    if self.texture then
-        ui.removeImage(Bytes.picture)
-    end
-    Bytes.super.exit(self)
-end
-
 function Bytes:run()
     self:act(function()
         self.results:clear()
@@ -109,7 +102,7 @@ function Bytes:image()
         return
     end
     self.texture = texture
-    ui.setImage(Bytes.picture, texture)
+    ui.addImage(Bytes.picture, texture, {owner = self})
     self:set('picture', {image = Bytes.picture, visible = true})
     self:set('picturePending', {visible = false})
     self:set('pictureInfo', {text = string.format('%d bytes of PNG from %s, decoded into %d by %d pixels.', #image.png, image.drawnWith, texture.width, texture.height)})

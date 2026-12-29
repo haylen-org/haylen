@@ -30,7 +30,7 @@ TEST_F(UiFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
         text = require('haylen.text')
         ui = require('haylen.ui')
         text.addFontFamily('story', text.newFontFamily({regular = text.defaultFont(), bold = assets.font('fonts/bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
-        ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}))
+        ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}) ui.setTheme('story')
         screen = ui.mount(ui.column{
             ui.label{id = 'plain', text = 'Harbor lights', align = 'start'},
             ui.richText{id = 'rich', text = 'Harbor lights', align = 'start'},
@@ -48,7 +48,7 @@ TEST_F(UiFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
 
     // The bold face of the heading is another font, so the same text takes another width than in the regular face.
     const std::string bold = fixture.lua("return screen:bounds('heading').width");
-    fixture.runLua("ui.setTheme(ui.addTheme({name = 'plain', fonts = {heading = {font = 'story'}}}))");
+    fixture.runLua("ui.addTheme({name = 'plain', fonts = {heading = {font = 'story'}}}) ui.setTheme('plain')");
     fixture.frames(2);
     EXPECT_NE(fixture.lua("return screen:bounds('heading').width"), bold);
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'odd', fonts = {body = {bold = 'yes'}}})").find("The key \"fonts.body.bold\" of the table of \"ui.addTheme\" needs true or false, not \"yes\"."), std::string::npos);
@@ -73,7 +73,7 @@ TEST_F(UiFontTest, DrawsColorEmojiInComponentsWithoutAllocating) {
         text = require('haylen.text')
         ui = require('haylen.ui')
         text.addFontFamily('chat', text.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/emoji.ttf')}}))
-        ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}))
+        ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}) ui.setTheme('chat')
     )");
     // clang-format on
     // clang-format off
@@ -115,7 +115,7 @@ TEST_F(UiFontTest, SizesFontRolesByTheirEmSquare) {
         local cjk = assets.font('fonts/cjk.ttf')
         text.addFontFamily('sans', text.newFontFamily({regular = text.defaultFont(), fallbacks = {cjk}}))
         text.addFontFamily('serif', text.newFontFamily({regular = assets.font('fonts/serif.ttf'), fallbacks = {cjk}}))
-        ui.setTheme(ui.addTheme({name = 'pair', fonts = {body = {font = 'sans', size = 24}, caption = {font = 'serif', size = 24}}}))
+        ui.addTheme({name = 'pair', fonts = {body = {font = 'sans', size = 24}, caption = {font = 'serif', size = 24}}}) ui.setTheme('pair')
         screen = ui.mount(ui.column{
             ui.label{id = 'sansJapanese', text = '日本語', align = 'start'},
             ui.label{id = 'serifJapanese', text = '日本語', font = 'caption', align = 'start'},

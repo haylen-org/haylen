@@ -7,6 +7,7 @@ input.loadActions({actions = {
     {name = 'strike', type = 'button', bindings = {'mouse:left'}},
     {name = 'strikeNearest', type = 'button', bindings = {'key:f', 'button:west'}},
 }})
-ui.setTheme(ui.loadTheme('ui/theme.json'))
+ui.loadTheme('ui/theme.json')
+ui.setTheme('strip')
 
 scene.push(require('scenes.game').new())

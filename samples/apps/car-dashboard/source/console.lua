@@ -31,15 +31,9 @@ function Console.loadIcons()
     return textures
 end
 
-function Console.installIcons(textures)
+function Console.installIcons(textures, owner)
     for name, image in pairs(textures) do
-        ui.setImage('@cockpit-' .. name, image)
-    end
-end
-
-function Console.removeIcons()
-    for _, name in ipairs(symbols) do
-        ui.removeImage('@cockpit-' .. name)
+        ui.addImage('@cockpit-' .. name, image, {owner = owner})
     end
 end
 

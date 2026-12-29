@@ -10,7 +10,7 @@ local FramesWithoutCopy = haylen.class('FramesWithoutCopy', DemoTest)
 FramesWithoutCopy.code = [[
 demo.startVideoAsync():await()
 local stream = demo.videoStream()
-ui.setImage('@frames', stream.texture)
+ui.addImage('@frames', stream.texture)
 stream:on('frame', function()
     local copies = stream.copiedFrameCount
     print(stream.frameCount - copies, copies)
@@ -53,7 +53,7 @@ function FramesWithoutCopy:start()
     self.last = nil
     self.interval = 0
     self.stream:on('frame', function() self:received() end, {owner = self})
-    ui.setImage(FramesWithoutCopy.image, self.stream.texture)
+    ui.addImage(FramesWithoutCopy.image, self.stream.texture, {owner = self})
     self:set('frames', {image = FramesWithoutCopy.image, width = started.width, height = started.height, visible = true})
     self:set('waiting', {visible = false})
     local buffers = started.buffers and string.format(' Its buffers: %s.', started.buffers) or ''
@@ -87,7 +87,6 @@ end
 function FramesWithoutCopy:exit()
     if self.stream then
         demo.stopVideoAsync()
-        ui.removeImage(FramesWithoutCopy.image)
     end
     FramesWithoutCopy.super.exit(self)
 end

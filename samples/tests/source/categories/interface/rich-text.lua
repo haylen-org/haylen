@@ -51,7 +51,7 @@ end
 
 -- The fantasy theme adds the font that the markup names, and the icons that `[icon=name]` shows are added for the whole app.
 function RichText:enter()
-    ui.loadTheme('interface/themes/fantasy/theme.json', 'dark')
+    ui.loadTheme('interface/themes/fantasy/theme.json', {owner = self})
     text.addIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png', {filter = 'nearest'}), {owner = self})
     text.addIcon('confirm', assets.texture('interface/themes/fantasy/icons/star.png', {filter = 'nearest'}), {owner = self})
     self:frame{

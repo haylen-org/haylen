@@ -192,12 +192,7 @@ function Comfort:makeViews()
     self.headset = OrbitView.newEye({layers = seen, nearPlane = 0.05})
     self.eyes = OrbitView.newEye({layers = seen, nearPlane = 0.05, fieldOfView = math.rad(75)})
     self.picture = graphics.newRenderTarget(Comfort.pictureSize.x, Comfort.pictureSize.y, {filter = 'linear'})
-    ui.setImage('@comfort-view', self.picture)
-end
-
-function Comfort:exit()
-    ui.removeImage('@comfort-view')
-    Comfort.super.exit(self)
+    ui.addImage('@comfort-view', self.picture, {owner = self})
 end
 
 function Comfort:open()

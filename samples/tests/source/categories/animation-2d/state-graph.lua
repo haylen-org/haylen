@@ -104,7 +104,7 @@ function StateGraph:enter()
     self.targetCamera = graphics2d.newCamera()
     self.targetCamera.position = {StateGraph.box[1] / 2, StateGraph.box[2] / 2}
     self.targetCamera.zoom = {StateGraph.density, StateGraph.density}
-    ui.setImage(StateGraph.image, self.target)
+    ui.addImage(StateGraph.image, self.target, {owner = self})
     self.edgeColor, self.firedColor = m.color(StateGraph.colors.edge), m.color(StateGraph.colors.fired)
     self.curves, self.chips = {}, {}
     for _, edge in ipairs(StateGraph.edges) do
@@ -125,11 +125,6 @@ function StateGraph:enter()
             ui.column{id = 'history', gap = 4, ui.label{text = 'The walker stands in the idle state.', color = 'textMuted'}},
         },
     }
-end
-
-function StateGraph:exit()
-    StateGraph.super.exit(self)
-    ui.removeImage(StateGraph.image)
 end
 
 function StateGraph:record(from, to)

@@ -14,7 +14,7 @@ local Streams = haylen.class('Streams', DemoTest)
 
 Streams.code = [[
 demo.startVideoAsync():await()
-ui.setImage('@native-video', demo.videoStream().texture)
+ui.addImage('@native-video', demo.videoStream().texture)
 demo.startToneAsync(440):await()
 local voice = demo.audioStream():play({volume = 0.5})
 local count = demo.audioStream():read(samples)]]
@@ -33,7 +33,7 @@ function Streams:enter()
     self.waveTarget = graphics.newRenderTarget(Streams.waveSize[1], Streams.waveSize[2], {filter = 'linear'})
     self.waveCamera = graphics2d.newCamera()
     self.waveCamera.anchor = 'topLeft'
-    ui.setImage(Streams.wave, self.waveTarget)
+    ui.addImage(Streams.wave, self.waveTarget, {owner = self})
     self:frame{
         hint = 'The video starts when the test opens. Start the tone to hear it, and stop either one.',
         focus = 'video',
@@ -64,7 +64,6 @@ end
 function Streams:exit()
     self:stopVideo()
     self:stopTone()
-    ui.removeImage(Streams.wave)
     Streams.super.exit(self)
 end
 
@@ -84,7 +83,7 @@ function Streams:toggleVideo()
         self.videoFrames = 0
         self.videoStarted = haylen.elapsed()
         self.frames = self.videoFeed:on('frame', function() self:videoFrame() end)
-        ui.setImage(Streams.video, self.videoFeed.texture)
+        ui.addImage(Streams.video, self.videoFeed.texture, {owner = self})
         self:set('videoFrame', {image = Streams.video, visible = true})
         self:set('videoWaiting', {visible = false})
         self:set('video', {text = 'Stop the video'})
@@ -111,7 +110,6 @@ function Streams:stopVideo()
     self:set('videoWaiting', {visible = true})
     self:set('videoWaiting-text', {text = 'The video stopped. Start it again to see its newest frames.'})
     self:set('video', {text = 'Start the video'})
-    ui.removeImage(Streams.video)
 end
 
 function Streams:toggleTone()

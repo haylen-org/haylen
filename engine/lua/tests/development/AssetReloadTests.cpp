@@ -79,7 +79,8 @@ TEST(AssetReloadTest, RebuildsCatalogsAndThemesFromChangedFiles) {
             localization = require('haylen.localization')
             ui = require('haylen.ui')
             localization.loadFolder('locale')
-            ui.setTheme(ui.loadTheme('themes/wood.json', 'light'))
+            ui.loadTheme('themes/wood.json', {base = 'light'})
+            ui.setTheme('wood')
         )"},
     }, nullptr, {.development = true});
     // clang-format on

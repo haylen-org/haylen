@@ -41,7 +41,7 @@ function Style.load()
 end
 
 function Style.registerTheme()
-    ui.setTheme(ui.addTheme({
+    ui.addTheme({
         name = 'cockpit',
         imageFilter = 'linear',
         colors = {
@@ -65,7 +65,8 @@ function Style.registerTheme()
         },
         metrics = {controlHeight = 48, controlRadius = 15, panelRadius = 25, iconSize = 30, controlPaddingX = 12, contentSpacing = 7},
         fonts = {body = {size = 21}, caption = {size = 17}, button = {size = 18}, heading = {size = 25}, title = {size = 31}},
-    }, 'dark'))
+    })
+    ui.setTheme('cockpit')
 end
 
 local rect = {0, 0, 0, 0}

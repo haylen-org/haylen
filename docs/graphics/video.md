@@ -105,14 +105,14 @@ scene.push({
 })
 ```
 
-A [`ui.videoView`](../lua-api/ui.md#uivideoviewproperties) shows a video file in the UI with a button that plays and pauses it and a track of its playhead, and loads, plays and closes the video by itself. To show the texture of a video that the app plays itself inside the UI, give its texture a name with [`ui.setImage`](../lua-api/ui.md#uisetimagename-source) and use that name in an [`ui.image`](../lua-api/ui.md#uiimageproperties), the same way a minimap shows a render target. The property `aspectRatio` of a node keeps a frame of `16 / 9` whatever width the layout gives it. Remove the name with `ui.removeImage` when the screen leaves.
+A [`ui.videoView`](../lua-api/ui.md#uivideoviewproperties) shows a video file in the UI with a button that plays and pauses it and a track of its playhead, and loads, plays and closes the video by itself. To show the texture of a video that the app plays itself inside the UI, give its texture a name with [`ui.addImage`](../lua-api/ui.md#uiaddimagename-source-options) and use that name in an [`ui.image`](../lua-api/ui.md#uiimageproperties), the same way a minimap shows a render target. The property `aspectRatio` of a node keeps a frame of `16 / 9` whatever width the layout gives it. The option `owner` takes the name away with the screen that showed the video.
 
 ```lua
 local ui = require('haylen.ui')
 local video = require('haylen.video')
 
 local clip = video.load('videos/how-to-jump.mp4', {autoplay = true, loop = true, muted = true})
-ui.setImage('@tutorial', clip.texture)
+ui.addImage('@tutorial', clip.texture)
 
 ui.mount(ui.column{gap = 12,
     ui.label{text = 'Press the button to jump.'},
@@ -191,7 +191,7 @@ local video = require('haylen.video')
 
 local clip = video.load('videos/engine-assembly.mp4', {muted = true})
 clip:on('ready', function()
-    ui.setImage('@assembly', clip.texture)
+    ui.addImage('@assembly', clip.texture)
     ui.mount(ui.column{gap = 12,
         ui.image{image = '@assembly', aspectRatio = 16 / 9},
         ui.slider{value = 0, min = 0, max = clip.duration, onChange = function(event)

@@ -34,7 +34,7 @@ function ThemeOverrides:init(entry)
 end
 
 function ThemeOverrides:enter()
-    ui.loadTheme('interface/themes/fantasy/theme.json', 'dark')
+    ui.loadTheme('interface/themes/fantasy/theme.json', {owner = self})
     self:frame{
         hint = 'The radius slider and the accent control restyle the first group at once, while the buttons around it keep the theme. Hover the cursor buttons with a mouse to see their shapes.',
         code = ThemeOverrides.code,

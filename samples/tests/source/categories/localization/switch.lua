@@ -37,7 +37,7 @@ function Switch:content()
     self.backdropTarget = graphics.newRenderTarget(Switch.backdropSize[1], Switch.backdropSize[2], {filter = 'linear'})
     self.backdropCamera = graphics2d.newCamera()
     self.backdropCamera.anchor = 'topLeft'
-    ui.setImage(Switch.backdrop, self.backdropTarget)
+    ui.addImage(Switch.backdrop, self.backdropTarget, {owner = self})
 
     local buttons = {}
     for index, key in ipairs({'play', 'continue', 'settings', 'quit'}) do
@@ -78,11 +78,6 @@ function Switch:content()
             },
         },
     }
-end
-
-function Switch:exit()
-    ui.removeImage(Switch.backdrop)
-    Switch.super.exit(self)
 end
 
 -- The name of the language is an argument filled with another translation, so it is set again whenever the language changes.

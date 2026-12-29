@@ -170,7 +170,8 @@ So the own background of a hovered node shows over the hover of the theme, and a
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.loadTheme('themes/rounded.json', 'dark'))
+ui.loadTheme('themes/rounded.json')
+ui.setTheme('rounded')
 ui.mount(ui.row{gap = 12,
     ui.button{text = 'Go', variant = 'primary'},
     ui.button{text = 'Later', class = 'quiet'},
@@ -345,7 +346,8 @@ A class of a theme gives the same roles to every area that names it:
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme(ui.loadTheme('themes/shop.json', 'light'))
+ui.loadTheme('themes/shop.json', {base = 'light'})
+ui.setTheme('shop')
 ui.mount(ui.column{gap = 16,
     ui.row{class = 'sale', ui.button{text = 'Red and tall', variant = 'primary'}},
     ui.row{class = 'sale', style = {metrics = {controlHeight = 48}}, ui.button{text = 'Red and low', variant = 'primary'}},

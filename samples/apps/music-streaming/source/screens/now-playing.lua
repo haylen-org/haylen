@@ -284,11 +284,8 @@ function NowPlaying:render()
         self.target = graphics.newRenderTarget(width, height, {filter = 'nearest'})
         self.targetWidth, self.targetHeight = width, height
         self.camera.x, self.camera.y = 0, 0
-        if self.visualizer then
-            ui.removeImage(self.visualizer)
-        end
-        self.visualizer = '@visualizer-' .. tostring(self.target)
-        ui.setImage(self.visualizer, self.target)
+        self.visualizer = '@visualizer-' .. tostring(self)
+        ui.addImage(self.visualizer, self.target, {owner = self})
         self.gui:set('visualizer', {image = self.visualizer, visible = true})
     end
     graphics2d.beginTarget(self.target, self.camera, NowPlaying.clear)
@@ -311,12 +308,6 @@ function NowPlaying:render()
         color.a = 0.22
         bar[2], bar[4] = base + gap, barHeight * 0.22
         graphics2d.drawShape(bar, style)
-    end
-end
-
-function NowPlaying:remove()
-    if self.visualizer then
-        ui.removeImage(self.visualizer)
     end
 end
 

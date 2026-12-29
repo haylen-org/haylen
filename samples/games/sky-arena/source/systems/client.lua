@@ -14,7 +14,8 @@ local Client = {}
 function Client.start()
     assets.defineGroups('preload.json')
     input.loadActions(assets.json('input/actions.json'))
-    ui.setTheme(ui.loadTheme('ui/theme.json', 'dark'))
+    ui.loadTheme('ui/theme.json')
+    ui.setTheme('aces')
     preferences.apply()
 
     local request = Client.request(haylen.launchArguments())

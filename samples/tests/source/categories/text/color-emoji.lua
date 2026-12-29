@@ -12,7 +12,8 @@ local ColorEmoji = haylen.class('ColorEmoji', Test)
 ColorEmoji.code = [[
 local emoji = assets.font('text/fonts/noto-color-emoji-regular.ttf')
 text.addFontFamily('chat', text.newFontFamily({regular = text.defaultFont(), fallbacks = {symbols, emoji}}))
-ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}, button = {font = 'chat'}}}, 'dark'))
+ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}, button = {font = 'chat'}}})
+ui.setTheme('chat')
 ui.label{text = 'Party time 🎉'}
 ui.textField{value = 'Ship it 🚀 👩‍💻'}
 ui.richText{text = '[b]Hot[/b] 🔥 [font=layers]COLOR[/font] ❤️'}]]
@@ -37,7 +38,8 @@ function ColorEmoji:enter()
     ColorEmoji.register()
     self.previousTheme = ui.theme()
     local role = {font = 'chat'}
-    ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = role, caption = role, button = role, heading = role, title = role, monospace = {font = 'chat-code'}}}, 'dark'))
+    ui.addTheme({name = 'chat', fonts = {body = role, caption = role, button = role, heading = role, title = role, monospace = {font = 'chat-code'}}}, {owner = self})
+    ui.setTheme('chat')
     self:frame{hint = ColorEmoji.hint, code = ColorEmoji.code, focus = 'message', content = {ui.row{grow = 1, gap = 24, align = 'stretch', self:components(), self:details()}}}
     self.gui:transform('faded').opacity = 0.5
 end

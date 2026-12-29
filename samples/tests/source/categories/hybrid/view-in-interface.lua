@@ -59,7 +59,7 @@ function ViewInInterface:enter()
     self:show(self.picked.id)
 
     self:frame({
-        hint = 'The camera draws the model into a render target, and the texture of the target is a picture like any other: the 2D renderer draws it turned on the card, and the UI shows it as an image that "ui.setImage" names. The camera clears only the depth, so the clear of the capture shows around the model, and a transparent clear leaves only the model, so the card shows around it. Drag over the play area or use the arrows, WASD, the left stick or the remote to turn the model.',
+        hint = 'The camera draws the model into a render target, and the texture of the target is a picture like any other: the 2D renderer draws it turned on the card, and the UI shows it as an image that "ui.addImage" names. The camera clears only the depth, so the clear of the capture shows around the model, and a transparent clear leaves only the model, so the card shows around it. Drag over the play area or use the arrows, WASD, the left stick or the remote to turn the model.',
         play = true,
         controls = {
             ui.image{id = 'preview', image = '@preview', width = 220, height = 220, radius = 16},
@@ -70,11 +70,6 @@ function ViewInInterface:enter()
         },
     })
     self:loadActions({actions = ViewInInterface.actions})
-end
-
-function ViewInInterface:exit()
-    ui.removeImage('@preview')
-    ViewInInterface.super.exit(self)
 end
 
 -- The items of the stepper of the models.
@@ -89,7 +84,7 @@ end
 -- Makes the render target of the size and gives it to the UI by its name, in place of the one before it.
 function ViewInInterface:makeTarget()
     self.target = graphics.newRenderTarget(self.size, self.size, {filter = 'linear'})
-    ui.setImage('@preview', self.target)
+    ui.addImage('@preview', self.target, {owner = self})
 end
 
 function ViewInInterface:resizeTarget(size)

@@ -112,7 +112,7 @@ function Style.register()
             shadow = '#A6000000',
             overlay = '#B3000000',
         },
-    }, 'dark')
+    })
 end
 
 return Style

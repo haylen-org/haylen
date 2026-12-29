@@ -22,7 +22,8 @@ function language.setup()
         text.addFontFamily('code', language.codeFamily)
     end
     local role = {font = 'text'}
-    ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = role, caption = role, button = role, heading = role, title = role, monospace = {font = 'code'}}}, 'dark'))
+    ui.addTheme({name = 'localized', fonts = {body = role, caption = role, button = role, heading = role, title = role, monospace = {font = 'code'}}})
+    ui.setTheme('localized')
     ui.setDirection('auto')
     localization.setLanguage('en')
     return previous

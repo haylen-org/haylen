@@ -373,7 +373,8 @@ local ui = require('haylen.ui')
 local emoji = assets.font('fonts/noto-color-emoji-regular.ttf')
 local chat = text.newFontFamily({regular = text.defaultFont(), fallbacks = {emoji}})
 text.addFontFamily('chat', chat)
-ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}, 'dark'))
+ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}})
+ui.setTheme('chat')
 ui.mount(ui.column{ui.label{text = 'Party time \u{1F389}'}, ui.textField{value = 'Ship it \u{1F680}'}}, {placement = 'screen'})
 
 scene.push({

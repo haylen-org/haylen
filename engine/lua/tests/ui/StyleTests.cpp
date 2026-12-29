@@ -126,7 +126,7 @@ TEST_F(StyleTest, DrawsThePaletteOfAThemeThatTheSameUpdateSwitchesTo) {
         scene = require('haylen.scene')
         scene.push({enter = function(self)
             self.gui = ui.mount(ui.row{id = 'box', width = 100, height = 100, style = {background = 'palette.brand'}}, {placement = 'screen', owner = self})
-            ui.addTheme({name = 'brand', palette = {brand = '#FF00C800'}}, 'dark')
+            ui.addTheme({name = 'brand', palette = {brand = '#FF00C800'}})
             ui.setTheme('brand', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
         end})
     )");

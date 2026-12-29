@@ -48,7 +48,7 @@ class PaintList final {
         Alignment align = Alignment::Start;
     };
 
-    // A picture of the package or of a name of `ui.setImage`, fitted into its bounds with rounded corners.
+    // A picture of the package or of a name of `ui.addImage`, fitted into its bounds with rounded corners.
     struct Image {
         math::Rect2D bounds;
         std::string image{};

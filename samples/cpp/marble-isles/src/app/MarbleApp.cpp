@@ -54,7 +54,8 @@ Json MarbleApp::readJson(haylen::core::Engine& engine, std::string_view path) {
 
 void MarbleApp::loadInterface(haylen::core::Engine& engine) {
     Ui& ui = engine.getService<Ui>();
-    ui.setTheme(ui.loadTheme(engine, "ui/theme.json"));
+    ui.loadTheme(engine, "ui/theme.json");
+    ui.setTheme("marble");
 
     if (engine.getSystem().getInfo().deviceKind == haylen::platform::SystemInfo::DeviceKind::Tv) {
         haylen::ui::Scaling scaling = ui.getScaling();

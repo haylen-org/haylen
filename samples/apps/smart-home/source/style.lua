@@ -97,7 +97,7 @@ end
 function Style.registerTheme()
     text.addFontFamily('figtree', text.newFontFamily({regular = assets.font('fonts/figtree-regular.ttf'), bold = assets.font('fonts/figtree-semibold.ttf')}))
     local c, radius, type = Style.color, Style.radius, Style.type
-    ui.setTheme(ui.addTheme({
+    ui.addTheme({
         name = 'atrium',
         imageFilter = 'linear',
         colors = {
@@ -125,7 +125,8 @@ function Style.registerTheme()
         classes = {
             tile = {radius = radius.tile},
         },
-    }, 'dark'))
+    })
+    ui.setTheme('atrium')
 end
 
 return Style

@@ -12,8 +12,8 @@ ThemeSurfaces.code = [[
 local atlas = 'nine-slice/theme.png'
 local button = {image = atlas, source = {0, 0, 96, 96}, slice = 32, scale = 0.5, colorize = true}
 local fill = {image = atlas, source = {324, 184, 48, 36}, slice = {17, 18}, scale = 0.5, colorize = true}
-local theme = ui.addTheme({name = 'workshop', surfaces = {button = button, trackFill = fill}}, 'light')
-ui.setTheme(theme)  -- One near white fill becomes the accent, success, warning and danger bars.]]
+ui.addTheme({name = 'workshop', surfaces = {button = button, trackFill = fill}}, {base = 'light'})
+ui.setTheme('workshop')  -- One near white fill becomes the accent, success, warning and danger bars.]]
 
 -- The regions of the pieces in the atlas.
 ThemeSurfaces.atlas = 'nine-slice/theme.png'
@@ -55,12 +55,13 @@ end
 
 function ThemeSurfaces:enter()
     self.previousTheme = ui.theme()
-    ui.setTheme(ui.addTheme(ThemeSurfaces.theme(true), 'light'))
+    ui.addTheme(ThemeSurfaces.theme(true), {base = 'light', owner = self})
+    ui.setTheme('workshop')
     self:frame{
         code = ThemeSurfaces.code,
         hint = 'Turn "colorize" off to see the near white pieces as they are.',
         controls = {
-            ui.toggle{id = 'colorize', text = 'Colorize', checked = true, onChange = function(event) ui.addTheme(ThemeSurfaces.theme(event.checked), 'light') end},
+            ui.toggle{id = 'colorize', text = 'Colorize', checked = true, onChange = function(event) ui.addTheme(ThemeSurfaces.theme(event.checked), {base = 'light', owner = self}) end},
             ui.formField{label = 'Progress', ui.slider{id = 'progress', min = 0, max = 1, value = 0.6, showValue = true, onChange = function(event) self:fill(event.value) end}},
             ui.button{id = 'primary', text = 'Primary', variant = 'primary'},
         },
