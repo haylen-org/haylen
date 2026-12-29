@@ -31,6 +31,10 @@ bool FramePacer::takeFrame() {
     return [pacer takeFrame] == YES;
 }
 
+std::uint64_t FramePacer::getFrameTime() const {
+    return pacer.frameTime;
+}
+
 bool FramePacer::beginFrame() {
     return true;
 }

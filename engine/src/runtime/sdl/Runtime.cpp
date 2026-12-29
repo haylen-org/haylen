@@ -462,7 +462,7 @@ SDL_AppResult Runtime::iterate() {
         getLayer().parts.raiseWindow();
     }
 
-    const std::uint64_t now = SDL_GetTicksNS();
+    const std::uint64_t now = pacer != nullptr ? pacer->getFrameTime() : SDL_GetTicksNS();
     const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(static_cast<double>(now) / 1.0e9, timer.next(now, getDisplayRate()));
     if (!start.plays) {
         if (pacer != nullptr) {

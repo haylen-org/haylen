@@ -3,6 +3,8 @@
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_video.h>
 
+#include <cstdint>
+
 namespace haylen::platform::sdl {
 
 // Plays the frames of the window of the runtime when the window system offers them, such as the display link of Apple platforms or the frame callbacks of a Wayland surface, while the main callbacks of SDL wait for events. Each frame wakes the main callbacks with an event of the pacer, and the iteration after it plays the frame.
@@ -29,6 +31,9 @@ class FramePacer {
 
     // Whether a frame came since the runtime took the last one, which it takes.
     [[nodiscard]] virtual bool takeFrame() = 0;
+
+    // The time of the frame that the runtime took last, in nanoseconds of the clock of SDL: when the display shows it where the window system tells that ahead, and otherwise when the frame came. The first one leaves out how late the system woke the app.
+    [[nodiscard]] virtual std::uint64_t getFrameTime() const = 0;
 
     // Whether the frame that plays now may present.
     [[nodiscard]] virtual bool beginFrame() = 0;

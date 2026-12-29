@@ -27,6 +27,9 @@ class FramePacer final : public sdl::FramePacer {
 
     [[nodiscard]] bool receiveWake(const SDL_Event& event) override;
     [[nodiscard]] bool takeFrame() override;
+
+    // The display link tells when the display shows the frame it asks for.
+    [[nodiscard]] std::uint64_t getFrameTime() const override;
     [[nodiscard]] bool beginFrame() override;
     void endFrame(bool presented) override;
     void skipFrame() override;

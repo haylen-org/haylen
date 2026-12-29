@@ -1,5 +1,6 @@
 #import "runtime/sdl/apple/HaylenFramePacer.h"
 
+#import <QuartzCore/CABase.h>
 #import <QuartzCore/CADisplayLink.h>
 #include <TargetConditionals.h>
 #if TARGET_OS_OSX
@@ -12,6 +13,7 @@
 #include <utility>
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_timer.h>
 
 #include "haylen/gpu/Device.hpp"
 #include "runtime/NativeWindow.hpp"
@@ -179,8 +181,14 @@ using haylen::platform::NativeWindow;
     }
 }
 
+// The link counts in the clock of Core Animation, so the time until its refresh turns that moment into the clock of SDL.
 - (void)refresh:(CADisplayLink*)sender {
-    [self arrive];
+    const auto ahead = static_cast<std::int64_t>((sender.targetTimestamp - CACurrentMediaTime()) * NSEC_PER_SEC);
+    [self arriveAt:SDL_GetTicksNS() + static_cast<std::uint64_t>(ahead)];
+}
+
+- (void)arrive {
+    [self arriveAt:SDL_GetTicksNS()];
 }
 
 // Whether the person drags an edge of the window, which keeps the main thread inside the tracking loop of AppKit.
@@ -194,7 +202,8 @@ using haylen::platform::NativeWindow;
 }
 
 // An event that SDL cannot queue leaves the wake to the next frame. During a live resize SDL runs the main callbacks from a timer of its own, which may hand out several sizes of the window between two frames. So the frame plays right as it comes, at the size that the app knows, and the timer goes on handing out the events.
-- (void)arrive {
+- (void)arriveAt:(std::uint64_t)time {
+    _frameTime = time;
     frameDue = YES;
     if ([self isInLiveResize]) {
         playFrame();

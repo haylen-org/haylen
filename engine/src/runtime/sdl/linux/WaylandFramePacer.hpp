@@ -42,6 +42,7 @@ class WaylandFramePacer final : public FramePacer {
     [[nodiscard]] bool receiveWake(const SDL_Event& event) override;
 
     [[nodiscard]] bool takeFrame() override;
+    [[nodiscard]] std::uint64_t getFrameTime() const override;
 
     // Whether the frame that plays now may present, which asks the compositor for its callback.
     [[nodiscard]] bool beginFrame() override;

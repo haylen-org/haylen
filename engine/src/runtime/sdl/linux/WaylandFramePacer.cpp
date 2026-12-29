@@ -124,6 +124,11 @@ bool WaylandFramePacer::takeFrame() {
     return std::exchange(frameDue, false);
 }
 
+// The callbacks carry whole milliseconds of a clock that the compositor names nowhere, so the time that the frame starts is the more exact one.
+std::uint64_t WaylandFramePacer::getFrameTime() const {
+    return SDL_GetTicksNS();
+}
+
 // The callback goes with the next commit of the surface, the one that presents the frame.
 bool WaylandFramePacer::beginFrame() {
     if (surface == nullptr || !gate.takePresent(getSeconds())) {
