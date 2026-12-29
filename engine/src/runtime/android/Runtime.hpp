@@ -116,6 +116,9 @@ class Runtime final {
     using PostFrameCallback = void (*)(AChoreographer* choreographer, AChoreographer_frameCallback64 callback, void* data);
     using SetWindowFrameRate = std::int32_t (*)(ANativeWindow* nativeWindow, float frameRate, std::int8_t compatibility);
 
+    // The nice value of the frame thread, the one that Android gives the main thread of the app on top.
+    static constexpr int kFramePriority = -10;
+
     [[nodiscard]] static Runtime& from(GameActivity* gameActivity) noexcept {
         return *static_cast<Runtime*>(gameActivity->instance);
     }
@@ -138,6 +141,7 @@ class Runtime final {
     void finishWith(const MessageQueue::Payload& payload);
     void start(GameActivity* first);
     void run();
+    static void raisePriority();
     void openApp();
     void loop();
     [[nodiscard]] bool isDone();

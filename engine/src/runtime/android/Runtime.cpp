@@ -4,8 +4,11 @@
 #include <dlfcn.h>
 #include <jni.h>
 #include <pthread.h>
+#include <sched.h>
+#include <sys/resource.h>
 
 #include <algorithm>
+#include <cerrno>
 #include <cmath>
 #include <ctime>
 #include <exception>
@@ -13,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <variant>
 #include <vector>
 
@@ -275,6 +279,7 @@ void Runtime::onFrameCallback(std::int64_t frameNanoseconds, void* data) {
 // The window is installed before the player opens the app, and an app that a hold starts hears that it has no window before it starts. Devices before Android 10 lack `AChoreographer_postFrameCallback64` and draw a frame per turn of the loop instead, which the swap of each frame paces.
 void Runtime::run() {
     pthread_setname_np(pthread_self(), "haylen-frame");
+    raisePriority();
     looper = ALooper_prepare(0);
     ALooper_addFd(looper, messages.getDescriptor(), ALOOPER_POLL_CALLBACK, ALOOPER_EVENT_INPUT, &onMessages, this);
     postFrameCallback = reinterpret_cast<PostFrameCallback>(dlsym(RTLD_DEFAULT, "AChoreographer_postFrameCallback64"));
@@ -304,6 +309,14 @@ void Runtime::run() {
     window.setRunning(false);
     Process::getCurrent().setWindow(nullptr);
     ALooper_removeFd(looper, messages.getDescriptor());
+}
+
+// A thread starts with the priority of the thread that started it, so without this the frames would run at whatever the thread that brought the first activity or hold had, and the workers of the engine, which the frame thread starts, would compete with the frames at the same priority. The kernel gives them the usual one instead.
+void Runtime::raisePriority() {
+    const sched_param usual{};
+    if (sched_setscheduler(0, SCHED_OTHER | SCHED_RESET_ON_FORK, &usual) != 0 || setpriority(PRIO_PROCESS, 0, kFramePriority) != 0) {
+        core::Log::warning("Android refused the priority of the frame thread, so other threads may hold its frames up: {}.", std::generic_category().message(errno));
+    }
 }
 
 // Reads the package and the settings of the app that starts next.
