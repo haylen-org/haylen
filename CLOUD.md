@@ -5,13 +5,13 @@
 | Status | Service | Running now | This month | Share | Cost status |
 | --- | --- | --- | --- | --- | --- |
 | ⚪ | 🔶 AWS EC2 | None, and nothing until January | About US$306 with tax (Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25) | US$310 | 🟡 |
-| 🟢 | 🔷 Azure | The prepared Windows machine with its GPU | About US$5.80 before the batch of 2026-12-28 (estimate) | US$25, with the US$15 that the owner released on 2026-12-28 | 🟡 |
+| ⚪ | 🔷 Azure | None, the prepared Windows machine is off since 16:44 of 2026-12-29 | About US$20.20 (estimate) | US$25, with the US$15 that the owner released on 2026-12-28 | 🟡 |
 | 🟢 | 🏠 Own Machines | The Mac, with the builds and the checks of the lines, and the Windows laptop, with the engine and its tests under MSVC | No cost | No cost | 🟢 |
 | ⚪ | 📱 AWS Device Farm | None | About US$10.52 | Inside the AWS share, under the US$15 cap of the KB-425 round | 🟢 |
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3, which runs the whole test programs for the lines and, between them, the jobs of its queue that wait since 2026-12-25 | About €105 before tax: €97.20 by the consumption of Scaleway of 2026-12-24 and about €7.50 for the Linux machine of 2026-12-25 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web at every push to main, and the GPU tests of the web and of Linux and the browsers by hand on a branch | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-29 08:52, with a fourth Linux machine until 15:00 and the second one until 13:00
+Last updated: 2026-12-29 16:50, with the Windows machine of Azure off and five Linux machines until 19:00
 
 ## 🏃 Running Now
 
@@ -37,7 +37,7 @@ Last updated: 2026-12-29 08:52, with a fourth Linux machine until 15:00 and the 
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | On demand | eastus2 | 2026-12-28 18:10 | 16:00 of 2026-12-29, by Azure | Main under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D, Vulkan and OpenGL and the Release SDK with its installer | US$0.64 | At most US$12.10 at its end |
+| ⚪ | None | | | | | | | | | |
 
 ### 🏠 Own Machines
 
@@ -72,7 +72,7 @@ Monthly limit: US$310 for 2026-12, which the owner set as the last word on 2026-
 | Cost status | Service | Share | Spent this month | Figure from | Left | Daily allowance | Projected month end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 🟡 | 🔶 AWS EC2 | US$310 (Linux batches US$275, the cloud Mac US$30, the image US$5) | About US$306 with tax | Cost Explorer of 2026-12-23 and the estimate of the batch of 2026-12-25 | About US$4 | No batch until January | About US$308 with the disks that stay |
-| 🟡 | 🔷 Azure | US$25, with the US$15 that the owner released on 2026-12-28 | About US$5.80 (estimate) | The disk and the 529 minutes of the batch of 2026-12-24 at US$0.64 an hour | About US$19.20 | The batch of 2026-12-28, at most US$12.10 | About US$19 with the disk |
+| 🟡 | 🔷 Azure | US$25, with the US$15 that the owner released on 2026-12-28 | About US$20.20 (estimate) | The disk, the 529 minutes of the batch of 2026-12-24 and the US$14.41 of the batch of 2026-12-28, at list prices | About US$4.80, of which US$0.59 of the US$15 | No batch until January | About US$20 with the disk |
 | 🟢 | 📱 AWS Device Farm | US$0, any run needs a go | US$0 | | | | US$0 |
 | 🟢 | ⚙️ CI | Public repository | Not measured | | | | |
 | 🟡 | Cache bucket | None set, the owner decides | About US$36 (estimate): US$10 for the 693 GB of today and US$26 for 5.8 million written objects | The size and the count of the bucket on 2026-12-24 at the list prices of Cloudflare R2 | | Runs of CI alone add to it | About US$36, and less in January, since the objects expire after 30 days |
@@ -109,6 +109,7 @@ Next cloud Mac day: not planned. Card KB-346 prepares it.
 
 | Status | Date (UTC) | Session | Service | Platforms | Machine or devices | Duration | Cost | Jobs and results | Cache hit rate | Deleted and proven |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 🟢 | 2026-12-28 21:15 | haylen-batch-windows | 🔷 Azure | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620, and for 19 minutes a Standard_B2s with a plain Windows Server | 1348 min | US$14.41 (estimate), of which US$0.03 for the plain server | ✅ the engine under MSVC with warnings as errors after the repair of two names, ✅ a surface of Vulkan that comes back 3 of 3 times, ✅ the installer on a clean Windows, 🟠 on the batch of KB-1018 Direct3D 12 with 695 passed and 1 failed (KB-988), 🟠 Vulkan with 692 passed and 2 failed (KB-988 and the pixel of a sky), ✅ Direct3D 11 and OpenGL without 3D | Local cache | ✅ deallocated at 16:44 of São Paulo, read back from Azure, no public address and no rule for SSH left, its disk stays for the next batch and the plain server is deleted |
 | 🟠 | 2026-12-25 02:19 | haylen-batch-linux | 🟣 Scaleway | 🐧 Linux, 🤖 Android, 🎮 GPU | POP2-HC-32C-64G with a volume of 400 GB in fr-par-2 | 529 min | About €7.50 with its volume and address left out (estimate) | ✅ the engine tests of the 3D train, 8913 of 8914 and the last one after its repair, ✅ its GPU tests on Vulkan and OpenGL but for the known ones, ✅ the consumers of KB-537 in three modes, ✅ the nine matches of KB-578 with the M4, ✅ the quick start on a clean Ubuntu without gcc, ✅ the hash lists of Android from an empty Gradle cache, ✅ the hash of the 2D physics, 🟠 OpenGL ES in the Android emulator with 22 red of 504, 🟠 the sanitizers were stopped for the Android lists | Local cache | ✅ deleted with its volume, address and security group, every zone empty, checked on 2026-12-25 11:11 |
 | 🟠 | 2026-12-25 02:23 | windows-release-1225 | 🔶 AWS EC2 | 🪟 Windows | c6i.8xlarge spot in us-east-1f | 301 min | US$8.75 before tax (estimate) | ✅ the Release SDK with the split library of KB-792 and an app that starts, ✅ both test programs with the new pin of Varn, ✅ the consumers of KB-537 in the modes subdirectory and cpm, ✅ the GPU devices of the sparse textures with Direct3D 12, 🟠 the shaders of the 3D train in DXIL stopped after 25,050 processor seconds without an end | Local cache | ✅ terminated, no instance, volume, address, spot request or security group left, checked on 2026-12-25 07:26 |
 | 🟠 | 2026-12-24 19:41 | haylen-batch-windows | 🔷 Azure | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | 529 min | US$5.64 (estimate) | ✅ main under MSVC, 🟠 on Direct3D 12 only the suites without 3D, since its shaders of 3D were not compiled, 🟠 Vulkan whole with 656 passed, 52 skipped and 10 failed, 🟠 OpenGL but for the last tests that the end of the machine cut, ✅ on Direct3D 11 the path tracer, the bakes, the probes, the voxels, the volumes and the clouds after two fixes of their loops, ❌ on Vulkan the sky of a shader and the sky in tiles, ❌ on OpenGL a pass of two views that starts after layer 0, whose fix waits for the next AMD run | Local cache | ✅ deallocated, with no public address and no rule left, checked on 2026-12-25 04:34 |
