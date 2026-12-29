@@ -16,11 +16,11 @@ class PlatformBuffer final {
     PlatformBuffer& operator=(const PlatformBuffer&) = delete;
     ~PlatformBuffer();
 
-    // A frame of the whole buffer, which the buffer outlives.
+    // A frame of the whole buffer, whose release a device may run after the buffer is gone, such as once a test failed before its device let go of the frame.
     [[nodiscard]] gpu::Device::ExternalFrame makeFrame();
 
     [[nodiscard]] int getReleases() const noexcept {
-        return releases;
+        return *releases;
     }
 
   private:
@@ -30,7 +30,7 @@ class PlatformBuffer final {
     gpu::FrameKind bufferKind;
     int bufferWidth = 0;
     int bufferHeight = 0;
-    int releases = 0;
+    std::shared_ptr<int> releases = std::make_shared<int>(0);
 };
 
 } // namespace haylen::test

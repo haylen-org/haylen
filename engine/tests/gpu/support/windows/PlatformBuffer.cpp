@@ -110,7 +110,7 @@ PlatformBuffer::~PlatformBuffer() = default;
 gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
     const auto texture = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(native->textureHandle));
     const auto fence = static_cast<std::int64_t>(reinterpret_cast<std::uintptr_t>(native->fenceHandle));
-    return {.kind = bufferKind, .handle = texture, .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .fence = fence, .fenceValue = 1, .release = [this]() { ++releases; }};
+    return {.kind = bufferKind, .handle = texture, .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .fence = fence, .fenceValue = 1, .release = [count = releases]() { ++*count; }};
 }
 
 } // namespace haylen::test

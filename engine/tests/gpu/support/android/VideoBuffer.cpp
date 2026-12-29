@@ -42,9 +42,9 @@ VideoBuffer::~VideoBuffer() {
 gpu::Device::ExternalFrame VideoBuffer::makeFrame(gpu::ColorMatrix matrix, gpu::ColorRange range) {
     AHardwareBuffer_acquire(buffer);
     // clang-format off
-    return {.kind = gpu::FrameKind::HardwareBuffer, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Nv12, .matrix = matrix, .range = range, .release = [this]() {
-        AHardwareBuffer_release(buffer);
-        ++releases;
+    return {.kind = gpu::FrameKind::HardwareBuffer, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Nv12, .matrix = matrix, .range = range, .release = [count = releases, held = buffer]() {
+        AHardwareBuffer_release(held);
+        ++*count;
     }};
     // clang-format on
 }

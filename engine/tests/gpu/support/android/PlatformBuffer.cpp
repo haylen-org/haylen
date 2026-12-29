@@ -69,9 +69,9 @@ gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
     AHardwareBuffer* buffer = native->buffer;
     AHardwareBuffer_acquire(buffer);
     // clang-format off
-    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .release = [this, buffer]() {
+    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(buffer), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .release = [count = releases, buffer]() {
         AHardwareBuffer_release(buffer);
-        ++releases;
+        ++*count;
     }};
     // clang-format on
 }

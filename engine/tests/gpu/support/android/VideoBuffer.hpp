@@ -26,11 +26,11 @@ class VideoBuffer final {
     VideoBuffer& operator=(const VideoBuffer&) = delete;
     ~VideoBuffer();
 
-    // A frame of the whole buffer, which the buffer outlives, whose producer knows the colors or leaves them unknown.
+    // A frame of the whole buffer, whose producer knows the colors or leaves them unknown and whose release a device may run after the buffer is gone.
     [[nodiscard]] gpu::Device::ExternalFrame makeFrame(gpu::ColorMatrix matrix, gpu::ColorRange range);
 
     [[nodiscard]] int getReleases() const noexcept {
-        return releases;
+        return *releases;
     }
 
   private:
@@ -41,7 +41,7 @@ class VideoBuffer final {
     AHardwareBuffer* buffer;
     int bufferWidth;
     int bufferHeight;
-    int releases = 0;
+    std::shared_ptr<int> releases = std::make_shared<int>(0);
 };
 
 } // namespace haylen::test

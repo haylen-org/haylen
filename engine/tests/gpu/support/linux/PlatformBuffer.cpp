@@ -115,7 +115,7 @@ PlatformBuffer::~PlatformBuffer() = default;
 
 // The test keeps its descriptor open while the frame lives, as a producer that hands its DMA-BUFs to the engine does.
 gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
-    return {.kind = bufferKind, .handle = static_cast<std::uint64_t>(native->descriptor), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .stride = static_cast<std::uint32_t>(native->plane.rowPitch), .offset = static_cast<std::uint32_t>(native->plane.offset), .modifier = Native::kLinear, .release = [this]() { ++releases; }};
+    return {.kind = bufferKind, .handle = static_cast<std::uint64_t>(native->descriptor), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Rgba8, .stride = static_cast<std::uint32_t>(native->plane.rowPitch), .offset = static_cast<std::uint32_t>(native->plane.offset), .modifier = Native::kLinear, .release = [count = releases]() { ++*count; }};
 }
 
 } // namespace haylen::test

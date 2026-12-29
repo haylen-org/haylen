@@ -62,9 +62,9 @@ PlatformBuffer::~PlatformBuffer() = default;
 gpu::Device::ExternalFrame PlatformBuffer::makeFrame() {
     CFTypeRef held = bufferKind == gpu::FrameKind::IoSurface ? CFRetain(CVPixelBufferGetIOSurface(native->buffer)) : CFRetain(native->buffer);
     // clang-format off
-    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(held), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Bgra8, .release = [this, held]() {
+    return {.kind = bufferKind, .handle = reinterpret_cast<std::uintptr_t>(held), .width = bufferWidth, .height = bufferHeight, .format = gpu::FrameFormat::Bgra8, .release = [count = releases, held]() {
         CFRelease(held);
-        ++releases;
+        ++*count;
     }};
     // clang-format on
 }
