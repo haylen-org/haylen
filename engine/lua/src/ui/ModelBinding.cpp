@@ -67,7 +67,7 @@ int ModelBinding::set(lua_State* L) {
     return 0;
 }
 
-// Listens with `on('change', listener, {owner})`, called at the end of the frame with `{field, value}` for every change of a field, whether the app or a bound node made it.
+// Listens with `on('change', listener, {owner})`, called at the end of the frame with `{field, value}` for every change of a field, whether the app or a bound node made it. Without an owner, the listener takes the default owner or the model itself, which a GUI bound to it holds.
 int ModelBinding::on(lua_State* L) {
     haylen::ui::Model& model = *lua::Userdata::checkShared<haylen::ui::Model>(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
@@ -75,7 +75,7 @@ int ModelBinding::on(lua_State* L) {
         throw std::invalid_argument("A model of the UI has no event \"" + std::string(name) + "\". Its only event is \"change\".");
     }
 
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::FrameQueue& queue = lua::Runtime::getEngine(L).getFrameQueue();
     auto slot = [function = listener.function, main](const std::string& field, const haylen::core::Json& value) { callListener(main, *function, field, value); };

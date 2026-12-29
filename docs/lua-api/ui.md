@@ -7478,7 +7478,7 @@ score.points = score.points + 10
 
 ### model:on(event, listener, options)
 
-Listens to the event `'change'` of the model, which tells of every change of a field, whether a script wrote it or a bound node wrote what the person changed, and returns a [`Connection`](signal.md#connection). The listener runs at the end of the frame with the table `{field, value}`, whose `value` is `nil` for a field that was taken away, so a node that a drag changes many times tells each of its changes once the frame ends. The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). Any other event raises `A model of the UI has no event "<event>". Its only event is "change".`.
+Listens to the event `'change'` of the model, which tells of every change of a field, whether a script wrote it or a bound node wrote what the person changed, and returns a [`Connection`](signal.md#connection). The listener runs at the end of the frame with the table `{field, value}`, whose `value` is `nil` for a field that was taken away, so a node that a drag changes many times tells each of its changes once the frame ends. The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). Without one the listener belongs to the default owner, or without that to the model, so a listener that refers to the model never keeps it alive. Any other event raises `A model of the UI has no event "<event>". Its only event is "change".`.
 
 ```lua
 local ui = require('haylen.ui')

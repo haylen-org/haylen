@@ -32,7 +32,8 @@ TEST_F(SceneVisitsTest, KeepsNothingOfTheScenesThatEnded) {
         ai, debug, haylen = require('haylen.ai'), require('haylen.debug'), require('haylen')
         animation2d, graphics2d = require('haylen.animation2d'), require('haylen.graphics2d')
         graphics, physics2d, physics3d = require('haylen.graphics'), require('haylen.physics2d'), require('haylen.physics3d')
-        scene, timer, tween, ui = require('haylen.scene'), require('haylen.timer'), require('haylen.tween'), require('haylen.ui')
+        scene, text, timer = require('haylen.scene'), require('haylen.text'), require('haylen.timer')
+        tween, ui = require('haylen.tween'), require('haylen.ui')
 
         Level = haylen.class('Level')
 
@@ -53,7 +54,12 @@ TEST_F(SceneVisitsTest, KeepsNothingOfTheScenesThatEnded) {
             self.picture = graphics.newRenderTarget(64, 64)
             self.hero = animation2d.newSpriteAnimator(graphics2d.newSprite(self.picture.texture))
             self.hero:on('complete', hear)
-            self.gui = ui.mount(ui.button{text = 'Leave', onClick = hear}, {owner = self})
+            self.words = text.newBuffer('Level')
+            self.words:on('change', hear)
+            self.words:replace(0, 0, 'First ')
+            self.settings = ui.model({volume = 1})
+            self.settings:on('change', hear)
+            self.gui = ui.mount(ui.button{text = 'Leave', onClick = hear}, {owner = self, model = self.settings})
             timer.every(0.01, hear, {owner = self})
             tween.to(self, 10, {heard = 1000}, {owner = self})
         end
