@@ -1388,10 +1388,13 @@ TEST(Renderer2DTest, FadesOnlyTheDrawsThatAnEdgeReaches) {
     state.pushFade({0.0F, 0.0F, 100.0F, 200.0F}, {.length = 20.0F, .top = 1.0F, .bottom = 1.0F});
 
     DrawItem2D item{.program = Program2D::Shape, .fade = state.getFade(0)};
+    // clang-format off
     const auto fades = [&state, &item](float top) {
         const std::array<GpuInstance2D, 1> data{GpuInstance2D::makeShape({.bounds = {10.0F, top, 80.0F, 40.0F}}, 1.0F)};
         return state.isFaded(item, data);
     };
+    // clang-format on
+
     EXPECT_FALSE(fades(80.0F));
     EXPECT_TRUE(fades(0.0F));
     EXPECT_TRUE(fades(15.0F));
