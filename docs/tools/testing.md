@@ -634,8 +634,9 @@ The fingers of a touch screen reach the [gesture arena](../ui/pointer.md#the-ges
 3. A tap on the button must press it. A drag that starts on a tile must scroll the shelf, and no tile may take a tap. A drag across and down from the slider must move the slider while the list stays.
 4. A drag that starts on the button at the top of the list must scroll the list, and the button may not take a tap.
 5. Last, a finger presses the stick and slides past its circle. A second finger then lands in the empty part of the screen and travels across. The camera must turn while the stick still leans all the way, and the app must see only the second finger, since the finger of the stick belongs to the stick until it lifts.
-6. The app logs the gestures in their order, so the driver looks for a wrong tap or a wrong scroll once the last gesture ended. On the page it also waits a moment for a line that comes late.
-7. The page opens on the first graphics API that starts, or on the API of `--graphics-api`, on the page and in the Worker mode. The fingers reach a worker through its page, while the graphics API plays no part in their way.
+6. The driver presses F5, F12, Control with R, Control with minus and the down arrow. The page may cancel only the arrow, since the [keys of the browser](distribution.md#the-keys-of-the-browser) stay with the browser.
+7. The app logs the gestures in their order, so the driver looks for a wrong tap or a wrong scroll once the last gesture ended. On the page it also waits a moment for a line that comes late.
+8. The page opens on the first graphics API that starts, or on the API of `--graphics-api`, on the page and in the Worker mode. The fingers reach a worker through its page, while the graphics API plays no part in their way.
 
 ## The clipboard check of the web
 

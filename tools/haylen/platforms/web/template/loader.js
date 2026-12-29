@@ -363,6 +363,8 @@ class HaylenLoader {
             Module.haylen.appGroups = config.appGroups;
         }
 
+        Module.haylen.takeBrowserKeys = config.takeBrowserKeys === true;
+
         // Each `?argument=` of the address of the page is a launch argument of the app, in the order of the address.
         Module.haylen.arguments = this.address.getAll("argument");
 

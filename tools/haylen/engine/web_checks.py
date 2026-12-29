@@ -137,6 +137,7 @@ class WebChecks:
         "the slider keeps its finger in the list",
         "a drag that starts on a button scrolls the list",
         "the stick keeps its finger past its circle while a second finger turns the camera",
+        "leaves the keys of the browser to it",
         "no drag presses a button or scrolls the list under the slider",
     ]
     # The native views check: the element of a focusable native view of the layered mode lies in the mirror of the UI for screen readers in the place of its node and on the box of its node, a click on the view reaches the view, the menu that opens over the view takes its clicks, Tab and Shift and Tab pass through the controls of the view in the order of the GUI, the view follows its node as the list around it scrolls, and the node reports the failure of a view that takes no parameters when they change, on the page and in the Worker mode.
@@ -734,7 +735,7 @@ class WebChecks:
                 report = self.drive("gestures-check.mjs", HeadlessBrowser.software_gpu(), "the gestures check of the web", served.page(query))
                 WebChecks.check_steps(report, WebChecks.GESTURES_STEPS, f"The page of the gestures check{place}")
         self.context.terminal.success(
-            "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile or a button scrolled its shelf or its list and pressed nothing, a slider in the list kept its finger, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, on the page and in the Worker mode."
+            "The fingers of a touch screen reached the gesture arena: a tap pressed a button, a drag that started on a tile or a button scrolled its shelf or its list and pressed nothing, a slider in the list kept its finger, and the finger of the touch stick stayed with the stick past its circle while a second finger turned the camera of the app, and the browser kept the keys that reload and zoom the page, on the page and in the Worker mode."
         )
 
     def native_views(self, api: str | None) -> None:

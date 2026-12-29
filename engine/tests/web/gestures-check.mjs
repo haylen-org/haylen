@@ -129,6 +129,20 @@ class GesturesCheck {
         this.session.step("the stick keeps its finger past its circle while a second finger turns the camera", turned);
     }
 
+    // The browser keeps the keys that reload and zoom the page and that open its tools, which the page then cancels neither, while the keys that would move the page do nothing but reach the app.
+    async leavesTheKeysOfTheBrowser() {
+        const session = this.session;
+        await session.evaluate("window.haylenCanceledKeys = []; window.addEventListener('keydown', (event) => window.haylenCanceledKeys.push([event.code, event.defaultPrevented].join(' ')));");
+        const keys = [["F5", "F5", 116, 0], ["F12", "F12", 123, 0], ["KeyR", "r", 82, 2], ["Minus", "-", 189, 2], ["ArrowDown", "ArrowDown", 40, 0]];
+        for (const [code, key, windowsVirtualKeyCode, modifiers] of keys) {
+            await session.send("Input.dispatchKeyEvent", { type: "rawKeyDown", code, key, windowsVirtualKeyCode, modifiers });
+            await session.send("Input.dispatchKeyEvent", { type: "keyUp", code, key, windowsVirtualKeyCode, modifiers });
+        }
+
+        const canceled = await session.evaluate("window.haylenCanceledKeys.join(', ')");
+        session.step("leaves the keys of the browser to it", canceled === "F5 false, F12 false, KeyR false, Minus false, ArrowDown true");
+    }
+
     // The app logs the gestures in their order, so what a drag did wrong lies before the lines of the gesture after it. A page that `waits` also gives the app time to log a line that comes late.
     async heardNoWrongLine(waits) {
         if (waits) {
@@ -168,6 +182,7 @@ class GesturesCheck {
             await check.movesTheSlider();
             await check.scrollsTheList();
             await check.turnsTheCameraBesideTheStick();
+            await check.leavesTheKeysOfTheBrowser();
             await check.heardNoWrongLine(new URL(url).searchParams.get("hosting") !== "worker");
         }
 

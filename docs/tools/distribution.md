@@ -1469,6 +1469,27 @@ The page of an app belongs to the app, as the screen of a native app does, so a 
 
 The text fields of the page keep what a person needs: the hidden fields of the [text input](../ui/text-input.md) take what the person types and pastes, and the details of a failure that keeps the app from starting scroll and select, so the person copies them with the menu of the browser. A style of an app or of a plugin that sets `touch-action`, `user-select` or `-webkit-touch-callout` on its own elements, such as a list of a plugin that scrolls, keeps its value there, since the rules of the page are the most general ones.
 
+### The keys of the browser
+
+The app hears every key while its page has the keyboard, and the arrows, the space bar and the other keys that would move the page do nothing else. These keys stay with the browser and never reach the app, so a person can always reload, zoom and inspect the page:
+
+| Key | What the browser does with it |
+| --- | --- |
+| F5, or Control or Command with R | Loads the page again. |
+| Control or Command with plus, minus or 0 | Zooms the page. |
+| Control or Command with L | Goes to the address bar. |
+| F12, or Control with Shift, or Command with Option, and I, J or C | Opens the developer tools. |
+
+A game that needs one of them for itself takes them all:
+
+```json
+{
+    "platforms": {
+        "web": {"takeBrowserKeys": true}
+    }
+}
+```
+
 ## Platform support
 
 | Platform | Status | How it runs |

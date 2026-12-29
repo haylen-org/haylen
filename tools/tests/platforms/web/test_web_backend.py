@@ -76,6 +76,13 @@ class WebBackendTest:
         config = json.loads((project / "config.json").read_text(encoding="utf-8"))
         assert config["appGroups"] == ["group.com.example.notes"]
 
+    def test_the_page_leaves_the_keys_of_the_browser_to_it_unless_the_app_takes_them(self, fixture: DesktopFixture):
+        for name, section, taken in (("shop", {}, None), ("shooter", {"platforms": {"web": {"takeBrowserKeys": True}}}, True)):
+            product = fixture.resolve(fixture.app(section, name), "web")
+            project = WebBackend(fixture.context).prepare(product, DesktopFixture.folders(product)).project
+
+            assert json.loads((project / "config.json").read_text(encoding="utf-8")).get("takeBrowserKeys") is taken
+
     def test_the_runtime_links_the_engine_parts_of_the_plugins_and_lists_them(self, fixture: DesktopFixture):
         app = fixture.app({"plugins": {"camera-kit": {}}}, "camera")
         engine = {"engine": {"cmake": "engine", "entry": "haylen_plugin_camera_kit"}}

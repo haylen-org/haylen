@@ -100,6 +100,8 @@ class WebProject:
         config = {"name": self.product.app.name, "identifier": self.product.app.identifier, "transparent": splash.transparent, "splash": splash.describe()}
         if self.product.app.app_groups:
             config["appGroups"] = list(self.product.app.app_groups)
+        if section.get("takeBrowserKeys", False):
+            config["takeBrowserKeys"] = True
         if workers:
             files[WebSiteFiles.SERVICE_WORKER] = (WebProject.service_worker(workers).encode(), None)
             config["serviceWorker"] = WebSiteFiles.SERVICE_WORKER

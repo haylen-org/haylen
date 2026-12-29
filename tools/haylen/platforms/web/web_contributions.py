@@ -53,6 +53,10 @@ class WebContributions:
         "properties": {
             "policy": {**POLICY_VALUES, "description": "The sources, features and isolation that the app adds to the policy of its site."},
             "manifest": {"type": "object", "description": "Keys of the web app manifest of the site, such as icons, which win over the ones of the backend."},
+            "takeBrowserKeys": {
+                "type": "boolean",
+                "description": "Whether the app hears the keys that reload, zoom and inspect a page and that reach the address bar instead of the browser, false by default.",
+            },
         },
     }
 

@@ -3435,6 +3435,17 @@ class HaylenPageInput {
         return target instanceof Element && target !== Module.canvas && target !== document.body && target !== document.documentElement && !this.page.textFields.isElement(target);
     }
 
+    // The keys that a person reloads, zooms and inspects a page with and reaches its address bar with, with Control or, on a Mac, with Command.
+    static isBrowserKey(event) {
+        if (event.code === "F5" || event.code === "F12") {
+            return true;
+        }
+
+        const command = event.ctrlKey || event.metaKey;
+        const inspects = ["KeyI", "KeyJ", "KeyC"].includes(event.code) && command && (event.shiftKey || event.altKey);
+        return inspects || (command && !event.altKey && (["r", "l"].includes(event.key.toLowerCase()) || ["+", "=", "-", "_", "0"].includes(event.key)));
+    }
+
     // An input of the person belongs to the app on what the app owns and on the elements that the runtime lays over the canvas for plugins, native views and screen readers, while the rest of the page is of the site around it.
     isOfApp(target) {
         const layers = [this.page.overlays.layer, this.page.accessibility.layer, ...this.page.nativeViews.getLayers()];
@@ -3464,7 +3475,9 @@ class HaylenPageInput {
             return;
         }
 
-        if (this.isForeign(event.target)) {
+        // A page that no key reloads is a trap, so the browser keeps its keys unless the app takes them.
+        const ofBrowser = !this.page.options.takeBrowserKeys && HaylenPageInput.isBrowserKey(event);
+        if (ofBrowser || this.isForeign(event.target)) {
             Module.haylenIgnoredKey = event.timeStamp;
             return;
         }
