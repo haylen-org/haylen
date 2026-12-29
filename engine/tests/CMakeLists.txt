@@ -920,6 +920,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ScalingTests.cpp
   ui/ScrollArbiterTests.cpp
   ui/ScrollStretchTests.cpp
+  ui/ScrollEventTests.cpp
   ui/ScrollerTests.cpp
   ui/SizeCacheTests.cpp
   ui/SmoothEdgeTests.cpp

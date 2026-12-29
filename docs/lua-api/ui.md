@@ -237,6 +237,16 @@ The focus scrolls to the focused control, and the directions of the keyboard, a 
 | `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the area as a finger does. Set it to `false` for an area that holds something to draw on, so a pen there is [precise](#pens-in-the-ui). |
 | `fill` | boolean | `false` | Stretches a child shorter than the area to the whole length of the area. So the children of a column inside it that grow share the room, like a page that fills the screen and scrolls once its content is longer. |
 
+A scroll reports these events, besides the ones of every kind, to a handler that asks for them:
+
+| Event | Values | When |
+| --- | --- | --- |
+| `scrollStart` | `offset` (number) | The content starts to move, under a finger, a wheel, a trackpad or by itself, such as for `scrollTo`. |
+| `offsetChange` | `offset`, `maximum` (numbers) | The content moved, at most once per frame, also when the scroll bar or a script moves it at once. |
+| `scrollEnd` | `offset` (number) | The content came to rest. |
+
+The value `offset` is the way from the start of the content in UI units, `0` at the start and `maximum` at the end. While the content bounces past an end, the offset lies below `0` or above `maximum`. The event `scroll` is another one: it is the wheel over any node.
+
 Across the other axis, the child stretches over the scroll within its size bounds, so a column with a `maxWidth` keeps that width on a wide screen. A child that sets its `align`, such as `'center'`, sits there instead. Some kinds fill the width they get elsewhere: `list`, `tree`, `table`, `accordion`, `carousel` and `splitter`. Inside a horizontal scroll they take the width of their content, and grids and splitters give each child its own width. An axis other than `'vertical'` or `'horizontal'` raises `The property "axis" of a "scroll" must be "vertical" or "horizontal".`.
 
 ```lua
@@ -251,6 +261,11 @@ lines[#lines + 1] = ui.label{id = 'latest', text = 'Quest complete'}
 log:replaceChildren('log', {ui.column{gap = 8, children = lines}})
 log:command('log', 'scrollTo', {node = 'latest', align = 'end'})
 log:command('log', 'scrollTo', {offset = 0, animated = false})
+
+-- A header that fades as the page scrolls under it.
+ui.mount(ui.stack{ui.scroll{height = 600, ui.column{gap = 8, children = {ui.spacer{height = 1200}}}, onOffsetChange = function(event)
+    event.gui:transform('header').opacity = 1 - math.max(0, math.min(event.offset / 120, 1))
+end}, ui.pageHeader{id = 'header', title = 'Island', align = 'start'}})
 
 local cards = {}
 for index = 1, 8 do
@@ -1920,6 +1935,8 @@ Indices count from 1 in every event.
 | `select` | `item`, `index`, `clicks`, and `selected` unless `selection` is `'none'` | The player pressed an interactive cell with the pointer, a tap or accept, or the focus moved to an item that was not selected while `selectionFollowsFocus` is on. In multiple selection, a press flips the selection of the item. A press on the selected item of a single selection reports it again. The value `clicks` counts the quick clicks in one place, `2` for a double click, and is `1` for accept and the focus. |
 | `itemFocus` | `item`, `index` | The focus moved to another item of the collection. |
 | `visibleChange` | `first`, `last` | The indices of the first and last items in view changed. It reports at most once per frame. |
+| `scrollStart` | `offset` | The content starts to move, for a collection with a handler for it. |
+| `offsetChange` | `offset`, `maximum` | The content moved, at most once per frame, for a collection with a handler for it. The offset lies between `0` and `maximum`, and past them while the content bounces. |
 | `scrollEnd` | `offset`, `item` | Scrolling by the player or a `scrollTo` came to rest, with the first item in view whole. |
 | `endReached`, `startReached` | `count` | The items in view came within `endThreshold` items of the end or the start. It reports once per item count, so an app appends a page at a time. |
 | `refresh` | none | The finger let go of a pull past the theme `refreshDistance`. |

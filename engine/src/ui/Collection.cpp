@@ -2422,10 +2422,21 @@ void Collection::report(Context& context) {
         context.emit(*this, failure);
     }
 
+    // The first frame only learns where the content lies.
+    const double offset = getScrollOffset();
     const bool scrolling = dragging || !scroller->isResting();
+    if (scrolling && !moving && isListening(Notice::ScrollStart)) {
+        context.emit(*this, ScrollStarted{.offset = static_cast<float>(reportedOffset.value_or(offset))});
+    }
+
+    if (reportedOffset && *reportedOffset != offset && isListening(Notice::OffsetChange)) {
+        context.emit(*this, OffsetChanged{.offset = static_cast<float>(offset), .maximum = static_cast<float>(std::max(0.0, scroller->getMaximum() - refreshGap))});
+    }
+
+    reportedOffset = offset;
     if (moving && !scrolling && range) {
         const std::size_t first = std::min(findFirstFrom(getViewStart()), count - 1);
-        context.emit(*this, ScrollEnded{.offset = static_cast<float>(getScrollOffset()), .item = std::string(source->getId(first))});
+        context.emit(*this, ScrollEnded{.offset = static_cast<float>(offset), .item = std::string(source->getId(first))});
     }
 
     moving = scrolling;

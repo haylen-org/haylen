@@ -27,7 +27,7 @@ namespace haylen::ui {
 
 void Scroll::describe(KindBuilder<Scroll>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
-    builder.name("Scroll").parts({"scrollbar"});
+    builder.name("Scroll").parts({"scrollbar"}).event<ScrollStarted>().event<OffsetChanged>().event<ScrollEnded>();
     builder.property<&Scroll::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.choice<&Scroll::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Scroll::snap>("snap", {.flags = inspected});
@@ -286,6 +286,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     }
 
     settle();
+    report(context);
 
     // The content that moves, a scroll that a request still aims and a snap that waits for the content to rest keep the frames coming.
     if (scroller.isMoving() || request || (snap && idle < kSnapDelay)) {
@@ -377,6 +378,26 @@ std::optional<double> Scroll::findTarget(const Request& value, math::Vec2 origin
     }
 
     return std::clamp(target, 0.0, scroller.getMaximum());
+}
+
+// The first frame only learns where the content lies.
+void Scroll::report(Context& context) {
+    const double offset = scroller.getOffset();
+    const bool scrolling = finger.isDragging() || !scroller.isResting();
+    if (scrolling && !moving && isListening(Notice::ScrollStart)) {
+        context.emit(*this, ScrollStarted{.offset = static_cast<float>(reportedOffset.value_or(offset))});
+    }
+
+    if (reportedOffset && *reportedOffset != offset && isListening(Notice::OffsetChange)) {
+        context.emit(*this, OffsetChanged{.offset = static_cast<float>(offset), .maximum = static_cast<float>(scroller.getMaximum())});
+    }
+
+    if (moving && !scrolling && isListening(Notice::ScrollEnd)) {
+        context.emit(*this, ScrollEnded{.offset = static_cast<float>(offset)});
+    }
+
+    moving = scrolling;
+    reportedOffset = offset;
 }
 
 // Once the player lets go and the content rests, it glides to the item of the child nearest to where it stopped.

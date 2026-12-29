@@ -220,7 +220,7 @@ class Collection : public Component {
     // Describes the events of a collection and the properties of its scrolling, selection, focus, refresh and changes, for a kind that builds on it.
     template <typename Kind> static void describeBehavior(KindBuilder<Kind>& builder) {
         const core::TypeDescriptor::Flags inspected{.inspect = true};
-        builder.template event<Selected>().template event<ItemFocused>().template event<Reordered>().template event<DragStarted>().template event<Refreshed>().template event<LoadFailed>().template event<VisibleChanged>().template event<EndReached>().template event<StartReached>().template event<ScrollEnded>();
+        builder.template event<Selected>().template event<ItemFocused>().template event<Reordered>().template event<DragStarted>().template event<Refreshed>().template event<LoadFailed>().template event<VisibleChanged>().template event<EndReached>().template event<StartReached>().template event<ScrollStarted>().template event<OffsetChanged>().template event<ScrollEnded>();
         builder.template property<&Collection::padding>("padding", {.invalidation = Invalidation::kLayout});
         builder.template property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
         builder.template choice<&Collection::snap>("snap", {.flags = inspected});
@@ -708,6 +708,7 @@ class Collection : public Component {
     std::string settling;
     float idle = 0.0F;
     bool moving = false;
+    std::optional<double> reportedOffset;
 
     ItemStack::Id focusedTarget = 0;
     ItemStack::Id rememberedTarget = 0;

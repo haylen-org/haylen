@@ -210,6 +210,9 @@ class Component {
         DragLeave,
         Drop,
         DragEnd,
+        ScrollStart,
+        OffsetChange,
+        ScrollEnd,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -357,6 +360,27 @@ class Component {
 
         static void describe(core::TypeBuilder<Scrolled>& type) {
             type.name("ComponentScrolled").category(core::TypeDescriptor::Category::Event).field<&Scrolled::deltaX>("deltaX").field<&Scrolled::deltaY>("deltaY");
+        }
+    };
+
+    // The content of an area that scrolls starts to move, under a finger, the wheel or by itself, from an offset in UI units, and its offset changes, which lies between 0 at the start and `maximum` at the end and past them while the content stretches.
+    struct ScrollStarted {
+        static constexpr std::string_view kName = "scrollStart";
+
+        float offset = 0.0F;
+
+        static void describe(core::TypeBuilder<ScrollStarted>& type) {
+            type.name("ComponentScrollStarted").category(core::TypeDescriptor::Category::Event).field<&ScrollStarted::offset>("offset");
+        }
+    };
+    struct OffsetChanged {
+        static constexpr std::string_view kName = "offsetChange";
+
+        float offset = 0.0F;
+        float maximum = 0.0F;
+
+        static void describe(core::TypeBuilder<OffsetChanged>& type) {
+            type.name("ComponentOffsetChanged").category(core::TypeDescriptor::Category::Event).field<&OffsetChanged::offset>("offset").field<&OffsetChanged::maximum>("maximum");
         }
     };
 
@@ -1336,7 +1360,7 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 18> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}}};
+    static constexpr std::array<Entry, 21> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}}};
 };
 
 } // namespace haylen::core

@@ -39,6 +39,17 @@ class Scroll final : public Component {
         End,
     };
 
+    // The content came to rest, at its offset.
+    struct ScrollEnded {
+        static constexpr std::string_view kName = "scrollEnd";
+
+        float offset = 0.0F;
+
+        static void describe(core::TypeBuilder<ScrollEnded>& type) {
+            type.name("ScrollEnded").category(core::TypeDescriptor::Category::Event).field<&ScrollEnded::offset>("offset");
+        }
+    };
+
     static void describe(KindBuilder<Scroll>& builder);
 
     [[nodiscard]] std::size_t getChildLimit() const noexcept override {
@@ -91,6 +102,9 @@ class Scroll final : public Component {
     void followReveal(const Context& context);
     void settle();
 
+    // Tells the listeners that the content started to move, where it is and that it rests, at most once per frame each.
+    void report(Context& context);
+
     [[nodiscard]] Request readRequest(const core::Json& arguments) const;
 
     [[nodiscard]] static const Component* findNode(const Component& root, std::string_view nodeId);
@@ -113,6 +127,10 @@ class Scroll final : public Component {
     bool fill = false;
     float idle = 0.0F;
     Scroller scroller;
+
+    // Whether the content moved in the last frame, and the offset that it had then.
+    bool moving = false;
+    std::optional<double> reportedOffset;
 
     // The place of the scroll of the node that this one replaced, which it scrolls to once it knows how far it scrolls.
     std::optional<double> restoredOffset;
