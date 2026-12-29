@@ -137,14 +137,14 @@ PhysicsWorldQuery2DBinding::Filter PhysicsWorldQuery2DBinding::readFilter(lua_St
     return filter;
 }
 
-PhysicsWorldQuery2DBinding::ShapeOptions PhysicsWorldQuery2DBinding::readShapeOptions(lua_State* L, int index) {
+PhysicsWorldQuery2DBinding::ShapeOptions PhysicsWorldQuery2DBinding::readShapeOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     ShapeOptions options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kShapeFields, kFilterFields, kAcceptFields});
+    const lua::Options fields(L, index, {kShapeFields, kFilterFields, kAcceptFields, extra});
     fields.read("rotation", options.rotation);
     readFilterFields(L, index, fields, options.filter, true);
     return options;
@@ -176,14 +176,17 @@ void PhysicsWorldQuery2DBinding::pushResult(lua_State* L, const std::optional<Ra
     pushHit(L, 1, *hit);
 }
 
-int PhysicsWorldQuery2DBinding::beginResults(lua_State* L, int results, std::size_t count) {
-    if (lua_isnoneornil(L, results)) {
-        lua_createtable(L, static_cast<int>(count), 0);
-        return lua_gettop(L);
+int PhysicsWorldQuery2DBinding::beginResults(lua_State* L, int options, std::size_t count) {
+    if (!lua_isnoneornil(L, options)) {
+        if (lua_getfield(L, options, "results") != LUA_TNIL) {
+            lua::Table::requireType(L, "results", LUA_TTABLE);
+            return lua_gettop(L);
+        }
+
+        lua_pop(L, 1);
     }
 
-    luaL_checktype(L, results, LUA_TTABLE);
-    lua_pushvalue(L, results);
+    lua_createtable(L, static_cast<int>(count), 0);
     return lua_gettop(L);
 }
 
@@ -195,8 +198,8 @@ void PhysicsWorldQuery2DBinding::endResults(lua_State* L, int table, std::size_t
     }
 }
 
-void PhysicsWorldQuery2DBinding::pushHits(lua_State* L, std::span<const RaycastHit2D> hits, int results) {
-    const int table = beginResults(L, results, hits.size());
+void PhysicsWorldQuery2DBinding::pushHits(lua_State* L, std::span<const RaycastHit2D> hits, int options) {
+    const int table = beginResults(L, options, hits.size());
     for (std::size_t index = 0; index < hits.size(); ++index) {
         pushHit(L, 1, hits[index]);
         lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
@@ -205,8 +208,8 @@ void PhysicsWorldQuery2DBinding::pushHits(lua_State* L, std::span<const RaycastH
     endResults(L, table, hits.size());
 }
 
-void PhysicsWorldQuery2DBinding::pushBodies(lua_State* L, std::span<const Body2D> bodies, int results) {
-    const int table = beginResults(L, results, bodies.size());
+void PhysicsWorldQuery2DBinding::pushBodies(lua_State* L, std::span<const Body2D> bodies, int options) {
+    const int table = beginResults(L, options, bodies.size());
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         Physics2DBinding::push(L, 1, bodies[index]);
         lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
@@ -246,16 +249,16 @@ int PhysicsWorldQuery2DBinding::raycastAny(lua_State* L) {
     return castRay(L, true);
 }
 
-// Returns every hit of the ray with `raycastAll(ray[, filter[, results]])`, from its start.
+// Returns every hit of the ray with `raycastAll(ray[, filter])`, from its start.
 int PhysicsWorldQuery2DBinding::raycastAll(lua_State* L) {
     PhysicsWorld2D& world = PhysicsWorld2DBinding::check(L);
-    lua_settop(L, 4);
+    lua_settop(L, 3);
     const auto& ray = lua::Userdata::check<haylen::math::Ray2D>(L, 2);
-    const Filter filter = readFilter(L, 3, true);
+    const Filter filter = readFilter(L, 3, true, kResultsFields);
     std::vector<RaycastHit2D> hits;
     world.raycastAll(ray, hits, filter.get());
     record(L, ray.origin, std::isfinite(ray.length) ? ray.getEndPoint() : ray.origin, hits.empty() ? std::nullopt : std::optional<RaycastHit2D>{hits.back()});
-    pushHits(L, hits, 4);
+    pushHits(L, hits, 3);
     return 1;
 }
 
@@ -282,22 +285,22 @@ int PhysicsWorldQuery2DBinding::castShapeAny(lua_State* L) {
     return castShapeOnce(L, true);
 }
 
-// Returns every hit of the moving shape with `castShapeAll(shape, position, motion[, options[, results]])`, from its start.
+// Returns every hit of the moving shape with `castShapeAll(shape, position, motion[, options])`, from its start.
 int PhysicsWorldQuery2DBinding::castShapeAll(lua_State* L) {
     PhysicsWorld2D& world = PhysicsWorld2DBinding::check(L);
-    lua_settop(L, 6);
+    lua_settop(L, 5);
     const std::shared_ptr<const haylen::physics2d::CollisionShape2D>& shape = CollisionShape2DBinding::check(L, 2);
     const auto position = lua::Stack::read<haylen::math::Vec2>(L, 3);
     const auto motion = lua::Stack::read<haylen::math::Vec2>(L, 4);
-    const ShapeOptions options = readShapeOptions(L, 5);
+    const ShapeOptions options = readShapeOptions(L, 5, kResultsFields);
     std::vector<RaycastHit2D> hits;
     world.castShapeAll(*shape, {.position = position, .rotation = options.rotation}, motion, hits, options.filter.get());
     record(L, position, position + motion, hits.empty() ? std::nullopt : std::optional<RaycastHit2D>{hits.back()});
-    pushHits(L, hits, 6);
+    pushHits(L, hits, 5);
     return 1;
 }
 
-// Returns the bodies that a shape overlaps where it stands with `overlapShape(shape, position[, options[, results]])`.
+// Returns the bodies that a shape overlaps where it stands with `overlapShape(shape, position[, options])`.
 int PhysicsWorldQuery2DBinding::overlapShape(lua_State* L) {
     PhysicsWorld2D& world = PhysicsWorld2DBinding::check(L);
     const std::shared_ptr<const haylen::physics2d::CollisionShape2D>& shape = CollisionShape2DBinding::check(L, 2);
@@ -305,14 +308,14 @@ int PhysicsWorldQuery2DBinding::overlapShape(lua_State* L) {
     ShapeOptions options;
     if (!lua_isnoneornil(L, 4)) {
         luaL_checktype(L, 4, LUA_TTABLE);
-        const lua::Options fields(L, 4, {kShapeFields, kFilterFields});
+        const lua::Options fields(L, 4, {kShapeFields, kFilterFields, kResultsFields});
         fields.read("rotation", options.rotation);
         readFilterFields(L, 4, fields, options.filter, false);
     }
 
     std::vector<Body2D> bodies;
     world.overlapShape(*shape, {.position = position, .rotation = options.rotation}, bodies, options.filter.get());
-    pushBodies(L, bodies, 5);
+    pushBodies(L, bodies, 4);
     return 1;
 }
 
@@ -320,8 +323,8 @@ int PhysicsWorldQuery2DBinding::queryPoint(lua_State* L) {
     PhysicsWorld2D& world = PhysicsWorld2DBinding::check(L);
     const auto point = lua::Stack::read<haylen::math::Vec2>(L, 2);
     std::vector<Body2D> bodies;
-    world.queryPoint(point, bodies, readFilter(L, 3, false).get());
-    pushBodies(L, bodies, 4);
+    world.queryPoint(point, bodies, readFilter(L, 3, false, kResultsFields).get());
+    pushBodies(L, bodies, 3);
     return 1;
 }
 
@@ -329,8 +332,8 @@ int PhysicsWorldQuery2DBinding::queryCircle(lua_State* L) {
     PhysicsWorld2D& world = PhysicsWorld2DBinding::check(L);
     const auto circle = lua::Stack::read<haylen::math::Circle2D>(L, 2);
     std::vector<Body2D> bodies;
-    world.queryCircle(circle, bodies, readFilter(L, 3, false).get());
-    pushBodies(L, bodies, 4);
+    world.queryCircle(circle, bodies, readFilter(L, 3, false, kResultsFields).get());
+    pushBodies(L, bodies, 3);
     return 1;
 }
 
@@ -338,12 +341,12 @@ int PhysicsWorldQuery2DBinding::queryRect(lua_State* L) {
     PhysicsWorld2D& world = PhysicsWorld2DBinding::check(L);
     const auto rect = lua::Stack::read<haylen::math::Rect2D>(L, 2);
     std::vector<Body2D> bodies;
-    world.queryRect(rect, bodies, readFilter(L, 3, false).get());
-    pushBodies(L, bodies, 4);
+    world.queryRect(rect, bodies, readFilter(L, 3, false, kResultsFields).get());
+    pushBodies(L, bodies, 3);
     return 1;
 }
 
-// Lists the bodies at a point with `pick(point[, options[, results]])`, each once and nearest first, where the option `radius` finds thin bodies near the point too, such as under a finger.
+// Lists the bodies at a point with `pick(point[, options])`, each once and nearest first, where the option `radius` finds thin bodies near the point too, such as under a finger.
 int PhysicsWorldQuery2DBinding::pick(lua_State* L) {
     PhysicsWorld2D& world = PhysicsWorld2DBinding::check(L);
     const auto point = lua::Stack::read<haylen::math::Vec2>(L, 2);
@@ -351,14 +354,14 @@ int PhysicsWorldQuery2DBinding::pick(lua_State* L) {
     Filter filter;
     if (!lua_isnoneornil(L, 3)) {
         luaL_checktype(L, 3, LUA_TTABLE);
-        const lua::Options fields(L, 3, {kPickFields, kFilterFields});
+        const lua::Options fields(L, 3, {kPickFields, kFilterFields, kResultsFields});
         fields.read("radius", radius);
         readFilterFields(L, 3, fields, filter, false);
     }
 
     std::vector<Body2D> bodies;
     world.pick(point, radius, bodies, filter.get());
-    pushBodies(L, bodies, 4);
+    pushBodies(L, bodies, 3);
     return 1;
 }
 

@@ -21,8 +21,8 @@ function Queries:enter()
     self.center = m.vec3(4.6, 1.2, 0)
     self.radius = 1.2
     self.ballRadius = 0.4
-    self.filter = {sensors = true}
     self.found = {}
+    self.filter = {sensors = true, results = self.found}
     self.inside = {}
     self.castShape = physics3d.newSphere(self.ballRadius)
     self.direction = m.vec3(1, 0, 0)
@@ -106,7 +106,7 @@ function Queries:query()
     self.hit = self.world:raycast(m.ray3d(self.rayStart, self.direction, Queries.rayLength))
     self.motion = self.aim - self.castStart
     self.cast = self.world:castShape(self.castShape, self.castStart, self.motion)
-    self.world:querySphere(m.sphere3d(self.center, self.radius), self.filter, self.found)
+    self.world:querySphere(m.sphere3d(self.center, self.radius), self.filter)
     for key in pairs(self.inside) do
         self.inside[key] = nil
     end
@@ -152,7 +152,7 @@ function Queries:codeText()
         string.format('local hit = world:raycast(m.ray3d(start, (aim - start):normalized(), 25))  -- %s', hitNote),
         string.format('local stop = world:castShape(physics3d.newSphere(%.2f), from, aim - from)  -- %s', self.ballRadius, castNote),
         string.format('local center = m.vec3(%.2f, %.2f, %.2f)', center.x, center.y, center.z),
-        string.format('world:querySphere(m.sphere3d(center, %.1f), {sensors = %s}, found)  -- Finds %d bodies.', self.radius, tostring(self.filter.sensors), #self.found),
+        string.format('world:querySphere(m.sphere3d(center, %.1f), {sensors = %s, results = found})  -- Finds %d bodies.', self.radius, tostring(self.filter.sensors), #self.found),
     }, '\n')
 end
 

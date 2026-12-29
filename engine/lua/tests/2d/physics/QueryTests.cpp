@@ -87,9 +87,9 @@ TEST_F(PhysicsQuery2DTest, FillsTheResultsTablesThatQueriesTake) {
     // clang-format off
     fixture.runLua(R"(
         results = {'a', 'b', 'c', 'd', 'e', 'f'}
-        hits = world:raycastAll(across, nil, results)
+        hits = world:raycastAll(across, {results = results})
         hitCount = #results
-        bodies = world:queryRect({90, -10, 220, 20}, nil, results)
+        bodies = world:queryRect({90, -10, 220, 20}, {results = results})
     )");
     // clang-format on
 

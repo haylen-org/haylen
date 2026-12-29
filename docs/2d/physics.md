@@ -577,9 +577,9 @@ Besides events, the app can ask the world what lies somewhere. These questions n
 
 | You want to | Use |
 | --- | --- |
-| Find the bodies under a point, around a circle or in a rectangle | [`world:queryPoint`](../lua-api/physics2d.md#worldquerypointpoint-filter-results), `world:queryCircle` and `world:queryRect` |
-| Find the bodies that a shape overlaps, such as the swing of a sword | [`world:overlapShape`](../lua-api/physics2d.md#worldoverlapshapeshape-position-options-results) |
-| Select bodies with a tap or a click, with a margin for a finger | [`world:pick`](../lua-api/physics2d.md#worldpickpoint-options-results) |
+| Find the bodies under a point, around a circle or in a rectangle | [`world:queryPoint`](../lua-api/physics2d.md#worldquerypointpoint-filter), `world:queryCircle` and `world:queryRect` |
+| Find the bodies that a shape overlaps, such as the swing of a sword | [`world:overlapShape`](../lua-api/physics2d.md#worldoverlapshapeshape-position-options) |
+| Select bodies with a tap or a click, with a margin for a finger | [`world:pick`](../lua-api/physics2d.md#worldpickpoint-options) |
 | Find what a ray hits first, or every hit along it | [`world:raycast`](../lua-api/physics2d.md#worldraycastray-filter) and `world:raycastAll` |
 | Check whether a guard sees the player | [`world:raycastAny`](../lua-api/physics2d.md#worldraycastanyray-filter), which stops at the first hit it finds |
 | Move a shape along a path and find what it hits | [`world:castShape`](../lua-api/physics2d.md#worldcastshapeshape-position-motion-options), `world:castShapeAny` and `world:castShapeAll` |
@@ -626,7 +626,7 @@ print(hit.body == glass, solid.body == wall, trigger.body == zone)
 
 ### Lists without garbage
 
-Queries return bodies, each one once, however many parts of a body the area holds. Ray casts and shape casts return hit tables with the point, the normal, the distance, the fraction, the body and the number of the child they met. A query that returns a list takes an optional table as its last argument, which it fills from the first entry and clears past the end, so a query in every frame reuses one list.
+Queries return bodies, each one once, however many parts of a body the area holds. Ray casts and shape casts return hit tables with the point, the normal, the distance, the fraction, the body and the number of the child they met. A query that returns a list takes the table to fill as the key `results` of its filter or its options, which it fills from the first entry and clears past the end, so a query in every frame reuses one list.
 
 ### Batches of rays
 
@@ -1075,7 +1075,7 @@ print(#points, hit and hit.point)
 
 ### Picking thin or small bodies
 
-A tap or a click finds a body only when the point lies inside its shape. That misses a thin rope or a small coin under a finger. The options of [`world:pick(point, options)`](../lua-api/physics2d.md#worldpickpoint-options-results) take a `radius` in world units, and a radius in design coordinates divided by the zoom of the camera keeps the reach of a finger the same at every zoom. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same radius, as `pickRadius`. Every test that drags bodies uses it.
+A tap or a click finds a body only when the point lies inside its shape. That misses a thin rope or a small coin under a finger. The options of [`world:pick(point, options)`](../lua-api/physics2d.md#worldpickpoint-options) take a `radius` in world units, and a radius in design coordinates divided by the zoom of the camera keeps the reach of a finger the same at every zoom. The pick then finds the shapes within that distance of the point too, nearest first, with the shapes that contain the point before the others. A grabber takes the same radius, as `pickRadius`. Every test that drags bodies uses it.
 
 ```lua
 local nodes = require('haylen.nodes')

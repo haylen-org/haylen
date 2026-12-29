@@ -77,6 +77,7 @@ class PhysicsWorldQuery3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 1> kShapeFields{"rotation"};
+    static constexpr std::array<std::string_view, 1> kResultsFields{"results"};
 
     // Casts the segments that a function of another module follows through a world of physics, such as those of the arc of a teleport.
     class Segments final {
@@ -99,15 +100,15 @@ class PhysicsWorldQuery3DBinding final {
     };
 
     [[nodiscard]] static Filter readFilter(lua_State* L, int index, std::span<const std::string_view> extra = {});
-    [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index);
+    [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index, std::span<const std::string_view> extra = {});
     static int castRay(lua_State* L, bool any);
     static int castShapeOnce(lua_State* L, bool any);
 
-    // Pushes the results table of the call at the index, or a new table when the call names none, and returns its index. Once the call set the items from one to `count`, `endResults` clears the items after them.
-    [[nodiscard]] static int beginResults(lua_State* L, int results, std::size_t count);
+    // Pushes the `results` of the options at the index, or a new table when the call names none, and returns its index. Once the call set the items from one to `count`, `endResults` clears the items after them.
+    [[nodiscard]] static int beginResults(lua_State* L, int options, std::size_t count);
     static void endResults(lua_State* L, int table, std::size_t count);
-    static void pushHits(lua_State* L, const std::vector<haylen::physics3d::RaycastHit3D>& hits, int results);
-    static void pushBodies(lua_State* L, const std::vector<haylen::physics3d::Body3D>& bodies, int results);
+    static void pushHits(lua_State* L, const std::vector<haylen::physics3d::RaycastHit3D>& hits, int options);
+    static void pushBodies(lua_State* L, const std::vector<haylen::physics3d::Body3D>& bodies, int options);
 
     static int newRayBatch(lua_State* L);
     [[nodiscard]] static haylen::physics3d::RayBatch3D& checkBatch(lua_State* L, int index);

@@ -79,19 +79,20 @@ class PhysicsWorldQuery2DBinding final {
 
     static constexpr std::array<std::string_view, 1> kAcceptFields{"accept"};
     static constexpr std::array<std::string_view, 1> kShapeFields{"rotation"};
+    static constexpr std::array<std::string_view, 1> kResultsFields{"results"};
     static constexpr std::array<std::string_view, 1> kPickFields{"radius"};
     static constexpr std::array<std::string_view, 5> kPredictFields{"steps", "step", "radius", "gravityScale", "linearDamping"};
 
     // Reads the filter at `index`, which takes `accept` for the casts and the keys of `extra` besides its own.
     [[nodiscard]] static Filter readFilter(lua_State* L, int index, bool casts, std::span<const std::string_view> extra = {});
-    [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index);
+    [[nodiscard]] static ShapeOptions readShapeOptions(lua_State* L, int index, std::span<const std::string_view> extra = {});
     static void pushResult(lua_State* L, const std::optional<haylen::physics2d::RaycastHit2D>& hit);
 
-    // Pushes the table of a list, the one at `results` when the call gave one, which the list fills from position 1 and clears past its end.
-    [[nodiscard]] static int beginResults(lua_State* L, int results, std::size_t count);
+    // Pushes the table of a list, the `results` of the options at the index when the call gave them, which the list fills from position 1 and clears past its end.
+    [[nodiscard]] static int beginResults(lua_State* L, int options, std::size_t count);
     static void endResults(lua_State* L, int table, std::size_t count);
-    static void pushHits(lua_State* L, std::span<const haylen::physics2d::RaycastHit2D> hits, int results);
-    static void pushBodies(lua_State* L, std::span<const haylen::physics2d::Body2D> bodies, int results);
+    static void pushHits(lua_State* L, std::span<const haylen::physics2d::RaycastHit2D> hits, int options);
+    static void pushBodies(lua_State* L, std::span<const haylen::physics2d::Body2D> bodies, int options);
 
     // Records a cast of the world at index 1 for `debugDrawRays` when `debugRays` is on.
     static void record(lua_State* L, haylen::math::Vec2 from, haylen::math::Vec2 to, const std::optional<haylen::physics2d::RaycastHit2D>& hit);

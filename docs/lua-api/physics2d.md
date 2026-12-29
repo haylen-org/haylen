@@ -245,8 +245,8 @@ A world has many methods. This section describes those that step and read the wo
 | Joints | [`world:addJoint`](#worldaddjointtype-first-second-options) |
 | Characters | [`world:addCharacter`](#worldaddcharacteroptions) |
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
-| Queries | [`world:queryPoint`](#worldquerypointpoint-filter-results), [`world:queryCircle`](#worldquerycirclecircle-filter-results), [`world:queryRect`](#worldqueryrectrect-filter-results), [`world:overlapShape`](#worldoverlapshapeshape-position-options-results) and [`world:pick`](#worldpickpoint-options-results) |
-| Ray and shape casts | [`world:raycast`](#worldraycastray-filter), [`world:raycastAny`](#worldraycastanyray-filter), [`world:raycastAll`](#worldraycastallray-filter-results), [`world:castShape`](#worldcastshapeshape-position-motion-options), [`world:castShapeAny`](#worldcastshapeanyshape-position-motion-options), [`world:castShapeAll`](#worldcastshapeallshape-position-motion-options-results), [`world:bounceRay`](#worldbouncerayray-bounces-filter), [`world:rayFan`](#worldrayfanorigin-angle-spread-count-length-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:raycastBatchAsync`](#worldraycastbatchasyncbatch-filter), [`world:predictPath`](#worldpredictpathposition-velocity-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
+| Queries | [`world:queryPoint`](#worldquerypointpoint-filter), [`world:queryCircle`](#worldquerycirclecircle-filter), [`world:queryRect`](#worldqueryrectrect-filter), [`world:overlapShape`](#worldoverlapshapeshape-position-options) and [`world:pick`](#worldpickpoint-options) |
+| Ray and shape casts | [`world:raycast`](#worldraycastray-filter), [`world:raycastAny`](#worldraycastanyray-filter), [`world:raycastAll`](#worldraycastallray-filter), [`world:castShape`](#worldcastshapeshape-position-motion-options), [`world:castShapeAny`](#worldcastshapeanyshape-position-motion-options), [`world:castShapeAll`](#worldcastshapeallshape-position-motion-options), [`world:bounceRay`](#worldbouncerayray-bounces-filter), [`world:rayFan`](#worldrayfanorigin-angle-spread-count-length-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:raycastBatchAsync`](#worldraycastbatchasyncbatch-filter), [`world:predictPath`](#worldpredictpathposition-velocity-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
 | Events | [`world:on`](#worldonevent-listener-options) with the events [`contactBegin`](#contactbegincontact), [`contactEnd`](#contactendcontact), [`hit`](#hitcontact), [`sensorBegin`](#sensorbeginevent), [`sensorEnd`](#sensorendevent) and [`jointBreak`](#jointbreakjoint-info), and their reads in one call, [`world:readContactBegins`](#worldreadcontactbeginslist), [`world:readContactEnds`](#worldreadcontactendslist), [`world:readHits`](#worldreadhitslist), [`world:readSensorBegins`](#worldreadsensorbeginslist) and [`world:readSensorEnds`](#worldreadsensorendslist) |
 | Properties | [World properties](#world-properties), such as `gravity`, `subSteps` and `debugRays` |
 
@@ -690,7 +690,7 @@ print(blocked.body == glass, shot.body == wall, #seen) -- true true 1
 
 #### Result lists
 
-The queries and the casts that find many hits return a list. Each of them takes an optional last argument `results`, a table that the call fills from index 1 and clears past the last entry it wrote, and returns it. So a loop that queries in every frame reuses one list instead of making a new one in each call.
+The queries and the casts that find many hits return a list. Each of them takes `results` as a key of its filter or its options, a table that the call fills from index 1 and clears past the last entry it wrote, and returns it. So a loop that queries in every frame reuses one list instead of making a new one in each call.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -703,17 +703,18 @@ scene.push({
         world = physics2d.world(scene.world(self), {gravity = {0, 0}})
         barrel = world:addBody({position = {30, 0}, shape = physics2d.newCircle(12)})
         self.nearby = {}
+        self.filter = {results = self.nearby}
     end,
     update = function(self, dt)
-        world:queryCircle({center = {0, 0}, radius = 80}, nil, self.nearby)
+        world:queryCircle({center = {0, 0}, radius = 80}, self.filter)
         print(#self.nearby)
     end,
 })
 ```
 
-#### world:queryPoint(point, filter, results)
+#### world:queryPoint(point, filter)
 
-Returns a list of the bodies with a part that holds `point`, each once. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tilecollision2d).
+Returns a list of the bodies with a part that holds `point`, each once. The optional filter is a [query filter](#query-filters) without `accept`, and with the key `results`, a [result list](#result-lists). Segments and chains have no inside. So a point inside the area that a chain loop outlines finds nothing, such as inside a merged region of [Tiled collision](#tilecollision2d).
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -738,9 +739,9 @@ scene.push({
 })
 ```
 
-#### world:queryCircle(circle, filter, results)
+#### world:queryCircle(circle, filter)
 
-Returns a list of the bodies with a part that overlaps the circle, each once, such as the bodies in the blast of a bomb. The circle is a table `{center = point, radius = r}` or `{point, r}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
+Returns a list of the bodies with a part that overlaps the circle, each once, such as the bodies in the blast of a bomb. The circle is a table `{center = point, radius = r}` or `{point, r}`. The optional filter is a [query filter](#query-filters) without `accept`, and with the key `results`, a [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -759,9 +760,9 @@ for _, body in ipairs(world:queryCircle({center = center, radius = 80})) do
 end
 ```
 
-#### world:queryRect(rect, filter, results)
+#### world:queryRect(rect, filter)
 
-Returns a list of the bodies with a part whose bounding box overlaps `rect`, each once. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). Only the bounding boxes of the parts answer it, so it costs the least of the queries, and it also finds bodies near the rectangle whose shapes stay outside it, such as a round or rotated shape. Check the result further when exact overlap matters, or use `world:overlapShape` with a box. A negative width or height raises `The rectangle of a 2D physics query must have a width and a height of zero or more. Make it with "fromMinMax" of "haylen.math" from two corners in any order.`. So build a rectangle that the player dragged up or to the left with `m.rect2dFromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
+Returns a list of the bodies with a part whose bounding box overlaps `rect`, each once. The rectangle is a `Rect2D` or a table `{x, y, width, height}`. The optional filter is a [query filter](#query-filters) without `accept`, and with the key `results`, a [result list](#result-lists). Only the bounding boxes of the parts answer it, so it costs the least of the queries, and it also finds bodies near the rectangle whose shapes stay outside it, such as a round or rotated shape. Check the result further when exact overlap matters, or use `world:overlapShape` with a box. A negative width or height raises `The rectangle of a 2D physics query must have a width and a height of zero or more. Make it with "fromMinMax" of "haylen.math" from two corners in any order.`. So build a rectangle that the player dragged up or to the left with `m.rect2dFromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))` of [`haylen.math`](math.md) before the query.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -776,9 +777,9 @@ for _, body in ipairs(world:queryRect({0, 0, 100, 100})) do
 end
 ```
 
-#### world:overlapShape(shape, position, options, results)
+#### world:overlapShape(shape, position, options)
 
-Returns a list of the bodies that a [`CollisionShape2D`](#collisionshape2d) overlaps where it stands at `position`, each once, such as the bodies in the swing of a sword. A compound overlaps with every child, and a chain with each of its segments. The optional table `options` takes `rotation`, the turn of the shape in radians, `0` by default, and the keys of a [query filter](#query-filters) without `accept`, and `results` is an optional [result list](#result-lists). A rotation that is not finite raises `The rotation of a 2D physics query must be a finite number of radians.`.
+Returns a list of the bodies that a [`CollisionShape2D`](#collisionshape2d) overlaps where it stands at `position`, each once, such as the bodies in the swing of a sword. A compound overlaps with every child, and a chain with each of its segments. The optional table `options` takes `rotation`, the turn of the shape in radians, `0` by default, and the keys of a [query filter](#query-filters) without `accept`, and with the key `results`, a [result list](#result-lists). A rotation that is not finite raises `The rotation of a 2D physics query must be a finite number of radians.`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -795,11 +796,11 @@ for _, body in ipairs(world:overlapShape(swing, {30, 0}, {rotation = 0.2, ignore
 end
 ```
 
-#### world:pick(point, options, results)
+#### world:pick(point, options)
 
 Returns the list of bodies under or near `point`, each once and nearest first. This is how a click or a tap selects bodies: [`camera:screenToWorld`](graphics2d.md#camerascreentoworldx-y) turns the pointer position of [`haylen.input`](input.md) into the world point first.
 
-The optional table `options` takes `radius`, the distance in world units around the point within which bodies count, 0 by default, and the keys of a [query filter](#query-filters) without `accept`. So a finger finds thin and small bodies near it, and a radius of design units divided by the zoom of the camera keeps the same reach on the screen at every zoom. Bodies that hold the point come first, then the others by their distance from it. The argument `results` is an optional [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
+The optional table `options` takes `radius`, the distance in world units around the point within which bodies count, 0 by default, the keys of a [query filter](#query-filters) without `accept` and `results`, a [result list](#result-lists). So a finger finds thin and small bodies near it, and a radius of design units divided by the zoom of the camera keeps the same reach on the screen at every zoom. Bodies that hold the point come first, then the others by their distance from it. The key `results` of the options is a [result list](#result-lists). A radius that is negative, not finite or longer than a hundred kilometers raises `The radius of a 2D physics query must be a number from 0 to a hundred kilometers.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -866,9 +867,9 @@ local clear = world:raycastAny(m.ray2dBetween({0, 100}, {200, 100}), {mask = kWa
 print(blocked, clear) -- true true
 ```
 
-#### world:raycastAll(ray, filter, results)
+#### world:raycastAll(ray, filter)
 
-Casts a ray like `world:raycast` and returns the list of every hit that passes the filter, in order from the start of the ray, such as the walls that a bullet passes through. Hits at the same distance keep one order on every run. The list is empty when the ray hits nothing. The argument `results` is an optional [result list](#result-lists). A shot that pierces a number of targets takes the first entries of the list.
+Casts a ray like `world:raycast` and returns the list of every hit that passes the filter, in order from the start of the ray, such as the walls that a bullet passes through. Hits at the same distance keep one order on every run. The list is empty when the ray hits nothing. The key `results` of the options is a [result list](#result-lists). A shot that pierces a number of targets takes the first entries of the list.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -925,9 +926,9 @@ local blocked = world:castShapeAny(physics2d.newCapsule({0, -20}, {0, 20}, 8), {
 print(blocked) -- true
 ```
 
-#### world:castShapeAll(shape, position, motion, options, results)
+#### world:castShapeAll(shape, position, motion, options)
 
-Moves a shape like `world:castShape` and returns the list of every hit, in order from where it starts, with one hit for each part of each body it meets. The argument `results` is an optional [result list](#result-lists).
+Moves a shape like `world:castShape` and returns the list of every hit, in order from where it starts, with one hit for each part of each body it meets. The key `results` of the options is a [result list](#result-lists).
 
 ```lua
 local nodes = require('haylen.nodes')

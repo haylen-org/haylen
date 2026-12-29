@@ -59,7 +59,7 @@ function Raycasts:enter()
     self.rays = physics2d.newRayBatch(720)
     self.lanes = collections.newFloatBuffer(self.rays.size * 5)
     self.hitValues = collections.newFloatBuffer(self.rays.size * 6)
-    self.pierced = {}
+    self.piercing = {results = {}}
     self.sweeps = {
         circle = physics2d.newCircle(24),
         box = physics2d.newBox({48, 32}),
@@ -182,7 +182,7 @@ end
 function casts.pierce(test)
     local x1, y1, x2, y2 = test:ends()
     -- The shot keeps the first three hits of the ray, from the list that the test reuses.
-    local hits = test.world:raycastAll(test:ray(), nil, test.pierced)
+    local hits = test.world:raycastAll(test:ray(), test.piercing)
     for index = #hits, 4, -1 do
         hits[index] = nil
     end

@@ -114,14 +114,14 @@ PhysicsWorldQuery3DBinding::Filter PhysicsWorldQuery3DBinding::readFilter(lua_St
     return filter;
 }
 
-PhysicsWorldQuery3DBinding::ShapeOptions PhysicsWorldQuery3DBinding::readShapeOptions(lua_State* L, int index) {
+PhysicsWorldQuery3DBinding::ShapeOptions PhysicsWorldQuery3DBinding::readShapeOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
     ShapeOptions options;
     if (lua_isnoneornil(L, index)) {
         return options;
     }
 
     luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kShapeFields, kFilterFields});
+    const lua::Options fields(L, index, {kShapeFields, kFilterFields, extra});
     fields.read("rotation", options.rotation);
     readFilterFields(L, index, fields, options.filter);
     return options;
@@ -151,14 +151,17 @@ void PhysicsWorldQuery3DBinding::pushHit(lua_State* L, int worldIndex, const std
     }
 }
 
-int PhysicsWorldQuery3DBinding::beginResults(lua_State* L, int results, std::size_t count) {
-    if (lua_isnoneornil(L, results)) {
-        lua_createtable(L, static_cast<int>(count), 0);
-        return lua_gettop(L);
+int PhysicsWorldQuery3DBinding::beginResults(lua_State* L, int options, std::size_t count) {
+    if (!lua_isnoneornil(L, options)) {
+        if (lua_getfield(L, options, "results") != LUA_TNIL) {
+            lua::Table::requireType(L, "results", LUA_TTABLE);
+            return lua_gettop(L);
+        }
+
+        lua_pop(L, 1);
     }
 
-    luaL_checktype(L, results, LUA_TTABLE);
-    lua_pushvalue(L, results);
+    lua_createtable(L, static_cast<int>(count), 0);
     return lua_gettop(L);
 }
 
@@ -170,8 +173,8 @@ void PhysicsWorldQuery3DBinding::endResults(lua_State* L, int table, std::size_t
     }
 }
 
-void PhysicsWorldQuery3DBinding::pushHits(lua_State* L, const std::vector<RaycastHit3D>& hits, int results) {
-    const int table = beginResults(L, results, hits.size());
+void PhysicsWorldQuery3DBinding::pushHits(lua_State* L, const std::vector<RaycastHit3D>& hits, int options) {
+    const int table = beginResults(L, options, hits.size());
     for (std::size_t index = 0; index < hits.size(); ++index) {
         pushHit(L, 1, hits[index]);
         lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
@@ -180,8 +183,8 @@ void PhysicsWorldQuery3DBinding::pushHits(lua_State* L, const std::vector<Raycas
     endResults(L, table, hits.size());
 }
 
-void PhysicsWorldQuery3DBinding::pushBodies(lua_State* L, const std::vector<Body3D>& bodies, int results) {
-    const int table = beginResults(L, results, bodies.size());
+void PhysicsWorldQuery3DBinding::pushBodies(lua_State* L, const std::vector<Body3D>& bodies, int options) {
+    const int table = beginResults(L, options, bodies.size());
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         Physics3DBinding::pushBody(L, 1, bodies[index]);
         lua_rawseti(L, table, static_cast<lua_Integer>(index + 1));
@@ -208,14 +211,14 @@ int PhysicsWorldQuery3DBinding::raycastAny(lua_State* L) {
     return castRay(L, true);
 }
 
-// Returns every surface that the ray enters with `raycastAll(ray[, filter[, results]])`, from its start.
+// Returns every surface that the ray enters with `raycastAll(ray[, filter])`, from its start.
 int PhysicsWorldQuery3DBinding::raycastAll(lua_State* L) {
     PhysicsWorld3D& world = PhysicsWorld3DBinding::check(L);
     const auto& ray = lua::Userdata::check<haylen::math::Ray3D>(L, 2);
-    const Filter filter = readFilter(L, 3);
+    const Filter filter = readFilter(L, 3, kResultsFields);
     std::vector<RaycastHit3D> hits;
     world.raycastAll(ray, hits, filter.get());
-    pushHits(L, hits, 4);
+    pushHits(L, hits, 3);
     return 1;
 }
 
@@ -244,22 +247,22 @@ int PhysicsWorldQuery3DBinding::castShapeAll(lua_State* L) {
     const std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape = CollisionShape3DBinding::check(L, 2);
     const auto position = lua::Stack::read<haylen::math::Vec3>(L, 3);
     const auto motion = lua::Stack::read<haylen::math::Vec3>(L, 4);
-    const ShapeOptions options = readShapeOptions(L, 5);
+    const ShapeOptions options = readShapeOptions(L, 5, kResultsFields);
     std::vector<RaycastHit3D> hits;
     world.castShapeAll(*shape, {.position = position, .rotation = options.rotation}, motion, hits, options.filter.get());
-    pushHits(L, hits, 6);
+    pushHits(L, hits, 5);
     return 1;
 }
 
-// Returns every overlap of a shape where it stands with `collideShape(shape, position[, options[, results]])`.
+// Returns every overlap of a shape where it stands with `collideShape(shape, position[, options])`.
 int PhysicsWorldQuery3DBinding::collideShape(lua_State* L) {
     PhysicsWorld3D& world = PhysicsWorld3DBinding::check(L);
     const std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape = CollisionShape3DBinding::check(L, 2);
     const auto position = lua::Stack::read<haylen::math::Vec3>(L, 3);
-    const ShapeOptions options = readShapeOptions(L, 4);
+    const ShapeOptions options = readShapeOptions(L, 4, kResultsFields);
     std::vector<ShapeHit3D> hits;
     world.collideShape(*shape, {.position = position, .rotation = options.rotation}, hits, options.filter.get());
-    const int table = beginResults(L, 5, hits.size());
+    const int table = beginResults(L, 4, hits.size());
     for (std::size_t index = 0; index < hits.size(); ++index) {
         const ShapeHit3D& hit = hits[index];
         lua_createtable(L, 0, 5);
@@ -283,48 +286,48 @@ int PhysicsWorldQuery3DBinding::collideShape(lua_State* L) {
     return 1;
 }
 
-// Returns the bodies that a shape overlaps where it stands with `overlapShape(shape, position[, options[, results]])`, each once.
+// Returns the bodies that a shape overlaps where it stands with `overlapShape(shape, position[, options])`, each once.
 int PhysicsWorldQuery3DBinding::overlapShape(lua_State* L) {
     PhysicsWorld3D& world = PhysicsWorld3DBinding::check(L);
     const std::shared_ptr<const haylen::physics3d::CollisionShape3D> shape = CollisionShape3DBinding::check(L, 2);
     const auto position = lua::Stack::read<haylen::math::Vec3>(L, 3);
-    const ShapeOptions options = readShapeOptions(L, 4);
+    const ShapeOptions options = readShapeOptions(L, 4, kResultsFields);
     std::vector<Body3D> bodies;
     world.overlapShape(*shape, {.position = position, .rotation = options.rotation}, bodies, options.filter.get());
-    pushBodies(L, bodies, 5);
+    pushBodies(L, bodies, 4);
     return 1;
 }
 
-// Returns the bodies whose shape holds a point with `queryPoint(point[, filter[, results]])`.
+// Returns the bodies whose shape holds a point with `queryPoint(point[, filter])`.
 int PhysicsWorldQuery3DBinding::queryPoint(lua_State* L) {
     PhysicsWorld3D& world = PhysicsWorld3DBinding::check(L);
     const auto point = lua::Stack::read<haylen::math::Vec3>(L, 2);
-    const Filter filter = readFilter(L, 3);
+    const Filter filter = readFilter(L, 3, kResultsFields);
     std::vector<Body3D> bodies;
     world.queryPoint(point, bodies, filter.get());
-    pushBodies(L, bodies, 4);
+    pushBodies(L, bodies, 3);
     return 1;
 }
 
-// Returns the bodies whose shape overlaps a `Sphere3D` with `querySphere(sphere[, filter[, results]])`.
+// Returns the bodies whose shape overlaps a `Sphere3D` with `querySphere(sphere[, filter])`.
 int PhysicsWorldQuery3DBinding::querySphere(lua_State* L) {
     PhysicsWorld3D& world = PhysicsWorld3DBinding::check(L);
     const auto& sphere = lua::Userdata::check<haylen::math::Sphere3D>(L, 2);
-    const Filter filter = readFilter(L, 3);
+    const Filter filter = readFilter(L, 3, kResultsFields);
     std::vector<Body3D> bodies;
     world.querySphere(sphere, bodies, filter.get());
-    pushBodies(L, bodies, 4);
+    pushBodies(L, bodies, 3);
     return 1;
 }
 
-// Returns the bodies whose bounds overlap a `Box3D` with `queryBox(box[, filter[, results]])`.
+// Returns the bodies whose bounds overlap a `Box3D` with `queryBox(box[, filter])`.
 int PhysicsWorldQuery3DBinding::queryBox(lua_State* L) {
     PhysicsWorld3D& world = PhysicsWorld3DBinding::check(L);
     const auto& box = lua::Userdata::check<haylen::math::Box3D>(L, 2);
-    const Filter filter = readFilter(L, 3);
+    const Filter filter = readFilter(L, 3, kResultsFields);
     std::vector<Body3D> bodies;
     world.queryBox(box, bodies, filter.get());
-    pushBodies(L, bodies, 4);
+    pushBodies(L, bodies, 3);
     return 1;
 }
 

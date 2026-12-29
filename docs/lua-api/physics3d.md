@@ -571,7 +571,7 @@ The point, the normal, the distance and the fraction are those of the hits of [`
 
 #### Query filters
 
-Every query takes an optional filter table after its shape, or the keys of a filter in its options. An unknown key raises `Unknown option "<key>".`. A query that returns a list takes an optional table `results` as its last argument, which it fills from position 1, clears after the last item and returns, so a query that runs every frame with the same table makes no new list.
+Every query takes an optional filter table after its shape, or the keys of a filter in its options. An unknown key raises `Unknown option "<key>".`. A query that returns a list also takes the key `results`, a table which it fills from position 1, clears after the last item and returns, so a query that runs every frame with the same table makes no new list.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -613,7 +613,7 @@ Returns a hit of the ray, or `nil`, and stops at the first hit it finds instead 
 local blocked = world:raycastAny(m.ray3dBetween(eye, target), {mask = 'walls'}) ~= nil
 ```
 
-#### world:raycastAll(ray, filter, results)
+#### world:raycastAll(ray, filter)
 
 Returns the list of the hits of every surface that the ray enters, from its start, such as each wall that a bullet passes through.
 
@@ -645,7 +645,7 @@ Returns a hit of the moving shape, or `nil`, and stops at the first hit it finds
 local free = world:castShapeAny(crate, spawn, {0, -2, 0}) == nil
 ```
 
-#### world:castShapeAll(shape, position, motion, options, results)
+#### world:castShapeAll(shape, position, motion, options)
 
 Returns the list of every hit of the moving shape, from its start.
 
@@ -653,7 +653,7 @@ Returns the list of every hit of the moving shape, from its start.
 local swept = world:castShapeAll(blade, hand, {0, 0, -1.5}, {ignore = knight})
 ```
 
-#### world:collideShape(shape, position, options, results)
+#### world:collideShape(shape, position, options)
 
 Returns the list of every part of a body that the shape overlaps where it stands, as tables with `body`, `point`, `normal`, `depth` and `shape`, the part of a compound counted from one. The point is the deepest point of the overlap on the surface of the body. The normal is the unit normal of that surface, which points the way that pushes the shape out of the body. The field `depth` is how deep the shape reaches into the body, in meters. The table `options` takes `rotation` with the keys of a [filter](#query-filters).
 
@@ -663,7 +663,7 @@ for _, overlap in ipairs(world:collideShape(crate, spawn, {rotation = turn})) do
 end
 ```
 
-#### world:overlapShape(shape, position, options, results)
+#### world:overlapShape(shape, position, options)
 
 Returns the list of the bodies that the shape overlaps where it stands, each once, such as the bodies in the swing of a sword.
 
@@ -671,7 +671,7 @@ Returns the list of the bodies that the shape overlaps where it stands, each onc
 local struck = world:overlapShape(blade, hand, {rotation = swing})
 ```
 
-#### world:queryPoint(point, filter, results)
+#### world:queryPoint(point, filter)
 
 Returns the list of the bodies whose shape holds the point. A mesh, a heightfield and a plane hold no point, since they have no inside.
 
@@ -679,7 +679,7 @@ Returns the list of the bodies whose shape holds the point. A mesh, a heightfiel
 local inside = world:queryPoint(cursor, {sensors = true})
 ```
 
-#### world:querySphere(sphere, filter, results)
+#### world:querySphere(sphere, filter)
 
 Returns the list of the bodies whose shape overlaps the `Sphere3D` `sphere`, each once, such as the bodies in the blast of an explosion. A radius that is negative or past a thousand kilometers raises `The radius of the sphere of a 3D physics query must be a number from 0 to a thousand kilometers.`.
 
@@ -691,7 +691,7 @@ for _, body in ipairs(world:querySphere(m.sphere3d(blast, 4))) do
 end
 ```
 
-#### world:queryBox(box, filter, results)
+#### world:queryBox(box, filter)
 
 Returns the list of the bodies whose bounds overlap the `Box3D` `box`. Only the broad phase answers it, so it costs the least. It also finds the bodies near the box whose bounds reach into it, such as the candidates of a selection that the app checks further. A box whose smallest corner lies above its largest one on an axis raises `The box of a 3D physics query must have its smallest corner at or below its largest corner on every axis.`.
 
