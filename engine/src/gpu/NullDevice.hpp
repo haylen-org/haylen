@@ -177,6 +177,7 @@ class NullDevice final : public Device {
         return spare;
     }
     [[nodiscard]] bool isLost() const noexcept override;
+    [[nodiscard]] bool finish() override;
 
     [[nodiscard]] Buffer makeBuffer(const BufferDesc& desc) override;
     [[nodiscard]] Image makeImage(const ImageDesc& desc) override;

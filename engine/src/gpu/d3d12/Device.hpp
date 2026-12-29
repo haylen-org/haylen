@@ -86,6 +86,7 @@ class Device final : public gpu::Device {
     void readPools(std::vector<Pool>& pools) const override;
     [[nodiscard]] std::size_t getSpareBytes() const noexcept override;
     [[nodiscard]] bool isLost() const noexcept override;
+    [[nodiscard]] bool finish() override;
 
     [[nodiscard]] Buffer makeBuffer(const BufferDesc& desc) override;
     [[nodiscard]] Image makeImage(const ImageDesc& desc) override;
@@ -512,6 +513,9 @@ class Device final : public gpu::Device {
     bool displayP3Asked = false;
     DXGI_FORMAT swapchainColor = direct3d::Formats::kSwapchainColor;
     bool lost = false;
+
+    // Whether the GPU went silent, after which it may still work.
+    bool silent = false;
 
     std::unique_ptr<DescriptorHeap> textureViews;
     std::unique_ptr<DescriptorHeap> samplerViews;

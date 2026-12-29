@@ -307,7 +307,19 @@ std::uint8_t Device::getSampledCounts(VkFormat format, std::uint8_t sampleCounts
     return static_cast<std::uint8_t>(sampled & sampleCounts & ~1U);
 }
 
-// The device waits for the GPU and destroys what it made in the order its objects need: the ones that frames used, the frames, and the swapchains before the logical device. A GPU that went silent is waited for no more, since it would hold the app for good.
+// The swapchains go although the GPU may still draw into them, since the window takes the ones of the next device only then.
+bool Device::finish() {
+    if (waitForWork()) {
+        return true;
+    }
+
+    prepared->close();
+    compiles.close();
+    chains.clear();
+    return false;
+}
+
+// The device waits for the GPU and destroys what it made in the order its objects need: the ones that frames used, the frames, and the swapchains before the logical device.
 void Device::shutdown() noexcept {
     if (!context) {
         return;

@@ -551,8 +551,21 @@ void Device::waitFor(ID3D12Fence& passed, std::uint64_t value) {
     const GpuWait wait(adapterName);
     if (!wait.until([this](std::chrono::milliseconds slice) { return WaitForSingleObject(fenceEvent.Get(), static_cast<DWORD>(slice.count())) != WAIT_TIMEOUT; })) {
         lost = true;
+        silent = true;
         core::Log::error("{}", wait.describeSilence());
     }
+}
+
+// Direct3D 12 keeps nothing that its GPU still reads. The swapchains go all the same, since the window takes the ones of the next device only then.
+bool Device::finish() {
+    waitIdle();
+    if (!silent) {
+        return true;
+    }
+
+    compiles.close();
+    chains.clear();
+    return false;
 }
 
 // The fence of the frames advances only with commits, which readbacks and released objects count on, so waiting for the queue to drain signals a fence of its own.

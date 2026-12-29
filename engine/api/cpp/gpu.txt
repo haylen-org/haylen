@@ -966,6 +966,7 @@ haylen::gpu::Device::endOcclusionQuery() -> void
 haylen::gpu::Device::endOcclusionQuery() -> void required
 haylen::gpu::Device::endPass() -> void
 haylen::gpu::Device::endPass() -> void required
+haylen::gpu::Device::finish() -> bool
 haylen::gpu::Device::generateMipmaps(Image) -> void
 haylen::gpu::Device::generateMipmaps(Image) -> void required
 haylen::gpu::Device::getAdapterName() -> std::string const

@@ -167,6 +167,10 @@ void NullDevice::readPools(std::vector<Pool>& pools) const {
     });
 }
 
+bool NullDevice::finish() {
+    return !silent;
+}
+
 bool NullDevice::isLost() const noexcept {
     return lost;
 }

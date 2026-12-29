@@ -249,7 +249,7 @@ std::vector<std::exception_ptr> Device::releaseGpu(std::unique_ptr<gpu::Device> 
     state->lastSlot = std::max(state->lastSlot, state->gpu->getLastSlot());
     standIn->continueHandles(++state->losses, state->lastSlot);
     state->samplers.leave(*standIn);
-    state->gpu = std::move(standIn);
+    state->gpu.replace(std::move(standIn));
     return failures;
 }
 
@@ -279,7 +279,7 @@ bool Device::canRestore(const gpu::Device& replacement) const {
 }
 
 void Device::restore(std::unique_ptr<gpu::Device> replacement) {
-    state->gpu = std::move(replacement);
+    state->gpu.replace(std::move(replacement));
     restoreObjects();
 }
 

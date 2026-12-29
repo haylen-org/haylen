@@ -109,6 +109,7 @@ class Device final : public gpu::Device {
     void readPools(std::vector<Pool>& pools) const override;
     [[nodiscard]] std::size_t getSpareBytes() const noexcept override;
     [[nodiscard]] bool isLost() const noexcept override;
+    [[nodiscard]] bool finish() override;
 
     [[nodiscard]] Buffer makeBuffer(const BufferDesc& desc) override;
     [[nodiscard]] Image makeImage(const ImageDesc& desc) override;

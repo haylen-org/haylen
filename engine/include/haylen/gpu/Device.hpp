@@ -1045,6 +1045,11 @@ class Device {
     // Whether the device stopped working, such as after a reset of the GPU or a lost context, after which the platform creates a new device that takes over the objects of the lost one. A lost device records nothing and throws nothing for it, a read answers a `Readback` that fails as it is polled, and `getPipelineState` answers `Ready` for every pipeline, so nothing waits for one. Each object that it is asked to make or to import takes a handle of its own that names nothing there, under which the new device makes the object. A GPU that finishes none of the work that the device waits for within `kSilenceLimit`, or `kProcessorSilenceLimit` where the processor draws, counts as lost too, since a driver that failed may never tell.
     [[nodiscard]] virtual bool isLost() const noexcept = 0;
 
+    // Waits until the GPU finished the work of the device, whose owner calls it last, and gives whether the device may be destroyed. A GPU that went silent may still read the memory of the device, which then lets go of its windows and its threads and stays as it is until the process ends. A graphics API that keeps what its GPU reads, as OpenGL does, answers `true`.
+    [[nodiscard]] virtual bool finish() {
+        return true;
+    }
+
     [[nodiscard]] virtual Buffer makeBuffer(const BufferDesc& desc) = 0;
     [[nodiscard]] virtual Image makeImage(const ImageDesc& desc) = 0;
     [[nodiscard]] virtual Sampler makeSampler(const SamplerDesc& desc) = 0;

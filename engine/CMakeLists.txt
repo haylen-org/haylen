@@ -627,6 +627,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/gpu/ContractWindowTransactions.cpp
   src/gpu/DescriptionReader.cpp
   src/gpu/DescriptionWriter.cpp
+  src/gpu/DeviceOwner.cpp
   src/gpu/DeviceRequests.cpp
   src/gpu/DeviceRequestsService.cpp
   src/gpu/EmbeddedDevice.cpp

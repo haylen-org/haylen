@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "CounterPlugin.h"
+#include "gpu/DeviceOwner.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/AppPlugins.hpp"
@@ -667,10 +668,11 @@ class PlayerTest : public ::testing::Test {
 
         bool told = false;
         test::LogListener listener([&told](core::Log::Level, std::string_view line) { told = told || line.find("The app goes on") != std::string_view::npos; });
+        const std::size_t kept = gpu::DeviceOwner::getKeptCount();
         made.back()->fallSilent();
         Player::frame(1.0 / 60.0);
         Player::frame(1.0 / 60.0);
-        const bool replaced = told && made.size() == 2 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
+        const bool replaced = told && made.size() == 2 && gpu::DeviceOwner::getKeptCount() == kept + 1 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
         Player::cleanup();
         return replaced ? Outcome::Clean : Outcome::DeviceNotReplaced;
     }

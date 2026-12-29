@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "gpu/ContractSurface.hpp"
+#include "gpu/DeviceOwner.hpp"
 #include "gpu/LentDevice.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/GraphicsDeviceClient.hpp"
@@ -24,7 +25,7 @@ class UnderDevice final : public LentDevice {
     UnderDevice(std::unique_ptr<Device> lent, std::unique_ptr<ContractSurface> window);
 
     // It ends before the surfaces that it draws into.
-    std::unique_ptr<Device> device;
+    DeviceOwner device;
 };
 
 } // namespace haylen::gpu

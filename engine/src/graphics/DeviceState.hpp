@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "gpu/DeviceOwner.hpp"
 #include "graphics/CaptureRequest.hpp"
 #include "graphics/DeviceObjects.hpp"
 #include "graphics/ImageClears.hpp"
@@ -47,7 +48,7 @@ struct DeviceState {
     DeviceState(std::unique_ptr<gpu::Device> device, core::JobSystem& workers) : jobs(workers), gpu(std::move(device)), preparations(workers, core::JobSystem::Pool::Task), pipelineCompiles(workers, core::JobSystem::Pool::Task), pipelineWrites(workers, core::JobSystem::Pool::Io), samplers(*gpu), objects(workers), streaming(workers) {}
 
     core::JobSystem& jobs;
-    std::unique_ptr<gpu::Device> gpu;
+    gpu::DeviceOwner gpu;
 
     // How many GPU devices took the place of another one, counting those that stood in for a lost one, the largest slot that a handle of any of them named, the graphics API, the name and the capabilities of the last one that was lost, and whether the passes are measured, which the next device takes over.
     std::uint32_t losses = 0;
