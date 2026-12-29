@@ -1,6 +1,6 @@
 """Cuts the icons and the creatures of the Events tests out of the sheets painted for them.
 
-The sheets are painted with the "codex" command line in the style of the README of the test project on flat magenta: `icons.png`, twelve icons in a grid of four columns and three rows, and `creatures.png`, the bat flapping in the top row and the dragon walking in the bottom one, two frames each. Run it from the repository with `uv run samples/tests/tools/events/pack-art.py <folder of the sheets>`. The icons land in cells of 128 pixels in `content/events/icons.png`, and every creature in cells of 256 in `content/events/<name>.png`, where both of its frames keep the place and the scale they were painted at, so the frames hold one pivot.
+The sheets are painted with the "codex" command line in the style of the README of the test project on flat magenta: `icons.png`, twelve icons in a grid of four columns and three rows, and `creatures.png`, the bat flapping in the top row and the dragon walking in the bottom one, two frames each. Run it from the repository with `uv run samples/tests/tools/events/pack-art.py <folder of the sheets>`. The icons land in cells of 128 pixels in `content/events/icons.png`, and every creature in cells of 256 in `content/events/<name>.png`, where both of its frames keep the scale they were painted at and the second one lies with its body over the body of the first, so the wings and the legs move around a body that stays in place.
 """
 
 import sys
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from haylen_art.painted_sheet import PaintedSheet
 from haylen_art.png_image import Image
+from haylen_art.sprite_frame import SpriteFrame
 
 
 class EventArt:
@@ -50,13 +51,23 @@ class EventArt:
         half = sheet.width // 2
         size = EventArt.CREATURE
         for name, row, rest in EventArt.CREATURES:
-            boxes = [PaintedSheet.bounds(PaintedSheet.key(sheet.crop(column * half, row * half, half, half)), 24) for column in range(2)]
+            keyed = [PaintedSheet.key(sheet.crop(column * half, row * half, half, half)) for column in range(2)]
+            pair = Image.blank(half * 2, half)
+            for column in range(2):
+                pair.paste(keyed[column], column * half, 0)
+            shifts = [(0, 0), SpriteFrame(half, 0, half, half).offset(pair, SpriteFrame(0, 0, half, half))]
+
+            # The boxes count from the body, so the one that holds both frames cuts each of them around it.
+            boxes = []
+            for image, (shift_x, shift_y) in zip(keyed, shifts, strict=True):
+                left, top, right, bottom = PaintedSheet.bounds(image, 24)
+                boxes.append((left - shift_x, top - shift_y, right - shift_x, bottom - shift_y))
             x0, y0 = min(box[0] for box in boxes), min(box[1] for box in boxes)
             x1, y1 = max(box[2] for box in boxes) + 1, max(box[3] for box in boxes) + 1
             factor = EventArt.CREATURE_ROOM / max(x1 - x0, y1 - y0)
             result = Image.blank(size * 2, size)
-            for column in range(2):
-                frame = PaintedSheet.cut(sheet, (column * half + x0, row * half + y0, column * half + x1, row * half + y1), factor)
+            for column, (shift_x, shift_y) in enumerate(shifts):
+                frame = PaintedSheet.cut(sheet, (column * half + x0 + shift_x, row * half + y0 + shift_y, column * half + x1 + shift_x, row * half + y1 + shift_y), factor)
                 top = size - 8 - frame.height if rest == "ground" else (size - frame.height) // 2
                 result.paste(frame, column * size + (size - frame.width) // 2, max(0, top))
             result.write(EventArt.CONTENT / f"{name}.png")

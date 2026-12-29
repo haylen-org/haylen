@@ -1,10 +1,11 @@
 """Checks that the frames of every animated sheet of the samples hold one pivot, so no animation dances.
 
-The file `tools/haylen_art/sprite-sheets.json` declares every animated sheet of the repository: an atlas whose tags or numbered frames are its clips, a grid whose clips list their cells, or a Tiled tileset whose animated tiles are its clips. A sheet names the pivot its clips keep, and `pivots` gives a clip another one: `base` for characters and objects that stand on the ground, whose feet stay on one line and whose head and torso stay over one point, `foot` for things fixed at their base that move above it, such as a torch whose flame flickers over its bracket, whose lowest part stays on one point, or `center` for items that spin in place, whose middle stays on one point. A clip that moves the body on purpose, such as an attack that lunges or a death that falls, is listed under `free` with the reason. Trimmed atlas frames count from their place in the untrimmed frame, and a clip of a tileset painted over another tile, such as a torch on a wall, names that tile under `behind`, so only what differs from it counts. Run it with `uv run python -m haylen_art.sprite_sheets`, which prints every clip that drifts and fails when one does, and with `--align <sheet>` to move the content of every frame of a grid or a tileset whose clips drift inside its cell, onto the middle pivot of its clip, and save the image.
+The file `tools/haylen_art/sprite-sheets.json` declares every animated sheet of the repository: an atlas whose tags or numbered frames are its clips, a grid whose clips list their cells, or a Tiled tileset whose animated tiles are its clips. A sheet names the pivot its clips keep, and `pivots` gives a clip another one: `base` for characters and objects that move over the ground, whose feet stay near one line while a step lifts them and whose head and torso stay over one point, `stand` for characters that stand or rest, whose feet stay on the line of the ground in every frame, `body` for creatures whose body stays in place while large wings or legs move around it, whose whole picture is laid over the first frame to find where the body went, `foot` for things fixed at their base that move above it, such as a torch whose flame flickers over its bracket, whose lowest part stays on one point, or `center` for items that spin in place, whose middle stays on one point. A clip that moves the body on purpose, such as an attack that lunges or a death that falls, is listed under `free` with the reason, which never says that a body stays in place, since the pivot `body` measures that. Trimmed atlas frames count from their place in the untrimmed frame, and a clip of a tileset painted over another tile, such as a torch on a wall, names that tile under `behind`, so only what differs from it counts. Run it with `uv run python -m haylen_art.sprite_sheets`, which prints every clip that drifts and fails when one does, and with `--align <sheet>` to move every frame of the clips that drift onto the middle pivot of its clip: the content of its cell in a grid or a tileset, whose image it saves, and the place in the untrimmed frame in an atlas, whose description it saves.
 """
 
 import json
 import re
+import statistics
 import sys
 from pathlib import Path
 from typing import ClassVar
@@ -20,7 +21,9 @@ class SpriteSheets:
     MANIFEST = Path(__file__).with_name("sprite-sheets.json")
     NUMBERED = re.compile(r"^(.*?)[-_ ](\d+)(\.png)?$")
     # The measures of `SpriteFrame.measure` that each pivot keeps across and down.
-    PIVOT_MEASURES: ClassVar[dict[str, tuple[int, ...]]] = {"base": (1, 0), "foot": (4, 0), "center": (2, 3)}
+    PIVOT_MEASURES: ClassVar[dict[str, tuple[int, ...]]] = {"base": (1, 0), "stand": (1, 0), "foot": (4, 0), "center": (2, 3)}
+    # The spread in pixels up to which a direction counts as still, so an alignment moves no frame along it.
+    STILL = 1.5
 
     @staticmethod
     def atlas_clips(path: Path) -> dict[str, list[SpriteFrame]]:
@@ -91,20 +94,36 @@ class SpriteSheets:
         return max(measure[index] for measure in measures) - min(measure[index] for measure in measures)
 
     @staticmethod
+    def places(frames: list[SpriteFrame], image: Image, pivot: str) -> list[tuple[float, float]]:
+        """Returns where the pivot of each frame lies, which the pivot `body` counts from the first frame."""
+        if pivot == "body":
+            return [frame.offset(image, frames[0]) for frame in frames]
+        across, down = SpriteSheets.PIVOT_MEASURES[pivot]
+        return [(measure[across], measure[down]) for measure in (frame.measure(image) for frame in frames)]
+
+    @staticmethod
     def drift(frames: list[SpriteFrame], image: Image, pivot: str) -> str | None:
         """Describes how far the frames of a clip move off their pivot, or returns nothing when they hold it."""
+        width, height = frames[0].full
+        if pivot == "body":
+            offsets = SpriteSheets.places(frames, image, pivot)
+            across, down = SpriteSheets.spread(offsets, 0), SpriteSheets.spread(offsets, 1)
+            if max(across, down) > max(2.0, max(width, height) * 0.015):
+                return f"the body moves {across:.0f} pixels sideways and {down:.0f} pixels up and down"
+            return None
+
         measures = [measure for measure in (frame.measure(image) for frame in frames) if measure]
         if len(measures) < 2:
             return None
-        width, height = frames[0].full
         if pivot == "foot":
             across, feet = SpriteSheets.spread(measures, 4), SpriteSheets.spread(measures, 0)
             if across > max(3.0, width * 0.04) or feet > max(3.0, height * 0.04):
                 return f"the lowest part moves {across:.1f} pixels sideways and {feet:.1f} pixels up and down"
             return None
-        if pivot == "base":
+        if pivot in ("base", "stand"):
             torso, feet = SpriteSheets.spread(measures, 1), SpriteSheets.spread(measures, 0)
-            if torso > max(3.0, width * 0.04) or feet > max(3.0, height * 0.10):
+            lift = max(1.0, height * 0.005) if pivot == "stand" else max(3.0, height * 0.10)
+            if torso > max(3.0, width * 0.04) or feet > lift:
                 return f"the head and torso move {torso:.1f} pixels sideways and the feet {feet:.1f} pixels up and down"
             return None
         across, down = SpriteSheets.spread(measures, 2), SpriteSheets.spread(measures, 3)
@@ -129,27 +148,47 @@ class SpriteSheets:
                     image.pixels[destination : destination + 4] = cell.pixels[source : source + 4]
 
     @staticmethod
+    def retrim(entries: list[dict], frame: SpriteFrame, shift_x: int, shift_y: int, clip: str) -> None:
+        """Moves the place of a trimmed frame of an atlas inside its untrimmed frame, and stops when it has no room there."""
+        entry = next(entry for entry in entries if (entry["frame"]["x"], entry["frame"]["y"]) == (frame.x, frame.y))
+        left, top = frame.left + shift_x, frame.top + shift_y
+        if left < 0 or top < 0 or left + frame.width > frame.full[0] or top + frame.height > frame.full[1]:
+            sys.exit(f'A frame of the clip "{clip}" has no room in its untrimmed frame to move onto the pivot.')
+        entry["spriteSourceSize"]["x"], entry["spriteSourceSize"]["y"] = left, top
+
+    @staticmethod
     def align(sheet: dict) -> int:
-        """Moves the content of every frame of the drifting clips of a grid or a tileset onto the middle pivot of its clip, saves the image and returns how many frames moved."""
+        """Moves every frame of the drifting clips of a sheet onto the middle pivot of its clip, or the feet of one that stands onto the line of its lowest frame, saves the image, or the description of an atlas, and returns how many frames moved."""
         path = SpriteSheets.image_of(sheet)
         image = Image.read(path)
+        description = Repository.ROOT / sheet["atlas"] if "atlas" in sheet else None
+        document = json.loads(description.read_text(encoding="utf-8")) if description else {"frames": []}
+        entries = list(document["frames"].values()) if isinstance(document["frames"], dict) else document["frames"]
         free = sheet.get("free", {})
         moved = 0
         for clip, frames in SpriteSheets.clips_of(sheet):
             pivot = sheet.get("pivots", {}).get(clip, sheet["pivot"])
             if clip in free or not SpriteSheets.drift(frames, image, pivot):
                 continue
-            measures = [frame.measure(image) for frame in frames]
-            across, down = SpriteSheets.PIVOT_MEASURES[pivot]
-            target_x = sorted(measure[across] for measure in measures)[len(measures) // 2]
-            target_y = sorted(measure[down] for measure in measures)[len(measures) // 2]
-            for frame, measure in zip(frames, measures, strict=True):
-                shift_x, shift_y = round(target_x - measure[across]), round(target_y - measure[down])
+            places = SpriteSheets.places(frames, image, pivot)
+            target_x, target_y = (statistics.median(place[axis] for place in places) for axis in (0, 1))
+            if pivot == "stand":
+                target_y = max(place[1] for place in places)
+            across, down = (SpriteSheets.spread(places, axis) > SpriteSheets.STILL for axis in (0, 1))
+            for frame, place in zip(frames, places, strict=True):
+                shift_x, shift_y = round(target_x - place[0]) if across else 0, round(target_y - place[1]) if down else 0
                 if shift_x == 0 and shift_y == 0:
                     continue
-                SpriteSheets.move(image, frame, shift_x, shift_y, clip)
+                if description:
+                    SpriteSheets.retrim(entries, frame, shift_x, shift_y, clip)
+                else:
+                    SpriteSheets.move(image, frame, shift_x, shift_y, clip)
                 moved += 1
-        image.write(path)
+
+        if description:
+            description.write_text(json.dumps(document, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        else:
+            image.write(path)
         return moved
 
     @staticmethod
@@ -193,9 +232,9 @@ class SpriteSheets:
     def main() -> None:
         sheets = json.loads(SpriteSheets.MANIFEST.read_text(encoding="utf-8"))["sheets"]
         if len(sys.argv) == 3 and sys.argv[1] == "--align":
-            sheet = next((sheet for sheet in sheets if sys.argv[2] in (sheet.get("grid"), sheet.get("tileset"))), None)
+            sheet = next((sheet for sheet in sheets if sys.argv[2] in (sheet.get("atlas"), sheet.get("grid"), sheet.get("tileset"))), None)
             if sheet is None:
-                sys.exit(f"The manifest declares no grid or tileset `{sys.argv[2]}`.")
+                sys.exit(f"The manifest declares no sheet `{sys.argv[2]}`.")
             print(f"Moved {SpriteSheets.align(sheet)} frames of `{sys.argv[2]}` onto the pivots of their clips.")
             return
         problems = [f"The animated sheet `{path}` is not declared in `tools/haylen_art/sprite-sheets.json`." for path in SpriteSheets.undeclared(sheets)]
