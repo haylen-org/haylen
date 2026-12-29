@@ -1,8 +1,11 @@
 package com.haylen.app.uitests
 
 import android.graphics.Point
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import java.util.regex.Pattern
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,6 +22,9 @@ class LongListTests : TestProjectCase() {
         // The start of the status line of the test, such as "The list shows islands 1 to 9 of 100,000, with 1 page loaded and 14 recycled cells.".
         const val STATUS = "The list shows islands"
         val CELLS = Regex("""and (\d+) recycled cells""")
+        const val ENTRIES = 100_000
+        // The entries that a service walks one by one, more than the list shows at once on a tablet.
+        const val WALK = 40
     }
 
     override val code = "GUI-022"
@@ -38,6 +44,49 @@ class LongListTests : TestProjectCase() {
         assertTrue("The list goes from $before to $after cells as it scrolls instead of recycling the ones it has.", after <= before * 2)
         saveScreenshot("long-list-cells")
     }
+
+    // TalkBack goes up from an entry to the node that scrolls it, reads how many entries it has, asks it for a page once it stands on the last entry that shows, and brings each entry into view as it moves on. The list holds only the entries around its view, so each move finds an entry that came with the one before.
+    @Test
+    fun aServiceWalksTheListByPagesAndByEntries() {
+        waitForKeyboard()
+        device.pressBack()
+        waitUntil("The keyboard stays open after the back button.") { !isKeyboardShown() }
+        waitFor(FIRST_ENTRY)
+        val list = checkNotNull(listAround(1)) { "Nothing around the entry 1 scrolls." }
+        assertEquals("The list tells another count than its entries.", ENTRIES, list.collectionInfo.rowCount)
+
+        val last = shownPlaces().max()
+        assertTrue("The list refuses a page toward its end.", list.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD))
+        waitUntil("The page of the list does not follow the entry $last.") { shownPlaces().let { it.isNotEmpty() && it.min() in 2..last + 1 && it.max() > last } }
+
+        for (place in shownPlaces().max()..shownPlaces().max() + WALK) {
+            waitUntil("The tree holds no entry $place as the service moves to it.") { findEntry(place) != null }
+            findEntry(place)?.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
+            waitUntil("The entry $place does not come into view.") { shownPlaces().contains(place) }
+        }
+        saveScreenshot("long-list-walk")
+    }
+
+    // The entries of the list as an accessibility service reads them, each with its place, which counts from 1.
+    private fun entries(): Map<Int, AccessibilityNodeInfo> {
+        val root = InstrumentationRegistry.getInstrumentation().uiAutomation.rootInActiveWindow ?: return emptyMap()
+        val found = mutableMapOf<Int, AccessibilityNodeInfo>()
+        val pending = ArrayDeque(listOf(root))
+        while (pending.isNotEmpty()) {
+            val node = pending.removeFirst()
+            if (node.contentDescription != null && ANY_ENTRY.matcher(node.contentDescription).matches()) {
+                node.collectionItemInfo?.let { found[it.rowIndex + 1] = node }
+            }
+            (0 until node.childCount).mapNotNullTo(pending) { node.getChild(it) }
+        }
+        return found
+    }
+
+    private fun findEntry(place: Int): AccessibilityNodeInfo? = entries()[place]
+
+    private fun shownPlaces(): List<Int> = entries().filterValues { it.isVisibleToUser }.keys.sorted()
+
+    private fun listAround(place: Int): AccessibilityNodeInfo? = generateSequence(findEntry(place)) { it.parent }.firstOrNull { it.isScrollable }
 
     // The flicks go between the first and the last entry that the list shows, since the card with the code takes the lower part of a small screen.
     private fun round(top: Point) {
