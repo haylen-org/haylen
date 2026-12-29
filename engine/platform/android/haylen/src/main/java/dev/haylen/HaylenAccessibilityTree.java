@@ -19,6 +19,7 @@ import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -381,6 +382,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private final int[] location = new int[2];
     private NodeProvider provider;
     private long focused;
+    // The elements that a service moved its focus to and whose focus the engine was asked for, the oldest first, until the engine answers.
+    private final ArrayDeque<Long> followed = new ArrayDeque<>();
     private boolean asked;
     private String announcement = "";
     private boolean interrupting;
@@ -546,16 +549,46 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         moveFocus(focusedId);
     }
 
-    // A focus that moved in the UI moves the input focus of the virtual views and the accessibility focus of a running screen reader along. The focus is known before both move, since they report it back, and a focus that the engine gave never asks the engine for it again.
+    // A focus that moved in the UI moves the input focus of the virtual views and the accessibility focus of a running screen reader along. The focus is known before both move, since they report it back, and a focus that the engine gave never asks the engine for it again. The answer to an element that the reader left since moves neither, so a reader that goes on fast never comes back.
     private void moveFocus(long focusedId) {
         Integer virtualId = latest.getVirtualId(focusedId);
         boolean moved = focusedId != focused;
         focused = focusedId;
+        if (moved && isLateAnswer(focusedId)) {
+            return;
+        }
+
         followInputFocus(virtualId);
 
         if (moved && virtualId != null && manager.isTouchExplorationEnabled()) {
             getAccessibilityNodeProvider(view).performAction(virtualId, AccessibilityNodeInfoCompat.ACTION_ACCESSIBILITY_FOCUS, null);
         }
+    }
+
+    // Moves the focus of the UI to an element that a service moved its own focus to, unless it is there or on its way there.
+    private void askForFocus(Element element) {
+        long expected = followed.isEmpty() ? focused : followed.getLast();
+        if ((element.actions & ACTION_FOCUS) == 0 || element.id == expected) {
+            return;
+        }
+
+        followed.addLast(element.id);
+        nativePerform(element.id, ACTION_FOCUS, 0, 0, null);
+    }
+
+    // The engine answers in the order it was asked and may leave out an element that takes no focus, so an answer ends the ones before it too, and a focus that no reader asked for ends them all.
+    private boolean isLateAnswer(long focusedId) {
+        if (!followed.contains(focusedId)) {
+            followed.clear();
+            return false;
+        }
+
+        long answered = followed.removeFirst();
+        while (answered != focusedId) {
+            answered = followed.removeFirst();
+        }
+
+        return !followed.isEmpty();
     }
 
     // The node of the control that holds the focus of the UI reads as focused, as the node of a native control that holds the input focus does, so services and UI tests see where the focus is. Each update of the elements moves it, and the virtual views take the input focus only while the surface holds the focus of its window, since a native view that edits a field holds it then.
@@ -578,8 +611,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     @Override
     protected void onVirtualViewKeyboardFocusChanged(int virtualViewId, boolean hasFocus) {
         Element element = hasFocus ? latest.findByVirtualId(virtualViewId) : null;
-        if (element != null && (element.actions & ACTION_FOCUS) != 0 && element.id != focused) {
-            nativePerform(element.id, ACTION_FOCUS, 0, 0, null);
+        if (element != null) {
+            askForFocus(element);
         }
     }
 
@@ -693,6 +726,12 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
             listVirtualViews(id, virtualViewIds);
         }
+    }
+
+    // The surface takes the input focus for the keys of the app, but it is no control of its own, and a screen reader reads the texts inside a node that takes the focus as part of that node instead of stopping at each of them.
+    @Override
+    protected void onPopulateNodeForHost(@NonNull AccessibilityNodeInfoCompat node) {
+        node.setFocusable(false);
     }
 
     // The classes of Android widgets tell services how to describe each role. A menu is the list that the popup menus of Android show, and a link, which no class of Android describes, is a text that activates.
@@ -933,9 +972,14 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         return new int[] {start, last};
     }
 
-    // A service that moves its accessibility focus to an element moves the focus of the UI there.
+    // A service that moves its accessibility focus to an element moves the focus of the UI there. The helper also tells a view that lost the input focus as focused, which a screen reader follows back to it, so that event tells a change of the view instead, as a view of Android does.
     @Override
     protected void onPopulateEventForVirtualView(int virtualViewId, @NonNull AccessibilityEvent event) {
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_FOCUSED && virtualViewId != getKeyboardFocusedVirtualViewId()) {
+            event.setEventType(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
+            event.setContentChangeTypes(AccessibilityEvent.CONTENT_CHANGE_TYPE_UNDEFINED);
+        }
+
         Element element = latest.findByVirtualId(virtualViewId);
         if (element == null) {
             return;
@@ -951,8 +995,8 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             return;
         }
 
-        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED && (element.actions & ACTION_FOCUS) != 0 && element.id != focused) {
-            nativePerform(element.id, ACTION_FOCUS, 0, 0, null);
+        if (event.getEventType() == AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED) {
+            askForFocus(element);
         }
     }
 

@@ -9,6 +9,9 @@ import static org.junit.Assert.assertTrue;
 import android.app.Instrumentation;
 import android.graphics.Rect;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityEvent;
+import android.widget.FrameLayout;
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.customview.widget.ExploreByTouchHelper;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -32,6 +35,8 @@ import org.junit.runner.RunWith;
 public class HaylenAccessibilityTreeTest {
     private final Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
     private View view;
+    // The element that holds the focus of the UI in the next update.
+    private long focused;
     private HaylenAccessibilityTree tree;
 
     // The tree tells the engine library that a service reads it, so the library that holds its natives loads first.
@@ -145,6 +150,46 @@ public class HaylenAccessibilityTreeTest {
         assertTrue(node.getActionList().contains(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_TEXT));
     }
 
+    // The surface takes the keys of the app without being a control, so a screen reader stops at the texts inside it instead of reading them as a part of it.
+    @Test
+    public void describesTheSurfaceAsNoControlOfItsOwn() {
+        instrumentation.runOnMainSync(() -> view.setFocusable(true));
+        replace(element(1, 0, 0, "text", "Beside the list of the system", 0, 0, 200, 40, 0, false));
+
+        assertFalse(node(ExploreByTouchHelper.HOST_ID).isFocusable());
+    }
+
+    // A screen reader follows the control that tells that it took the focus. A control that lost the focus tells a change of itself alone, as a view of Android does, since a reader that followed it would move the focus of the UI back to it, and the two would never rest.
+    @Test
+    public void tellsOnlyTheControlThatTookTheFocusAsFocused() {
+        instrumentation.getUiAutomation();
+        List<String> told = new ArrayList<>();
+        instrumentation.runOnMainSync(() -> listenTo(told));
+        focused = 7;
+        replace(button(7, 0, "Play", 0, 0), button(8, 1, "Options", 60, 0));
+        told.clear();
+
+        focused = 8;
+        change(new long[0]);
+        assertEquals(List.of("TYPE_WINDOW_CONTENT_CHANGED Play", "TYPE_VIEW_FOCUSED Options"), told);
+    }
+
+    // Puts the view under a parent that keeps the events of its elements, and gives it the input focus, as the surface of the app has it.
+    private void listenTo(List<String> told) {
+        ViewGroup parent = new FrameLayout(instrumentation.getTargetContext()) {
+            @Override
+            public boolean requestSendAccessibilityEvent(View child, AccessibilityEvent event) {
+                told.add(AccessibilityEvent.eventTypeToString(event.getEventType()) + " " + event.getContentDescription());
+                return true;
+            }
+        };
+        view.setFocusable(true);
+        view.setFocusableInTouchMode(true);
+        parent.addView(view);
+        view.layout(0, 0, 200, 200);
+        assertTrue(view.requestFocus());
+    }
+
     // An element as a test gives it, which the records of the engine carry.
     private static final class Given {
         static final String[] ROLES = {"group", "text", "heading", "image", "button", "checkBox", "switch", "radioGroup", "radioButton", "tabList", "tab", "slider", "textField", "comboBox", "progressBar", "list", "menu", "menuItem", "scrollArea", "link", "dialog", "alert", "playArea"};
@@ -224,7 +269,7 @@ public class HaylenAccessibilityTreeTest {
     private void update(boolean replaces, long[] removed, Given... elements) {
         ByteArrayOutputStream records = new ByteArrayOutputStream();
         write(records, 1, replaces ? 1 : 0);
-        write(records, 8, 0);
+        write(records, 8, focused);
         write(records, 4, removed.length);
         for (long id : removed) {
             write(records, 8, id);
