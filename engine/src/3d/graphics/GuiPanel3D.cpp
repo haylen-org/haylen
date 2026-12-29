@@ -110,7 +110,7 @@ ui::Surface::Options GuiPanel3D::State::makeSurface(float wanted) const noexcept
     return {
         .width = std::max(1, static_cast<int>(std::round(units.x * scale))),
         .height = std::max(1, static_cast<int>(std::round(units.y * scale))),
-        .scale = scale,
+        .pixelDensity = scale,
         .clear = options.clearColor,
         .mipmaps = panels->getEngine().getGraphics().getGpu().getCapabilities().getFormat(gpu::Device::PixelFormat::Rgba8).mipmaps,
     };
@@ -143,7 +143,7 @@ GuiPanel3D::GuiPanel3D(std::shared_ptr<GuiPanels3D> sharedPanels, const Options&
     current.surface = current.panels->getUi().createSurface(current.makeSurface(value.resolution > 0.0F ? value.resolution : State::kFirstDensity), std::move(owner));
     current.surface->setDecorative(value.decorative);
     current.surface->setScreenMap([this](math::Vec2 point) { return getScreenPoint(point); });
-    current.density = current.surface->getScale();
+    current.density = current.surface->getPixelDensity();
     current.panels->add(*this);
 }
 
@@ -177,7 +177,7 @@ void GuiPanel3D::setOptions(const Options& value) {
     if (current.panels->isRunning()) {
         const ui::Surface::Options shown = current.makeSurface(value.resolution > 0.0F ? value.resolution : current.density);
         current.surface->reshape(shown);
-        current.density = shown.scale;
+        current.density = shown.pixelDensity;
     }
 }
 
@@ -273,7 +273,7 @@ bool GuiPanel3D::settle() {
     }
 
     current.surface->reshape(shown);
-    current.density = shown.scale;
+    current.density = shown.pixelDensity;
     current.changed = true;
     return true;
 }

@@ -52,7 +52,7 @@ SurfaceRunner::~SurfaceRunner() = default;
 // The design units of a surface are its UI units, so the places that its GUIs tell the app, such as those of their events, are the ones that the app hands it.
 void SurfaceRunner::updateViewport() {
     const math::Vec2 pixels = surface->getPixelSize();
-    const float scale = surface->getScale();
+    const float scale = surface->getPixelDensity();
     const math::Rect2D safe = surface->getSafeRect();
     const math::Vec2 size = surface->getSize();
     const math::Insets insets{.left = safe.x * scale, .top = safe.y * scale, .right = (size.x - safe.getRight()) * scale, .bottom = (size.y - safe.getBottom()) * scale};
@@ -62,7 +62,7 @@ void SurfaceRunner::updateViewport() {
 
 // The pointer of an output arrives in its points, which the viewport of the surface takes in pixels.
 void SurfaceRunner::queuePointer(const platform::Event& input) {
-    const float scale = surface->getScale();
+    const float scale = surface->getPixelDensity();
     platform::Event scaled = input;
     scaled.position = scaled.position * scale;
     scaled.delta = scaled.delta * scale;
@@ -89,7 +89,7 @@ void SurfaceRunner::handleInput() {
 
 bool SurfaceRunner::handlePointer(const PointerEvent& event) {
     PointerEvent pointer = event;
-    pointer.framebufferPosition = pointer.position * surface->getScale();
+    pointer.framebufferPosition = pointer.position * surface->getPixelDensity();
     pointer.time = elapsed;
     if (pointer.inputTime == 0.0) {
         pointer.inputTime = platform::InputClock::toSeconds(platform::InputClock::now());
@@ -229,7 +229,7 @@ void SurfaceRunner::draw(const GuiHost& host, ImageLibrary& images, graphics2d::
     backend.renderInto(renderer, surface->getTarget(), surface->getClearColor());
 
     // The views lie in the pixels of the target, which the UI units of the surface map onto by its scale.
-    const float scale = surface->getScale();
+    const float scale = surface->getPixelDensity();
     nativeViews->publish({.origin = {}, .scale = {scale, scale}}, renderer, backend);
 }
 
@@ -239,7 +239,7 @@ void SurfaceRunner::publishTree() {
         return;
     }
 
-    const float scale = surface->getScale();
+    const float scale = surface->getPixelDensity();
     const std::span<platform::AccessibilityElement> elements = context->getAccessibility().getElements();
     for (platform::AccessibilityElement& element : elements) {
         element.bounds = {element.bounds.x * scale, element.bounds.y * scale, element.bounds.width * scale, element.bounds.height * scale};

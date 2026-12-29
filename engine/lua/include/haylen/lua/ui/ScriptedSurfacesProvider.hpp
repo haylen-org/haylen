@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a7c1579eb0d14bc01412926d51082847398f4bc65c6733c0547ec385ad60a492`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8065e377331b3e9bc16e3071c0602555e31469fe4814e5e5f73a75d18e8e4402`.
 #pragma once
 
 #include <cstddef>
@@ -226,8 +226,8 @@ class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, publ
         lua_setfield(L, -2, "width");
         haylen::lua::Stack::push(L, value.height);
         lua_setfield(L, -2, "height");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
         pushUiSurfacesInsets(L, value.safeInsets);
         lua_setfield(L, -2, "safeInsets");
         haylen::lua::Stack::push(L, value.clearColor);
@@ -261,7 +261,7 @@ class ScriptedSurfacesProvider final : public haylen::ui::SurfacesProvider, publ
         const int table = lua_absindex(L, index);
         haylen::ui::SurfacesClient::Description result;
         haylen::lua::ContractValues::readField(L, table, "size", [&] { result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "safeArea", [&] { result.safeArea = haylen::lua::Stack::read<haylen::math::Rect2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "focused", [&] { result.focused = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "visible", [&] { result.visible = haylen::lua::Stack::read<bool>(L, -1); });

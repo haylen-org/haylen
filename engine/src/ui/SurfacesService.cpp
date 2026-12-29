@@ -71,7 +71,7 @@ void SurfacesService::reshape(HaylenHandle surface, const SurfacesClient::Option
 
 SurfacesClient::Description SurfacesService::describe(HaylenHandle surface) {
     const Surface& found = get(surface);
-    return {.size = found.getPixelSize(), .scale = found.getScale(), .safeArea = found.getSafeRect(), .focused = ui.getFocusedSurface() == &found, .visible = found.isVisible()};
+    return {.size = found.getPixelSize(), .pixelDensity = found.getPixelDensity(), .safeArea = found.getSafeRect(), .focused = ui.getFocusedSurface() == &found, .visible = found.isVisible()};
 }
 
 HaylenInstance SurfacesService::getInstance(HaylenHandle surface) {
@@ -163,7 +163,7 @@ Surface::Options SurfacesService::toOptions(const SurfacesClient::Options& optio
     return {
         .width = static_cast<int>(std::min(options.width, kMost)),
         .height = static_cast<int>(std::min(options.height, kMost)),
-        .scale = options.scale == 0.0F ? 1.0F : options.scale,
+        .pixelDensity = options.pixelDensity == 0.0F ? 1.0F : options.pixelDensity,
         .safeInsets = {.left = options.safeInsets.left, .top = options.safeInsets.top, .right = options.safeInsets.right, .bottom = options.safeInsets.bottom},
         .clear = options.clearColor,
         .mipmaps = options.mipmaps,

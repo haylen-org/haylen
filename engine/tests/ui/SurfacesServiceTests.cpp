@@ -36,7 +36,7 @@ class SurfacesServiceTest : public ::testing::Test, public test::UiFixture {
   protected:
     // A surface with one button that counts its clicks.
     void mountPanel(HaylenOwner owner) {
-        surface = surfaces.create(owner, {.width = 400, .height = 300, .scale = 2.0F, .name = "door"});
+        surface = surfaces.create(owner, {.width = 400, .height = 300, .pixelDensity = 2.0F, .name = "door"});
         mountButton();
     }
 

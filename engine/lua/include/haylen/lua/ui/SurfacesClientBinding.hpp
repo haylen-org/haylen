@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c1c7feaa05b8f811fd2a63dbf3a4dbc78015927e05c254b47fb093c9d45ed68`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2eb19fc55048a365bf85984589a8a3f88004e6b6f2115c812000bf77a6788ee8`.
 #pragma once
 
 #include <array>
@@ -224,8 +224,8 @@ class SurfacesClientBinding final {
         lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.size);
         lua_setfield(L, -2, "size");
-        haylen::lua::Stack::push(L, value.scale);
-        lua_setfield(L, -2, "scale");
+        haylen::lua::Stack::push(L, value.pixelDensity);
+        lua_setfield(L, -2, "pixelDensity");
         haylen::lua::Stack::push(L, value.safeArea);
         lua_setfield(L, -2, "safeArea");
         haylen::lua::Stack::push(L, value.focused);
@@ -263,7 +263,7 @@ class SurfacesClientBinding final {
         haylen::ui::SurfacesClient::Options result;
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "scale", [&] { result.scale = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pixelDensity", [&] { result.pixelDensity = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "safeInsets", [&] { result.safeInsets = readUiSurfacesInsets(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "clearColor", [&] { result.clearColor = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "mipmaps", [&] { result.mipmaps = haylen::lua::Stack::read<bool>(L, -1); });

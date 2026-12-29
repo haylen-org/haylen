@@ -15,7 +15,7 @@ namespace haylen::ui {
 void Surface::describe(core::TypeBuilder<Surface>& type) {
     type.name("Surface");
     type.property<&Surface::isClosed>("closed", {.flags = {.inspect = true}});
-    type.property<&Surface::getScale>("scale", {.flags = {.inspect = true}});
+    type.property<&Surface::getPixelDensity>("pixelDensity", {.flags = {.inspect = true}});
     type.property<&Surface::isVisible, &Surface::setVisible>("visible", {.flags = {.inspect = true}});
 }
 
@@ -42,14 +42,14 @@ void Surface::checkOptions(const Options& value) {
         throw std::invalid_argument("A surface of the UI is between 1 and 4096 pixels on each side.");
     }
 
-    if (!std::isfinite(value.scale) || value.scale <= 0.0F) {
-        throw std::invalid_argument("The scale of a surface of the UI, the pixels of one UI unit, must be a finite number above 0.");
+    if (!std::isfinite(value.pixelDensity) || value.pixelDensity <= 0.0F) {
+        throw std::invalid_argument("The pixel density of a surface of the UI, the pixels of one UI unit, must be a finite number above 0.");
     }
 
     const math::Insets& insets = value.safeInsets;
     const bool finite = std::isfinite(insets.left) && std::isfinite(insets.top) && std::isfinite(insets.right) && std::isfinite(insets.bottom);
-    const float width = static_cast<float>(value.width) / value.scale;
-    const float height = static_cast<float>(value.height) / value.scale;
+    const float width = static_cast<float>(value.width) / value.pixelDensity;
+    const float height = static_cast<float>(value.height) / value.pixelDensity;
     if (!finite || insets.left < 0.0F || insets.top < 0.0F || insets.right < 0.0F || insets.bottom < 0.0F || insets.left + insets.right >= width || insets.top + insets.bottom >= height) {
         throw std::invalid_argument("The safe insets of a surface of the UI are numbers of 0 or more that leave room inside the surface.");
     }
@@ -72,14 +72,14 @@ math::Vec2 Surface::getPixelSize() const noexcept {
     return {static_cast<float>(options.width), static_cast<float>(options.height)};
 }
 
-float Surface::getScale() const noexcept {
-    return output ? output->getPixelDensity() : options.scale;
+float Surface::getPixelDensity() const noexcept {
+    return output ? output->getPixelDensity() : options.pixelDensity;
 }
 
 math::Vec2 Surface::getSize() const noexcept {
-    const float scale = getScale();
+    const float density = getPixelDensity();
     const math::Vec2 pixels = getPixelSize();
-    return {pixels.x / scale, pixels.y / scale};
+    return {pixels.x / density, pixels.y / density};
 }
 
 // The work area of an output is in its points, which are the UI units of its surface.
@@ -95,7 +95,7 @@ math::Rect2D Surface::getSafeRect() const noexcept {
 
 void Surface::reshape(const Options& value) {
     if (output) {
-        throw std::logic_error("The surface of an output takes its size, scale and safe area from its output.");
+        throw std::logic_error("The surface of an output takes its size, pixel density and safe area from its output.");
     }
 
     checkOptions(value);

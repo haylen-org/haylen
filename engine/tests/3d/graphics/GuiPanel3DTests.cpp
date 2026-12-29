@@ -135,14 +135,14 @@ TEST_F(GuiPanel3DTest, TakesTheResolutionThatTheViewsShow) {
     const std::shared_ptr<GuiPanel3D> panel = add({.size = {1.6F, 0.9F}, .unitsPerMeter = 400.0F});
     static_cast<void>(mountButtons(*panel));
     const ui::Surface& surface = *panel->getSurface();
-    const float close = surface.getScale();
+    const float close = surface.getPixelDensity();
     EXPECT_NEAR(surface.getSize().x, 640.0F, 1.0F);
     EXPECT_NEAR(surface.getSize().y, 360.0F, 1.0F);
     EXPECT_TRUE(surface.isVisible());
 
     camera.position.z = 8.0F;
     frames(4);
-    EXPECT_LT(surface.getScale(), close * 0.5F);
+    EXPECT_LT(surface.getPixelDensity(), close * 0.5F);
     EXPECT_NEAR(surface.getSize().x, 640.0F, 1.0F);
 
     camera.position.z = -2.0F;

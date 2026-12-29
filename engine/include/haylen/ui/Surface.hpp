@@ -26,14 +26,14 @@ class Output;
 
 namespace haylen::ui {
 
-// A place besides the screen where GUIs draw, with its own size, scale, safe area, focus and input: a render target that the app shows anywhere, such as on a panel in a 3D world, which takes the pointer that the app hands it, or an output of the app on another display, whose window hands it the pointer where the platform reports it. The GUIs that mount on a surface lay out in its area and draw into its target in every frame of the UI. `Ui::createSurface` makes one.
+// A place besides the screen where GUIs draw, with its own size, pixel density, safe area, focus and input: a render target that the app shows anywhere, such as on a panel in a 3D world, which takes the pointer that the app hands it, or an output of the app on another display, whose window hands it the pointer where the platform reports it. The GUIs that mount on a surface lay out in its area and draw into its target in every frame of the UI. `Ui::createSurface` makes one.
 class Surface final : public std::enable_shared_from_this<Surface> {
   public:
     // The size of a render target in pixels, the pixels of one UI unit, the insets of its safe area in UI units, the color that its target clears to before the GUIs draw, and whether the target keeps mipmaps, which the UI makes after each draw, so what shows it small or at an angle samples it cleanly.
     struct Options {
         int width = 0;
         int height = 0;
-        float scale = 1.0F;
+        float pixelDensity = 1.0F;
         math::Insets safeInsets{};
         math::Color clear = math::Color::transparent();
         bool mipmaps = false;
@@ -45,10 +45,10 @@ class Surface final : public std::enable_shared_from_this<Surface> {
     // The longest side of the target of a surface in pixels.
     static constexpr int kMaxSide = 4096;
 
-    // Makes a surface of a render target of the device. Throws `std::invalid_argument` for a side that is not between 1 and `kMaxSide`, a scale that is not a finite number above 0 or insets that leave no room.
+    // Makes a surface of a render target of the device. Throws `std::invalid_argument` for a side that is not between 1 and `kMaxSide`, a pixel density that is not a finite number above 0 or insets that leave no room.
     Surface(graphics::Device& device, const Options& options);
 
-    // Makes the surface of an output, which takes the target, the scale and the work area of the output in every frame.
+    // Makes the surface of an output, which takes the target, the pixel density and the work area of the output in every frame.
     Surface(graphics::Device& device, std::shared_ptr<platform::Output> output);
 
     Surface(const Surface&) = delete;
@@ -66,7 +66,7 @@ class Surface final : public std::enable_shared_from_this<Surface> {
 
     // The size of the target in pixels and in UI units, the pixels of one UI unit and the safe area in UI units from the top left corner.
     [[nodiscard]] math::Vec2 getPixelSize() const noexcept;
-    [[nodiscard]] float getScale() const noexcept;
+    [[nodiscard]] float getPixelDensity() const noexcept;
     [[nodiscard]] math::Vec2 getSize() const noexcept;
     [[nodiscard]] math::Rect2D getSafeRect() const noexcept;
 
@@ -120,7 +120,7 @@ class Surface final : public std::enable_shared_from_this<Surface> {
     // Draws the GUIs into a target of the caller in place of that of the surface from the next frame on, such as the image that a composition layer of XR hands out for the frame, or into its own again with nothing. While the caller hands an invalid target, the GUIs do not draw. Throws `std::invalid_argument` for a target whose size is not that of the surface, and `std::logic_error` for the surface of an output.
     void setSharedTarget(const std::optional<graphics::RenderTarget>& value);
 
-    // Gives a surface of a render target a new size in pixels, scale and safe area, with a new target. Throws `std::invalid_argument` as the constructor does, and `std::logic_error` for the surface of an output, whose output sets them.
+    // Gives a surface of a render target a new size in pixels, pixel density and safe area, with a new target. Throws `std::invalid_argument` as the constructor does, and `std::logic_error` for the surface of an output, whose output sets them.
     void reshape(const Options& value);
 
     // Hands the surface a pointer in its UI units, such as where a ray from a camera meets a panel that shows the surface, which the GUIs of the surface hear in the next frame of the UI. Throws `std::invalid_argument` for a position that is not finite.

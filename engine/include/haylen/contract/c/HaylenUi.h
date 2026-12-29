@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `52d3261c58f2b48062e18ab23e323d4b33a36429afc6d388010ce6bf2284034d`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `87bce8b53bc7c07885a8203c194547c36d4de8fa9f035746d3576a170bacf070`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -446,7 +446,7 @@ typedef struct HaylenUiSurfacesOptions {
     HaylenStruct header;
     uint32_t width;
     uint32_t height;
-    float scale;
+    float pixelDensity;
     HaylenUiSurfacesInsets safeInsets;
     HaylenColor clearColor;
     bool mipmaps;
@@ -471,7 +471,7 @@ static const uint64_t HAYLEN_UI_SURFACES_OUTPUT_OPTIONS_TYPE = 0x2D5245AD113F0F2
 typedef struct HaylenUiSurfacesDescription {
     HaylenStruct header;
     HaylenVec2 size;
-    float scale;
+    float pixelDensity;
     HaylenRect safeArea;
     bool focused;
     bool visible;

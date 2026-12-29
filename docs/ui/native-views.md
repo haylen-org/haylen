@@ -167,7 +167,7 @@ A GUI on a [surface of the UI](ui.md#guis-on-surfaces) shows native views too. A
 ```lua
 local ui = require('haylen.ui')
 
-local surface = ui.newSurface({width = 640, height = 360, scale = 2})
+local surface = ui.newSurface({width = 640, height = 360, pixelDensity = 2})
 ui.mount(ui.column{
     ui.nativeView{plugin = 'scanner', view = 'preview', mode = 'stream', width = 320, height = 180, ui.label{text = 'Starting the camera'}},
 }, {surface = surface})

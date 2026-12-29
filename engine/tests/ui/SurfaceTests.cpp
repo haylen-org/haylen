@@ -101,7 +101,7 @@ class SurfaceTest : public ::testing::Test, public test::UiFixture {
 
 // A surface of 400 by 200 pixels at two pixels a unit is 200 by 100 units, and a GUI of the safe placement starts inside its insets.
 TEST_F(SurfaceTest, LaysOutTheGuisOfASurfaceInItsArea) {
-    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 200, .scale = 2.0F, .safeInsets = {.left = 10.0F, .top = 20.0F}});
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 200, .pixelDensity = 2.0F, .safeInsets = {.left = 10.0F, .top = 20.0F}});
     EXPECT_EQ(surface->getSize(), (math::Vec2{200.0F, 100.0F}));
     EXPECT_EQ(surface->getSafeRect(), (math::Rect2D{10.0F, 20.0F, 190.0F, 80.0F}));
 
@@ -280,7 +280,7 @@ TEST_F(SurfaceTest, DrawsOnlyWhereSomeoneSeesIt) {
 // Screen readers find the elements of a surface of a render target where the app shows its target on the screen, act on them through the focus of the surface, and leave out a surface that shows nowhere or only decorates.
 TEST_F(SurfaceTest, GivesScreenReadersTheElementsOfASurfaceWhereItShowsOnTheScreen) {
     static_cast<void>(mount(R"({"kind": "label", "text": "Screen"})"));
-    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 400, .scale = 2.0F});
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 400, .pixelDensity = 2.0F});
     const std::shared_ptr<Gui> panel = mountOn(*surface, std::string(kTwoButtons));
     getEngine().getAccessibility().setTreeEnabled(true);
     frames(2);
@@ -349,7 +349,7 @@ TEST_F(SurfaceTest, FollowsTheTextSizeOfTheSystem) {
 TEST_F(SurfaceTest, RefusesAShapeWithoutRoom) {
     EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = 0, .height = 100})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = Surface::kMaxSide + 1, .height = 100})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = 100, .height = 100, .scale = 0.0F})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = 100, .height = 100, .pixelDensity = 0.0F})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(getUi().createSurface({.width = 100, .height = 100, .safeInsets = {.left = 60.0F, .right = 60.0F}})), std::invalid_argument);
 }
 

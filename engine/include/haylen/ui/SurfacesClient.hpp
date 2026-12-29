@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `51d37100078ae7b04c5afdb3531aaaadc07a1f3f0da68983a3de7fae5dec607e`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7a717c346e804204f8091e14a298d377c861b272b09adac51ab51757891de128`.
 #pragma once
 
 #include <cstdint>
@@ -58,7 +58,7 @@ class SurfacesClient final {
 
         std::uint32_t width{};
         std::uint32_t height{};
-        float scale{};
+        float pixelDensity{};
         SurfacesClient::Insets safeInsets{};
         haylen::math::Color clearColor{0.0F, 0.0F, 0.0F, 0.0F};
         bool mipmaps{};
@@ -72,7 +72,7 @@ class SurfacesClient final {
             result.header.next = value.next;
             result.width = value.width;
             result.height = value.height;
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.safeInsets = SurfacesClient::Insets::toC(value.safeInsets);
             result.clearColor = haylen::core::ContractValues::toC(value.clearColor);
             result.mipmaps = value.mipmaps;
@@ -84,7 +84,7 @@ class SurfacesClient final {
             Options result;
             result.width = value.width;
             result.height = value.height;
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.safeInsets = SurfacesClient::Insets::fromC(value.safeInsets);
             result.clearColor = haylen::core::ContractValues::fromC(value.clearColor);
             result.mipmaps = value.mipmaps;
@@ -127,7 +127,7 @@ class SurfacesClient final {
         static constexpr std::string_view kTypeName = "haylen.ui.Surfaces.Description";
 
         haylen::math::Vec2 size{};
-        float scale{};
+        float pixelDensity{};
         haylen::math::Rect2D safeArea{};
         bool focused{};
         bool visible{};
@@ -138,7 +138,7 @@ class SurfacesClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.size = haylen::core::ContractValues::toC(value.size);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.safeArea = haylen::core::ContractValues::toC(value.safeArea);
             result.focused = value.focused;
             result.visible = value.visible;
@@ -147,7 +147,7 @@ class SurfacesClient final {
         [[nodiscard]] static Description fromC(const HaylenUiSurfacesDescription& value) noexcept {
             Description result;
             result.size = haylen::core::ContractValues::fromC(value.size);
-            result.scale = value.scale;
+            result.pixelDensity = value.pixelDensity;
             result.safeArea = haylen::core::ContractValues::fromC(value.safeArea);
             result.focused = value.focused;
             result.visible = value.visible;

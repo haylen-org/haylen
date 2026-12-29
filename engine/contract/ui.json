@@ -3067,7 +3067,7 @@
               "documentation": "The height of its target in pixels, from 1 to 4096."
             },
             {
-              "name": "scale",
+              "name": "pixelDensity",
               "type": "f32",
               "documentation": "The pixels in a unit of the UI, 1 for 0."
             },
@@ -3124,7 +3124,7 @@
               "documentation": "The size of its target in pixels, which is 0 while the surface has none."
             },
             {
-              "name": "scale",
+              "name": "pixelDensity",
               "type": "f32",
               "documentation": "The pixels in a unit of the UI."
             },

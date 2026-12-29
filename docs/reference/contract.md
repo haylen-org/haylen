@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 601 of the contract.
+The engine follows version 602 of the contract.
 
 ## The context ai
 
@@ -22681,7 +22681,7 @@ How a surface looks.
 | --- | --- | --- |
 | `width` | `u32` | The width of its target in pixels, from 1 to 4096. |
 | `height` | `u32` | The height of its target in pixels, from 1 to 4096. |
-| `scale` | `f32` | The pixels in a unit of the UI, 1 for 0. |
+| `pixelDensity` | `f32` | The pixels in a unit of the UI, 1 for 0. |
 | `safeInsets` | `struct<Insets>` | The room that GUIs of the placement `safe` leave free. |
 | `clearColor` | `color` | The color that the target clears to before the GUIs draw. |
 | `mipmaps` | `bool` | Whether the target keeps mipmaps, so what shows it small or at an angle samples it cleanly. |
@@ -22704,7 +22704,7 @@ What a surface is now.
 | Field | Type | Description |
 | --- | --- | --- |
 | `size` | `vec2` | The size of its target in pixels, which is 0 while the surface has none. |
-| `scale` | `f32` | The pixels in a unit of the UI. |
+| `pixelDensity` | `f32` | The pixels in a unit of the UI. |
 | `safeArea` | `rect` | The safe area in units of the UI, from the top left corner of the surface. |
 | `focused` | `bool` | Whether the surface takes the keys, the gamepads and the remotes in place of the screen. |
 | `visible` | `bool` | Whether the surface draws. |

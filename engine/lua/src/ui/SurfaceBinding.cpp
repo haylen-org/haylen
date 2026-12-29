@@ -25,7 +25,7 @@
 
 namespace haylen::lua::ui {
 
-// Makes a surface with `ui.newSurface({width, height[, scale, safeInsets, mipmaps, name, clearColor, decorative, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, name, clearColor, decorative, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
+// Makes a surface with `ui.newSurface({width, height[, pixelDensity, safeInsets, mipmaps, name, clearColor, decorative, owner]})` for a render target of that many pixels, or `ui.newSurface({output[, name, clearColor, decorative, owner]})` for an output that `display.open` opened. The surface ends with its owner, or with the default owner without one.
 int SurfaceBinding::create(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kOptions});
     if (!fields) {
@@ -40,9 +40,9 @@ int SurfaceBinding::create(lua_State* L) {
 
     haylen::ui::Surface::Options options;
     if (shown) {
-        const bool shaped = fields->push("width") || fields->push("height") || fields->push("scale") || fields->push("safeInsets") || fields->push("mipmaps");
+        const bool shaped = fields->push("width") || fields->push("height") || fields->push("pixelDensity") || fields->push("safeInsets") || fields->push("mipmaps");
         if (shaped) {
-            throw std::runtime_error("A surface of an output takes its size, scale, safe area and image from the output, so leave out \"width\", \"height\", \"scale\", \"safeInsets\" and \"mipmaps\".");
+            throw std::runtime_error("A surface of an output takes its size, pixel density, safe area and image from the output, so leave out \"width\", \"height\", \"pixelDensity\", \"safeInsets\" and \"mipmaps\".");
         }
     } else {
         readShape(*fields, options);
@@ -71,7 +71,7 @@ int SurfaceBinding::create(lua_State* L) {
 void SurfaceBinding::readShape(const lua::Options& fields, haylen::ui::Surface::Options& options) {
     fields.read("width", options.width);
     fields.read("height", options.height);
-    fields.read("scale", options.scale);
+    fields.read("pixelDensity", options.pixelDensity);
     fields.read("safeInsets", options.safeInsets);
     fields.read("mipmaps", options.mipmaps);
 }
@@ -106,8 +106,8 @@ int SurfaceBinding::height(lua_State* L) {
     return 1;
 }
 
-int SurfaceBinding::scale(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::ui::Surface>(L, 1).getScale());
+int SurfaceBinding::pixelDensity(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::ui::Surface>(L, 1).getPixelDensity());
     return 1;
 }
 
@@ -293,7 +293,7 @@ int SurfaceBinding::pointer(lua_State* L) {
     return 1;
 }
 
-// Gives a surface of a render target a new shape with `surface:reshape({width, height, scale, safeInsets, mipmaps})`, where a missing field keeps its value.
+// Gives a surface of a render target a new shape with `surface:reshape({width, height, pixelDensity, safeInsets, mipmaps})`, where a missing field keeps its value.
 int SurfaceBinding::reshape(lua_State* L) {
     haylen::ui::Surface& surface = lua::Userdata::check<haylen::ui::Surface>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
@@ -303,7 +303,7 @@ int SurfaceBinding::reshape(lua_State* L) {
     haylen::ui::Surface::Options options{
         .width = static_cast<int>(pixels.x),
         .height = static_cast<int>(pixels.y),
-        .scale = surface.getScale(),
+        .pixelDensity = surface.getPixelDensity(),
         .safeInsets = {.left = safe.x, .top = safe.y, .right = size.x - safe.getRight(), .bottom = size.y - safe.getBottom()},
         .clear = surface.getClearColor(),
         .mipmaps = surface.hasMipmaps(),
@@ -324,7 +324,7 @@ void SurfaceBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::ui::Surface>(L)
         .property("width", &lua::Binding::native<&width>)
         .property("height", &lua::Binding::native<&height>)
-        .property("scale", &lua::Binding::native<&scale>)
+        .property("pixelDensity", &lua::Binding::native<&pixelDensity>)
         .property("safeArea", &lua::Binding::native<&safeArea>)
         .property("target", &lua::Binding::native<&target>)
         .property("output", &lua::Binding::native<&output>)

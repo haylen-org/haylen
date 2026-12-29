@@ -37,7 +37,7 @@ GuiTexture.checkDelay = 1
 GuiTexture.checkWait = 2
 
 GuiTexture.code = [[
-local screen = ui.newSurface({width = 1280, height = 800, scale = 2, owner = self})
+local screen = ui.newSurface({width = 1280, height = 800, pixelDensity = 2, owner = self})
 ui.mount(panel, {surface = screen, placement = 'screen', owner = self})
 local glass = graphics3d.newMaterial({model = 'unlit', baseColorTexture = screen.target.texture})
 local hit = world:raycast(camera:ray(x, y))
@@ -78,7 +78,7 @@ function GuiTexture:buildKiosk()
     local size = GuiTexture.screenSize
     world:add({mesh = block, materials = {rubber}, transform = m.compose(GuiTexture.screenMiddle, self.turn, {size.x + 0.12, size.y + 0.12, 0.06})})
 
-    self.surface = ui.newSurface({width = GuiTexture.pixels.x, height = GuiTexture.pixels.y, scale = GuiTexture.scale, owner = self})
+    self.surface = ui.newSurface({width = GuiTexture.pixels.x, height = GuiTexture.pixels.y, pixelDensity = GuiTexture.scale, owner = self})
     local quad = graphics3d.newMesh(graphics3d.primitives.quad({size = size}), {pickable = true})
     local glass = graphics3d.newMaterial({model = 'unlit', baseColorTexture = self.surface.target.texture})
     self.screen = world:add({mesh = quad, materials = {glass}, castsShadows = false, transform = m.compose(GuiTexture.screenMiddle + self.normal * GuiTexture.screenGap, self.turn)})
@@ -141,7 +141,7 @@ function GuiTexture:screenPoint(ray)
     if not hit or hit.instance ~= self.screen then
         return nil
     end
-    return m.vec2(hit.uv.x * self.surface.width / self.surface.scale, hit.uv.y * self.surface.height / self.surface.scale)
+    return m.vec2(hit.uv.x * self.surface.width / self.surface.pixelDensity, hit.uv.y * self.surface.height / self.surface.pixelDensity)
 end
 
 -- Hands the surface a pointer of the kind at the place, and keeps it for the status and the code card.
@@ -236,7 +236,7 @@ function GuiTexture:showCode()
         return
     end
     local lines = {
-        'local screen = ui.newSurface({width = 1280, height = 800, scale = 2, owner = self})',
+        'local screen = ui.newSurface({width = 1280, height = 800, pixelDensity = 2, owner = self})',
         "ui.mount(panel, {surface = screen, placement = 'screen', owner = self})",
         "local glass = graphics3d.newMaterial({model = 'unlit', baseColorTexture = screen.target.texture})",
         'local hit = world:raycast(camera:ray(x, y))',

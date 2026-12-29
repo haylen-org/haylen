@@ -34,14 +34,14 @@ TEST_F(SurfaceTest, MountsAGuiOnASurfaceAndPressesItThroughThePointerOfTheScript
     fixture.runLua(R"(
         ui = require('haylen.ui')
         clicks = {}
-        surface = ui.newSurface({width = 400, height = 200, scale = 2, safeInsets = {left = 10, top = 20, right = 0, bottom = 0}, clearColor = '#FF203040'})
+        surface = ui.newSurface({width = 400, height = 200, pixelDensity = 2, safeInsets = {left = 10, top = 20, right = 0, bottom = 0}, clearColor = '#FF203040'})
         panel = ui.mount(ui.column{
             ui.button{id = 'open', text = 'Open', onClick = function(event) clicks[#clicks + 1] = event.id end},
         }, {surface = surface})
     )");
     // clang-format on
     fixture.frames(2);
-    EXPECT_EQ(fixture.lua("return surface.width .. ' ' .. surface.height .. ' ' .. surface.scale .. ' ' .. tostring(surface.safeArea)"), "400 200 2.0 Rect2D(10.0, 20.0, 190.0, 80.0)");
+    EXPECT_EQ(fixture.lua("return surface.width .. ' ' .. surface.height .. ' ' .. surface.pixelDensity .. ' ' .. tostring(surface.safeArea)"), "400 200 2.0 Rect2D(10.0, 20.0, 190.0, 80.0)");
     EXPECT_EQ(fixture.lua("return tostring(surface.target ~= nil) .. ' ' .. tostring(surface.output) .. ' ' .. tostring(surface.closed) .. ' ' .. tostring(panel.mounted)"), "true nil false true");
     EXPECT_EQ(fixture.lua("local b = panel:bounds('open') return b.x .. ' ' .. b.y"), "10.0 20.0");
 
@@ -65,7 +65,7 @@ TEST_F(SurfaceTest, TellsThePlacesOfItsNodesInItsUnits) {
     // clang-format off
     fixture.runLua(R"(
         ui = require('haylen.ui')
-        surface = ui.newSurface({width = 400, height = 300, scale = 2})
+        surface = ui.newSurface({width = 400, height = 300, pixelDensity = 2})
         panel = ui.mount(ui.column{
             ui.button{id = 'open', text = 'Open', height = 40, onPress = function(event) pressed = event end},
             ui.collection{id = 'rows', height = 80, types = {row = {template = ui.label{text = 'Row', height = 30}}}},

@@ -724,7 +724,7 @@ TEST_F(NativeViewTest, ShowsTheViewsOfAGuiInARenderTargetOnlyAsPictures) {
     const std::shared_ptr<platform::VideoStream> stream = getEngine().getService<platform::PlatformPlugin>().getStreams().openVideo("maps", "camera", platform::VideoStream::Format::Rgba8, 0, 0);
     const std::vector<std::byte> pixels(4U * 4U * 4U, std::byte{255});
     stream->push(pixels.data(), 4, 4, 16, 0.0);
-    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 400, .scale = 2.0F});
+    const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 400, .pixelDensity = 2.0F});
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(std::string(R"({"kind": "column", "children": [)") + kMap + R"(, {"kind": "nativeView", "id": "camera", "plugin": "maps", "view": "camera", "mode": "stream", "width": 100, "height": 50, "children": [{"kind": "label", "text": "Starting"}]}]})"));
     getUi().mount(gui, *surface);
     frames(3);
