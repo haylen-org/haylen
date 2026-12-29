@@ -30,7 +30,7 @@ void SoundView::describe(KindBuilder<SoundView>& builder) {
     builder.property<&SoundView::sound>("sound", {.invalidation = shown, .flags = inspected});
     builder.property<&SoundView::bus>("bus", {.flags = inspected});
     builder.property<&SoundView::playing>("playing", {.invalidation = shown, .flags = inspected, .player = true});
-    builder.property<&SoundView::time>("time", {.invalidation = shown, .minimum = 0.0, .unit = "seconds", .flags = inspected, .player = true});
+    builder.property<&SoundView::time>("time", {.invalidation = shown, .min = 0.0, .unit = "seconds", .flags = inspected, .player = true});
     builder.property<&SoundView::loop>("loop", {.flags = inspected});
 }
 

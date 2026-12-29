@@ -54,7 +54,7 @@ class Linear : public Component {
     // Describes the properties every line of children shares, which the description of each such kind adds first.
     template <typename Kind> static void describeLinear(KindBuilder<Kind>& builder) {
         const core::TypeDescriptor::Flags inspected{.inspect = true};
-        builder.template property<&Linear::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = {.inspect = true}});
+        builder.template property<&Linear::gap>("gap", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = kMaxGap, .flags = {.inspect = true}});
         builder.template property<&Linear::padding>("padding", {.invalidation = Invalidation::kLayout});
         builder.template choice<&Linear::justify>("justify", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template choice<&Linear::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = inspected});
@@ -64,8 +64,8 @@ class Linear : public Component {
     template <typename Kind> static void describeWrapping(KindBuilder<Kind>& builder) {
         const core::TypeDescriptor::Flags inspected{.inspect = true};
         builder.template property<&Linear::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template property<&Linear::lineGap>("lineGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxGap, .flags = inspected});
-        builder.template property<&Linear::maxItemsPerLine>("maxItemsPerLine", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxItemsPerLine, .flags = inspected});
+        builder.template property<&Linear::lineGap>("lineGap", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = kMaxGap, .flags = inspected});
+        builder.template property<&Linear::maxItemsPerLine>("maxItemsPerLine", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = kMaxItemsPerLine, .flags = inspected});
         builder.template choice<&Linear::alignLines>("alignLines", {.invalidation = Invalidation::kLayout, .flags = inspected});
     }
 

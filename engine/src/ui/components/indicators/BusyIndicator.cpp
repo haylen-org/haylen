@@ -11,7 +11,7 @@ namespace haylen::ui {
 
 void BusyIndicator::describe(KindBuilder<BusyIndicator>& builder) {
     builder.name("BusyIndicator");
-    builder.property<&BusyIndicator::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 4.0, .maximum = 1024.0, .flags = {.inspect = true}});
+    builder.property<&BusyIndicator::size>("size", {.invalidation = Invalidation::kLayout, .min = 4.0, .max = 1024.0, .flags = {.inspect = true}});
     builder.property<&BusyIndicator::color>("color", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 

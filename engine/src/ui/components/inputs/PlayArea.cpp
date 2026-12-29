@@ -15,7 +15,7 @@ namespace haylen::ui {
 void PlayArea::describe(KindBuilder<PlayArea>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("PlayArea");
-    builder.property<&PlayArea::radius>("radius", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = kMaxRadius, .flags = animated});
+    builder.property<&PlayArea::radius>("radius", {.invalidation = Invalidation::kPaint, .min = 0.0, .max = kMaxRadius, .flags = animated});
     builder.property<&PlayArea::cornerColor>("cornerColor", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 

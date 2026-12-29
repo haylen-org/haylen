@@ -41,12 +41,12 @@ void Chart::describe(KindBuilder<Chart>& builder) {
     builder.event<Zoomed>();
     builder.custom<&Chart::readSeries, &Chart::writeSeries>("series", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
     builder.custom<&Chart::readLabels, &Chart::writeLabels>("labels", {.invalidation = Invalidation::kPaint});
-    builder.property<&Chart::minimum>("min", {.invalidation = Invalidation::kPaint, .minimum = -kMaxValue, .maximum = kMaxValue, .flags = inspectable});
-    builder.property<&Chart::maximum>("max", {.invalidation = Invalidation::kPaint, .minimum = -kMaxValue, .maximum = kMaxValue, .flags = inspectable});
-    builder.property<&Chart::lineWidth>("lineWidth", {.invalidation = Invalidation::kPaint, .minimum = 0.5, .maximum = 32.0, .flags = {.animate = true, .inspect = true}});
-    builder.property<&Chart::bins>("bins", {.invalidation = Invalidation::kPaint, .minimum = 1, .maximum = kMaxBins, .flags = inspectable});
-    builder.property<&Chart::decimals>("decimals", {.invalidation = Invalidation::kPaint, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = inspectable});
-    builder.property<&Chart::zoom>("zoom", {.invalidation = Invalidation::kPaint, .minimum = 1.0, .maximum = kMaxZoom, .flags = {.animate = true, .inspect = true}, .player = true});
+    builder.property<&Chart::minimum>("min", {.invalidation = Invalidation::kPaint, .min = -kMaxValue, .max = kMaxValue, .flags = inspectable});
+    builder.property<&Chart::maximum>("max", {.invalidation = Invalidation::kPaint, .min = -kMaxValue, .max = kMaxValue, .flags = inspectable});
+    builder.property<&Chart::lineWidth>("lineWidth", {.invalidation = Invalidation::kPaint, .min = 0.5, .max = 32.0, .flags = {.animate = true, .inspect = true}});
+    builder.property<&Chart::bins>("bins", {.invalidation = Invalidation::kPaint, .min = 1, .max = kMaxBins, .flags = inspectable});
+    builder.property<&Chart::decimals>("decimals", {.invalidation = Invalidation::kPaint, .min = 0, .max = Typography::kMaxDecimals, .flags = inspectable});
+    builder.property<&Chart::zoom>("zoom", {.invalidation = Invalidation::kPaint, .min = 1.0, .max = kMaxZoom, .flags = {.animate = true, .inspect = true}, .player = true});
     builder.property<&Chart::axes>("axes", {.invalidation = Invalidation::kLayout, .flags = inspectable});
     builder.property<&Chart::legend>("legend", {.invalidation = Invalidation::kLayout, .flags = inspectable});
 }

@@ -20,11 +20,11 @@ namespace haylen::ui {
 void Carousel::describe(KindBuilder<Carousel>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("Carousel").parts({"page", "arrow", "indicator"}).event<Changed>();
-    builder.property<&Carousel::page>("page", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .minimum = 1, .maximum = kMaxPage, .flags = inspected, .player = true});
+    builder.property<&Carousel::page>("page", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .min = 1, .max = kMaxPage, .flags = inspected, .player = true});
     builder.property<&Carousel::loop>("loop", {.flags = inspected});
     builder.property<&Carousel::indicators>("indicators", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Carousel::arrows>("arrows", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&Carousel::interval>("interval", {.minimum = 0.0, .maximum = kMaxInterval, .unit = "seconds", .flags = inspected});
+    builder.property<&Carousel::interval>("interval", {.min = 0.0, .max = kMaxInterval, .unit = "seconds", .flags = inspected});
 }
 
 float Carousel::getIndicatorHeight(Context& context) const {

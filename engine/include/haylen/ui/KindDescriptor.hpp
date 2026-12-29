@@ -30,8 +30,8 @@ class KindDescriptor final {
         Invalidation invalidation{};
 
         // The values a number takes, where an infinite end leaves that side open.
-        double minimum = -std::numeric_limits<double>::infinity();
-        double maximum = std::numeric_limits<double>::infinity();
+        double min = -std::numeric_limits<double>::infinity();
+        double max = std::numeric_limits<double>::infinity();
 
         // The unit that people read next to the value, such as `seconds`.
         std::string unit{};

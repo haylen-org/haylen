@@ -26,7 +26,7 @@ void Stepper::describe(KindBuilder<Stepper>& builder) {
     builder.property<&Stepper::minimum>("min", {.invalidation = measured, .flags = animated});
     builder.property<&Stepper::maximum>("max", {.invalidation = measured, .flags = animated});
     builder.property<&Stepper::increment>("step", {.invalidation = measured, .flags = animated});
-    builder.property<&Stepper::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+    builder.property<&Stepper::decimals>("decimals", {.invalidation = measured, .min = 0, .max = Typography::kMaxDecimals, .flags = {.inspect = true}});
     builder.property<&Stepper::loop>("loop", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
     builder.custom<&Stepper::readItems, &Stepper::writeItems>("items", {.invalidation = measured});
     builder.property<&Stepper::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = {.inspect = true}, .player = true});

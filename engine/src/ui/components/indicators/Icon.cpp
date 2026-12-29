@@ -13,7 +13,7 @@ void Icon::describe(KindBuilder<Icon>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("Icon");
     builder.property<&Icon::image>("image", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
-    builder.property<&Icon::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1024.0, .flags = {.inspect = true}});
+    builder.property<&Icon::size>("size", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 1024.0, .flags = {.inspect = true}});
     builder.property<&Icon::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 

@@ -223,9 +223,9 @@ class Collection : public Component {
         builder.template choice<&Collection::physics>("scrollPhysics", {.flags = inspected});
         builder.template property<&Collection::penScrolls>("penScrolls", {.flags = inspected});
         builder.template property<&Collection::scrollbarShown>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template property<&Collection::cacheAhead>("cacheAhead", {.minimum = 0.0, .maximum = kMaxCache, .flags = inspected});
-        builder.template property<&Collection::cacheBehind>("cacheBehind", {.minimum = 0.0, .maximum = kMaxCache, .flags = inspected});
-        builder.template property<&Collection::poolSize>("poolSize", {.minimum = 0, .maximum = kMaxPool, .flags = inspected});
+        builder.template property<&Collection::cacheAhead>("cacheAhead", {.min = 0.0, .max = kMaxCache, .flags = inspected});
+        builder.template property<&Collection::cacheBehind>("cacheBehind", {.min = 0.0, .max = kMaxCache, .flags = inspected});
+        builder.template property<&Collection::poolSize>("poolSize", {.min = 0, .max = kMaxPool, .flags = inspected});
         builder.template choice<&Collection::selection>("selection", {.invalidation = Invalidation::kPaint, .flags = inspected});
         builder.template custom<&Collection::readSelected, &Collection::writeSelected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
         builder.template property<&Collection::selectionFollowsFocus>("selectionFollowsFocus", {.flags = inspected});
@@ -233,7 +233,7 @@ class Collection : public Component {
         builder.template property<&Collection::rememberFocus>("rememberFocus", {.flags = inspected});
         builder.template property<&Collection::refreshable>("refreshable", {.flags = inspected});
         builder.template property<&Collection::refreshing>("refreshing", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template property<&Collection::endThreshold>("endThreshold", {.minimum = 0, .maximum = 10000, .flags = inspected});
+        builder.template property<&Collection::endThreshold>("endThreshold", {.min = 0, .max = 10000, .flags = inspected});
         builder.template property<&Collection::animateChanges>("animateChanges", {.flags = inspected});
         builder.template property<&Collection::reorderable>("reorderable", {.flags = inspected});
     }
@@ -244,10 +244,10 @@ class Collection : public Component {
         const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
         builder.template choice<&Collection::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template choice<&Collection::arrangement>("layout", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template property<&Collection::lanes>("lanes", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = kMaxLanes, .flags = inspected});
-        builder.template property<&Collection::minCellSize>("minCellSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = animated});
-        builder.template property<&Collection::cellAspect>("cellAspect", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 100.0, .flags = animated});
-        builder.template property<&Collection::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = {.inspect = true}});
+        builder.template property<&Collection::lanes>("lanes", {.invalidation = Invalidation::kLayout, .min = 1, .max = kMaxLanes, .flags = inspected});
+        builder.template property<&Collection::minCellSize>("minCellSize", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 10000.0, .flags = animated});
+        builder.template property<&Collection::cellAspect>("cellAspect", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 100.0, .flags = animated});
+        builder.template property<&Collection::gap>("gap", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 10000.0, .flags = {.inspect = true}});
         builder.template custom<&Collection::readTypeDefinitions, &Collection::writeTypeDefinitions>("types", {.invalidation = Invalidation::kStructure});
         builder.template property<&Collection::placeholder>("placeholder", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
     }

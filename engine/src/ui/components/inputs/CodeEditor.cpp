@@ -34,7 +34,7 @@ void CodeEditor::describe(KindBuilder<CodeEditor>& builder) {
     builder.event<GutterPressed>().event<DiagnosticsChanged>();
     builder.custom<&CodeEditor::readCodeLanguage, &CodeEditor::writeCodeLanguage>("codeLanguage", {.invalidation = Invalidation::kPaint});
     builder.custom<&CodeEditor::readMarkers, &CodeEditor::writeMarkers>("markers", {.invalidation = Invalidation::kPaint});
-    builder.property<&CodeEditor::indent>("indent", {.minimum = 0, .maximum = 16, .flags = inspected});
+    builder.property<&CodeEditor::indent>("indent", {.min = 0, .max = 16, .flags = inspected});
     builder.property<&CodeEditor::pairs>("pairs", {.flags = inspected});
     builder.property<&CodeEditor::brackets>("brackets", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&CodeEditor::folding>("folding", {.invalidation = Invalidation::kLayout, .flags = inspected});

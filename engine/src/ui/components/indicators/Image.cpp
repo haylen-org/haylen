@@ -15,9 +15,9 @@ void Image::describe(KindBuilder<Image>& builder) {
     builder.name("Image");
     builder.property<&Image::image>("image", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = {.inspect = true}});
     builder.choice<&Image::fit>("fit", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
-    builder.property<&Image::scale>("scale", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 64.0, .flags = animated});
+    builder.property<&Image::scale>("scale", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 64.0, .flags = animated});
     builder.property<&Image::tint>("tint", {.invalidation = Invalidation::kPaint, .flags = animated});
-    builder.property<&Image::radius>("radius", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = 4096.0, .flags = animated});
+    builder.property<&Image::radius>("radius", {.invalidation = Invalidation::kPaint, .min = 0.0, .max = 4096.0, .flags = animated});
 }
 
 math::Vec2 Image::measureContent(LayoutContext& layout, const Constraints&) {

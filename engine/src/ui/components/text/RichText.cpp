@@ -33,8 +33,8 @@ void RichText::describe(KindBuilder<RichText>& builder) {
     builder.property<&RichText::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choice<&RichText::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&RichText::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
-    builder.property<&RichText::revealSpeed>("revealSpeed", {.invalidation = Invalidation::kNone, .minimum = 0.0, .flags = animated});
-    builder.property<&RichText::visibleCharacters>("visibleCharacters", {.invalidation = Invalidation::kPaint, .minimum = -1, .flags = animated});
+    builder.property<&RichText::revealSpeed>("revealSpeed", {.invalidation = Invalidation::kNone, .min = 0.0, .flags = animated});
+    builder.property<&RichText::visibleCharacters>("visibleCharacters", {.invalidation = Invalidation::kPaint, .min = -1, .flags = animated});
 }
 
 // Literal markup is read at once, so the node knows its links. The count of visible characters moves the reveal at the next draw whenever the app sets it, also to the value that it has, so 0 reveals a line again that shows already.

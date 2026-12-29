@@ -25,11 +25,11 @@ void RangeSlider::describe(KindBuilder<RangeSlider>& builder) {
     builder.name("RangeSlider").parts({"track", "fill", "knob"}).event<Changed>();
     builder.property<&RangeSlider::low>("low", {.invalidation = Invalidation::kPaint, .flags = animated, .player = true});
     builder.property<&RangeSlider::high>("high", {.invalidation = Invalidation::kPaint, .flags = animated, .player = true});
-    builder.property<&RangeSlider::minimum>("min", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
-    builder.property<&RangeSlider::maximum>("max", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
-    builder.property<&RangeSlider::step>("step", {.invalidation = measured, .minimum = 0.0, .flags = animated});
+    builder.property<&RangeSlider::minimum>("min", {.invalidation = measured, .min = -Widgets::kSliderLimit, .max = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&RangeSlider::maximum>("max", {.invalidation = measured, .min = -Widgets::kSliderLimit, .max = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&RangeSlider::step>("step", {.invalidation = measured, .min = 0.0, .flags = animated});
     builder.property<&RangeSlider::showValue>("showValue", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
-    builder.property<&RangeSlider::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+    builder.property<&RangeSlider::decimals>("decimals", {.invalidation = measured, .min = 0, .max = Typography::kMaxDecimals, .flags = {.inspect = true}});
 }
 
 void RangeSlider::completeProperties(const PropertyReader& reader) {

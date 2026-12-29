@@ -25,7 +25,7 @@ void TouchButton::describe(KindBuilder<TouchButton>& builder) {
     builder.property<&TouchButton::action>("action", {.invalidation = Invalidation::kNone, .flags = inspected});
     builder.property<&TouchButton::text>("text", {.invalidation = measured});
     builder.property<&TouchButton::image>("image", {.invalidation = measured, .flags = inspected});
-    builder.property<&TouchButton::size>("size", {.invalidation = Invalidation::kLayout, .minimum = 8.0, .maximum = 2048.0, .flags = {.inspect = true}});
+    builder.property<&TouchButton::size>("size", {.invalidation = Invalidation::kLayout, .min = 8.0, .max = 2048.0, .flags = {.inspect = true}});
     builder.property<&TouchButton::touchOnly>("touchOnly", {.invalidation = Invalidation::kNone, .flags = inspected});
     builder.property<&TouchButton::slideIn>("slideIn", {.invalidation = Invalidation::kNone, .flags = inspected});
 }

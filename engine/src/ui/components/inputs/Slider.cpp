@@ -24,11 +24,11 @@ void Slider::describe(KindBuilder<Slider>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("Slider").parts({"track", "fill", "knob"}).event<Changed>();
     builder.property<&Slider::value>("value", {.invalidation = measured, .flags = animated, .player = true});
-    builder.property<&Slider::minimum>("min", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
-    builder.property<&Slider::maximum>("max", {.invalidation = measured, .minimum = -Widgets::kSliderLimit, .maximum = Widgets::kSliderLimit, .flags = animated});
-    builder.property<&Slider::step>("step", {.invalidation = measured, .minimum = 0.0, .flags = animated});
+    builder.property<&Slider::minimum>("min", {.invalidation = measured, .min = -Widgets::kSliderLimit, .max = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&Slider::maximum>("max", {.invalidation = measured, .min = -Widgets::kSliderLimit, .max = Widgets::kSliderLimit, .flags = animated});
+    builder.property<&Slider::step>("step", {.invalidation = measured, .min = 0.0, .flags = animated});
     builder.property<&Slider::showValue>("showValue", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
-    builder.property<&Slider::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+    builder.property<&Slider::decimals>("decimals", {.invalidation = measured, .min = 0, .max = Typography::kMaxDecimals, .flags = {.inspect = true}});
 }
 
 void Slider::completeProperties(const PropertyReader& reader) {

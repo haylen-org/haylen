@@ -79,7 +79,7 @@ void Inspector::describe(KindBuilder<Inspector>& builder) {
     builder.event<Edited>();
     builder.custom<&Inspector::readProperties, &Inspector::writeProperties>("properties", {.invalidation = shown});
     builder.custom<&Inspector::readValues, &Inspector::writeValues>("values", {.invalidation = shown, .player = true});
-    builder.property<&Inspector::labelWidth>("labelWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 10000.0, .flags = {.inspect = true}});
+    builder.property<&Inspector::labelWidth>("labelWidth", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 10000.0, .flags = {.inspect = true}});
 }
 
 void Inspector::readProperties(PropertyReader& reader, std::string_view name, Invalidation what) {

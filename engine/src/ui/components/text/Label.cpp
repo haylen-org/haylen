@@ -24,9 +24,9 @@ void Label::describe(KindBuilder<Label>& builder) {
     builder.choiceOf<Typography::kAlignments, &Label::textAlign>("textAlign", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&Label::wrap>("wrap", {.invalidation = Invalidation::kLayout, .flags = inspected});
     builder.property<&Label::outline>("outline", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
-    builder.property<&Label::outlineWidth>("outlineWidth", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = 16.0, .flags = animated});
+    builder.property<&Label::outlineWidth>("outlineWidth", {.invalidation = Invalidation::kPaint, .min = 0.0, .max = 16.0, .flags = animated});
     builder.property<&Label::gradient>("gradient", {.invalidation = Invalidation::kPaint});
-    builder.property<&Label::minScale>("minScale", {.invalidation = Invalidation::kLayout, .minimum = 0.25, .maximum = 1.0, .flags = animated});
+    builder.property<&Label::minScale>("minScale", {.invalidation = Invalidation::kLayout, .min = 0.25, .max = 1.0, .flags = animated});
 }
 
 // A label reports the baseline of its first line at full size, where a label that wraps draws its lines from its top and one that does not wrap centers them in its height, which is the height of its lines.

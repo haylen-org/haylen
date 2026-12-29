@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b19fe9baf0d58ea4b8704be7a363c0f48242af82ba2795c7dac794493c91739a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ef9b3b55b1021161d876f48d6c55972576fcaddf41ceeee6597ef5e9abd02ec3`.
 #pragma once
 
 #include <array>
@@ -95,8 +95,8 @@ class PropertyEditorClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "type", [&] { result.type = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "readOnly", [&] { result.readOnly = haylen::lua::Stack::read<bool>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "minimum", [&] { result.minimum = haylen::lua::Stack::read<double>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maximum", [&] { result.maximum = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "min", [&] { result.min = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "max", [&] { result.max = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "step", [&] { result.step = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "unit", [&] { result.unit = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "choices", [&] { result.choices = readStringList(L, -1, storage); });

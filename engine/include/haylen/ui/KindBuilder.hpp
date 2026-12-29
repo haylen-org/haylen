@@ -162,8 +162,8 @@ template <typename Kind> class KindBuilder final {
 
     void addTypeProperty(std::string propertyName, const core::TypeDescriptor::Property::Access& access, const KindDescriptor::Options& options) {
         std::optional<core::TypeDescriptor::Range> range;
-        if (std::isfinite(options.minimum) && std::isfinite(options.maximum)) {
-            range = core::TypeDescriptor::Range{.min = options.minimum, .max = options.maximum};
+        if (std::isfinite(options.min) && std::isfinite(options.max)) {
+            range = core::TypeDescriptor::Range{.min = options.min, .max = options.max};
         }
 
         definition.properties.emplace_back(std::move(propertyName), access, core::TypeDescriptor::PropertyOptions{.flags = options.flags, .range = range, .unit = options.unit, .group = options.group, .hint = options.hint});
@@ -175,7 +175,7 @@ template <typename Kind> class KindBuilder final {
         auto& member = reach<Path...>(static_cast<Kind&>(component));
         const KindDescriptor::Options& options = property.getOptions();
         if constexpr (std::is_arithmetic_v<Number> && !std::is_same_v<Number, bool>) {
-            reader.read(property.getName(), options.invalidation, member, toBound<Number>(options.minimum, true), toBound<Number>(options.maximum, false));
+            reader.read(property.getName(), options.invalidation, member, toBound<Number>(options.min, true), toBound<Number>(options.max, false));
         } else {
             reader.read(property.getName(), options.invalidation, member);
         }
@@ -229,8 +229,8 @@ template <typename Kind> class KindBuilder final {
     // Throws for a number that a tool writes outside the range of the property, with the message that a GUI gives for it.
     template <typename Number> static void requireInRange(const KindDescriptor::Property& property, const Component& component, Number value) {
         const KindDescriptor::Options& options = property.getOptions();
-        const Number minimum = toBound<Number>(options.minimum, true);
-        const Number maximum = toBound<Number>(options.maximum, false);
+        const Number minimum = toBound<Number>(options.min, true);
+        const Number maximum = toBound<Number>(options.max, false);
         if (!(value >= minimum && value <= maximum)) {
             throw std::invalid_argument(PropertyReader::describeProperty(std::string(component.getKind()) + "." + property.getName()) + " " + PropertyReader::describeRange(minimum, maximum) + ".");
         }

@@ -29,7 +29,7 @@ void Splitter::describe(KindBuilder<Splitter>& builder) {
     builder.custom<&Splitter::readSizes, &Splitter::writeSizes>("sizes", {.invalidation = Invalidation::kLayout, .player = true});
     builder.custom<&Splitter::readMinSizes, &Splitter::writeMinSizes>("minSizes", {.invalidation = Invalidation::kLayout});
     builder.choice<&Splitter::axis>("axis", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
-    builder.property<&Splitter::collapse>("collapse", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
+    builder.property<&Splitter::collapse>("collapse", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = kMaxLength, .flags = {.inspect = true}});
     builder.choice<&Splitter::handleLook>("handle", {.invalidation = Invalidation::kPaint, .flags = {.inspect = true}});
 }
 

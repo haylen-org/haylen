@@ -14,9 +14,9 @@ void Grid::describe(KindBuilder<Grid>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("Grid");
     builder.custom<&Grid::readColumns, &Grid::writeColumns>("columns", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
-    builder.property<&Grid::minColumnWidth>("minColumnWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = animated});
-    builder.property<&Grid::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
-    builder.property<&Grid::rowGap>("rowGap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = kMaxLength, .flags = {.inspect = true}});
+    builder.property<&Grid::minColumnWidth>("minColumnWidth", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = kMaxLength, .flags = animated});
+    builder.property<&Grid::gap>("gap", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = kMaxLength, .flags = {.inspect = true}});
+    builder.property<&Grid::rowGap>("rowGap", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = kMaxLength, .flags = {.inspect = true}});
     builder.property<&Grid::padding>("padding", {.invalidation = Invalidation::kLayout});
     builder.choice<&Grid::alignItems>("alignItems", {.invalidation = Invalidation::kLayout, .flags = {.inspect = true}});
 }

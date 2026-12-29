@@ -28,7 +28,7 @@ namespace haylen::ui {
 void RuntimeView::describe(KindBuilder<RuntimeView>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("RuntimeView");
-    builder.property<&RuntimeView::runtime>("runtime", {.invalidation = Invalidation::kLayout | Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 0.0, .flags = inspected});
+    builder.property<&RuntimeView::runtime>("runtime", {.invalidation = Invalidation::kLayout | Invalidation::kPaint | Invalidation::kAccessibility, .min = 0.0, .flags = inspected});
     builder.choice<&RuntimeView::fit>("fit", {.invalidation = Invalidation::kLayout | Invalidation::kPaint, .flags = inspected});
     builder.choiceOf<Typography::kAlignments, &RuntimeView::alignX>("alignX", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choiceOf<Typography::kAlignments, &RuntimeView::alignY>("alignY", {.invalidation = Invalidation::kPaint, .flags = inspected});

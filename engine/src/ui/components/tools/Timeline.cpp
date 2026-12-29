@@ -42,11 +42,11 @@ void Timeline::describe(KindBuilder<Timeline>& builder) {
     builder.event<ClipResized>();
     builder.event<KeyMoved>();
     builder.custom<&Timeline::readTracks, &Timeline::writeTracks>("tracks", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .player = true});
-    builder.property<&Timeline::duration>("duration", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 0.001, .maximum = kMaxDuration, .flags = inspected});
-    builder.property<&Timeline::time>("time", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 0.0, .maximum = kMaxDuration, .flags = {.animate = true, .inspect = true}, .player = true});
-    builder.property<&Timeline::zoom>("zoom", {.invalidation = Invalidation::kPaint, .minimum = 1.0, .maximum = kMaxZoom, .flags = {.animate = true, .inspect = true}});
-    builder.property<&Timeline::snapStep>("snapStep", {.invalidation = Invalidation::kPaint, .minimum = 0.0, .maximum = kMaxDuration, .flags = inspected});
-    builder.property<&Timeline::labelWidth>("labelWidth", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 2000.0, .flags = inspected});
+    builder.property<&Timeline::duration>("duration", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .min = 0.001, .max = kMaxDuration, .flags = inspected});
+    builder.property<&Timeline::time>("time", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .min = 0.0, .max = kMaxDuration, .flags = {.animate = true, .inspect = true}, .player = true});
+    builder.property<&Timeline::zoom>("zoom", {.invalidation = Invalidation::kPaint, .min = 1.0, .max = kMaxZoom, .flags = {.animate = true, .inspect = true}});
+    builder.property<&Timeline::snapStep>("snapStep", {.invalidation = Invalidation::kPaint, .min = 0.0, .max = kMaxDuration, .flags = inspected});
+    builder.property<&Timeline::labelWidth>("labelWidth", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 2000.0, .flags = inspected});
 }
 
 // Every clip and key lies within the duration, the playhead stops at its ends, and a new zoom keeps the time at the start of the lanes where it was once the lanes take their new length.

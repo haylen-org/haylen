@@ -1868,12 +1868,12 @@
               "documentation": "Whether the person may only read the value."
             },
             {
-              "name": "minimum",
+              "name": "min",
               "type": "f64",
               "documentation": "The smallest value of a number. Ends that are both 0 are no range."
             },
             {
-              "name": "maximum",
+              "name": "max",
               "type": "f64",
               "documentation": "The largest value of a number."
             },

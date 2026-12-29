@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `96ba5bf77ba1837d402c91c5cf77f15d7b14d97d3cd51a24f4767ee57784a45b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ab34acbf6c4a23edf489a0a2739eca488a480e04cc1cf15606afaecd2ef95996`.
 #pragma once
 
 #include <cstddef>
@@ -89,10 +89,10 @@ class ScriptedPropertyEditorProvider final : public haylen::ui::PropertyEditorPr
         lua_setfield(L, -2, "type");
         haylen::lua::Stack::push(L, value.readOnly);
         lua_setfield(L, -2, "readOnly");
-        haylen::lua::Stack::push(L, value.minimum);
-        lua_setfield(L, -2, "minimum");
-        haylen::lua::Stack::push(L, value.maximum);
-        lua_setfield(L, -2, "maximum");
+        haylen::lua::Stack::push(L, value.min);
+        lua_setfield(L, -2, "min");
+        haylen::lua::Stack::push(L, value.max);
+        lua_setfield(L, -2, "max");
         haylen::lua::Stack::push(L, value.step);
         lua_setfield(L, -2, "step");
         haylen::lua::Stack::push(L, value.unit);

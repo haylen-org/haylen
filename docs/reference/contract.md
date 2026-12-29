@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 603 of the contract.
+The engine follows version 604 of the contract.
 
 ## The context ai
 
@@ -22380,8 +22380,8 @@ The property whose value the editor edits.
 | `name` | `string` | The name of the property. |
 | `type` | `string` | The type of the value: a kind of value, such as `number` or `color`, `choice` for one of a set of names, a value of a style, such as `paint`, or a type that a plugin names. |
 | `readOnly` | `bool` | Whether the person may only read the value. |
-| `minimum` | `f64` | The smallest value of a number. Ends that are both 0 are no range. |
-| `maximum` | `f64` | The largest value of a number. |
+| `min` | `f64` | The smallest value of a number. Ends that are both 0 are no range. |
+| `max` | `f64` | The largest value of a number. |
 | `step` | `f64` | The distance between the values of a number, or 0 for any value between the ends. |
 | `unit` | `string` | The unit of the value, or empty. |
 | `choices` | `list<string>` | The names that a value of the type `choice` takes. |

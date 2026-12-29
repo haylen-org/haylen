@@ -142,7 +142,7 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
         builder.template property<&TextEditor::lineNumbers>("lineNumbers", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template property<&TextEditor::readOnly>("readOnly", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
         builder.template choice<&TextEditor::font>("font", {.invalidation = Invalidation::kLayout, .flags = inspected});
-        builder.template property<&TextEditor::rows>("rows", {.invalidation = Invalidation::kLayout, .minimum = 1, .maximum = 1000, .flags = inspected});
+        builder.template property<&TextEditor::rows>("rows", {.invalidation = Invalidation::kLayout, .min = 1, .max = 1000, .flags = inspected});
         builder.template property<&TextEditor::scrolling, &EditableText::Scrolling::barWanted>("scrollbar", {.invalidation = Invalidation::kLayout, .flags = inspected});
         builder.template choice<&TextEditor::scrolling, &EditableText::Scrolling::physics>("scrollPhysics", {.flags = inspected});
         builder.template property<&TextEditor::penScrolls>("penScrolls", {.flags = inspected});

@@ -20,7 +20,7 @@ void EmptyState::describe(KindBuilder<EmptyState>& builder) {
     builder.property<&EmptyState::image>("image", {.invalidation = measured, .flags = {.inspect = true}});
     builder.property<&EmptyState::title>("title", {.invalidation = measured});
     builder.property<&EmptyState::message>("message", {.invalidation = measured});
-    builder.property<&EmptyState::imageSize>("imageSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 4096.0, .flags = {.animate = true, .inspect = true}});
+    builder.property<&EmptyState::imageSize>("imageSize", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 4096.0, .flags = {.animate = true, .inspect = true}});
 }
 
 // The picture, the title and the message stack in that order, and a part that is empty takes no room and no gap. The lines of text wrap at the reading width of the theme, so a long message never runs across a whole screen.

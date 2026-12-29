@@ -29,7 +29,7 @@ void ImageView::describe(KindBuilder<ImageView>& builder) {
     builder.property<&ImageView::image>("image", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&ImageView::fit>("fit", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choice<&ImageView::channel>("channel", {.invalidation = Invalidation::kPaint, .flags = inspected});
-    builder.property<&ImageView::zoom>("zoom", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .minimum = 1.0, .maximum = kMaxZoom, .flags = {.animate = true, .inspect = true}, .player = true});
+    builder.property<&ImageView::zoom>("zoom", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .min = 1.0, .max = kMaxZoom, .flags = {.animate = true, .inspect = true}, .player = true});
     builder.property<&ImageView::background>("background", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 

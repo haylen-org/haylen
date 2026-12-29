@@ -20,7 +20,7 @@ void ImageButton::describe(KindBuilder<ImageButton>& builder) {
     builder.property<&ImageButton::hoverImage>("hoverImage", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&ImageButton::pressedImage>("pressedImage", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&ImageButton::text>("text", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
-    builder.property<&ImageButton::scale>("scale", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 64.0, .flags = animated});
+    builder.property<&ImageButton::scale>("scale", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 64.0, .flags = animated});
     builder.property<&ImageButton::tint>("tint", {.invalidation = Invalidation::kPaint, .flags = animated});
 }
 

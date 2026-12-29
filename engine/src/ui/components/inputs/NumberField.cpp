@@ -29,8 +29,8 @@ void NumberField::describe(KindBuilder<NumberField>& builder) {
     builder.property<&NumberField::value>("value", {.invalidation = measured, .flags = animated, .player = true});
     builder.property<&NumberField::minimum>("min", {.invalidation = measured, .flags = animated});
     builder.property<&NumberField::maximum>("max", {.invalidation = measured, .flags = animated});
-    builder.property<&NumberField::step>("step", {.invalidation = measured, .minimum = 0.0, .flags = animated});
-    builder.property<&NumberField::decimals>("decimals", {.invalidation = measured, .minimum = 0, .maximum = Typography::kMaxDecimals, .flags = {.inspect = true}});
+    builder.property<&NumberField::step>("step", {.invalidation = measured, .min = 0.0, .flags = animated});
+    builder.property<&NumberField::decimals>("decimals", {.invalidation = measured, .min = 0, .max = Typography::kMaxDecimals, .flags = {.inspect = true}});
     builder.choice<&NumberField::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = {.inspect = true}});
 }
 

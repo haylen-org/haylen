@@ -46,8 +46,8 @@ PropertyEditorClient::Field ContractPropertyEditor::toClient(const PropertyEdito
 
     PropertyEditorClient::Field told{.name = field.name, .type = field.type, .readOnly = field.readOnly, .unit = field.unit, .choices = choices};
     if (field.range) {
-        told.minimum = field.range->min;
-        told.maximum = field.range->max;
+        told.min = field.range->min;
+        told.max = field.range->max;
         told.step = field.range->step;
     }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `462ad7cae1e43cafeac87e1013b0e9d413d9e7c4276eb5d3e1b8724ad966afd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `7f0fbec62782b141a65693719f7f18cd8e507ccbb76d9d7d0bbeda953e61a6a3`.
 #pragma once
 
 #include <cstdint>
@@ -24,8 +24,8 @@ class PropertyEditorClient final {
         std::string_view name{};
         std::string_view type{};
         bool readOnly{};
-        double minimum{};
-        double maximum{};
+        double min{};
+        double max{};
         double step{};
         std::string_view unit{};
         std::span<const HaylenString> choices{};
@@ -38,8 +38,8 @@ class PropertyEditorClient final {
             result.name = haylen::core::ContractValues::toC(value.name);
             result.type = haylen::core::ContractValues::toC(value.type);
             result.readOnly = value.readOnly;
-            result.minimum = value.minimum;
-            result.maximum = value.maximum;
+            result.min = value.min;
+            result.max = value.max;
             result.step = value.step;
             result.unit = haylen::core::ContractValues::toC(value.unit);
             result.choices = value.choices.data();
@@ -51,8 +51,8 @@ class PropertyEditorClient final {
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.type = haylen::core::ContractValues::fromC(value.type);
             result.readOnly = value.readOnly;
-            result.minimum = value.minimum;
-            result.maximum = value.maximum;
+            result.min = value.min;
+            result.max = value.max;
             result.step = value.step;
             result.unit = haylen::core::ContractValues::fromC(value.unit);
             result.choices = value.choicesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.choices, value.choicesCount);

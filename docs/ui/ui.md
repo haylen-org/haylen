@@ -1992,7 +1992,7 @@ class Gauge final : public haylen::ui::Component {
 
     static void describe(haylen::ui::KindBuilder<Gauge>& builder) {
         builder.name("Gauge").parts({"track", "fill"}).event<Changed>();
-        builder.property<&Gauge::level>("level", {.invalidation = haylen::ui::Invalidation::kPaint, .minimum = 0.0, .maximum = 1.0, .flags = {.animate = true, .inspect = true}, .player = true});
+        builder.property<&Gauge::level>("level", {.invalidation = haylen::ui::Invalidation::kPaint, .min = 0.0, .max = 1.0, .flags = {.animate = true, .inspect = true}, .player = true});
     }
 
   protected:

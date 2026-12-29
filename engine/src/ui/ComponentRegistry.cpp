@@ -89,8 +89,8 @@ core::Connection ComponentRegistry::add(std::string kind, Kind description, cons
         const std::optional<core::TypeDescriptor::Range>& range = typed.getRange();
         const KindDescriptor::Options options{
             .invalidation = Invalidation::kLayout,
-            .minimum = range ? range->min : -std::numeric_limits<double>::infinity(),
-            .maximum = range ? range->max : std::numeric_limits<double>::infinity(),
+            .min = range ? range->min : -std::numeric_limits<double>::infinity(),
+            .max = range ? range->max : std::numeric_limits<double>::infinity(),
             .unit = typed.getUnit(),
             .flags = typed.getFlags(),
             .readOnly = typed.isReadOnly(),

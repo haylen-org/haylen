@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a1be641de436c3d1ac025c80d9a7fb313d39c7fda170ea68b8b11bef2dbc1c04`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `12e86075440c6255c0a804ff82ea90881ce76e295662f7992ede17a4123d84de`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -227,8 +227,8 @@ typedef struct HaylenUiPropertyEditorField {
     HaylenString name;
     HaylenString type;
     bool readOnly;
-    double minimum;
-    double maximum;
+    double min;
+    double max;
     double step;
     HaylenString unit;
     const HaylenString* choices;

@@ -27,9 +27,9 @@ void SlotGrid::describe(KindBuilder<SlotGrid>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("SlotGrid").parts({"item", "image", "count"});
     builder.event<Selected>().event<DragStarted>().event<Dropped>();
-    builder.property<&SlotGrid::columns>("columns", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .minimum = 1, .maximum = 64, .flags = inspected});
-    builder.property<&SlotGrid::slotSize>("slotSize", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1024.0, .flags = animated});
-    builder.property<&SlotGrid::gap>("gap", {.invalidation = Invalidation::kLayout, .minimum = 0.0, .maximum = 1024.0, .flags = {.inspect = true}});
+    builder.property<&SlotGrid::columns>("columns", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .min = 1, .max = 64, .flags = inspected});
+    builder.property<&SlotGrid::slotSize>("slotSize", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 1024.0, .flags = animated});
+    builder.property<&SlotGrid::gap>("gap", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 1024.0, .flags = {.inspect = true}});
     builder.custom<&SlotGrid::readSlots, &SlotGrid::writeSlots>("slots", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
     builder.property<&SlotGrid::selected>("selected", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected, .player = true});
 }

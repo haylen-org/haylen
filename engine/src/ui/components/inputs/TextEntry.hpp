@@ -87,7 +87,7 @@ class TextEntry : public Component {
         const core::TypeDescriptor::Flags inspected{.inspect = true};
         builder.template property<&TextEntry::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
         builder.template property<&TextEntry::placeholder>("placeholder", {.invalidation = measured});
-        builder.template property<&TextEntry::maxLength>("maxLength", {.invalidation = Invalidation::kLayout, .minimum = 0, .maximum = kMaxLengthLimit, .flags = inspected});
+        builder.template property<&TextEntry::maxLength>("maxLength", {.invalidation = Invalidation::kLayout, .min = 0, .max = kMaxLengthLimit, .flags = inspected});
         builder.template custom<&TextEntry::readAllowed, &TextEntry::writeAllowed>("allowedCharacters", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template choice<&TextEntry::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template property<&TextEntry::autocorrect>("autocorrect", {.invalidation = Invalidation::kNone, .flags = inspected});

@@ -30,10 +30,10 @@ void VideoView::describe(KindBuilder<VideoView>& builder) {
     builder.property<&VideoView::video>("video", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
     builder.property<&VideoView::bus>("bus", {.flags = inspected});
     builder.property<&VideoView::playing>("playing", {.invalidation = shown, .flags = inspected, .player = true});
-    builder.property<&VideoView::time>("time", {.invalidation = shown, .minimum = 0.0, .unit = "seconds", .flags = inspected, .player = true});
+    builder.property<&VideoView::time>("time", {.invalidation = shown, .min = 0.0, .unit = "seconds", .flags = inspected, .player = true});
     builder.property<&VideoView::loop>("loop", {.flags = inspected});
     builder.property<&VideoView::muted>("muted", {.flags = inspected});
-    builder.property<&VideoView::volume>("volume", {.minimum = 0.0, .flags = {.animate = true, .inspect = true}});
+    builder.property<&VideoView::volume>("volume", {.min = 0.0, .flags = {.animate = true, .inspect = true}});
     builder.property<&VideoView::controls>("controls", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.choice<&VideoView::fit>("fit", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }

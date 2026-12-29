@@ -32,7 +32,7 @@ void TimePicker::describe(KindBuilder<TimePicker>& builder) {
     builder.name("TimePicker").parts({"field", "popup"}).event<Changed>().event<Opened>().event<Closed>();
     builder.property<&TimePicker::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
     builder.property<&TimePicker::placeholder>("placeholder", {.invalidation = measured});
-    builder.property<&TimePicker::minuteStep>("minuteStep", {.invalidation = Invalidation::kPaint, .minimum = 1, .maximum = 30, .flags = inspected});
+    builder.property<&TimePicker::minuteStep>("minuteStep", {.invalidation = Invalidation::kPaint, .min = 1, .max = 30, .flags = inspected});
 }
 
 // The minutes of the grid fill every hour evenly, so the step divides an hour.

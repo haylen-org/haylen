@@ -39,7 +39,7 @@ void CommandPalette::describe(KindBuilder<CommandPalette>& builder) {
     builder.custom<&CommandPalette::readCommands, &CommandPalette::writeCommands>("commands", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility});
     builder.property<&CommandPalette::query>("query", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .flags = inspected, .player = true});
     builder.custom<&CommandPalette::readRecent, &CommandPalette::writeRecent>("recent", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility, .player = true});
-    builder.property<&CommandPalette::recentLimit>("recentLimit", {.invalidation = Invalidation::kPaint, .minimum = 0, .maximum = kMaxRecent, .flags = inspected});
+    builder.property<&CommandPalette::recentLimit>("recentLimit", {.invalidation = Invalidation::kPaint, .min = 0, .max = kMaxRecent, .flags = inspected});
     builder.property<&CommandPalette::placeholder>("placeholder", {.invalidation = Invalidation::kPaint | Invalidation::kAccessibility});
 }
 
