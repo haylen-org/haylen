@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f60d674e785caf08cdb8e172449f0e2d2176a47c47875c4d129a450045fa36fd`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `5ca0a11e8a7eb28c6997a7ac54d9a178fe894297527b2cc4eff2eae27a4b680a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -158,6 +158,7 @@ typedef struct HaylenGpuDeviceCapabilities {
     int32_t maxWorkgroupCount;
     bool subgroups;
     bool multiview;
+    bool multiviewFaces;
     int32_t shadingRateTile;
     bool externalImages;
     bool externalFramebuffers;

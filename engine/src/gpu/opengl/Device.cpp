@@ -226,6 +226,7 @@ void Device::readCapabilities() {
     capabilities.depthLayers = depthLayers;
     capabilities.imageViews = features.textureView;
     capabilities.multiview = features.multiview;
+    capabilities.multiviewFaces = features.multiview;
     capabilities.multisampledTextures = features.multisampledTextures;
     capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
     capabilities.depthReadsBesideComparisons = depthReadsBesideComparisons;

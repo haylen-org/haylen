@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <span>
+#include <string_view>
 #include <utility>
 
 #include "gpu/BufferRules.hpp"
@@ -23,6 +24,10 @@ ProgramSlots::Description ProgramSlots::check(const Device::ProgramDesc& desc, c
     // A render program draws one view, or every view of a pass of several views on a device that draws them.
     const bool multiview = desc.views == Device::kMultiviewViews && !compute && capabilities.multiview;
     if (desc.views != 1 && !multiview) {
+        throw ContractError(ContractError::Rule::Program);
+    }
+
+    if (multiview && !capabilities.multiviewFaces && readsFace(desc.fragment, language)) {
         throw ContractError(ContractError::Rule::Program);
     }
 
@@ -109,6 +114,12 @@ void ProgramSlots::checkCompute(const Device::ProgramDesc& desc, const Device::C
             throw ContractError(ContractError::Rule::Program);
         }
     }
+}
+
+bool ProgramSlots::readsFace(const Device::StageCode& fragment, Language language) noexcept {
+    constexpr std::string_view kFace = "SV_IsFrontFace";
+    const std::string_view code(reinterpret_cast<const char*>(fragment.bytecode.data()), fragment.bytecode.size());
+    return language == Language::Dxil && code.find(kFace) != std::string_view::npos;
 }
 
 // SPIR-V comes as the words of a module, DXIL as the bytes of one, the language of a port as the bytes its shader tool wrote, and every other language as text, whose blocks GLSL finds by their names. A render program brings the code of its vertex and fragment stages and a compute program the code of its compute stage.

@@ -270,10 +270,11 @@ void ViewImages3D::measureShadingRates(ViewState3D& view) {
     view.measuredRates = true;
 }
 
+// The surfaces turn the normals of their back faces, so both eyes share a pass only on a device whose passes of two views tell the faces.
 bool ViewImages3D::canMergeEyes(const ViewState3D& first, const ViewState3D& second) {
     const gpu::Device::Capabilities& capabilities = shared.device.getGpu().getCapabilities();
     const bool shown = first.debugView == DebugView3D::None && second.debugView == DebugView3D::None;
-    if (!shown || !capabilities.multiview || !capabilities.depthLayers || !shared.shaders.getFeatures().has("stereoViews")) {
+    if (!shown || !capabilities.multiview || !capabilities.multiviewFaces || !capabilities.depthLayers || !shared.shaders.getFeatures().has("stereoViews")) {
         return false;
     }
 

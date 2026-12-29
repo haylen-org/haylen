@@ -288,7 +288,7 @@ void Device::readCapabilities() {
     }
 }
 
-// A runtime that does not know shader model 6.1 refuses the question, and one that does answers with the newest model up to it that the driver runs. Only the stages of that model read the index of their view, so a driver without it draws no pass of two views.
+// A runtime that does not know shader model 6.1 refuses the question, and one that does answers with the newest model up to it that the driver runs. Only the stages of that model read the index of their view, so a driver without it draws no pass of two views. The runtime refuses a pipeline of view instancing whose pixel stage declares `SV_IsFrontFace`, on every driver, so `multiviewFaces` stays off.
 void Device::readShaderModel() {
     D3D12_FEATURE_DATA_SHADER_MODEL model{.HighestShaderModel = D3D_SHADER_MODEL_6_1};
     if (FAILED(device->CheckFeatureSupport(D3D12_FEATURE_SHADER_MODEL, &model, sizeof(model))) || model.HighestShaderModel < D3D_SHADER_MODEL_6_1) {

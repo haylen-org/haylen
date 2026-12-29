@@ -474,6 +474,7 @@ gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
 
     // The views of a pass draw as instances that write the layer of their view, which needs layered rendering, of the families Apple 5 and Mac 2.
     made.multiview = [metal supportsFamily:MTLGPUFamilyApple5] || [metal supportsFamily:MTLGPUFamilyMac2];
+    made.multiviewFaces = made.multiview;
 
     // The textures of other owners are those of the compositor of visionOS, whose foveation is a rate map of one layer, and the frames of plugins come in pixel buffers over IOSurfaces or in IOSurfaces.
     made.externalImages = true;

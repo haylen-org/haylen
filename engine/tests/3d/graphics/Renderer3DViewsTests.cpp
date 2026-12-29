@@ -642,6 +642,39 @@ TEST_F(Renderer3DViewsTest, DrawsBothEyesOfAnXrSessionInOnePassOfTwoViews) {
     EXPECT_EQ(engine.getError(), nullptr);
 }
 
+// The surfaces read the face of their triangles, so the eyes draw in a pass each on a device whose passes of two views tell no face.
+TEST(Renderer3DViewsDeviceTest, DrawsEachEyeInAPassOfItsOwnWhereAPassOfTwoViewsTellsNoFace) {
+    // clang-format off
+    const auto makeDevice = [] {
+        gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+        capabilities.multiviewFaces = false;
+        return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+    };
+    // clang-format on
+    test::TestXrRuntime runtime;
+    test::EngineFixture fixture({}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+    ASSERT_TRUE(fixture.readShaders3D());
+    core::Engine& engine = fixture.engine();
+    runtime.layered = true;
+    runtime.grant(xr::Session::Mode::ImmersiveVr);
+    engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
+    std::shared_ptr<xr::Session> session;
+    engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
+    ASSERT_NE(runtime.getSession(), nullptr);
+    runtime.getSession()->report(xr::Session::State::Ready);
+    runtime.getSession()->report(xr::Session::State::Focused);
+    ASSERT_NE(session, nullptr);
+
+    const std::shared_ptr<RenderWorld3D> world = std::make_shared<RenderWorld3D>();
+    static_cast<void>(world->add({.mesh = Mesh3D::create(engine.getGraphics(), Primitives3D::box({})), .materials = {Material3D::create()}, .transform = math::Mat4::compose({0.0F, 1.6F, -2.0F}, math::Quat::identity(), {1.0F, 1.0F, 1.0F})}));
+    engine.getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&world, &session](core::Engine& drawn) { drawn.getService<Renderer3D>().renderSession(world, *session, {.samples = 1}); }));
+    fixture.frames(3);
+    EXPECT_EQ(engine.getService<Renderer3D>().getStats().views, 2U);
+    EXPECT_EQ(engine.getService<Renderer3D>().getStats().stereoViews, 0U);
+    EXPECT_EQ(std::ranges::count(dynamic_cast<const gpu::NullDevice&>(engine.getGraphics().getGpu()).getLastFrame().passes, gpu::Device::kMultiviewViews, &gpu::NullDevice::PassRecord::views), 0);
+    EXPECT_EQ(engine.getError(), nullptr);
+}
+
 // A runtime that composes no layers leaves them to the renderer, which draws each layer for each eye in a view of its own after the world, while a runtime that composes them hands out their images, one for a quad and one for each face of a cube, and the views draw only the world.
 TEST_F(Renderer3DViewsTest, DrawsTheLayersOfAnXrSessionThatItsRuntimeDoesNotCompose) {
     static_cast<void>(addAt({0.0F, 1.6F, -2.0F}, Material3D::create()));

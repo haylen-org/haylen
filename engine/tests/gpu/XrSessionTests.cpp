@@ -184,12 +184,10 @@ TEST_P(GpuXrSessionTest, DrawsEachEyeIntoItsHalfOfTheImageOfTheRuntime) {
     EXPECT_EQ(getMiddle(eyes.right, kMiddle + 32), math::Color::black());
 }
 
-// The eyes that draw in one pass of two views show what they show in a pass each, with every effect of the camera at work. A surface that takes no tone mapping, which stands hidden behind a box, makes the eyes draw apart and changes no pixel, since the view takes no curve.
-TEST_P(GpuXrSessionTest, DrawsBothEyesInOnePassAsInAPassForEach) {
+// The eyes draw in one pass of two views on a device whose passes of two views tell the faces of the surfaces, and in a pass each on every other one. The eyes that draw in one pass show what they show in a pass each, with every effect of the camera at work. A surface that takes no tone mapping, which stands hidden behind a box, makes the eyes draw apart and changes no pixel, since the view takes no curve.
+TEST_P(GpuXrSessionTest, DrawsBothEyesTogetherAsInAPassForEach) {
     const Device::Capabilities& capabilities = getDevice().getCapabilities();
-    if (!capabilities.multiview || !capabilities.depthLayers) {
-        GTEST_SKIP() << "The device draws no two views in one pass.";
-    }
+    const bool merges = capabilities.multiview && capabilities.multiviewFaces && capabilities.depthLayers;
 
     // clang-format off
     const auto draw = [this](bool apart) {
@@ -207,7 +205,7 @@ TEST_P(GpuXrSessionTest, DrawsBothEyesInOnePassAsInAPassForEach) {
     // clang-format on
     const Eyes together = draw(false);
     const Eyes apart = draw(true);
-    ASSERT_EQ(together.stereoViews, 1U);
+    ASSERT_EQ(together.stereoViews, merges ? 1U : 0U);
     ASSERT_EQ(apart.stereoViews, 0U);
     ASSERT_EQ(together.left.size(), apart.left.size());
 

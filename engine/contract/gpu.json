@@ -515,6 +515,7 @@
         {"name": "maxWorkgroupCount", "type": "i32", "documentation": "The most workgroups that a dispatch runs along each axis."},
         {"name": "subgroups", "type": "bool", "documentation": "Whether programs whose fragment stages require subgroups run."},
         {"name": "multiview", "type": "bool", "documentation": "Whether programs whose vertex stages require multiview run."},
+        {"name": "multiviewFaces", "type": "bool", "documentation": "Whether the fragment stages of programs whose vertex stages require multiview read which face of a triangle they shade."},
         {"name": "shadingRateTile", "type": "i32", "documentation": "The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image."},
         {"name": "externalImages", "type": "bool", "documentation": "Whether the device draws into images that an owner outside it made."},
         {"name": "externalFramebuffers", "type": "bool", "documentation": "Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made."},

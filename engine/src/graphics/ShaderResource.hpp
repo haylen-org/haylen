@@ -324,6 +324,8 @@ struct ShaderResource {
     // Throws `std::runtime_error` with a sentence for a program that requires what the device lacks, the subgroup functions or the view index of a pass of two views.
     void checkRequirements(const ProgramInfo& program, const gpu::Device& device, std::string_view label) const;
     [[nodiscard]] static bool hasRequirements(const ProgramInfo& program, const gpu::Device::Capabilities& capabilities) noexcept;
+    // Whether the device draws the views of the program with what its fragment stage reads.
+    [[nodiscard]] static bool drawsViews(const gpu::Device::ProgramDesc& desc, const gpu::Device& device) noexcept;
 
     // The reflection of a program on a device: the one of the code of its language, or for the device of the headless platform, which runs no language, the one of a code whose language reads storage buffers exactly when the device does. Throws `std::invalid_argument` when the package has no such code.
     [[nodiscard]] const LayoutInfo& getLayout(std::string_view program, const gpu::Device& device) const;

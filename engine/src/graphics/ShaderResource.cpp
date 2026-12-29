@@ -8,6 +8,7 @@
 #include <stdexcept>
 #include <utility>
 
+#include "gpu/ProgramSlots.hpp"
 #include "graphics/ShaderPackageUniformTypes.hpp"
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/graphics/ShaderPackageError.hpp"
@@ -828,6 +829,10 @@ void ShaderResource::checkRequirements(const ProgramInfo& program, const gpu::De
     }
 }
 
+bool ShaderResource::drawsViews(const gpu::Device::ProgramDesc& desc, const gpu::Device& device) noexcept {
+    return desc.views == 1 || device.getCapabilities().multiviewFaces || !gpu::ProgramSlots::readsFace(desc.fragment, device.getLanguage());
+}
+
 void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
     const ProgramInfo& info = getInfo(program);
     const gpu::Language language = device.getLanguage();
@@ -842,7 +847,9 @@ void ShaderResource::prepare(gpu::Device& device, core::SerialQueue& preparation
 
     Described described;
     describe(info, decoded->second.outcome->code, device, program, described);
-    decoded->second.preparation = device.prepareProgram(described.desc, preparations);
+    if (drawsViews(described.desc, device)) {
+        decoded->second.preparation = device.prepareProgram(described.desc, preparations);
+    }
 }
 
 bool ShaderResource::isProgramReady(gpu::Device& device, core::SerialQueue& preparations, std::string_view program) {
@@ -916,6 +923,9 @@ const Shader::Program& ShaderResource::getProgram(gpu::Device& device, core::Ser
     const std::string label = std::format("{}/{}", name, program);
     Described described;
     describe(info, decoded.outcome->code, device, label, described);
+    if (!drawsViews(described.desc, device)) {
+        throw std::runtime_error(std::format("The shader \"{}\" reads \"gl_FrontFacing\" in the program \"{}\", which draws two views in one pass, and the graphics API \"{}\" of this device tells no face in such a pass. Check \"multiviewFaces\" of \"graphics.capabilities()\" and draw each view in a pass of its own.", name, program, core::EnumNames<gpu::Api>::name(device.getApi())));
+    }
 
     Shader::Program made;
     made.program = GpuObject<gpu::Device::Program>(graveyard, device.makeProgram(described.desc));

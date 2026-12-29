@@ -84,6 +84,7 @@ Device::Capabilities DescriptionReader::read(const DeviceCapabilities& capabilit
         .maxWorkgroupCount = capabilities.maxWorkgroupCount,
         .subgroups = capabilities.subgroups,
         .multiview = capabilities.multiview,
+        .multiviewFaces = capabilities.multiviewFaces,
         .externalImages = capabilities.externalImages,
         .externalFramebuffers = capabilities.externalFramebuffers,
         .frameImports = readByte(capabilities.frameImports),

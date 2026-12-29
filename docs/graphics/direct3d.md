@@ -123,8 +123,10 @@ The device still compiles HLSL in these cases, and it keeps the result for the n
 | Mip generation | `GenerateMips`, for the formats with `D3D11_FORMAT_SUPPORT_MIP_AUTOGEN`, on images with the bind of render targets and `D3D11_RESOURCE_MISC_GENERATE_MIPS`. | `d3d12::MipmapGenerator` draws each level of each layer or slice from a view of the level above with a linear filter, since Direct3D 12 has no command for it, for the formats with render target, linear sample and mip support. |
 | Depth resolves | None, since `ResolveSubresource` takes no depth format. | `Min` and `Max` of `ResolveSubresourceRegion` on the depth plane once the render pass ends, which keeps the samples for it, where `ProgrammableSamplePositionsTier` of `D3D12_FEATURE_DATA_D3D12_OPTIONS2` is at least the first tier, as the specification of that call requires. |
 | Shading rates of a pass | No. | `shadingRateTile` is the `ShadingRateImageTileSize` of `D3D12_FEATURE_DATA_D3D12_OPTIONS6` on the second tier. The image of the rates is of `DXGI_FORMAT_R8_UINT`, and the command list overrides the rate of a draw with the one of the image only for a pipeline of coarse shading. |
-| Passes of two views | No. | View instancing with a layer for each view, on a driver of shader model 6.1 whose `ViewInstancingTier` of `D3D12_FEATURE_DATA_D3D12_OPTIONS3` is at least the first tier. |
+| Passes of two views | No. | View instancing with a layer for each view, on a driver of shader model 6.1 whose `ViewInstancingTier` of `D3D12_FEATURE_DATA_D3D12_OPTIONS3` is at least the first tier. The runtime refuses a pipeline of view instancing whose pixel stage declares `SV_IsFrontFace`, so `multiviewFaces` is `false`. |
 | Transient attachments | Ordinary textures. | Ordinary committed resources. |
+
+The specification of view instancing names no limit for `SV_IsFrontFace`, so the limit is a measured one: `CreatePipelineState` answers `E_INVALIDARG` for a pixel stage that declares it, used or not, with the runtime of Windows builds 26100 and 26300 and with the runtime 1.621.0 of the Agility SDK, on WARP and on the driver of a GPU alike, while the same pipeline without the input is made.
 
 ## Debugging
 

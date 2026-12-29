@@ -229,6 +229,7 @@ void Device::fillCapabilities() {
     capabilities.maxWorkgroupCount = static_cast<int>(std::min({limits.maxComputeWorkGroupCount[0], limits.maxComputeWorkGroupCount[1], limits.maxComputeWorkGroupCount[2], static_cast<std::uint32_t>(std::numeric_limits<int>::max())}));
     capabilities.subgroups = context->hasSubgroups();
     capabilities.multiview = context->hasMultiview();
+    capabilities.multiviewFaces = capabilities.multiview;
 
     // The foveation of an image of another owner is the map of density that shades every pass into the image, such as the map that an XR runtime keeps for the image of an eye.
     capabilities.foveatedImages = context->hasDensityMaps();

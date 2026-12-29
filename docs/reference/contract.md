@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 514 of the contract.
+The engine follows version 515 of the contract.
 
 ## The context ai
 
@@ -4607,6 +4607,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `maxWorkgroupCount` | `i32` | The most workgroups that a dispatch runs along each axis. |
 | `subgroups` | `bool` | Whether programs whose fragment stages require subgroups run. |
 | `multiview` | `bool` | Whether programs whose vertex stages require multiview run. |
+| `multiviewFaces` | `bool` | Whether the fragment stages of programs whose vertex stages require multiview read which face of a triangle they shade. |
 | `shadingRateTile` | `i32` | The side in pixels of the tiles whose shading rate a pass reads from an image, 0 without variable rate shading by an image. |
 | `externalImages` | `bool` | Whether the device draws into images that an owner outside it made. |
 | `externalFramebuffers` | `bool` | Whether the device draws into framebuffers of OpenGL, OpenGL ES or WebGL2 that an owner outside it made. |

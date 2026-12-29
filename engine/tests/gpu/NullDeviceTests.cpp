@@ -507,6 +507,25 @@ TEST_F(NullDeviceTest, ChecksThePassesOfTwoViewsAndThePipelinesDrawnInThem) {
     EXPECT_EQ(test::ContractRule::of([&] { static_cast<void>(oneView.beginPass({.colors = oneViewColor, .views = Device::kMultiviewViews})); }), gpu::ContractError::Rule::PassAttachments);
 }
 
+// A device whose passes of two views tell no face takes a program whose fragment stage reads the face only for one view, and a device that tells it takes the program for both.
+TEST_F(NullDeviceTest, RefusesAProgramOfTwoViewsThatReadsAFaceTheDeviceDoesNotTell) {
+    constexpr std::string_view kPlain = "DXBC ISG1 SV_Position";
+    constexpr std::string_view kFaced = "DXBC ISG1 SV_Position SV_IsFrontFace";
+    Device::Capabilities capabilities = NullDevice::getDefaultCapabilities();
+    // clang-format off
+    const auto make = [&](std::string_view fragment, int views) {
+        NullDevice device(Language::Dxil, capabilities);
+        return test::ContractRule::of([&] { static_cast<void>(device.makeProgram({.vertex = {.bytecode = std::as_bytes(std::span(kPlain))}, .fragment = {.bytecode = std::as_bytes(std::span(fragment))}, .views = views, .label = "faces"})); });
+    };
+    // clang-format on
+    EXPECT_EQ(make(kFaced, Device::kMultiviewViews), std::nullopt);
+
+    capabilities.multiviewFaces = false;
+    EXPECT_EQ(make(kFaced, Device::kMultiviewViews), gpu::ContractError::Rule::Program);
+    EXPECT_EQ(make(kPlain, Device::kMultiviewViews), std::nullopt);
+    EXPECT_EQ(make(kFaced, 1), std::nullopt);
+}
+
 // A pipeline that the device still compiles in the background draws nothing, a pass applies it once it compiled, and no pipeline of the swapchain compiles in the background.
 TEST_F(NullDeviceTest, AppliesAPipelineOfAQueueOnlyOnceItCompiled) {
     NullDevice device;

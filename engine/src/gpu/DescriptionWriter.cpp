@@ -60,6 +60,7 @@ DeviceCapabilities DescriptionWriter::write(const Device::Capabilities& capabili
         .maxWorkgroupCount = capabilities.maxWorkgroupCount,
         .subgroups = capabilities.subgroups,
         .multiview = capabilities.multiview,
+        .multiviewFaces = capabilities.multiviewFaces,
         .shadingRateTile = capabilities.shadingRateTile,
         .externalImages = capabilities.externalImages,
         .externalFramebuffers = capabilities.externalFramebuffers,

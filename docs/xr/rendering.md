@@ -41,7 +41,7 @@ The automatic exposure measures the light of both eyes together, so the person n
 
 The eyes draw one after the other, each in passes of its own, when:
 
-- the device has no passes of two views,
+- the device has no passes of two views, or its passes of two views tell no shader which face of a triangle it shades, as on Direct3D 12, which `multiview` and `multiviewFaces` of [`graphics.capabilities()`](../lua-api/graphics.md) tell,
 - the `graphics3d.features` of the app leave out `stereoViews`,
 - the eyes differ in size or format, or take several samples for each pixel,
 - a [surface shader](../3d/surfaces.md#variants) or a [raw shader](../3d/raw-shaders.md#variants) of the world leaves out the variants of `stereo`.

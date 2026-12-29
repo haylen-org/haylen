@@ -40,6 +40,7 @@ Device::Capabilities NullDevice::getDefaultCapabilities() noexcept {
     capabilities.foveatedImages = true;
     capabilities.shadingRateTile = kShadingRateTile;
     capabilities.multiview = true;
+    capabilities.multiviewFaces = true;
     capabilities.occlusionQueries = true;
     capabilities.compute = true;
     capabilities.frameImports = kFrameImports;

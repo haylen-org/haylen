@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -971,6 +972,30 @@ TEST_F(ShaderTest, DrawsAProgramThatRequiresMultiviewOnlyInPassesOfTwoViews) {
         ADD_FAILURE() << "A program of one view was drawn in a pass of two views.";
     } catch (const std::runtime_error& error) {
         EXPECT_STREQ(error.what(), "The shader \"small\" draws the program \"sprite\" in passes of one view, and it is drawn in a pass of 2 views here. Declare \"@requires multiview\" in its vertex stage.");
+    }
+}
+
+// A program of two views that reads the face of its triangles draws only on a device that tells the face in such a pass, and on another one it names the capability and starts compiling nothing ahead.
+TEST_F(ShaderTest, MakesAProgramOfTwoViewsThatReadsTheFaceOnlyWhereTheDeviceTellsIt) {
+    Contents contents = test::ShaderPackages::withTarget(test::ShaderPackages::kDxil, test::ShaderPackages::bytes("DXBC SV_IsFrontFace"), {{.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 0, .binding = 1}, {.slot = 1, .set = 0, .binding = 1}});
+    sprite(contents).requirements = graphics::ShaderPackage::kMultiviewRequirement;
+    const graphics::Shader shader = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    test::EngineFixture fixture;
+    core::SerialQueue& preparations = fixture.engine().getGraphics().getPreparations();
+    gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+    gpu::NullDevice telling(gpu::Language::Dxil, capabilities, gpu::Api::Direct3D12);
+    EXPECT_NO_THROW(static_cast<void>(shader.getResource()->getProgram(telling, preparations, "sprite")));
+
+    capabilities.multiviewFaces = false;
+    const graphics::Shader other = graphics::Shader::parse(test::ShaderPackages::write(contents));
+    gpu::NullDevice blind(gpu::Language::Dxil, capabilities, gpu::Api::Direct3D12);
+    EXPECT_TRUE(fixture.frameUntil([&] { return other.getResource()->isProgramReady(blind, preparations, "sprite"); }, std::chrono::seconds(30)));
+    EXPECT_EQ(blind.getPreparedPrograms(), 0);
+    try {
+        static_cast<void>(other.getResource()->getProgram(blind, preparations, "sprite"));
+        ADD_FAILURE() << "A program of two views that reads the face was made on a device that does not tell it.";
+    } catch (const std::runtime_error& error) {
+        EXPECT_STREQ(error.what(), "The shader \"small\" reads \"gl_FrontFacing\" in the program \"sprite\", which draws two views in one pass, and the graphics API \"direct3D12\" of this device tells no face in such a pass. Check \"multiviewFaces\" of \"graphics.capabilities()\" and draw each view in a pass of its own.");
     }
 }
 

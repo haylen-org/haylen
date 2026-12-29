@@ -230,10 +230,11 @@ class Direct3DDeviceTest : public ::testing::TestWithParam<Api> {
 TEST_P(Direct3DDeviceTest, DrawsAndReadsBackOnWarp) {
     start();
     EXPECT_EQ(device->getApi(), GetParam());
-    // Direct3D 12 runs DXIL on a driver of shader model 6.1, whose version of WARP depends on the Windows of the machine, and draws two views only with it.
+    // Direct3D 12 runs DXIL on a driver of shader model 6.1, whose version of WARP depends on the Windows of the machine, and draws two views only with it, whose fragment stages read no face.
     const bool dxil = device->getLanguage() == Language::Dxil;
     EXPECT_TRUE(dxil ? GetParam() == Api::Direct3D12 : device->getLanguage() == Language::Hlsl5);
     EXPECT_TRUE(dxil || !device->getCapabilities().multiview);
+    EXPECT_FALSE(device->getCapabilities().multiviewFaces);
     EXPECT_FALSE(device->getAdapterName().empty());
     images.push_back(device->makeImage({.width = kSize, .height = kSize, .kind = Device::ImageKind::RenderTarget, .label = "haylen-test-target"}));
     const Pipeline pipeline = makePipeline(false);
