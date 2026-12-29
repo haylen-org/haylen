@@ -68,6 +68,17 @@ class TextInputTests : HaylenUiTestCase() {
         saveScreenshot("text-undone")
     }
 
+    // A keyboard app may keep steps of its own, which take back one letter, so the field hears the keys of undo before it.
+    @Test
+    fun oneUndoTakesBackTheLettersTypedWithoutAPause() {
+        device.executeShellCommand("input text hello")
+        expectText("hello")
+        pressHardwareKey(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON)
+        expectText("")
+        pressHardwareKey(KeyEvent.KEYCODE_Y, KeyEvent.META_CTRL_ON)
+        expectText("hello")
+    }
+
     @Test
     fun theKeyboardStaysOpenWhenTheFieldIsTappedAgain() {
         type("mar")

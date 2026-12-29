@@ -274,7 +274,7 @@ final class HaylenEditText extends EditText {
         typed.accept(field, text);
     }
 
-    // Hardware keyboards press tab to move on, tab with Shift to move back, escape to cancel and return to submit a single line, while the UI shows a list of choices at the caret, whose arrows move in it and whose return and tab keys accept the chosen one. Undo and redo go to the UI.
+    // Hardware keyboards press tab to move on, tab with Shift to move back, escape to cancel and return to submit a single line, while the UI shows a list of choices at the caret, whose arrows move in it and whose return and tab keys accept the chosen one.
     private boolean onEditKey(int code, KeyEvent event) {
         int action = -1;
         boolean backTab = code == KeyEvent.KEYCODE_TAB && event.isShiftPressed();
@@ -293,8 +293,6 @@ final class HaylenEditText extends EditText {
             action = ACTION_CANCEL;
         } else if ((code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER) && !multiline) {
             action = ACTION_SUBMIT;
-        } else {
-            action = readHistoryStep(code, event);
         }
 
         if (action < 0 && rowMoves && !isComposing()) {
@@ -303,6 +301,22 @@ final class HaylenEditText extends EditText {
 
         if (!editing || action < 0) {
             return false;
+        }
+
+        if (event.getAction() == KeyEvent.ACTION_DOWN) {
+            flushReport();
+            nativeTextAction(field, action);
+        }
+
+        return true;
+    }
+
+    // Undo and redo go to the UI before the input method hears the key, since a keyboard app may keep steps of its own and take back one letter for the keys of a hardware keyboard.
+    @Override
+    public boolean onKeyPreIme(int code, KeyEvent event) {
+        int action = readHistoryStep(code, event);
+        if (!editing || action < 0) {
+            return super.onKeyPreIme(code, event);
         }
 
         if (event.getAction() == KeyEvent.ACTION_DOWN) {

@@ -190,7 +190,7 @@ The two views take turns, as the focus moves between the fields of a native form
 - Its `imeOptions` carry the action of the return key, with `IME_FLAG_NO_EXTRACT_UI` and `IME_FLAG_NO_FULLSCREEN`. So the input method never covers the app with its own editor.
 - Every call from the engine runs on the UI thread through `runOnUiThread`.
 - After `afterTextChanged` and `onSelectionChanged`, once the input method finishes its batch of changes, the field sends its text, selection and composing span through JNI. The listener of `setOnEditorActionListener` sends the submit action.
-- Its style turns `android:allowUndo` off, so it keeps no steps. Control with Z or Y of a hardware keyboard, and the commands `android.R.id.undo` and `android.R.id.redo` that a keyboard on the screen sends, become the undo and redo actions.
+- Its style turns `android:allowUndo` off, so it keeps no steps. Control with Z or Y of a hardware keyboard, which the editor takes in `onKeyPreIme` before a keyboard app with steps of its own hears it, and the commands `android.R.id.undo` and `android.R.id.redo` that a keyboard on the screen sends, become the undo and redo actions.
 
 The field keeps the editing of Android: the composition of input methods, the suggestions and autocorrection of a field that asks for them, the clipboard, and the length limit through an input filter that counts code points. The input method places its candidates next to the field of the UI, since the hidden field lies over it. GameActivity also offers GameTextInput, an input connection on the surface of the app, which the engine leaves unused. It knows neither where the field is nor its length limit, and it leaves the keys of hardware keyboards out of the text.
 
