@@ -153,7 +153,7 @@ TEST_F(MotionTest, KeepsADisappearingNodeUntilItsMotionEnds) {
 
 // Every transition of a node that somebody listens to tells its end once: finished, broken off by another target, or at once where reduced motion leaves it out. A transition that goes on to its target through another change of the style never ends in between.
 TEST_F(MotionTest, TellsTheEndOfEveryTransition) {
-    auto gui = mountButton(std::string(kLinear) + R"(, "pressed": {"opacity": 0.5}, "hovered": {"transform": {"scale": 1.2}})");
+    auto gui = mountButton(R"("transition": {"duration": 0.2, "easing": [0, 0, 1, 1], "properties": ["opacity", "transform"]}, "pressed": {"opacity": 0.5}, "hovered": {"transform": {"scale": 1.2}})");
     gui->listen("play", Component::Notice::TransitionEnd, true);
     frames(2);
     const math::Vec2 center = getBounds(*gui, "play").getCenter();
@@ -180,7 +180,7 @@ TEST_F(MotionTest, TellsTheEndOfEveryTransition) {
     frames(2);
     EXPECT_EQ(getEnds(), std::vector<std::string>{"opacity:cancelled"});
     frames(kSettleFrames);
-    EXPECT_EQ(getEnds(), (std::vector<std::string>{"opacity:cancelled", "transform:finished", "opacity:finished"}));
+    EXPECT_EQ(getEnds(), (std::vector<std::string>{"opacity:cancelled", "opacity:finished", "transform:finished"}));
 
     clearEvents();
     getFixture().device().setAccessibilitySettings({.reducedMotion = true});

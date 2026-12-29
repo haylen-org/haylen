@@ -140,7 +140,7 @@ TEST_F(NodeEventTest, HandsTheFilesOfTheSystemToTheNodeUnderThem) {
             return function(event) heard[#heard + 1] = name .. (event.files and ':' .. event.files[1].name .. ':' .. event.files[1].path or '') end
         end
         require('haylen.events').on('filesDropped', note('app'))
-        page = ui.mount(ui.column{padding = 20, gap = 20, onFilesDrop = note('page'),
+        page = ui.mount(ui.column{width = 400, height = 300, anchor = 'topLeft', padding = 20, gap = 20, onFilesDrop = note('page'),
             ui.column{id = 'photos', width = 300, height = 200, onFilesEnter = note('enter'), onFilesOver = note('over'), onFilesLeave = note('leave'), onFilesDrop = note('photos'),
                 ui.button{id = 'add', text = 'Add'},
             },
