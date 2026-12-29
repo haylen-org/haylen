@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (31 tasks) | DOING (51 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (122 tasks) | DONE (584 tasks, 30 days) |
+| TODO (35 tasks) | DOING (56 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (122 tasks) | DONE (584 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-830 · Um passeio do Haylen Bolts parou uma vez com "The matrix has no inverse"](#kb-830)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-871 · A engine segue o caminho conhecido onde fazer diferente não traz ganho medido](#kb-871)**<br>🔴 critical · `refactor` · 8/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-829 · O ângulo de um degradê da interface usa radianos, como todo o resto do Lua](#kb-829)**<br>🟡 medium · `refactor` · 3/10 |
@@ -12,54 +12,54 @@
 | **[KB-894 · Filhos que dividem uma linha e as células de uma grade se encostam sem vão nem sobra](#kb-894)**<br>🟠 high · `bug` · 3/10 | **[KB-856 · Um app não cresce na memória a cada cena que abre](#kb-856)**<br>🔴 critical · `bug` · 8/10 | — | — | **[KB-690 · Um objeto do cache de compilação vindo de outra pasta traz a lista de cabeçalhos certa, e mudar um cabeçalho recompila quem o usa](#kb-690)**<br>🔴 critical · `bug` · 4/10 | **[KB-817 · O gráfico de energia do Haylen Home fica nítido e se entende](#kb-817)**<br>🟢 low · `bug` · 3/10 |
 | **[KB-897 · Um app em chinês, japonês ou coreano não para quando usa milhares de letras diferentes](#kb-897)**<br>🟠 high · `bug` · 5/10 | **[KB-857 · Girar o celular não fecha o app](#kb-857)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-692 · A CI testa só os recursos da engine, por plataforma escolhida à mão, e os testes inúteis saem](#kb-692)**<br>🔴 critical · `refactor` · 8/10 | **[KB-814 · O boneco do esqueleto 2D fica inteiro em todo quadro](#kb-814)**<br>🔴 critical · `bug` · 6/10 |
 | **[KB-899 · A sombra do sol não carrega nem guarda a imagem das lâmpadas em cada quadro](#kb-899)**<br>🟠 high · `performance` · 5/10 | **[KB-858 · Com o controle, o personagem dos jogos 3D anda reto](#kb-858)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-788 · Contrato: texturas, alvos de desenho, malhas, modelos, mundos de desenho e leituras de volta, e o plugin que faz ou troca um tipo de asset da engine](#kb-788)**<br>🔴 critical · `feature` · 8/10 | **[KB-813 · A aranha, a centopeia e os outros exemplos bons voltam ao projeto de testes](#kb-813)**<br>🟡 medium · `feature` · 7/10 |
-| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
-| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-861 · A borda bonita da sombra não deixa o 3D mais lento](#kb-861)**<br>🔴 critical · `performance` · 5/10 | — | — | **[KB-802 · Um jogo 3D com rollback volta com a forma errada depois que um corpo trocou de forma](#kb-802)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | **[KB-862 · O chão 3D não enche de manchas escuras no Android sem a sombra do sol](#kb-862)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | **[KB-865 · Todo aperto do controle vale na Apple TV, e o controle digita no teclado dela](#kb-865)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-819 · Um aperto de botão nunca se perde no projeto de testes nem nos jogos](#kb-819)**<br>🔴 critical · `bug` · 5/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | **[KB-866 · A Apple TV nunca perde a GPU numa tela parada](#kb-866)**<br>🔴 critical · `bug` · 8/10 | — | — | **[KB-843 · Um carro de tração traseira faz a curva com o acelerador no fundo sem rodar](#kb-843)**<br>🔴 critical · `bug` · 7/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
-| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | **[KB-867 · Uma página simples roda lisa no iPad](#kb-867)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | **[KB-872 · O 2D desenha no celular Android simples, e nenhum shader entra sem o driver dele aceitar](#kb-872)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 |
-| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | **[KB-873 · Cada controle de cada página do projeto de testes é apertado sozinho](#kb-873)**<br>🔴 critical · `test` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-778 · Uma superfície `.glsl` sem `@variants` avisa quando a lista do app não tem um atributo que ela lê](#kb-778)**<br>🟡 medium · `bug` · 5/10 |
-| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | **[KB-876 · Os quadros no Android seguem a biblioteca de ritmo do Google](#kb-876)**<br>🔴 critical · `feature` · 5/10 | — | — | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | **[KB-886 · A primeira cena 3D depois de instalar não para a imagem na Apple TV](#kb-886)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 |
-| **[KB-854 · Os objetos 2D ouvem o ponteiro como os objetos 3D](#kb-854)**<br>🟡 medium · `feature` · 7/10 | **[KB-898 · Um pixel iluminado do 3D não lê o que a cena não usa](#kb-898)**<br>🔴 critical · `performance` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-666 · A oclusão de ambiente horizons muda de um quadro para o outro numa vista parada no WebGPU](#kb-666)**<br>🔴 critical · `bug` · 5/10 |
-| **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 | **[KB-900 · Uma letra comum custa uma leitura por pixel, e só nos pixels dela](#kb-900)**<br>🔴 critical · `performance` · 5/10 | — | — | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | **[KB-664 · As plaquinhas de rótulo do palco 3D cortam o texto na escala de UI 1,25](#kb-664)**<br>🔴 critical · `bug` · 5/10 |
-| **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 |
-| **[KB-882 · Um controle que desliga com um botão apertado não deixa o botão preso na Apple TV](#kb-882)**<br>🟡 medium · `test` · 2/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟠 high · `task` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
-| **[KB-883 · As visões nativas do Android seguem os quadros também depois de uma GPU perdida](#kb-883)**<br>🟡 medium · `bug` · 3/10 | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
-| **[KB-884 · Uma resposta ruim do servidor de conteúdo não para o download](#kb-884)**<br>🟡 medium · `bug` · 3/10 | **[KB-846 · A limpeza de memória do Lua nunca atrasa um quadro](#kb-846)**<br>🟠 high · `performance` · 6/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
-| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-850 · Abrir o 3D não lê nem copia o índice inteiro dos pacotes de shader](#kb-850)**<br>🟠 high · `performance` · 7/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
-| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-851 · Nas fogueiras, quem queima é a lenha, e não a pedra](#kb-851)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
-| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-852 · Nenhuma imagem dos samples e dos testes aparece esticada](#kb-852)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
-| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | **[KB-853 · Todo componente da interface avisa o toque longo e o clique duplo](#kb-853)**<br>🟠 high · `feature` · 6/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
-| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | **[KB-855 · Os bonecos de pano rodam lisos no iPad](#kb-855)**<br>🟠 high · `bug` · 6/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
-| **[KB-875 · Uma transição da interface não recomeça quando outra propriedade muda](#kb-875)**<br>🟢 low · `bug` · 2/10 | **[KB-859 · Uma máscara pequena custa pouco, e não duas passadas pela tela inteira](#kb-859)**<br>🟠 high · `performance` · 6/10 | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
-| **[KB-885 · Uma seta apertada logo depois de um clique num campo da web não se perde](#kb-885)**<br>🟢 low · `bug` · 2/10 | **[KB-863 · Um app do Android ocupa a tela toda por padrão, sem a barra de voltar e início](#kb-863)**<br>🟠 high · `feature` · 4/10 | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
-| — | **[KB-864 · A interface avisa tudo o que a web, o iOS e o Android avisam](#kb-864)**<br>🟠 high · `feature` · 8/10 | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora da biblioteca de interface](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
-| — | **[KB-869 · O 3D não fica de cabeça para baixo no OpenGL ES do celular Android](#kb-869)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
-| — | **[KB-874 · Um app não cai depois que a GPU para de responder](#kb-874)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-784 · O CI guarda as etapas compiladas dos shaders no bucket](#kb-784)**<br>🟠 high · `chore` · 3/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
-| — | **[KB-878 · Os botões do controle chegam na hora ao jogo nos aparelhos da Apple](#kb-878)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 |
-| — | **[KB-879 · Um toque rápido no gatilho do controle sempre conta](#kb-879)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-786 · Todo modelo oficial do glTF abre e desenha](#kb-786)**<br>🟠 high · `fix` · 5/10 | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 |
-| — | **[KB-881 · A tela não apaga no meio de um jogo com controle](#kb-881)**<br>🟠 high · `bug` · 2/10 | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 |
-| — | **[KB-888 · A luz que rebate aparece no iPad, ou a página diz por que não](#kb-888)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 | **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 |
-| — | **[KB-891 · Um texto que cabe justo na largura máxima não quebra nem corta uma linha](#kb-891)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-790 · Contrato: placas de vídeo, efeitos de vista, seleção, desenhos de depuração, extensões de glTF e modificadores de esqueleto do 3D](#kb-790)**<br>🟠 high · `feature` · 7/10 | **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 |
-| — | **[KB-892 · Uma lista rola de pixel em pixel e não refaz as linhas que só mudaram de lugar](#kb-892)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-793 · O programa de uma superfície 3D simples só carrega o que ela usa](#kb-793)**<br>🟠 high · `task` · 6/10 | **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 |
-| — | **[KB-893 · O que está fora da área que rola não vai para a placa de vídeo](#kb-893)**<br>🟠 high · `performance` · 3/10 | — | — | **[KB-796 · Menus, janelas, dicas e mensagens aparecem por cima de uma vista nativa e recebem os seus cliques](#kb-796)**<br>🟠 high · `bug` · 3/10 | **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 |
-| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-798 · A física e os efeitos de 2D têm o que os de 3D têm](#kb-798)**<br>🟠 high · `feature` · 7/10 | **[KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)**<br>🟡 medium · `epic` · 9/10 |
-| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-801 · As nuvens de splats, os arames e os testes de GPU funcionam no navegador](#kb-801)**<br>🟠 high · `bug` · 6/10 | **[KB-268 · O AGENTS.md com tudo o que for relevante do projeto que mudar neste grupo](#kb-268)**<br>🟡 medium · `feature` · 3/10 |
-| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-803 · Uma textura HDR danificada de um arquivo KTX2 é recusada em vez de encerrar o app](#kb-803)**<br>🟠 high · `bug` · 3/10 | **[KB-247 · Uma amostra C++ 3D em samples/cpp/ que usa a API C++ do 3D e registra um plugin de engine com um passe de…](#kb-247)**<br>🟡 medium · `feature` · 3/10 |
-| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-804 · Os apps do Android compilam e passam na verificação dentro do CI](#kb-804)**<br>🟠 high · `bug` · 4/10 | **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 |
-| — | **[KB-889 · Uma página 3D só conta como aprovada depois de mostrar a cena, e nenhuma etiqueta cobre o que ela nomeia](#kb-889)**<br>🟡 medium · `bug` · 3/10 | — | — | **[KB-810 · Um espelho reflete o céu e a cena do momento](#kb-810)**<br>🟠 high · `bug` · 5/10 | **[KB-198 · Rastros e fitas 3D](#kb-198)**<br>🟡 medium · `feature` · 3/10 |
-| — | **[KB-890 · No Android, a engine diz há quanto tempo o toque aconteceu quando o quadro aparece](#kb-890)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-823 · Uma chamada de Lua para a engine custa menos](#kb-823)**<br>🟠 high · `performance` · 7/10 | **[KB-154 · Caminhos, marcadores e anexos](#kb-154)**<br>🟡 medium · `feature` · 3/10 |
-| — | **[KB-895 · O texto rico fica tão nítido quanto um texto comum](#kb-895)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-833 · A roupa de um personagem bem iluminado vira chuvisco com o ajuste de cores](#kb-833)**<br>🟠 high · `bug` · 3/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 |
-| — | **[KB-896 · Apagar e andar por palavra param na pontuação de todas as línguas](#kb-896)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-834 · A física 2D volta a um estado anterior também depois que um material, um filtro ou uma junta mudou](#kb-834)**<br>🟠 high · `bug` · 5/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | **[KB-123 · Modelo de material graphics3d::Material3D](#kb-123)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | **[KB-101 · Desenho de depuração 3D](#kb-101)**<br>🟡 medium · `feature` · 7/10 |
-| — | — | — | — | **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 |
-| — | — | — | — | **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 |
-| — | — | — | — | **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 |
+| **[KB-905 · Uma animação parada e uma partícula que ninguém vê não gastam o aparelho](#kb-905)**<br>🟠 high · `performance` · 5/10 | **[KB-860 · Caça às pegadinhas da engine inteira, pelos quatro tipos que já apareceram](#kb-860)**<br>🔴 critical · `bug` · 9/10 | — | — | **[KB-792 · O SDK de Windows na versão final cabe no limite de 4 GB de uma biblioteca](#kb-792)**<br>🔴 critical · `bug` · 6/10 | **[KB-812 · O teste que junta 2D e 3D tem movimento que faz sentido](#kb-812)**<br>🟢 low · `bug` · 4/10 |
+| **[KB-907 · A página da web baixa, abre e guarda menos](#kb-907)**<br>🟠 high · `performance` · 5/10 | **[KB-861 · A borda bonita da sombra não deixa o 3D mais lento](#kb-861)**<br>🔴 critical · `performance` · 5/10 | — | — | **[KB-802 · Um jogo 3D com rollback volta com a forma errada depois que um corpo trocou de forma](#kb-802)**<br>🔴 critical · `bug` · 6/10 | **[KB-663 · O Ride Hailing aparece no Android Auto como app de navegação com o mapa da cidade](#kb-663)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-031 · Suporte 3D e XR](#kb-031)**<br>🟡 medium · `epic` · 9/10 | **[KB-862 · O chão 3D não enche de manchas escuras no Android sem a sombra do sol](#kb-862)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-805 · Os apps compilam para tvOS e visionOS em toda rodada dos aparelhos da Apple](#kb-805)**<br>🔴 critical · `bug` · 3/10 | **[KB-662 · O Music Streaming aparece no CarPlay como app de áudio e no Android Auto como app de mídia](#kb-662)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-240 · Testes em GPUs e aparelhos reais pelo docs/tools/hardware-testing.md](#kb-240)**<br>🟡 medium · `test` · 5/10 | **[KB-865 · Todo aperto do controle vale na Apple TV, e o controle digita no teclado dela](#kb-865)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-819 · Um aperto de botão nunca se perde no projeto de testes nem nos jogos](#kb-819)**<br>🔴 critical · `bug` · 5/10 | **[KB-795 · Um material recusado pela tampa de um corte mostra a tela de erro em vez de fechar o app](#kb-795)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-836 · As ferramentas de arte 3D fazem rosto, cabelo, mãos e roupa em camadas](#kb-836)**<br>🟡 medium · `feature` · 8/10 | **[KB-866 · A Apple TV nunca perde a GPU numa tela parada](#kb-866)**<br>🔴 critical · `bug` · 8/10 | — | — | **[KB-843 · Um carro de tração traseira faz a curva com o acelerador no fundo sem rodar](#kb-843)**<br>🔴 critical · `bug` · 7/10 | **[KB-791 · Contrato: efeitos e ícones do texto rico, temas, editores de propriedade, visualizadores de arquivo e imagens vetoriais](#kb-791)**<br>🟠 high · `feature` · 6/10 |
+| **[KB-837 · Um conjunto aprovado de cada estilo mostra o nível que toda a arte 3D precisa ter](#kb-837)**<br>🟡 medium · `feature` · 9/10 | **[KB-867 · Uma página simples roda lisa no iPad](#kb-867)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-006 · Fechamento da plataforma em SDL3 e da RHI](#kb-006)**<br>🟠 high · `epic` · 9/10 | **[KB-783 · A limpeza do servidor guarda os pacotes das versões instaladas](#kb-783)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-838 · Os modelos e personagens do projeto de testes seguem o guia de arte 3D](#kb-838)**<br>🟡 medium · `feature` · 10/10 | **[KB-872 · O 2D desenha no celular Android simples, e nenhum shader entra sem o driver dele aceitar](#kb-872)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 |
+| **[KB-839 · Haylen Bolts tem uma cidade, pessoas, carros e robôs do estilo arredondado](#kb-839)**<br>🟡 medium · `feature` · 10/10 | **[KB-873 · Cada controle de cada página do projeto de testes é apertado sozinho](#kb-873)**<br>🔴 critical · `test` · 5/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-778 · Uma superfície `.glsl` sem `@variants` avisa quando a lista do app não tem um atributo que ela lê](#kb-778)**<br>🟡 medium · `bug` · 5/10 |
+| **[KB-840 · Haylen Lanterns, Atoll e Marble recebem personagens, plantas e construções do guia](#kb-840)**<br>🟡 medium · `feature` · 10/10 | **[KB-876 · Os quadros no Android seguem a biblioteca de ritmo do Google](#kb-876)**<br>🔴 critical · `feature` · 5/10 | — | — | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 |
+| **[KB-841 · Uma cena realista com cenário, herói e inimigos prova que a engine faz esse estilo](#kb-841)**<br>🟡 medium · `feature` · 10/10 | **[KB-886 · A primeira cena 3D depois de instalar não para a imagem na Apple TV](#kb-886)**<br>🔴 critical · `bug` · 5/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 |
+| **[KB-842 · A água com várias amostras por pixel não deixa pontos amarelos na borda das coisas](#kb-842)**<br>🟡 medium · `bug` · 5/10 | **[KB-898 · Um pixel iluminado do 3D não lê o que a cena não usa](#kb-898)**<br>🔴 critical · `performance` · 5/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-666 · A oclusão de ambiente horizons muda de um quadro para o outro numa vista parada no WebGPU](#kb-666)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-849 · O que o 2D e o 3D têm igual vive num lugar só, sem mudar a API](#kb-849)**<br>🟡 medium · `refactor` · 7/10 | **[KB-900 · Uma letra comum custa uma leitura por pixel, e só nos pixels dela](#kb-900)**<br>🔴 critical · `performance` · 5/10 | — | — | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | **[KB-664 · As plaquinhas de rótulo do palco 3D cortam o texto na escala de UI 1,25](#kb-664)**<br>🔴 critical · `bug` · 5/10 |
+| **[KB-854 · Os objetos 2D ouvem o ponteiro como os objetos 3D](#kb-854)**<br>🟡 medium · `feature` · 7/10 | **[KB-906 · O app na web abre mesmo com a conexão falhando e com outra aba aberta](#kb-906)**<br>🔴 critical · `bug` · 3/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 |
+| **[KB-877 · No Linux, o app fala direto com o método de entrada, sem ficar preso quando ele reinicia](#kb-877)**<br>🟡 medium · `bug` · 5/10 | **[KB-687 · No iPhone dobrável, as teclas chegam ao teste e a loja rola até o item](#kb-687)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
+| **[KB-880 · Controles pouco comuns funcionam no Android](#kb-880)**<br>🟡 medium · `feature` · 3/10 | **[KB-794 · Um app do Windows leva prontos os programas que o Direct3D 11 demora a compilar](#kb-794)**<br>🟠 high · `task` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
+| **[KB-882 · Um controle que desliga com um botão apertado não deixa o botão preso na Apple TV](#kb-882)**<br>🟡 medium · `test` · 2/10 | **[KB-797 · Testes que rodam sozinhos até segunda-feira, na fila do Mac alugado e na CI gratuita](#kb-797)**<br>🟠 high · `chore` · 5/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-883 · As visões nativas do Android seguem os quadros também depois de uma GPU perdida](#kb-883)**<br>🟡 medium · `bug` · 3/10 | **[KB-846 · A limpeza de memória do Lua nunca atrasa um quadro](#kb-846)**<br>🟠 high · `performance` · 6/10 | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
+| **[KB-884 · Uma resposta ruim do servidor de conteúdo não para o download](#kb-884)**<br>🟡 medium · `bug` · 3/10 | **[KB-850 · Abrir o 3D não lê nem copia o índice inteiro dos pacotes de shader](#kb-850)**<br>🟠 high · `performance` · 7/10 | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
+| **[KB-908 · Um componente que o Lua muda não passa por JSON nem perde a cor forte](#kb-908)**<br>🟡 medium · `bug` · 3/10 | **[KB-851 · Nas fogueiras, quem queima é a lenha, e não a pedra](#kb-851)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
+| **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-852 · Nenhuma imagem dos samples e dos testes aparece esticada](#kb-852)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-689 · Os shaders de um app compilam só as variantes das features de 3D que o app mantém](#kb-689)**<br>🟠 high · `improvement` · 6/10 | **[KB-512 · Bloco 36 da GUI: a grade de dados completa com a tabela em árvore e a linha do tempo](#kb-512)**<br>🟠 high · `feature` · 7/10 |
+| **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-853 · Todo componente da interface avisa o toque longo e o clique duplo](#kb-853)**<br>🟠 high · `feature` · 6/10 | — | — | **[KB-704 · O compilador de shaders compila os pacotes grandes em menos tempo e menos memória](#kb-704)**<br>🟠 high · `improvement` · 5/10 | **[KB-484 · Bloco 8 da GUI: tokens e temas com as preferências de acessibilidade no estilo](#kb-484)**<br>🔴 critical · `feature` · 7/10 |
+| **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-855 · Os bonecos de pano rodam lisos no iPad](#kb-855)**<br>🟠 high · `bug` · 6/10 | — | — | **[KB-736 · O app segue rodando com o seu estado quando o dispositivo de GPU se perde](#kb-736)**<br>🟠 high · `feature` · 8/10 | **[KB-482 · Bloco 6 da GUI: listas de desenho com o pintor e o replay](#kb-482)**<br>🔴 critical · `refactor` · 8/10 |
+| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | **[KB-859 · Uma máscara pequena custa pouco, e não duas passadas pela tela inteira](#kb-859)**<br>🟠 high · `performance` · 6/10 | — | — | **[KB-757 · Pacotes de shader menores nos alvos binários, SPIR-V e DXIL](#kb-757)**<br>🟠 high · `performance` · 5/10 | **[KB-481 · Bloco 5 da GUI: o programa de caixas do renderizador 2D](#kb-481)**<br>🔴 critical · `feature` · 8/10 |
+| **[KB-868 · Os volumes de sombra não deixam pontos escuros nos objetos que fazem a sombra](#kb-868)**<br>🟢 low · `bug` · 3/10 | **[KB-863 · Um app do Android ocupa a tela toda por padrão, sem a barra de voltar e início](#kb-863)**<br>🟠 high · `feature` · 4/10 | — | — | **[KB-777 · Um grafo de material iluminado compila só as variantes que o app desenha](#kb-777)**<br>🟠 high · `performance` · 5/10 | **[KB-477 · Bloco 1 da GUI: base no renderizador 2D e a fonte padrão fora da biblioteca de interface](#kb-477)**<br>🔴 critical · `feature` · 6/10 |
+| **[KB-875 · Uma transição da interface não recomeça quando outra propriedade muda](#kb-875)**<br>🟢 low · `bug` · 2/10 | **[KB-864 · A interface avisa tudo o que a web, o iOS e o Android avisam](#kb-864)**<br>🟠 high · `feature` · 8/10 | — | — | **[KB-781 · Os programas de compute compilam sem segurar o quadro](#kb-781)**<br>🟠 high · `performance` · 5/10 | **[KB-474 · A base para uma segunda linguagem de binding](#kb-474)**<br>🟡 medium · `refactor` · 8/10 |
+| **[KB-885 · Uma seta apertada logo depois de um clique num campo da web não se perde](#kb-885)**<br>🟢 low · `bug` · 2/10 | **[KB-869 · O 3D não fica de cabeça para baixo no OpenGL ES do celular Android](#kb-869)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-784 · O CI guarda as etapas compiladas dos shaders no bucket](#kb-784)**<br>🟠 high · `chore` · 3/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
+| **[KB-909 · O sistema oferece a escolha da língua do app no iOS e no Android](#kb-909)**<br>🟢 low · `feature` · 3/10 | **[KB-874 · Um app não cai depois que a GPU para de responder](#kb-874)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 |
+| — | **[KB-878 · Os botões do controle chegam na hora ao jogo nos aparelhos da Apple](#kb-878)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-786 · Todo modelo oficial do glTF abre e desenha](#kb-786)**<br>🟠 high · `fix` · 5/10 | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 |
+| — | **[KB-879 · Um toque rápido no gatilho do controle sempre conta](#kb-879)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 |
+| — | **[KB-881 · A tela não apaga no meio de um jogo com controle](#kb-881)**<br>🟠 high · `bug` · 2/10 | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 | **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 |
+| — | **[KB-888 · A luz que rebate aparece no iPad, ou a página diz por que não](#kb-888)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-790 · Contrato: placas de vídeo, efeitos de vista, seleção, desenhos de depuração, extensões de glTF e modificadores de esqueleto do 3D](#kb-790)**<br>🟠 high · `feature` · 7/10 | **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 |
+| — | **[KB-891 · Um texto que cabe justo na largura máxima não quebra nem corta uma linha](#kb-891)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-793 · O programa de uma superfície 3D simples só carrega o que ela usa](#kb-793)**<br>🟠 high · `task` · 6/10 | **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 |
+| — | **[KB-892 · Uma lista rola de pixel em pixel e não refaz as linhas que só mudaram de lugar](#kb-892)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-796 · Menus, janelas, dicas e mensagens aparecem por cima de uma vista nativa e recebem os seus cliques](#kb-796)**<br>🟠 high · `bug` · 3/10 | **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 |
+| — | **[KB-893 · O que está fora da área que rola não vai para a placa de vídeo](#kb-893)**<br>🟠 high · `performance` · 3/10 | — | — | **[KB-798 · A física e os efeitos de 2D têm o que os de 3D têm](#kb-798)**<br>🟠 high · `feature` · 7/10 | **[KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)**<br>🟡 medium · `epic` · 9/10 |
+| — | **[KB-901 · O herói 2D fica firme na beira da plataforma e no elevador](#kb-901)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-801 · As nuvens de splats, os arames e os testes de GPU funcionam no navegador](#kb-801)**<br>🟠 high · `bug` · 6/10 | **[KB-268 · O AGENTS.md com tudo o que for relevante do projeto que mudar neste grupo](#kb-268)**<br>🟡 medium · `feature` · 3/10 |
+| — | **[KB-904 · Uma troca de animação no meio de outra não dá um pulo na pose](#kb-904)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-803 · Uma textura HDR danificada de um arquivo KTX2 é recusada em vez de encerrar o app](#kb-803)**<br>🟠 high · `bug` · 3/10 | **[KB-247 · Uma amostra C++ 3D em samples/cpp/ que usa a API C++ do 3D e registra um plugin de engine com um passe de…](#kb-247)**<br>🟡 medium · `feature` · 3/10 |
+| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-804 · Os apps do Android compilam e passam na verificação dentro do CI](#kb-804)**<br>🟠 high · `bug` · 4/10 | **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 |
+| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-810 · Um espelho reflete o céu e a cena do momento](#kb-810)**<br>🟠 high · `bug` · 5/10 | **[KB-198 · Rastros e fitas 3D](#kb-198)**<br>🟡 medium · `feature` · 3/10 |
+| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-823 · Uma chamada de Lua para a engine custa menos](#kb-823)**<br>🟠 high · `performance` · 7/10 | **[KB-154 · Caminhos, marcadores e anexos](#kb-154)**<br>🟡 medium · `feature` · 3/10 |
+| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-833 · A roupa de um personagem bem iluminado vira chuvisco com o ajuste de cores](#kb-833)**<br>🟠 high · `bug` · 3/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 |
+| — | **[KB-889 · Uma página 3D só conta como aprovada depois de mostrar a cena, e nenhuma etiqueta cobre o que ela nomeia](#kb-889)**<br>🟡 medium · `bug` · 3/10 | — | — | **[KB-834 · A física 2D volta a um estado anterior também depois que um material, um filtro ou uma junta mudou](#kb-834)**<br>🟠 high · `bug` · 5/10 | **[KB-144 · Componentes de nós 3D](#kb-144)**<br>🟡 medium · `feature` · 5/10 |
+| — | **[KB-890 · No Android, a engine diz há quanto tempo o toque aconteceu quando o quadro aparece](#kb-890)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-033 · Mundos grandes](#kb-033)**<br>🟡 medium · `feature` · 5/10 | **[KB-136 · Sombras](#kb-136)**<br>🟡 medium · `feature` · 7/10 |
+| — | **[KB-895 · O texto rico fica tão nítido quanto um texto comum](#kb-895)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-040 · Níveis de qualidade e capacidades do renderizador 3D](#kb-040)**<br>🟡 medium · `feature` · 5/10 | **[KB-123 · Modelo de material graphics3d::Material3D](#kb-123)**<br>🟡 medium · `feature` · 7/10 |
+| — | **[KB-896 · Apagar e andar por palavra param na pontuação de todas as línguas](#kb-896)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-056 · Consultas de GPU](#kb-056)**<br>🟡 medium · `feature` · 3/10 | **[KB-101 · Desenho de depuração 3D](#kb-101)**<br>🟡 medium · `feature` · 7/10 |
+| — | **[KB-902 · Um corpo novo ou que acorda não dá um salto na tela](#kb-902)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-062 · O renderizador 2D monta seus passes no grafo de render](#kb-062)**<br>🟡 medium · `feature` · 5/10 | **[KB-083 · Linhas e pontos 3D](#kb-083)**<br>🟡 medium · `feature` · 5/10 |
+| — | **[KB-903 · Numa multidão 3D, cada pessoa desvia de quem está mais perto](#kb-903)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-063 · Composição de 2D, 3D, UI, saídas e XR no mesmo quadro](#kb-063)**<br>🟡 medium · `feature` · 5/10 | **[KB-012 · O AGENTS.md com tudo o que for relevante do que este grupo muda no projeto](#kb-012)**<br>🟠 high · `feature` · 3/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-077 · Planos de recorte e cortes de seção](#kb-077)**<br>🟡 medium · `feature` · 7/10 | **[KB-011 · Limpeza de legibilidade em todos os arquivos da engine](#kb-011)**<br>🟠 high · `feature` · 3/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-085 · Caminhos de render avançados, medidos antes de entrar](#kb-085)**<br>🟡 medium · `feature` · 7/10 | **[KB-001 · Arte, samples e jogos](#kb-001)**<br>🟢 low · `epic` · 9/10 |
 | — | — | — | — | **[KB-086 · Traçado de caminhos progressivo no nível moderno](#kb-086)**<br>🟡 medium · `feature` · 7/10 | **[KB-773 · Só ficam os testes que acham um defeito que uma pessoa notaria, em todas as suítes](#kb-773)**<br>🟠 high · `refactor` · 5/10 |
 | — | — | — | — | **[KB-092 · Escala de resolução](#kb-092)**<br>🟡 medium · `feature` · 5/10 | **[KB-772 · Relógio e carro como tipos de aparelho, e o app de templates fora do lançador do carro](#kb-772)**<br>🟡 medium · `fix` · 3/10 |
 | — | — | — | — | **[KB-100 · Visões de depuração e estatísticas do 3D](#kb-100)**<br>🟡 medium · `feature` · 5/10 | **[KB-770 · Quadros de câmera do Android importam sem cópia no OpenGL ES e nos formatos do fabricante](#kb-770)**<br>🟡 medium · `bug` · 4/10 |
@@ -24964,6 +24964,165 @@ Cada letra lê a imagem das letras cinco vezes por pixel, num retângulo que pel
 - [ ] Letras grandes usam uma leitura e um retângulo do tamanho delas, e as pequenas ficam iguais às de hoje, com a tinta de cada linha medida.
 - [ ] A página GUI-001 segura 60 quadros no celular de teste em cinco aberturas seguidas.
 
+### KB-901
+
+- **Title:** O herói 2D fica firme na beira da plataforma e no elevador
+- **Status:** doing
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: um herói 2D cujo meio passa da beira de uma plataforma afunda a altura de um degrau, escorrega e não consegue pular, porque um raio só procura o chão. Em cima de um elevador ele fica um passo da física atrasado.
+
+#### Acceptance criteria
+
+- [ ] Um teste para o herói na beira, com só a ponta do pé no chão, e ele fica na altura certa e pula.
+- [ ] Um teste de elevador mostra o herói no lugar certo em cada passo.
+
+### KB-902
+
+- **Title:** Um corpo novo ou que acorda não dá um salto na tela
+- **Status:** doing
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: com a interpolação ligada, um corpo recém-criado, e no 3D todo corpo que acorda, aparece um passo adiante e depois fica parado um passo.
+
+#### Acceptance criteria
+
+- [ ] Um teste lê o lugar desenhado quadro a quadro, no 2D e no 3D, sem salto e sem parada.
+
+### KB-903
+
+- **Title:** Numa multidão 3D, cada pessoa desvia de quem está mais perto
+- **Status:** doing
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 2
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: numa multidão densa, cada agente vê só os 32 primeiros da grade, e não os mais próximos, e os agentes entram uns nos outros.
+
+#### Acceptance criteria
+
+- [ ] Um teste com 200 agentes juntos mostra que cada um desvia dos mais próximos.
+
+### KB-904
+
+- **Title:** Uma troca de animação no meio de outra não dá um pulo na pose
+- **Status:** doing
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: quando uma transição suave começa antes de a anterior terminar, a pose pula, no 2D e no 3D, porque a engine guarda só uma animação que sai.
+
+#### Acceptance criteria
+
+- [ ] Um teste interrompe uma transição duas vezes e a pose nunca muda mais do que a velocidade das animações explica.
+- [ ] Salvar, restaurar e a conta do estado continuam certos.
+
+### KB-905
+
+- **Title:** Uma animação parada e uma partícula que ninguém vê não gastam o aparelho
+- **Status:** todo
+- **Type:** performance
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: um personagem pausado custa tanto quanto um que anda, as partículas 2D fora da tela são desenhadas, e os emissores que ninguém vê seguem simulando no 2D e no 3D. O rastro de uma partícula também dura cerca do dobro a 30 quadros do que a 60.
+
+#### Acceptance criteria
+
+- [ ] O tempo de cem personagens pausados e de cem emissores fora da tela está no card, antes e depois.
+- [ ] Um teste mostra que o rastro dura o mesmo a 30 e a 60 quadros.
+
+### KB-906
+
+- **Title:** O app na web abre mesmo com a conexão falhando e com outra aba aberta
+- **Status:** doing
+- **Type:** bug
+- **Priority:** critical
+- **Complexity:** 3
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: na web, o app desiste na primeira requisição que falha, sem um botão para tentar de novo. Numa segunda aba, qualquer leitura dos dados salvos falha, e os jogos caem na tela de erro já no título. Um banco do navegador que falha derruba os outros.
+
+#### Acceptance criteria
+
+- [ ] Uma requisição perdida é tentada de novo, e depois do limite a página mostra um botão.
+- [ ] Lanterns, Tiny Island e Bolts abrem numa segunda aba e jogam sem salvar, com um aviso.
+
+### KB-907
+
+- **Title:** A página da web baixa, abre e guarda menos
+- **Status:** todo
+- **Type:** performance
+- **Priority:** high
+- **Complexity:** 5
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: o módulo do Marble tem 37,7 MB, 9,4 comprimido, só compila depois de tudo baixado, por isso é compilado de novo em cada visita, e os 38 MB ficam na memória enquanto a página vive. O som da web tem uma fila fixa de 50 ms, que pode estalar num quadro longo.
+
+#### Acceptance criteria
+
+- [ ] O tamanho e o tempo da primeira e da segunda abertura estão no card, antes e depois.
+- [ ] Um quadro de 100 ms não corta o som, com um teste no navegador.
+
+### KB-908
+
+- **Title:** Um componente que o Lua muda não passa por JSON nem perde a cor forte
+- **Status:** todo
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 3
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: uma propriedade de um componente escrita pelo Lua vira JSON no caminho, e a cor é cortada entre 0 e 1, então uma luz ou um tom acima de 1 perde brilho. Os prefabs com mudanças também copiam o JSON de cada nó.
+
+#### Acceptance criteria
+
+- [ ] Uma cor acima de 1 chega inteira ao componente, com um teste.
+- [ ] O tempo de mil escritas e de mil prefabs está no card, antes e depois.
+
+### KB-909
+
+- **Title:** O sistema oferece a escolha da língua do app no iOS e no Android
+- **Status:** todo
+- **Type:** feature
+- **Priority:** low
+- **Complexity:** 3
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Achado pela leitura do código, ainda sem uma medida: as línguas do app não são declaradas ao iOS nem ao Android, e os ajustes do sistema não mostram a escolha da língua para ele.
+
+#### Acceptance criteria
+
+- [ ] Um app com três línguas mostra a escolha nos ajustes do iOS e do Android.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -24988,7 +25147,7 @@ Cada letra lê a imagem das letras cinco vezes por pixel, num retângulo que pel
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-901. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-910. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
