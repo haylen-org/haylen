@@ -863,7 +863,7 @@ TEST_F(Renderer3DViewsTest, MirrorsTheWorldInAWaterOnlyWhileTheViewReachesIt) {
     Graphics3DPlugin& plugin = fixture.engine().getService<Graphics3DPlugin>();
     const Material3D material = Material3D::create({.shader = plugin.getShaders().getSurface("water")});
     world->addPart(plugin.createWater({.material = material, .waves = math::GerstnerWaves3D({{}}), .reflections = Water3D::Reflections::Planar}));
-    const MeshInstance3D pond = addAt({0.0F, 0.0F, 0.0F}, material);
+    const MeshInstance3D pond = world->add({.mesh = Mesh3D::create(fixture.engine().getGraphics(), Primitives3D::box({})), .materials = {material}});
     drawEachFrame([this](core::Engine&) { getRenderer().render(world, group); });
 
     const math::Quat down = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kHalfPi);

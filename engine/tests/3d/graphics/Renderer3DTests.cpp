@@ -5863,10 +5863,11 @@ TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReduced
     };
     // clang-format on
 
+    const PostSettings3D vignette = PostSettings3D::of(Lens3D::Options{.vignette = 0.5F});
     const std::size_t plain = passesWith({});
     const std::size_t depth = passesWith({{"readsDepth"}});
     const std::size_t motion = passesWith({{"readsMotion"}});
-    EXPECT_EQ(passesWith({{"lens"}}), plain + 1U);
+    EXPECT_EQ(passesWith({{.name = "lens", .settings = vignette}}), plain + 1U);
     EXPECT_EQ(passesWith({{"depthOfField"}}), depth + 4U);
     EXPECT_EQ(passesWith({{"radialBlur"}}), plain + 1U);
     EXPECT_EQ(passesWith({{"motionBlur"}}), motion + 4U);
@@ -5874,7 +5875,7 @@ TEST_F(Renderer3DTest, DrawsTheCameraEffectsAndSkipsTheBlursThatMoveUnderReduced
     fixture.device().setAccessibilitySettings({.reducedMotion = true});
     EXPECT_EQ(passesWith({{"motionBlur"}}), motion);
     EXPECT_EQ(passesWith({{"radialBlur"}}), plain);
-    EXPECT_EQ(passesWith({{"lens"}}), plain + 1U);
+    EXPECT_EQ(passesWith({{.name = "lens", .settings = vignette}}), plain + 1U);
 }
 
 // The flash reduction measures the view, limits its cells and dims its pixels in three passes, only while the person asked the system for less motion or its options ask for it always, and settles once a view that holds still showed its light. The color vision takes one pass, and none for normal vision.

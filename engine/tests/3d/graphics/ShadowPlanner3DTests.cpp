@@ -342,7 +342,8 @@ TEST_F(ShadowPlanner3DTest, CoversWhereACascadeBlendsWithTheNextOne) {
         const math::Mat4 projection = camera.getProjectionMatrix({1280.0F, 720.0F}, math::Mat4::DepthRange::ZeroToOne, true);
         ShadowPlanner3D::Plan plan;
         planner.begin(plan, camera, Quality3D::Shadows{}, {});
-        ASSERT_GT(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun), 0.0F);
+        static_cast<void>(planner.addSun(plan, world, camera, projection, camera.getViewMatrix(), sun));
+        ASSERT_EQ(plan.cascadeCount, 3U);
         float start = camera.nearPlane;
         for (std::size_t cascade = 0; cascade + 1 < plan.cascadeCount; ++cascade) {
             const float end = plan.block.splits[cascade];
