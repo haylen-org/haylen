@@ -59,49 +59,70 @@ std::shared_ptr<const Layout> LayoutCache::layout(std::string_view text, const S
     return store(text, style);
 }
 
-// A layout that something outside the cache still holds keeps its lists, and the next text is laid out in a new layout instead.
+// The layout of the text that comes stays however long it is, and the ones used longest ago leave until the others fit beside it.
 std::shared_ptr<const Layout> LayoutCache::store(std::string_view text, const Style& style) {
+    const std::size_t taken = next->glyphs.capacity();
     if (entries.size() < kCapacity) {
-        Entry& entry = entries.emplace_front(std::string(text), style.language, makeKey(text, style), std::move(next));
-        entry.text.reserve(kLayoutRoom);
-        entry.key.text = entry.text;
-        entry.key.language = entry.language;
-        index.emplace(entry.key, entries.begin());
-        return entry.layout;
+        add(text, style);
+    } else {
+        replaceOldest(text, style);
     }
 
+    entries.front().glyphRoom = taken;
+    glyphRoom += taken;
+    while (glyphRoom > kMaxGlyphs && entries.size() > 1) {
+        drop(std::prev(entries.end()));
+    }
+
+    return entries.front().layout;
+}
+
+void LayoutCache::add(std::string_view text, const Style& style) {
+    Entry& entry = entries.emplace_front(std::string(text), style.language, makeKey(text, style), std::move(next));
+    entry.text.reserve(kLayoutRoom);
+    entry.key.text = entry.text;
+    entry.key.language = entry.language;
+    index.emplace(entry.key, entries.begin());
+}
+
+// A layout that something outside the cache still holds keeps its lists, and the next text is laid out in a new layout instead.
+void LayoutCache::replaceOldest(std::string_view text, const Style& style) {
     auto slot = index.extract(entries.back().key);
     entries.splice(entries.begin(), entries, std::prev(entries.end()));
     Entry& entry = entries.front();
+    glyphRoom -= entry.glyphRoom;
     entry.text.assign(text);
     entry.language.assign(style.language);
     entry.key = makeKey(entry.text, style);
     entry.key.language = entry.language;
     std::swap(entry.layout, next);
-    if (next.use_count() > 1) {
+    if (next.use_count() > 1 || next->glyphs.capacity() > kMaxReusedGlyphs) {
         next.reset();
     }
 
     slot.key() = entry.key;
     slot.mapped() = entries.begin();
     index.insert(std::move(slot));
-    return entry.layout;
+}
+
+void LayoutCache::drop(std::list<Entry>::iterator entry) {
+    glyphRoom -= entry->glyphRoom;
+    index.erase(entry->key);
+    entries.erase(entry);
 }
 
 void LayoutCache::clear() noexcept {
     index.clear();
     entries.clear();
+    glyphRoom = 0;
 }
 
 void LayoutCache::dropWaitingForFonts() {
     for (auto entry = entries.begin(); entry != entries.end();) {
-        if (!entry->layout->waitingForFonts) {
-            ++entry;
-            continue;
+        const auto current = entry++;
+        if (current->layout->waitingForFonts) {
+            drop(current);
         }
-
-        index.erase(entry->key);
-        entry = entries.erase(entry);
     }
 }
 

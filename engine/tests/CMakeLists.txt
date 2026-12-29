@@ -824,6 +824,7 @@ set(HAYLEN_TEST_SOURCES
   text/IconsServiceTests.cpp
   text/LanguageSegmentersTests.cpp
   text/LineDiffTests.cpp
+  text/LayoutCacheTests.cpp
   text/LineHeightTests.cpp
   text/LineHeightsTests.cpp
   text/OutlinesTests.cpp
