@@ -292,6 +292,17 @@ using haylen::platform::BoundaryGuard;
     [system updateFocusIfNeeded];
 }
 
+// UIKit keeps the focused item inside the first responder: as the focus moves to an item, it goes up the responder chain from there to the first responder that can take the keyboard, and without one it takes the keyboard from the field that edits. The hidden field of the GUI lies beside this view, so the chain of the elements leads through it while it edits and its edit goes on.
+- (UIResponder*)nextResponder {
+    for (UIView* view in self.superview.subviews) {
+        if (view.isFirstResponder && [view conformsToProtocol:@protocol(UITextInput)]) {
+            return view;
+        }
+    }
+
+    return [super nextResponder];
+}
+
 - (NSArray<id<UIFocusEnvironment>>*)preferredFocusEnvironments {
     return pinned != nil ? @[ pinned ] : @[];
 }
