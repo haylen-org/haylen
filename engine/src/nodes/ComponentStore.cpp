@@ -190,7 +190,7 @@ void ComponentStore::set(const Node& node, const ComponentType& type, std::strin
     }
 
     // The value passes the checks of the options of the component, so every way in refuses a value with the same sentence, such as the name of a value that an enum lacks.
-    const core::Variant accepted = PropertyJson::read(type.getName(), *found, PropertyJson::write(*found, value));
+    const core::Variant accepted = PropertyJson::accept(type.getName(), *found, value);
 
     void* object = pool.components->getValues(index);
     const core::Variant previous = values.read(object, *found);

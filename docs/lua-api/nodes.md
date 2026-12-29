@@ -529,7 +529,7 @@ Removes the component of the type from the node, or does nothing for a node with
 
 ### node:saveComponents()
 
-Returns the components of the node as a table of the properties of each component by the name of its type, where a vector is a list of numbers and a quaternion a list of four.
+Returns the components of the node as a table of the properties of each component by the name of its type, where a vector is a list of numbers and a quaternion a list of four. A color is text such as `#FFFF8000`, or a list of its red, green, blue and alpha when the text cannot hold it, such as the color of a light above 1. The options of a component in a scene or a prefab take both forms.
 
 ### node:loadComponents(components)
 

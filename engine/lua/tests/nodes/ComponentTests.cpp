@@ -45,6 +45,31 @@ TEST(NodeComponentTest, AddsReadsAndSavesComponentsOfRegisteredTypes) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(wheel.addComponent, wheel, 'spinner', {speed = 'fast'}) return message:match('The property.*')"), "The property \"speed\" of the \"spinner\" component takes a number.");
 }
 
+// The channels of a color of bright light go above 1, which its text form cannot hold.
+TEST(NodeComponentTest, KeepsAColorOfBrightLight) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        m = require('haylen.math')
+        nodes = require('haylen.nodes')
+        nodes3d = require('haylen.nodes3d')
+        nodes.addComponentType({name = 'ember', dimensions = {3}, phases = {'update'}, properties = {glow = m.color('#FF800000')}, run = function() end})
+        tree = nodes3d.tree(nodes.newWorld())
+        node = tree:add({})
+        ember = node:addComponent('ember', {glow = m.color(4, 0.3, 0.1)})
+        function show(component)
+            local glow = component:get('glow')
+            return string.format('%.3f %.3f %.3f %.3f', glow.r, glow.g, glow.b, glow.a)
+        end
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return show(ember)"), "4.000 0.300 0.100 1.000");
+    EXPECT_EQ(fixture.lua("ember:set('glow', m.color(2.5, 0.001, 0, 0.5)) return show(ember)"), "2.500 0.001 0.000 0.500");
+    EXPECT_EQ(fixture.lua("local other = tree:add({}) other:loadComponents(node:saveComponents()) return show(other:component('ember'))"), "2.500 0.001 0.000 0.500");
+    EXPECT_EQ(fixture.lua("ember:set('glow', m.color('#80FF0000')) return node:saveComponents().ember.glow"), "#80FF0000");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(ember.set, ember, 'glow', m.color(0 / 0, 0, 0)) return message:match('The property.*')"), "The property \"glow\" holds a value that is not a number.");
+}
+
 // A component type of Lua keeps its values in C++ and calls its script once for each phase with the nodes that are on, until its owner ends, which takes its components out of every tree.
 TEST(NodeComponentTest, RunsComponentTypesOfLuaOncePerPhase) {
     test::LuaFixture fixture;

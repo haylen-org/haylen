@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <initializer_list>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -19,6 +20,53 @@ core::Variant PropertyJson::read(std::string_view owner, const core::TypeDescrip
     }
 
     return readKind({.owner = owner, .property = property}, property.getKind(), value);
+}
+
+// Only a value of another kind than the property, such as the name of a value of an enum or a list of numbers for a vector, takes the way through JSON, which knows every form that a property takes.
+core::Variant PropertyJson::accept(std::string_view owner, const core::TypeDescriptor::Property& property, const core::Variant& value) {
+    using Kind = core::Variant::Kind;
+    const Kind kind = value.getKind();
+    if (kind != property.getKind()) {
+        return read(owner, property, write(property, value));
+    }
+
+    switch (kind) {
+    case Kind::Bool:
+        return value;
+    case Kind::Vec2: {
+        const math::Vec2 vector = value.getVec2();
+        requireNumbers(property, {vector.x, vector.y});
+        return value;
+    }
+    case Kind::Vec3: {
+        const math::Vec3 vector = value.getVec3();
+        requireNumbers(property, {vector.x, vector.y, vector.z});
+        return value;
+    }
+    case Kind::Vec4: {
+        const math::Vec4 vector = value.getVec4();
+        requireNumbers(property, {vector.x, vector.y, vector.z, vector.w});
+        return value;
+    }
+    case Kind::Quat: {
+        const math::Quat rotation = value.getQuat();
+        requireNumbers(property, {rotation.x, rotation.y, rotation.z, rotation.w});
+        return value;
+    }
+    case Kind::Color: {
+        const math::Color color = value.getColor();
+        requireNumbers(property, {color.r, color.g, color.b, color.a});
+        return value;
+    }
+    default:
+        return read(owner, property, write(property, value));
+    }
+}
+
+void PropertyJson::requireNumbers(const core::TypeDescriptor::Property& property, std::initializer_list<float> numbers) {
+    if (std::ranges::any_of(numbers, [](float number) { return std::isnan(number); })) {
+        refuseNotANumber(property);
+    }
 }
 
 core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind kind, const core::Json& value) {
@@ -83,6 +131,10 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
             if (color.has_value()) {
                 return core::Variant::fromColor(*color);
             }
+        }
+
+        if (value.is_array() && value.size() == 4) {
+            return core::Variant::fromColor({number(subject, value, 0), number(subject, value, 1), number(subject, value, 2), number(subject, value, 3)});
         }
         break;
     case Kind::List:
@@ -238,8 +290,15 @@ core::Json PropertyJson::writeValue(const core::TypeDescriptor::Property& proper
         const math::Quat rotation = value.getQuat();
         return core::Json::array({writeNumber(property, rotation.x), writeNumber(property, rotation.y), writeNumber(property, rotation.z), writeNumber(property, rotation.w)});
     }
-    case Kind::Color:
-        return value.getColor().toHex();
+    case Kind::Color: {
+        const math::Color color = value.getColor();
+        std::string text = color.toHex();
+        if (math::Color::parse(text) == color) {
+            return text;
+        }
+
+        return core::Json::array({writeNumber(property, color.r), writeNumber(property, color.g), writeNumber(property, color.b), writeNumber(property, color.a)});
+    }
     case Kind::List: {
         core::Json items = core::Json::array();
         for (const core::Variant& item : value.getList()) {
@@ -256,9 +315,13 @@ core::Json PropertyJson::writeValue(const core::TypeDescriptor::Property& proper
     throw std::invalid_argument("The property \"" + property.getName() + "\" holds a value that a saved node cannot keep.");
 }
 
+void PropertyJson::refuseNotANumber(const core::TypeDescriptor::Property& property) {
+    throw std::invalid_argument("The property \"" + property.getName() + "\" holds a value that is not a number.");
+}
+
 core::Json PropertyJson::writeNumber(const core::TypeDescriptor::Property& property, double value) {
     if (std::isnan(value)) {
-        throw std::invalid_argument("The property \"" + property.getName() + "\" holds a value that is not a number.");
+        refuseNotANumber(property);
     }
 
     if (std::isinf(value)) {
