@@ -112,6 +112,7 @@ class UiBenchmark final {
         measureRows(engine, gpu);
         measureEditor(engine, gpu);
         measureFolds(engine, gpu);
+        measureChanges(engine, gpu);
         measureMemory(engine);
         const bool failed = engine.getError() != nullptr;
         engine.stop();
@@ -228,6 +229,8 @@ class UiBenchmark final {
     static constexpr std::size_t kFoldedLines = 50000;
     static constexpr std::size_t kBlockLines = 5;
     static constexpr int kOpenRuns = 10;
+    static constexpr std::size_t kGroupNodes = 10;
+    static constexpr int kChangeRuns = 300;
     static constexpr int kTypeFrames = 300;
     static constexpr int kSettingsSections = 8;
     static constexpr std::size_t kNodes = 1000;
@@ -594,6 +597,58 @@ class UiBenchmark final {
 
         plugin.unmount(*gui);
         engine.frame(kFrameSeconds);
+    }
+
+    // Replaces the one child of a small node on a screen of few nodes and on one of many, which should cost the same: the call by itself, the frame that shows the new child and a frame at rest.
+    static void measureChanges(core::Engine& engine, BenchmarkGpu& gpu) {
+        auto& plugin = engine.getService<ui::Ui>();
+        BenchmarkTable::printTitles("One child replaced", std::array{kColumns[0]});
+        for (const std::size_t count : {std::size_t{50}, std::size_t{5000}}) {
+            const std::shared_ptr<ui::Gui> gui = plugin.createGui(makeGroups(count), ui::Placement::Screen);
+            plugin.mount(gui);
+            for (int frame = 0; frame < kSettleFrames; ++frame) {
+                engine.frame(kFrameSeconds);
+            }
+
+            std::array<std::vector<double>, 2> times;
+            for (int run = 0; run < kChangeRuns; ++run) {
+                const core::Json children = core::Json::array({core::Json{{"kind", "label"}, {"id", std::format("message{}", run)}, {"text", std::format("Message {}", run)}}});
+                const auto started = std::chrono::steady_clock::now();
+                gui->replaceChildren("slot", children);
+                const auto replaced = std::chrono::steady_clock::now();
+                engine.frame(kFrameSeconds);
+                times[0].push_back(std::chrono::duration<double, std::milli>(replaced - started).count());
+                times[1].push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - replaced).count());
+            }
+
+            BenchmarkTable::addRow(std::format("screen of {} nodes, call", count), times[0], std::array{gpu.getGpuColumn()});
+            BenchmarkTable::addRow(std::format("screen of {} nodes, frame after", count), times[1], std::array{gpu.getGpuColumn()});
+            gpu.resetFrames();
+            for (int frame = 0; frame < kRestFrames; ++frame) {
+                timeFrame(engine, gpu);
+            }
+
+            BenchmarkTable::addRow(std::format("screen of {} nodes, rest", count), gpu.getFrameTimes(), std::array{gpu.getGpuColumn()});
+            plugin.unmount(*gui);
+            engine.frame(kFrameSeconds);
+        }
+    }
+
+    // A scroll of groups of labels with ids, below the small node whose child changes.
+    [[nodiscard]] static core::Json makeGroups(std::size_t count) {
+        core::Json groups = core::Json::array();
+        for (std::size_t first = 0; first < count; first += kGroupNodes) {
+            core::Json labels = core::Json::array();
+            for (std::size_t index = first + 1; index < first + kGroupNodes; ++index) {
+                labels.push_back({{"kind", "label"}, {"id", std::format("label{}", index)}, {"text", std::format("Player {}", index)}});
+            }
+
+            groups.push_back({{"kind", "column"}, {"id", std::format("group{}", first)}, {"children", std::move(labels)}});
+        }
+
+        const core::Json slot{{"kind", "column"}, {"id", "slot"}, {"children", core::Json::array({core::Json{{"kind", "label"}, {"text", "Message"}}})}};
+        const core::Json view{{"kind", "scroll"}, {"grow", 1}, {"children", core::Json::array({core::Json{{"kind", "column"}, {"children", std::move(groups)}}})}};
+        return {{"kind", "column"}, {"children", core::Json::array({slot, view})}};
     }
 
     static void timeFrame(core::Engine& engine, BenchmarkGpu& gpu) {
