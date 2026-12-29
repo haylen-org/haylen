@@ -2900,10 +2900,15 @@ TEST_F(Renderer3DTest, LeavesOutOnlyTheDrawsWhosePipelineTheDriverRefuses) {
     EXPECT_FALSE(getRenderer().isCompilingPipelines());
     EXPECT_TRUE(fixture.engine().isFrameComplete());
     EXPECT_EQ(refusals, 1);
-    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 0);
+
+    // The first pass draws the surfaces of the view, and the last one shows its image on the screen.
+    ASSERT_FALSE(getGpu().getLastFrame().passes.empty());
+    EXPECT_EQ(getGpu().getLastFrame().passes.front().draws, 0);
+    EXPECT_TRUE(getGpu().getLastFrame().passes.back().swapchain);
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 1);
 
     static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.doubleSided = true})));
-    ASSERT_TRUE(fixture.frameUntil([this] { return getGpu().getLastFrame().passes.back().draws == 1 || fixture.engine().getError() != nullptr; }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return getGpu().getLastFrame().passes.front().draws == 1 || fixture.engine().getError() != nullptr; }));
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
