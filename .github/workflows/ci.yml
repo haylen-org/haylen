@@ -15,10 +15,21 @@ on:
         type: choice
         options: [all, linux, windows, macos, web]
         default: all
+  # Another workflow that tests the engine beside the devices calls this one, and builds the SDKs once for all of its parts.
+  workflow_call:
+    inputs:
+      platform:
+        description: The platform whose engine the run tests, or "all" of them.
+        type: string
+        default: all
+      jobs:
+        description: The jobs that run. Empty, every job runs and the SDKs build here. With "independent" only the jobs that take no SDK run, and with "dependent" only those that take the artifacts "linux-sdk" and "web-sdk" that the run holds already.
+        type: string
+        default: ""
 
 # A run in progress always finishes, and of the pushes that arrive meanwhile only the newest runs after it, so every run tests the commits that landed before it. A run started by hand has a group of its own and waits for nothing.
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'changes' }}
+  group: ci-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'changes' }}-${{ inputs.jobs }}
   cancel-in-progress: false
 
 permissions:
@@ -50,7 +61,7 @@ env:
 jobs:
   # The desktop SDK of each system, with the player and the content tool, builds once per run, and the checks of the web pages take the content tool of Linux from here.
   linux-sdk:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'web' || inputs.platform == 'all'
+    if: github.event_name != 'workflow_dispatch' || (!inputs.jobs && (inputs.platform == 'linux' || inputs.platform == 'web' || inputs.platform == 'all'))
     name: Linux SDK
     runs-on: ubuntu-latest
     timeout-minutes: 200
@@ -64,7 +75,7 @@ jobs:
 
   # No job of a push takes the SDKs of Windows and macOS, and the tests build the same sources in Debug there, so only a run started by hand builds them.
   windows-sdk:
-    if: ${{ !cancelled() && (inputs.platform == 'windows' || inputs.platform == 'all') }}
+    if: ${{ !cancelled() && !inputs.jobs && (inputs.platform == 'windows' || inputs.platform == 'all') }}
     name: Windows SDK
     needs: windows-shaders
     runs-on: windows-latest
@@ -78,7 +89,7 @@ jobs:
           platform: windows
 
   macos-sdk:
-    if: inputs.platform == 'macos' || inputs.platform == 'all'
+    if: ${{ !inputs.jobs && (inputs.platform == 'macos' || inputs.platform == 'all') }}
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 240
@@ -92,7 +103,7 @@ jobs:
 
   # The web SDK, which the checks of the web pages take.
   web-sdk:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
+    if: github.event_name != 'workflow_dispatch' || (!inputs.jobs && (inputs.platform == 'web' || inputs.platform == 'all'))
     name: Web SDK
     runs-on: ubuntu-latest
     timeout-minutes: 240
@@ -106,7 +117,7 @@ jobs:
 
   # The programs of the engine tests and of the GPU tests take far longer to build than to run, so one job of Linux and one of Windows build them once, with the players and the tools, and hand them to the jobs that only run them side by side, so a test that fails keeps no other job from running. Each job first builds the shaders and saves their stages, and last runs the few tests that read the build tree itself.
   linux-programs:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Linux Programs
     runs-on: ubuntu-latest
     timeout-minutes: 280
@@ -204,12 +215,12 @@ jobs:
 
   # The shaders of Windows, of the Debug build of the tests and in a run started by hand also of the SDK. The shader compiler writes the code of every shader language but the Metal libraries on every system, and a changed shader held a Windows runner for hours, so Linux compiles them and hands them over through the bucket. When the bucket already holds the finished packages of these sources, the job ends after it asked.
   windows-shaders:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all') }}
     name: Windows Shaders
     strategy:
       fail-fast: false
       matrix:
-        configuration: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["Debug", "Release"]' || '["Debug"]') }}
+        configuration: ${{ fromJSON(github.event_name == 'workflow_dispatch' && !inputs.jobs && '["Debug", "Release"]' || '["Debug"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 350
     env:
@@ -243,7 +254,7 @@ jobs:
 
   # Windows draws on both Direct3D alone, and the null device of the engine tests also takes the language of WebGL2, so the job leaves out those of Vulkan and OpenGL, which the jobs of Linux compile from the same sources with the same compiler.
   windows-programs:
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all') }}
+    if: ${{ !cancelled() && inputs.jobs != 'dependent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all') }}
     name: Windows Programs
     needs: windows-shaders
     runs-on: windows-latest
@@ -353,7 +364,7 @@ jobs:
 
   # Only the Metal toolchain of Xcode makes the Metal libraries of the shaders, so macOS compiles its shaders on a Mac. GitHub has few Macs and cancels a job that finds none within a quarter of an hour, so macOS builds and runs its tests in one job. Metal draws first, so a job that runs out of time has still told how it draws, and the engine tests run after a failure of the GPU tests too.
   macos-tests:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all') }}
     name: macOS Tests
     runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 340
@@ -400,7 +411,7 @@ jobs:
 
   # The program of the GPU tests of the web, which builds once for all the shards that run it.
   web-gpu-program:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all') }}
     name: Web GPU Program
     runs-on: ubuntu-latest
     timeout-minutes: 200
@@ -434,7 +445,7 @@ jobs:
 
   # The GPU tests in six shards, in the headless Chrome of the runner, where WebGPU and WebGL2 draw through the Vulkan of SwiftShader.
   web-gpu:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all') }}
     name: Web GPU Tests
     needs: web-gpu-program
     strategy:
@@ -465,8 +476,9 @@ jobs:
         uses: ./.github/actions/caches
 
   # The checks of the pages of the web runtime in two shards, in the headless Chrome of the runner, on WebGPU and WebGL2.
+  # A run that holds the SDKs already skips their jobs, which the checks then wait for no longer.
   web-tests:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all'
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'web' || inputs.platform == 'all') }}
     name: Web Tests
     needs: [linux-sdk, web-sdk]
     strategy:
@@ -511,7 +523,7 @@ jobs:
 
   # The programs of the engine tests with AddressSanitizer and UndefinedBehaviorSanitizer and with ThreadSanitizer take far longer to build than a shard takes to run, so one job for each builds them once and hands them to the shards, before the few tests that read the build tree itself, which run here.
   sanitizer-programs:
-    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Sanitizer Programs
     strategy:
       fail-fast: false
@@ -555,7 +567,7 @@ jobs:
 
   # The engine tests with the sanitizers in shards, which build nothing and together run every test once. The shards of one sanitizer run although the programs of the other one failed to build, and those without programs fail as they take them.
   sanitizers:
-    if: ${{ !cancelled() && (inputs.platform == 'linux' || inputs.platform == 'all') }}
+    if: ${{ !cancelled() && inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Sanitizers
     needs: sanitizer-programs
     strategy:
@@ -596,7 +608,7 @@ jobs:
 
   # Linux builds compile with Clang, so the check of GCC compiles every source of the engine with GCC and warnings as errors, without linking, and catches the warnings that only GCC raises.
   gcc:
-    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: GCC Warnings
     runs-on: ubuntu-latest
     timeout-minutes: 180
@@ -619,7 +631,7 @@ jobs:
 
   # The compilers check no names and no ownership, so clang-tidy checks every source of the engine against the rules of `.clang-tidy`, without compiling it. No cache holds its findings, so the sources go to shards that together check each one once.
   tidy:
-    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Clang-Tidy Rules
     strategy:
       fail-fast: false
@@ -646,7 +658,7 @@ jobs:
         uses: ./.github/actions/caches
 
   fuzz:
-    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Fuzzers
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -669,7 +681,7 @@ jobs:
 
   # An engine port and a backend installed from outside the tooling build, verify and run an app with a plugin.
   port:
-    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     needs: linux-sdk
     name: Port
     runs-on: ubuntu-latest
@@ -700,7 +712,7 @@ jobs:
 
   # The test port plays its app under ThreadSanitizer, which checks the worker threads of the loop that the port pumps.
   port-sanitizer:
-    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: Port Sanitizer
     runs-on: ubuntu-latest
     timeout-minutes: 220
@@ -724,7 +736,7 @@ jobs:
 
   # The proof of glTF downloads the official sample models from their own repository in every run, since neither the caches nor the artifacts of the run hold a file of theirs, and draws each one on the Vulkan and the OpenGL of Mesa.
   gltf:
-    if: inputs.platform == 'linux' || inputs.platform == 'all'
+    if: ${{ inputs.jobs != 'dependent' && (inputs.platform == 'linux' || inputs.platform == 'all') }}
     name: glTF Models
     runs-on: ubuntu-latest
     timeout-minutes: 240
