@@ -3549,6 +3549,9 @@ class HaylenPageInput {
         for (const type of ["focus", "blur"]) {
             this.page.listen(window, type, (event) => this.onFocus(event), { capture: true });
         }
+
+        // Safari goes back to the page before with a finger that comes from the left edge of the screen, unless the page cancels the touch as it starts. The app reads the pointer events, which go on, and a finger beside the canvas scrolls the page around it.
+        this.page.listen(Module.canvas, "touchstart", (event) => event.preventDefault(), { passive: false });
     }
 
     // On the page, SDL follows window resizes only, so a canvas resized by the page layout and a change of the density announce themselves as a window resize, and SDL leaves out the units of scrolls. SDL sizes the canvas from whole points at every resize, so the engine sizes it after SDL by the pixels of the page.

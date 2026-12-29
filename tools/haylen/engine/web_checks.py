@@ -132,6 +132,7 @@ class WebChecks:
     # The gestures check: the fingers of a tablet with a touch screen reach the gesture arena of the UI, so a tap presses a button, a drag that starts on a tile or a button scrolls its shelf or its list and presses nothing, a slider in a list keeps its finger, and the finger of a touch stick stays with the stick past its circle while a second finger turns the camera of the app, on the page and in the Worker mode.
     GESTURES_STEPS: ClassVar[list[str]] = [
         "ready",
+        "the page keeps the touch from the gestures of the browser",
         "a tap presses the button",
         "a drag that starts on a tile scrolls the shelf",
         "the slider keeps its finger in the list",

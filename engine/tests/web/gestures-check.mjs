@@ -78,7 +78,9 @@ class GesturesCheck {
 
     async tapsAButton() {
         const since = this.session.log.length;
+        await this.session.evaluate("window.haylenCanceledTouch = null; window.addEventListener('touchstart', (event) => (window.haylenCanceledTouch = event.defaultPrevented), { once: true });");
         await this.tap("first");
+        this.session.step("the page keeps the touch from the gestures of the browser", await this.session.evaluate("window.haylenCanceledTouch"));
         this.session.step("a tap presses the button", await this.observed(since, ['The arena decided "tap" for "first"', 'The button "first" took a tap.']));
     }
 

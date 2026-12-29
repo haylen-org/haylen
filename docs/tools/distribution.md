@@ -1465,6 +1465,7 @@ The page of an app belongs to the app, as the screen of a native app does, so a 
 | The menu of a right click or a long press | The page cancels `contextmenu`. | The right button and a long press belong to the app. |
 | The highlight of a tap | `-webkit-tap-highlight-color: transparent`. | Safari and Chrome on Android tint the element that a finger taps. |
 | Pull to refresh and the bounce of the page | `overscroll-behavior: none` and a page that never scrolls. | A drag down would reload the app, and a drag past an edge would move the whole page. |
+| The swipe from the left edge that goes back | The page cancels `touchstart` on the canvas. | A thumb on a stick at the left edge would leave the app. |
 | Drag of an image | `-webkit-user-drag: none` and the page cancels `dragstart`. | A drag that starts on the logo of the splash would lift a copy of it. |
 
 The text fields of the page keep what a person needs: the hidden fields of the [text input](../ui/text-input.md) take what the person types and pastes, and the details of a failure that keeps the app from starting scroll and select, so the person copies them with the menu of the browser. A style of an app or of a plugin that sets `touch-action`, `user-select` or `-webkit-touch-callout` on its own elements, such as a list of a plugin that scrolls, keeps its value there, since the rules of the page are the most general ones.
