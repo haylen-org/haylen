@@ -61,6 +61,9 @@ class Manager final {
     // The most assets that stay this way, past which the one that a load asked for longest ago goes.
     static constexpr std::size_t kMaxReturned = 32;
 
+    // The entries that the cache holds before it first looks for those whose assets left.
+    static constexpr std::size_t kFirstSweep = 256;
+
     struct Request;
 
     // Turns the bytes of a request into the bytes of a file that the reader of an asset type takes, on the thread that decodes the asset.
@@ -1023,6 +1026,9 @@ class Manager final {
 
     // The keys of the assets that the cache keeps.
     std::vector<std::string> keptKeys;
+
+    // The entries past which the cache lets go of those whose assets left, so a feed that loads pictures for days keeps no more than twice the entries of the ones it shows.
+    std::size_t sweepSize = kFirstSweep;
     std::unordered_map<std::string, Pending> pending;
 
     // The keys of the synchronous loads that run, each inside the one before it.

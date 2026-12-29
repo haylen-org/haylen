@@ -656,6 +656,31 @@ TEST_F(AssetsManagerTest, KeepsAGroupAsItWasWhenItsPreloadFails) {
     EXPECT_EQ(staleCompletions, 0);
 }
 
+// A feed that loads a new picture again and again and lets each one go leaves no record of all of them behind, while the asset that something holds stays in the cache.
+TEST_F(AssetsManagerTest, ForgetsTheAssetsThatLeftWithoutAWarningOfTheSystem) {
+    test::EngineFixture fixture(getAssetFiles());
+    Manager& assets = fixture.engine().getAssets();
+    const core::LifetimeSource plugin;
+    // clang-format off
+    assets.addType<std::shared_ptr<int>, int, int>({
+        .name = "avatar",
+        .extensions = {".avatar"},
+        .options = {"person"},
+        .normalize = [](const core::Json& options) { return options; },
+        .decode = [](Manager::Request&) { return 3; },
+        .finalize = [](int decoded, const Manager::Request&) { return std::make_shared<int>(decoded); },
+    }, plugin.getLifetime());
+    // clang-format on
+    const auto load = [&assets](int person) { return assets.load<std::shared_ptr<int>>("avatar", "data/config.json", {{"person", person}}); };
+    const std::shared_ptr<int> held = load(0);
+    for (int person = 1; person <= 1000; ++person) {
+        static_cast<void>(load(person));
+    }
+
+    EXPECT_EQ(load(0), held);
+    EXPECT_LE(assets.releaseUnused(), Manager::kFirstSweep);
+}
+
 TEST_F(AssetsManagerTest, UnloadingDuringALoadDropsItsResults) {
     test::EngineFixture fixture(getAssetFiles());
     Manager& assets = fixture.engine().getAssets();

@@ -222,9 +222,13 @@ void Catalog::add(const std::string& name, const core::JsonReader& table) {
     }
 
     const std::string tag = LanguageTag::normalize(name);
-    Table entries = tables.contains(tag) ? tables.find(tag)->second : Table{};
+    Table entries;
     const std::optional<text::Direction> direction = read(table, entries);
-    tables[tag] = std::move(entries);
+
+    Table& known = tables[tag];
+    for (auto& [key, value] : entries) {
+        known.insert_or_assign(key, std::move(value));
+    }
 
     if (direction) {
         directions.insert_or_assign(tag, *direction);

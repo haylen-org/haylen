@@ -256,6 +256,7 @@ void Mixer::setLimit(const Sound& sound, const Limit& limit) {
         return;
     }
 
+    std::erase_if(state->limits, [](const auto& entry) { return entry.second.sound.expired(); });
     MixerState::Limited& limited = state->limits[data];
     limited.sound = sound.getData();
     limited.limit = limit;

@@ -868,6 +868,11 @@ void Manager::addCached(const std::string& key, Cached made, const std::shared_p
 
     made.asked = now;
     cache.insert_or_assign(key, std::move(made));
+    if (cache.size() > sweepSize) {
+        std::erase_if(cache, [](const auto& entry) { return entry.second.asset.expired(); });
+        sweepSize = std::max(kFirstSweep, cache.size() * 2);
+    }
+
     if (keptKeys.size() <= kMaxReturned) {
         return;
     }
