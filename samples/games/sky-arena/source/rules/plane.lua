@@ -25,7 +25,7 @@ Plane.moving = {'x', 'y', 'angle', 'turn', 'speed', 'fuel', 'dry', 'boost', 'pau
 
 function Plane.new(slot)
     return {
-        slot = slot, x = 0, y = 0, angle = 0, turn = 0, speed = Plane.cruise, fuel = Plane.fuel, dry = false, boost = false, pause = 0, shots = 0,
+        slot = slot, x = 0, y = 0, angle = 0, turn = 0, speed = 0, fuel = Plane.fuel, dry = false, boost = false, pause = 0, shots = 0,
         fallen = 0, safe = 0, health = Ranks[1].health, shield = 0, power = 0, powerTime = 0, calm = 0, hits = 0, lives = 0, command = 0, step = 0, lag = 0,
     }
 end
@@ -53,7 +53,7 @@ function Plane.step(plane, command, radius, rank)
     plane.pause = math.max(0, plane.pause - 1)
     plane.safe = math.max(0, plane.safe - 1)
     if plane.fallen > 0 then
-        plane.fallen = math.max(1, plane.fallen - 1)
+        plane.fallen, plane.boost = math.max(1, plane.fallen - 1), false
         return false
     end
 

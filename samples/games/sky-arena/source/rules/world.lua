@@ -209,7 +209,7 @@ end
 -- Brings a plane down. It drops a part of its stars and loses half of them, and the pilot who hit it last takes three. A duel counts rounds instead, whose point waits for the end of the round.
 function World.down(state, plane, by)
     local loser, winner = state.roster[plane.slot], state.roster[by]
-    plane.fallen, plane.boost = Plane.fallTime, false
+    plane.fallen = Plane.fallTime
     loser.falls, loser.by = (loser.falls + 1) % 256, by
     if state.mode ~= 'duel' then
         World.scatter(state, plane.x, plane.y, World.star, math.min(12, 3 + loser.score // 6))

@@ -164,7 +164,7 @@ function Stage:smoke(plane, pilot, pose, dt)
     if (falling and pose.smoke > 0.04) or (plane.fallen == 0 and plane.health < health * 0.45 and pose.smoke > 0.09) then
         pose.smoke = 0
         self.effects:smoke(shown.x - math.cos(shown.angle) * 50, shown.y - math.sin(shown.angle) * 50, falling and 0.5 or 0.26)
-    elseif plane.boost and pose.smoke > 0.05 then
+    elseif plane.fallen == 0 and plane.boost and pose.smoke > 0.05 then
         pose.smoke = 0
         self.effects:puff(shown.x - math.cos(shown.angle) * 88, shown.y - math.sin(shown.angle) * 88, 0.2, 0.7)
     end
