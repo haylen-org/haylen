@@ -28,6 +28,8 @@ class DriverIssues final {
         CompileOnCallingThread,
         // The clears of a pass reach only the first layer of an array or a volume texture, so a pass clears an attachment at a later layer by drawing.
         ClearLayersByDrawing,
+        // The blits into an array or a volume texture reach only the first layer, so a pass resolves into a later layer by drawing.
+        BlitLayersByDrawing,
         // The clears of a multisampled color attachment reach only one of its samples, so a pass clears a multisampled attachment by drawing.
         ClearSamplesByDrawing,
         // Textures filter without anisotropy, since the anisotropic filtering of the driver ignores the slopes that a shader gives a lookup.

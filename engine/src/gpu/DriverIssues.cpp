@@ -73,6 +73,13 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
         },
         {
             .api = Api::OpenGlEs,
+            .issue = Issue::BlitLayersByDrawing,
+            .renderer = "Adreno (TM) 610",
+            .version = "V@415.0",
+            .reason = "The OpenGL ES driver 415.0 of the Adreno 610 lands every blit into an array texture in the first layer of the mip level, whatever layer the framebuffer attaches, while its clears, draws and reads reach that layer, which a phone of Android 10 showed, so a pass resolves into a later layer by drawing.",
+        },
+        {
+            .api = Api::OpenGlEs,
             .issue = Issue::NoDepthLayers,
             .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
             .version = "SwiftShader 4.0.0",

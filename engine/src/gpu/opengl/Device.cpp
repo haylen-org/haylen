@@ -171,6 +171,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> noGpuDisjoint = DriverIssues::find(driver, DriverIssues::Issue::NoGpuDisjoint);
     const std::optional<std::string_view> callingThread = DriverIssues::find(driver, DriverIssues::Issue::CompileOnCallingThread);
     const std::optional<std::string_view> layerClears = DriverIssues::find(driver, DriverIssues::Issue::ClearLayersByDrawing);
+    const std::optional<std::string_view> layerBlits = DriverIssues::find(driver, DriverIssues::Issue::BlitLayersByDrawing);
     const std::optional<std::string_view> sampleClears = DriverIssues::find(driver, DriverIssues::Issue::ClearSamplesByDrawing);
     const std::optional<std::string_view> noAnisotropy = DriverIssues::find(driver, DriverIssues::Issue::NoAnisotropy);
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
@@ -184,7 +185,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
     const std::optional<std::string_view> deletedPrograms = DriverIssues::find(driver, DriverIssues::Issue::AsksDeletedPrograms);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -195,6 +196,7 @@ void Device::applyDriverIssues() {
     flushEachPass = passFlushes.has_value();
     floatDepthWithStencil = depthWithStencil.has_value();
     laterLayersByDrawing = layerClears.has_value();
+    laterBlitsByDrawing = layerClears.has_value() || layerBlits.has_value();
     layersInvalidatedTogether = layerInvalidates.has_value();
     firstViewsLost = lostFirstViews.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
@@ -218,7 +220,7 @@ void Device::applyDriverIssues() {
         drawnClear = std::make_unique<DrawnClear>(*context);
     }
 
-    if (laterLayersByDrawing) {
+    if (laterBlitsByDrawing) {
         drawnResolve = std::make_unique<DrawnResolve>(*context);
     }
 }
@@ -1858,7 +1860,7 @@ bool Device::isDepthStencilClearedByDrawing() {
     return isLayerDrawnInto(images.get(pass.depthStencil->image.id).target, pass.depthStencil->layer, pass.views);
 }
 
-// Whether a pass reaches the layer of an attachment that `glFramebufferTextureLayer` attaches only by drawing, on a driver whose clears and blits reach the first layer whatever layer the framebuffer attaches, while the faces of a cube attach as targets of their own and the views of a pass of several views attach and clear together.
+// Whether a pass reaches the layer of an attachment that `glFramebufferTextureLayer` attaches only by drawing, on a driver whose clears reach the first layer whatever layer the framebuffer attaches, while the faces of a cube attach as targets of their own and the views of a pass of several views attach and clear together.
 bool Device::isLayerDrawnInto(Gl::Enum target, int layer, int views) const noexcept {
     return laterLayersByDrawing && isLayered(target) && layer > 0 && views == 1;
 }
@@ -2191,7 +2193,7 @@ void Device::resolveAttachments() {
         const ImageRecord& record = images.get(color.resolve.id);
         const Gl::Uint target = getSingleFramebuffer(color.resolve, color.resolveMipLevel, color.resolveLayer, "haylen-resolve");
         resolved = true;
-        if (isLayerDrawnInto(record.target, color.resolveLayer, 1)) {
+        if (laterBlitsByDrawing && isLayered(record.target) && color.resolveLayer > 0) {
             drawnResolve->resolve(pass.framebuffer, index, target, record.pixel.internalFormat, pass.width, pass.height);
             continue;
         }

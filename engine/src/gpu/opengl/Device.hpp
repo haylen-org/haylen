@@ -407,8 +407,10 @@ class Device final : public gpu::Device {
     std::unique_ptr<UploadRing> ring;
     UniformRing uniformRing;
     FramebufferCache framebuffers;
-    // Whether a pass clears its attachments at a later layer of an array, a cube array or a volume and resolves into such a layer by drawing, which the driver issues ask of a driver whose clears and blits reach only the first layer.
+    // Whether a pass clears its attachments at a later layer of an array, a cube array or a volume by drawing, which the driver issues ask of a driver whose clears reach only the first layer.
     bool laterLayersByDrawing = false;
+    // Whether a pass resolves into such a layer by drawing, which the driver issues ask of a driver whose blits reach only the first layer.
+    bool laterBlitsByDrawing = false;
     // Whether a pass clears a layer of an array, a cube array or a volume whose contents it does not need and keeps one that it would discard, which the driver issues ask of a driver whose invalidates lose every layer of the mip level.
     bool layersInvalidatedTogether = false;
     // Whether a pass of several views attaches the later layers of an array through a view that starts at its layer, which the driver issues ask of a driver that loses the first view there.

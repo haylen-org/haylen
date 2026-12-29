@@ -26,6 +26,8 @@ class DriverIssuesTest : public ::testing::Test {
         const std::string_view llvmpipe = "llvmpipe (LLVM 21.1.8, 256 bits)";
         const std::string_view gfxstream = "Goldfish GFXStream (SwiftShader Device (Subzero))";
         const Driver adreno{.api = Api::OpenGlEs, .renderer = "Adreno (TM) 830", .version = "OpenGL ES 3.2 V@0800.37"};
+        const Driver olderAdreno{.api = Api::OpenGlEs, .renderer = "Adreno (TM) 610", .version = "OpenGL ES 3.2 V@415.0 (GIT@85037b7, I6e8b82193e, 1576796982) (Date:12/19/19)"};
+        const Driver updatedAdreno{.api = Api::OpenGlEs, .renderer = "Adreno (TM) 610", .version = "OpenGL ES 3.2 V@0502.0 (GIT@09fef447e8, I1fe547a144, 1661493934) (Date:08/25/22)"};
         const Driver xclipse{.api = Api::OpenGlEs, .renderer = "ANGLE (Samsung Xclipse 530) on Vulkan 1.3.231"};
         // The translator of the Android emulator on SwiftShader 4.0.0 and on ANGLE, and SwiftShader without the translator.
         const Driver translator{.api = Api::OpenGlEs, .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)", .version = "OpenGL ES 3.0 (OpenGL ES 3.0 SwiftShader 4.0.0.1)"};
@@ -63,6 +65,7 @@ class DriverIssuesTest : public ::testing::Test {
              .having = {{.api = Api::OpenGl, .renderer = amd, .version = "4.6.0 Core Profile Context 25.1.1.250115"}},
              .lacking = {mesaOfAmd, {.api = Api::Vulkan, .renderer = amd}, {.api = Api::OpenGl, .renderer = "NVIDIA GeForce MX110/PCIe/SSE2", .version = "4.6.0 NVIDIA 596.86"}}},
             {.name = "ClearLayersByDrawing", .issue = Issue::ClearLayersByDrawing, .having = {translator}, .lacking = {translatorOfAngle, translatorInVulkan, adreno}},
+            {.name = "BlitLayersByDrawing", .issue = Issue::BlitLayersByDrawing, .having = {olderAdreno}, .lacking = {updatedAdreno, adreno, translatorOfAngle}},
             {.name = "NoDepthLayers", .issue = Issue::NoDepthLayers, .having = {translator}, .lacking = {translatorOfAngle, swiftShader, adreno}},
             {.name = "ClearSamplesByDrawing", .issue = Issue::ClearSamplesByDrawing, .having = {translator, swiftShader}, .lacking = {translatorOfAngle, translatorInVulkan, adreno}},
             {.name = "MakeFloatDepthWithStencil", .issue = Issue::MakeFloatDepthWithStencil, .having = {translator, swiftShader}, .lacking = {newerSwiftShader, translatorOfAngle, translatorInVulkan, adreno}},
