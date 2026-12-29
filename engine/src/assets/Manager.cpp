@@ -843,6 +843,65 @@ std::shared_ptr<void> Manager::findCached(const std::string& key) const {
     return found == cache.end() ? nullptr : found->second.asset.lock();
 }
 
+std::shared_ptr<void> Manager::askCached(const std::string& key) {
+    const auto found = cache.find(key);
+    if (found == cache.end()) {
+        return nullptr;
+    }
+
+    std::shared_ptr<void> asset = found->second.asset.lock();
+    if (asset) {
+        found->second.asked = std::chrono::steady_clock::now();
+    }
+
+    return asset;
+}
+
+// A script that loads an asset in every frame, such as in its "draw", holds it only until the collector of its language runs, so an asset that comes back that soon would load from its file again and again and hold up a frame each time.
+void Manager::addCached(const std::string& key, Cached made, const std::shared_ptr<void>& asset) {
+    const auto now = std::chrono::steady_clock::now();
+    const auto before = cache.find(key);
+    if (before != cache.end() && now - before->second.asked < kReturnTime) {
+        made.kept = asset;
+        keptKeys.push_back(key);
+    }
+
+    made.asked = now;
+    cache.insert_or_assign(key, std::move(made));
+    if (keptKeys.size() <= kMaxReturned) {
+        return;
+    }
+
+    // A changed file may have taken the entry of a key out of the cache.
+    std::erase_if(keptKeys, [this](const std::string& kept) { return !cache.contains(kept); });
+    const auto oldest = std::ranges::min_element(keptKeys, {}, [this](const std::string& kept) { return cache.at(kept).asked; });
+    cache.at(*oldest).kept.reset();
+    keptKeys.erase(oldest);
+}
+
+void Manager::releaseKept() {
+    if (keptKeys.empty()) {
+        return;
+    }
+
+    // clang-format off
+    const auto now = std::chrono::steady_clock::now();
+    std::erase_if(keptKeys, [this, now](const std::string& key) {
+        const auto found = cache.find(key);
+        if (found == cache.end()) {
+            return true;
+        }
+
+        if (now - found->second.asked < kReturnTime) {
+            return false;
+        }
+
+        found->second.kept.reset();
+        return true;
+    });
+    // clang-format on
+}
+
 std::shared_ptr<void> Manager::findResource(std::string_view typeName, std::string_view path, const core::Json& options) const {
     const Request loading = makeRequest(typeName, path, options);
     return findCached(assetKey(loading));
@@ -875,7 +934,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
     const Loader& assetType = source->type;
     const std::string key = assetKey(loading, assetType);
     recordUse(key, loading);
-    if (std::shared_ptr<void> cached = findCached(key)) {
+    if (std::shared_ptr<void> cached = askCached(key)) {
         return cached;
     }
 
@@ -898,7 +957,7 @@ std::shared_ptr<void> Manager::loadResource(std::string_view typeName, std::stri
 
     running.pop_back();
     std::shared_ptr<void> asset = track(std::move(made), loading, assetType);
-    cache.insert_or_assign(key, Cached{.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options, .uses = std::move(uses), .restores = assetType.restore != nullptr});
+    addCached(key, {.asset = asset, .type = loading.type, .path = loading.path, .options = loading.options, .uses = std::move(uses), .restores = assetType.restore != nullptr}, asset);
     return asset;
 }
 
@@ -956,7 +1015,7 @@ void Manager::startLoad(Request request, Waiter waiter) {
     }
 
     // Callbacks always run later on the frame thread, so callers never see them run inside the call itself.
-    if (std::shared_ptr<void> cached = findCached(assetKey(request))) {
+    if (std::shared_ptr<void> cached = askCached(assetKey(request))) {
         jobs.postToFrame([done = std::move(waiter.done), cached] { done(cached); });
         return;
     }
@@ -1946,11 +2005,18 @@ std::size_t Manager::getPendingCount() const noexcept {
 }
 
 std::size_t Manager::releaseUnused() {
+    for (const std::string& key : std::exchange(keptKeys, {})) {
+        if (const auto found = cache.find(key); found != cache.end()) {
+            found->second.kept.reset();
+        }
+    }
+
     return static_cast<std::size_t>(std::erase_if(cache, [](const auto& entry) { return entry.second.asset.expired(); }));
 }
 
 bool Manager::finalizePending() {
     releases->drain();
+    releaseKept();
     resumeParked();
     resumeReadings();
     const Deadline deadline = std::chrono::steady_clock::now() + std::chrono::duration<double>(uploadBudget);
@@ -2000,7 +2066,7 @@ bool Manager::finalizePending() {
                 if (cached) {
                     upload.uses.files = listCompanions(request);
                     asset = track(std::move(asset), request, upload.source->type);
-                    cache.insert_or_assign(key, Cached{.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses), .restores = upload.source->type.restore != nullptr});
+                    addCached(key, {.asset = asset, .type = request.type, .path = request.path, .options = request.options, .uses = std::move(upload.uses), .restores = upload.source->type.restore != nullptr}, asset);
                 }
             } catch (const LoadError& failure) {
                 upload.error = failure;
@@ -2028,6 +2094,7 @@ void Manager::cancelAll() noexcept {
     parked.clear();
     parkedReadings.clear();
     restoring.clear();
+    static_cast<void>(releaseUnused());
     releases->drain(true);
 
     for (auto& [name, group] : groups) {

@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <format>
 #include <functional>
 #include <map>
 #include <memory>
@@ -139,6 +140,48 @@ TEST_F(AssetsManagerTest, LoadsAndCachesSynchronously) {
     EXPECT_TRUE(assets.load<graphics::Texture>("texture", "images/red.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear, .mipmaps = true})).getOptions().hasMipmaps());
     EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<const core::Json>>("json", "data/config.json", {{"strict", true}})), LoadError);
     EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<const core::Json>>("json", "data/config.json", 3)), LoadError);
+}
+
+// A script that loads a texture in its "draw" holds it only until the collector runs, so the file decodes twice at most and the cache keeps what comes back, until no load asks for it or the system is short of memory.
+TEST_F(AssetsManagerTest, KeepsAnAssetThatLoadsAgainRightAfterNothingHeldIt) {
+    test::EngineFixture fixture(getAssetFiles());
+    Manager& assets = fixture.engine().getAssets();
+    const auto draw = [&assets] { return assets.load<graphics::Texture>("texture", "images/red.png").getId(); };
+
+    static_cast<void>(draw());
+    fixture.frames(1);
+    EXPECT_EQ(assets.getCachedCount(), 0U);
+
+    const std::uint32_t kept = draw();
+    for (int frame = 0; frame < 5; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(draw(), kept) << "in frame " << frame;
+    }
+
+    EXPECT_EQ(assets.getCachedCount(), 1U);
+    static_cast<void>(assets.releaseUnused());
+    fixture.frames(1);
+    EXPECT_EQ(assets.getCachedCount(), 0U);
+}
+
+// A script that goes through more files than that again and again keeps a bounded number of them.
+TEST_F(AssetsManagerTest, KeepsABoundedNumberOfAssetsThatComeBack) {
+    std::map<std::string, std::string> files;
+    for (std::size_t index = 0; index < Manager::kMaxReturned + 8; ++index) {
+        files.emplace(std::format("content/pages/{}.json", index), "{}");
+    }
+
+    test::EngineFixture fixture(files);
+    Manager& assets = fixture.engine().getAssets();
+    for (int round = 0; round < 3; ++round) {
+        for (std::size_t index = 0; index < files.size(); ++index) {
+            static_cast<void>(assets.load<std::shared_ptr<const core::Json>>("json", std::format("pages/{}.json", index)));
+        }
+
+        fixture.frames(1);
+    }
+
+    EXPECT_EQ(assets.getCachedCount(), Manager::kMaxReturned);
 }
 
 TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {

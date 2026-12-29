@@ -55,6 +55,12 @@ class TypesService;
 // Loads, caches and preloads assets by their path inside the package content folder. Cached assets stay alive while anything, including a preload group, still holds them. The manager publishes `assetLoaded` when an asset enters the cache, `assetReloaded` when a changed file updates it in place, `assetChanged` when a changed file leaves a live asset of a type that cannot update in place behind, and `assetUnloaded` when its last holder lets go, queued on the event bus with the type and path of the asset.
 class Manager final {
   public:
+    // An asset that loads again within this time after the load before it, because nothing held it in between, stays until no load asked for it for this long.
+    static constexpr std::chrono::seconds kReturnTime{5};
+
+    // The most assets that stay this way, past which the one that a load asked for longest ago goes.
+    static constexpr std::size_t kMaxReturned = 32;
+
     struct Request;
 
     // Turns the bytes of a request into the bytes of a file that the reader of an asset type takes, on the thread that decodes the asset.
@@ -697,6 +703,10 @@ class Manager final {
 
         // How many reloads gave the asset new contents, which a restore that read the file before one of them leaves in place.
         std::uint32_t reloads = 0;
+
+        // When a load last asked for the asset, and the asset itself while the cache keeps it.
+        std::chrono::steady_clock::time_point asked{};
+        std::shared_ptr<void> kept{};
     };
 
     // A live asset whose file loads again for the GPU device that replaced a lost one, with the reloads that it had before.
@@ -905,6 +915,13 @@ class Manager final {
     static void requireHeld(const TypeEntry& entry, std::type_index held);
     [[nodiscard]] Request makeRequest(std::string_view typeName, std::string_view path, const core::Json& options) const;
     [[nodiscard]] std::shared_ptr<void> findCached(const std::string& key) const;
+
+    // Finds the asset for a load, which counts as one that asks for it.
+    [[nodiscard]] std::shared_ptr<void> askCached(const std::string& key);
+    void addCached(const std::string& key, Cached made, const std::shared_ptr<void>& asset);
+
+    // Lets go of the assets that the cache keeps and that no load asked for lately.
+    void releaseKept();
     [[nodiscard]] std::shared_ptr<void> findResource(std::string_view type, std::string_view path, const core::Json& options) const;
     [[nodiscard]] std::vector<GroupManifest::Entry> expand(const std::vector<GroupManifest::Entry>& entries) const;
     void readBytes(std::string path, std::optional<std::pair<std::uint64_t, std::size_t>> range, BytesCallback callback);
@@ -1003,6 +1020,9 @@ class Manager final {
     std::vector<std::shared_ptr<ExtensionEntry>> extensions;
     std::vector<Conversion> conversions;
     std::unordered_map<std::string, Cached> cache;
+
+    // The keys of the assets that the cache keeps.
+    std::vector<std::string> keptKeys;
     std::unordered_map<std::string, Pending> pending;
 
     // The keys of the synchronous loads that run, each inside the one before it.

@@ -95,7 +95,7 @@ The file extension picks the asset type, and the type decides what Lua receives.
 
 #### The cache
 
-Assets are cached by type, path and options. Loading the same asset again returns the same object while anything still holds it, such as a Lua variable, another asset or a preload group. So two loads of one asset compare equal with `==`, whatever its type. Different options load a separate asset, besides those that only refuse a file, such as the `limits` of a model.
+Assets are cached by type, path and options. Loading the same asset again returns the same object while anything still holds it, such as a Lua variable, another asset or a preload group. So two loads of one asset compare equal with `==`, whatever its type. An asset that nothing holds leaves memory. When a load asks for it again within 5 seconds of the load before, the cache keeps it until no load asked for it for 5 seconds, so a script that loads an asset in its `draw` decodes the file no more than twice. At most 32 assets stay this way, and a low memory warning lets go of them. Load what a scene draws in its `load` or `enter` and hold it in a field of the scene. Then it decodes once, off the frame where the load is asynchronous, while the first two loads in a `draw` each hold a frame up for as long as the file takes to decode. Different options load a separate asset, besides those that only refuse a file, such as the `limits` of a model.
 
 Atlases, skeletons, particle effects and Tiled maps share their images with textures loaded directly with the same `filter` and `wrap`. Tiled images with a transparent color are the exception: they stay private to their map. A particle effect loads the images it names as textures of the cache before it is ready. So effects that share an image, such as the effects of one atlas, decode it once however many of them load at the same time.
 
@@ -884,7 +884,7 @@ end
 
 #### assets.releaseUnused()
 
-Removes the cache entries of assets that nothing holds anymore and returns how many it removed. The memory of those assets was already freed when their last holder let go, so this only trims the bookkeeping of the cache. The engine also calls it when the platform reports low memory.
+Lets go of the assets that only the cache keeps because they [came back](#the-cache), removes the cache entries of assets that nothing holds anymore and returns how many it removed. The memory of the other assets was already freed when their last holder let go. The engine also calls it when the platform reports low memory.
 
 ```lua
 local assets = require('haylen.assets')
