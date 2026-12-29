@@ -15,7 +15,7 @@ The rules, the bots and the drawing are the same code in every mode. Only the fi
 The commands run from the root of the repository. Start the server in one terminal and one app for each player in others:
 
 ```sh
-HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/sky-arena --target server
+haylen app run samples/games/sky-arena --target server
 haylen app run samples/games/sky-arena
 haylen app run samples/games/sky-arena --target web --open
 ```
@@ -28,12 +28,12 @@ haylen app run samples/games/sky-arena --target web --open
 | Apple TV simulator | `haylen app run samples/games/sky-arena --target tvos-simulator` |
 | Android device or emulator | `haylen app run samples/games/sky-arena --target android --device <serial>` |
 | Browser | `haylen app run samples/games/sky-arena --target web` |
-| Dedicated server | `HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/sky-arena --target server` |
+| Dedicated server | `haylen app run samples/games/sky-arena --target server` |
 
 The option `--with-server` builds the server too, starts it first and ends it with the game, which plays with it at once, whatever address the settings hold:
 
 ```sh
-HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/sky-arena --target web --open --with-server -- --mode arena --play enter
+haylen app run samples/games/sky-arena --target web --open --with-server -- --mode arena --play enter
 ```
 
 The settings of the game hold the address of the server, which is `127.0.0.1` until the player changes it. That address is right for apps on the machine of the server. Another device takes the address of that machine in the local network, such as `192.168.1.20`. When no server answers, the game says so and offers the same sky with bots.
@@ -69,11 +69,11 @@ The same package is the game and its server. The file `source/main.lua` opens `s
 | `7402` | TCP | Pages in the arena. |
 | `7403` | UDP | Native apps in the arena. |
 
-The arena runs 60 steps in each second, so the server takes a tick rate of `60`. A Linux machine builds the container image of a release, as the [guide of the dedicated server](../../../docs/network/dedicated-server.md#building-and-publishing-the-server) describes:
+The arena runs 60 steps in each second, which is the tick rate of a server by default. A Linux machine builds the container image of a release, as the [guide of the dedicated server](../../../docs/network/dedicated-server.md#building-and-publishing-the-server) describes:
 
 ```sh
 haylen app package samples/games/sky-arena --target server --format container
-docker run --publish 7400:7400 --publish 7401:7401/udp --publish 7402:7402 --publish 7403:7403/udp aces-server:1.0.0 --tick-rate 60
+docker run --publish 7400:7400 --publish 7401:7401/udp --publish 7402:7402 --publish 7403:7403/udp aces-server:1.0.0
 ```
 
 A page from an `https://` address connects only to a `wss://` address. Put a proxy with a certificate in front of the two TCP ports, with the path `/lobby` for the port `7400` and `/arena` for the port `7402`, and give the players a whole address, such as `wss://play.example.com`. Behind a proxy every page has one address, so raise `maxAddressFailedJoinsPerMinute` of `net.newLobbyServer` in `source/scenes/server.lua`, or a few wrong codes keep everyone out for a minute.

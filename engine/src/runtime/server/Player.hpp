@@ -19,7 +19,9 @@ namespace haylen::platform::server {
 class Player final {
   public:
     static constexpr std::string_view kLaunchReason = "server";
-    static constexpr int kDefaultTickRate = 30;
+
+    // The steps that a match clock runs in a second by default, so a tick runs one step and its state leaves at once.
+    static constexpr int kDefaultTickRate = 60;
 
     // The entry of the program, which checks the processor, reads the options from the command line and the environment and plays the app.
     static int main(int argc, char** argv);

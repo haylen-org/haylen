@@ -20,7 +20,7 @@ Each option of the command line has a variable of the environment, which suits c
 
 | Option | Variable | Default | Meaning |
 | --- | --- | --- | --- |
-| `--tick-rate <ticks>` | `HAYLEN_SERVER_TICK_RATE` | The `window.frameRate` of `haylen.json`, or `30` | The ticks in each second, from `1` to `1000`. |
+| `--tick-rate <ticks>` | `HAYLEN_SERVER_TICK_RATE` | The `window.frameRate` of `haylen.json`, or `60` | The ticks in each second, from `1` to `1000`. |
 | `--health-port <port>` | `HAYLEN_SERVER_HEALTH_PORT` | None | The port of the health checks and the metrics. Without it the server answers none. |
 | `--health-host <address>` | `HAYLEN_SERVER_HEALTH_HOST` | `0.0.0.0` | The address of the health checks. `0.0.0.0` takes every network of the machine. |
 | `--stop-seconds <seconds>` | `HAYLEN_SERVER_STOP_SECONDS` | `8` | How long the app may take to quit after the first stop signal, from `0` to `3600`. |
@@ -43,12 +43,24 @@ The server plays one frame of the app in each tick, and every tick hands the app
 
 The system holds the packets that arrive while the server stands still. A server over UDP or WebTransport asks it to hold a megabyte, which covers a quarter of a second of 60 players. Linux gives a program at most `net.core.rmem_max` bytes, so raise that setting of the machine for more players.
 
-The app picks its tick rate with `window.frameRate` in its `haylen.json`, and `--tick-rate` changes it for one server.
+The app picks its tick rate with `window.frameRate` in its `haylen.json`, and `--tick-rate` changes it for one server. The default of 60 ticks is the step rate of [`net.newMatchClock`](../lua-api/net.md#netnewmatchclockoptions), so each tick runs one step of the match, and a command waits at most 17 milliseconds for it. Keep the two rates equal in a match that moves.
+
+A server with 30 ticks runs two steps of the match in each one, so it saves only a part of the processor time, and every command waits longer. This table shows both rates on the arena of the sample `samples/games/sky-arena`:
+
+| Measure | 30 ticks | 60 ticks |
+| --- | --- | --- |
+| Processor time of a match with 48 players, of one core | 22 % | 29 % |
+| Processor time of a lobby server without a player, of one core | 1.4 % | 2.1 to 2.4 % |
+| Round trip that the clock of a player measures | 58 ms | 33 ms |
+
+The numbers come from a rented Linux machine with 32 virtual processors of an AMD EPYC 7543, whose load was between 40 and 74 since other work ran on it, with the players on the same machine. Measure your own app on your own machine before you choose.
+
+A turn-based game or another app that only answers messages can ask for 30 ticks, or for 10 and fewer, which costs less processor time, and an answer then waits up to one tick, a tenth of a second at 10 ticks. A lobby server carries the messages of the matches whose players reach each other in no other way, so it keeps the rate of a match.
 
 ```json
 {
     "window": {
-        "frameRate": 60
+        "frameRate": 30
     }
 }
 ```
@@ -237,7 +249,7 @@ LobbyApp.start()
 Start it like any server and open both ports, `7400` of TCP and `7401` of UDP. A page that comes from an `https://` address connects only to a `wss://` address, so the WebSocket server takes the `certificateFile` and the `keyFile` of the host or stands behind a proxy that holds them. Behind a proxy every page has the address of the proxy, so give `maxAddressFailedJoinsPerMinute` of the [lobby server](../lua-api/net.md#netnewlobbyserveroptions) room for all of them.
 
 ```sh
-haylen-server lobbies --tick-rate 30 --health-port 8081 -- --port 7400
+haylen-server lobbies --health-port 8081 -- --port 7400
 ```
 
 The lobbies live in the memory of one server, so every player of a region connects to the same one, and a server that starts again starts empty. The messages between players without a direct connection pass through it too, so its host pays for that traffic, which `relayedBytes` of [`server:stats`](../lua-api/net.md#serverstats) counts.
