@@ -4948,7 +4948,7 @@
         },
         {
           "name": "release",
-          "documentation": "Closes a router, which opens no more links and keeps no more state. The screens that it showed stay.",
+          "documentation": "Closes a router, which opens no more links and keeps no more state, and removes the screens that it presented. The screens that it showed in stacks, tabs and splits stay.",
           "thread": "frame",
           "errors": [
             "stale"

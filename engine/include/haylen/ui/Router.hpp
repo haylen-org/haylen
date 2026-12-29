@@ -119,7 +119,7 @@ class Router final : public std::enable_shared_from_this<Router> {
     [[nodiscard]] std::optional<std::string> getWaitingLink() const;
     void dropWaitingLink() noexcept;
 
-    // Stops opening links and keeping the state.
+    // Stops opening links and keeping the state, and removes the screens that the router presented at once. The stacks and the splits keep theirs, which leave with their own owners.
     void close();
     [[nodiscard]] bool isClosed() const noexcept {
         return closed;
@@ -194,6 +194,12 @@ class Router final : public std::enable_shared_from_this<Router> {
 
     // Keeps the state of the navigation for the next start, as the app goes to the background or stops.
     void persist() const;
+
+    // Keeps the state and lets go of the app without running a hook, as the UI stops with it.
+    void stop();
+
+    // The presentations of the routes that show, the first one presented first.
+    [[nodiscard]] std::vector<std::shared_ptr<Presentation>> getPresented() const;
 
     // Opens a link that opened the app once every screen that it closes agreed, or logs and tells that no route matches it.
     void follow(const std::string& url);

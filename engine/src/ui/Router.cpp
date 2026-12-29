@@ -818,11 +818,32 @@ void Router::persist() const {
     }
 }
 
+// The presented screens leave last, since their hooks may run code of the app that opens other screens or closes the router again.
 void Router::close() {
     if (closed) {
         return;
     }
 
+    const std::shared_ptr<Router> kept = shared_from_this();
+    stop();
+    for (const std::shared_ptr<Presentation>& presentation : getPresented()) {
+        presentation->leave(Presentation::Reason::Owner, nullptr, NavigationTransition::instant());
+    }
+}
+
+std::vector<std::shared_ptr<Presentation>> Router::getPresented() const {
+    std::vector<std::shared_ptr<Presentation>> presented;
+    for (const Shown& entry : shown) {
+        const std::shared_ptr<Screen> screen = entry.screen.lock();
+        if (std::shared_ptr<Presentation> presentation = screen ? screen->getPresentation() : nullptr) {
+            presented.push_back(std::move(presentation));
+        }
+    }
+
+    return presented;
+}
+
+void Router::stop() {
     // The stacks of the router may have closed first, such as when one owner ends both, and then the state they kept stays as the app stopping or the background left it.
     if (options.restores && isShowing()) {
         persist();

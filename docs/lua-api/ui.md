@@ -6884,7 +6884,7 @@ router:dropWaitingLink()
 
 ### router:close()
 
-Stops opening links and keeping the state. A change of a closed router raises `The router is closed.`. A router whose tabs or stack closed opens no more links either, and leaves them to the routers that still show.
+Stops opening links and keeping the state, and removes the screens that its routes presented at once, so none stays over the next scene once the `owner` of the router ended. The screens in its tabs, its stack and its splits stay until those close. A change of a closed router raises `The router is closed.`. A router whose tabs or stack closed opens no more links either, and leaves them to the routers that still show.
 
 ```lua
 router:close()

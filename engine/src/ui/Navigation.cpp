@@ -811,7 +811,7 @@ void Navigation::closeHostedBy(const Gui& gui) {
 void Navigation::closeAll() {
     const std::vector<std::shared_ptr<Router>> closing = std::exchange(routers, {});
     for (const std::shared_ptr<Router>& router : closing) {
-        router->close();
+        router->stop();
     }
 
     for (const std::shared_ptr<NavigationTabs>& candidate : tabs) {

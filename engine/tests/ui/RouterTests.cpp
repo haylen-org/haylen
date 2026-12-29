@@ -330,6 +330,28 @@ TEST_F(RouterTest, KeepsTheStateWhenItsTabsCloseFirstAndClosesWhenItFailsToBuild
     EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"9\"");
 }
 
+// A screen that a route presented belongs to the router, so it leaves with it instead of staying over what the app shows next, while the state keeps its location and the stacks and what the app presented itself stay.
+TEST_F(RouterTest, TakesTheScreensItPresentedAlongAsItCloses) {
+    const std::shared_ptr<NavigationTabs> tabs = createTabs();
+    const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .restores = true});
+    const std::shared_ptr<Presentation> own = getNavigation().present(make("own"), {});
+    router->push("artist/42");
+    router->push("player");
+    frames(30);
+    ASSERT_EQ(getNavigation().getPresentations().size(), 2U);
+    const std::shared_ptr<Presentation> player = getNavigation().getPresentations().back();
+
+    log.clear();
+    router->close();
+    EXPECT_EQ(log, (std::vector<std::string>{"player:disappear", "player:disappeared", "player:remove"}));
+    EXPECT_EQ(player->getReason(), Presentation::Reason::Owner);
+    EXPECT_EQ(getNavigation().getPresentations(), (std::vector<std::shared_ptr<Presentation>>{own}));
+    EXPECT_EQ(describe(*tabs->getCurrent()), "home artist:\"42\"");
+
+    const std::shared_ptr<Router> next = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs});
+    EXPECT_TRUE(next->save().at("presented").empty());
+}
+
 // A plus sign stands for a space only in a query, so a segment of a path keeps it.
 TEST_F(RouterTest, ReadsAPlusSignAsASpaceOnlyInTheQuery) {
     const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.gui = frame, .node = "middle"}, make("root"));

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 539 of the contract.
+The engine follows version 540 of the contract.
 
 ## The context ai
 
@@ -22905,7 +22905,7 @@ In Lua: the module `haylen.ui` reaches it.
 | `restore(router: handle<Router>, state: variant)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Builds a state of `save` again and leaves out the locations that no route matches anymore. |
 | `getWaitingLink(router: handle<Router>)` | `string` | `frame` | `stale` | Returns the link that waits for a screen that kept its place in its `back` hook, which the router opens once that screen left, or an empty text when none waits. The text stays valid until the next call. |
 | `dropWaitingLink(router: handle<Router>)` | Nothing | `frame` | `stale` | Drops the link that waits, so the navigation stays as it is, such as once the person chose to go on with a draft. |
-| `release(router: handle<Router>)` | Nothing | `frame` | `stale` | Closes a router, which opens no more links and keeps no more state. The screens that it showed stay. |
+| `release(router: handle<Router>)` | Nothing | `frame` | `stale` | Closes a router, which opens no more links and keeps no more state, and removes the screens that it presented. The screens that it showed in stacks, tabs and splits stay. |
 
 #### The enum `Routers.ParameterType` of ui
 
