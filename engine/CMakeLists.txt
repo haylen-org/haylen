@@ -393,6 +393,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/audio/StreamSource.cpp
   src/audio/Tap.cpp
   src/audio/TapSet.cpp
+  src/audio/VoiceLevel.cpp
   src/audio/Waveform.cpp
   src/audio/Waveshaper.cpp
   src/content/Bootstrap.cpp

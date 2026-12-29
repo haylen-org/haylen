@@ -23,6 +23,7 @@
 #include "audio/SpeakerPanner.hpp"
 #include "audio/StreamSource.hpp"
 #include "audio/TapSet.hpp"
+#include "audio/VoiceLevel.hpp"
 #include "haylen/audio/ChannelLayout.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/FilterEffect.hpp"
@@ -114,6 +115,9 @@ struct MixerState {
         std::vector<Send> sends;
         Send zoneSend{};
         std::unique_ptr<SendSplitter> splitter;
+
+        // The volume and the balance as the mix hears them, which the effects of the voice own.
+        VoiceLevel* level = nullptr;
 
         // The high shelf that muffles a positional voice, which the first spatial mix that lowers the highs places at the head of the effects of the voice, which own it.
         FilterEffect* highShelf = nullptr;

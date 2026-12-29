@@ -117,6 +117,7 @@ void MixerState::relayout(const ChannelLayout& value) {
         looping.push_back(ma_sound_is_looping(&voice->handle) == MA_TRUE);
         voice->effects.reset();
         voice->splitter.reset();
+        voice->level = nullptr;
         voice->highShelf = nullptr;
         voice->panner = nullptr;
         voice->binaural = nullptr;
@@ -284,6 +285,9 @@ void MixerState::connect(Voice& voice) {
     }
 
     voice.handleReady = true;
+    auto level = std::make_shared<VoiceLevel>();
+    voice.level = level.get();
+    getEffects(voice).addLeading(std::move(level));
 }
 
 std::unique_ptr<MixerState::Voice> MixerState::createVoice(const Mixer::PlayOptions& options) {
@@ -434,8 +438,7 @@ void MixerState::apply(Voice& voice) {
     }
 
     const bool balanced = surround || voice.binaural != nullptr;
-    ma_sound_set_volume(&voice.handle, voice.volume * voice.spatial.gain);
-    ma_sound_set_pan(&voice.handle, balanced ? 0.0F : std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
+    voice.level->place(voice.volume * voice.spatial.gain, balanced ? 0.0F : std::clamp(voice.pan + voice.spatial.pan, -1.0F, 1.0F));
     ma_sound_set_pitch(&voice.handle, voice.pitch * voice.spatial.pitch);
 
     const bool placed = voice.emitter.has_value() || voice.pan != 0.0F;

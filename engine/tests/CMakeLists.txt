@@ -408,6 +408,7 @@ set(HAYLEN_TEST_SOURCES
   audio/SpatializationTests.cpp
   audio/SurroundTests.cpp
   audio/StreamedSoundTests.cpp
+  audio/VoiceSmoothnessTests.cpp
   audio/WaveformTests.cpp
   audio/VorbisStreamTests.cpp
   content/BinaryTests.cpp

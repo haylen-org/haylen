@@ -428,6 +428,7 @@ These rules make voices safe to use from any code:
 - Volumes, pitches, pans and places must be finite numbers, and pitches must be above `0`. So a stray `0 / 0` raises an error at once, instead of silencing a bus and its effects for good. The samples of a sound must be finite numbers too. A file or raw samples with another sample do not load, a streamed voice ends where it reaches one, and a push into an audio stream raises an error.
 - The engine releases the voices that ended once per frame. Until then, `audio.voiceCount()` still counts them.
 - Every stop, pause and steal fades over at least 5 milliseconds, the constant `Mixer::kDeclickSeconds`. Cutting a sound in the middle of a wave would click. A voice that resumes fades in over the same short ramp.
+- The volume and the pan of a voice glide to a new value over 10 milliseconds, so a tween that moves them once in a frame leaves no steps in the sound. A voice that was silent takes them at once, so the start of a sound is never softened.
 
 ### Pitch variation
 
