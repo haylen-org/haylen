@@ -154,6 +154,10 @@ class Renderer3DTest : public ::testing::Test {
 
         bool render(const Surfaces& surfaces) override {
             ++runs;
+            if (fails) {
+                throw std::runtime_error("The recording effect fails.");
+            }
+
             width = surfaces.width;
             height = surfaces.height;
             view = surfaces.view;
@@ -182,6 +186,7 @@ class Renderer3DTest : public ::testing::Test {
         Outputs outputs;
         Needs needs;
         Support support;
+        bool fails = false;
         int runs = 0;
         int width = 0;
         int height = 0;
@@ -2851,6 +2856,47 @@ TEST_F(Renderer3DTest, ShowsNothingWhileThePipelinesOfItsSurfacesCompile) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A driver that refuses the pipeline of a surface costs the draws of that surface alone: the view shows without them, no frame fails, and a surface with a pipeline of its own still draws.
+TEST_F(Renderer3DTest, LeavesOutOnlyTheDrawsWhosePipelineTheDriverRefuses) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    getGpu().holdPipelines(true);
+    renderWorldEachFrame();
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().isCompilingPipelines(); }));
+    getGpu().refusePipelines(true);
+    getGpu().holdPipelines(false);
+    getGpu().refusePipelines(false);
+    fixture.frames(3);
+    ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
+    EXPECT_FALSE(getRenderer().isCompilingPipelines());
+    EXPECT_TRUE(fixture.engine().isFrameComplete());
+    EXPECT_EQ(getGpu().getLastFrame().passes.back().draws, 0);
+
+    static_cast<void>(addAt({1.0F, 0.0F, 0.0F}, Material3D::create({.doubleSided = true})));
+    ASSERT_TRUE(fixture.frameUntil([this] { return getGpu().getLastFrame().passes.back().draws == 1 || fixture.engine().getError() != nullptr; }));
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A preparation whose passes fail as they draw ends with that failure, so it fails one frame and not every frame that comes after it.
+TEST_F(Renderer3DTest, EndsAPreparationThatFailsAsItDraws) {
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red});
+    effect->fails = true;
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    camera.effects = {"recorded"};
+    drawEachFrame([](core::Engine&) {});
+    fixture.frames(1);
+
+    std::string failure;
+    const core::LifetimeSource owner;
+    getRenderer().prepareWorld(world, camera, [&failure](const core::Result<void>& prepared) { failure = prepared.isOk() ? "none" : prepared.getFailure().message; }, owner.getLifetime());
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.engine().getError() != nullptr; }));
+    fixture.engine().recover();
+    fixture.frames(3);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_NE(failure.find("The recording effect fails."), std::string::npos) << failure;
+    EXPECT_EQ(effect->runs, 1);
 }
 
 // A capture of the GPU shows the frame of 3D by its parts: the passes of a view stand in the groups of its steps, each effect in a group of its name, and the screen in its own group.

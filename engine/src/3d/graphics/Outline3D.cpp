@@ -96,7 +96,7 @@ void Outline3D::search(graphics::Device& device, graphics::FrameComposer& compos
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(composer, shader, "outline3d_search", {}, SurfaceMask3D::kFormat, gpu::Device::ColorMask::All, layers);
     const gpu::Device::ColorAttachment color{.image = found.get(), .clear = math::Color{1.0F, 0.0F, 1.0F, 0.0F}};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-outline3d-search", .views = layers});
-    if (composer.getPipelineWaits().waitsFor(pipeline)) {
+    if (composer.getPipelineWaits().leavesOut(pipeline)) {
         composer.endPass();
         return;
     }

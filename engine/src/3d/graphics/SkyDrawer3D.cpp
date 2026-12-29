@@ -41,7 +41,7 @@ void SkyDrawer3D::drawBackgroundFog(const ViewState3D& view) {
     loadSkyShader();
     gpu::Device& gpu = shared.device.getGpu();
     const gpu::Device::Pipeline pipeline = getSkyPipeline(view, SkyProgram::Fog);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 
@@ -92,7 +92,7 @@ void SkyDrawer3D::drawBackground(ViewState3D& view) {
 
     const bool stereo = view.eyeLayer == 0;
     const gpu::Device::Pipeline pipeline = getSkyPipeline(view, SkyProgram::Image);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 
@@ -133,7 +133,7 @@ void SkyDrawer3D::drawBackgroundDepth(const ViewState3D& view) {
     const BackgroundDepthBlock block = getBackgroundDepthBlock(view);
 
     const gpu::Device::Pipeline pipeline = getBackgroundDepthPipeline(view, showsImage);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 
@@ -222,7 +222,7 @@ void SkyDrawer3D::drawPanoramaBackground(const ViewState3D& view) {
     const SkyBlock image = getSkyBlock(view, background.transform);
     const bool stereo = view.eyeLayer == 0;
     const gpu::Device::Pipeline pipeline = getSkyPipeline(view, SkyProgram::Panorama);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 
@@ -297,7 +297,7 @@ void SkyDrawer3D::drawEnvironmentBackground(ViewState3D& view) {
     const bool stereo = view.eyeLayer == 0;
     const bool cloudy = ViewState3D::showsClouds(view);
     const gpu::Device::Pipeline pipeline = getSkyPipeline(view, cloudy ? SkyProgram::CloudyBodies : holdsBodies ? SkyProgram::Bodies : background.ground ? SkyProgram::Ground : SkyProgram::Environment);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 
@@ -508,7 +508,7 @@ void SkyDrawer3D::drawSkyMotion(ViewState3D& view) {
     const lighting3d::Environment3D::Ground* ground = ViewState3D::findSkyGround(view);
     const bool cloudy = ViewState3D::showsClouds(view);
     const gpu::Device::Pipeline pipeline = getSkyMotionPipeline(view, cloudy ? SkyMotionProgram::Clouds : ground != nullptr ? SkyMotionProgram::Ground : SkyMotionProgram::Far);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 

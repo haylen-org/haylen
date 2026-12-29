@@ -470,7 +470,7 @@ void ViewImages3D::resolveView(const ViewState3D& view, std::size_t index) {
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     const gpu::Device::Pipeline pipeline = getResolvePipeline(view.format);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         shared.composer.endPass();
         return;
     }

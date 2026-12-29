@@ -503,7 +503,7 @@ void ShadowMaps3D::clearTile(const math::Rect2D& pixels) {
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     const gpu::Device::Pipeline pipeline = casterDrawer.getTilesPipeline(false);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 
@@ -542,7 +542,7 @@ void ShadowMaps3D::drawTransmittance(const ShadowPlanner3D::Tile& tile, std::spa
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     const gpu::Device::Pipeline pipeline = casterDrawer.getWhitePipeline();
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 
@@ -620,7 +620,7 @@ void ShadowMaps3D::blurMoments(gpu::Device::Image source, gpu::Device::Image des
     gpu.applyViewport(pixels);
     gpu.applyScissor(pixels);
     const gpu::Device::Pipeline pipeline = casterDrawer.getTilesPipeline(true);
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         shared.composer.endPass();
         return;
     }
@@ -727,7 +727,7 @@ void ShadowMaps3D::drawShadowPyramids(std::span<const ShadowPlanner3D::Tile* con
 bool ShadowMaps3D::isPreparingShadowPyramids() {
     bool preparing = false;
     for (const ShadowPyramidPass pass : {ShadowPyramidPass::Depths, ShadowPyramidPass::Blocks, ShadowPyramidPass::Whole}) {
-        const bool waits = shared.waitsForPipeline(getShadowPyramidPipeline(pass));
+        const bool waits = shared.leavesOut(getShadowPyramidPipeline(pass));
         preparing = preparing || waits;
     }
 

@@ -132,7 +132,7 @@ void AnchorProbes3D::measure(const Measure& request) {
 
     // A measure whose pipeline still compiles comes in a later frame, which asks for it again.
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(request.composer, *shader, "anchor3d_visibility", gpu::Device::PixelFormat::Rgba8, gpu::Device::ColorMask::All);
-    if (request.composer.getPipelineWaits().waitsFor(pipeline)) {
+    if (request.composer.getPipelineWaits().leavesOut(pipeline)) {
         slot.worldChanged = true;
         return;
     }

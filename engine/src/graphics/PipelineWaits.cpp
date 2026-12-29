@@ -15,12 +15,13 @@ core::SerialQueue* PipelineWaits::getQueue() const noexcept {
 }
 
 bool PipelineWaits::serves(gpu::Device::Pipeline kept) const {
-    return kept.isValid() && (patient || device.getGpu().getPipelineState(kept) == gpu::Device::PipelineState::Ready);
+    return kept.isValid() && (patient || device.getGpu().getPipelineState(kept) != gpu::Device::PipelineState::Compiling);
 }
 
-bool PipelineWaits::waitsFor(gpu::Device::Pipeline pipeline) {
-    if (device.getGpu().getPipelineState(pipeline) != gpu::Device::PipelineState::Compiling) {
-        return false;
+bool PipelineWaits::leavesOut(gpu::Device::Pipeline pipeline) {
+    const gpu::Device::PipelineState progress = device.getGpu().getPipelineState(pipeline);
+    if (progress != gpu::Device::PipelineState::Compiling) {
+        return progress == gpu::Device::PipelineState::Failed;
     }
 
     waited = true;

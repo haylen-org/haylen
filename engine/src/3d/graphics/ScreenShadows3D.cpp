@@ -118,7 +118,7 @@ void ScreenShadows3D::fill(graphics::Device& device, graphics::FrameComposer& co
 
     const gpu::Device::ColorAttachment color{.image = target.occlusion, .load = gpu::Device::Load::Keep};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-screenshadows3d-fill-pass", .views = views});
-    if (!waits.waitsFor(pipeline)) {
+    if (!waits.leavesOut(pipeline)) {
         drawMarks(device, pipeline, target, 1.0F, {});
     }
 
@@ -130,7 +130,7 @@ void ScreenShadows3D::copyDepth(graphics::Device& device, graphics::FrameCompose
     const gpu::Device::Pipeline pipeline = getDepthPipeline(device, waits, shader);
     const gpu::Device::DepthStencilAttachment depth{.image = image.get(), .depthLoad = gpu::Device::Load::DontCare, .depthStore = gpu::Device::Store::Store, .stencilLoad = gpu::Device::Load::DontCare, .stencilStore = gpu::Device::Store::Discard};
     composer.beginPass({.depthStencil = depth, .label = "haylen-screenshadows3d-depth-pass", .views = views});
-    if (!waits.waitsFor(pipeline)) {
+    if (!waits.leavesOut(pipeline)) {
         place(device, pipeline, target);
         device.getGpu().draw(0, 3, 1);
     }
@@ -190,7 +190,7 @@ void ScreenShadows3D::apply(graphics::Device& device, graphics::FrameComposer& c
     const gpu::Device::ColorAttachment color{.image = target.occlusion, .load = gpu::Device::Load::Keep};
     const gpu::Device::DepthStencilAttachment stencil{.image = image.get(), .depthLoad = gpu::Device::Load::Keep, .depthStore = gpu::Device::Store::Store, .stencilLoad = gpu::Device::Load::Keep, .stencilStore = gpu::Device::Store::Discard};
     composer.beginPass({.colors = std::span(&color, 1), .depthStencil = stencil, .label = "haylen-screenshadows3d-apply-pass", .views = views});
-    if (!waits.waitsFor(pipeline)) {
+    if (!waits.leavesOut(pipeline)) {
         device.getGpu().applyStencilReference(0);
         drawMarks(device, pipeline, target, 0.0F, planes);
     }

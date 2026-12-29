@@ -22,6 +22,7 @@
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/graphics/FrameSource.hpp"
@@ -52,6 +53,9 @@ class ViewPreparations3D final {
     void addQualityJob(const ViewState3D& view);
     void prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, Renderer3D::PrepareCallback done, core::Lifetime owner);
     void finishPreparedFrame(const ViewState3D& view);
+
+    // Ends the preparation of a view whose passes failed as they drew, in the next frame, since it would fail in every frame that draws it again.
+    void failPreparedFrame(const ViewState3D& view, core::Failure failure);
     void prepareComing();
     void keepMaterials();
     void takeArrivals(WorldBuffer3D& buffer, std::size_t index);

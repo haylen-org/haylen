@@ -108,7 +108,7 @@ void SurfaceDrawer3D::drawDepthSurface(const ViewState3D& view, const DrawItem3D
 
     const gpu::Device::Pipeline pipeline = pipelines.getSurfacePipeline(variants.getSurfaceShader(material), bits, mesh, view, prepass, adds, DrawItem3D::getDrawState(draw, material));
     if (pipeline != applied.pipeline) {
-        if (shared.waitsForPipeline(pipeline)) {
+        if (shared.leavesOut(pipeline)) {
             return;
         }
 
@@ -270,7 +270,7 @@ void SurfaceDrawer3D::drawSurface(const ViewState3D& view, const DrawItem3D& dra
     // The blocks of the view and the material and the bindings go again with every pipeline, since a device may lose them with the pipeline before.
     const gpu::Device::Pipeline pipeline = choosePipeline(view, mesh, material, meshState, bits);
     if (pipeline != applied.pipeline) {
-        if (shared.waitsForPipeline(pipeline)) {
+        if (shared.leavesOut(pipeline)) {
             return;
         }
 

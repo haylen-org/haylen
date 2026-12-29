@@ -131,7 +131,7 @@ math::Mat4 SplatDrawer3D::getTurn(const math::Mat4& model) {
 
 void SplatDrawer3D::lay(graphics::PipelineWaits& waits, const Layer& layer) {
     const gpu::Device::Pipeline pipeline = getLayPipeline(waits, layer);
-    if (waits.waitsFor(pipeline)) {
+    if (waits.leavesOut(pipeline)) {
         return;
     }
 

@@ -46,8 +46,8 @@ bool RendererState3D::foldTexture(std::uint64_t& digest, const graphics::Texture
 }
 
 // The pipelines of the surfaces compile asynchronously on a device that compiles them in the background, so the draws of a view start them side by side, and a draw whose pipeline still compiles is skipped and counted.
-bool RendererState3D::waitsForPipeline(gpu::Device::Pipeline pipeline) {
-    return pipelineWaits.waitsFor(pipeline);
+bool RendererState3D::leavesOut(gpu::Device::Pipeline pipeline) {
+    return pipelineWaits.leavesOut(pipeline);
 }
 
 // The screen covers the visible area of the frame, and a capture its whole image.

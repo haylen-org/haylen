@@ -107,7 +107,7 @@ void ScreenPass3D::drawDepth(graphics::Device& device, graphics::FrameComposer& 
 void ScreenPass3D::drawInto(graphics::Device& device, graphics::FrameComposer& composer, std::span<const gpu::Device::ColorAttachment> colors, const std::optional<gpu::Device::DepthStencilAttachment>& depth, int width, int height, gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings, std::span<const Uniforms> uniforms, std::string_view label, int views) {
     gpu::Device& gpu = device.getGpu();
     composer.beginPass({.colors = colors, .depthStencil = depth, .label = label, .views = views});
-    if (composer.getPipelineWaits().waitsFor(pipeline)) {
+    if (composer.getPipelineWaits().leavesOut(pipeline)) {
         composer.endPass();
         return;
     }

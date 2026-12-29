@@ -164,7 +164,7 @@ void PathTracer3D::draw(const Programs& programs, graphics::PipelineWaits& waits
         pipeline = programs.shader.keepPipeline(key, device.makePipeline({.program = program.program.get(), .colors = std::span(&color, 1), .depthStencil = depthStencil, .sampleCount = target.samples, .compileQueue = waits.getQueue(), .label = "haylen-paths3d"}));
     }
 
-    if (waits.waitsFor(pipeline)) {
+    if (waits.leavesOut(pipeline)) {
         return;
     }
 

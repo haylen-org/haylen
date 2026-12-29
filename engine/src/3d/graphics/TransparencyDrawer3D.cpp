@@ -181,7 +181,7 @@ void TransparencyDrawer3D::drawRevealage(const ViewState3D& view, const DrawItem
     const std::uint64_t bits = SurfaceVariants3D::getRevealBits(mesh, material, pipelineBits) | DrawItem3D::getDrawBits(draw, mesh) | ViewState3D::getViewBits(view);
     const gpu::Device::Pipeline pipeline = getRevealPipeline(variants.getSurfaceShader(material), bits, mesh, view, revealed);
     if (pipeline != applied.pipeline) {
-        if (shared.waitsForPipeline(pipeline)) {
+        if (shared.leavesOut(pipeline)) {
             return;
         }
 
@@ -301,7 +301,7 @@ void TransparencyDrawer3D::layWeighted(const ViewState3D& view) {
         pipeline = weightedShader->keepPipeline(key, shared.device.makePipeline({.program = program.program.get(), .colors = std::span(colors.data(), adds ? 2 : 1), .depthStencil = depthStencil, .sampleCount = view.samples, .compileQueue = shared.pipelineWaits.getQueue(), .label = "haylen-weighted3d"}));
     }
 
-    if (shared.waitsForPipeline(pipeline)) {
+    if (shared.leavesOut(pipeline)) {
         return;
     }
 

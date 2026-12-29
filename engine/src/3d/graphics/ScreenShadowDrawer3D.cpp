@@ -232,7 +232,7 @@ void ScreenShadowDrawer3D::drawShadowVolumes(const ViewState3D& view, const ligh
             // A mirrored volume turns its faces the other way around, and the pipeline of the other side takes the blocks and the bindings again.
             const gpu::Device::Pipeline pipeline = view.screenStencil.getVolumePipeline(shared.device, shared.pipelineWaits, *screenShadowsShader, view.logarithmicDepth, shared.depth.reversedDepth, model.getLinear().getDeterminant() < 0.0F);
             if (pipeline != applied) {
-                if (shared.waitsForPipeline(pipeline)) {
+                if (shared.leavesOut(pipeline)) {
                     continue;
                 }
 

@@ -33,7 +33,7 @@ void SceneDepthPass3D::draw(const Request& request) {
     static constexpr std::array<std::string_view, 1> kLayer{"layer"};
     const std::span<const std::string_view> features = request.layered ? std::span<const std::string_view>(kLayer) : std::span<const std::string_view>{};
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(request.composer, *shader, "scenedepth3d", features, kFormat, gpu::Device::ColorMask::All, 1);
-    if (request.composer.getPipelineWaits().waitsFor(pipeline)) {
+    if (request.composer.getPipelineWaits().leavesOut(pipeline)) {
         return;
     }
 

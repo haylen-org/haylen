@@ -68,7 +68,7 @@ struct RendererState3D {
 
     [[nodiscard]] std::array<float, 4> getRay(const std::array<float, 16>& viewProjection) const;
     bool foldTexture(std::uint64_t& digest, const graphics::Texture& texture) const;
-    [[nodiscard]] bool waitsForPipeline(gpu::Device::Pipeline pipeline);
+    [[nodiscard]] bool leavesOut(gpu::Device::Pipeline pipeline);
     [[nodiscard]] math::Rect2D getDestination(std::size_t destination) const;
 
     // The quality that the shadows of a view are planned with, which is the one that waits for a view that prepares.

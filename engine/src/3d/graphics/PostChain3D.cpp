@@ -754,7 +754,7 @@ bool PostChain3D::canAdapt(const Camera3D& camera) const {
 void PostChain3D::adaptExposure(ViewState3D& view, bool waits) {
     // An exposure measures only a whole picture, and each of its passes reads the one before it.
     const std::array<gpu::Device::Pipeline, 3> steps{getExposurePipeline("exposure3d_luminance", ViewState3D::getViews(view) > 1), getExposurePipeline("exposure3d_reduce", false), getExposurePipeline("exposure3d_adapt", false)};
-    const auto compiling = std::ranges::count_if(steps, [this](gpu::Device::Pipeline step) { return shared.waitsForPipeline(step); });
+    const auto compiling = std::ranges::count_if(steps, [this](gpu::Device::Pipeline step) { return shared.leavesOut(step); });
     if (compiling > 0 || waits) {
         return;
     }

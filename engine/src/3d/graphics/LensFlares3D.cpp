@@ -225,7 +225,7 @@ void LensFlares3D::State::measureSeen(const Frame& frame, const Seen& target, fl
     const gpu::Device::ColorAttachment color{.image = target.image.get(), .load = gpu::Device::Load::DontCare};
     frame.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-flare3d-seen-pass", .views = views});
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, *shader, getProgram(2, views), kSeenFormat, gpu::Device::ColorMask::All, views);
-    if (frame.composer.getPipelineWaits().waitsFor(pipeline)) {
+    if (frame.composer.getPipelineWaits().leavesOut(pipeline)) {
         frame.composer.endPass();
         return;
     }
@@ -379,7 +379,7 @@ PostEffect3D::Result LensFlares3D::render(const Frame& frame) {
 
     // The passes of a view that waits draw no element, so its flares come whole.
     const gpu::Device::Pipeline elements = ScreenPass3D::getPipeline(frame.composer, *current.shader, current.getProgram(0, views), State::kFlareFormat, gpu::Device::ColorMask::All, views, ScreenPass3D::Layering::Add);
-    const std::size_t drawn = frame.composer.getPipelineWaits().waitsFor(elements) ? 0 : current.flaring.size();
+    const std::size_t drawn = frame.composer.getPipelineWaits().leavesOut(elements) ? 0 : current.flaring.size();
     if (drawn > 0) {
         gpu.applyPipeline(elements);
     }

@@ -12,7 +12,6 @@
 #include "haylen/3d/graphics/Material3D.hpp"
 #include "haylen/3d/graphics/MeshInstance3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
-#include "haylen/core/Failure.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
@@ -65,6 +64,12 @@ void ViewPreparations3D::finishPreparedFrame(const ViewState3D& view) {
         job.ready = 0;
     } else if (!second && ++job.ready == kPreparedFrames && !ViewReadiness3D::preparesWhole(job)) {
         readiness.keepReady(job, view);
+    }
+}
+
+void ViewPreparations3D::failPreparedFrame(const ViewState3D& view, core::Failure failure) {
+    if (!preparations.empty() && preparations.front().number == view.capture) {
+        preparations.front().failure = std::move(failure);
     }
 }
 
@@ -529,10 +534,11 @@ void ViewPreparations3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, cons
 // A preparation ends in the frame after its last view drew, and the next one starts in the same frame.
 void ViewPreparations3D::drawPreparations(graphics::FrameSource& source) {
     gatherAsked();
-    if (!preparations.empty() && preparations.front().ready >= kPreparedFrames) {
+    if (!preparations.empty() && (preparations.front().failure || preparations.front().ready >= kPreparedFrames)) {
         ViewReadiness3D::PreparationJob job = std::move(preparations.front());
         preparations.erase(preparations.begin());
-        finishPreparation(std::move(job), {});
+        const core::Result<void> prepared = job.failure ? core::Result<void>(std::move(*job.failure)) : core::Result<void>();
+        finishPreparation(std::move(job), prepared);
     }
 
     if (preparations.empty()) {

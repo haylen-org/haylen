@@ -425,7 +425,7 @@ const graphics::Shader& CloudVolumes3D::getShader() {
 
 // The images of a view are never turned, so the turn of the vertex stage is the identity.
 bool CloudVolumes3D::beginDraw(gpu::Device::Pipeline pipeline, const gpu::Device::Bindings& bindings) {
-    if (composer.getPipelineWaits().waitsFor(pipeline)) {
+    if (composer.getPipelineWaits().leavesOut(pipeline)) {
         return false;
     }
 

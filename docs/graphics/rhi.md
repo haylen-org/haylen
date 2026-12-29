@@ -99,7 +99,7 @@ A pipeline whose description names a `compileQueue` compiles in the background, 
 
 The function `getPipelineState` answers `Compiling` while a pipeline still compiles, `Ready` once it may draw or run a dispatch and `Failed` when its compilation failed. A pass that applies a pipeline that is not ready breaks the rule `PipelineCompile`. So the renderer skips the draws of that pipeline and shows nothing of what it drew, as the [3D renderer](../3d/performance.md#pipelines-that-compile-in-the-background) does with the pipelines of its surfaces. A part of the engine that runs compute programs waits for them in the same way, as [compute programs that compile in the background](shaders.md#compute-programs-that-compile-in-the-background) explains. The device takes the pipelines that compiled at the start of each render pass and as it commits a frame. A compilation that fails logs the reason that the graphics API gives. A pipeline of the swapchain never names a queue.
 
-A renderer whose passes stand in several classes shares one count of the draws that wait, the `graphics::PipelineWaits` that `getPipelineWaits` of `graphics::FrameComposer` returns. A pass takes the queue of its pipeline from `getQueue`, which answers none for a picture that already shows, and leaves its draw out while `waitsFor` answers true. The renderer reads `getCount` before the first pass of a picture and after the last one, and shows the picture only when no draw waited:
+A renderer whose passes stand in several classes shares one count of the draws that wait, the `graphics::PipelineWaits` that `getPipelineWaits` of `graphics::FrameComposer` returns. A pass takes the queue of its pipeline from `getQueue`, which answers none for a picture that already shows, and leaves its draw out while `leavesOut` answers true, which it also does for a pipeline that failed to compile: the device wrote the reason to the log, and the picture goes on without that draw. The renderer reads `getCount` before the first pass of a picture and after the last one, and shows the picture only when no draw waited:
 
 ```cpp
 graphics::PipelineWaits& waits = composer.getPipelineWaits();
@@ -109,7 +109,7 @@ if (!waits.serves(pipeline)) {
 }
 
 composer.beginPass({.colors = attachments, .label = "glow-pass"});
-if (!waits.waitsFor(pipeline)) {
+if (!waits.leavesOut(pipeline)) {
     device.getGpu().applyPipeline(pipeline);
     device.getGpu().draw(0, 3, 1);
 }

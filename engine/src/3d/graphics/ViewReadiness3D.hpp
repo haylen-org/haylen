@@ -22,6 +22,7 @@
 #include "haylen/3d/graphics/Mesh3D.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/math/DVec3.hpp"
@@ -57,6 +58,9 @@ class ViewReadiness3D final {
         std::uint64_t traits = 0;
         SurfaceTraits3D like{};
         bool whole = false;
+
+        // Why a frame could not draw the job, which ends it in the next one.
+        std::optional<core::Failure> failure{};
     };
 
     // The parts that this one reads.

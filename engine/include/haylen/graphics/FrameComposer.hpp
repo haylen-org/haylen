@@ -163,7 +163,7 @@ class FrameComposer final : public debug::StatsSource {
     void endPass();
     [[nodiscard]] bool isPassOpen() const noexcept;
 
-    // The draws that the passes of the frame left out while their pipelines compile. A pass that names a queue in its pipeline asks `waitsFor` before it applies it, and draws nothing in this frame when the answer is true.
+    // The draws that the passes of the frame left out while their pipelines compile. A pass that names a queue in its pipeline asks `leavesOut` before it applies it, and draws nothing when the answer is true.
     [[nodiscard]] PipelineWaits& getPipelineWaits() noexcept;
 
     // The passes of the last frame that rendered, or those so far of the frame that renders, whose storage the next frame reuses.

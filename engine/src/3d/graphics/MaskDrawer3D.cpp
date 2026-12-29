@@ -196,7 +196,7 @@ void MaskDrawer3D::drawMaskSurface(const ViewState3D& view, const MaskView& mask
 
     const gpu::Device::Pipeline pipeline = getOutlinePipeline(variants.getSurfaceShader(material), bits, mesh, samples, ink.layers, getMaskState(view, draw));
     if (pipeline != applied.pipeline) {
-        if (shared.waitsForPipeline(pipeline)) {
+        if (shared.leavesOut(pipeline)) {
             return;
         }
 

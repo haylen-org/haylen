@@ -24,7 +24,7 @@ namespace haylen::graphics3d {
 // A caster that a compute program bends waits for that program as it waits for its pipeline, since the positions it draws come from both.
 bool CasterDrawer3D::waitsForCaster(gpu::Device::Pipeline pipeline, std::uint32_t casterBits) {
     if ((casterBits & ShadowPlanner3D::kPreskinnedBit) == 0 || preskinned) {
-        return shared.waitsForPipeline(pipeline);
+        return shared.leavesOut(pipeline);
     }
 
     bendsCasters = true;
@@ -192,7 +192,7 @@ void CasterDrawer3D::prepareCasters(const ViewState3D& view) {
 
     // A transparent caster that shows nowhere yet is in no tile, so no tile of the preparation clears its part of the transmittance map.
     if (transmits) {
-        static_cast<void>(shared.waitsForPipeline(getWhitePipeline()));
+        static_cast<void>(shared.leavesOut(getWhitePipeline()));
     }
 }
 

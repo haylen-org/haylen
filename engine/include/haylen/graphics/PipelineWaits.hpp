@@ -26,11 +26,11 @@ class PipelineWaits final {
     // The queue that the pipelines of the picture name in `gpu::Device::PipelineDesc::compileQueue`, or none for a picture that may not wait.
     [[nodiscard]] core::SerialQueue* getQueue() const noexcept;
 
-    // Whether a pipeline that a renderer kept serves the picture. One that still compiles for another picture does not serve one that may not wait, which makes it again.
+    // Whether a pipeline that a renderer kept serves the picture. One that still compiles for another picture does not serve one that may not wait, which makes it again, while one that failed would fail again.
     [[nodiscard]] bool serves(gpu::Device::Pipeline kept) const;
 
-    // Whether the pipeline still compiles, so the draw that asks is left out. It counts for a picture that may wait, while one that already shows goes on without the draw.
-    [[nodiscard]] bool waitsFor(gpu::Device::Pipeline pipeline);
+    // Whether the draw that asks is left out, since its pipeline still compiles or failed to compile. One that compiles counts for a picture that may wait, while one that already shows goes on without the draw. One that failed never comes, and the device told why, so the picture is whole without its draw.
+    [[nodiscard]] bool leavesOut(gpu::Device::Pipeline pipeline);
 
     // Leaves out a draw that waits for something else, such as the edges of a mesh that a job still finds.
     void add() noexcept;

@@ -276,7 +276,7 @@ void SurfacePicks3D::renderPick(ViewState3D& view) {
     const std::size_t waited = shared.pipelineWaits.getCount();
     try {
         for (const DrawItem3D& draw : view.pickDraws) {
-            static_cast<void>(shared.waitsForPipeline(maskDrawer.getMaskPipeline(view, draw, {.texel = MaskInk3D::Texel::Number}, 1)));
+            static_cast<void>(shared.leavesOut(maskDrawer.getMaskPipeline(view, draw, {.texel = MaskInk3D::Texel::Number}, 1)));
         }
     } catch (const std::invalid_argument& error) {
         job.failure = core::Failure::from(error);

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <exception>
 #include <format>
 #include <functional>
 #include <iterator>
@@ -131,6 +132,7 @@
 #include "haylen/3d/graphics/ViewCells3D.hpp"
 #include "haylen/3d/graphics/VoxelGlobalIllumination3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/Log.hpp"
@@ -1694,8 +1696,14 @@ void Renderer3D::State::renderPreparation(ViewState3D& view) {
 
     const std::size_t waited = shared.pipelineWaits.getCount();
     shared.composer.pushDebugGroup("haylen-preparation3d");
-    casterDrawer.prepareCasters(view);
-    renderView(view);
+    try {
+        casterDrawer.prepareCasters(view);
+        renderView(view);
+    } catch (const std::exception& error) {
+        viewPreparations.failPreparedFrame(view, core::Failure::from(error));
+        throw;
+    }
+
     shared.composer.popDebugGroup();
     view.waiting = view.waiting || shared.pipelineWaits.getCount() > waited || shadowMaps.getPreparedShadowsWait() || view.awaitsSky;
     shared.pipelineWaits.restore(waited);
