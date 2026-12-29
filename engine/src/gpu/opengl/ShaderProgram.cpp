@@ -367,7 +367,7 @@ std::string ShaderProgram::makeExternalStage(const Device::ProgramDesc& desc, De
     return text;
 }
 
-// The sampler of a frame is named after the frame and the sampler of the source, so the function of the frame is the one with the longest name that the name of the sampler starts with.
+// The function of a frame becomes a definition of the preprocessor of the same name and parameters, so every call reads the external texture where the code declares it. A function never takes an external texture as a parameter, which the compilers of some drivers break on. The sampler of a frame is named after the frame and the sampler of the source, so the function of the frame is the one with the longest name that the name of the sampler starts with, and a second sampler of the same frame finds the definition in its place.
 void ShaderProgram::replaceFrame(std::string& text, std::string_view sampler, std::string_view label) {
     const std::string flat = std::format("sampler2D {};", sampler);
     const std::size_t declaration = text.find(flat);
@@ -376,23 +376,27 @@ void ShaderProgram::replaceFrame(std::string& text, std::string_view sampler, st
     }
 
     text.replace(declaration, flat.size(), std::format("samplerExternalOES {};", sampler));
-    std::size_t function = std::string::npos;
     std::string frame;
     for (std::size_t found = text.find(kFrameFunction); found != std::string::npos; found = text.find(kFrameFunction, found + 1)) {
         const std::size_t start = found + kFrameFunction.size();
         const std::string named = text.substr(start, text.find('(', start) - start);
         if (sampler.starts_with(named + "_") && named.size() > frame.size()) {
-            function = found;
             frame = named;
         }
     }
 
-    const std::size_t end = text.find("\n}", function);
-    if (function == std::string::npos || end == std::string::npos) {
+    const std::string definition = std::format("#define {}{}(haylen_uv, haylen_colors, haylen_chroma) texture(haylen_colors, haylen_uv)\n", kFrameFunction, frame);
+    if (text.find(definition) != std::string::npos) {
+        return;
+    }
+
+    const std::size_t function = text.find(std::format("vec4 {}{}(", kFrameFunction, frame));
+    const std::size_t end = text.find("\n}\n", function);
+    if (frame.empty() || function == std::string::npos || end == std::string::npos) {
         throw std::runtime_error(std::format("The program \"{}\" reads the stream frame of the sampler \"{}\" in code that this version of Haylen does not know. Run the app with \"haylen app run\", which compiles its shaders again.", label, sampler));
     }
 
-    text.replace(function, end - function, std::format("{}{}(vec2 haylen_uv, highp samplerExternalOES haylen_colors, highp sampler2D haylen_chroma)\n{{\n    return texture(haylen_colors, haylen_uv);", kFrameFunction, frame));
+    text.replace(function, end + 3 - function, definition);
 }
 
 bool ShaderProgram::readsFrontFacing(std::string_view source) noexcept {

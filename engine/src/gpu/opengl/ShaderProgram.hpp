@@ -85,7 +85,7 @@ class ShaderProgram final {
     static constexpr std::string_view kFacing = "gl_FrontFacing";
 
     // The start of the function through which a stage reads a stream frame, which the shader compiler writes for each frame with the name of the frame after it.
-    static constexpr std::string_view kFrameFunction = "vec4 haylen_frame_";
+    static constexpr std::string_view kFrameFunction = "haylen_frame_";
 
     // Makes the program whose frames of the bits read external textures, or the program of the package and its variants for no bit.
     ShaderProgram(Context& owner, const Device::ProgramDesc& desc, bool flips, std::uint32_t externalFrames);
