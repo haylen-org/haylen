@@ -1,7 +1,6 @@
 #include "ui/components/containers/Stack.hpp"
 
 #include <algorithm>
-#include <cmath>
 
 #include "haylen/math/Insets.hpp"
 #include "haylen/ui/Context.hpp"
@@ -41,7 +40,7 @@ void Stack::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
         }
 
         const math::Vec2 fitted = math::Vec2::min(child->measure(layout, Constraints::forWidth(inner.width)), inner.getSize());
-        child->arrange(layout, {std::floor(context.alignHorizontally(alignment, inner.x, inner.width, fitted.x)), std::floor(align(alignment, inner.y, inner.height, fitted.y)), fitted.x, fitted.y});
+        child->arrange(layout, {layout.alignX(alignment, inner.x, inner.width, fitted.x), layout.alignY(alignment, inner.y, inner.height, fitted.y), fitted.x, fitted.y});
     }
 }
 

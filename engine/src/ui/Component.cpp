@@ -916,9 +916,10 @@ math::Vec2 Component::measure(LayoutContext& layout, const Constraints& constrai
     const std::optional<float> fixedWidth = getFixedWidth(inner);
     const std::optional<float> fixedHeight = getFixedHeight();
 
-    // A parent that gives the node an exact width draws it there, so its content measures at that width and not at the width of its own.
+    // A parent that gives the node an exact width draws it there, so its content measures at that width and not at the width of its own. A node that holds others gives them its whole width, so a row that just fits keeps its children on one line, and a node of its own content measures it in the pixels that it surely draws in.
     const bool exactWidth = constraints.getWidthMode() == Constraints::Mode::Exactly;
-    const float offered = std::max(0.0F, (fixedWidth && !exactWidth ? *fixedWidth : getBoundedWidth(inner)) - padding.getHorizontal());
+    const float room = std::max(0.0F, (fixedWidth && !exactWidth ? *fixedWidth : getBoundedWidth(inner)) - padding.getHorizontal());
+    const float offered = children.empty() ? layout.getDrawnWidth(room, padding.getHorizontal()) : room;
     const float availableHeight = constraints.isHeightBounded() ? std::max(0.0F, constraints.getAvailableHeight() - marginHeight) : Constraints::kUnbounded;
     const float offeredHeight = std::max(0.0F, fixedHeight.value_or(getBoundedHeight(availableHeight)) - padding.getVertical());
 
@@ -982,7 +983,8 @@ void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
     Context& context = layout.getContext();
     math::Rect2D bounds = rect.inset(getMargin(context.isRightToLeft()));
     if (common.aspectRatio) {
-        bounds = fitAspect(bounds, *common.aspectRatio);
+        const math::Rect2D fitted = fitAspect(bounds, *common.aspectRatio);
+        bounds = {layout.alignX(Alignment::Center, bounds.x, bounds.width, fitted.width), layout.alignY(Alignment::Center, bounds.y, bounds.height, fitted.height), fitted.width, fitted.height};
     }
 
     // A node that drew before, or that takes the place of a node of its key, knows where it was, which its children slide relative to while it arranges them.
@@ -1002,8 +1004,9 @@ void Component::arrange(LayoutContext& layout, const math::Rect2D& rect) {
     const Context::TextScaleScope textScale(context, common.maxTextScale);
     const bool writing = pushWriting(context);
     const int styled = pushStyle(context, false, true);
-    arrangeContent(layout, layoutBounds.inset(getStylePadding()));
-    arrangeDetachedChildren(layout, layoutBounds);
+    // The children lie at their places in the unrounded node, so the edges of every node round once, from where they lie in the GUI, and nothing drifts through containers inside one another.
+    arrangeContent(layout, bounds.inset(getStylePadding()));
+    arrangeDetachedChildren(layout, bounds);
     popStyles(context, styled);
 
     if (writing) {
@@ -1535,7 +1538,10 @@ math::Rect2D Component::getAnchoredBounds(LayoutContext& layout, const math::Rec
         size = measure(layout, Constraints::forWidth(std::max(area.width, natural)));
     }
 
-    return common.anchor.value_or(Anchor{}).place(size, area);
+    const Anchor anchor = common.anchor.value_or(Anchor{});
+    const math::Rect2D placed = anchor.place(size, area);
+    const float left = anchor.horizontal == Alignment::Center ? layout.alignX(Alignment::Center, area.x, area.width, placed.width) : placed.x;
+    return {left, layout.alignY(anchor.vertical, area.y, area.height, placed.height), placed.width, placed.height};
 }
 
 void Component::drawChildren(Context& context) {
@@ -2094,11 +2100,11 @@ Component* Component::toPointer(const std::unique_ptr<Component>& child) noexcep
 math::Rect2D Component::fitAspect(const math::Rect2D& area, float ratio) noexcept {
     if (area.height <= 0.0F || area.width / area.height > ratio) {
         const float width = area.height * ratio;
-        return {std::floor(area.x + (area.width - width) * 0.5F), area.y, width, area.height};
+        return {area.x + (area.width - width) * 0.5F, area.y, width, area.height};
     }
 
     const float height = area.width / ratio;
-    return {area.x, std::floor(area.y + (area.height - height) * 0.5F), area.width, height};
+    return {area.x, area.y + (area.height - height) * 0.5F, area.width, height};
 }
 
 void Component::writeDefaultStyle(Context& context, ComponentStyle& style) const {

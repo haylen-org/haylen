@@ -1,7 +1,6 @@
 #include "ui/components/choices/SegmentedControl.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -9,6 +8,7 @@
 #include <utility>
 
 #include "haylen/text/Layout.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
@@ -208,7 +208,9 @@ void SegmentedControl::render(Context& context, const math::Rect2D& bounds) {
 }
 
 math::Rect2D SegmentedControl::getSegment(const Context& context, const math::Rect2D& inner, float offset, float width) {
-    return context.mirror({std::floor(inner.x + offset), inner.y, std::floor(inner.x + offset + width) - std::floor(inner.x + offset), inner.height}, inner);
+    const float density = context.getBackend().getDensity().x;
+    const float start = LayoutContext::roundTo(inner.x + offset, density);
+    return context.mirror({start, inner.y, LayoutContext::roundTo(inner.x + offset + width, density) - start, inner.height}, inner);
 }
 
 // The picked segment is a pill inside the padding of the control, rounded on every corner with the curve of the control inside that padding, so it never covers its rim and its corners stay concentric with its corners. The hovered segments paint as the highlight between the control and the pill.

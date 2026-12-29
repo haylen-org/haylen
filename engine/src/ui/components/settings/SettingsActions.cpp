@@ -1,7 +1,6 @@
 #include "ui/components/settings/SettingsActions.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <ranges>
 
 #include "haylen/ui/Context.hpp"
@@ -52,7 +51,7 @@ void SettingsActions::arrangeContent(LayoutContext& layout, const math::Rect2D& 
     for (Component* child : getLayoutChildren() | std::views::reverse) {
         const math::Vec2 size = child->measure(layout, Constraints::unbounded());
         x -= size.x;
-        child->arrange(layout, context.mirror({x, std::floor(top + (height - size.y) * 0.5F), size.x, size.y}, bounds));
+        child->arrange(layout, context.mirror({x, layout.alignY(Alignment::Center, top, height, size.y), size.x, size.y}, bounds));
         x -= spacing;
     }
 }

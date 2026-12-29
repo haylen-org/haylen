@@ -71,6 +71,9 @@ class Dialog final : public Component {
     void readButtons(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeButtons(std::string_view name) const;
     [[nodiscard]] static math::Insets getCardPadding(Context& context);
+
+    // The width that the title and the message break their lines at.
+    [[nodiscard]] float getTextWidth(Context& context, float width) const;
     [[nodiscard]] float getTitleHeight(Context& context, float width) const;
     [[nodiscard]] float getMessageHeight(Context& context, float width) const;
     [[nodiscard]] float getBodyHeight(LayoutContext& layout, float width);

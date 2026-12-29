@@ -1,7 +1,6 @@
 #include "ui/components/containers/Linear.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <optional>
 #include <utility>
 
@@ -331,7 +330,7 @@ void Linear::grow(std::size_t first, std::size_t last, float available, float sp
     }
 }
 
-// The free length that growing children leave goes to `justify`, and children start at the nearest whole unit along the main axis, so spaces that do not divide evenly never drift by a unit. A row runs from the right in a right-to-left UI, while start and end across a column follow the direction.
+// The free length that growing children leave goes to `justify`, and every child starts where the one before it ends with the space between them, fractions of a pixel included, so the edges that the arrange of each child rounds meet and the last child ends at the edge of the line. A row runs from the right in a right-to-left UI, while start and end across a column follow the direction.
 void Linear::place(LayoutContext& layout, const math::Rect2D& line, std::size_t first, std::size_t last, float spacing) {
     Context& context = layout.getContext();
     const std::optional<float> ascent = measureAscent(layout, first, last);
@@ -372,12 +371,11 @@ void Linear::place(LayoutContext& layout, const math::Rect2D& line, std::size_t 
         if (horizontal) {
             const float measured = alignment == Alignment::Stretch ? 0.0F : measureGrown(layout, child, length).y;
             const float height = alignment == Alignment::Stretch ? std::min(child.clampHeight(line.height), line.height) : std::min(measured, line.height);
-            const float top = alignment == Alignment::Baseline && ascent ? line.y + *ascent - child.getBaseline().value_or(measured) : align(alignment, line.y, line.height, height);
-            const math::Rect2D placed = context.mirror({std::round(cursor), top, length, height}, line);
-            child.arrange(layout, {std::round(placed.x), std::floor(placed.y), length, height});
+            const float top = alignment == Alignment::Baseline && ascent ? line.y + *ascent - child.getBaseline().value_or(measured) : layout.alignY(alignment, line.y, line.height, height);
+            child.arrange(layout, context.mirror({cursor, top, length, height}, line));
         } else {
             const float width = alignment == Alignment::Stretch ? std::min(child.clampWidth(line.width), line.width) : std::min(child.measure(layout, Constraints::forWidth(line.width)).x, line.width);
-            child.arrange(layout, {std::floor(context.alignHorizontally(alignment, line.x, line.width, width)), std::round(cursor), width, length});
+            child.arrange(layout, {layout.alignX(alignment, line.x, line.width, width), cursor, width, length});
         }
 
         cursor += length + spacing;
@@ -428,7 +426,7 @@ void Linear::arrangeLines(LayoutContext& layout, const math::Rect2D& inner) {
     const float spacing = getGap(context);
     for (std::size_t line = 0; line < lineStarts.size(); ++line) {
         const float breadth = lineBreadths[line] + stretch;
-        const math::Rect2D bounds = horizontal ? math::Rect2D{inner.x, std::floor(cursor), inner.width, breadth} : context.mirror({std::floor(cursor), inner.y, breadth, inner.height}, inner);
+        const math::Rect2D bounds = horizontal ? math::Rect2D{inner.x, cursor, inner.width, breadth} : context.mirror({cursor, inner.y, breadth, inner.height}, inner);
         place(layout, bounds, lineStarts[line], getLineEnd(line), spacing);
         cursor += breadth + between;
     }

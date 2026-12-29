@@ -47,7 +47,7 @@ math::Vec2 FormField::measureContent(LayoutContext& layout, const Constraints& c
     }
 
     if (const std::string_view note = getNoteText(context); !note.empty()) {
-        const math::Vec2 paragraph = Typography::measureParagraph(context, Theme::Font::Caption, note, availableWidth);
+        const math::Vec2 paragraph = Typography::measureParagraph(context, Theme::Font::Caption, note, layout.getDrawnWidth(availableWidth, getStylePadding().getHorizontal()));
         size = {std::max(size.x, paragraph.x), size.y + spacing + paragraph.y};
     }
 
@@ -73,7 +73,7 @@ void FormField::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds
 
     const std::string_view note = getNoteText(context);
     noteTop = y - bounds.y;
-    noteHeight = note.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, note, bounds.width).y;
+    noteHeight = note.empty() ? 0.0F : Typography::measureParagraph(context, Theme::Font::Caption, note, layout.getDrawnWidth(bounds.width, getStylePadding().getHorizontal())).y;
 }
 
 // Screen readers read the control of the field by the label of the field, as the label names the control for the people who see it.

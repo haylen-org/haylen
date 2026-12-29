@@ -1,13 +1,13 @@
 #include "ui/components/collections/ListRow.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <string>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
 
 namespace haylen::ui {
@@ -46,7 +46,7 @@ void ListRow::paintContent(Painter& painter, Context& context, const math::Rect2
     float x = bounds.x + context.getMetric(Theme::Metric::RowPadding);
     if (!item.image.empty()) {
         const float icon = context.getMetric(Theme::Metric::IconSize);
-        painter.drawImage(context.getImage(item.image, {icon, icon}), context.mirror({x, std::floor(bounds.getCenter().y - icon * 0.5F), icon, icon}, bounds), item.iconColor.resolve(context, context.getColor(Theme::Color::Text)));
+        painter.drawImage(context.getImage(item.image, {icon, icon}), context.mirror({x, Widgets::centerAcross(context, bounds, icon), icon, icon}, bounds), item.iconColor.resolve(context, context.getColor(Theme::Color::Text)));
         x += icon + context.getMetric(Theme::Metric::RowPadding);
     }
 

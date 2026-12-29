@@ -20,6 +20,7 @@
 #include "haylen/ui/Surfaces.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
 #include "haylen/ui/layers/GuiLayer.hpp"
+#include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
 
@@ -310,7 +311,7 @@ void Widgets::paintButtonLabel(Painter& painter, Context& context, const math::R
         Typography::drawAligned(painter, context, Theme::Font::Button, bounds, textColor, label, Alignment::Start);
 
         if (state.has(InteractionState::State::Hovered)) {
-            const float y = std::floor(bounds.y + (bounds.height + Typography::getLineHeight(context, Theme::Font::Button)) * 0.5F);
+            const float y = LayoutContext::floorTo(bounds.y + (bounds.height + Typography::getLineHeight(context, Theme::Font::Button)) * 0.5F, context.getBackend().getDensity().y);
             const float lineWidth = std::min(Typography::measure(context, Theme::Font::Button, label).x, bounds.width);
             const math::Rect2D underline = context.mirror({bounds.x, y, lineWidth, 0.0F}, bounds);
             line(painter, {underline.x, y}, {underline.getRight(), y}, 1.0F, textColor);
@@ -338,6 +339,10 @@ math::Color Widgets::getButtonTextColor(Context& context, ButtonVariant variant,
     }
 }
 
+float Widgets::centerAcross(Context& context, const math::Rect2D& bounds, float height) {
+    return LayoutContext::alignTo(Alignment::Center, bounds.y, bounds.height, height, context.getBackend().getDensity().y);
+}
+
 Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::Rect2D& inner, std::string_view label, float iconSize, const ButtonContent& content) {
     const float spacing = context.getMetric(Theme::Metric::ContentSpacing);
     const float measured = label.empty() ? 0.0F : Typography::measure(context, Theme::Font::Button, label).x;
@@ -346,18 +351,19 @@ Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::R
     const float edge = getContentEdge(context, inner.width, stacked ? std::max(measured, iconSize) : measured + iconRoom);
     const float start = inner.x + edge;
     const float room = std::max(0.0F, inner.width - edge * 2.0F);
+    const float density = context.getBackend().getDensity().x;
     ButtonParts parts;
 
     if (stacked) {
         const float lineHeight = label.empty() ? 0.0F : Typography::getLineHeight(context, Theme::Font::Button);
         const float gap = label.empty() ? 0.0F : spacing * 0.5F;
-        const float top = std::floor(inner.getCenter().y - (iconSize + gap + lineHeight) * 0.5F);
-        const float iconX = std::floor(Component::align(content.justify, start, room, iconSize));
+        const float top = centerAcross(context, inner, iconSize + gap + lineHeight);
+        const float iconX = LayoutContext::alignTo(content.justify, start, room, iconSize, density);
         parts.icon = {iconX, top, iconSize, iconSize};
 
         if (!label.empty()) {
             const float labelWidth = std::min(measured, room);
-            const float labelX = std::floor(Component::align(content.justify, start, room, labelWidth));
+            const float labelX = LayoutContext::alignTo(content.justify, start, room, labelWidth, density);
             parts.label = {labelX, top + iconSize + gap, labelWidth, lineHeight};
             parts.labelShown = true;
         }
@@ -371,13 +377,13 @@ Widgets::ButtonParts Widgets::placeButtonContent(Context& context, const math::R
     const math::Vec2 singleLine{std::min(measured, textRoom), Typography::getLineHeight(context, Theme::Font::Button)};
     const math::Vec2 text = parts.wrapped ? Typography::measureWithin(context, Theme::Font::Button, label, textRoom) : singleLine;
     const float contentWidth = iconSize + text.x + (iconSize > 0.0F && text.x > 0.0F ? spacing : 0.0F);
-    float x = std::floor(Component::align(content.justify, start, room, contentWidth));
+    float x = LayoutContext::alignTo(content.justify, start, room, contentWidth, density);
     if (iconSize > 0.0F) {
-        parts.icon = {x, std::floor(inner.getCenter().y - iconSize * 0.5F), iconSize, iconSize};
+        parts.icon = {x, centerAcross(context, inner, iconSize), iconSize, iconSize};
         x += iconSize + spacing;
     }
 
-    parts.label = parts.wrapped ? math::Rect2D{x, std::floor(inner.getCenter().y - text.y * 0.5F), text.x, text.y} : math::Rect2D{x, inner.y, text.x, inner.height};
+    parts.label = parts.wrapped ? math::Rect2D{x, centerAcross(context, inner, text.y), text.x, text.y} : math::Rect2D{x, inner.y, text.x, inner.height};
     parts.labelShown = parts.wrapped || text.x > 0.0F;
     return parts;
 }
@@ -444,7 +450,7 @@ math::Rect2D Widgets::placeChoiceLabel(Context& context, const math::Rect2D& bou
     const float spacing = context.getMetric(Theme::Metric::ContentSpacing);
     const float width = std::max(0.0F, bounds.width - mark - spacing);
     const float height = Typography::measure(context, Theme::Font::Body, label, width).y;
-    return {bounds.x + mark + spacing, std::floor(bounds.getCenter().y - height * 0.5F), width, height};
+    return {bounds.x + mark + spacing, centerAcross(context, bounds, height), width, height};
 }
 
 void Widgets::paintChoiceLabel(Painter& painter, Context& context, const math::Rect2D& bounds, float mark, std::string_view label) {
@@ -475,7 +481,7 @@ std::optional<float> Widgets::getChoiceRowBaseline(Context& context, math::Vec2 
 
 void Widgets::paintCheckMark(Painter& painter, Context& context, const math::Rect2D& bounds, bool value, const ResolvedStyle::Part& box, const ResolvedStyle::Part& mark) {
     const float size = context.getMetric(Theme::Metric::ChoiceSize);
-    const math::Rect2D area = context.mirror({bounds.x, std::floor(bounds.getCenter().y - size * 0.5F), size, size}, bounds);
+    const math::Rect2D area = context.mirror({bounds.x, centerAcross(context, bounds, size), size, size}, bounds);
     Surfaces::drawBox(painter, context, area, box);
 
     if (value && box.image == nullptr) {
@@ -530,7 +536,7 @@ float Widgets::slideToggle(Context& context, ItemStack::Id item, bool value) {
 void Widgets::paintToggleMark(Painter& painter, Context& context, const math::Rect2D& bounds, float eased, const InteractionState& state, const ResolvedStyle::Part& track, const ResolvedStyle::Part& knob) {
     const float width = context.getMetric(Theme::Metric::ToggleWidth);
     const float height = context.getMetric(Theme::Metric::ToggleHeight);
-    const math::Rect2D trackRect = context.mirror({bounds.x, std::floor(bounds.getCenter().y - height * 0.5F), width, height}, bounds);
+    const math::Rect2D trackRect = context.mirror({bounds.x, centerAcross(context, bounds, height), width, height}, bounds);
     std::optional<math::Color> layer;
     if (state.has(InteractionState::State::Pressed)) {
         layer = context.getColor(Theme::Color::Pressed);
@@ -630,13 +636,13 @@ void Widgets::paintSlider(Painter& painter, Context& context, const math::Rect2D
     const float knobSize = context.getMetric(Theme::Metric::SliderKnobSize);
     const float trackHeight = context.getMetric(Theme::Metric::SliderTrackHeight);
     const float span = maximum > minimum ? static_cast<float>((value - minimum) / (maximum - minimum)) : 0.0F;
-    const math::Rect2D trackRect{bounds.x + knobSize * 0.5F, std::floor(bounds.getCenter().y - trackHeight * 0.5F), bounds.width - knobSize, trackHeight};
+    const math::Rect2D trackRect{bounds.x + knobSize * 0.5F, centerAcross(context, bounds, trackHeight), bounds.width - knobSize, trackHeight};
     const math::Rect2D groove = trackRect.inset(Surfaces::getPadding(context, Theme::Surface::Track));
     const math::Rect2D filled = context.mirror({groove.x, groove.y, groove.width * span, groove.height}, groove);
     Surfaces::drawBox(painter, context, trackRect, track);
     Surfaces::drawBox(painter, context, filled, fill);
 
-    const math::Rect2D knobRect = context.mirror({trackRect.x + trackRect.width * span - knobSize * 0.5F, std::floor(bounds.getCenter().y - knobSize * 0.5F), knobSize, knobSize}, trackRect);
+    const math::Rect2D knobRect = context.mirror({trackRect.x + trackRect.width * span - knobSize * 0.5F, centerAcross(context, bounds, knobSize), knobSize, knobSize}, trackRect);
     Surfaces::drawBox(painter, context, knobRect, knob);
 }
 

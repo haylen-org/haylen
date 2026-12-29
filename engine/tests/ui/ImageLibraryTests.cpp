@@ -16,15 +16,22 @@
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/assets/Source.hpp"
+#include "haylen/core/Json.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/Gui.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
+#include "haylen/ui/Scaling.hpp"
 #include "haylen/ui/Theme.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/DrawListPlayer.hpp"
 #include "support/FakeAssetSource.hpp"
@@ -307,6 +314,28 @@ TEST_F(ImageLibraryTest, KeepsOnlyThePicturesThatShowAfterALowMemoryWarning) {
     getEngine().handleEvent({.type = platform::Event::Type::LowMemory, .memoryLevel = platform::Event::MemoryLevel::Warning});
     getFixture().frames(1);
     EXPECT_EQ(getUi().getImages().getBytes(), 0U);
+}
+
+// The icon of a button lies on whole pixels, as near to the middle of its text as they allow, at every density of the screen and every height of the button.
+TEST_F(ImageLibraryTest, CentersTheIconOfAButtonOnItsText) {
+    for (const float scale : {1.0F, 1.5F, 2.0F, 2.625F, 3.0F}) {
+        getUi().setScaling({.mode = Scaling::Mode::Design, .factor = scale});
+        frames(2);
+        const float density = getUi().getBackend().getDensity().y;
+        for (const int height : {60, 61, 62, 63}) {
+            const std::shared_ptr<Gui> gui = mount(core::Json{{"kind", "column"}, {"children", {{{"kind", "button"}, {"text", "Save"}, {"icon", "icons/square.svg"}, {"height", height}, {"align", "start"}}}}}.dump());
+            ASSERT_TRUE(getFixture().frameUntil([this] { return !inspect(getUi()).images.empty(); }));
+
+            const math::Rect2D icon = inspect(getUi()).images.front().area;
+            const DrawListPlayer::DrawnText text = findDrawnText(getUi(), "Save");
+            const float middle = text.origin.y + text.family->layout("Save", text.style)->size.y * 0.5F;
+            const std::string where = "At the scale " + std::to_string(scale) + " and the height " + std::to_string(height) + ".";
+            EXPECT_LE(std::fabs(icon.getCenter().y - middle) * density, 0.52F) << where;
+            EXPECT_NEAR(icon.y * density, std::round(icon.y * density), 1e-2F) << where;
+            EXPECT_NEAR(icon.x * density, std::round(icon.x * density), 1e-2F) << where;
+            EXPECT_TRUE(getUi().unmount(*gui));
+        }
+    }
 }
 
 } // namespace haylen::ui

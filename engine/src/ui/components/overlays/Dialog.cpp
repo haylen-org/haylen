@@ -171,14 +171,18 @@ math::Insets Dialog::getCardPadding(Context& context) {
     return {image.left + panel, image.top + panel, image.right + panel, image.bottom + panel};
 }
 
+float Dialog::getTextWidth(Context& context, float width) const {
+    return LayoutContext(context).getDrawnWidth(width, getContentPadding(context).getHorizontal());
+}
+
 // An image of the title bar frames the title across the width, and its padding keeps the title inside its border.
 float Dialog::getTitleHeight(Context& context, float width) const {
     const math::Insets bar = Surfaces::getPadding(context, Theme::Surface::TitleBar);
-    return Typography::measureParagraph(context, Theme::Font::Heading, context.getText(title), width - bar.getHorizontal()).y + bar.getVertical();
+    return Typography::measureParagraph(context, Theme::Font::Heading, context.getText(title), getTextWidth(context, width) - bar.getHorizontal()).y + bar.getVertical();
 }
 
 float Dialog::getMessageHeight(Context& context, float width) const {
-    return Typography::measureParagraph(context, Theme::Font::Body, context.getText(message), width).y;
+    return Typography::measureParagraph(context, Theme::Font::Body, context.getText(message), getTextWidth(context, width)).y;
 }
 
 float Dialog::getBodyHeight(LayoutContext& layout, float width) {

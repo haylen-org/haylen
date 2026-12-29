@@ -5,10 +5,12 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 
+#include "haylen/core/Json.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Backend.hpp"
@@ -16,11 +18,14 @@
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Scaling.hpp"
+#include "haylen/ui/Theme.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/layout/LayoutStats.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
+#include "ui/Typography.hpp"
 
 namespace haylen::ui {
 
@@ -275,6 +280,142 @@ TEST_F(LayoutEngineTest, KeepsNeighborsTogetherAtAFractionalScale) {
         EXPECT_NEAR(right, std::round(right), 1e-3F) << ids[index];
         if (index + 1 < ids.size()) {
             EXPECT_NEAR(bounds.getRight(), getBounds(*gui, ids[index + 1]).x, 1e-4F) << ids[index];
+        }
+    }
+}
+
+// Containers inside one another keep the margins that their padding gives on every side at any depth, since every edge rounds from its exact place and never from the rounded edge of the container.
+TEST_F(LayoutEngineTest, KeepsTheMarginsOfContainersInsideOneAnother) {
+    constexpr int kDepth = 10;
+    const std::array<std::string_view, 5> kinds{"column", "panel", "row", "grid", "stack"};
+    for (const float scale : {0.8F, 1.25F, 1.5F, 2.625F}) {
+        getUi().setScaling({.mode = Scaling::Mode::Design, .factor = scale});
+        frames(2);
+        const float density = getUi().getBackend().getDensity().x;
+        for (const int padding : {11, 16}) {
+            core::Json tree{{"kind", "column"}, {"id", "level" + std::to_string(kDepth)}, {"align", "stretch"}, {"grow", 1}, {"height", 20}};
+            for (int level = kDepth - 1; level >= 0; --level) {
+                const std::string_view kind = kinds[static_cast<std::size_t>(level) % kinds.size()];
+                tree = {{"kind", kind}, {"id", "level" + std::to_string(level)}, {"align", "stretch"}, {"grow", 1}, {"padding", padding}, {"children", core::Json::array({tree})}};
+                if (kind == "grid") {
+                    tree["columns"] = 1;
+                }
+            }
+
+            const std::shared_ptr<Gui> gui = mount(tree.dump());
+            frames(2);
+            const math::Rect2D outer = getBounds(*gui, "level0");
+            for (int level = 1; level <= kDepth; ++level) {
+                const math::Rect2D bounds = getBounds(*gui, "level" + std::to_string(level));
+                const float exact = static_cast<float>(padding * level) * density;
+                const float left = (bounds.x - outer.x) * density;
+                const float right = (outer.getRight() - bounds.getRight()) * density;
+                const float top = (bounds.y - outer.y) * density;
+                const std::string where = "At the scale " + std::to_string(scale) + ", the padding " + std::to_string(padding) + " and the depth " + std::to_string(level) + ".";
+                EXPECT_NEAR(left, exact, 0.52F) << where;
+                EXPECT_NEAR(top, exact, 0.52F) << where;
+
+                // An edge in the middle between two pixels rounds up on both sides, which leaves the margins a pixel apart.
+                const bool between = std::fabs(exact - std::floor(exact) - 0.5F) < 0.02F;
+                EXPECT_NEAR(left, right, between ? 1.02F : 0.02F) << where;
+            }
+
+            EXPECT_TRUE(getUi().unmount(*gui));
+        }
+    }
+}
+
+// Children that share the length of a row or a column by their growth, and the cells of a grid, start on the pixel where the one before them ends, and the last one ends at the edge of the container, however the pixels divide among them.
+TEST_F(LayoutEngineTest, SharesEveryPixelOfAContainerAmongItsChildren) {
+    const std::array<float, 5> scales{1.0F, 1.5F, 2.0F, 2.625F, 3.0F};
+    for (const float scale : scales) {
+        getUi().setScaling({.mode = Scaling::Mode::Design, .factor = scale});
+        frames(2);
+        const float density = getUi().getBackend().getDensity().x;
+        for (const std::string_view kind : {"row", "column", "grid"}) {
+            for (const int count : {3, 7}) {
+                core::Json children = core::Json::array();
+                for (int index = 0; index < count; ++index) {
+                    children.push_back({{"kind", "row"}, {"id", "child" + std::to_string(index)}, {"grow", 1}, {"align", "stretch"}, {"children", {{{"kind", "spacer"}, {"width", 1}, {"height", 1}}}}});
+                }
+
+                core::Json container{{"kind", kind}, {"id", "container"}, {"align", "start"}, {"width", 100}, {"height", 100}, {"gap", 0}, {"children", children}};
+                if (kind == "grid") {
+                    container["columns"] = count;
+                }
+
+                const std::shared_ptr<Gui> gui = mount(core::Json{{"kind", "column"}, {"children", core::Json::array({container})}}.dump());
+                frames(2);
+                const bool horizontal = kind != "column";
+                const math::Rect2D bounds = getBounds(*gui, "container");
+                float edge = horizontal ? bounds.x : bounds.y;
+                for (int index = 0; index < count; ++index) {
+                    const math::Rect2D child = getBounds(*gui, "child" + std::to_string(index));
+                    EXPECT_NEAR((horizontal ? child.x : child.y) * density, edge * density, 1e-2F) << "The child " << index << " of " << count << " in a " << kind << " at the scale " << scale << ".";
+                    edge = horizontal ? child.getRight() : child.getBottom();
+                }
+
+                EXPECT_NEAR(edge * density, (horizontal ? bounds.getRight() : bounds.getBottom()) * density, 1e-2F) << "The last of " << count << " children in a " << kind << " at the scale " << scale << ".";
+                EXPECT_TRUE(getUi().unmount(*gui));
+            }
+        }
+    }
+}
+
+// Tiles that fill the exact width of their panel stay on one line at every scale, also where that width is no whole number of pixels, and the panel is as tall as that line.
+TEST_F(LayoutEngineTest, KeepsTheTilesThatFillAPanelOnOneLine) {
+    for (const float scale : {0.8F, 1.0F, 1.25F, 1.5F, 2.625F}) {
+        getUi().setScaling({.mode = Scaling::Mode::Design, .factor = scale});
+        frames(2);
+        const float density = getUi().getBackend().getDensity().x;
+        for (const float padding : {28.0F, 28.25F, 28.75F}) {
+            core::Json tiles = core::Json::array();
+            for (int index = 0; index < 3; ++index) {
+                tiles.push_back({{"kind", "spacer"}, {"id", "tile" + std::to_string(index)}, {"width", 120}, {"height", 40}});
+            }
+
+            const core::Json row{{"kind", "row"}, {"id", "row"}, {"wrap", true}, {"gap", 12}, {"lineGap", 12}, {"children", tiles}};
+            const core::Json panel{{"kind", "panel"}, {"id", "panel"}, {"align", "start"}, {"width", 384.0F + padding * 2.0F}, {"padding", padding}, {"children", core::Json::array({row})}};
+            const std::shared_ptr<Gui> gui = mount(core::Json{{"kind", "column"}, {"children", core::Json::array({panel})}}.dump());
+            frames(2);
+            const std::string where = "At the scale " + std::to_string(scale) + " and the padding " + std::to_string(padding) + ".";
+            EXPECT_NEAR(getBounds(*gui, "tile2").y, getBounds(*gui, "tile0").y, 1e-2F) << where;
+            EXPECT_NEAR(getBounds(*gui, "row").height, 40.0F, 1.02F / density) << where;
+            EXPECT_TRUE(getUi().unmount(*gui));
+        }
+    }
+}
+
+// A text that only just fits the width that its panel may take draws as many lines as its panel has room for, wherever the panel lies between two pixels, also where that width is no whole number of pixels.
+TEST_F(LayoutEngineTest, KeepsEveryLineOfATextThatJustFitsInsideItsPanel) {
+    constexpr std::string_view kText = "The line runs over the belly";
+    constexpr int kSteps = 16;
+    const std::array<float, 5> scales{1.0F, 1.5F, 2.0F, 2.625F, 3.0F};
+    for (const float scale : scales) {
+        getUi().setScaling({.mode = Scaling::Mode::Design, .factor = scale});
+        frames(2);
+        const float density = getUi().getBackend().getDensity().x;
+        Context& context = getUi().getContext();
+        const float natural = Typography::layout(context, Theme::Font::Caption, kText, Typography::getStyle(context, Theme::Font::Caption))->size.x;
+
+        // The panel ends 0.4 pixels past a whole one, a hair wider than its text.
+        const float padding = 10.0F + ((std::floor((natural + 20.0F) * density) + 1.4F) / density - natural - 20.0F) * 0.5F;
+        const float widest = natural + padding * 2.0F + 0.02F;
+        for (const std::string_view kind : {"label", "richText"}) {
+            for (const std::string_view bound : {"maxWidth", "width"}) {
+                for (int step = 0; step < kSteps; ++step) {
+                    const float start = 40.0F + static_cast<float>(step) / static_cast<float>(kSteps) / density;
+                    const core::Json text{{"kind", kind}, {"id", "text"}, {"text", kText}, {"font", "caption"}, {"wrap", true}};
+                    const core::Json panel{{"kind", "panel"}, {"id", "panel"}, {"position", "absolute"}, {"inset", {{"top", 40}, {"start", start}}}, {"padding", padding}, {bound, widest}, {"children", core::Json::array({text})}};
+                    const std::shared_ptr<Gui> gui = mount(core::Json{{"kind", "column"}, {"children", core::Json::array({panel})}}.dump());
+                    frames(2);
+
+                    const math::Rect2D bounds = getBounds(*gui, "text");
+                    const float needed = Typography::layout(context, Theme::Font::Caption, kText, Typography::getStyle(context, Theme::Font::Caption, bounds.width))->size.y;
+                    EXPECT_LE(needed, getBounds(*gui, "panel").getBottom() - padding - bounds.y + 1.0F / density) << "A " << kind << " in a panel with the " << bound << " at the scale " << scale << " and the step " << step << ".";
+                    EXPECT_TRUE(getUi().unmount(*gui));
+                }
+            }
         }
     }
 }

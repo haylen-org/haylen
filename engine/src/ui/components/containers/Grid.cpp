@@ -100,12 +100,12 @@ void Grid::arrangeContent(LayoutContext& layout, const math::Rect2D& bounds) {
         const math::Rect2D area = context.mirror({inner.x + (cell + getGap(context)) * static_cast<float>(column), y, cell, height}, inner);
         const Alignment alignment = getChildAlignment(*child);
         if (alignment == Alignment::Stretch) {
-            child->arrange(layout, {std::floor(area.x), std::floor(area.y), std::min(child->clampWidth(cell), cell), std::min(child->clampHeight(height), height)});
+            child->arrange(layout, {area.x, area.y, std::min(child->clampWidth(cell), cell), std::min(child->clampHeight(height), height)});
             continue;
         }
 
         const math::Vec2 size = math::Vec2::min(child->measure(layout, Constraints::forWidth(cell)), area.getSize());
-        child->arrange(layout, {std::floor(context.alignHorizontally(alignment, area.x, cell, size.x)), std::floor(align(alignment, area.y, height, size.y)), size.x, size.y});
+        child->arrange(layout, {layout.alignX(alignment, area.x, cell, size.x), layout.alignY(alignment, area.y, height, size.y), size.x, size.y});
     }
 }
 

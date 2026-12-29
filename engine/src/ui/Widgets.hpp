@@ -209,6 +209,9 @@ class Widgets final {
     // Returns the distance from the top of a box of the height to the baseline of a line of the font role that `Typography::drawAligned` centers in it, which follows the font and not the text, so a text that changes keeps its baseline.
     [[nodiscard]] static float getAlignedBaseline(Context& context, Theme::Font font, float height);
 
+    // Returns the top of what is drawn in the middle of the height of the bounds, on the pixel of the screen nearest to it.
+    [[nodiscard]] static float centerAcross(Context& context, const math::Rect2D& bounds, float height);
+
     // Paints overlay on top of base the way a translucent layer would, such as the hover color of the theme over the fill of a control.
     [[nodiscard]] static math::Color mix(math::Color base, math::Color overlay) noexcept;
 

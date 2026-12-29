@@ -15,6 +15,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "ui/Typography.hpp"
+#include "ui/Widgets.hpp"
 
 namespace haylen::ui {
 
@@ -48,7 +49,7 @@ SettingsRow::Split SettingsRow::shareWidth(LayoutContext& layout, float availabl
     }
 
     const float left = std::floor(available - spacing - least);
-    return left >= needed ? Split{.labelWidth = left, .tight = true} : Split{.labelWidth = available, .stacked = true};
+    return left >= needed ? Split{.labelWidth = left, .tight = true} : Split{.labelWidth = layout.getDrawnWidth(available, getStylePadding().getHorizontal()), .stacked = true};
 }
 
 // The heights of the label and of the caption at a width.
@@ -79,7 +80,7 @@ math::Vec2 SettingsRow::measureContent(LayoutContext& layout, const Constraints&
     if (const std::string_view labelText = context.getText(label); !labelText.empty()) {
         const std::shared_ptr<const text::Layout> laid = Typography::layout(context, Theme::Font::Body, labelText, Typography::getStyle(context, Theme::Font::Body, labelWidth));
         if (!laid->lines.empty()) {
-            const float top = stacked ? padding : std::floor((size.y - textHeight) * 0.5F);
+            const float top = stacked ? padding : Widgets::centerAcross(context, {0.0F, 0.0F, size.x, size.y}, textHeight);
             reportBaseline(top + laid->lines.front().baseline);
         }
     }
@@ -104,11 +105,11 @@ void SettingsRow::arrangeContent(LayoutContext& layout, const math::Rect2D& boun
         const float width = std::min(control.getAlignment() == Alignment::Stretch ? control.clampWidth(available) : size.x, available);
         if (split.stacked) {
             const float top = inner.y + labelHeight + captionHeight + context.getMetric(Theme::Metric::ContentSpacing);
-            control.arrange(layout, context.mirror({inner.x, std::floor(top), width, size.y}, inner));
+            control.arrange(layout, context.mirror({inner.x, top, width, size.y}, inner));
             return;
         }
 
-        control.arrange(layout, context.mirror({inner.getRight() - width, std::floor(inner.getCenter().y - size.y * 0.5F), width, size.y}, inner));
+        control.arrange(layout, context.mirror({inner.getRight() - width, layout.alignY(Alignment::Center, inner.y, inner.height, size.y), width, size.y}, inner));
     }
 }
 
@@ -129,7 +130,7 @@ void SettingsRow::paint(PaintContext& paintContext, Painter& painter) {
     const math::Rect2D inner = bounds.inset({0.0F, padding, 0.0F, padding});
     const float labelWidth = split.labelWidth;
     const std::string_view captionText = context.getText(caption);
-    const float top = split.stacked ? inner.y : std::floor(inner.getCenter().y - (labelHeight + captionHeight) * 0.5F);
+    const float top = split.stacked ? inner.y : Widgets::centerAcross(context, inner, labelHeight + captionHeight);
 
     // The label stands at the start of the row, and the control at its end or below it, which swap sides in a right-to-left UI.
     Typography::drawParagraph(painter, context, Theme::Font::Body, context.mirror({inner.x, top, labelWidth, labelHeight}, inner), context.getColor(Theme::Color::Text), context.getText(label), Alignment::Start);
