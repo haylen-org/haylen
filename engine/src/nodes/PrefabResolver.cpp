@@ -24,7 +24,7 @@ std::shared_ptr<const PrefabNode> PrefabResolver::instantiate(const std::shared_
     }
 
     PrefabResolver resolver(content->getDimension(), kinds, lost);
-    const std::string name = overrides.value("name", content->getRoot().keys.value("name", std::string()));
+    const std::string name = overrides.value("name", content->getRoot().keys->value("name", std::string()));
     return std::make_shared<const PrefabNode>(resolver.makeInstance(content, overrides, name, 1));
 }
 
@@ -52,12 +52,14 @@ PrefabNode PrefabResolver::makeNode(const core::Json& description, const std::st
     }
 
     count(1, level, path);
-    PrefabNode node;
+    core::Json keys = core::Json::object();
     for (const auto& [key, value] : description.items()) {
         if (key != "dimension" && key != "children") {
-            node.keys[key] = value;
+            keys[key] = value;
         }
     }
+
+    PrefabNode node{.keys = std::make_shared<const core::Json>(std::move(keys))};
 
     if (const auto children = description.find("children"); children != description.end()) {
         node.children.reserve(children->size());
@@ -119,22 +121,25 @@ void PrefabResolver::count(std::size_t added, int deepest, const std::string& pa
 }
 
 void PrefabResolver::change(PrefabNode& node, const core::Json& changes, const std::string& path, int level, Edits& edits) {
+    core::Json keys = *node.keys;
     for (const auto& [key, value] : changes.items()) {
         if (key == "dimension" || key == "prefab" || key == "prefabOptions" || key == "nodes") {
             continue;
         }
 
         if (key == "components") {
-            mergeComponents(node.keys["components"], value);
+            mergeComponents(keys["components"], value);
         } else if (key == "children") {
             std::vector<PrefabNode>& added = edits.added[&node];
             for (const core::Json& child : value) {
                 added.push_back(makeNode(child, DescriptionReader::pathOf(child, path), level + 1));
             }
         } else {
-            node.keys[key] = value;
+            keys[key] = value;
         }
     }
+
+    node.keys = std::make_shared<const core::Json>(std::move(keys));
 }
 
 void PrefabResolver::mergeComponents(core::Json& components, const core::Json& changes) {
@@ -179,8 +184,8 @@ void PrefabResolver::applyEdits(PrefabNode& node, Edits& edits) {
 }
 
 std::string_view PrefabResolver::getName(const PrefabNode& node) {
-    const auto name = node.keys.find("name");
-    return name != node.keys.end() ? std::string_view(name->get_ref<const std::string&>()) : std::string_view();
+    const auto name = node.keys->find("name");
+    return name != node.keys->end() ? std::string_view(name->get_ref<const std::string&>()) : std::string_view();
 }
 
 std::string PrefabResolver::getSegment(const PrefabNode& parent, std::size_t place) {

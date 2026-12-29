@@ -38,7 +38,7 @@ void PrefabLoader::requireTarget(const NodeTree& tree, const Node& parent, Dimen
 }
 
 PrefabLoader::PrefabLoader(std::shared_ptr<NodeTree> owner, const Node& parent, std::shared_ptr<const PrefabNode> description, const ComponentTypes& registry, Root rootState, const math::DVec3& askedOrigin) : tree(std::move(owner)), plan(std::move(description)), types(registry), state(rootState), origin(askedOrigin), under(parent.isValid() ? parent : Node{}) {
-    checks.push_back({.node = plan.get(), .path = DescriptionReader::pathOf(plan->keys, {})});
+    checks.push_back({.node = plan.get(), .path = DescriptionReader::pathOf(*plan->keys, {})});
     builds.push_back({.node = plan.get(), .parent = under});
 }
 
@@ -78,7 +78,7 @@ bool PrefabLoader::step() {
 
     // The root turns on after the loader let go of it, since what hears it may destroy it.
     complete = true;
-    if (state == Root::OffUntilComplete && root.isValid() && plan->keys.value("enabled", true)) {
+    if (state == Root::OffUntilComplete && root.isValid() && plan->keys->value("enabled", true)) {
         root.setEnabled(true);
     }
 
@@ -94,20 +94,20 @@ void PrefabLoader::checkNext() {
     checks.pop_back();
 
     const std::span<const std::string_view> local = tree->getLocalKeys();
-    for (const auto& [key, value] : check.node->keys.items()) {
+    for (const auto& [key, value] : check.node->keys->items()) {
         const bool known = std::ranges::find(kCommonKeys, key) != kCommonKeys.end() || std::ranges::find(local, key) != local.end();
         if (!known) {
             throw std::invalid_argument(DescriptionReader::describe(check.path, key) + " is unknown to " + std::to_string(static_cast<int>(tree->getDimension())) + "D nodes.");
         }
     }
 
-    tree->checkLocal(check.node->keys, check.path);
-    if (const auto components = check.node->keys.find("components"); components != check.node->keys.end()) {
+    tree->checkLocal(*check.node->keys, check.path);
+    if (const auto components = check.node->keys->find("components"); components != check.node->keys->end()) {
         checkComponents(*components, check.path);
     }
 
     for (const PrefabNode& child : check.node->children | std::views::reverse) {
-        checks.push_back({.node = &child, .path = DescriptionReader::pathOf(child.keys, check.path)});
+        checks.push_back({.node = &child, .path = DescriptionReader::pathOf(*child.keys, check.path)});
     }
 }
 
@@ -161,17 +161,17 @@ void PrefabLoader::buildNext() {
 void PrefabLoader::buildNode(const PrefabNode& node, const Node& parent) {
     NodeTree::HeldChildren held(*tree);
     std::vector<std::string> tags;
-    if (const auto found = node.keys.find("tags"); found != node.keys.end()) {
+    if (const auto found = node.keys->find("tags"); found != node.keys->end()) {
         tags = found->get<std::vector<std::string>>();
     }
 
-    const auto data = node.keys.find("data");
-    const std::string name = node.keys.value("name", std::string());
-    const core::Json values = data != node.keys.end() ? *data : core::Json();
+    const auto data = node.keys->find("data");
+    const std::string name = node.keys->value("name", std::string());
+    const core::Json values = data != node.keys->end() ? *data : core::Json();
     const bool late = isLateRoot(node);
     const std::int32_t above = parent.isValid() ? static_cast<std::int32_t>(parent.getIndex()) : NodeTree::kNone;
-    const std::uint32_t index = tree->insert(above, {.name = name, .enabled = !late && node.keys.value("enabled", true), .tags = tags, .data = values, .origin = getOrigin(node)});
-    tree->readLocal(index, node.keys);
+    const std::uint32_t index = tree->insert(above, {.name = name, .enabled = !late && node.keys->value("enabled", true), .tags = tags, .data = values, .origin = getOrigin(node)});
+    tree->readLocal(index, *node.keys);
     tree->markChanged(index);
     tree->moveFromOrigin(index, origin);
 
@@ -181,7 +181,7 @@ void PrefabLoader::buildNode(const PrefabNode& node, const Node& parent) {
         tree->announceChild(parent, made);
     }
 
-    if (const auto components = node.keys.find("components"); components != node.keys.end()) {
+    if (const auto components = node.keys->find("components"); components != node.keys->end()) {
         tree->getComponents().load(made, *components, types);
     }
 
@@ -234,7 +234,7 @@ void PrefabLoader::adopt(const PrefabNode& node, const Node& live, const PrefabC
     const PrefabNode& entry = *content.findCounterpart(&node);
     tree->setOrigin(live.getIndex(), getOrigin(node));
     if (&node != &entry) {
-        changeKeys(live, node.keys, entry.keys);
+        changeKeys(live, *node.keys, *entry.keys);
     }
 
     // An instance of the same asset that joins the node has a counterpart too, the root of the content, which is no child of the entry.

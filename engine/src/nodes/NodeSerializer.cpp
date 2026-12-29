@@ -183,7 +183,7 @@ core::Json NodeSerializer::saveNode(const Node& node, int depth) {
 }
 
 core::Json NodeSerializer::saveInstance(const Node& node, const PrefabContent& content, int depth) {
-    core::Json description = saveKeys(node, content.getRoot().keys);
+    core::Json description = saveKeys(node, *content.getRoot().keys);
     description["prefab"] = node.getTree().getComponents().refer(content.getPath());
     if (!content.getOptions().empty()) {
         description["prefabOptions"] = content.getOptions();
@@ -231,7 +231,7 @@ core::Json NodeSerializer::saveChildren(const Node& node, const PrefabNode& entr
         remove(next, place);
         next = place + 1;
         steps.push_back({.parent = &entry, .place = place});
-        core::Json changes = saveKeys(child, counterpart->keys);
+        core::Json changes = saveKeys(child, *counterpart->keys);
         if (core::Json joined = saveChildren(child, *counterpart, content, steps, depth + 1, nodes); !joined.empty()) {
             changes["children"] = std::move(joined);
         }

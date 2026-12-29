@@ -18,11 +18,15 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "haylen/lua/Application.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/nodes/Component.hpp"
+#include "haylen/nodes/Node.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
 #include "haylen/nodes/Prefab.hpp"
 #include "haylen/nodes/World.hpp"
@@ -32,7 +36,7 @@
 
 namespace haylen::bench {
 
-// Times the update of a tree of a hundred thousand 3D nodes on the CPU after every root moved and after a few moved, on one thread and on the job system, and the cells of a large world around a viewer that stands still and one that flies.
+// Times the update of a tree of a hundred thousand 3D nodes on the CPU after every root moved and after a few moved, on one thread and on the job system, the cells of a large world around a viewer that stands still and one that flies, the instances of a prefab at places of their own and the writes of the values of components.
 class Nodes3DBenchmark final {
   public:
     static int run() {
@@ -51,6 +55,7 @@ class Nodes3DBenchmark final {
         }
 
         measureCells(engine);
+        measurePrefabs(engine);
         engine.stop();
         return 0;
     }
@@ -67,6 +72,9 @@ class Nodes3DBenchmark final {
     static constexpr float kViewerSpeed = 100.0F;
     static constexpr double kFrameSeconds = 1.0 / 60.0;
     static constexpr int kLoadFrames = 6000;
+
+    static constexpr int kPrefabParts = 12;
+    static constexpr int kSpawns = 60;
 
     [[nodiscard]] static std::vector<std::uint8_t> bytes(std::string_view text) {
         return {text.begin(), text.end()};
@@ -154,6 +162,42 @@ class Nodes3DBenchmark final {
         // clang-format on
         BenchmarkTable::printValue("Cells that stand after the flight", std::to_string(cells.count(State::Loaded)));
         cells.destroy();
+    }
+
+    // Spawns enemies from a prefab of a body with parts that each hold a light, each at a place of its own, which only the root changes, and then writes a color and a number into components, as a script does through `Component::set`.
+    static void measurePrefabs(core::Engine& engine) {
+        const std::shared_ptr<nodes::World> world = engine.getService<nodes::NodesPlugin>().createWorld();
+        core::Json parts = core::Json::array();
+        for (int part = 0; part < kPrefabParts; ++part) {
+            parts.push_back({{"name", "part" + std::to_string(part)}, {"position", {0.0F, static_cast<float>(part), 0.0F}}, {"components", {{"light3d", {{"color", "#FFFF8000"}, {"intensity", 2.0F}}}}}, {"data", {{"armor", part}, {"label", "a part of the enemy"}}}});
+        }
+
+        const nodes::Prefab enemy = nodes::Prefab::parse({{"dimension", 3}, {"name", "enemy"}, {"children", std::move(parts)}});
+        std::vector<nodes::Node> enemies;
+        // clang-format off
+        BenchmarkTable::measure("Spawn of 100 prefabs of " + std::to_string(kPrefabParts + 1) + " nodes at places of their own", kSpawns, [&] {
+            for (nodes::Node& spawned : enemies) {
+                spawned.destroy();
+            }
+
+            enemies.clear();
+            for (int place = 0; place < 100; ++place) {
+                enemies.push_back(world->instantiate(enemy, {{"position", {static_cast<float>(place), 0.0F, 0.0F}}}));
+            }
+        });
+        // clang-format on
+
+        nodes::Component light = enemies.front().getChildren().front().findComponent(engine.getService<nodes::NodesPlugin>().getComponentTypes().find("light3d"));
+        float level = 0.0F;
+        // clang-format off
+        BenchmarkTable::measure("Write of 1000 colors and 1000 numbers of a component", kSpawns, [&] {
+            for (int write = 0; write < 1000; ++write) {
+                level += 0.001F;
+                light.set("color", core::Variant::fromColor({1.0F, level, 0.5F, 1.0F}));
+                light.set("intensity", core::Variant::fromNumber(level));
+            }
+        });
+        // clang-format on
     }
 };
 
