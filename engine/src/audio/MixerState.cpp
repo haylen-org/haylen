@@ -11,6 +11,7 @@
 #include <string_view>
 #include <utility>
 
+#include "audio/VoiceResampler.hpp"
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/JobSystem.hpp"
 
@@ -97,6 +98,7 @@ void MixerState::startEngine(std::uint32_t sampleRate) {
     config.channels = layout.getChannels();
     config.sampleRate = sampleRate;
     config.monoExpansionMode = ma_mono_expansion_mode_stereo_only;
+    config.pitchResampling = VoiceResampler::configure();
     if (ma_engine_init(&config, &engine) != MA_SUCCESS) {
         throw std::runtime_error("The audio engine could not be started.");
     }
@@ -256,7 +258,7 @@ void MixerState::leaveBus(Voice& voice, const Bus& bus, Bus& target, Bus* succes
 }
 
 void MixerState::connect(Bus& bus) {
-    if (ma_sound_group_init(&engine, 0, bus.parent != nullptr ? &bus.parent->group : nullptr, &bus.group) != MA_SUCCESS) {
+    if (ma_sound_group_init(&engine, MA_SOUND_FLAG_NO_PITCH | MA_SOUND_FLAG_NO_SPATIALIZATION, bus.parent != nullptr ? &bus.parent->group : nullptr, &bus.group) != MA_SUCCESS) {
         throw std::runtime_error("The audio bus \"" + bus.name + "\" could not be created.");
     }
 

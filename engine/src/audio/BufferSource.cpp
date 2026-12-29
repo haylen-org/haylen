@@ -23,7 +23,7 @@ BufferSource::~BufferSource() {
     ma_data_source_uninit(get());
 }
 
-// A read that reaches the end of the sound comes up short, which the base of the source answers by looping or by ending the voice. The resampler of a voice holds its last frame until the next one arrives, so a voice that ends takes one frame of silence first, which brings the last frame of the sound out.
+// A read that reaches the end of the sound comes up short, which the base of the source answers by looping or by ending the voice. The resampler of a voice reads ahead of the frame it plays, so a voice that ends takes as many frames of silence first, which bring the last frames of the sound out.
 ma_result BufferSource::read(ma_data_source* source, void* frames, ma_uint64 frameCount, ma_uint64* framesRead) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
@@ -37,10 +37,11 @@ ma_result BufferSource::read(ma_data_source* source, void* frames, ma_uint64 fra
         self.leave(static_cast<float*>(frames), count);
 
         ma_uint64 delivered = count;
-        if (count < frameCount && !self.flushed && ma_data_source_is_looping(source) == MA_FALSE) {
-            std::fill_n(static_cast<float*>(frames) + count * data.channels, data.channels, 0.0F);
-            self.flushed = true;
-            ++delivered;
+        if (count < frameCount && ma_data_source_is_looping(source) == MA_FALSE) {
+            const ma_uint64 silence = std::min<ma_uint64>(frameCount - count, self.trailing);
+            std::fill_n(static_cast<float*>(frames) + count * data.channels, silence * data.channels, 0.0F);
+            self.trailing -= static_cast<std::uint32_t>(silence);
+            delivered += silence;
         }
 
         if (framesRead != nullptr) {
@@ -84,7 +85,7 @@ ma_result BufferSource::seek(ma_data_source* source, ma_uint64 frame) {
         }
 
         self.cursor.store(std::min<ma_uint64>(frame, self.sound->frames), std::memory_order_relaxed);
-        self.flushed = false;
+        self.trailing = VoiceResampler::kLookahead;
         return MA_SUCCESS;
     });
     // clang-format on

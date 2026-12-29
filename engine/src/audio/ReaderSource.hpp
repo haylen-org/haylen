@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "audio/SoundData.hpp"
+#include "audio/VoiceResampler.hpp"
 
 namespace haylen::audio {
 
@@ -83,8 +84,8 @@ class ReaderSource final {
     // The audio thread moves the cursor of the voice and the frame thread reads it.
     std::atomic<ma_uint64> cursor{0};
 
-    // Whether the audio thread took the frame of silence that follows the last frame of the sound.
-    bool flushed = false;
+    // The frames of silence after the last frame of the sound that the audio thread did not take yet.
+    std::uint32_t trailing = VoiceResampler::kLookahead;
 
     // Whether the voice played any frame, and after a move of its cursor the frames of the place it left, how many of them it played, and the frames until the new place plays in full.
     bool played = false;

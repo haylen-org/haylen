@@ -13,6 +13,7 @@
 #include "audio/MixerFixture.hpp"
 #include "haylen/audio/Effect.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::audio {
 
@@ -53,6 +54,20 @@ class VoiceSmoothnessTest : public MixerFixture {
     // The largest step that the samples of a sine take by themselves.
     [[nodiscard]] static float getSineStep(float frequency, float amplitude) {
         return amplitude * 2.0F * std::numbers::pi_v<float> * frequency / static_cast<float>(kRate);
+    }
+
+    // Returns the amplitude of the frequency in the samples.
+    [[nodiscard]] static double measure(const std::vector<float>& samples, double frequency) {
+        double real = 0.0;
+        double imaginary = 0.0;
+        for (std::size_t index = 0; index < samples.size(); ++index) {
+            const double angle = 2.0 * std::numbers::pi * frequency * static_cast<double>(index) / static_cast<double>(kRate);
+            const double window = 0.5 - 0.5 * std::cos(2.0 * std::numbers::pi * static_cast<double>(index) / static_cast<double>(samples.size()));
+            real += static_cast<double>(samples[index]) * window * std::cos(angle);
+            imaginary += static_cast<double>(samples[index]) * window * std::sin(angle);
+        }
+
+        return 4.0 * std::sqrt(real * real + imaginary * imaginary) / static_cast<double>(samples.size());
     }
 
     [[nodiscard]] static float findLargestStep(const std::vector<float>& samples) {
@@ -119,6 +134,24 @@ TEST_F(VoiceSmoothnessTest, MovesTheCursorWithoutAClick) {
     }
 
     EXPECT_LT(largest, getSineStep(200.0F, 0.5F) + 0.006F);
+}
+
+// Most music files hold 44100 samples a second, and the mix 48000. What the resampler adds to a high tone is heard as a whistle that belongs to no instrument.
+TEST_F(VoiceSmoothnessTest, ResamplesAHighToneWithoutItsImage) {
+    constexpr double kFileRate = 44100.0;
+    constexpr double kTone = 15000.0;
+    std::vector<float> samples(44100);
+    for (std::size_t index = 0; index < samples.size(); ++index) {
+        samples[index] = 0.5F * static_cast<float>(std::sin(2.0 * std::numbers::pi * kTone * static_cast<double>(index) / kFileRate));
+    }
+
+    mixer.play(decode(test::TestFiles::wav(44100, 1, samples)), {.loop = true});
+    peak(4800);
+    const std::vector<float> mixed = renderLeft(24000);
+    const double tone = measure(mixed, kTone);
+    const double image = measure(mixed, 48000.0 - (kFileRate - kTone));
+    EXPECT_NEAR(20.0 * std::log10(tone / 0.5), 0.0, 1.0) << "The tone keeps its level.";
+    EXPECT_LT(20.0 * std::log10(image / tone), -60.0);
 }
 
 } // namespace haylen::audio

@@ -218,7 +218,7 @@ audio.play(audio.newSound(table.concat(samples), {format = 'float32', sampleRate
 An audio stream plays samples that arrive while it plays. The app makes one with [`audio.newStream`](../lua-api/audio.md#audionewstreamoptions) and fills it itself, such as a synthesizer, a tracker or audio that the app decodes. A plugin can also feed one, which its native part fills from a microphone, a speech synthesizer or a radio of the network. The stream works like this:
 
 - The producer pushes samples into a lock-free ring of the stream, in its own sample rate and channels. A script pushes the samples of a frame in one call of `stream:push`, from a float buffer or a data view, never one call for each sample. Native code pushes from any thread, one thread at a time, in floats or 16-bit integers.
-- The voice reads the ring on the audio thread. It turns the samples into floats, resamples them to the rate of the mixer and spreads them over its channels.
+- The voice reads the ring on the audio thread. It turns the samples into floats, [resamples](#pitch-and-resampling) them to the rate of the mixer and spreads them over its channels.
 - A voice that finds fewer samples than it needs plays silence for the rest and counts an underrun. It never ends by itself.
 - The voice takes the options of `audio.play` that make sense for a live stream. So it plays through a bus, follows the pause through its process mode, takes effects and can be positional. A loop, a start time and a pitch variation mean nothing for it.
 - The ring has one reader, so a new voice of a stream takes it over from the voice that played it before. It has one producer too, so a script pushes only into the streams it made.
@@ -429,6 +429,10 @@ These rules make voices safe to use from any code:
 - The engine releases the voices that ended once per frame. Until then, `audio.voiceCount()` still counts them.
 - Every stop, pause and steal fades over at least 5 milliseconds, the constant `Mixer::kDeclickSeconds`. Cutting a sound in the middle of a wave would click. A voice that resumes fades in over the same short ramp. The thread that mixes runs these fades, so a stop that comes while a block is being mixed fades too.
 - The volume and the pan of a voice glide to a new value over 10 milliseconds, so a tween that moves them once in a frame leaves no steps in the sound. A voice that was silent takes them at once, so the start of a sound is never softened.
+
+### Pitch and resampling
+
+The mix runs at 48000 frames a second. A voice whose sound has another rate, or a pitch other than `1`, plays through a resampler. It weighs the 16 frames around each place of the sound, 8 on each side. So a tone of 15000 hertz in a file of 44100 keeps its level, and the image of it that the change of rate makes lies 75 decibels under it, where nobody hears it. A higher pitch cuts what lies above the range of the mix, in place of folding it back as a metallic tone. A sound of 48000 hertz at the pitch `1` plays its samples as they are.
 
 ### Pitch variation
 

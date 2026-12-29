@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "audio/SoundData.hpp"
+#include "audio/VoiceResampler.hpp"
 
 namespace haylen::audio {
 
@@ -44,8 +45,8 @@ class BufferSource final {
     std::shared_ptr<const SoundData::Content> sound;
     std::atomic<ma_uint64> cursor{0};
 
-    // Whether the mixing thread took the frame of silence that follows the last frame of the sound.
-    bool flushed = false;
+    // The frames of silence after the last frame of the sound that the mixing thread did not take yet.
+    std::uint32_t trailing = VoiceResampler::kLookahead;
 
     // Whether the voice played any frame, and after a move of its cursor the next frame of the place it left with the frames until that place falls silent.
     bool played = false;
