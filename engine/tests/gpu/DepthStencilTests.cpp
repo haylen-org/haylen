@@ -283,12 +283,13 @@ TEST_P(GpuDepthStencilTest, TellsWhetherTheDrawsOfAQueryPassedTheDepthTest) {
     const std::array<Device::ColorAttachment, 1> colors{{{.image = color}}};
     const Device::QuerySet queries = device().makeQuerySet({.count = 3, .label = "haylen-test-queries"});
 
-    // The clear leaves the depth in the middle, so of the two planes only the nearer one shows, which changes its query halfway.
+    // Of the two planes only the nearer one lies before the clear, whether the API maps clip depth from 0, to 0.25 and 0.75, or from -1, to 0.625 and 0.875. The two change places halfway.
+    constexpr float kBetween = 0.7F;
     for (const int nearer : {0, 1}) {
         const int farther = 1 - nearer;
         const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
         while ((device().getOcclusionResult(queries, nearer) != true || device().getOcclusionResult(queries, farther) != false) && std::chrono::steady_clock::now() < deadline) {
-            device().beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = depth, .clearDepth = 0.5F}, .label = "haylen-test-queries", .queries = queries});
+            device().beginPass({.colors = colors, .depthStencil = Device::DepthStencilAttachment{.image = depth, .clearDepth = kBetween}, .label = "haylen-test-queries", .queries = queries});
             device().applyPipeline(testing);
             device().beginOcclusionQuery(nearer);
             drawPlane(math::Color::white(), 0.25F);
