@@ -16,6 +16,12 @@ class SceneVisitsTest : public ::testing::Test {
         }
     }
 
+    // Lets go of what nothing holds, whose GPU objects go with the end of a frame.
+    void collect() {
+        fixture.runLua("collectgarbage() collectgarbage()");
+        fixture.frames(2);
+    }
+
     test::LuaFixture fixture;
 };
 
@@ -59,8 +65,6 @@ TEST_F(SceneVisitsTest, KeepsNothingOfTheScenesThatEnded) {
         end
 
         function census()
-            collectgarbage()
-            collectgarbage()
             local stats, held = debug.stats(), {}
             for name, value in pairs(stats.objects) do held['object ' .. name] = value.alive end
             for name, value in pairs(stats.counts) do held['count ' .. name] = value end
@@ -82,9 +86,11 @@ TEST_F(SceneVisitsTest, KeepsNothingOfTheScenesThatEnded) {
 
     // The first visit warms up what the app keeps for good, such as the programs that draw the scene.
     visit(1);
+    collect();
     fixture.runLua("first = census()");
     EXPECT_EQ(fixture.lua("return tostring(steps >= 4)"), "true");
     visit(3);
+    collect();
     EXPECT_EQ(fixture.lua("return growth(first, census())"), "");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
