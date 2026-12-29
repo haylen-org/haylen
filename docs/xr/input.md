@@ -19,8 +19,8 @@ The buttons, triggers, sticks and touches of a source reach the action map as an
 | --- | --- | --- |
 | `trigger` | `button` | How far the trigger is pressed, from 0 to 1, or the select of a source without buttons. |
 | `squeeze` | `button` | How far the grip button is pressed, or the squeeze of a hand. |
-| `thumbstick` | `vector2` | The thumbstick, with x to the right and y up. |
-| `touchpad` | `vector2` | The place of the thumb on the touchpad, with x to the right and y up. |
+| `thumbstick` | `vector2` | The thumbstick, with x to the right and y down, as every stick of the input. |
+| `touchpad` | `vector2` | The place of the thumb on the touchpad, with x to the right and y down. |
 | `thumbstickPress`, `touchpadPress` | `button` | The click of the thumbstick and of the touchpad. |
 | `primary`, `secondary` | `button` | The two buttons of the face, such as A and B or X and Y. |
 | `menu` | `button` | The menu button, which runtimes that keep it for the system never press. |

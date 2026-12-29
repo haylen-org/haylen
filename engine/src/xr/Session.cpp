@@ -1169,16 +1169,23 @@ void Session::addInputDevice(InputSource& source) {
     inputDevices.emplace(source.device, std::move(device));
 }
 
+// The runtimes of XR report their sticks with y up, and every control and every action of the input has y down, as the sticks of gamepads do, so this is the one place that turns them.
+math::Vec2 Session::toInput(math::Vec2 stick) noexcept {
+    return {stick.x, stick.y != 0.0F ? -stick.y : 0.0F};
+}
+
 void Session::writeInputDevice(const InputSource& source) {
     if (source.device == 0) {
         return;
     }
 
     const SessionClient::InputSource& reported = source.state;
+    const math::Vec2 thumbstick = toInput(reported.thumbstick);
+    const math::Vec2 touchpad = toInput(reported.touchpad);
     const auto bit = [](std::uint32_t bits, std::uint32_t button) { return (bits & button) != 0 ? 1.0F : 0.0F; };
     const auto value = [](std::uint32_t control, math::Vec4 numbers) { return input::DevicesClient::Value::toC({.control = control, .value = numbers}); };
     const std::array<HaylenInputDevicesValue, kInputControls> values{
-        value(0, {reported.trigger, 0.0F, 0.0F, 0.0F}), value(1, {reported.squeeze, 0.0F, 0.0F, 0.0F}), value(2, {reported.thumbstick.x, reported.thumbstick.y, 0.0F, 0.0F}), value(3, {reported.touchpad.x, reported.touchpad.y, 0.0F, 0.0F}), value(4, {bit(reported.buttons, kThumbstick), 0.0F, 0.0F, 0.0F}), value(5, {bit(reported.buttons, kTouchpad), 0.0F, 0.0F, 0.0F}), value(6, {bit(reported.buttons, kPrimary), 0.0F, 0.0F, 0.0F}), value(7, {bit(reported.buttons, kSecondary), 0.0F, 0.0F, 0.0F}), value(8, {bit(reported.buttons, kMenu), 0.0F, 0.0F, 0.0F}), value(9, {bit(reported.touches, kTrigger), 0.0F, 0.0F, 0.0F}), value(10, {bit(reported.touches, kThumbstick), 0.0F, 0.0F, 0.0F}), value(11, {bit(reported.touches, kTouchpad), 0.0F, 0.0F, 0.0F}), value(12, {bit(reported.touches, kPrimary), 0.0F, 0.0F, 0.0F}), value(13, {bit(reported.touches, kSecondary), 0.0F, 0.0F, 0.0F}),
+        value(0, {reported.trigger, 0.0F, 0.0F, 0.0F}), value(1, {reported.squeeze, 0.0F, 0.0F, 0.0F}), value(2, {thumbstick.x, thumbstick.y, 0.0F, 0.0F}), value(3, {touchpad.x, touchpad.y, 0.0F, 0.0F}), value(4, {bit(reported.buttons, kThumbstick), 0.0F, 0.0F, 0.0F}), value(5, {bit(reported.buttons, kTouchpad), 0.0F, 0.0F, 0.0F}), value(6, {bit(reported.buttons, kPrimary), 0.0F, 0.0F, 0.0F}), value(7, {bit(reported.buttons, kSecondary), 0.0F, 0.0F, 0.0F}), value(8, {bit(reported.buttons, kMenu), 0.0F, 0.0F, 0.0F}), value(9, {bit(reported.touches, kTrigger), 0.0F, 0.0F, 0.0F}), value(10, {bit(reported.touches, kThumbstick), 0.0F, 0.0F, 0.0F}), value(11, {bit(reported.touches, kTouchpad), 0.0F, 0.0F, 0.0F}), value(12, {bit(reported.touches, kPrimary), 0.0F, 0.0F, 0.0F}), value(13, {bit(reported.touches, kSecondary), 0.0F, 0.0F, 0.0F}),
     };
     devices.write(source.device, values);
 }
@@ -1218,7 +1225,7 @@ void Session::readActions() {
 
     for (std::uint32_t index = 0; index < count; ++index) {
         const SessionClient::ActionState read = client.getActionState(index);
-        actionSources->update(actions[index], read.value, read.vector);
+        actionSources->update(actions[index], read.value, toInput(read.vector));
     }
 }
 

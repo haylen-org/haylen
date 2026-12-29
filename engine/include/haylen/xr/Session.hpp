@@ -476,6 +476,9 @@ class Session final {
 
     void addInputDevice(InputSource& source);
     void writeInputDevice(const InputSource& source);
+
+    // Returns the values of a stick or a touchpad of a runtime as the controls and the actions of the input take them.
+    [[nodiscard]] static math::Vec2 toInput(math::Vec2 stick) noexcept;
     void removeInputDevice(HaylenHandle device) noexcept;
     void dropInputs() noexcept;
     void readActions();

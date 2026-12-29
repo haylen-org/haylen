@@ -522,7 +522,7 @@ TEST_F(XrTest, ReadsTheSourcesOfInputAsDevicesOfTheirHands) {
     EXPECT_FLOAT_EQ(trigger->value.x, 0.75F);
     const std::optional<input::Input::ControlValue> stick = input.findControl("<xrRightHand>/thumbstick");
     ASSERT_TRUE(stick.has_value());
-    EXPECT_FLOAT_EQ(stick->value.y, -1.0F);
+    EXPECT_FLOAT_EQ(stick->value.y, 1.0F);
     EXPECT_TRUE(input.isControlPressed("<xrRightHand>/primary"));
     EXPECT_TRUE(input.isControlDown("<xrRightHand>/thumbstickTouch"));
     EXPECT_FALSE(input.isControlDown("<xrRightHand>/secondary"));
@@ -583,7 +583,7 @@ TEST_F(XrTest, LetsTheRuntimeReadTheActionsOfTheAppThatBindTheHands) {
     runtime.actions = {{"grab", {.value = 1.0F}}, {"move", {.vector = {0.0F, 1.0F}}}};
     fixture.frames(1);
     EXPECT_TRUE(map.isDown("grab"));
-    EXPECT_FLOAT_EQ(map.getVector("move").y, 1.0F);
+    EXPECT_FLOAT_EQ(map.getVector("move").y, -1.0F) << "The stick that the runtime reports forward points up, as the stick of a gamepad does.";
 
     const SessionClient::Location held{.tracked = true, .pose = {.position = {0.2F, 1.1F, -0.3F}, .orientation = math::Quat::identity()}};
     const SessionClient::InputSource right{.id = 7, .handedness = Session::Handedness::Right, .targetRayMode = Session::TargetRayMode::TrackedPointer, .aim = held, .hasGrip = true, .grip = held, .squeeze = 1.0F, .buttons = Session::kSqueeze};
