@@ -66,7 +66,7 @@ void Task::run(lua_State* L, int function, int arguments) {
     int results = 0;
     const int status = lua_resume(thread, L, arguments + 1, &results);
     if (status != LUA_OK && status != LUA_YIELD) {
-        finish(Runtime::readError(thread, -1));
+        finish(thread, Runtime::readError(thread, -1));
     }
 }
 
@@ -97,7 +97,7 @@ int Task::continueBody(lua_State* L, int status, lua_KContext context) {
             return 0;
         }
 
-        task.finish(Runtime::readError(L, -1));
+        task.finish(L, Runtime::readError(L, -1));
         return 0;
     }
 
@@ -115,11 +115,13 @@ int Task::continueBody(lua_State* L, int status, lua_KContext context) {
     }
 
     if (context == kAwaited && !lua_isnil(L, -2)) {
-        task.finish(ErrorReader::read(Runtime::describeValue(L, -2)));
+        task.finish(L, ErrorReader::read(Runtime::describeValue(L, -2)));
         return 0;
     }
 
-    task.finish(std::nullopt);
+    // The value of the promise stands under its message and its failure, and the values of the function above the handler of its errors.
+    lua_settop(L, context == kAwaited ? -3 : 2);
+    task.finish(L, std::nullopt);
     return 0;
 }
 
@@ -131,7 +133,7 @@ int Task::collectHolder(lua_State* L) {
 }
 
 // A task cancelled while its own code ran goes on to its next wait, so an error of that code still reaches the completion, and only its normal end goes unreported.
-void Task::finish(const std::optional<haylen::core::AppError>& error) {
+void Task::finish(lua_State* L, const std::optional<haylen::core::AppError>& error) {
     finished = true;
     release();
 
@@ -140,7 +142,7 @@ void Task::finish(const std::optional<haylen::core::AppError>& error) {
     }
 
     try {
-        completion(error);
+        completion(L, error);
     } catch (const std::exception& exception) {
         Runtime::reportError(main, exception);
     }

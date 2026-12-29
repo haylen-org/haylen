@@ -17,14 +17,21 @@ TEST(TaskTest, RunsATaskUntilItFinishesAndSettlesItsPromise) {
         task = haylen.spawn(function()
             async.sleep(10):await()
             finished = true
+            return 'loaded', 'more'
         end)
+        silent = haylen.spawn(function() end)
+        nested = haylen.spawn(function() return haylen.spawn(function() async.sleep(10):await() return 7 end).promise end)
         async.spawn(function() settled = tostring(task.promise:await()) end)
+        async.spawn(function() quiet = tostring(silent.promise:await()) end)
+        async.spawn(function() inner = tostring(nested.promise:await()) end)
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return tostring(task.active)"), "true");
 
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return settled ~= nil") == "true"; }));
-    EXPECT_EQ(fixture.lua("return tostring(finished) .. ' ' .. settled .. ' ' .. tostring(task.active)"), "true true false");
+    EXPECT_EQ(fixture.lua("return tostring(finished) .. ' ' .. settled .. ' ' .. tostring(task.active)"), "true loaded false");
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return quiet ~= nil and inner ~= nil") == "true"; }));
+    EXPECT_EQ(fixture.lua("return quiet .. ' ' .. inner"), "nil 7");
     EXPECT_NE(fixture.lua("haylen.spawn(1)").find("function expected"), std::string::npos);
     EXPECT_NE(fixture.lua("haylen.spawn(function() end, {priority = 1})").find("Unknown option \"priority\"."), std::string::npos);
 }

@@ -564,7 +564,7 @@ A `Task`, named `haylen.Task` in messages, is work that the app started and may 
 | --- | --- | --- |
 | `task:cancel()` | method | Ends the task at the point where it waits. Its promise rejects with the failure `{code = 'cancelled', message = 'The task was cancelled.'}`, which never stops the app. Cancelling a task that ended changes nothing. |
 | `task.active` | boolean | Whether the task still runs. It is read-only. |
-| `task.promise` | promise | The promise of the task, which resolves with `true` once `fn` returns, and rejects with the error of `fn` or with the failure of its cancellation. It is read-only. |
+| `task.promise` | promise | The promise of the task, which resolves with the first value that `fn` returned, or `nil` when it returned nothing, and rejects with the error of `fn` or with the failure of its cancellation. It is read-only. |
 
 ```lua
 local haylen = require('haylen')
@@ -572,12 +572,12 @@ local timer = require('haylen.timer')
 
 local task = haylen.spawn(function()
     timer.waitAsync(1):await()
-    print('One second passed.')
+    return 'One second passed.'
 end)
 
 haylen.spawn(function()
-    local done, message = task.promise:await()
-    print(done and 'The task finished.' or message)
+    local text, message = task.promise:await()
+    print(text or message)
 end)
 
 task:cancel()

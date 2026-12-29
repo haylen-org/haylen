@@ -69,7 +69,7 @@ void ScriptedPackSource::acquire(const std::string& pack, std::function<void(con
     lua_pushcclosure(L, &lua::Binding::native<&reportProgress>, 1);
 
     // clang-format off
-    lua::Task::start(L, runner, 3, ownerIndex, [answer, pack](const std::optional<haylen::core::AppError>& error) {
+    lua::Task::start(L, runner, 3, ownerIndex, [answer, pack](lua_State*, const std::optional<haylen::core::AppError>& error) {
         if (error) {
             answer->deliver(haylen::content::Error(haylen::content::Error::Code::StoreAssetUnavailable, "The source of packs failed to deliver the pack \"" + pack + "\". " + error->getMessage()));
         }

@@ -14,8 +14,8 @@ namespace haylen::lua {
 // A Lua function that runs in a coroutine of its own, waits on promises with `:await()` like a task of `async.spawn` and can be cancelled like one. A function that returns a promise finishes once the promise settles.
 class Task final : public Work, public std::enable_shared_from_this<Task> {
   public:
-    // Receives the error of a task that failed, or nothing once it finished.
-    using Completion = std::function<void(const std::optional<haylen::core::AppError>& error)>;
+    // Receives the error of a task that failed, or nothing once it finished, when the first value of its function, or the value of the promise that the function returned, stands at the top of the stack of the state.
+    using Completion = std::function<void(lua_State* L, const std::optional<haylen::core::AppError>& error)>;
 
     // Runs once when the task stops before it finished: when `cancel` stops it, or when its code raises the failure of a cancellation, a table whose `code` is `cancelled`.
     using Cancelled = std::function<void()>;
@@ -48,7 +48,7 @@ class Task final : public Work, public std::enable_shared_from_this<Task> {
     static int collectHolder(lua_State* L);
 
     void run(lua_State* L, int function, int arguments);
-    void finish(const std::optional<haylen::core::AppError>& error);
+    void finish(lua_State* L, const std::optional<haylen::core::AppError>& error);
     void stopCancelled();
     void release() noexcept;
 

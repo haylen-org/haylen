@@ -141,7 +141,7 @@ void ScriptedPageSource::load(std::size_t page) {
     lua_State* main = state;
 
     // clang-format off
-    lua::Task::start(L, lua_gettop(L) - 1, 1, 0, [main](const std::optional<haylen::core::AppError>& error) {
+    lua::Task::start(L, lua_gettop(L) - 1, 1, 0, [main](lua_State*, const std::optional<haylen::core::AppError>& error) {
         if (error) {
             lua::Runtime::reportError(main, *error);
         }

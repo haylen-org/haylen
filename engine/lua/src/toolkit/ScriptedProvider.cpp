@@ -157,7 +157,7 @@ void ScriptedProvider::callCompleting(lua_State* L, const char* function, int ar
     new (lua_newuserdatauv(L, sizeof(PendingAnswer), 0)) PendingAnswer{.failure = failure, .function = function, .service = serviceName};
 
     // clang-format off
-    const std::shared_ptr<Task> task = Task::start(L, promise + 1, 3, 0, [main = Runtime::getMainThread(L)](const std::optional<haylen::core::AppError>& error) {
+    const std::shared_ptr<Task> task = Task::start(L, promise + 1, 3, 0, [main = Runtime::getMainThread(L)](lua_State*, const std::optional<haylen::core::AppError>& error) {
         if (error) {
             Runtime::reportError(main, *error);
         }

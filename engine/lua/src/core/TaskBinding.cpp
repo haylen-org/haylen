@@ -1,5 +1,6 @@
 #include "core/TaskBinding.hpp"
 
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -9,6 +10,7 @@
 #include "haylen/lua/Cancellation.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
+#include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -17,7 +19,7 @@
 
 namespace haylen::lua::core {
 
-// Runs `fn` as a task with `spawn(fn, {owner})` and returns the task. A task without an `owner` belongs to the default owner, and its errors reach the error screen with their stack while its promise rejects with them too.
+// Runs `fn` as a task with `spawn(fn, {owner})` and returns the task, whose promise resolves with the first value of `fn`. A task without an `owner` belongs to the default owner, and its errors reach the error screen with their stack while its promise rejects with them too.
 int TaskBinding::spawn(lua_State* L) {
     luaL_checktype(L, 1, LUA_TFUNCTION);
     const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 2, {kSpawnFields}));
@@ -25,9 +27,10 @@ int TaskBinding::spawn(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
     const lua::Promise promise(lua::Runtime::getEngine(L));
     // clang-format off
-    std::shared_ptr<lua::Task> task = lua::Task::start(L, 1, 0, owner, [main, promise](const std::optional<haylen::core::AppError>& error) {
+    std::shared_ptr<lua::Task> task = lua::Task::start(L, 1, 0, owner, [main, promise](lua_State* finished, const std::optional<haylen::core::AppError>& error) {
         if (!error) {
-            promise.resolveWith([](lua_State* state) { lua_pushboolean(state, 1); });
+            const auto value = std::make_shared<lua::Reference>(finished, -1);
+            promise.resolveWith([value](lua_State* state) { value->push(state); });
             return;
         }
 

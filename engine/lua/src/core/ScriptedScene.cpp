@@ -112,7 +112,7 @@ void ScriptedScene::load(haylen::core::Engine&, haylen::core::SceneLoad& context
         lua_pushvalue(L, self);
         lua::core::SceneBinding::pushLoad(L, context);
         auto deferral = std::make_shared<haylen::core::SceneLoad::Deferral>(context.defer());
-        Task::start(L, self + 1, 2, self, [deferral](const std::optional<haylen::core::AppError>& error) {
+        Task::start(L, self + 1, 2, self, [deferral](lua_State*, const std::optional<haylen::core::AppError>& error) {
             if (error) {
                 deferral->fail(*error);
                 return;
