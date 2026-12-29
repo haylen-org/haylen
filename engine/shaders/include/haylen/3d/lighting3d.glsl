@@ -1292,8 +1292,10 @@ vec3 haylen_light_area(int index, HaylenLobes lobes, vec3 n, vec3 v, vec3 p) {
 }
 
 #ifdef HAYLEN_OCCLUSION
-// The occlusion image of the light of the screen at the pixel, which the lit surface reads once.
-vec4 haylen_screen_shares = vec4(1.0);
+// The occlusion image of the light of the screen at the pixel, which every light that needs it reads again. The Vulkan driver of the Adreno 610 loses the light of whole pixels when one of its values lives through the loop of the lights.
+vec4 haylen_screen_shares() {
+    return haylen_screen_texel(haylen_view_occlusion, min(ivec2(gl_FragCoord.xy), haylen_screen_last(haylen_view_occlusion)));
+}
 
 // The share of the direct light of a directional, point or spot light that its contact shadows, stencil volumes and planar shadows leave, from the channel of the occlusion image that its fourth extra names beside the radius of its source, or all of it for a light without them and on an instance that takes no shadows.
 float haylen_contact_share(int index) {
@@ -1302,7 +1304,12 @@ float haylen_contact_share(int index) {
     }
 
     int channel = int(haylen_light_extra(index).w + 0.5) % 4;
-    return channel == 1 ? haylen_screen_shares.g : (channel == 2 ? haylen_screen_shares.b : (channel == 3 ? haylen_screen_shares.a : 1.0));
+    if (channel == 0) {
+        return 1.0;
+    }
+
+    vec4 shares = haylen_screen_shares();
+    return channel == 1 ? shares.g : (channel == 2 ? shares.b : shares.a);
 }
 #endif
 
@@ -1694,9 +1701,6 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     vec3 ambient = vec3(0.0);
     vec3 sky = vec3(0.0);
     int count = int(haylen_light_counts.x + 0.5);
-#ifdef HAYLEN_OCCLUSION
-    haylen_screen_shares = haylen_screen_texel(haylen_view_occlusion, min(ivec2(gl_FragCoord.xy), haylen_screen_last(haylen_view_occlusion)));
-#endif
 
     // The lights without a position come first and those of the cluster of the pixel after them, in one loop, so the program holds the light of each once.
     int cluster = haylen_find_cluster(dot(haylen_depth_row, vec4(p, 1.0)));
@@ -1785,7 +1789,7 @@ vec3 haylen_light_surface(vec3 n, vec3 v, vec3 p, vec3 surface_normal, vec3 base
     }
 
 #ifdef HAYLEN_OCCLUSION
-    occlusion *= mix(1.0, haylen_screen_shares.r, haylen_screen_light.x);
+    occlusion *= mix(1.0, haylen_screen_shares().r, haylen_screen_light.x);
 #endif
     // A sky that gives a surface facing it the illuminance E has the radiance E / pi in every direction. The light that a light map baked takes the place of the light of the sky by its share.
     ambient = mix(ambient, baked_light.rgb, baked_light.a);
