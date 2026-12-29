@@ -40,6 +40,8 @@ abstract class HaylenUiTestCase {
     companion object {
         const val TIMEOUT = 60_000L
         const val POLL = 250L
+        // The time between two samples of a finger, as a panel of 120 hertz reports them.
+        const val SAMPLE_MILLISECONDS = 8
         // The extra of the launch intent that the engine reads its launch arguments from.
         const val ARGUMENTS_EXTRA = "dev.haylen.arguments"
         // The package of the resources of the permission controller, which shows the dialogs and the settings of the permissions, and keeps this name on the devices with the services of Google too.
@@ -272,9 +274,28 @@ abstract class HaylenUiTestCase {
         waitFor(Pattern.compile(Pattern.quote(label), Pattern.CASE_INSENSITIVE)).click()
     }
 
-    // Moves a finger over the screen in the time, or holds it in place. The command of the system keeps that time, while a swipe of UI Automator waits for the app at each of its steps, so on a slow device its finger would crawl, fling nothing and take most of a minute.
+    // Moves a finger over the screen in the time, or holds it in place, as the panel of a phone reports it: a press, a sample at each step and a lift where the last sample lay. The samples carry the times of the movement and wait for nothing, so an app that draws few frames hears the same finger as a quick one. The command "input swipe" of the system waits until the app took each event, so an app that takes longer for the press than the swipe lasts receives only a press and a lift far apart, which no finger does and which scrolls no list.
     fun swipe(fromX: Int, fromY: Int, toX: Int, toY: Int, milliseconds: Int) {
-        device.executeShellCommand("input swipe $fromX $fromY $toX $toY $milliseconds")
+        val start = SystemClock.uptimeMillis()
+        val steps = maxOf(1, milliseconds / SAMPLE_MILLISECONDS)
+        injectTouch(MotionEvent.ACTION_DOWN, start, start, fromX.toFloat(), fromY.toFloat())
+
+        for (step in 1..steps) {
+            val time = start + milliseconds * step / steps
+            val share = step.toFloat() / steps
+            Thread.sleep(maxOf(0L, time - SystemClock.uptimeMillis()))
+            injectTouch(MotionEvent.ACTION_MOVE, start, time, fromX + (toX - fromX) * share, fromY + (toY - fromY) * share)
+        }
+        injectTouch(MotionEvent.ACTION_UP, start, start + milliseconds, toX.toFloat(), toY.toFloat())
+    }
+
+    // Hands the system one event of a finger with the time that it happened, without a wait for the app.
+    private fun injectTouch(action: Int, start: Long, time: Long, x: Float, y: Float) {
+        val event = MotionEvent.obtain(start, time, action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        val injected = instrumentation.uiAutomation.injectInputEvent(event, false)
+        event.recycle()
+        assertTrue("The system refused the finger at $x, $y.", injected)
     }
 
     // Checks the condition four times a second until it holds or the time ends, and returns whether it held.
@@ -423,13 +444,8 @@ abstract class HaylenUiTestCase {
     // Taps a point with a press and a release that carry the same time and reach the system together, as one queue that the system delivers in order, so a slow emulator never holds the finger down long enough for a long press, which a key of the keyboard reads as its second character.
     private fun tapAtOnce(point: Point) {
         val time = SystemClock.uptimeMillis()
-        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
-            val event = MotionEvent.obtain(time, time, action, point.x.toFloat(), point.y.toFloat(), 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            val injected = instrumentation.uiAutomation.injectInputEvent(event, false)
-            event.recycle()
-            assertTrue("The system refused the tap at ${point.x}, ${point.y}.", injected)
-        }
+        injectTouch(MotionEvent.ACTION_DOWN, time, time, point.x.toFloat(), point.y.toFloat())
+        injectTouch(MotionEvent.ACTION_UP, time, time, point.x.toFloat(), point.y.toFloat())
     }
 
     // The keys of the keyboard of the system. Gboard names the view of each key by its place on the keyboard, such as "D09" for the ninth key of the top row of letters or "key_pos_space", while the suggestions above the keys have no name and take the word they offer as their description, so a suggestion that reads as a key, such as the word "l", never takes a tap.
