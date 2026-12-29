@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <functional>
@@ -10,7 +11,6 @@
 #include <string>
 #include <vector>
 
-#include "2d/graphics/RendererState2D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/2d/graphics/BlurMap2D.hpp"
 #include "haylen/2d/graphics/Camera2D.hpp"
@@ -19,8 +19,11 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/Gradient.hpp"
+#include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/Viewport.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/text/Font.hpp"
@@ -149,13 +152,68 @@ TEST_F(Group2DTest, DrawsTheCanvasOfAMaskOnTheScreen) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
-    ASSERT_EQ(frame.passes.size(), 3U);
+    ASSERT_EQ(frame.passes.size(), 2U);
     EXPECT_FALSE(frame.passes[0].swapchain);
-    EXPECT_EQ(frame.passes[0].draws, 1);
-    EXPECT_FALSE(frame.passes[1].swapchain);
-    EXPECT_EQ(frame.passes[1].draws, 1);
-    EXPECT_TRUE(frame.passes[2].swapchain);
-    EXPECT_EQ(frame.passes[2].draws, 3);
+    EXPECT_EQ(frame.passes[0].draws, 2);
+    EXPECT_TRUE(frame.passes[1].swapchain);
+    EXPECT_EQ(frame.passes[1].draws, 3);
+}
+
+// Masks as small as the stones of a floor share images no larger than what they show, so they all cost one pass beside the pass of the canvas.
+TEST_F(Group2DTest, DrawsSmallMasksSideBySideInOnePass) {
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(camera);
+        for (int index = 0; index < 40; ++index) {
+            const math::Vec2 place{static_cast<float>(index % 8) * 40.0F - 160.0F, static_cast<float>(index / 8) * 40.0F - 100.0F};
+            renderer.pushMask({});
+            renderer.drawCircle(place, 12.0F, math::Color::white());
+            renderer.endMaskShape();
+            renderer.drawRect({-400.0F, -300.0F, 800.0F, 600.0F}, math::Color::white());
+            renderer.popMask();
+        }
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+    EXPECT_EQ(stats.passes, 1U);
+
+    const graphics::RenderGraph::Description graph = fixture.engine().getFrameComposer().getRenderGraph().getDescription();
+    // clang-format off
+    const auto shared = std::ranges::find_if(graph.images, [](const graphics::RenderGraph::Description::ImageInfo& image) {
+        return !image.imported;
+    });
+    // clang-format on
+    ASSERT_NE(shared, graph.images.end());
+    const math::Vec2 screen = fixture.engine().getService<graphics::Viewport>().getFramebufferSize();
+    EXPECT_LT(static_cast<float>(shared->desc.width * shared->desc.height), screen.x * screen.y * 0.25F);
+}
+
+// A mask whose content lies past its shape or its clip, and a group without draws, show nothing, so they cost no pass and no draw.
+TEST_F(Group2DTest, SkipsTheGroupsThatShowNothing) {
+    // clang-format off
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(camera);
+        renderer.pushMask({});
+        renderer.drawCircle({-60.0F, 0.0F}, 20.0F, math::Color::white());
+        renderer.endMaskShape();
+        renderer.drawRect({20.0F, -20.0F, 40.0F, 40.0F}, math::Color::white());
+        renderer.popMask();
+        renderer.beginGroup({});
+        renderer.endGroup();
+        renderer.pushClip({-60.0F, -60.0F, 40.0F, 40.0F});
+        renderer.beginGroup({});
+        renderer.drawRect({20.0F, -20.0F, 40.0F, 40.0F}, math::Color::white());
+        renderer.endGroup();
+        renderer.popClip();
+    }));
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    const gpu::NullDevice::FrameRecord& frame = fixture.device().getGpu().getLastFrame();
+    ASSERT_EQ(frame.passes.size(), 1U);
+    EXPECT_EQ(frame.passes[0].draws, 0);
 }
 
 // A group that a hover fades in and out takes back the image it left in the frames before, and the spare image goes back to the device once it waited longer than its age.
@@ -178,7 +236,7 @@ TEST_F(Group2DTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     static_cast<void>(test::FrameRenderer::renderOnce(fixture, drawPlain));
-    fixture.frames(static_cast<int>(RendererState2D::kSpareGroupFrames) + 2);
+    fixture.frames(static_cast<int>(graphics::RenderGraph::kSpareFrames) + 2);
     EXPECT_LT(gpu.getImageCount(), withGroup);
 }
 

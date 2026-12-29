@@ -1257,16 +1257,17 @@ Renderer2D::CanvasKind Renderer2D::getCanvasKind() const {
     return state->getCanvas().kind;
 }
 
-// The canvas of a group shares the view and the options of the canvas it draws over, without a clear color, lighting or post-processing, and renders into an image with the pixel size of its pass and the range of that canvas.
+// The canvas of a group shares the view and the options of the canvas it draws over, without a clear color, lighting or post-processing, and renders into an image of the frame with the pixels of its pass and the range of that canvas.
 void Renderer2D::openGroup(GroupScope2D scope) {
     const Canvas2D& parent = state->getCanvas();
     Canvas2D next{.kind = Canvas2D::Kind::Target, .options = parent.options, .viewSize = parent.viewSize, .view = parent.view, .group = true};
     next.options.clear = math::Color::transparent();
     next.options.ambientLight.reset();
     next.options.postProcess.reset();
-    scope.target = state->acquireGroupTarget(state->getPassRect(parent).getSize(), parent.getColorFormat());
-    next.target = state->groupTargets[scope.target].image;
-    next.groupTarget = scope.target;
+    const math::Vec2 pass = state->getPassRect(parent).getSize();
+    scope.image = state->groupImages.size();
+    next.groupImage = scope.image;
+    FrameStorage2D::append(state->groupImages, {.pass = pass, .part = {0.0F, 0.0F, pass.x, pass.y}});
 
     // Draws that cover no pixel, such as those of a panel that grows from nothing, leave the blurs of the filter nothing to spread.
     if (!scope.filter.isEmpty() && !state->coversPixels()) {
@@ -1307,7 +1308,7 @@ void Renderer2D::openGroup(GroupScope2D scope) {
 }
 
 // The draws and metaballs of a group and of the groups inside it move ahead of those of the canvas it drew over, which keeps the draws of every canvas in one run, and its canvas moves ahead of that canvas, so its image renders first.
-graphics::Texture Renderer2D::closeGroup() {
+void Renderer2D::closeGroup() {
     const GroupScope2D& scope = state->groups.back();
     state->closeCanvas();
     std::vector<Canvas2D>& canvases = state->canvases;
@@ -1356,11 +1357,10 @@ graphics::Texture Renderer2D::closeGroup() {
     state->savedLayerOffsets.resize(scope.layerOffsetStart);
     state->layerOffset = scope.layerOffset;
     state->canvasOpen = true;
-    return state->groupTargets[scope.target].image.getTexture();
 }
 
 // The drop shadow of a filter draws under the image, in the blend of plain transparency, and the image draws with its blend.
-void Renderer2D::composite(const GroupScope2D& scope, const graphics::Texture& image) {
+void Renderer2D::composite(const GroupScope2D& scope) {
     using Mode = graphics::BlendMode::Type;
     DrawOrder2D order = scope.order;
     const bool backdrop = graphics::BlendMode::readsBackdrop(order.blend);
@@ -1375,39 +1375,43 @@ void Renderer2D::composite(const GroupScope2D& scope, const graphics::Texture& i
 
     const Filter2D& filter = scope.filter;
     const bool blurs = filter.blur > 0.0F || (filter.blurMap && filter.blurMap->blurs());
+
+    // A blur, a drop shadow, a blend that replaces what lies below and a color matrix that shows empty pixels change pixels that the group never drew, and a dither reads its mask around the pixel.
+    state->groupImages[scope.image].whole = blurs || filter.dropShadow || order.blend == Mode::Opaque || filter.colors.values.back() > 0.0F;
+    if (scope.shape) {
+        state->groupImages[*scope.shape].whole = scope.dither > 0.0F;
+    }
+
     const BlendDraw2D::Source blurred = blurs ? BlendDraw2D::Source::Blur : BlendDraw2D::Source::Image;
     if (filter.dropShadow) {
         const Filter2D::DropShadow& shadow = *filter.dropShadow;
         const BlendDraw2D::Source source = shadow.blur > 0.0F ? BlendDraw2D::Source::Shadow : blurred;
         DrawOrder2D under = order;
         under.blend = Mode::Premultiplied;
-        addComposite(scope, image, under, false, {.colors = filter.colors.then(getShadowMatrix(shadow.color)), .source = source, .offset = shadow.offset, .dropShadow = true});
+        addComposite(scope, under, false, {.colors = filter.colors.then(getShadowMatrix(shadow.color)), .source = source, .offset = shadow.offset, .dropShadow = true});
     }
 
-    addComposite(scope, image, order, backdrop, {.colors = filter.colors, .source = blurred});
+    addComposite(scope, order, backdrop, {.colors = filter.colors, .source = blurred});
 }
 
 // The image covers the view of the canvas, moved by the offset, so its corners follow the view however it turns or stretches, and it draws in the coordinates of the canvas without the transforms and tints its draws took. Plain transparency composites the premultiplied image as it is, the blends of the GPU take its colors straight, and a blend that mixes with what lies below reads a copy of it.
-void Renderer2D::addComposite(const GroupScope2D& scope, const graphics::Texture& image, const DrawOrder2D& order, bool backdrop, const CompositeLook2D& look) {
+void Renderer2D::addComposite(const GroupScope2D& scope, const DrawOrder2D& order, bool backdrop, const CompositeLook2D& look) {
     const bool straighten = !backdrop && order.blend != graphics::BlendMode::Type::Premultiplied;
     const Canvas2D& canvas = state->getCanvas();
     const math::Transform2D inverse = canvas.view.getInverse();
     const math::Vec2 origin = inverse.apply(math::Vec2{}) + look.offset;
     const math::Vec2 rows = inverse.applyVector({canvas.viewSize.x, 0.0F});
     const math::Vec2 columns = inverse.applyVector({0.0F, canvas.viewSize.y});
-    const bool masked = scope.shape.isValid();
-    const ImageBlend2D blend{.pattern = ImageBlend2D::Pattern::Mask, .from = image, .to = masked ? scope.shape : state->white, .progress = masked ? 1.0F : 0.0F, .reversed = scope.outside};
-    state->retain(blend.from);
-    state->retain(blend.to);
+    const ImageBlend2D blend{.pattern = ImageBlend2D::Pattern::Mask, .from = state->white, .to = state->white, .progress = scope.shape ? 1.0F : 0.0F, .reversed = scope.outside};
     const float bottom = std::max({origin.y, origin.y + rows.y, origin.y + columns.y, origin.y + rows.y + columns.y});
-    DrawItem2D& item = state->addItem(backdrop ? Program2D::Backdrop : Program2D::ImageBlend, order, image.getResource().get(), bottom);
+    DrawItem2D& item = state->addItem(backdrop ? Program2D::Backdrop : Program2D::ImageBlend, order, state->white.getResource().get(), bottom);
     item.key = DrawItem2D::makeKey(order, state->layerOffset, canvas.options.sort, bottom);
     item.transform = {};
     item.tint = math::Color::white();
     item.first = static_cast<std::uint32_t>(state->blends.size());
     item.count = 1;
     item.features = look.colors.isIdentity() ? 0 : BlendDraw2D::kFilteredFeature;
-    FrameStorage2D::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten, .colors = look.colors, .source = look.source, .dropShadow = look.dropShadow, .group = scope.target});
+    FrameStorage2D::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten, .colors = look.colors, .source = look.source, .dropShadow = look.dropShadow, .group = scope.image, .shape = scope.shape});
 }
 
 // The shadow keeps the coverage of the image in its own color.
@@ -1499,9 +1503,9 @@ void Renderer2D::endGroup() {
     const GroupScope2D& open = state->groups.back();
     if (open.stage == GroupScope2D::Stage::MaskContent && open.groupMask) {
         const GroupScope2D mask = open;
-        const graphics::Texture image = closeGroup();
+        closeGroup();
         state->groups.pop_back();
-        composite(mask, image);
+        composite(mask);
         if (!mask.innerMask) {
             return;
         }
@@ -1510,9 +1514,9 @@ void Renderer2D::endGroup() {
     }
 
     const GroupScope2D scope = state->groups.back();
-    const graphics::Texture image = closeGroup();
+    closeGroup();
     state->groups.pop_back();
-    composite(scope, image);
+    composite(scope);
 }
 
 void Renderer2D::pushMask(const MaskOptions& options) {
@@ -1529,7 +1533,8 @@ void Renderer2D::endMaskShape() {
     }
 
     GroupScope2D scope = state->groups.back();
-    scope.shape = closeGroup();
+    scope.shape = scope.image;
+    closeGroup();
     state->groups.pop_back();
     scope.stage = GroupScope2D::Stage::MaskContent;
     openGroup(std::move(scope));
@@ -1541,9 +1546,9 @@ void Renderer2D::popMask() {
     }
 
     const GroupScope2D scope = state->groups.back();
-    const graphics::Texture image = closeGroup();
+    closeGroup();
     state->groups.pop_back();
-    composite(scope, image);
+    composite(scope);
 }
 
 std::size_t Renderer2D::getOpenGroupCount() const noexcept {

@@ -496,13 +496,13 @@ class Renderer2D final : public graphics::FrameSource {
     static void requireRecord(const graphics::Buffer& arguments, std::size_t offset, std::size_t size);
     [[nodiscard]] std::int32_t addBufferDraw(graphics::Buffer vertices, graphics::Buffer indices, graphics::Buffer arguments, std::size_t offset);
 
-    // Opens the canvas of a group over the open canvas, and closes it again, moving its draws ahead of those of the canvas it drew over, which then opens again, and returns its image.
+    // Opens the canvas of a group over the open canvas, and closes it again, moving its draws ahead of those of the canvas it drew over, which then opens again.
     void openGroup(GroupScope2D scope);
-    graphics::Texture closeGroup();
+    void closeGroup();
 
     // Draws the image of a group that ended into the canvas it drew over, under its drop shadow when its filter has one, and draws the mask of a group as the shape of its mask.
-    void composite(const GroupScope2D& scope, const graphics::Texture& image);
-    void addComposite(const GroupScope2D& scope, const graphics::Texture& image, const DrawOrder2D& order, bool backdrop, const CompositeLook2D& look);
+    void composite(const GroupScope2D& scope);
+    void addComposite(const GroupScope2D& scope, const DrawOrder2D& order, bool backdrop, const CompositeLook2D& look);
     void drawGroupMask(const GroupMask& mask);
     [[nodiscard]] static Filter2D::ColorMatrix getShadowMatrix(math::Color color) noexcept;
 

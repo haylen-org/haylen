@@ -10,19 +10,24 @@ layout(binding=0) uniform blend_vs_params {
     vec4 placement;
     // The edge along its columns in xy.
     vec4 columns;
+    // The part of the first image and of the second one that the area shows, the corner in xy and the size in zw.
+    vec4 from_part;
+    vec4 to_part;
     // 1 when the blend mode of the draw expects colors premultiplied by their alpha.
     float premultiply;
 };
 
 in vec2 corner;
 out vec2 uv;
+out vec2 to_uv;
 flat out float haylen_output_premultiply;
 out vec2 haylen_output_point;
 
 void main() {
     haylen_output_point = placement.xy + corner.x * placement.zw + corner.y * columns.xy;
     gl_Position = view_projection * vec4(haylen_output_point, 0.0, 1.0);
-    uv = corner;
+    uv = from_part.xy + corner * from_part.zw;
+    to_uv = to_part.xy + corner * to_part.zw;
     haylen_output_premultiply = premultiply;
 }
 @end
@@ -50,6 +55,7 @@ layout(binding=1) uniform texture2D to_texture;
 layout(binding=0) uniform sampler blend_sampler;
 
 in vec2 uv;
+in vec2 to_uv;
 
 @include_block haylen_output
 
@@ -167,7 +173,7 @@ float dither_threshold(vec2 cell) {
     return (float(order) + 0.5) / 16.0;
 }
 
-// The point of the images at the middle of the cell of the canvas that the pixel lies in, through how the point of the canvas and the point of the images change from one pixel to the next, so every pixel of a cell reads the same coverage.
+// The point of the second image at the middle of the cell of the canvas that the pixel lies in, through how the point of the canvas and the point of the image change from one pixel to the next, so every pixel of a cell reads the same coverage.
 vec2 cell_middle(float size) {
     vec2 point = haylen_output_point;
     vec2 shift = (floor(point / size) + 0.5) * size - point;
@@ -175,12 +181,12 @@ vec2 cell_middle(float size) {
     vec2 down = dFdy(point);
     float determinant = across.x * down.y - down.x * across.y;
     vec2 steps = vec2(shift.x * down.y - down.x * shift.y, across.x * shift.y - shift.x * across.y) / (abs(determinant) > 0.0000001 ? determinant : 0.0000001);
-    return uv + steps.x * dFdx(uv) + steps.y * dFdy(uv);
+    return to_uv + steps.x * dFdx(to_uv) + steps.y * dFdy(to_uv);
 }
 
 // The first image shows where the second one covers, or where it does not when reversed, and the progress moves from the whole first image to the masked one. The share that shows takes the opacity, and a dither shows each cell of the canvas whole where the share at the middle of the cell passes its threshold and not at all elsewhere.
 vec4 masked(float progress) {
-    float cover = sample_to(fade.z > 0.0 ? cell_middle(fade.z) : uv).a;
+    float cover = sample_to(fade.z > 0.0 ? cell_middle(fade.z) : to_uv).a;
     cover = settings.z > 0.5 ? 1.0 - cover : cover;
     float share = mix(1.0, cover, progress) * fade.x;
     if (fade.z > 0.0) {

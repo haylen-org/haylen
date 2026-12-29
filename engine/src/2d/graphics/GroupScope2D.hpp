@@ -2,10 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "haylen/2d/graphics/DrawOrder2D.hpp"
 #include "haylen/2d/graphics/Filter2D.hpp"
-#include "haylen/graphics/Texture.hpp"
 
 namespace haylen::graphics2d {
 
@@ -21,7 +21,7 @@ struct GroupScope2D {
     std::size_t parent = 0;
     std::size_t itemStart = 0;
     std::size_t metaballStart = 0;
-    std::size_t target = 0;
+    std::size_t image = 0;
     std::size_t clipStart = 0;
     std::size_t fadeEdgeStart = 0;
     std::size_t fadeMarkStart = 0;
@@ -37,8 +37,8 @@ struct GroupScope2D {
     bool groupMask = false;
     bool innerMask = false;
 
-    // The image the shape of a mask drew, which its content shows through.
-    graphics::Texture shape{};
+    // The image of the shape of a mask, which its content shows through.
+    std::optional<std::size_t> shape{};
 };
 
 } // namespace haylen::graphics2d

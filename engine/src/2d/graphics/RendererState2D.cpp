@@ -247,6 +247,11 @@ bool RendererState2D::isKeptImage() const {
 }
 
 math::Rect2D RendererState2D::getPassRect(const Canvas2D& canvas) const {
+    if (canvas.group) {
+        const GroupImage2D& group = groupImages[canvas.groupImage];
+        return {group.place.x, group.place.y, group.part.width, group.part.height};
+    }
+
     math::Rect2D destination = pixelRect;
     if (canvas.kind == Canvas2D::Kind::Target) {
         destination = {0.0F, 0.0F, canvas.target.getSize().x, canvas.target.getSize().y};
@@ -430,58 +435,6 @@ void RendererState2D::clearPlacement() noexcept {
     openClips.clear();
 }
 
-std::size_t RendererState2D::acquireGroupTarget(math::Vec2 size, gpu::Device::PixelFormat format) {
-    const int width = std::max(1, static_cast<int>(std::lround(size.x)));
-    const int height = std::max(1, static_cast<int>(std::lround(size.y)));
-    const std::size_t index = groupTargetsUsed++;
-    if (groupTargets.size() <= index) {
-        groupTargets.resize(index + 1);
-    }
-
-    // A group takes the images of the group at its place in the frame before, or the spare images of its size and format, and only a size and format that no image has makes new ones.
-    // clang-format off
-    const auto matches = [width, height, format](const GroupTargets2D& targets) {
-        return targets.image.isValid() && targets.image.getWidth() == width && targets.image.getHeight() == height && targets.image.getTexture().getFormat() == format;
-    };
-    // clang-format on
-    GroupTargets2D& targets = groupTargets[index];
-    if (matches(targets)) {
-        return index;
-    }
-
-    if (targets.image.isValid()) {
-        spareGroupTargets.push_back({.targets = std::move(targets), .frame = frame});
-    }
-
-    for (SpareGroupTargets& spare : spareGroupTargets) {
-        if (matches(spare.targets)) {
-            targets = std::move(spare.targets);
-            std::swap(spare, spareGroupTargets.back());
-            spareGroupTargets.pop_back();
-            return index;
-        }
-    }
-
-    targets = {};
-    targets.image = device.createRenderTarget(width, height, {.filter = graphics::Texture::Filter::Linear}, {.colors = {format}, .announcesLoss = false});
-    return index;
-}
-
-void RendererState2D::trimSpareGroupTargets() noexcept {
-    std::erase_if(spareGroupTargets, [this](const SpareGroupTargets& spare) { return frame - spare.frame > kSpareGroupFrames; });
-
-    std::size_t bytes = 0;
-    for (const SpareGroupTargets& spare : spareGroupTargets) {
-        bytes += spare.targets.getBytes();
-    }
-
-    while (bytes > kSpareGroupBytes) {
-        const auto oldest = std::ranges::min_element(spareGroupTargets, {}, &SpareGroupTargets::frame);
-        bytes -= oldest->targets.getBytes();
-        spareGroupTargets.erase(oldest);
-    }
-}
-
 void RendererState2D::closeCanvas() {
     if (!canvasOpen) {
         return;
@@ -512,17 +465,7 @@ void RendererState2D::resetFrame() {
     savedFadeEdges.clear();
     savedFadeMarks.clear();
     savedLayerOffsets.clear();
-
-    // Images past what this frame used wait as spares for a group that comes back.
-    for (std::size_t index = groupTargetsUsed; index < groupTargets.size(); ++index) {
-        if (groupTargets[index].image.isValid()) {
-            spareGroupTargets.push_back({.targets = std::move(groupTargets[index]), .frame = frame});
-        }
-    }
-
-    groupTargets.resize(groupTargetsUsed);
-    groupTargetsUsed = 0;
-    trimSpareGroupTargets();
+    groupImages.clear();
     items.clear();
     commands.clear();
     canvases.clear();

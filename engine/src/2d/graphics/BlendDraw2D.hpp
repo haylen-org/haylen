@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "haylen/2d/graphics/Filter2D.hpp"
 #include "haylen/2d/graphics/ImageBlend2D.hpp"
@@ -31,7 +32,10 @@ struct BlendDraw2D {
 
     // Whether the draw is the drop shadow under the image of its group.
     bool dropShadow = false;
-    std::size_t group = 0;
+
+    // The group whose image composites and the group that drew the shape of its mask, which take the place of the images of the blend.
+    std::optional<std::size_t> group{};
+    std::optional<std::size_t> shape{};
 };
 
 } // namespace haylen::graphics2d

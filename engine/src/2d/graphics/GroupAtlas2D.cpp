@@ -1,0 +1,47 @@
+#include "2d/graphics/GroupAtlas2D.hpp"
+
+#include <algorithm>
+
+#include "2d/graphics/FrameStorage2D.hpp"
+
+namespace haylen::graphics2d {
+
+void GroupAtlas2D::begin(math::Vec2 pageLimit) noexcept {
+    limit = pageLimit;
+    pages.clear();
+}
+
+GroupAtlas2D::Place GroupAtlas2D::add(math::Vec2 size) {
+    if (!pages.empty() && cursor.x + size.x > limit.x) {
+        cursor = {0.0F, cursor.y + shelfHeight + kGap};
+        shelfHeight = 0.0F;
+    }
+
+    if (pages.empty() || cursor.y + size.y > limit.y) {
+        FrameStorage2D::append(pages, {});
+        cursor = {};
+        shelfHeight = 0.0F;
+    }
+
+    const Place place{.page = pages.size() - 1, .position = cursor};
+    pages.back() = math::Vec2::max(pages.back(), cursor + size);
+    shelfHeight = std::max(shelfHeight, size.y);
+    cursor.x += size.x + kGap;
+    return place;
+}
+
+math::Vec2 GroupAtlas2D::getPageSize(std::size_t page) const noexcept {
+    return {getStep(pages[page].x, limit.x), getStep(pages[page].y, limit.y)};
+}
+
+float GroupAtlas2D::getStep(float length, float longest) noexcept {
+    float step = kSmallestSide;
+    while (step < length) {
+        const float half = step * 1.5F;
+        step = half < length ? step * 2.0F : half;
+    }
+
+    return std::min(step, longest);
+}
+
+} // namespace haylen::graphics2d

@@ -1446,6 +1446,53 @@ TEST_P(GpuRenderer2DTest, KeepsTheDrawsOfALitWorldCanvasInsideItsViewport) {
     }
 }
 
+// Groups and masks draw the same pixels from images that hold only what they show as from images that hold the whole pass, which a transparent rectangle over it makes them take, whatever the view, the clip, the blend and the groups inside them.
+TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
+    graphics2d::Camera2D camera;
+    camera.position = {40.3F, 37.7F};
+    camera.rotation = 0.2F;
+    camera.setZoom({1.3F, 1.3F});
+
+    std::array<std::optional<graphics::Image>, 2> images;
+    for (const bool whole : {false, true}) {
+        // clang-format off
+        readScene("group parts", [&camera, whole](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
+            const auto cover = [&renderer, whole]() {
+                if (whole) {
+                    renderer.drawRect({-400.0F, -400.0F, 800.0F, 800.0F}, math::Color::transparent());
+                }
+            };
+            renderer.beginTarget(into, camera, {.clear = math::Color::fromHex(0x457B9DFFU)});
+            for (int index = 0; index < 6; ++index) {
+                const math::Vec2 place{static_cast<float>(index % 3) * 34.0F, static_cast<float>(index / 3) * 40.0F};
+                renderer.pushClip({place.x - 14.0F, place.y - 12.5F, 27.5F, 30.0F});
+                renderer.pushMask({.mode = index % 2 == 0 ? graphics2d::Renderer2D::MaskMode::Inside : graphics2d::Renderer2D::MaskMode::Outside});
+                renderer.drawCircle(place, 11.3F, math::Color::white());
+                cover();
+                renderer.endMaskShape();
+                renderer.drawRect({place.x - 13.0F, place.y - 9.0F, 26.0F, 24.0F}, math::Color::fromHex(0xE63946FFU));
+                renderer.beginGroup({.opacity = 0.6F, .order = {.blend = index < 3 ? graphics::BlendMode::Type::Alpha : graphics::BlendMode::Type::Additive}});
+                renderer.drawText(font, "Aq", {place.x - 9.0F, place.y - 9.0F}, {.size = 15.0F});
+                renderer.drawCircle(place + math::Vec2{5.0F, 5.0F}, 6.0F, math::Color::fromHex(0xFFB703FFU));
+                cover();
+                renderer.endGroup();
+                cover();
+                renderer.popMask();
+                renderer.popClip();
+            }
+            renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::Overlay}});
+            renderer.drawRect({10.0F, 10.0F, 50.0F, 20.0F}, math::Color::fromHex(0xF1FAEEC0U));
+            cover();
+            renderer.endGroup();
+        }, images[whole ? 1 : 0]);
+        // clang-format on
+    }
+
+    ASSERT_TRUE(images[0] && images[1]);
+    EXPECT_TRUE(std::ranges::equal(images[0]->getPixels(), images[1]->getPixels()));
+}
+
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.
 TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off

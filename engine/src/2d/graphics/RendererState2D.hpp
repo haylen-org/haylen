@@ -25,8 +25,9 @@
 #include "2d/graphics/GpuInstance2D.hpp"
 #include "2d/graphics/GpuVertex2D.hpp"
 #include "2d/graphics/GradientRamps2D.hpp"
+#include "2d/graphics/GroupAtlas2D.hpp"
+#include "2d/graphics/GroupImage2D.hpp"
 #include "2d/graphics/GroupScope2D.hpp"
-#include "2d/graphics/GroupTargets2D.hpp"
 #include "2d/graphics/LightDraw2D.hpp"
 #include "2d/graphics/LightInstance2D.hpp"
 #include "2d/graphics/LitTargets2D.hpp"
@@ -150,16 +151,6 @@ struct RendererState2D {
         std::size_t depth = 0;
     };
 
-    // The frames that the images of a group that no group took wait for a group of their size to come back, such as one that a hover fades in and out, and the bytes of color that the waiting images may hold, past which the oldest go back to the device.
-    static constexpr std::uint64_t kSpareGroupFrames = 120;
-    static constexpr std::size_t kSpareGroupBytes = 32U * 1024U * 1024U;
-
-    // The images of a group that no group of the frame took, with the frame that left them.
-    struct SpareGroupTargets {
-        GroupTargets2D targets;
-        std::uint64_t frame = 0;
-    };
-
     // The submissions numbered so far on the frame thread, where one engine runs at a time.
     static std::uint64_t submissions;
 
@@ -241,18 +232,18 @@ struct RendererState2D {
     std::vector<GlassDraw2D> glasses;
     std::vector<GpuInstance2D> glassInstances;
 
-    // The open groups and masks from the outermost, the clips, fades and layer offsets of the canvases they draw over, and the images they draw into, which frames reuse by their order.
+    // The open groups and masks from the outermost, the clips, fades and layer offsets of the canvases they draw over, the images of every group of the frame, and the atlas with the order in which it takes them.
     std::vector<GroupScope2D> groups;
     std::vector<std::uint32_t> savedClips;
     std::vector<FadeEdge2D> savedFadeEdges;
     std::vector<std::uint32_t> savedFadeMarks;
     std::vector<int> savedLayerOffsets;
-    std::vector<GroupTargets2D> groupTargets;
-    std::vector<SpareGroupTargets> spareGroupTargets;
+    std::vector<GroupImage2D> groupImages;
+    GroupAtlas2D groupAtlas;
+    std::vector<std::size_t> groupOrder;
 
     // The box that draws the gradient of the mask of a group, kept so the stops of a gradient drawn every frame allocate nothing once they have grown.
     Box2D maskBox;
-    std::size_t groupTargetsUsed = 0;
     std::vector<std::shared_ptr<StaticBatchResource2D>> retainedBatches;
     std::vector<std::shared_ptr<MaterialResource2D>> retainedMaterials;
 
@@ -369,12 +360,6 @@ struct RendererState2D {
     void retain(const graphics::Texture& texture);
     void keep(const graphics::Texture& texture);
     void retain(const std::shared_ptr<StaticBatchResource2D>& batch);
-
-    // Returns the next image of the groups of the frame, with the size of the pass of a canvas.
-    [[nodiscard]] std::size_t acquireGroupTarget(math::Vec2 size, gpu::Device::PixelFormat format);
-
-    // Lets go of the spare images of groups past their age, then of the oldest while they hold more than their bytes.
-    void trimSpareGroupTargets() noexcept;
 
     void openCanvas(Canvas2D next);
 

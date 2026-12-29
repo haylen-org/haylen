@@ -15,6 +15,7 @@
 #include "2d/graphics/DrawItem2D.hpp"
 #include "2d/graphics/GpuInstance2D.hpp"
 #include "2d/graphics/GraphImage2D.hpp"
+#include "2d/graphics/GroupImage2D.hpp"
 #include "2d/graphics/LitTargets2D.hpp"
 #include "2d/graphics/PassLayout2D.hpp"
 #include "2d/graphics/PassTarget2D.hpp"
@@ -152,6 +153,8 @@ class FrameSubmitter2D final {
         Matrix viewProjection{};
         Vector placement{};
         Vector columns{};
+        Vector from{};
+        Vector to{};
         float premultiply = 0.0F;
         std::array<float, 3> padding{};
     };
@@ -178,6 +181,8 @@ class FrameSubmitter2D final {
         Matrix viewProjection{};
         Vector placement{};
         Vector columns{};
+        Vector from{};
+        Vector to{};
     };
 
     struct BackdropFragmentParams {
@@ -266,6 +271,17 @@ class FrameSubmitter2D final {
         bool counts = false;
     };
 
+    static constexpr Vector kWholeImage{0.0F, 0.0F, 1.0F, 1.0F};
+
+    // Where an image blend draws, with the parts of its two images that it shows there, each its corner in the first two numbers and its size in the others, as shares of its image.
+    struct BlendQuad {
+        math::Vec2 origin{};
+        math::Vec2 rows{};
+        math::Vec2 columns{};
+        Vector from = kWholeImage;
+        Vector to = kWholeImage;
+    };
+
     // What a draw binds of a texture or of an image of the graph.
     struct BoundImage {
         gpu::Device::Image image{};
@@ -317,6 +333,7 @@ class FrameSubmitter2D final {
     // Returns the matrix that places a point through the transform before the matrix takes it.
     [[nodiscard]] static Matrix transformed(const Matrix& matrix, const math::Transform2D& transform) noexcept;
     [[nodiscard]] static Matrix projection(const math::Transform2D& view, math::Vec2 viewSize) noexcept;
+    [[nodiscard]] static Matrix projection(const Canvas2D& canvas) noexcept;
     [[nodiscard]] static bool isInstanced(const DrawItem2D& item) noexcept;
 
     // Returns the pixels of a pass that the corners of an area of a canvas cover, the ones whose centers lie inside it, or every pixel the area touches.
@@ -344,6 +361,22 @@ class FrameSubmitter2D final {
     // Adds a pass that draws over the image, which then names the version that the pass draws.
     graphics::RenderGraph::Pass addPass(std::string_view name, GraphImage2D& image, const graphics::RenderGraph::Attachment& attachment, graphics::RenderGraph::Execute execute);
 
+    // Finds what each group from the first one up to the canvas that holds them draws and shows, and returns how many levels they stand in.
+    [[nodiscard]] std::size_t measureGroups(std::size_t firstGroup, std::size_t canvasIndex);
+
+    // Finds the part of its images that the composite of a group shows, and returns the level of a canvas that draws it, which is 0 for every other command.
+    [[nodiscard]] std::size_t showGroup(const Canvas2D& canvas, const Command2D& command);
+
+    // Adds the passes of the groups of a level that show a pixel: the ones that need their whole pass alone, and the others beside each other in the images of the atlas.
+    void addGroups(std::size_t firstGroup, std::size_t end, std::size_t level);
+    void placeGroups();
+    void addAtlases();
+    [[nodiscard]] GroupImage2D& getGroupImage(const Canvas2D& canvas) const noexcept;
+
+    // Returns the image that a render target canvas or the canvas of a group draws into.
+    [[nodiscard]] GraphImage2D makeDestination(const Canvas2D& canvas);
+    void addMipmaps(const Canvas2D& canvas, const GraphImage2D& image);
+
     // Starts the draws of a pass of the graph, whose pipelines take the layout, and counts the pass of the device that it opens.
     void beginDraws(const PassLayout2D& layout);
 
@@ -351,6 +384,7 @@ class FrameSubmitter2D final {
     void drawField(const Canvas2D& canvas, const MetaballDraw2D& draw);
 
     // Add the offscreen passes of a canvas and return the image of its render target, which only a render target canvas has. The clear colors of color images are premultiplied by their alpha, like everything drawn into them.
+    GraphImage2D addCanvas(Canvas2D& canvas);
     GraphImage2D addPlainCanvas(const Canvas2D& canvas);
     GraphImage2D addCompositedCanvas(Canvas2D& canvas);
 
@@ -405,11 +439,19 @@ class FrameSubmitter2D final {
     // Blurs the image of a group whose filter blurs it or blurs its drop shadow, over the pixels its draws cover.
     void addGroupBlurs(const Canvas2D& canvas, const GraphImage2D& image);
     [[nodiscard]] GraphImage2D addProgressiveGroupBlur(const Canvas2D& canvas, const GraphImage2D& image, const std::optional<math::Rect2D>& region);
-    [[nodiscard]] std::optional<math::Rect2D> getDrawnPixels(const Canvas2D& canvas, const math::Rect2D& passRect) const;
+    [[nodiscard]] math::Rect2D getDrawnPixels(const Canvas2D& canvas, const math::Rect2D& passRect) const;
 
-    // Returns the blur of a group that a draw reads, or null for a draw that reads an image as it is.
-    [[nodiscard]] const GraphImage2D* findGroupBlur(const BlendDraw2D& draw) const noexcept;
-    [[nodiscard]] BoundImage getGroupImage(const BlendDraw2D& draw) const;
+    // Return the image, the blur or the blur of the shadow of the group that an image blend reads and the shape of its mask, or null for a blend that reads a texture there.
+    [[nodiscard]] const GraphImage2D* findGroupImage(const BlendDraw2D& draw) const noexcept;
+    [[nodiscard]] const GraphImage2D* findShape(const BlendDraw2D& draw) const noexcept;
+    [[nodiscard]] BoundImage getBlendImage(const GraphImage2D* group, const graphics::Texture& texture) const;
+
+    // Whether a command draws anything of its group, which holds for every command that composites none.
+    [[nodiscard]] bool showsGroup(const Command2D& command) const noexcept;
+    [[nodiscard]] BlendQuad getBlendQuad(const BlendDraw2D& draw) const noexcept;
+
+    // Returns the part of the image of a group that holds the pixels of its pass.
+    [[nodiscard]] static Vector getGroupArea(const GroupImage2D& group, const math::Rect2D& pixels) noexcept;
     [[nodiscard]] BoundImage getBoundImage(const graphics::TextureResource& texture) const;
     [[nodiscard]] BoundImage getBoundImage(const GraphImage2D& image) const;
     [[nodiscard]] static GradeParams getGradeParams(const Filter2D::ColorMatrix& matrix) noexcept;
@@ -429,7 +471,7 @@ class FrameSubmitter2D final {
     void drawCommands(const Canvas2D& canvas, const Draws& draws);
     [[nodiscard]] bool countsDraws(const Canvas2D& canvas) const noexcept;
     void addCounts(const Canvas2D& canvas, PassTarget2D kind, GraphImage2D& image);
-    void countGroup(const graphics::Texture& image, const Draws& draws);
+    void countGroup(std::optional<std::size_t> image, const Draws& draws);
     [[nodiscard]] static std::uint8_t getBlend(const Command2D& command, const Draws& draws) noexcept;
     [[nodiscard]] std::uint8_t getFeatures(const Command2D& command, PassTarget2D pass, TextureForm form) const noexcept;
     [[nodiscard]] BoundImage getWhite() const;

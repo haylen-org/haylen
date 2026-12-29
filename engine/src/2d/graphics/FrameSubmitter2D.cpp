@@ -27,7 +27,7 @@ const PostProcess2D FrameSubmitter2D::kNoPostProcess{};
 
 template <typename Block> void FrameSubmitter2D::applyBlock(int slot, const Block& block) {
     static_assert(sizeof(VertexParams) == RendererState2D::kVertexBlockSize && sizeof(DrawParams) == RendererState2D::kDrawBlockSize && sizeof(LitParams) == RendererState2D::kLitBlockSize && sizeof(LightParams) == 64 && sizeof(CompositeParams) == 192 && sizeof(FilterParams) == 32 && sizeof(TurnParams) == 16);
-    static_assert(sizeof(BlendVertexParams) == 112 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 96 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128 && sizeof(PolygonGlassParams) == 48);
+    static_assert(sizeof(BlendVertexParams) == 144 && sizeof(BlendFragmentParams) == 160 && sizeof(BackdropVertexParams) == 128 && sizeof(BackdropFragmentParams) == 96 && sizeof(MetaballVertexParams) == 96 && sizeof(MetaballFragmentParams) == 48 && sizeof(FieldFragmentParams) == 112 && sizeof(GlassParams) == 128 && sizeof(PolygonGlassParams) == 48);
     state.getGpu().applyUniforms(slot, std::as_bytes(std::span(&block, 1)));
 }
 
@@ -55,6 +55,15 @@ FrameSubmitter2D::Matrix FrameSubmitter2D::projection(const math::Transform2D& v
     matrix[13] = view.ty * scaleY + 1.0F;
     matrix[15] = 1.0F;
     return matrix;
+}
+
+FrameSubmitter2D::Matrix FrameSubmitter2D::projection(const Canvas2D& canvas) noexcept {
+    if (!canvas.part) {
+        return projection(canvas.view, canvas.viewSize);
+    }
+
+    const math::Vec2 unitsPerPixel = canvas.viewSize / canvas.part->pass;
+    return projection(math::Transform2D::translation(-(canvas.part->pixels.getMin() * unitsPerPixel)) * canvas.view, canvas.part->pixels.getSize() * unitsPerPixel);
 }
 
 bool FrameSubmitter2D::isInstanced(const DrawItem2D& item) noexcept {
@@ -390,21 +399,156 @@ void FrameSubmitter2D::beginDraws(const PassLayout2D& layout) {
 // Canvases add their passes in the order the frame recorded them, so a capture renders once the canvases it holds have their offscreen passes, and before any later canvas that draws its texture. The images of the groups of a canvas render right before it, in the debug group of the canvas.
 void FrameSubmitter2D::addOffscreenPasses(std::size_t entry) {
     const std::size_t index = state.entryCanvases[entry];
-    if (countsDraws(state.canvases[index])) {
+    Canvas2D& canvas = state.canvases[index];
+    const std::size_t firstGroup = index - canvas.groups;
+    const std::size_t levels = canvas.groups > 0 ? measureGroups(firstGroup, index) : 0;
+    if (countsDraws(canvas)) {
         return;
     }
 
     getGraph().pushGroup("haylen-canvas2d");
-    for (std::size_t place = index - state.canvases[index].groups; place <= index; ++place) {
-        Canvas2D& canvas = state.canvases[place];
-        addFields(canvas);
-        const GraphImage2D drawn = canvas.isComposited() ? addCompositedCanvas(canvas) : addPlainCanvas(canvas);
+    for (std::size_t level = 0; level < levels; ++level) {
+        addGroups(firstGroup, index, level);
+    }
+
+    static_cast<void>(addCanvas(canvas));
+    getGraph().popGroup();
+}
+
+GraphImage2D FrameSubmitter2D::addCanvas(Canvas2D& canvas) {
+    addFields(canvas);
+    return canvas.isComposited() ? addCompositedCanvas(canvas) : addPlainCanvas(canvas);
+}
+
+// The groups inside a canvas come before it, so the boxes of the groups that a canvas draws are known by the time it is measured.
+std::size_t FrameSubmitter2D::measureGroups(std::size_t firstGroup, std::size_t canvasIndex) {
+    std::size_t levels = 0;
+    for (std::size_t index = firstGroup; index <= canvasIndex; ++index) {
+        const Canvas2D& canvas = state.canvases[index];
+        std::size_t level = 0;
+        for (std::size_t command = canvas.sceneBegin; command < canvas.distortEnd; ++command) {
+            level = std::max(level, showGroup(canvas, state.commands[command]));
+        }
+
+        levels = std::max(levels, level);
         if (canvas.group) {
-            addGroupBlurs(canvas, drawn);
+            GroupImage2D& image = state.groupImages[canvas.groupImage];
+            image.level = level;
+            image.whole = image.whole || canvas.isComposited() || canvas.glass || canvas.metaballEnd > canvas.metaballBegin;
+            image.drawn = getDrawnPixels(canvas, state.getPassRect(canvas));
         }
     }
 
-    getGraph().popGroup();
+    return levels;
+}
+
+// A composite shows its group inside its clip, and a mask that keeps the inside of its shape shows it only where that shape drew. The shape draws no more than the composite reads of it.
+std::size_t FrameSubmitter2D::showGroup(const Canvas2D& canvas, const Command2D& command) {
+    if ((command.program != Program2D::ImageBlend && command.program != Program2D::Backdrop) || !state.blends[command.first].group) {
+        return 0;
+    }
+
+    const BlendDraw2D& draw = state.blends[command.first];
+    const math::Rect2D passRect = state.getPassRect(canvas);
+    const math::Rect2D clip = getClipScissor(canvas, command.clip, passRect);
+    GroupImage2D& image = state.groupImages[*draw.group];
+    if (clip.isEmpty()) {
+        return 0;
+    }
+
+    image.shown = image.whole ? image.part : image.drawn.intersection({clip.x - passRect.x, clip.y - passRect.y, clip.width, clip.height});
+    if (!draw.shape) {
+        return image.level + 1;
+    }
+
+    GroupImage2D& shape = state.groupImages[*draw.shape];
+    if (!image.whole && !shape.whole && !draw.blend.reversed) {
+        image.shown = image.shown.intersection(shape.drawn);
+    }
+
+    shape.shown = shape.whole && !image.shown.isEmpty() ? shape.part : image.shown;
+    return std::max(image.level, shape.level) + 1;
+}
+
+// The groups of a level draw no group of the same level, so those that need no more than their own pixels share images.
+void FrameSubmitter2D::addGroups(std::size_t firstGroup, std::size_t end, std::size_t level) {
+    std::vector<std::size_t>& order = state.groupOrder;
+    order.clear();
+    for (std::size_t index = firstGroup; index < end; ++index) {
+        Canvas2D& canvas = state.canvases[index];
+        GroupImage2D& image = state.groupImages[canvas.groupImage];
+        if (image.level != level || image.shown.isEmpty()) {
+            continue;
+        }
+
+        if (!image.whole) {
+            FrameStorage2D::append(order, index);
+            continue;
+        }
+
+        image.image = addCanvas(canvas);
+        addGroupBlurs(canvas, image.image);
+    }
+
+    if (!order.empty()) {
+        placeGroups();
+        addAtlases();
+    }
+}
+
+void FrameSubmitter2D::placeGroups() {
+    // clang-format off
+    std::ranges::sort(state.groupOrder, [this](std::size_t lhs, std::size_t rhs) {
+        const float left = getGroupImage(state.canvases[lhs]).shown.height;
+        const float right = getGroupImage(state.canvases[rhs]).shown.height;
+        return left != right ? left > right : lhs < rhs;
+    });
+    // clang-format on
+    state.groupAtlas.begin(getGroupImage(state.canvases[state.groupOrder.front()]).pass);
+    for (const std::size_t index : state.groupOrder) {
+        Canvas2D& canvas = state.canvases[index];
+        GroupImage2D& image = getGroupImage(canvas);
+        const GroupAtlas2D::Place place = state.groupAtlas.add(image.shown.getSize());
+        image.part = image.shown;
+        image.place = place.position;
+        image.page = place.page;
+        canvas.part = {.pass = image.pass, .pixels = image.part};
+    }
+}
+
+// The passes of a page draw into one image and none of them reads it, so the graph runs them in one pass of the device.
+void FrameSubmitter2D::addAtlases() {
+    const std::vector<std::size_t>& order = state.groupOrder;
+    std::size_t begin = 0;
+    while (begin < order.size()) {
+        const std::size_t page = getGroupImage(state.canvases[order[begin]]).page;
+        GraphImage2D image = createImage("haylen-groups2d", state.groupAtlas.getPageSize(page), state.canvases[order[begin]].getColorFormat());
+        std::size_t end = begin;
+        for (; end < order.size() && getGroupImage(state.canvases[order[end]]).page == page; ++end) {
+            const Canvas2D& canvas = state.canvases[order[end]];
+            const gpu::Device::Load load = end == begin ? gpu::Device::Load::Clear : gpu::Device::Load::Keep;
+            addCommands(canvas, {.begin = canvas.sceneBegin, .end = canvas.sceneEnd, .pass = PassTarget2D::Offscreen, .rect = state.getPassRect(canvas)}, image, {.load = load});
+        }
+
+        for (; begin < end; ++begin) {
+            getGroupImage(state.canvases[order[begin]]).image = image;
+        }
+    }
+}
+
+GroupImage2D& FrameSubmitter2D::getGroupImage(const Canvas2D& canvas) const noexcept {
+    return state.groupImages[canvas.groupImage];
+}
+
+// The image of a group lives in the graph of the frame, and a render target canvas draws into the target of the app.
+GraphImage2D FrameSubmitter2D::makeDestination(const Canvas2D& canvas) {
+    return canvas.group ? createImage("haylen-group2d", getGroupImage(canvas).pass, canvas.getColorFormat()) : importTarget("haylen-target2d", canvas.target);
+}
+
+void FrameSubmitter2D::addMipmaps(const Canvas2D& canvas, const GraphImage2D& image) {
+    if (!canvas.group) {
+        composer.addMipmaps(canvas.target, image.version);
+    }
 }
 
 // Metaball fields have half the resolution of their canvas, and linear filtering keeps their surface smooth.
@@ -441,10 +585,10 @@ GraphImage2D FrameSubmitter2D::addPlainCanvas(const Canvas2D& canvas) {
         return {};
     }
 
-    GraphImage2D image = importTarget("haylen-target2d", canvas.target);
+    GraphImage2D image = makeDestination(canvas);
     const math::Color clear = canvas.options.clear.value_or(math::Color::transparent()).getPremultiplied();
     addCommands(canvas, {.begin = canvas.sceneBegin, .end = canvas.sceneEnd, .pass = PassTarget2D::Offscreen, .rect = state.getPassRect(canvas)}, image, {.clear = clear});
-    composer.addMipmaps(canvas.target, image.version);
+    addMipmaps(canvas, image);
     return image;
 }
 
@@ -487,9 +631,9 @@ GraphImage2D FrameSubmitter2D::addCompositedCanvas(Canvas2D& canvas) {
     }
 
     // A render target canvas takes its finished image the way a world canvas reaches the screen.
-    GraphImage2D image = importTarget("haylen-target2d", canvas.target);
+    GraphImage2D image = makeDestination(canvas);
     addFinal(canvas, PassTarget2D::Offscreen, image, {.clear = clear});
-    composer.addMipmaps(canvas.target, image.version);
+    addMipmaps(canvas, image);
     return image;
 }
 
@@ -500,7 +644,7 @@ void FrameSubmitter2D::addCommands(const Canvas2D& canvas, const Draws& draws, G
     for (std::size_t index = draws.begin; index < draws.end; ++index) {
         const Command2D& command = state.commands[index];
         const bool glass = command.program == Program2D::Glass;
-        if ((!glass && command.program != Program2D::Backdrop) || !showsPixels(canvas, command.clip, draws.rect)) {
+        if ((!glass && command.program != Program2D::Backdrop) || !showsGroup(command) || !showsPixels(canvas, command.clip, draws.rect)) {
             continue;
         }
 
@@ -555,10 +699,10 @@ void FrameSubmitter2D::addCounts(const Canvas2D& canvas, PassTarget2D kind, Grap
 }
 
 // The image of a group and the image of its mask come from canvases of their own, which share the view of the canvas around them, so their draws count in place.
-void FrameSubmitter2D::countGroup(const graphics::Texture& image, const Draws& draws) {
+void FrameSubmitter2D::countGroup(std::optional<std::size_t> image, const Draws& draws) {
     // clang-format off
-    const auto group = std::ranges::find_if(state.canvases, [&image](const Canvas2D& canvas) {
-        return canvas.group && canvas.target.getTexture().getResource() == image.getResource();
+    const auto group = std::ranges::find_if(state.canvases, [image](const Canvas2D& canvas) {
+        return canvas.group && canvas.groupImage == image;
     });
     // clang-format on
     if (group == state.canvases.end()) {
@@ -643,6 +787,7 @@ graphics::RenderGraph::Execute FrameSubmitter2D::makeDraws(const Canvas2D& canva
 
 // The draws sample the images of the graph that hold the blurs of groups, what lies under groups and behind glass and the fields of metaballs, and every other image is a texture that the frame keeps.
 void FrameSubmitter2D::readImages(graphics::RenderGraph::Pass pass, const Canvas2D& canvas, const Draws& draws) {
+    graphics::RenderGraph::Resource shared{};
     for (std::size_t index = draws.begin; index < draws.end; ++index) {
         const Command2D& command = state.commands[index];
         if (command.program == Program2D::Metaball) {
@@ -650,12 +795,16 @@ void FrameSubmitter2D::readImages(graphics::RenderGraph::Pass pass, const Canvas
         } else if (command.program == Program2D::Glass && !state.glasses[command.first].read.isEmpty()) {
             getGraph().read(pass, state.glasses[command.first].behind.version);
         } else if (command.program == Program2D::ImageBlend || command.program == Program2D::Backdrop) {
-            if (const GraphImage2D* blurred = findGroupBlur(state.blends[command.first])) {
-                getGraph().read(pass, blurred->version);
+            const BlendDraw2D& blend = state.blends[command.first];
+            for (const GraphImage2D* read : {findGroupImage(blend), findShape(blend)}) {
+                if (read != nullptr && showsGroup(command) && read->version != shared) {
+                    getGraph().read(pass, read->version);
+                    shared = read->version;
+                }
             }
         }
 
-        if (command.program == Program2D::Backdrop && showsPixels(canvas, command.clip, draws.rect)) {
+        if (command.program == Program2D::Backdrop && showsGroup(command) && showsPixels(canvas, command.clip, draws.rect)) {
             getGraph().read(pass, state.litTargets[canvas.litIndex].backdrop.version);
         }
     }
@@ -1026,22 +1175,21 @@ void FrameSubmitter2D::drawFilter(const FilterDraw& draw) {
 
 // The blurs of the filter of a group work on the pixels its draws cover alone, so their cost follows that area and not the radius. The group composites the whole blurred image over the view of its canvas, so every image of a blur clears around the region, where the blur of the transparent pixels of the group is transparent, instead of holding whatever the GPU left there.
 void FrameSubmitter2D::addGroupBlurs(const Canvas2D& canvas, const GraphImage2D& image) {
-    GroupTargets2D& targets = state.groupTargets[canvas.groupTarget];
-    targets.blur = {};
-    targets.shadow = {};
     if (!canvas.progressive && canvas.blurPixels <= 0.0F && canvas.shadowPixels <= 0.0F) {
         return;
     }
 
-    const std::optional<math::Rect2D> region = getDrawnPixels(canvas, state.getPassRect(canvas));
+    GroupImage2D& group = getGroupImage(canvas);
+    const bool everywhere = group.drawn.isEmpty() || group.drawn == group.part;
+    const std::optional<math::Rect2D> region = everywhere ? std::nullopt : std::optional(group.drawn);
     if (canvas.progressive) {
-        targets.blur = addProgressiveGroupBlur(canvas, image, region);
+        group.blur = addProgressiveGroupBlur(canvas, image, region);
     } else if (canvas.blurPixels > 0.0F) {
-        targets.blur = addBlur(image, -1.0F, canvas.blurPixels, region, gpu::Device::Load::Clear);
+        group.blur = addBlur(image, -1.0F, canvas.blurPixels, region, gpu::Device::Load::Clear);
     }
 
     if (canvas.shadowPixels > 0.0F) {
-        targets.shadow = addBlur(image, -1.0F, canvas.shadowPixels, region, gpu::Device::Load::Clear);
+        group.shadow = addBlur(image, -1.0F, canvas.shadowPixels, region, gpu::Device::Load::Clear);
     }
 }
 
@@ -1061,41 +1209,79 @@ GraphImage2D FrameSubmitter2D::addProgressiveGroupBlur(const Canvas2D& canvas, c
     return result;
 }
 
-// The pixels of the pass that the draws of a canvas may change, or nothing when a draw cannot tell or no draw changes a pixel, where the blur works on the whole image, so no blur keeps what an earlier frame left.
-std::optional<math::Rect2D> FrameSubmitter2D::getDrawnPixels(const Canvas2D& canvas, const math::Rect2D& passRect) const {
+// The pixels of the pass that the draws of a canvas may change, which are all of them when a draw cannot tell.
+math::Rect2D FrameSubmitter2D::getDrawnPixels(const Canvas2D& canvas, const math::Rect2D& passRect) const {
     std::optional<math::Rect2D> drawn;
     for (std::size_t index = canvas.sceneBegin; index < canvas.sceneEnd; ++index) {
         const std::optional<math::Rect2D> pixels = getCommandPixels(canvas, state.commands[index], passRect);
         if (!pixels) {
-            return std::nullopt;
+            return passRect;
         }
 
-        if (pixels->isEmpty()) {
-            continue;
+        if (!pixels->isEmpty()) {
+            drawn = drawn ? drawn->merged(*pixels) : *pixels;
         }
-
-        drawn = drawn ? math::Rect2D::fromMinMax(math::Vec2::min(drawn->getMin(), pixels->getMin()), math::Vec2::max(drawn->getMax(), pixels->getMax())) : *pixels;
     }
 
-    return drawn;
+    return drawn.value_or(math::Rect2D{});
 }
 
-const GraphImage2D* FrameSubmitter2D::findGroupBlur(const BlendDraw2D& draw) const noexcept {
+const GraphImage2D* FrameSubmitter2D::findGroupImage(const BlendDraw2D& draw) const noexcept {
     switch (draw.source) {
     case BlendDraw2D::Source::Blur:
-        return &state.groupTargets[draw.group].blur;
+        return &state.groupImages[*draw.group].blur;
     case BlendDraw2D::Source::Shadow:
-        return &state.groupTargets[draw.group].shadow;
+        return &state.groupImages[*draw.group].shadow;
     case BlendDraw2D::Source::Image:
         break;
     }
 
-    return nullptr;
+    return draw.group ? &state.groupImages[*draw.group].image : nullptr;
 }
 
-FrameSubmitter2D::BoundImage FrameSubmitter2D::getGroupImage(const BlendDraw2D& draw) const {
-    const GraphImage2D* blurred = findGroupBlur(draw);
-    return blurred != nullptr ? getBoundImage(*blurred) : getBoundImage(*draw.blend.from.getResource());
+const GraphImage2D* FrameSubmitter2D::findShape(const BlendDraw2D& draw) const noexcept {
+    return draw.shape ? &state.groupImages[*draw.shape].image : nullptr;
+}
+
+FrameSubmitter2D::BoundImage FrameSubmitter2D::getBlendImage(const GraphImage2D* group, const graphics::Texture& texture) const {
+    return group != nullptr ? getBoundImage(*group) : getBoundImage(*texture.getResource());
+}
+
+bool FrameSubmitter2D::showsGroup(const Command2D& command) const noexcept {
+    if (command.program != Program2D::ImageBlend && command.program != Program2D::Backdrop) {
+        return true;
+    }
+
+    const std::optional<std::size_t>& group = state.blends[command.first].group;
+    return !group || !state.groupImages[*group].shown.isEmpty();
+}
+
+// The composite of a group covers the pixels that show it, whatever the turn and the zoom of the view.
+FrameSubmitter2D::BlendQuad FrameSubmitter2D::getBlendQuad(const BlendDraw2D& draw) const noexcept {
+    if (!draw.group) {
+        return {.origin = draw.origin, .rows = draw.rows, .columns = draw.columns};
+    }
+
+    const GroupImage2D& image = state.groupImages[*draw.group];
+    const math::Vec2 first = image.shown.getMin() / image.pass;
+    const math::Vec2 share = image.shown.getSize() / image.pass;
+    return {
+        .origin = draw.origin + draw.rows * first.x + draw.columns * first.y,
+        .rows = draw.rows * share.x,
+        .columns = draw.columns * share.y,
+        .from = getGroupArea(image, image.shown),
+        .to = draw.shape ? getGroupArea(state.groupImages[*draw.shape], image.shown) : kWholeImage,
+    };
+}
+
+FrameSubmitter2D::Vector FrameSubmitter2D::getGroupArea(const GroupImage2D& group, const math::Rect2D& pixels) noexcept {
+    if (!group.image.isValid()) {
+        return kWholeImage;
+    }
+
+    const math::Vec2 size = group.image.getSize();
+    const math::Vec2 first = (group.place + pixels.getMin() - group.part.getMin()) / size;
+    return {first.x, first.y, pixels.width / size.x, pixels.height / size.y};
 }
 
 FrameSubmitter2D::BoundImage FrameSubmitter2D::getBoundImage(const graphics::TextureResource& texture) const {
@@ -1307,15 +1493,16 @@ math::Rect2D FrameSubmitter2D::getScissor(const Canvas2D& canvas, const math::Re
 }
 
 math::Rect2D FrameSubmitter2D::getPixels(const Canvas2D& canvas, const std::array<math::Vec2, 4>& corners, const math::Rect2D& passRect, bool touched) noexcept {
-    const math::Vec2 scale = passRect.getSize() / canvas.viewSize;
+    const math::Vec2 scale = (canvas.part ? canvas.part->pass : passRect.getSize()) / canvas.viewSize;
+    const math::Vec2 start = canvas.part ? passRect.getMin() - canvas.part->pixels.getMin() : passRect.getMin();
     std::array<math::Vec2, 4> placed = corners;
     for (math::Vec2& corner : placed) {
         corner = canvas.view.apply(corner);
     }
 
     const math::Rect2D units = math::Geometry2D::bounds(placed);
-    const math::Vec2 low = passRect.getMin() + units.getMin() * scale;
-    const math::Vec2 high = passRect.getMin() + units.getMax() * scale;
+    const math::Vec2 low = start + units.getMin() * scale;
+    const math::Vec2 high = start + units.getMax() * scale;
     if (touched) {
         return math::Rect2D::fromMinMax(math::Vec2::floor(low), {std::ceil(high.x), std::ceil(high.y)});
     }
@@ -1340,7 +1527,7 @@ void FrameSubmitter2D::applyClip(const Canvas2D& canvas, std::uint32_t clip, con
 void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) {
     const PassTarget2D pass = draws.pass;
     const math::Rect2D& passRect = draws.rect;
-    const Matrix matrix = gpu::SurfaceTurn::turnClip(projection(canvas.view, canvas.viewSize), state.getGpu().getPassTurns());
+    const Matrix matrix = gpu::SurfaceTurn::turnClip(projection(canvas), state.getGpu().getPassTurns());
     gpu::Device::Pipeline currentPipeline;
     graphics::TextureResource* currentTexture = nullptr;
     std::optional<std::uint32_t> currentClip;
@@ -1363,7 +1550,7 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
             clipShows = showsPixels(canvas, command.clip, passRect);
         }
 
-        if (!clipShows) {
+        if (!clipShows || !showsGroup(command)) {
             continue;
         }
 
@@ -1402,8 +1589,8 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
 
             // The drop shadow of a group draws its image a second time, whose draws count once.
             if (draws.counts && group && !state.blends[command.first].dropShadow) {
-                countGroup(state.blends[command.first].blend.from, draws);
-                countGroup(state.blends[command.first].blend.to, draws);
+                countGroup(state.blends[command.first].group, draws);
+                countGroup(state.blends[command.first].shape, draws);
             }
 
             currentPipeline = {};
@@ -1554,23 +1741,25 @@ gpu::Device::Bindings FrameSubmitter2D::makeBindings(const Command2D& command, c
 void FrameSubmitter2D::drawImageBlend(const Command2D& command, const Matrix& matrix, bool counts) {
     const BlendDraw2D& draw = state.blends[command.first];
     const ImageBlend2D& blend = draw.blend;
-    const BoundImage from = counts ? getWhite() : getGroupImage(draw);
+    const BoundImage from = counts ? getWhite() : getBlendImage(findGroupImage(draw), blend.from);
+    const BoundImage to = counts ? getWhite() : getBlendImage(findShape(draw), blend.to);
 
     gpu::Device::Bindings bindings;
     bindings.vertexBuffers[0] = state.quad.get();
     bindings.textures[RendererState2D::kBlendFrom] = from.image;
-    bindings.textures[RendererState2D::kBlendTo] = counts ? getWhite().image : blend.to.getResource()->getImage();
+    bindings.textures[RendererState2D::kBlendTo] = to.image;
     bindings.samplers[0] = from.sampler;
     state.getGpu().applyBindings(bindings);
 
-    BlendVertexParams vertex{.viewProjection = matrix};
-    vertex.placement[0] = draw.origin.x;
-    vertex.placement[1] = draw.origin.y;
-    vertex.placement[2] = draw.rows.x;
-    vertex.placement[3] = draw.rows.y;
-    vertex.columns[0] = draw.columns.x;
-    vertex.columns[1] = draw.columns.y;
-    vertex.premultiply = static_cast<float>(RendererState2D::getOutputColors(command.blend));
+    const BlendQuad quad = getBlendQuad(draw);
+    const BlendVertexParams vertex{
+        .viewProjection = matrix,
+        .placement = {quad.origin.x, quad.origin.y, quad.rows.x, quad.rows.y},
+        .columns = {quad.columns.x, quad.columns.y, 0.0F, 0.0F},
+        .from = quad.from,
+        .to = quad.to,
+        .premultiply = static_cast<float>(RendererState2D::getOutputColors(command.blend)),
+    };
     applyBlock(RendererState2D::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, from.form, command.tint);
 
@@ -1595,22 +1784,23 @@ void FrameSubmitter2D::drawBackdrop(const Canvas2D& canvas, const Command2D& com
     applyClip(canvas, command.clip, passRect);
 
     const BlendDraw2D& draw = state.blends[command.first];
-    const BoundImage image = getGroupImage(draw);
+    const BoundImage image = getBlendImage(findGroupImage(draw), draw.blend.from);
     gpu::Device::Bindings bindings;
     bindings.vertexBuffers[0] = state.quad.get();
     bindings.textures[RendererState2D::kBackdropImage] = image.image;
-    bindings.textures[RendererState2D::kBackdropMask] = draw.blend.to.getResource()->getImage();
+    bindings.textures[RendererState2D::kBackdropMask] = getBlendImage(findShape(draw), draw.blend.to).image;
     bindings.textures[RendererState2D::kBackdropCopy] = getGraph().getImage(state.litTargets[canvas.litIndex].backdrop.version);
     bindings.samplers[0] = image.sampler;
     state.getGpu().applyBindings(bindings);
 
-    BackdropVertexParams vertex{.viewProjection = matrix};
-    vertex.placement[0] = draw.origin.x;
-    vertex.placement[1] = draw.origin.y;
-    vertex.placement[2] = draw.rows.x;
-    vertex.placement[3] = draw.rows.y;
-    vertex.columns[0] = draw.columns.x;
-    vertex.columns[1] = draw.columns.y;
+    const BlendQuad quad = getBlendQuad(draw);
+    const BackdropVertexParams vertex{
+        .viewProjection = matrix,
+        .placement = {quad.origin.x, quad.origin.y, quad.rows.x, quad.rows.y},
+        .columns = {quad.columns.x, quad.columns.y, 0.0F, 0.0F},
+        .from = quad.from,
+        .to = quad.to,
+    };
     applyBlock(RendererState2D::kVertexBlock, vertex);
     applyDraw(command.fade, command.transform, image.form, command.tint);
     const float mode = static_cast<float>(static_cast<int>(command.blend) - static_cast<int>(graphics::BlendMode::Type::Overlay));
@@ -1721,6 +1911,13 @@ math::Rect2D FrameSubmitter2D::getGlassSource(const math::Rect2D& read, const Gl
 }
 
 std::optional<math::Rect2D> FrameSubmitter2D::getCommandPixels(const Canvas2D& canvas, const Command2D& command, const math::Rect2D& passRect) const {
+    const bool blends = command.program == Program2D::ImageBlend || command.program == Program2D::Backdrop;
+    if (blends && state.blends[command.first].group) {
+        const GroupImage2D& group = state.groupImages[*state.blends[command.first].group];
+        const math::Rect2D clip = getClipScissor(canvas, command.clip, passRect);
+        return group.whole ? clip : clip.intersection({passRect.x + group.shown.x, passRect.y + group.shown.y, group.shown.width, group.shown.height});
+    }
+
     const std::optional<math::Rect2D> units = getCommandBounds(command);
     if (!units) {
         return std::nullopt;

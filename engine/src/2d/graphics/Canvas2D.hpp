@@ -24,6 +24,11 @@ namespace haylen::graphics2d {
 struct Canvas2D {
     using Kind = Renderer2D::CanvasKind;
 
+    struct Part {
+        math::Vec2 pass{};
+        math::Rect2D pixels{};
+    };
+
     Kind kind = Kind::Screen;
     Renderer2D::CanvasOptions options{};
     graphics::RenderTarget target{};
@@ -42,8 +47,9 @@ struct Canvas2D {
     // Whether the canvas belongs to a group, which renders with the canvas it draws over and is no entry of the frame composer.
     bool group = false;
 
-    // The images of the group of the canvas, and the radii in its pixels of the blurs of its filter: the blur of the group and the blur of its drop shadow, which takes the blur of the group too, where 0 blurs nothing, with the progressive blur of the group when its filter has one, whose largest radius is the blur of the group.
-    std::size_t groupTarget = 0;
+    // The image of the group of the canvas, the pixel size of its pass with the part that the image holds when it holds less than the whole pass, and the radii in its pixels of the blurs of its filter: the blur of the group and the blur of its drop shadow, which takes the blur of the group too, where 0 blurs nothing, with the progressive blur of the group when its filter has one, whose largest radius is the blur of the group.
+    std::size_t groupImage = 0;
+    std::optional<Part> part{};
     float blurPixels = 0.0F;
     float shadowPixels = 0.0F;
     std::optional<BlurDraw2D> progressive{};

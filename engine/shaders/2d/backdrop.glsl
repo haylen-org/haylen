@@ -9,16 +9,21 @@ layout(binding=0) uniform backdrop_vs_params {
     vec4 placement;
     // The edge along its columns in xy.
     vec4 columns;
+    // The part of the first image and of the second one that the area shows, the corner in xy and the size in zw.
+    vec4 from_part;
+    vec4 to_part;
 };
 
 in vec2 corner;
 out vec2 uv;
+out vec2 to_uv;
 out vec2 haylen_output_point;
 
 void main() {
     haylen_output_point = placement.xy + corner.x * placement.zw + corner.y * columns.xy;
     gl_Position = view_projection * vec4(haylen_output_point, 0.0, 1.0);
-    uv = corner;
+    uv = from_part.xy + corner * from_part.zw;
+    to_uv = to_part.xy + corner * to_part.zw;
 }
 @end
 
@@ -39,6 +44,7 @@ layout(binding=2) uniform texture2D backdrop_texture;
 layout(binding=0) uniform sampler backdrop_sampler;
 
 in vec2 uv;
+in vec2 to_uv;
 out vec4 frag_color;
 
 @include_block haylen_draw
@@ -96,7 +102,7 @@ void main() {
     vec4 graded = clamp(vec4(dot(grade_red, straight), dot(grade_green, straight), dot(grade_blue, straight), dot(grade_alpha, straight)) + grade_offset, 0.0, 1.0);
     above = vec4(graded.rgb * graded.a, graded.a);
 #endif
-    float cover = texture(sampler2D(mask_texture, backdrop_sampler), uv).a;
+    float cover = texture(sampler2D(mask_texture, backdrop_sampler), to_uv).a;
     cover = settings.z > 0.5 ? 1.0 - cover : cover;
     above *= mix(1.0, cover, settings.y) * settings.w * haylen_fade();
     vec4 below = texelFetch(sampler2D(backdrop_texture, backdrop_sampler), ivec2(gl_FragCoord.xy), 0);

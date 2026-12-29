@@ -131,6 +131,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/2d/graphics/GpuInstance2D.cpp
   src/2d/graphics/GradientRamps2D.cpp
   src/2d/graphics/Graphics2DPlugin.cpp
+  src/2d/graphics/GroupAtlas2D.cpp
   src/2d/graphics/LightBuffer2D.cpp
   src/2d/graphics/LightComponent2D.cpp
   src/2d/graphics/Lighting2DService.cpp
