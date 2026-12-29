@@ -100,7 +100,7 @@ Every model is low-poly by design and has a budget of triangles in its script, w
 | Coin | 60 |
 | Tuft of grass | 24 |
 
-A whole course with everything on it and its shadows stays under 130,000 triangles. The build adds a coarser level of detail to the models of `content/models/still/` through the `models` section of `haylen.json`.
+A whole course with everything on it and its shadows stays under 130,000 triangles. The build adds a coarser level of detail to the models of `content/models/still/` through the `models` section of `haylen.json`. It leaves the surfaces that the marble touches, the files `content/courses/*-solid.glb`, as they are, so the marble rolls on their finest shape alone.
 
 Scripts write everything but the paintings, and the same run always writes the same files:
 

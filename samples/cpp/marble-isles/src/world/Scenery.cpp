@@ -30,6 +30,11 @@ void Scenery::showIslands(const Course& course) {
     const Model3D& islands = course.islands;
 
     for (const ModelData3D::Node& node : islands.getNodes()) {
+        // The levels of detail that the build adds stand in nodes of their own, which hold no mesh, since the mesh of the island draws them.
+        if (!node.mesh) {
+            continue;
+        }
+
         const std::size_t mesh = *node.mesh;
         const std::span<const Material3D> own = islands.getMeshMaterials(mesh);
         std::vector<Material3D> materials(own.begin(), own.end());

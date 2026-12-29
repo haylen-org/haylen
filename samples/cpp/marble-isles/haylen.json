@@ -48,6 +48,7 @@
             "copies": {"weld": true, "optimize": true, "quantize": true, "levels": [0.5]}
         },
         "rules": [
+            {"match": "courses/*-solid.glb"},
             {"match": "models/still/**", "profile": "copies"}
         ]
     }
