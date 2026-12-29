@@ -378,6 +378,32 @@ TEST_F(Group2DTest, SharesTheCopyOfWhatLiesBelowGroupsThatLieApart) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A group that holds one that mixes with what lies below it copies its own small image, so a tile with a blend inside round corners never costs an image of the whole screen.
+TEST_F(Group2DTest, MixesInsideAGroupInImagesOfItsSize) {
+    // clang-format off
+    const Renderer2D::Stats stats = test::FrameRenderer::renderOnce(fixture, [this](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(camera);
+        renderer.beginGroup({.opacity = 0.9F});
+        renderer.drawRect({-20.0F, -20.0F, 40.0F, 40.0F}, math::Color(0.9F, 0.3F, 0.1F, 1.0F));
+        renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::Overlay}});
+        renderer.drawRect({-10.0F, -10.0F, 40.0F, 40.0F}, math::Color(0.1F, 0.3F, 0.9F, 1.0F));
+        renderer.endGroup();
+        renderer.endGroup();
+    });
+    // clang-format on
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+
+    // The inner group, the outer one up to it, the copy and the outer one with it, before the pass of the screen that the composer opens.
+    EXPECT_EQ(stats.passes, 4U);
+    const math::Vec2 screen = fixture.engine().getService<graphics::Viewport>().getFramebufferSize();
+    for (const graphics::RenderGraph::Description::ImageInfo& image : fixture.engine().getFrameComposer().getRenderGraph().getDescription().images) {
+        if (!image.imported) {
+            EXPECT_LT(static_cast<float>(image.desc.width * image.desc.height), screen.x * screen.y * 0.25F) << image.name;
+        }
+    }
+}
+
 TEST_F(Group2DTest, KeepsTheModesThatReadWhatLiesBelowForGroups) {
     std::vector<std::string> errors;
     // clang-format off

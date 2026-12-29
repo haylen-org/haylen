@@ -1489,6 +1489,14 @@ TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
             renderer.drawCircle({30.0F, 60.0F}, 14.0F, math::Color::fromHex(0xF1FAEEC0U));
             cover();
             renderer.endGroup();
+            renderer.beginGroup({.opacity = 0.8F});
+            renderer.drawRect({50.0F, 45.0F, 26.0F, 22.0F}, math::Color::fromHex(0x2A9D8FFFU));
+            renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
+            renderer.drawCircle({66.0F, 58.0F}, 12.0F, math::Color::fromHex(0xE63946E0U));
+            cover();
+            renderer.endGroup();
+            cover();
+            renderer.endGroup();
         }, images[whole ? 1 : 0]);
         // clang-format on
     }

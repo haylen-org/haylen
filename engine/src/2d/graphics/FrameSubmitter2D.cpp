@@ -417,7 +417,7 @@ void FrameSubmitter2D::addOffscreenPasses(std::size_t entry) {
 
 GraphImage2D FrameSubmitter2D::addCanvas(Canvas2D& canvas) {
     addFields(canvas);
-    return canvas.isComposited() ? addCompositedCanvas(canvas) : addPlainCanvas(canvas);
+    return canvas.drawsThroughScene() ? addCompositedCanvas(canvas) : addPlainCanvas(canvas);
 }
 
 // The groups inside a canvas come before it, so the boxes of the groups that a canvas draws are known by the time it is measured.
@@ -437,7 +437,7 @@ std::size_t FrameSubmitter2D::measureGroups(std::size_t firstGroup, std::size_t 
         if (canvas.group) {
             GroupImage2D& image = state.groupImages[canvas.groupImage];
             image.level = level;
-            image.whole = image.whole || shaded || canvas.isComposited() || canvas.glass || canvas.metaballEnd > canvas.metaballBegin;
+            image.whole = image.whole || shaded || canvas.drawsThroughScene() || canvas.glass || canvas.metaballEnd > canvas.metaballBegin;
             image.drawn = getDrawnPixels(canvas, state.getPassRect(canvas));
             measureBlurs(canvas, image);
         }
@@ -492,6 +492,10 @@ bool FrameSubmitter2D::drawsGroup(const Command2D& command) const noexcept {
     return (command.program == Program2D::ImageBlend || command.program == Program2D::Backdrop) && state.blends[command.first].group.has_value();
 }
 
+math::Vec2 FrameSubmitter2D::getPassStart(const Canvas2D& canvas, const math::Rect2D& passRect) noexcept {
+    return canvas.part ? passRect.getMin() - canvas.part->pixels.getMin() : passRect.getMin();
+}
+
 math::Vec2 FrameSubmitter2D::getGroupOffset(const Canvas2D& canvas, const BlendDraw2D& draw) const noexcept {
     return canvas.view.applyVector(draw.offset) * (state.groupImages[*draw.group].pass / canvas.viewSize);
 }
@@ -531,7 +535,7 @@ std::size_t FrameSubmitter2D::showGroup(const Canvas2D& canvas, const Command2D&
     return std::max(image.level, shape.level) + 1;
 }
 
-// The groups of a level draw no group of the same level, so those that need no more than their own pixels share images.
+// The groups of a level draw no group of the same level, so those that need no more than their own pixels share images. A group that blurs, or that holds one that reads a copy of what lies below it, takes an image of its own.
 void FrameSubmitter2D::addGroups(std::size_t firstGroup, std::size_t end, std::size_t level) {
     std::vector<std::size_t>& order = state.groupOrder;
     order.clear();
@@ -542,7 +546,7 @@ void FrameSubmitter2D::addGroups(std::size_t firstGroup, std::size_t end, std::s
             continue;
         }
 
-        if (!image.whole && image.blurLevels == 0) {
+        if (!image.whole && image.blurLevels == 0 && !canvas.backdrop) {
             FrameStorage2D::append(order, index);
             continue;
         }
@@ -661,6 +665,10 @@ GraphImage2D FrameSubmitter2D::addPlainCanvas(const Canvas2D& canvas) {
     }
 
     GraphImage2D image = makeDestination(canvas);
+    if (canvas.backdrop) {
+        state.litTargets[canvas.litIndex].backdrop = createImage("haylen-backdrop2d", image.getSize(), canvas.getColorFormat());
+    }
+
     const math::Color clear = canvas.options.clear.value_or(math::Color::transparent()).getPremultiplied();
     addCommands(canvas, {.begin = canvas.sceneBegin, .end = canvas.sceneEnd, .pass = PassTarget2D::Offscreen, .rect = state.getPassRect(canvas)}, image, {.clear = clear});
     addMipmaps(canvas, image);
@@ -1528,7 +1536,7 @@ void FrameSubmitter2D::drawProgressive(const ProgressiveDraw& draw) {
 }
 
 math::Transform2D FrameSubmitter2D::getPlacement(const Canvas2D& canvas, const math::Rect2D& passRect) noexcept {
-    const math::Vec2 start = canvas.part ? passRect.getMin() - canvas.part->pixels.getMin() : passRect.getMin();
+    const math::Vec2 start = getPassStart(canvas, passRect);
     return math::Transform2D::translation(start) * math::Transform2D::scaling((canvas.part ? canvas.part->pass : passRect.getSize()) / canvas.viewSize) * canvas.view;
 }
 
@@ -1590,7 +1598,7 @@ math::Rect2D FrameSubmitter2D::getScissor(const Canvas2D& canvas, const math::Re
 
 math::Rect2D FrameSubmitter2D::getPixels(const Canvas2D& canvas, const std::array<math::Vec2, 4>& corners, const math::Rect2D& passRect, bool touched) noexcept {
     const math::Vec2 scale = (canvas.part ? canvas.part->pass : passRect.getSize()) / canvas.viewSize;
-    const math::Vec2 start = canvas.part ? passRect.getMin() - canvas.part->pixels.getMin() : passRect.getMin();
+    const math::Vec2 start = getPassStart(canvas, passRect);
     std::array<math::Vec2, 4> placed = corners;
     for (math::Vec2& corner : placed) {
         corner = canvas.view.apply(corner);
@@ -2079,7 +2087,7 @@ std::optional<math::Rect2D> FrameSubmitter2D::getCommandPixels(const Canvas2D& c
         const BlendDraw2D& draw = state.blends[command.first];
         const GroupImage2D& group = state.groupImages[*draw.group];
         const math::Rect2D clip = getClipScissor(canvas, command.clip, passRect);
-        return group.whole ? clip : clip.intersection(getTouched(group.shown.translated(passRect.getMin() + getGroupOffset(canvas, draw))));
+        return group.whole ? clip : clip.intersection(getTouched(group.shown.translated(getPassStart(canvas, passRect) + getGroupOffset(canvas, draw))));
     }
 
     const std::optional<math::Rect2D> units = getCommandBounds(command);

@@ -115,6 +115,11 @@ struct Canvas2D {
     [[nodiscard]] bool isComposited() const noexcept {
         return backdrop || (kind != Kind::Screen && (options.ambientLight || options.postProcess));
     }
+
+    // A group that blends with what lies below copies the image that it draws into, so it takes the images of a composite only for the distortion that it holds.
+    [[nodiscard]] bool drawsThroughScene() const noexcept {
+        return isComposited() && !(group && distortBegin == distortEnd);
+    }
     [[nodiscard]] bool isLit() const noexcept {
         return kind != Kind::Screen && options.ambientLight.has_value();
     }

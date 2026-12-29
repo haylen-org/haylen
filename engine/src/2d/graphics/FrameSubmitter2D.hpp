@@ -470,6 +470,8 @@ class FrameSubmitter2D final {
 
     // Whether a command composites a group, and how many pixels the draw moves the image of that group.
     [[nodiscard]] bool drawsGroup(const Command2D& command) const noexcept;
+    // Where the pixel 0, 0 of the whole pass of a canvas lies in the image that it draws into, which holds only a part of the pass for a group that needs no more.
+    [[nodiscard]] static math::Vec2 getPassStart(const Canvas2D& canvas, const math::Rect2D& passRect) noexcept;
     [[nodiscard]] math::Vec2 getGroupOffset(const Canvas2D& canvas, const BlendDraw2D& draw) const noexcept;
 
     // Whether a command draws anything of its group, which holds for every command that composites none.
