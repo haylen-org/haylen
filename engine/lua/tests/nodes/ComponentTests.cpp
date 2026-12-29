@@ -336,7 +336,7 @@ TEST(NodeComponentTest, HearsTheEventsOfItsNodeAndOfOtherComponents) {
     EXPECT_EQ(fixture.lua("return table.concat(apart, ',') .. ' ' .. tostring(contact.connected)"), "3,floor,4 true");
     EXPECT_NE(fixture.lua("bell:emit('toll')").find("Listen to one of \"ring\"."), std::string::npos);
     EXPECT_NE(fixture.lua("ball:component('body3d'):emit('contactBegin')").find("tells its events by itself"), std::string::npos);
-    EXPECT_EQ(fixture.lua("local events = {} for _, each in ipairs(nodes.componentTypes()) do events[each.name] = table.concat(each.events, ' ') end return events.lever .. ',' .. events.bell .. ',' .. events.visibility3d"), "pulled,ring,enter exit");
+    EXPECT_EQ(fixture.lua("local events = {} for _, each in ipairs(nodes.componentTypes()) do events[each.name] = table.concat(each.emits, ' ') end return events.lever .. ',' .. events.bell .. ',' .. events.visibility3d"), "pulled,ring,enter exit");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     fixture.runLua("bare = tree:add({name = 'bare'}) broken = bare:addComponent('listener')");

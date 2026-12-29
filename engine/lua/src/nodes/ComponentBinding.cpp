@@ -186,7 +186,7 @@ int ComponentBinding::types(lua_State* L) {
         lua::Stack::push(L, componentType.getKey());
         lua_setfield(L, -2, "name");
         lua::Stack::push(L, std::vector<std::string>(componentType.getEvents().begin(), componentType.getEvents().end()));
-        lua_setfield(L, -2, "events");
+        lua_setfield(L, -2, "emits");
         lua::Stack::push(L, std::vector<haylen::nodes::Phase>(componentType.getPhases().begin(), componentType.getPhases().end()));
         lua_setfield(L, -2, "phases");
 
