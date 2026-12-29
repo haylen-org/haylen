@@ -259,11 +259,14 @@ std::uint32_t NodeTree::check(const Node& node) const {
         throw std::logic_error("The node belongs to another tree.");
     }
 
+    checkAlive(node);
+    return node.index;
+}
+
+void NodeTree::checkAlive(const Node& node) const {
     if (node.index >= links.size() || !holds(node.index, node.generation)) {
         throw std::logic_error("The node was destroyed.");
     }
-
-    return node.index;
 }
 
 std::string NodeTree::getPath(std::int32_t index) const {

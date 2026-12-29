@@ -362,6 +362,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Returns the index of a live node of this tree, and throws for a destroyed one.
     [[nodiscard]] std::uint32_t check(const Node& node) const;
+
+    // Checks a node whose handle just led to this tree, which every read and write of a node does.
+    void checkAlive(const Node& node) const;
     [[nodiscard]] Node handle(std::int32_t index) const;
     [[nodiscard]] bool holds(std::size_t slot, std::uint32_t generation) const noexcept;
     [[nodiscard]] bool isAlive(std::uint32_t index) const noexcept {

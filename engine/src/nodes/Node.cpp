@@ -20,7 +20,7 @@ std::shared_ptr<NodeTree> Node::lock() const {
         throw std::logic_error("The tree of the node is gone.");
     }
 
-    static_cast<void>(owner->check(*this));
+    owner->checkAlive(*this);
     return owner;
 }
 
