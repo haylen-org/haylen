@@ -6,8 +6,6 @@ local catalog = require('harness.catalog')
 local navigation = require('harness.navigation')
 
 catalog.load()
-navigation.install()
-navigation.useActions(nil)
 
 catalog.setFilter(navigation.launchedFilter() or 'all')
 local launched = navigation.launchedTest()
@@ -18,6 +16,10 @@ local sections = navigation.launchedSections()
 if launched and sections and not sections[launched.category.section.id] then
     error(string.format('The launch argument "--test" names "%s", which lies outside the sections of the launch arguments "--section".', launched.code), 0)
 end
+
+-- An error of the launch arguments above stops the project, and from here on every error goes back to the tests.
+navigation.install()
+navigation.useActions(nil)
 if haylen.platform == 'headless' or navigation.launchedRunAll() then
     require('harness.runner').start({quit = true, test = launched})
     return

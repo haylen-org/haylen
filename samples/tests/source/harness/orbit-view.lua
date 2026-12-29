@@ -154,6 +154,11 @@ function OrbitView:frameAgain()
     self:fit(false)
 end
 
+-- Whether the camera still glides to the subject after the person asked to frame it again.
+function OrbitView:isGliding()
+    return self.transition ~= nil and not self.transition.finished
+end
+
 -- Carries the subject with its frame to a new middle, such as a vehicle that the camera follows: the box keeps its size around the middle, and the orbit eases its target there, as far from the middle as the framing put it, and keeps it within the box.
 function OrbitView:moveSubject(middle)
     if not self.bounds then
@@ -177,7 +182,7 @@ function OrbitView:shiftOrigin(offset)
         return
     end
     self.control:shiftOrigin(offset)
-    if self.transition and not self.transition.finished then
+    if self:isGliding() then
         self.transition:shiftOrigin(offset)
     end
     self:copyCamera()
@@ -422,7 +427,7 @@ end
 function OrbitView:turn(dt, motion)
     self.moved = motion.rotate:length() > 0 or motion.pan:length() > 0 or motion.zoom ~= 0
     self.control:update(dt, motion)
-    if self.transition and not self.transition.finished then
+    if self:isGliding() then
         self.transition:apply(self.panes[1].eye, dt)
     end
     self:copyCamera()

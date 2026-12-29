@@ -913,6 +913,12 @@ The variables hold the player, the folder of the native libraries and the list o
 
 The variable `HAYLEN_TESTS_SHARD` of the headless player, such as `HAYLEN_TESTS_SHARD=2/4`, runs one part of the automatic run, so several machines run the project side by side. Whole categories go to the shards, the category with the most tests first, each to the shard with the fewest tests so far, so the shards take about the same time and together run every test once. Every test starts from the progress screen alone on the stack and restores what it changed, so it passes whichever tests ran before it.
 
+A page that looks right may still raise an error once somebody presses one of its controls. The launch argument `--controls` makes the automatic run of the headless player press them all: once the time of a test passed, a virtual gamepad uses every control of its GUIs and every action of its action map, and an error or a warning that follows fails the test with the name of the control:
+
+```sh
+"$sdk/bin/haylen-headless" --native "$native" --plugins "$plugins" "$package" -- --controls
+```
+
 ### The pages of the system in a window
 
 The plugins, the native libraries, the files and the network of the test project run through the code of each system, and a video decodes with the decoder of that system. The jobs `linux-ui` and `windows-ui` of the workflow `desktop-devices.yml` therefore play these pages in a window of the desktop player, with the action `test-project-window`:

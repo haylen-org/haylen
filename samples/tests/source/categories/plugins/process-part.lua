@@ -9,6 +9,9 @@ local Test = require('harness.test')
 
 local ProcessPart = haylen.class('ProcessPart', Test)
 
+-- The button starts the app again, which would start the automatic run again.
+ProcessPart.skipped = {'Restart the app'}
+
 ProcessPart.code = [[
 local plugins = require('haylen.plugins')
 local demo = require('native-demo')

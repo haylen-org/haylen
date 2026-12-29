@@ -15,6 +15,9 @@ local Test = require('harness.test')
 
 local Errors = haylen.class('Errors', Test)
 
+-- The buttons raise the errors that the test is about.
+Errors.skipped = {'Raise'}
+
 Errors.code = [[
 haylen.setRecoverable(true)  -- The error screen offers "Back to the app".
 timer.after(0.05, function() error('A timer failed.') end, {owner = self})

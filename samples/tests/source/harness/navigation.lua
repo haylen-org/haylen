@@ -95,6 +95,11 @@ function navigation.launchedPictures()
     return navigation.hasArgument('--pictures')
 end
 
+-- Whether the launch argument "--controls" asks the automatic run on the headless platform to use every control of each test.
+function navigation.launchedControls()
+    return navigation.hasArgument('--controls')
+end
+
 function navigation.lastTest()
     return catalog.byCode[preferences.get('tests.last', '')]
 end

@@ -11,6 +11,9 @@ local fault = require('categories.development.edit.fault')
 
 local Resume = haylen.class('Resume', DevelopmentTest)
 
+-- The button arms the error that the test is about.
+Resume.skipped = {'Arm the error'}
+
 Resume.code = [[
 function fault.step(armed)
     if armed then

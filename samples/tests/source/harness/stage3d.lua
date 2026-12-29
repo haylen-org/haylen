@@ -392,10 +392,10 @@ function Stage3D:update(dt)
     self:checkFraming()
 end
 
--- Settles, once the camera framed the subject in the free part of the first pane, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, whether every label found a place clear of the others and whether every handle that stands where the test put it shows its whole marker, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay, whose labels crowd it or whose handles start out of sight.
+-- Settles, once the camera framed the subject in the free part of the first pane and stands still there, whether every corner of its box shows inside that part with the subject at 65 to 85 percent of its larger side, whether every label found a place clear of the others and whether every handle that stands where the test put it shows its whole marker, so a run of every test fails on a scene whose subject leaves the view or hides under an overlay, whose labels crowd it or whose handles start out of sight.
 function Stage3D:checkFraming()
     local orbit = self.orbit
-    if not self.subjectBounds or orbit.framings == self.stageFramings then
+    if not self.subjectBounds or orbit.framings == self.stageFramings or orbit:isGliding() then
         return
     end
     for index = 1, #orbit.panes do

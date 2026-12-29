@@ -9,6 +9,9 @@ local Activity = require('categories.files.activity')
 
 local SaveVersions = haylen.class('SaveVersions', Test)
 
+-- The test damages its slots and makes copies that conflict on purpose, which the log tells.
+SaveVersions.writesLog = true
+
 SaveVersions.code = [[
 storage.setSaveVersion(3)
 storage.addMigration(1, function(data) data.inventory, data.items = data.items, nil return data end)

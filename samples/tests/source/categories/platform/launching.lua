@@ -38,6 +38,9 @@ scene.push({
 })
 ]]
 
+-- The buttons that start another app, which would end the automatic run.
+Launching.skipped = {'Launch the small app', 'Launch it with the hold of Back'}
+
 function Launching:enter()
     self.lines = {}
     self.logged = 0

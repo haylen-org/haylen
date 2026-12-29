@@ -11,6 +11,9 @@ local ModuleTest = require('categories.standard-modules.module-test')
 
 local LogPlatform = haylen.class('LogPlatform', ModuleTest)
 
+-- The test writes lines of every level to the log.
+LogPlatform.writesLog = true
+
 LogPlatform.tones = {debug = 'neutral', info = 'information', warning = 'warning', error = 'danger'}
 
 LogPlatform.hint = 'The lesson reads its own lines back from "debug.recentLog", which keeps the recent lines of the app, the engine and Varn, and a sink of the app hears each warning as it is written. Run again repeats the lesson.'

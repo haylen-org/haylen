@@ -1,4 +1,4 @@
--- Runs every test that this platform supports and that the filter of the menu shows, one after the other for a few seconds each, and lists the tests that raised an error, failed a check or whose scene failed to load with their codes. The menu starts it with "Run all", and the headless platform and the launch argument "--run-all" start it by themselves and quit once every test ran. The run takes no input, so it keeps the screen on until it ends.
+-- Runs every test that this platform supports and that the filter of the menu shows, one after the other for a few seconds each, and lists the tests that raised an error, failed a check or whose scene failed to load with their codes. The menu starts it with "Run all", and the headless platform and the launch argument "--run-all" start it by themselves and quit once every test ran. The launch argument "--controls" makes the headless run use every control of a test once its time passed. The run takes no input, so it keeps the screen on until it ends.
 local events = require('haylen.events')
 local graphics = require('haylen.graphics')
 local haylen = require('haylen')
@@ -11,6 +11,7 @@ local viewport = require('haylen.viewport')
 local window = require('haylen.window')
 
 local catalog = require('harness.catalog')
+local Controls = require('harness.controls')
 local navigation = require('harness.navigation')
 local shard = require('harness.shard')
 local Unsupported = require('harness.unsupported')
@@ -22,6 +23,9 @@ runner.seconds = 2
 -- The longest a test runs while the automatic run still takes it through its steps, and how often the run asks once its seconds passed.
 runner.longestSeconds = 20
 runner.settleSeconds = 0.25
+
+-- How long a test that the run opened again, after a control left it or raised an error, runs before the run uses the rest of its controls.
+runner.reopenSeconds = 0.5
 
 -- The words of the caption of the run that name the tests of the filter of the menu.
 runner.dimensionWords = {all = '', ['2d'] = '2D ', ['3d'] = '3D '}
@@ -74,6 +78,8 @@ end
 function runner.start(options)
     runner.quits = options ~= nil and options.quit == true
     runner.takesPictures = navigation.launchedPictures()
+    runner.usesControls = haylen.platform == 'headless' and navigation.launchedControls()
+    runner.controls = nil
     local only = options and options.test
     local sections = navigation.launchedSections()
     runner.queue = {}
@@ -103,6 +109,11 @@ function runner.start(options)
         end
     end
 
+    -- A warning or an error that the log shows after the run used a control fails the test like an error of its code. The lines of the harness hold the code of a test, and the error screen writes the error that the run already heard.
+    if runner.usesControls then
+        runner.sink = log.addSink(function(lines) runner.hearLog(lines) end, {level = 'warning'})
+    end
+
     runner.screenKeptOn = window.keepScreenOn()
     window.setKeepScreenOnAsync(true)
 
@@ -110,14 +121,23 @@ function runner.start(options)
     runner.connections = {}
     runner.connections[1] = events.on('appErrorRaised', function(error)
         local test = runner.queue[runner.index]
-        runner.failures[#runner.failures + 1] = {test = test, message = error.message}
-        log.error(string.format('[%s] Failed: %s', test.code, error.message))
+        local message = error.message
+        if runner.controls then
+            runner.controls:stop()
+            message = string.format('%s\nThe run had just used %s.\n%s', message, runner.controls.current, error.traceback or '')
+        end
+        runner.failures[#runner.failures + 1] = {test = test, message = message}
+        log.error(string.format('[%s] Failed: %s', test.code, message))
         haylen.recover()
         return true
     end, {priority = 10})
     runner.connections[2] = events.on('appRecovered', function()
         runner.reset()
-        runner.next()
+        if runner.controls then
+            runner.reopen(runner.queue[runner.index])
+        else
+            runner.next()
+        end
         return true
     end, {priority = 10})
     -- A check of a test that fails fails the test once, while the test goes on until its time ends.
@@ -127,8 +147,12 @@ function runner.start(options)
         if test == nil or check.code ~= test.code or (failure and failure.test == test) then
             return
         end
-        runner.failures[#runner.failures + 1] = {test = test, message = check.message}
-        log.error(string.format('[%s] Failed: %s', test.code, check.message))
+        local message = check.message
+        if runner.controls then
+            message = string.format('%s The run had just used %s.', message, runner.controls.current)
+        end
+        runner.failures[#runner.failures + 1] = {test = test, message = message}
+        log.error(string.format('[%s] Failed: %s', test.code, message))
     end)
     -- A test whose scene fails to load fails, and the progress screen stays until the test's time ends.
     runner.connections[3] = events.on('sceneLoadFailed', function(event)
@@ -187,9 +211,59 @@ function runner.settle(test, elapsed)
     end
     if runner.takesPictures then
         runner.takePicture(test)
+    elseif runner.usesControls then
+        runner.controls = Controls(test)
+        runner.useControls(test)
     else
         runner.complete(test)
     end
+end
+
+function runner.hearLog(lines)
+    local controls = runner.controls
+    for _, line in ipairs(lines) do
+        if controls and not controls.writesLog and not line.message:find('%[%u%w*%-%d+%]') and not line.message:find('The app stopped with an error', 1, true) then
+            local test = runner.queue[runner.index]
+            local message = string.format('The log shows "%s" after the run used %s.', line.message, controls.current)
+            runner.failures[#runner.failures + 1] = {test = test, message = message}
+            log.error(string.format('[%s] Failed: %s', test.code, message))
+        end
+    end
+end
+
+-- Uses the controls of the test that the run did not use yet, and opens the test again as often as one of them leaves it.
+function runner.useControls(test)
+    runner.stopWatching()
+    runner.controls:start(runner.current, function(finished)
+        if finished then
+            runner.controls:finish()
+            runner.controls = nil
+            runner.complete(test)
+        else
+            log.info(string.format('[%s] The test ended after the run used %s.', test.code, runner.controls.current))
+            runner.reset()
+            runner.reopen(test)
+        end
+    end)
+end
+
+-- Opens the test again for the controls that are left, and fails it once it ended too often to ever get through them.
+function runner.reopen(test)
+    local controls = runner.controls
+    controls.opens = controls.opens + 1
+    if controls.opens > Controls.mostOpens then
+        local message = string.format('The test ended %d times before the run used all of its controls, the last time after %s.', Controls.mostOpens, controls.current)
+        runner.failures[#runner.failures + 1] = {test = test, message = message}
+        log.error(string.format('[%s] Failed: %s', test.code, message))
+        controls:finish()
+        runner.controls = nil
+        runner.next()
+        return
+    end
+
+    runner.current = require(test.module)(test)
+    scene.push(runner.current)
+    runner.timer = timer.after(runner.reopenSeconds, function() runner.useControls(test) end, {processMode = 'always', unscaled = true})
 end
 
 -- Saves what the window shows as the time of the test ends in the storage of the app, and goes on once the file is written. A test that fails meanwhile takes the run on by itself, which ends the task with the progress screen of that test.
@@ -264,9 +338,13 @@ end
 
 -- A run that quits ends the app once every test ran, with the status 1 when any test failed, which the headless player and the desktop player exit with.
 function runner.finish()
-    local codes = {}
-    for index, failure in ipairs(runner.failures) do
-        codes[index] = failure.test.code
+    local codes, listed = {}, {}
+    for _, failure in ipairs(runner.failures) do
+        local code = failure.test.code
+        if not listed[code] then
+            listed[code] = true
+            codes[#codes + 1] = code
+        end
     end
     runner.disconnect()
     window.setKeepScreenOnAsync(runner.screenKeptOn)
@@ -286,6 +364,10 @@ function runner.disconnect()
         connection:disconnect()
     end
     runner.connections = {}
+    if runner.sink then
+        runner.sink:disconnect()
+        runner.sink = nil
+    end
 end
 
 -- Leaves the run for the menu.

@@ -11,6 +11,9 @@ local LogCard = require('categories.development.log-card')
 
 local Crashes = haylen.class('Crashes', Test)
 
+-- The button ends the process, which is what the test is about.
+Crashes.skipped = {'Crash the app natively'}
+
 Crashes.code = [[
 debugging.addBreadcrumb('Opened the shop.', {items = 12})
 events.on('breadcrumbAdded', function(crumb) reporter.add(crumb.message, crumb.data) end, {owner = self})  -- A crash reporting plugin forwards it.

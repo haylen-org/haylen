@@ -7,6 +7,9 @@ local Test = require('harness.test')
 
 local SaveSlots = haylen.class('SaveSlots', Test)
 
+-- The test damages its slots on purpose, which the log tells.
+SaveSlots.writesLog = true
+
 SaveSlots.code = [[
 storage.writeSlot('slot-1', game, {day = 4, wood = 12, place = 'Beach'})
 for _, info in ipairs(storage.listSlots()) do print(info.slot, info.damaged or info.summary.day) end  -- Newest first.

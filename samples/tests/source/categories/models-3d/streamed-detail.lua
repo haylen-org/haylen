@@ -14,6 +14,9 @@ local outdoors = require('categories.graphics-3d.outdoors')
 
 local StreamedDetail = haylen.class('StreamedDetail', Test)
 
+-- The slider goes down to a budget that nothing fits, which the log tells.
+StreamedDetail.writesLog = true
+
 StreamedDetail.file = 'models-3d/streamed/vases.glb'
 
 -- The vases in the order of the file, each with its place along the gallery.

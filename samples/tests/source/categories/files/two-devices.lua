@@ -7,6 +7,9 @@ local Test = require('harness.test')
 
 local TwoDevices = haylen.class('TwoDevices', Test)
 
+-- The test makes copies that conflict on purpose, which the log tells.
+TwoDevices.writesLog = true
+
 TwoDevices.code = [[
 local answer = storage.pushSlotAsync('native-demo.Saves', 'journey', {owner = self}):await()
 if answer.state == 'conflict' then  -- Both devices played, so the player chooses: 'keep', 'replace' or merged data.
