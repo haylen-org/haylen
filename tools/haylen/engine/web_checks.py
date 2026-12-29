@@ -585,7 +585,7 @@ class WebChecks:
             WebStartReport.check_splash(report, page)
         self.loading_shell(each)
         self.context.terminal.success(
-            "The percentage of the splash grew to 100% before the splash ended, the logo arrived before the runtime and the package started to download, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the download that a page stopped at the failure of a configuration that did not download and the one of a runtime script that the browser could not read."
+            "The percentage of the splash grew to 100% before the splash ended, the logo started to download before the runtime and the package, a page without a logo showed the bar alone, the page of the template and the default shell of the web player showed the splash of the engine with its variables, and the console of the page named each step of its start, the download that a page stopped at the failure of a configuration that did not download and the one of a runtime script that the browser could not read."
         )
 
     def start_steps(self, served: ServedSite, api: str) -> None:

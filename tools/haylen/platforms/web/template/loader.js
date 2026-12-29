@@ -66,13 +66,13 @@ class HaylenSiteFiles {
         await new Promise((resolve) => setTimeout(resolve, wait));
     }
 
-    // Downloads a file and returns what `read` makes of its response, by default its bytes. Each try hands its response to `begin` and every part that arrives to `receive`, and starts from the first byte.
-    download(url, { begin = () => undefined, receive = () => undefined, read = (response) => response.arrayBuffer() } = {}) {
-        return this.retry(() => HaylenSiteFiles.attempt(url, begin, receive, read));
+    // Downloads a file and returns what `read` makes of its response, by default its bytes. Each try hands its response to `begin` and every part that arrives to `receive`, and starts from the first byte. The `priority` tells the browser what goes first.
+    download(url, options = {}) {
+        return this.retry(() => HaylenSiteFiles.attempt(url, options));
     }
 
     // The response goes to `read` as the browser gave it, since a browser keeps the compiled code of a module only for a response of its own, and a copy of it tells what arrived.
-    static async attempt(url, begin, receive, read) {
+    static async attempt(url, { begin = () => undefined, receive = () => undefined, read = (response) => response.arrayBuffer(), priority = "auto" }) {
         const abort = new AbortController();
         let quiet = null;
         const listen = () => {
@@ -82,7 +82,7 @@ class HaylenSiteFiles {
 
         try {
             listen();
-            const response = await fetch(url, { signal: abort.signal });
+            const response = await fetch(url, { signal: abort.signal, priority });
             if (!response.ok) {
                 const status = (response.status + " " + response.statusText).trim();
                 throw new HaylenDownloadError("The file \"" + url + "\" could not be downloaded: The server answered " + status + ".", HaylenSiteFiles.kPassingStatuses.includes(response.status));
@@ -178,9 +178,22 @@ class HaylenLoader {
         document.title = this.config.name;
         this.followTheme();
 
+        if (typeof WebAssembly !== "object") {
+            this.splash.fail("This browser does not support WebAssembly, which this app needs.");
+            return;
+        }
+
+        // The large files start right behind the logo, since each one that waited for an answer of the server or of the graphics driver would arrive later by it.
         HaylenLoader.step("The page loads the logo of the splash.");
+        const logo = this.showLogo();
+        const graphics = this.checkGraphics();
+        const downloads = this.downloadStart();
+        for (const started of [graphics, downloads]) {
+            started.catch(() => undefined);
+        }
+
         try {
-            await this.showLogo();
+            await logo;
         } catch (error) {
             this.fail("The splash logo could not be loaded.", error);
             return;
@@ -188,15 +201,11 @@ class HaylenLoader {
 
         this.splash.show();
 
-        if (typeof WebAssembly !== "object") {
-            this.splash.fail("This browser does not support WebAssembly, which this app needs.");
-            return;
-        }
-
         // The page shows the error screen of the runtime once the app runs, so only failures before that replace the splash, which fades out once the runtime ends it.
         try {
             this.splash.follow(Module.haylen, new URL(this.addressOf(this.runtimeScript()), document.baseURI).href);
-            await this.startRuntime();
+            await graphics;
+            await this.startRuntime(await downloads);
         } catch (error) {
             this.fail("The app could not be loaded.", error);
         }
@@ -259,7 +268,7 @@ class HaylenLoader {
             return;
         }
 
-        const source = URL.createObjectURL(await this.files.download(address, { read: (response) => response.blob() }));
+        const source = URL.createObjectURL(await this.files.download(address, { read: (response) => response.blob(), priority: "high" }));
         logo.alt = this.config.name;
         logo.src = source;
         await logo.decode();
@@ -269,6 +278,7 @@ class HaylenLoader {
 
     // The runtime draws through WebGPU or WebGL2, whichever starts first, or tries first the one that `?graphicsApi=` names by the name the engine gives it, `webGpu` or `webGl2`. A browser with neither cannot run the app.
     async checkGraphics() {
+        HaylenLoader.step("The page checks which graphics APIs the browser offers.");
         const adapter = navigator.gpu ? await navigator.gpu.requestAdapter().catch(() => null) : null;
         if (adapter === null && document.createElement("canvas").getContext("webgl2") === null) {
             throw new Error("This browser supports neither WebGPU nor WebGL2. Update it or turn on hardware acceleration to run this app.");
@@ -293,7 +303,7 @@ class HaylenLoader {
             received[index] += chunk.length;
             this.splash.progress({ loaded: received.reduce((sum, size) => sum + size, 0), total: totals.reduce((sum, size) => sum + size, 0) });
         };
-        return this.files.download(url, { begin, receive, read });
+        return this.files.download(url, { begin, receive, read, priority: "low" });
     }
 
     // Downloads every file while one bar shows the progress of all of them. Compressed responses report their compressed length, so the sizes of `config.json` give the total whenever the length of the actual bytes is unknown.
@@ -331,8 +341,8 @@ class HaylenLoader {
         return Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js";
     }
 
-    // A protected release downloads only its manifests and its app domain before the app starts, and the content streams in as the app needs it, while development downloads the zipped package. The page hands the runtime the module that compiled as it downloaded, on the page and in the Worker mode alike.
-    async startRuntime() {
+    // A protected release downloads only its manifests and its app domain before the app starts, and the content streams in as the app needs it, while development downloads the zipped package.
+    async downloadStart() {
         const config = this.config;
         const compressed = config.wasmEncoding === "gzip";
         if (!compressed && config.wasmEncoding !== "identity") {
@@ -341,13 +351,18 @@ class HaylenLoader {
         if (compressed && typeof DecompressionStream !== "function") {
             throw new Error("This browser cannot decompress the WebAssembly module. Update the browser to run this app.");
         }
-        HaylenLoader.step("The page checks which graphics APIs the browser offers.");
-        await this.checkGraphics();
-        const files = config.release ? config.release.files.map((name) => ({ url: this.addressOf("app/" + name), size: config.sizes["app/" + name] })) : [{ url: this.addressOf("app.zip"), size: config.sizes["app.zip"] }];
+
         HaylenLoader.step("The page downloads the runtime and the files of the app.");
+        const files = config.release ? config.release.files.map((name) => ({ url: this.addressOf("app/" + name), size: config.sizes["app/" + name] })) : [{ url: this.addressOf("app.zip"), size: config.sizes["app.zip"] }];
         const moduleFile = compressed ? "haylen.wasm.gz" : "haylen.wasm";
         const module = { url: this.addressOf(moduleFile), size: config.sizes[moduleFile], read: (response) => HaylenLoader.compile(response, moduleFile) };
-        const [[compiled, ...packageFiles]] = await Promise.all([this.downloadAll([module, ...files]), this.cacheScripts()]);
+        const [downloaded] = await Promise.all([this.downloadAll([module, ...files]), this.cacheScripts()]);
+        return downloaded;
+    }
+
+    // Hands the runtime the module that compiled as it downloaded and the files of the app, on the page and in the Worker mode alike.
+    async startRuntime([compiled, ...packageFiles]) {
+        const config = this.config;
         Module.haylen.wasmModule = compiled;
         if (config.release) {
             Module.haylen.release = { address: "app/", identifier: config.identifier, files: config.release.files.map((name, index) => ({ name, bytes: packageFiles[index] })) };

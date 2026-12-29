@@ -109,11 +109,11 @@ class WebStartReportTest:
             "ended its splash at 87%, before every file of its start had downloaded.": WebStartReportTest.report(splash=[state("0%"), state("87%"), state("87%", ended=True)]),
             'showed "Loading" as the percentage of its splash': WebStartReportTest.report(splash=[state("Loading"), state("100%", ended=True)]),
             "showed its splash before its logo arrived.": WebStartReportTest.report(splash=[state("0%", logo=False, images=0), state("100%"), state("100%", ended=True)]),
-            'started to download "haylen.wasm" before its logo "splash.png" arrived': WebStartReportTest.report(
+            'started to download "haylen.wasm" before its logo "splash.png"': WebStartReportTest.report(
                 resources=[resource("haylen.wasm", 2.0, 90.0), resource("splash.png", 3.0, 4.0), *resources[3:]]
             ),
-            'started to download "app/domain.hpak" before its logo "splash.png" arrived': WebStartReportTest.report(
-                resources=[resource("splash.png", 3.0, 4.0), resource("haylen.wasm", 6.0, 90.0), resource("app/manifest.hman", 6.0, 7.0), resource("app/domain.hpak", 3.5, 8.0)]
+            'started to download "app/domain.hpak" before its logo "splash.png"': WebStartReportTest.report(
+                resources=[resource("splash.png", 3.0, 4.0), resource("haylen.wasm", 6.0, 90.0), resource("app/manifest.hman", 6.0, 7.0), resource("app/domain.hpak", 2.5, 8.0)]
             ),
             'showed a logo without downloading "splash.png".': WebStartReportTest.report(resources=resources[2:]),
             'started the app without downloading "app/domain.hpak".': WebStartReportTest.report(resources=resources[:4]),

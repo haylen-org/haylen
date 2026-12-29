@@ -66,7 +66,7 @@ class WebStartReport:
 
     @staticmethod
     def check_loading(report: dict, config: Mapping[str, object] | None, page: str) -> None:
-        """Fails a page that started and loaded out of order, with `config` as the `config.json` of its site, or nothing for the default shell of `haylen_add_app`, whose logo lies inside the page and which downloads the zipped package of its address: a percentage that went down or that had not reached 100% when the splash ended, a splash whose content showed before its logo, a logo that arrived after the runtime or the package started to download, or a page without `#splash-logo` whose splash showed an image or no bar."""
+        """Fails a page that started and loaded out of order, with `config` as the `config.json` of its site, or nothing for the default shell of `haylen_add_app`, whose logo lies inside the page and which downloads the zipped package of its address: a percentage that went down or that had not reached 100% when the splash ended, a splash whose content showed before its logo, a runtime or a package that started to download before the logo, or a page without `#splash-logo` whose splash showed an image or no bar."""
         states = report["splash"]
         shown = next((index for index, state in enumerate(states) if not state["starting"]), None)
         ended = next((index for index, state in enumerate(states) if state["ended"]), None)
@@ -92,9 +92,9 @@ class WebStartReport:
         logo = str(config["splash"]["logo"])
         if logo not in downloads:
             raise BuildError(f'{page} showed a logo without downloading "{logo}".')
-        early = next((name for name in files if downloads[name]["start"] < downloads[logo]["end"]), None)
+        early = next((name for name in files if downloads[name]["start"] < downloads[logo]["start"]), None)
         if early is not None:
-            raise BuildError(f'{page} started to download "{early}" before its logo "{logo}" arrived, so the splash waited on the logo behind the larger files.')
+            raise BuildError(f'{page} started to download "{early}" before its logo "{logo}", so the splash waited on the logo behind the larger files.')
 
     @staticmethod
     def check_percentages(states: list[dict], page: str) -> None:
