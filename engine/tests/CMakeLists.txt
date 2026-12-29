@@ -775,6 +775,8 @@ set(HAYLEN_TEST_SOURCES
   runtime/sdl/WindowTests.cpp
   runtime/SupportedOrientationsTests.cpp
   runtime/SurfaceCheckTests.cpp
+  runtime/ControllerRouteTests.cpp
+  runtime/GamepadPressesTests.cpp
   platform/SystemTests.cpp
   platform/TextCurveTests.cpp
   platform/TakingFramesTests.cpp

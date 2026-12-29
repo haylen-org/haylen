@@ -260,7 +260,7 @@ void Application::followFrame() {
     Process::getCurrent().getCapabilities().get<platform::apple::Displays>().followHeadroom();
 #endif
 #if TARGET_OS_TV
-    ControllerInput::follow();
+    controllerInput.follow();
 #endif
 #if !defined(NDEBUG)
     checkSurface();

@@ -4,9 +4,17 @@
 #import <GameController/GameController.h>
 #import <UIKit/UIKit.h>
 
+#include <SDL3/SDL_keyboard.h>
+
+#include <algorithm>
+#include <span>
+
 #include "haylen/platform/BoundaryGuard.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
+#include "runtime/Process.hpp"
+#import "runtime/apple/Gamepads.hpp"
+#import "runtime/apple/TextInput.hpp"
 #include "runtime/sdl/Runtime.hpp"
 
 namespace haylen::platform::sdl::apple {
@@ -21,12 +29,32 @@ void ControllerInput::watch(Runtime& target) {
 }
 
 void ControllerInput::follow() {
+    route.follow(getWantedSide(), isButtonDown());
+    platform::Process::getCurrent().getCapabilities().get<platform::apple::Gamepads>().setMuted(route.getSide() == ControllerRoute::Side::Keyboard);
+
     UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
     GCEventViewController* controller = (GCEventViewController*)window.rootViewController;
-    const BOOL reaching = Player::isBackToSystem() ? YES : NO;
+    const BOOL reaching = route.getSide() != ControllerRoute::Side::App ? YES : NO;
     if (controller.controllerUserInteractionEnabled != reaching) {
         controller.controllerUserInteractionEnabled = reaching;
     }
+}
+
+ControllerRoute::Side ControllerInput::getWantedSide() {
+    if (platform::Process::getCurrent().getCapabilities().get<platform::apple::TextInput>().isEditing()) {
+        return ControllerRoute::Side::Keyboard;
+    }
+
+    return Player::isBackToSystem() ? ControllerRoute::Side::System : ControllerRoute::Side::App;
+}
+
+// SDL makes these keys of the presses that UIKit receives, and takes a key that never came up for a repeat of the same press.
+bool ControllerInput::isButtonDown() {
+    static constexpr std::array kPressKeys{SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_PAUSE, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT};
+    int count = 0;
+    const bool* states = SDL_GetKeyboardState(&count);
+    const std::span<const bool> keys(states, static_cast<std::size_t>(count));
+    return platform::apple::Gamepads::isButtonDown() || std::ranges::any_of(kPressKeys, [keys](SDL_Scancode key) { return keys[static_cast<std::size_t>(key)]; });
 }
 
 // The remote is the controller with the micro gamepad profile alone, and a gamepad keeps its buttons as the buttons of a gamepad.
@@ -46,7 +74,7 @@ void ControllerInput::watchRemote(const void* handle) {
 void ControllerInput::press(std::size_t index, bool pressed) {
     Button& button = buttons[index];
     if (pressed) {
-        button.posted = !isReachingUiKit();
+        button.posted = route.getSide() == ControllerRoute::Side::App;
     }
 
     if (!button.posted) {
@@ -55,12 +83,6 @@ void ControllerInput::press(std::size_t index, bool pressed) {
 
     button.posted = pressed;
     runtime->post({.type = pressed ? Event::Type::KeyDown : Event::Type::KeyUp, .key = button.key, .fromBackButton = button.fromBackButton});
-}
-
-bool ControllerInput::isReachingUiKit() {
-    UIWindow* window = (__bridge UIWindow*)NativeWindow::getHandle();
-    GCEventViewController* controller = (GCEventViewController*)window.rootViewController;
-    return controller.controllerUserInteractionEnabled == YES;
 }
 
 } // namespace haylen::platform::sdl::apple

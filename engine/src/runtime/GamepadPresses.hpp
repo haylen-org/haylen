@@ -10,12 +10,18 @@ class GamepadPresses final {
   public:
     void set(input::GamepadButton button, bool down) noexcept;
 
+    // Keeps the presses from the app while the keyboard of the system types with them, so every button reads as up and no press counts.
+    void setMuted(bool value) noexcept {
+        muted = value;
+    }
+
     // Writes the buttons that are down and the counts of their presses.
     void copyTo(input::GamepadState& state) const noexcept;
 
   private:
     decltype(input::GamepadState::buttons) down{};
     decltype(input::GamepadState::presses) presses{};
+    bool muted = false;
 };
 
 } // namespace haylen::platform

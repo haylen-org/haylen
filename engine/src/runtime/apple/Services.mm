@@ -150,6 +150,9 @@ void Services::provide(RuntimePlugin& runtime) {
 #endif
     runtime.provide(port::Provision::of(clipboard));
     const auto appleTextInput = std::make_shared<TextInput>();
+#if TARGET_OS_TV
+    runtime.addCapability(appleTextInput);
+#endif
     runtime.provide(port::Provision::of(std::make_shared<TextInputService>([appleTextInput]() -> platform::TextInput& { return *appleTextInput; })));
     runtime.provide(port::Provision::of(deviceScreen));
     runtime.provide(port::Provision::of(system));
@@ -213,6 +216,9 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.provide(port::Provision::of(window));
     // UIKit apps read their controllers through GameController, which reads the Siri Remote as a controller of its own while UIKit keeps its presses for the focus, and SDL reads them through GameController there too, so it would add nothing.
     const auto gamepads = std::make_shared<Gamepads>();
+#if TARGET_OS_TV
+    runtime.addCapability(gamepads);
+#endif
     // clang-format off
     runtime.provide(port::Provision::of(std::make_shared<GamepadsService>(GamepadsService::Functions{
         .poll = [gamepads](std::span<input::GamepadState> states) { gamepads->poll(states); },

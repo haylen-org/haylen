@@ -38,6 +38,13 @@ class TextInput final : public platform::TextInput {
     void hideEditMenu() override;
 #endif
 
+#if TARGET_OS_TV
+    // Whether a field edits, which the keyboard of the Apple TV covers the screen for.
+    [[nodiscard]] bool isEditing() const noexcept {
+        return editing;
+    }
+#endif
+
     // Converts between the UTF-16 offsets of Foundation and the code points of the engine.
     [[nodiscard]] static int toCodePoints(NSString* text, NSUInteger offset) noexcept;
     [[nodiscard]] static NSUInteger toUtf16(NSString* text, int codePoints) noexcept;
@@ -66,6 +73,9 @@ class TextInput final : public platform::TextInput {
     // The fields on the screen and the field that edits, which the fields of forms leave out.
     std::vector<Field> visible;
     std::uint64_t edited = kKeyboardField;
+#if TARGET_OS_TV
+    bool editing = false;
+#endif
 };
 
 } // namespace haylen::platform::apple

@@ -32,6 +32,14 @@ class Gamepads final {
     // Runs the motion sensors of the controllers that have them while the set holds any, which also reaches the controllers that connect later.
     void setMotion(input::GamepadMotion::Sensors sensors);
 
+#if TARGET_OS_TV
+    // Keeps every button and stick from the app while the keyboard of the system types with them.
+    void setMuted(bool value);
+
+    // Whether GameController holds a button of a controller down. The touch surface of the remote is no button, since a finger rests on it.
+    [[nodiscard]] static bool isButtonDown();
+#endif
+
 #if !TARGET_OS_TV && !TARGET_OS_OSX
     // Hands the buttons of every controller to GameController alone while the view or one of its subviews is the first responder, so UIKit turns none of them into a press, such as B into the Menu press that the app would hear as escape. It adds the `GCEventInteraction` of gamepads to the view from iOS, iPadOS and Mac Catalyst 18 and visionOS 2, the systems that have it.
     static void claim(UIView* view);
@@ -43,6 +51,7 @@ class Gamepads final {
     // The buttons of every connected controller by its identity, which its handlers hold too.
     std::map<const void*, std::shared_ptr<GamepadPresses>> buttons;
     input::GamepadMotion::Sensors motion;
+    bool muted = false;
 
     [[nodiscard]] static GCController* find(NSArray<GCController*>* controllers, const void* identity);
     static void read(GCExtendedGamepad* pad, input::GamepadState& state);

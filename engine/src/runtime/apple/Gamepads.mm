@@ -3,6 +3,7 @@
 #import <objc/runtime.h>
 
 #include <algorithm>
+#include <ranges>
 #include <vector>
 
 #include "haylen/math/Math.hpp"
@@ -72,20 +73,50 @@ void Gamepads::poll(std::span<input::GamepadState> states) {
         std::shared_ptr<GamepadPresses>& followed = buttons[(__bridge const void*)controller];
         if (followed == nullptr) {
             followed = watch(controller);
+            followed->setMuted(muted);
         }
 
         if (controller.extendedGamepad == nil) {
             followed->copyTo(state);
             state.axes = {};
-            Remote::read(controller.microGamepad, state);
+            if (!muted) {
+                Remote::read(controller.microGamepad, state);
+            }
+
             continue;
         }
 
         followed->copyTo(state);
         read(controller.extendedGamepad, state);
+        if (muted) {
+            state.axes = {};
+        }
+
         state.labels = getLabels(controller.extendedGamepad);
     }
 }
+
+#if TARGET_OS_TV
+void Gamepads::setMuted(bool value) {
+    muted = value;
+    for (const std::shared_ptr<GamepadPresses>& followed : buttons | std::views::values) {
+        followed->setMuted(value);
+    }
+}
+
+bool Gamepads::isButtonDown() {
+    for (GCController* controller in GCController.controllers) {
+        GCExtendedGamepad* pad = controller.extendedGamepad;
+        GCMicroGamepad* remote = controller.microGamepad;
+        const bool padDown = pad.buttonA.pressed || pad.buttonB.pressed || pad.buttonX.pressed || pad.buttonY.pressed || pad.buttonMenu.pressed || pad.buttonOptions.pressed || pad.dpad.up.pressed || pad.dpad.down.pressed || pad.dpad.left.pressed || pad.dpad.right.pressed;
+        if (padDown || remote.buttonA.pressed || remote.buttonX.pressed || remote.buttonMenu.pressed) {
+            return true;
+        }
+    }
+
+    return false;
+}
+#endif
 
 // The symbol of the bottom face button names the label printed on it.
 input::GamepadLabels Gamepads::getLabels(GCExtendedGamepad* pad) {
