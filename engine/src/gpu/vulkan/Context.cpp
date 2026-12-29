@@ -1,6 +1,8 @@
 #include "gpu/vulkan/Context.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <cstdint>
 #include <cstring>
 #include <format>
 #include <optional>
@@ -467,6 +469,30 @@ void Context::addRequestedExtensions(DeviceRequestList& requests, std::span<cons
     }
 }
 
+// A phone shares one memory between the system, the apps and the GPU, so blocks sized for the memory of a graphics card would keep hundreds of megabytes of it empty.
+VkDeviceSize Context::getBlockSize(VkDeviceSize memory) noexcept {
+    return std::clamp(std::bit_floor(memory / kBlocksInMemory), kSmallestBlock, kLargestBlock);
+}
+
+// The memory of the largest heap of the GPU, or the part of it that the system lets the app take where the driver tells it.
+VkDeviceSize Context::readAppMemory() const {
+    VkPhysicalDeviceMemoryBudgetPropertiesEXT budgets{};
+    budgets.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+    VkPhysicalDeviceMemoryProperties2 memory{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2, .pNext = memoryBudget ? &budgets : nullptr, .memoryProperties = {}};
+    vkGetPhysicalDeviceMemoryProperties2(physicalDevice, &memory);
+
+    VkDeviceSize largest = 0;
+    for (std::uint32_t heap = 0; heap < memory.memoryProperties.memoryHeapCount; ++heap) {
+        const VkMemoryHeap& described = memory.memoryProperties.memoryHeaps[heap];
+        if ((described.flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) != 0) {
+            const VkDeviceSize budget = budgets.heapBudget[heap];
+            largest = std::max(largest, budget != 0 ? std::min(budget, described.size) : described.size);
+        }
+    }
+
+    return largest;
+}
+
 // The allocator finds the functions of Vulkan itself through the two entry points of the loader.
 void Context::createAllocator() {
     VmaVulkanFunctions entryPoints{};
@@ -476,7 +502,7 @@ void Context::createAllocator() {
         .flags = memoryBudget ? static_cast<VmaAllocatorCreateFlags>(VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT) : 0U,
         .physicalDevice = physicalDevice,
         .device = device,
-        .preferredLargeHeapBlockSize = 0,
+        .preferredLargeHeapBlockSize = getBlockSize(readAppMemory()),
         .pAllocationCallbacks = nullptr,
         .pDeviceMemoryCallbacks = nullptr,
         .pHeapSizeLimit = nullptr,

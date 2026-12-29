@@ -47,6 +47,9 @@ class Context final {
         return queueFamily;
     }
 
+    // The size of the memory blocks that the allocator takes from a GPU whose apps have the bytes of memory, a small share of them, so blocks that are half empty cost a phone little and a graphics card still takes few of them. An object that fills a large part of a block gets memory of its own.
+    [[nodiscard]] static VkDeviceSize getBlockSize(VkDeviceSize memory) noexcept;
+
     [[nodiscard]] VmaAllocator getAllocator() const noexcept {
         return allocator;
     }
@@ -185,6 +188,10 @@ class Context final {
         std::string_view avoided{};
     };
 
+    static constexpr VkDeviceSize kSmallestBlock = VkDeviceSize{16} * 1024 * 1024;
+    static constexpr VkDeviceSize kLargestBlock = VkDeviceSize{256} * 1024 * 1024;
+    static constexpr VkDeviceSize kBlocksInMemory = 64;
+
     [[nodiscard]] static Candidate rate(VkPhysicalDevice candidate, VkSurfaceKHR surface, DeviceOptions::Adapter preference);
     [[nodiscard]] static int score(VkPhysicalDeviceType type, DeviceOptions::Adapter preference) noexcept;
     [[nodiscard]] Candidate choose(VkSurfaceKHR surface, DeviceOptions::Adapter preference, DeviceRequestList& requests) const;
@@ -193,6 +200,7 @@ class Context final {
     [[nodiscard]] int readShadingRateTile() const;
     [[nodiscard]] VkResult create(const VkDeviceCreateInfo& info, const DeviceRequest::Vulkan* creator);
     static void addRequestedExtensions(DeviceRequestList& requests, std::span<const VkExtensionProperties> available, std::vector<const char*>& extensions);
+    [[nodiscard]] VkDeviceSize readAppMemory() const;
     void createAllocator();
 
     VkInstance instance = VK_NULL_HANDLE;

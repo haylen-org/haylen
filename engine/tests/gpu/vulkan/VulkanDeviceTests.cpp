@@ -35,6 +35,15 @@
 
 namespace haylen::gpu::vulkan {
 
+// The blocks of a phone stay small beside its memory, and those of a graphics card take the size that keeps their count low.
+TEST(VulkanContextTest, SizesItsMemoryBlocksByTheMemoryOfTheDevice) {
+    constexpr VkDeviceSize kMegabyte = VkDeviceSize{1024} * 1024;
+    EXPECT_EQ(Context::getBlockSize(512 * kMegabyte), 16 * kMegabyte);
+    EXPECT_EQ(Context::getBlockSize(3676 * kMegabyte), 32 * kMegabyte);
+    EXPECT_EQ(Context::getBlockSize(8192 * kMegabyte), 128 * kMegabyte);
+    EXPECT_EQ(Context::getBlockSize(24576 * kMegabyte), 256 * kMegabyte);
+}
+
 // The Vulkan device with dynamic rendering turned off, so the render passes and framebuffers that GPUs without dynamic rendering take run on every machine with Vulkan, under its validation.
 class VulkanDeviceTest : public ::testing::Test {
   protected:
