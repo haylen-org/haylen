@@ -22,7 +22,7 @@ class Erosion3DTest : public ::testing::Test {
         std::vector<float> heights;
         for (int z = 0; z < kGrid.depth; ++z) {
             for (int x = 0; x < kGrid.width; ++x) {
-                heights.push_back(noise.fractal(static_cast<float>(x) * 0.02F, static_cast<float>(z) * 0.02F, 5, 2.0F, 0.5F) * 35.0F);
+                heights.push_back(noise.fractal(static_cast<float>(x) * 0.02F, static_cast<float>(z) * 0.02F, {.octaves = 5}) * 35.0F);
             }
         }
 

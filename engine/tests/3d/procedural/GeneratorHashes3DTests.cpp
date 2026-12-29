@@ -201,7 +201,7 @@ class GeneratorHashes3DTest : public ::testing::Test {
         std::vector<float> heights;
         for (int z = 0; z < grid.depth; ++z) {
             for (int x = 0; x < grid.width; ++x) {
-                heights.push_back(noise.fractal(static_cast<float>(x) * 0.03F, static_cast<float>(z) * 0.03F, 5, 2.0F, 0.5F) * 25.0F);
+                heights.push_back(noise.fractal(static_cast<float>(x) * 0.03F, static_cast<float>(z) * 0.03F, {.octaves = 5}) * 25.0F);
             }
         }
 
@@ -231,7 +231,7 @@ class GeneratorHashes3DTest : public ::testing::Test {
         std::vector<float> heights;
         for (int z = 0; z < 33; ++z) {
             for (int x = 0; x < 41; ++x) {
-                heights.push_back(noise.fractal(static_cast<float>(x) * 0.07F, static_cast<float>(z) * 0.07F, 4, 2.0F, 0.5F) * 6.0F);
+                heights.push_back(noise.fractal(static_cast<float>(x) * 0.07F, static_cast<float>(z) * 0.07F, {}) * 6.0F);
             }
         }
 

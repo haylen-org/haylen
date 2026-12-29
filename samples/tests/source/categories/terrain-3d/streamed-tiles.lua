@@ -91,7 +91,7 @@ end
 
 -- The height in meters of the land at a point of x and z, from one noise for the whole land, so tiles side by side agree on their shared edges.
 function StreamedTiles:heightAt(x, z)
-    local hills = self.noise:fractal(x / 60, z / 60, 4, 2, 0.5) * 0.5 + 0.5
+    local hills = self.noise:fractal(x / 60, z / 60, {octaves = 4}) * 0.5 + 0.5
     return hills * StreamedTiles.relief
 end
 

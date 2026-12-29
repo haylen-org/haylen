@@ -97,13 +97,13 @@ function Island:paintSpot(x, z, step, noise)
     end
 
     -- The grass begins above the beach along a line that wanders with the noise.
-    local wander = noise:fractal(x / 11, z / 11, 2, 2, 0.5)
+    local wander = noise:fractal(x / 11, z / 11, {octaves = 2})
     local cover = m.smoothstep(1.05, 1.45, height + wander * 0.35)
     if cover <= 0 then
         return
     end
     self.terrain:applyBrush({kind = 'paint', center = center, radius = step * 1.2, strength = cover, falloff = 0.6, layer = Island.layers.grass})
-    local growth = cover * m.smoothstep(-0.1, 0.45, noise:fractal(x / 5 + 40, z / 5, 2, 2, 0.5))
+    local growth = cover * m.smoothstep(-0.1, 0.45, noise:fractal(x / 5 + 40, z / 5, {octaves = 2}))
     if growth > 0 then
         self.terrain:applyBrush({kind = 'density', center = center, radius = step, strength = growth, falloff = 0.5, layer = 1})
     end

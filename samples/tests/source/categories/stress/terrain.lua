@@ -87,6 +87,9 @@ function Terrain.hash(x, y)
 end
 
 -- Builds the sprite fields of the tiles and decorations of one chunk. It runs as a job of "haylen.jobs", which pauses at every row once the budget of the frame is spent.
+-- The tiles share these tables, so a chunk makes none for each sample.
+Terrain.heightLayers, Terrain.moistureLayers = {octaves = 6}, {octaves = 3}
+
 function Terrain:build(chunkX, chunkY, points)
     local tiles, size = Terrain.chunkTiles, Terrain.tileSize
     local firstX, firstY = chunkX * tiles, chunkY * tiles
@@ -99,7 +102,7 @@ function Terrain:build(chunkX, chunkY, points)
     for row = 0, tiles do
         local y = (firstY + row - 1) * heightScale
         for column = 0, tiles do
-            heights[row * width + column + 1] = heightNoise:fractal((firstX + column - 1) * heightScale, y, 6)
+            heights[row * width + column + 1] = heightNoise:fractal((firstX + column - 1) * heightScale, y, Terrain.heightLayers)
         end
         jobs.checkpoint()
     end
@@ -112,7 +115,7 @@ function Terrain:build(chunkX, chunkY, points)
         for column = 1, tiles do
             local tileX = firstX + column - 1
             local height = heights[row * width + column + 1]
-            local kind = Terrain.classify(height, moistureNoise:fractal(tileX * moistureScale, tileY * moistureScale, 3))
+            local kind = Terrain.classify(height, moistureNoise:fractal(tileX * moistureScale, tileY * moistureScale, Terrain.moistureLayers))
             local shade
             if kind <= Terrain.water then
                 shade = m.clamp(1 + height * 0.9, 0.55, 1)

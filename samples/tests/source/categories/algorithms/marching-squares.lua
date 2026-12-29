@@ -51,7 +51,7 @@ function MarchingSquares:build()
     self.values = {}
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
-            self.values[row * kColumns + column + 1] = m.saturate(0.5 + noise:fractal(column / 16, row / 16, 4) * 0.8)
+            self.values[row * kColumns + column + 1] = m.saturate(0.5 + noise:fractal(column / 16, row / 16, {octaves = 4}) * 0.8)
         end
     end
     self:trace()

@@ -73,7 +73,7 @@ function Particles.blob(size, billows)
         for x = 0, size - 1 do
             local u, v = (x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1
             local fade = math.max(0, 1 - (u * u + v * v))
-            local billow = 1 - billows * (0.5 - 0.5 * noise:fractal(x / size * 4, y / size * 4, 3, 2, 0.5))
+            local billow = 1 - billows * (0.5 - 0.5 * noise:fractal(x / size * 4, y / size * 4, {octaves = 3}))
             bytes[#bytes + 1] = string.char(255, 255, 255, math.floor(255 * fade * fade * billow + 0.5))
         end
     end

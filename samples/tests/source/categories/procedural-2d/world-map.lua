@@ -14,8 +14,8 @@ local names = require('categories.procedural-2d.names')
 local WorldMap = haylen.class('WorldMap', AlgorithmTest)
 
 WorldMap.code = [[
-local height = noise:fractal(x / 120, y / 120, 5) * 0.55 + islandMask(x, y) - 0.45  -- Above the sea level is land.
-local biome = pickBiome(height, moisture:fractal(x / 160, y / 160, 4))  -- Desert, grass, forest, rock or snow.
+local height = noise:fractal(x / 120, y / 120, {octaves = 5}) * 0.55 + islandMask(x, y) - 0.45  -- Above the sea level is land.
+local biome = pickBiome(height, moisture:fractal(x / 160, y / 160, {octaves = 4}))  -- Desert, grass, forest, rock or snow.
 river = downhillFrom(wetHighland)  -- Each step goes to the lowest neighbor until it meets the sea.
 local road = grid:findPath({townA.x, townA.y}, {townB.x, townB.y})  -- Water is blocked, hills cost more.]]
 
@@ -99,8 +99,8 @@ function WorldMap.build(options)
             -- The edges of the map, and most of all its top and bottom, which the view leaves out, sink into the sea, so no island is ever cut.
             local edge = math.max(math.abs(column / columns - 0.5) * 2, math.abs(row / rows - 0.5) * 2.6)
             local index = row * columns + column + 1
-            heights[index] = relief:fractal(column / 120, row / 120, 5) * 0.55 + mask * 0.9 - 0.45 - options.sea - math.max(0, edge - 0.62) * 2.5
-            moistures[index] = wetness:fractal(column / 160, row / 160, 4) * 0.5 + 0.5
+            heights[index] = relief:fractal(column / 120, row / 120, {octaves = 5}) * 0.55 + mask * 0.9 - 0.45 - options.sea - math.max(0, edge - 0.62) * 2.5
+            moistures[index] = wetness:fractal(column / 160, row / 160, {octaves = 4}) * 0.5 + 0.5
         end
         jobs.checkpoint()
     end

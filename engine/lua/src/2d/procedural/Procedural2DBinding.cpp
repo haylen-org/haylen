@@ -107,16 +107,15 @@ std::function<float(haylen::math::Vec2)> Procedural2DBinding::readNoise(lua_Stat
     const lua::Options fields(L, index, {kNoiseFields});
     lua_Integer seed = 0;
     float frequency = 0.01F;
-    int octaves = 4;
-    float gain = 0.5F;
+    haylen::math::Noise2D::FractalOptions fractal;
     fields.read("seed", seed);
     fields.read("frequency", frequency);
-    fields.read("octaves", octaves);
-    fields.read("gain", gain);
-    octaves = math::MathBinding::checkOctaves(octaves);
+    fields.read("octaves", fractal.octaves);
+    fields.read("gain", fractal.gain);
+    fractal.octaves = math::MathBinding::checkOctaves(fractal.octaves);
     // clang-format off
-    return [noise = haylen::math::Noise2D(static_cast<std::uint64_t>(seed)), frequency, octaves, gain, normalized](haylen::math::Vec2 point) {
-        const float value = noise.fractal(point.x * frequency, point.y * frequency, octaves, 2.0F, gain);
+    return [noise = haylen::math::Noise2D(static_cast<std::uint64_t>(seed)), frequency, fractal, normalized](haylen::math::Vec2 point) {
+        const float value = noise.fractal(point.x * frequency, point.y * frequency, fractal);
         return normalized ? (value + 1.0F) * 0.5F : value;
     };
     // clang-format on

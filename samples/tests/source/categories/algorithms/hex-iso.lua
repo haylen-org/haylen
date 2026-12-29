@@ -116,7 +116,7 @@ function HexIso:flood()
     for row = 0, shape.rows - 1 do
         for column = 0, shape.columns - 1 do
             local x, y = shape.center(column, row)
-            if noise:fractal(x / 210, y / 160, 2) > kWater then
+            if noise:fractal(x / 210, y / 160, {octaves = 2}) > kWater then
                 self:setWall(column, row, true)
             end
         end

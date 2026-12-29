@@ -40,7 +40,7 @@ function Shape.height(x, z)
     height = height + Shape.hillHeight(x, z)
 
     -- Small bumps roughen the land and leave the beach and the bed smooth.
-    local bumps = Shape.noise:fractal(x / 9, z / 9, 3, 2, 0.5) * 0.45
+    local bumps = Shape.noise:fractal(x / 9, z / 9, {octaves = 3}) * 0.45
     height = height + bumps * m.smoothstep(0.8, 2.2, height)
 
     for _, flat in ipairs(config.flats) do

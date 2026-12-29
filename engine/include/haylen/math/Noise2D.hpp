@@ -20,19 +20,24 @@ class Noise2D final {
         Perlin,
         Simplex,
         Fractal,
-        Worley,
+        Cellular,
     };
 
-    // A grid of samples, `columns` across and `rows` down, the first at `origin` and the next ones `step` apart on each axis. Fractal samples take the octaves, lacunarity and gain, and Worley samples are the distance to the nearest feature point.
+    // The octaves that a fractal adds up, each at the frequency of the one before times the lacunarity and the amplitude times the gain, scaled back into [-1, 1].
+    struct FractalOptions {
+        int octaves = 4;
+        float lacunarity = 2.0F;
+        float gain = 0.5F;
+    };
+
+    // A grid of samples, `columns` across and `rows` down, the first at `origin` and the next ones `step` apart on each axis. Fractal samples take the fractal options, and cellular samples are the distance to the nearest feature point.
     struct Grid {
         Kind kind = Kind::Fractal;
         Vec2 origin;
         Vec2 step{1.0F, 1.0F};
         std::size_t columns = 0;
         std::size_t rows = 0;
-        int octaves = 4;
-        float lacunarity = 2.0F;
-        float gain = 0.5F;
+        FractalOptions fractal{};
     };
 
     // Distances run in cell units from the nearest and second nearest feature points, and `cell` tells the region of the nearest point apart with a value in [0, 1).
@@ -57,18 +62,18 @@ class Noise2D final {
     // The simplex noise at the point after it slid over a way of any length.
     [[nodiscard]] float simplex(float x, float y, const Slide& way) const noexcept;
     [[nodiscard]] static Slide slide(double x, double y) noexcept;
-    [[nodiscard]] float fractal(float x, float y, int octaves = 4, float lacunarity = 2.0F, float gain = 0.5F) const noexcept;
+    [[nodiscard]] float fractal(float x, float y, const FractalOptions& options) const noexcept;
 
     // The fractal noise at the point after it slid over the way (`wayX`, `wayY`), of any length.
-    [[nodiscard]] float slidingFractal(float x, float y, double wayX, double wayY, int octaves = 4, float lacunarity = 2.0F, float gain = 0.5F) const noexcept;
+    [[nodiscard]] float slidingFractal(float x, float y, double wayX, double wayY, const FractalOptions& options) const noexcept;
 
-    // Worley noise with one jittered feature point per unit cell.
-    [[nodiscard]] Cellular worley(float x, float y) const noexcept;
+    // Cellular noise, also called Worley noise, with one jittered feature point per unit cell.
+    [[nodiscard]] Cellular cellular(float x, float y) const noexcept;
 
     // Moves the point by fractal noise sampled at `frequency`, up to `amplitude` away, so sampling any noise at the result bends its patterns.
     [[nodiscard]] Vec2 warp(float x, float y, float amplitude, float frequency = 1.0F, int octaves = 3) const noexcept;
 
-    [[nodiscard]] float sample(Kind kind, float x, float y, int octaves = 4, float lacunarity = 2.0F, float gain = 0.5F) const noexcept;
+    [[nodiscard]] float sample(Kind kind, float x, float y, const FractalOptions& options) const noexcept;
 
     // Writes the samples of the rows from `firstRow` up to `lastRow` of a grid into `values`, which holds the whole grid row after row, so threads fill separate rows of one buffer at once.
     void sampleRows(const Grid& grid, std::size_t firstRow, std::size_t lastRow, std::span<float> values) const noexcept;
@@ -76,7 +81,7 @@ class Noise2D final {
   private:
     [[nodiscard]] std::uint8_t hash(int x, int y) const noexcept;
     // Adds the octaves that the function samples at their frequencies, each with its share of the gain.
-    template <typename Octave> [[nodiscard]] static float sumOctaves(int octaves, float lacunarity, float gain, Octave&& octaveAt) noexcept;
+    template <typename Octave> [[nodiscard]] static float sumOctaves(const FractalOptions& options, Octave&& octaveAt) noexcept;
     [[nodiscard]] static float gradientDot(std::uint8_t cornerHash, float x, float y) noexcept;
 
     static constexpr std::array<std::array<float, 2>, 8> kGradients = {{
@@ -102,7 +107,7 @@ template <> struct EnumNames<haylen::math::Noise2D::Kind> : EnumTable<haylen::ma
         {"perlin", Value::Perlin},
         {"simplex", Value::Simplex},
         {"fractal", Value::Fractal},
-        {"worley", Value::Worley},
+        {"cellular", Value::Cellular},
     }};
 };
 

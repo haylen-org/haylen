@@ -36,14 +36,14 @@ function StaticBatches.kindAt(lakes, roads, column, row)
     if height < StaticBatches.beach and StaticBatches.nearWater(lakes, column, row) then
         return Terrain.sand
     end
-    if math.abs(roads:fractal(column * 0.05, row * 0.05, 2, 2, 0.5)) < 0.045 then
+    if math.abs(roads:fractal(column * 0.05, row * 0.05, {octaves = 2})) < 0.045 then
         return Terrain.path
     end
     return Terrain.grass
 end
 
 function StaticBatches.height(lakes, column, row)
-    return lakes:fractal(column * 0.07, row * 0.07, 3, 2, 0.5)
+    return lakes:fractal(column * 0.07, row * 0.07, {octaves = 3})
 end
 
 -- Tells whether water lies within two corners of a corner.

@@ -150,12 +150,12 @@ TEST(NoiseTest, IsDeterministicAndBounded) {
             EXPECT_EQ(noise.simplex(x, y), same.simplex(x, y));
             EXPECT_GE(noise.perlin(x, y), -1.5F);
             EXPECT_LE(noise.perlin(x, y), 1.5F);
-            EXPECT_GE(noise.fractal(x, y), -1.0F);
-            EXPECT_LE(noise.fractal(x, y), 1.0F);
+            EXPECT_GE(noise.fractal(x, y, {}), -1.0F);
+            EXPECT_LE(noise.fractal(x, y, {}), 1.0F);
         }
     }
 
-    EXPECT_EQ(noise.fractal(1.0F, 1.0F, 0), 0.0F);
+    EXPECT_EQ(noise.fractal(1.0F, 1.0F, {.octaves = 0}), 0.0F);
     EXPECT_NE(Noise2D(1).simplex(0.3F, 0.7F), Noise2D(2).simplex(0.3F, 0.7F));
 }
 
@@ -166,7 +166,7 @@ TEST(NoiseTest, SamplesCoordinatesOfAnySize) {
     EXPECT_EQ(noise.perlin(-1e10F, 0.5F), noise.perlin(0.0F, 0.5F));
     EXPECT_TRUE(std::isnan(noise.perlin(std::numeric_limits<float>::quiet_NaN(), 0.5F)));
     EXPECT_TRUE(std::isnan(noise.simplex(std::numeric_limits<float>::infinity(), 0.5F)));
-    EXPECT_TRUE(std::isfinite(noise.worley(1e30F, -1e30F).nearest));
+    EXPECT_TRUE(std::isfinite(noise.cellular(1e30F, -1e30F).nearest));
 }
 
 TEST(EasingTest, StepsOfAProgressThatIsNotANumberAreNotANumber) {
@@ -352,16 +352,16 @@ TEST(PoissonDiskTest, BoundsHugeDistancesAndRejectsOnesThatAreNotFinite) {
     EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = 20.0F, .distance = [](Vec2) { return std::numeric_limits<float>::quiet_NaN(); }}, random)), std::invalid_argument);
 }
 
-TEST(NoiseTest, WorleyMeasuresTheDistanceToFeaturePoints) {
+TEST(NoiseTest, CellularMeasuresTheDistanceToFeaturePoints) {
     const Noise2D noise(5);
-    const Noise2D::Cellular same = noise.worley(3.25F, 7.5F);
-    const Noise2D::Cellular again = Noise2D(5).worley(3.25F, 7.5F);
+    const Noise2D::Cellular same = noise.cellular(3.25F, 7.5F);
+    const Noise2D::Cellular again = Noise2D(5).cellular(3.25F, 7.5F);
     EXPECT_EQ(same.nearest, again.nearest);
     EXPECT_EQ(same.cell, again.cell);
 
     float closest = 10.0F;
     for (int step = 0; step < 400; ++step) {
-        const Noise2D::Cellular value = noise.worley(static_cast<float>(step % 20) * 0.37F, static_cast<float>(step / 20) * 0.41F);
+        const Noise2D::Cellular value = noise.cellular(static_cast<float>(step % 20) * 0.37F, static_cast<float>(step / 20) * 0.41F);
         EXPECT_GE(value.nearest, 0.0F);
         EXPECT_LE(value.nearest, value.second);
         EXPECT_LT(value.nearest, 1.5F);

@@ -68,7 +68,7 @@ end
 
 -- The height of the land at a point of the world.
 function LandChunks:heightAt(x, z)
-    return LandChunks.shape(self.noise:fractal(x / LandChunks.scale, z / LandChunks.scale, LandChunks.octaves))
+    return LandChunks.shape(self.noise:fractal(x / LandChunks.scale, z / LandChunks.scale, {octaves = LandChunks.octaves}))
 end
 
 -- The indices that every chunk shares, counted from 1: the triangles of each level of detail, followed by the skirt of that level, with the submesh of each level.

@@ -141,8 +141,8 @@ TEST_F(GeometryTest, DealsFromBagsAndWeightedChoices) {
     EXPECT_NE(lua("return m.newWeightedChoice({'a'}, {-1})").find("not negative"), std::string::npos);
 }
 
-TEST_F(GeometryTest, WorleyWarpAndVaryingPoisson) {
-    fixture.runLua("noise = m.noise2d(3) nearest, second, cell = noise:worley(1.5, 2.5) wx, wy = noise:warp(10, 20, 4, 0.1)");
+TEST_F(GeometryTest, CellularWarpAndVaryingPoisson) {
+    fixture.runLua("noise = m.noise2d(3) nearest, second, cell = noise:cellular(1.5, 2.5) wx, wy = noise:warp(10, 20, 4, 0.1)");
     EXPECT_EQ(lua("return tostring(nearest <= second) .. ' ' .. tostring(cell >= 0 and cell < 1) .. ' ' .. tostring(math.abs(wx - 10) <= 4 and math.abs(wy - 20) <= 4)"), "true true true");
     EXPECT_EQ(lua("return tostring(math.abs(wx - 10) > 0.01 and math.abs(wy - 20) > 0.01)"), "true");
 

@@ -216,11 +216,11 @@ end
 function Atmosphere.ground(noise, x, z)
     local eye = Atmosphere.eyeAt
     local away = math.sqrt((x - eye.x) ^ 2 + (z - eye.z) ^ 2)
-    local past = away - Atmosphere.shore(math.atan(x - eye.x, eye.z - z)) + 8 * noise:fractal(x / 40, z / 40, 3, 2, 0.5)
+    local past = away - Atmosphere.shore(math.atan(x - eye.x, eye.z - z)) + 8 * noise:fractal(x / 40, z / 40, {octaves = 3})
     if past < 0 then
         return math.max(-5, past * 0.12)
     end
-    local hills = 20 + 26 * noise:fractal(x / 130, z / 130, 5, 2, 0.5)
+    local hills = 20 + 26 * noise:fractal(x / 130, z / 130, {octaves = 5})
     return past * 0.05 / (1 + past * 0.02) + math.max(0, hills) * m.smoothstep(4, 110, past)
 end
 
@@ -255,7 +255,7 @@ function Atmosphere:buildLand()
     local sand, grass, rock = m.color(0.42, 0.34, 0.21), m.color(0.085, 0.13, 0.04), m.color(0.2, 0.185, 0.165)
     local height = function(x, z) return Atmosphere.ground(noise, x, z) end
     local color = function(x, z, up)
-        local patch = noise:fractal(x / 18, z / 18, 3, 2, 0.5)
+        local patch = noise:fractal(x / 18, z / 18, {octaves = 3})
         local green = sand:lerp(grass, m.smoothstep(0.6, 1.8, up + patch))
         return green:lerp(rock, m.smoothstep(26, 38, up + 14 * patch))
     end
@@ -320,7 +320,7 @@ function Atmosphere:buildLighthouse()
     local place = Atmosphere.rockAt
     local height = function(x, z)
         local away = math.sqrt((x - place.x) ^ 2 + (z - place.z) ^ 2)
-        return 2.4 - 0.035 * away ^ 2 + m.smoothstep(2, 6, away) * 1.6 * noise:fractal(x / 3, z / 3, 3, 2, 0.5)
+        return 2.4 - 0.035 * away ^ 2 + m.smoothstep(2, 6, away) * 1.6 * noise:fractal(x / 3, z / 3, {octaves = 3})
     end
     local color = function() return m.color(0.17, 0.155, 0.14) end
     local radii = {}

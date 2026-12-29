@@ -89,12 +89,12 @@ function WorldAnchors:buildLand()
     local mesh = outdoors.disc(m.vec3(0, 0, 0), kReach, 128, {
         height = function(x, z)
             local rise = m.smoothstep(kGreen, kReach * 0.6, m.vec2(x, z):length())
-            return rise * kHill * (1 + 0.6 * self.noise:fractal(x / 50, z / 50, 3))
+            return rise * kHill * (1 + 0.6 * self.noise:fractal(x / 50, z / 50, {octaves = 3}))
         end,
         color = function(place)
-            local away = m.vec2(place.x, place.z):length() + self.noise:fractal(place.x, place.z, 2) * 0.35
+            local away = m.vec2(place.x, place.z):length() + self.noise:fractal(place.x, place.z, {octaves = 2}) * 0.35
             local worn = m.smoothstep(kPath.from, kPath.from + 0.5, away) * (1 - m.smoothstep(kPath.to - 0.5, kPath.to, away))
-            return dark:lerp(light, 0.5 + self.noise:fractal(place.x / 7, place.z / 7, 2)):lerp(earth, worn)
+            return dark:lerp(light, 0.5 + self.noise:fractal(place.x / 7, place.z / 7, {octaves = 2})):lerp(earth, worn)
         end,
     })
     self.world:add({mesh = mesh, materials = {graphics3d.newMaterial({roughness = 0.95})}})

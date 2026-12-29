@@ -82,7 +82,7 @@ function Terrain:build()
     local size = Terrain.cellSize
     local surface, backfill, above, top = {}, {}, {}, {}
     for column = 0, Terrain.columns - 1 do
-        surface[column] = 260 + noise:fractal(column / Terrain.hills.scale, Terrain.hills.persistence, Terrain.hills.octaves) * Terrain.hills.height
+        surface[column] = 260 + noise:fractal(column / Terrain.hills.scale, Terrain.hills.persistence, {octaves = Terrain.hills.octaves}) * Terrain.hills.height
         local x, y = Terrain.origin.x + column * size, Terrain.origin.y + surface[column]
         backfill[#backfill + 1] = {x, y + 6}
         above[#above + 1] = {x, y + 2}

@@ -61,7 +61,7 @@ class Noise3D final {
     [[nodiscard]] float value(Vec3 point) const noexcept;
     [[nodiscard]] float value(Vec4 point) const noexcept;
 
-    // Worley noise with one jittered feature point per unit cell.
+    // Cellular noise, also called Worley noise, with one jittered feature point per unit cell.
     [[nodiscard]] Cellular cellular(Vec3 point) const noexcept;
     [[nodiscard]] Cellular cellular(Vec4 point) const noexcept;
 

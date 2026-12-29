@@ -117,7 +117,7 @@ TEST_F(MathTest, GeneratesDeterministicRandomValuesAndNoise) {
 
     EXPECT_EQ(lua("local n = m.noise2d(4) return n:perlin(1.5, 2.5) == m.noise2d(4):perlin(1.5, 2.5)"), "true");
     EXPECT_EQ(lua("local n = m.noise2d(4) local v = n:simplex(0.3, 0.7) return v >= -1 and v <= 1"), "true");
-    EXPECT_EQ(lua("local n = m.noise2d() return n:fractal(0.5, 0.5) ~= n:fractal(0.5, 0.5, 2, 3, 0.25)"), "true");
+    EXPECT_EQ(lua("local n = m.noise2d() return n:fractal(0.5, 0.5) ~= n:fractal(0.5, 0.5, {octaves = 2, lacunarity = 3, gain = 0.25})"), "true");
 }
 
 TEST_F(MathTest, SamplesGridsOfNoiseInOneCall) {
@@ -127,14 +127,14 @@ TEST_F(MathTest, SamplesGridsOfNoiseInOneCall) {
         local grid = n:sampleGrid({columns = 64, rows = 48, x = 2, y = -1, step = 0.125, octaves = 3})
         for row = 0, 47, 5 do
             for column = 0, 63, 7 do
-                if math.abs(grid[row * 64 + column + 1] - n:fractal(2 + column * 0.125, -1 + row * 0.125, 3)) > 1e-6 then return 'differs' end
+                if math.abs(grid[row * 64 + column + 1] - n:fractal(2 + column * 0.125, -1 + row * 0.125, {octaves = 3})) > 1e-6 then return 'differs' end
             end
         end
         local kinds = {}
-        for _, kind in ipairs({'perlin', 'simplex', 'worley'}) do
+        for _, kind in ipairs({'perlin', 'simplex', 'cellular'}) do
             local into = require('haylen.collections').newFloatBuffer(12)
             n:sampleGrid({kind = kind, columns = 4, rows = 3, step = {0.5, 0.25}, into = into})
-            local expected = kind == 'worley' and (n:worley(1.5, 0.5)) or n[kind](n, 1.5, 0.5)
+            local expected = kind == 'cellular' and (n:cellular(1.5, 0.5)) or n[kind](n, 1.5, 0.5)
             kinds[#kinds + 1] = math.abs(into[2 * 4 + 3 + 1] - expected) < 1e-6 and 'same' or 'differs'
         end
         return #grid .. ' ' .. table.concat(kinds, ' ')
@@ -148,7 +148,7 @@ TEST_F(MathTest, SamplesGridsOfNoiseInOneCall) {
     EXPECT_NE(lua("m.noise2d():sampleGrid({rows = 2})").find("The option \"columns\" is required."), std::string::npos);
     EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 0, rows = 2})").find("The option \"columns\" must be a whole number from 1 to 16384."), std::string::npos);
     EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 16384, rows = 16384})").find("more than the limit of 16777216."), std::string::npos);
-    EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 2, rows = 2, kind = 'value'})").find("The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"worley\"."), std::string::npos);
+    EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 2, rows = 2, kind = 'value'})").find("The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"cellular\"."), std::string::npos);
     EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 2, rows = 2, octaves = 40})").find("The option \"octaves\" must be a whole number from 1 to 16."), std::string::npos);
     EXPECT_NE(lua("m.noise2d():sampleGrid({columns = 4, rows = 4, into = require('haylen.collections').newFloatBuffer(8)})").find("The buffer of \"into\" holds 8 floats, fewer than the 16 samples of the grid."), std::string::npos);
     EXPECT_NE(lua("m.noise2d():sampleGridAsync({columns = 2, rows = 2, into = require('haylen.collections').newFloatBuffer(8)})").find("Unknown option \"into\"."), std::string::npos);
@@ -174,12 +174,17 @@ TEST_F(MathTest, GivesUpAGridOfNoiseWhenTheOwnerOrTheCancellationEndsFirst) {
 }
 
 TEST_F(MathTest, BoundsTheOctavesOfNoise) {
-    EXPECT_EQ(lua("local n = m.noise2d(3) local x, y = n:warp(1, 2, 4, 1, 16) return type(n:fractal(0.5, 0.25, 16)) .. ' ' .. type(x)"), "number number");
+    EXPECT_EQ(lua("local n = m.noise2d(3) local x, y = n:warp(1, 2, 4, 1, 16) return type(n:fractal(0.5, 0.25, {octaves = 16})) .. ' ' .. type(x)"), "number number");
 
-    for (const std::string call : {"fractal(0.5, 0.25, 17)", "fractal(0.5, 0.25, 0)", "warp(1, 2, 4, 1, 17)", "warp(1, 2, 4, 1, 1000000000)"}) {
+    for (const std::string call : {"warp(1, 2, 4, 1, 17)", "warp(1, 2, 4, 1, 1000000000)"}) {
         EXPECT_NE(lua("m.noise2d(3):" + call).find("The octaves must be a whole number from 1 to 16."), std::string::npos) << call;
     }
 
+    for (const std::string call : {"{octaves = 17}", "{octaves = 0}"}) {
+        EXPECT_NE(lua("m.noise2d(3):fractal(0.5, 0.25, " + call + ")").find("The option \"octaves\" must be a whole number from 1 to 16."), std::string::npos) << call;
+    }
+
+    EXPECT_NE(lua("m.noise2d(3):fractal(0.5, 0.25, 3)").find("table expected"), std::string::npos);
     EXPECT_NE(lua("m.noise2d(3):warp(1, 2, 4, 1, 2^32 + 3)").find("error: "), std::string::npos);
 }
 

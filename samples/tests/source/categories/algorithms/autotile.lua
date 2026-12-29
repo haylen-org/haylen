@@ -81,7 +81,7 @@ function Autotile:build()
     local noise = m.noise2d(self.random:integer(1, 9999))
     for row = 0, kRows do
         for column = 0, kColumns do
-            local land = noise:fractal(column / 9, row / 9, 3) > 0.1
+            local land = noise:fractal(column / 9, row / 9, {octaves = 3}) > 0.1
             self.corners:set(column, row, land and 2 or 1)
             if column < kColumns and row < kRows then
                 self.cells:set(column, row, land and 1 or 0)

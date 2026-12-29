@@ -31,7 +31,7 @@ function Start.height(x, z)
             height = height + hill.height * (1 - share * share) ^ 2
         end
     end
-    local bumps = Start.noise:fractal(x * 11, z * 11, 3, 2, 0.5)
+    local bumps = Start.noise:fractal(x * 11, z * 11, {octaves = 3})
     return height + bumps * 0.006 * m.smoothstep(0, 0.02, height) + bumps * 0.004 * m.smoothstep(-0.01, -0.03, height)
 end
 

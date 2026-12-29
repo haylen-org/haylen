@@ -64,7 +64,7 @@ function ScreenCapture:resize(area)
     self.cell = size
     self.grass, self.edges = Terrain.bake(columns, rows, size, self.map[1], self.map[2], function(column, row)
         local dx, dy = (column - columns / 2) / (columns * 0.22), (row - rows / 2) / (rows * 0.21)
-        local pond = dx * dx + dy * dy + self.noise:fractal(column * 0.4, row * 0.4, 2, 2, 0.5) * 0.5
+        local pond = dx * dx + dy * dy + self.noise:fractal(column * 0.4, row * 0.4, {octaves = 2}) * 0.5
         if pond < 1 then
             return Terrain.water
         end

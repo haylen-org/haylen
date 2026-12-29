@@ -64,7 +64,7 @@ function Terrain.heights()
     for row = 0, kResolution - 1 do
         for column = 0, kResolution - 1 do
             local x, z = column * spacing, row * spacing
-            local hills = (noise:fractal(x * 3 / kSize, z * 3 / kSize, 4, 2, 0.5) * 0.5 + 0.5) * 5
+            local hills = (noise:fractal(x * 3 / kSize, z * 3 / kSize, {octaves = 4}) * 0.5 + 0.5) * 5
             local foot = 0.3 * kSize + noise:perlin(x / 11, 7.5) * 5
             local face = m.clamp((foot - z) / 1.5, 0, 1)
             local back = m.clamp((z - foot + 14) / 10, 0, 1)
@@ -111,7 +111,7 @@ end
 function Terrain.colors()
     local noise = m.noise2d(5)
     local blades = function(x, y) return noise:perlin(x / 3, y / 3) end
-    local bends = function(x, y) return noise:fractal(x / 20, y / 20, 2, 2, 0.5) end
+    local bends = function(x, y) return noise:fractal(x / 20, y / 20, {octaves = 2}) end
     local cracks = function(x, y) return noise:perlin(x / 2.5, y / 14) end
     return outdoors.array(kTexels, {
         function(x, y)
@@ -124,7 +124,7 @@ function Terrain.colors()
             return math.floor(red), math.floor(green), math.floor(blue), math.floor(80 + 80 * blade)
         end,
         function(x, y)
-            local nearest = noise:worley(x / 6, y / 6)
+            local nearest = noise:cellular(x / 6, y / 6)
             local pebble = nearest < 0.35 and 1 or 0
             return math.floor(110 + 30 * pebble), math.floor(85 + 30 * pebble), math.floor(60 + 30 * pebble), math.floor(40 + 200 * pebble)
         end,

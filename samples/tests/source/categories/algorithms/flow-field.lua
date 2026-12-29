@@ -63,7 +63,7 @@ function FlowField:build()
     self.blocked = {}
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
-            local land = noise:fractal(column / 13, row / 13, 2) > 0.24
+            local land = noise:fractal(column / 13, row / 13, {octaves = 2}) > 0.24
             self.blocked[row * kColumns + column] = land
             self.grid:setWalkable({column, row}, not land)
         end

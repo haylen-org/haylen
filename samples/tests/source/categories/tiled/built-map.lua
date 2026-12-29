@@ -113,7 +113,7 @@ function BuiltMap:generate()
     self.map:fill(kPaths, self.empty, self.terrain)
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
-            if noise:fractal(column * 0.12, row * 0.12, 3, 2, 0.5) > 0.32 then
+            if noise:fractal(column * 0.12, row * 0.12, {octaves = 3}) > 0.32 then
                 self.map:paintTerrain(kPaths, 'path', column, row, 1)
             end
         end

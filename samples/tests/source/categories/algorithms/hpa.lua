@@ -84,7 +84,7 @@ function Hpa:build()
     local noise = m.noise2d(self.random:integer(1, 9999))
     for row = 0, kSize - 1 do
         for column = 0, kSize - 1 do
-            self:setWall(column, row, noise:fractal(column / 34, row / 34, 2) > 0.3 or Hpa.river(column, row))
+            self:setWall(column, row, noise:fractal(column / 34, row / 34, {octaves = 2}) > 0.3 or Hpa.river(column, row))
         end
     end
     self.start, self.goal = self:open(12, 24), self:open(kSize - 13, kSize - 9)

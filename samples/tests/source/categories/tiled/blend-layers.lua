@@ -35,7 +35,7 @@ function BlendLayers:enter()
     local noise = m.noise2d(9)
     local ground, water = spatial2d.newCellGrid(kColumns, kRows), spatial2d.newCellGrid(kColumns, kRows)
     local function wet(column, row)
-        return noise:fractal(column * 0.09 + 40, row * 0.09, 3, 2, 0.5) > 0.05 and 1 or 0
+        return noise:fractal(column * 0.09 + 40, row * 0.09, {octaves = 3}) > 0.05 and 1 or 0
     end
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do

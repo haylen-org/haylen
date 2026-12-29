@@ -76,7 +76,7 @@ class ProceduralBenchmark final {
         values.reserve(static_cast<std::size_t>(size) * static_cast<std::size_t>(size));
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
-                values.push_back(noise.fractal(static_cast<float>(x) / 64.0F, static_cast<float>(y) / 64.0F));
+                values.push_back(noise.fractal(static_cast<float>(x) / 64.0F, static_cast<float>(y) / 64.0F, {}));
             }
         }
 

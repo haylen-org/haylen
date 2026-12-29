@@ -56,7 +56,7 @@ function FloodFill:build()
     local land = {}
     for row = 0, kRows - 1 do
         for column = 0, kColumns - 1 do
-            land[row * kColumns + column] = noise:fractal(column / 10, row / 10, 3) > 0.15
+            land[row * kColumns + column] = noise:fractal(column / 10, row / 10, {octaves = 3}) > 0.15
         end
     end
     -- Two passes of the majority of the nine cells around each cell round the coasts off, and small islands sink.

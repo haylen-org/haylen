@@ -126,7 +126,7 @@ TEST_F(Procedural2DTest, BiomeLayersAndDensityMapsShapeTheScatter) {
     math::Random random(5);
 
     Scatter2D::Options options{.density = 0.01F};
-    options.biome = [&noise](math::Vec2 point) { return noise.fractal(point.x * 0.01F, point.y * 0.01F); };
+    options.biome = [&noise](math::Vec2 point) { return noise.fractal(point.x * 0.01F, point.y * 0.01F, {}); };
     options.layers = {{.minimum = -1.0F, .maximum = 0.0F, .weights = {1.0F, 0.0F}}, {.minimum = 0.2F, .maximum = 1.0F, .weights = {0.0F, 1.0F}}};
     for (const Scatter2D::Point& point : Scatter2D::generate(area, options, random)) {
         const float value = options.biome(point.position);

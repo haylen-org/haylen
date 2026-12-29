@@ -123,7 +123,7 @@ end
 function Oaks:heightAt(x, z)
     local rise = math.min(Oaks.outside(x, z) / 120, 1)
     rise = rise * rise * (3 - 2 * rise)
-    return rise * Oaks.height * (1 + 0.45 * self.noise:fractal(x / 60, z / 60, 3, 2, 0.5))
+    return rise * Oaks.height * (1 + 0.45 * self.noise:fractal(x / 60, z / 60, {octaves = 3}))
 end
 
 -- The ground as a grid of 5 meters, light grass in the clearing and dark soil under the forest.

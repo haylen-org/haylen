@@ -75,7 +75,7 @@ function Vehicle:build()
     local road = {{Vehicle.start, -600}, {Vehicle.start, 300}}
     self.surface = {}
     for x = Vehicle.start + 60, Vehicle.roadLength, 60 do
-        local hills = noise:fractal(x / 900, 0.5, 3) * 260 * math.min(1, math.max(0, x) / 1500)
+        local hills = noise:fractal(x / 900, 0.5, {octaves = 3}) * 260 * math.min(1, math.max(0, x) / 1500)
         road[#road + 1] = {x, 300 + hills}
     end
     road[#road + 1] = {Vehicle.roadLength, -600}

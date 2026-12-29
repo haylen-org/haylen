@@ -52,7 +52,7 @@ end
 
 -- Returns the image of a spot of the meadow from the noise there: trees in the woods, rocks along their edges, and heroes and bunnies in the open grass.
 function RuntimeAtlases.pick(noise, random, x, y)
-    local value = noise:fractal(x * 3, y * 2, 3, 2, 0.5)
+    local value = noise:fractal(x * 3, y * 2, {octaves = 3})
     if value > RuntimeAtlases.woods then
         return 3
     end

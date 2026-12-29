@@ -386,12 +386,30 @@ float MathBinding::noiseSimplex(haylen::math::Noise2D& self, float x, float y) {
     return self.simplex(x, y);
 }
 
-float MathBinding::noiseFractal(haylen::math::Noise2D& self, float x, float y, std::optional<int> octaves, std::optional<float> lacunarity, std::optional<float> gain) {
-    return self.fractal(x, y, checkOctaves(octaves.value_or(4)), lacunarity.value_or(2.0F), gain.value_or(0.5F));
+int MathBinding::noiseFractal(lua_State* L) {
+    const haylen::math::Noise2D& noise = lua::Userdata::check<haylen::math::Noise2D>(L, 1);
+    const auto x = lua::Stack::read<float>(L, 2);
+    const auto y = lua::Stack::read<float>(L, 3);
+    haylen::math::Noise2D::FractalOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 4, {kFractalFields})) {
+        readFractal(*fields, options);
+    }
+
+    lua::Stack::push(L, noise.fractal(x, y, options));
+    return 1;
 }
 
-int MathBinding::noiseWorley(lua_State* L) {
-    const haylen::math::Noise2D::Cellular cellular = lua::Userdata::check<haylen::math::Noise2D>(L, 1).worley(lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3));
+void MathBinding::readFractal(const lua::Options& fields, haylen::math::Noise2D::FractalOptions& options) {
+    fields.read("octaves", options.octaves);
+    fields.read("lacunarity", options.lacunarity);
+    fields.read("gain", options.gain);
+    if (options.octaves < 1 || options.octaves > kMaxOctaves) {
+        throw std::runtime_error(std::format("The option \"octaves\" must be a whole number from 1 to {}.", kMaxOctaves));
+    }
+}
+
+int MathBinding::noiseCellular(lua_State* L) {
+    const haylen::math::Noise2D::Cellular cellular = lua::Userdata::check<haylen::math::Noise2D>(L, 1).cellular(lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3));
     lua::Stack::push(L, cellular.nearest);
     lua::Stack::push(L, cellular.second);
     lua::Stack::push(L, cellular.cell);
@@ -428,7 +446,7 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
     fields.read("kind", kind);
     const std::optional<haylen::math::Noise2D::Kind> named = haylen::core::EnumNames<haylen::math::Noise2D::Kind>::fromName(kind);
     if (!named) {
-        throw std::runtime_error("The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"worley\".");
+        throw std::runtime_error("The option \"kind\" must be \"perlin\", \"simplex\", \"fractal\" or \"cellular\".");
     }
 
     grid.kind = *named;
@@ -461,13 +479,7 @@ haylen::math::Noise2D::Grid MathBinding::readGrid(lua_State* L, bool asynchronou
     }
 
     lua_pop(L, 1);
-    fields.read("octaves", grid.octaves);
-    if (grid.octaves < 1 || grid.octaves > kMaxOctaves) {
-        throw std::runtime_error(std::format("The option \"octaves\" must be a whole number from 1 to {}.", kMaxOctaves));
-    }
-
-    fields.read("lacunarity", grid.lacunarity);
-    fields.read("gain", grid.gain);
+    readFractal(fields, grid.fractal);
     if (!asynchronous) {
         lua_getfield(L, 2, "into");
         if (!lua_isnil(L, -1)) {
@@ -702,7 +714,7 @@ void MathBinding::installClasses(lua_State* L) {
     lua::ClassBuilder<haylen::math::Random>(L).function("nextFloat", &lua::Binding::function<&randomNextFloat>).function("range", &lua::Binding::function<&randomRange>).function("integer", &lua::Binding::function<&randomInteger>).function("chance", &lua::Binding::function<&randomChance>).function("reseed", &lua::Binding::function<&randomReseed>).function("inSphere", &lua::Binding::function<&randomInSphere>).function("onSphere", &lua::Binding::function<&randomOnSphere>).function("inCone", &lua::Binding::function<&randomInCone>).function("inBox", &lua::Binding::function<&randomInBox>).function("weightedIndex", &lua::Binding::native<&randomWeightedIndex>).function("shuffle", &lua::Binding::native<&randomShuffle>).function("save", &lua::Binding::native<&randomSave>).function("restore", &lua::Binding::native<&randomRestore>).install();
     lua::SnapshotSubjects::add<haylen::math::Random>(L);
 
-    lua::ClassBuilder<haylen::math::Noise2D>(L).function("perlin", &lua::Binding::function<&noisePerlin>).function("simplex", &lua::Binding::function<&noiseSimplex>).function("fractal", &lua::Binding::function<&noiseFractal>).function("worley", &lua::Binding::native<&noiseWorley>).function("warp", &lua::Binding::native<&noiseWarp>).function("sampleGrid", &lua::Binding::native<&noiseSampleGrid>).function("sampleGridAsync", &lua::Binding::native<&noiseSampleGridAsync>).install();
+    lua::ClassBuilder<haylen::math::Noise2D>(L).function("perlin", &lua::Binding::function<&noisePerlin>).function("simplex", &lua::Binding::function<&noiseSimplex>).function("fractal", &lua::Binding::native<&noiseFractal>).function("cellular", &lua::Binding::native<&noiseCellular>).function("warp", &lua::Binding::native<&noiseWarp>).function("sampleGrid", &lua::Binding::native<&noiseSampleGrid>).function("sampleGridAsync", &lua::Binding::native<&noiseSampleGridAsync>).install();
 
     lua::ClassBuilder<haylen::math::EasingCurve>(L).meta("__call", &lua::Binding::native<&curveCall>).install();
 

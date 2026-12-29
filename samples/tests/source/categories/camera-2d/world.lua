@@ -134,7 +134,7 @@ end
 
 -- Returns the kind of ground at a point: the sea past the coast and a beach along it, water in the pond, sand in the clearing, dirt on the road and grass elsewhere, with edges that wander with noise.
 function World:kindAt(x, y)
-    local wobble = self.noise:fractal(x / 260, y / 260, 3, 2, 0.5) * 0.22
+    local wobble = self.noise:fractal(x / 260, y / 260, {octaves = 3}) * 0.22
     local inland = World.inland(x, y) + wobble * 260
     if inland < 0 then
         return Terrain.water

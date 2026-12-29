@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "haylen/core/FloatBuffer.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/EasingCurve.hpp"
 #include "haylen/math/Noise2D.hpp"
@@ -34,6 +35,7 @@ class MathBinding final {
   private:
     static constexpr std::size_t kRandomStateSize = 32;
 
+    static constexpr std::array<std::string_view, 3> kFractalFields{"octaves", "lacunarity", "gain"};
     static constexpr std::array<std::string_view, 10> kGridFields{"kind", "columns", "rows", "x", "y", "step", "octaves", "lacunarity", "gain", "into"};
     static constexpr std::size_t kMaxGridSide = 16384;
     static constexpr std::size_t kMaxGridSamples = std::size_t{1} << 24U;
@@ -101,8 +103,9 @@ class MathBinding final {
     static int noiseNew(lua_State* L);
     [[nodiscard]] static float noisePerlin(haylen::math::Noise2D& self, float x, float y);
     [[nodiscard]] static float noiseSimplex(haylen::math::Noise2D& self, float x, float y);
-    [[nodiscard]] static float noiseFractal(haylen::math::Noise2D& self, float x, float y, std::optional<int> octaves, std::optional<float> lacunarity, std::optional<float> gain);
-    static int noiseWorley(lua_State* L);
+    static int noiseFractal(lua_State* L);
+    static void readFractal(const lua::Options& fields, haylen::math::Noise2D::FractalOptions& options);
+    static int noiseCellular(lua_State* L);
     static int noiseWarp(lua_State* L);
 
     // Reads the grid of `sampleGrid` from the options at index 2 with the buffer of `into` when it is given, or the grid of `sampleGridAsync`, whose options take `owner` and `cancel` instead of `into`.

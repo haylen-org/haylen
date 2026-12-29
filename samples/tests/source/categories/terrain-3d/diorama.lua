@@ -38,7 +38,7 @@ function diorama.heights()
     for row = 0, count - 1 do
         for column = 0, count - 1 do
             local x, z = column / (count - 1), row / (count - 1)
-            local hills = noise:fractal(x * 2, z * 2, 3, 2, 0.5) * 0.5 + 0.5
+            local hills = noise:fractal(x * 2, z * 2, {octaves = 3}) * 0.5 + 0.5
             local border = math.min(1, math.min(x, 1 - x, z, 1 - z) * 8)
             heights[row * count + column + 1] = hills * 1.4 * border
         end

@@ -106,32 +106,32 @@ float Noise2D::simplex(float pointX, float pointY, const Slide& way) const noexc
     return std::clamp(total * 70.0F, -1.0F, 1.0F);
 }
 
-template <typename Octave> float Noise2D::sumOctaves(int octaves, float lacunarity, float gain, Octave&& octaveAt) noexcept {
+template <typename Octave> float Noise2D::sumOctaves(const FractalOptions& options, Octave&& octaveAt) noexcept {
     float sum = 0.0F;
     float amplitude = 1.0F;
     float frequency = 1.0F;
     float normalization = 0.0F;
 
-    for (int octave = 0; octave < octaves; ++octave) {
+    for (int octave = 0; octave < options.octaves; ++octave) {
         sum += octaveAt(frequency) * amplitude;
         normalization += amplitude;
-        amplitude *= gain;
-        frequency *= lacunarity;
+        amplitude *= options.gain;
+        frequency *= options.lacunarity;
     }
 
     return normalization > 0.0F ? sum / normalization : 0.0F;
 }
 
-float Noise2D::fractal(float x, float y, int octaves, float lacunarity, float gain) const noexcept {
-    return sumOctaves(octaves, lacunarity, gain, [this, x, y](float frequency) { return simplex(x * frequency, y * frequency); });
+float Noise2D::fractal(float x, float y, const FractalOptions& options) const noexcept {
+    return sumOctaves(options, [this, x, y](float frequency) { return simplex(x * frequency, y * frequency); });
 }
 
 // Every octave slides over the way at its own frequency.
-float Noise2D::slidingFractal(float x, float y, double wayX, double wayY, int octaves, float lacunarity, float gain) const noexcept {
-    return sumOctaves(octaves, lacunarity, gain, [this, x, y, wayX, wayY](float frequency) { return simplex(x * frequency, y * frequency, slide(wayX * frequency, wayY * frequency)); });
+float Noise2D::slidingFractal(float x, float y, double wayX, double wayY, const FractalOptions& options) const noexcept {
+    return sumOctaves(options, [this, x, y, wayX, wayY](float frequency) { return simplex(x * frequency, y * frequency, slide(wayX * frequency, wayY * frequency)); });
 }
 
-Noise2D::Cellular Noise2D::worley(float x, float y) const noexcept {
+Noise2D::Cellular Noise2D::cellular(float x, float y) const noexcept {
     const float floorX = std::floor(x);
     const float floorY = std::floor(y);
     const int cellX = NoiseHelper::cellOf(floorX);
@@ -161,18 +161,18 @@ Noise2D::Cellular Noise2D::worley(float x, float y) const noexcept {
     return result;
 }
 
-float Noise2D::sample(Kind kind, float x, float y, int octaves, float lacunarity, float gain) const noexcept {
+float Noise2D::sample(Kind kind, float x, float y, const FractalOptions& options) const noexcept {
     switch (kind) {
     case Kind::Perlin:
         return perlin(x, y);
     case Kind::Simplex:
         return simplex(x, y);
-    case Kind::Worley:
-        return worley(x, y).nearest;
+    case Kind::Cellular:
+        return cellular(x, y).nearest;
     case Kind::Fractal:
         break;
     }
-    return fractal(x, y, octaves, lacunarity, gain);
+    return fractal(x, y, options);
 }
 
 void Noise2D::sampleRows(const Grid& grid, std::size_t firstRow, std::size_t lastRow, std::span<float> values) const noexcept {
@@ -180,7 +180,7 @@ void Noise2D::sampleRows(const Grid& grid, std::size_t firstRow, std::size_t las
         const float y = grid.origin.y + grid.step.y * static_cast<float>(row);
         float* line = values.data() + row * grid.columns;
         for (std::size_t column = 0; column < grid.columns; ++column) {
-            line[column] = sample(grid.kind, grid.origin.x + grid.step.x * static_cast<float>(column), y, grid.octaves, grid.lacunarity, grid.gain);
+            line[column] = sample(grid.kind, grid.origin.x + grid.step.x * static_cast<float>(column), y, grid.fractal);
         }
     }
 }
@@ -188,8 +188,8 @@ void Noise2D::sampleRows(const Grid& grid, std::size_t firstRow, std::size_t las
 Vec2 Noise2D::warp(float x, float y, float amplitude, float frequency, int octaves) const noexcept {
     const float sampleX = x * frequency;
     const float sampleY = y * frequency;
-    const float offsetX = fractal(sampleX + 5.2F, sampleY + 1.3F, octaves);
-    const float offsetY = fractal(sampleX + 1.7F, sampleY + 9.2F, octaves);
+    const float offsetX = fractal(sampleX + 5.2F, sampleY + 1.3F, {.octaves = octaves});
+    const float offsetY = fractal(sampleX + 1.7F, sampleY + 9.2F, {.octaves = octaves});
     return {x + offsetX * amplitude, y + offsetY * amplitude};
 }
 

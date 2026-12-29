@@ -4986,32 +4986,41 @@ local moisture = m.noise2d(21):simplex(640 / 200, 320 / 200)
 print(moisture)
 ```
 
-### noise:fractal(x, y, octaves, lacunarity, gain)
+### noise:fractal(x, y, options)
 
-Returns several layers of simplex noise added together, kept from `-1` to `1`. Each layer adds finer detail, like the small bumps on a large hill. The number of layers is `octaves`, a whole number from `1` to `16`, `4` by default, and another count raises `The octaves must be a whole number from 1 to 16.`. Each layer has `lacunarity` times the frequency of the one before, `2` by default, and `gain` times its strength, `0.5` by default.
+Returns several layers of simplex noise added together, kept from `-1` to `1`. Each layer adds finer detail, like the small bumps on a large hill. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `octaves` | integer | `4` | The number of layers, from `1` to `16`. Another count raises `The option "octaves" must be a whole number from 1 to 16.`. |
+| `lacunarity` | number | `2` | The frequency of each layer as a multiple of the one before. |
+| `gain` | number | `0.5` | The strength of each layer as a multiple of the one before. |
+
+A loop over many points shares one options table instead of making one for each sample.
 
 ```lua
 local m = require('haylen.math')
 
 local noise = m.noise2d(99)
+local layers = {octaves = 5}
 local tiles = {}
 for y = 1, 32 do
     for x = 1, 32 do
-        local height = noise:fractal(x / 16, y / 16, 5, 2, 0.5)
+        local height = noise:fractal(x / 16, y / 16, layers)
         tiles[#tiles + 1] = height > 0.1 and 'grass' or 'water'
     end
 end
 print(tiles[1])
 ```
 
-### noise:worley(x, y)
+### noise:cellular(x, y)
 
 Returns cellular noise, also called Worley noise, at `x`, `y` as three numbers. Each unit cell holds one feature point, placed at random. The first number is the distance to the nearest feature point, and the second the distance to the second nearest one, both in cell units. The third is a value from `0` to `1` that tells the region of the nearest point apart. The nearest distance draws stones and cells, the difference of both distances draws cracks, and the region value colors each cell.
 
 ```lua
 local m = require('haylen.math')
 
-local nearest, second, cell = m.noise2d(5):worley(3.2, 7.5)
+local nearest, second, cell = m.noise2d(5):cellular(3.2, 7.5)
 local crack = second - nearest < 0.05
 print(nearest, crack, cell)
 ```
@@ -5035,14 +5044,14 @@ Samples a whole grid of noise in one call. It returns the values in a [`FloatBuf
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `columns`, `rows` | integer from 1 to 16384 | required | The size of the grid, at most 16777216 samples in all. |
-| `kind` | string | `'fractal'` | One of `'perlin'`, `'simplex'`, `'fractal'` or `'worley'`. A `'worley'` grid samples the nearest distance. |
+| `kind` | string | `'fractal'` | One of `'perlin'`, `'simplex'`, `'fractal'` or `'cellular'`. A `'cellular'` grid samples the nearest distance. |
 | `x`, `y` | number | `0` | Where the first sample lies. |
 | `step` | number or Vec2 | `1` | How far apart the samples lie, the same on both axes or `{x, y}`. |
 | `octaves` | integer from 1 to 16 | `4` | The layers of a fractal grid. |
 | `lacunarity`, `gain` | number | `2`, `0.5` | The frequency and strength factors of each layer of a fractal grid. |
 | `into` | FloatBuffer | a new one | A buffer of at least `columns * rows` floats to write into, so a grid sampled every frame allocates nothing. |
 
-These errors come from wrong options: `The option "columns" is required.`, `The option "columns" must be a whole number from 1 to 16384.` and the same two for `rows`, `The grid holds <count> samples, more than the limit of 16777216.`, `The option "kind" must be "perlin", "simplex", "fractal" or "worley".`, `The option "octaves" must be a whole number from 1 to 16.`, `The buffer of "into" holds <size> floats, fewer than the <count> samples of the grid.` and `Unknown option "<key>".`
+These errors come from wrong options: `The option "columns" is required.`, `The option "columns" must be a whole number from 1 to 16384.` and the same two for `rows`, `The grid holds <count> samples, more than the limit of 16777216.`, `The option "kind" must be "perlin", "simplex", "fractal" or "cellular".`, `The option "octaves" must be a whole number from 1 to 16.`, `The buffer of "into" holds <size> floats, fewer than the <count> samples of the grid.` and `Unknown option "<key>".`
 
 ```lua
 local m = require('haylen.math')
@@ -6633,8 +6642,8 @@ These messages come from the functions and methods of the module. Messages that 
 | `The option "<option>" is required.` | The `columns` or `rows` of a noise grid are missing. |
 | `The option "<option>" must be a whole number from 1 to 16384.` | The `columns` or `rows` of a noise grid are out of range. |
 | `The grid holds <count> samples, more than the limit of 16777216.` | A noise grid is too large. |
-| `The option "kind" must be "perlin", "simplex", "fractal" or "worley".` | The `kind` of a noise grid is another value. |
-| `The option "octaves" must be a whole number from 1 to 16.` | The `octaves` of a noise grid are out of range. |
+| `The option "kind" must be "perlin", "simplex", "fractal" or "cellular".` | The `kind` of a noise grid is another value. |
+| `The option "octaves" must be a whole number from 1 to 16.` | The `octaves` of `noise:fractal` of a `Noise2D` or of a noise grid are out of range. |
 | `The buffer of "into" holds <size> floats, fewer than the <count> samples of the grid.` | The `into` buffer of a noise grid is too small. |
 | `Poisson distances must be finite.` | A distance of `m.poissonDisk2d` is infinite or not a number. |
 | `Poisson sampling needs an area whose edges are finite.` | The `area` of `m.poissonDisk2d` has an edge that is infinite or not a number. |
