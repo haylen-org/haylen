@@ -35,6 +35,12 @@ class NodeGestureTest : public ::testing::Test, public test::UiFixture {
         touch(Type::TouchMoved, id, point);
         frames();
     }
+
+    // Moves a finger and runs the frame that delivers what it caused.
+    void moveAndHear(std::uint64_t id, math::Vec2 point) {
+        move(id, point);
+        frames();
+    }
 };
 
 // Two fingers on a card, one of them on a button inside it, pinch the card: the button never clicks, and the card hears how far they part and turn, and that the pinch ended.
@@ -48,10 +54,10 @@ TEST_F(NodeGestureTest, PinchesACardWithTwoFingers) {
     frames(2);
     EXPECT_EQ(countEvents("map:pinchStart"), 1U);
 
-    move(2, first + math::Vec2{200.0F, 0.0F});
+    moveAndHear(2, first + math::Vec2{200.0F, 0.0F});
     EXPECT_FLOAT_EQ(findLastEvent("pinch").value.at("scale").get<float>(), 2.0F);
     EXPECT_NEAR(findLastEvent("pinch").value.at("deltaX").get<float>(), 50.0F, 0.01F);
-    move(2, first + math::Vec2{0.0F, 200.0F});
+    moveAndHear(2, first + math::Vec2{0.0F, 200.0F});
     EXPECT_NEAR(findLastEvent("pinch").value.at("rotation").get<float>(), std::numbers::pi_v<float> * 0.5F, 0.001F);
 
     // Fingers at rest tell nothing.
@@ -123,7 +129,7 @@ TEST_F(NodeGestureTest, SwipesARowOfAList) {
 
 // A release says whether the press ended as something else: the list that scrolled with the finger, the system that took it or the node that hid, and not for a finger that lifts on the node or slides off it.
 TEST_F(NodeGestureTest, TellsAReleaseThatIsNoneOfThePerson) {
-    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "height": 300, "width": 600, "children": [{"kind": "column", "children": [{"kind": "card", "id": "row", "width": 500, "height": 200}, )" + labels(40) + "]}]}]}", "row", {Notice::Press, Notice::Release});
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "id": "page", "height": 300, "width": 600, "children": [{"kind": "column", "children": [{"kind": "card", "id": "row", "width": 500, "height": 200}, )" + labels(40) + "]}]}]}", "row", {Notice::Press, Notice::Release});
     const math::Vec2 center = getBounds(*gui, "row").getCenter();
     // clang-format off
     const auto release = [this, center](math::Vec2 way, Type end) {
@@ -141,6 +147,11 @@ TEST_F(NodeGestureTest, TellsAReleaseThatIsNoneOfThePerson) {
     EXPECT_EQ(release({400.0F, 0.0F}, Type::TouchEnded), false);
     EXPECT_EQ(release({}, Type::TouchCancelled), true);
     EXPECT_EQ(release({0.0F, -60.0F}, Type::TouchEnded), true);
+
+    // The flick took the row out of the view, so the page goes back to it, and the next press starts anew.
+    frames(kSettleFrames);
+    gui->command(getUi().getContext(), "page", "scrollTo", {{"offset", 0}, {"animated", false}});
+    frames(3);
     EXPECT_EQ(release({}, Type::TouchEnded), false);
 
     clearEvents();

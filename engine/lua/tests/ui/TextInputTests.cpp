@@ -328,7 +328,7 @@ TEST_F(TextInputTest, KeepsTheUiInPlaceUntilAPressThatHidesTheKeyboardLifts) {
     EXPECT_EQ(test::LuaUiFixture::getComponent(*gui, "send").getBounds().getCenter(), button);
     touch(haylen::platform::Event::Type::TouchEnded, button);
     fixture.frames(3);
-    EXPECT_NE(std::ranges::find(events, std::string("send:click {}")), events.end());
+    EXPECT_NE(std::ranges::find(events, std::string("send:click {\"clicks\":1}")), events.end());
 }
 
 // The part of an area that the keyboard covers joins the end of its content while the keyboard shows, so a finger scrolls what lies under the keyboard above it, and the content goes back once the keyboard hides.
@@ -481,7 +481,7 @@ TEST_F(TextInputTest, EndsEditingWhenAFingerThatPressedOutsideTheFieldLiftsWithi
     touch(haylen::platform::Event::Type::TouchEnded, lift);
     fixture.frames(3);
     EXPECT_FALSE(getInput().isEditing());
-    EXPECT_NE(std::ranges::find(events, std::string("save:click {}")), events.end());
+    EXPECT_NE(std::ranges::find(events, std::string("save:click {\"clicks\":1}")), events.end());
 }
 
 // A tap on another field moves the editing to it while the native field keeps editing, so the platform never closes its keyboard in between, as the focus moves between native fields.
@@ -698,7 +698,7 @@ TEST_F(TextInputTest, EndsEditingWhenTheMousePressesAnotherControl) {
     send({.type = haylen::platform::Event::Type::MouseDown, .position = button});
     send({.type = haylen::platform::Event::Type::MouseUp, .position = button});
     EXPECT_FALSE(getInput().isEditing());
-    EXPECT_NE(std::ranges::find(events, std::string("save:click {}")), events.end());
+    EXPECT_NE(std::ranges::find(events, std::string("save:click {\"clicks\":1}")), events.end());
 }
 
 // Where the system has no edit menu, a right click opens the menu of the UI at the pointer, whose commands select, cut and paste the text through the clipboard of the system, while a press on the menu keeps the field editing. A right click inside the selection keeps it.

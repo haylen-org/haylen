@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Json.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/ui/Collection.hpp"
+#include "haylen/ui/CollectionItems.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "support/UiFixture.hpp"
@@ -67,12 +70,17 @@ TEST_F(ScrollEventTest, TellsAJumpAsAChangeOfTheOffset) {
 }
 
 TEST_F(ScrollEventTest, TellsTheWayOfACollection) {
-    core::Json items = core::Json::array();
-    for (int index = 0; index < 60; ++index) {
-        items.push_back({{"id", "i" + std::to_string(index)}, {"title", "Item"}});
+    std::vector<CollectionItems::Item> items(60);
+    for (std::size_t index = 0; index < items.size(); ++index) {
+        items[index] = {.id = "i" + std::to_string(index), .type = "row", .fields = {{"title", "Item"}}};
     }
 
-    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "collection", "id": "area", "height": 200, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}, "items": )" + items.dump() + "}]}");
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "collection", "id": "area", "height": 200, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}}]})");
+    const auto source = std::make_shared<CollectionItems>();
+    source->assign(std::move(items));
+    dynamic_cast<Collection&>(getComponent(*gui, "area")).setSource(source);
+    frames(5);
+    clearEvents();
     expectAWholeScroll(*gui);
 }
 
