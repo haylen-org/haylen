@@ -96,11 +96,11 @@ TEST_F(SoundEffectsServiceTest, APluginMakesAnimatesAndRemovesAnEffectOfTheEngin
 TEST_F(SoundEffectsServiceTest, APluginSetsTheLimiterThatTheEnginePutOnTheMasterBus) {
     const auto limiter = std::dynamic_pointer_cast<Limiter>(getMixer().getBusEffects(Mixer::kMaster).front());
     ASSERT_NE(limiter, nullptr);
-    ASSERT_EQ(getMuffle().setCeiling(muffle.self, 0.5F, &failure), HAYLEN_RESULT_OK) << message;
-    EXPECT_FLOAT_EQ(limiter->getThreshold(), 0.5F);
+    ASSERT_EQ(getMuffle().setCeiling(muffle.self, -6.0F, &failure), HAYLEN_RESULT_OK) << message;
+    EXPECT_FLOAT_EQ(limiter->getThreshold(), -6.0F);
 
     EXPECT_EQ(getMuffle().setCeiling(muffle.self, 2.0F, &failure), HAYLEN_RESULT_INVALID);
-    EXPECT_FLOAT_EQ(limiter->getThreshold(), 0.5F);
+    EXPECT_FLOAT_EQ(limiter->getThreshold(), -6.0F);
 }
 
 TEST_F(SoundEffectsServiceTest, AnAnalyzerWritesTheSpectrumIntoTheMemoryOfThePlugin) {
