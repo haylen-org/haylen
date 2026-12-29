@@ -29,10 +29,25 @@ class WidgetTests: TestProjectCase {
         waitFor(Self.system.descendants(matching: .any).matching(shown).firstMatch)
     }
 
-    // Adds the first widget of the app to the Home Screen as a person does: the menu of the icon opens the editing of the Home Screen, whose menu "Edit" opens the gallery, and the search of the gallery finds the widgets of the app by its name.
+    // The icon of the app on the Home Screen, which stands above the one that the Dock of an iPad shows for an app that ran, whose menu offers its windows instead.
+    var homeScreenIcon: XCUIElement {
+        let icons = Self.system.icons.matching(identifier: Self.appName)
+        waitFor(icons.firstMatch)
+        return icons.allElementsBoundByIndex.min { $0.frame.minY < $1.frame.minY } ?? icons.firstMatch
+    }
+
+    // Adds the first widget of the app to the Home Screen as a person does: the menu of the icon opens the editing of the Home Screen, which an iPad keeps under "Options", and whose menu "Edit" opens the gallery, and the search of the gallery finds the widgets of the app by its name.
     func addWidget() {
-        waitFor(Self.system.icons[Self.appName].firstMatch).press(forDuration: Self.hold)
-        waitFor(Self.system.buttons["Edit Home Screen"].firstMatch).tap()
+        waitFor(homeScreenIcon).press(forDuration: Self.hold)
+        let editHomeScreen = Self.system.buttons["Edit Home Screen"].firstMatch
+        let options = Self.system.buttons["Options"].firstMatch
+        waitUntil("The menu of the icon offers no way to edit the Home Screen.") {
+            editHomeScreen.exists || options.exists
+        }
+        if !editHomeScreen.exists {
+            options.tap()
+        }
+        waitFor(editHomeScreen).tap()
         waitFor(Self.system.buttons["Edit"].firstMatch).tap()
         waitFor(Self.system.buttons["Add Widget"].firstMatch).tap()
         let search = waitFor(Self.system.searchFields.firstMatch)
