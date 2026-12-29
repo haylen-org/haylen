@@ -429,7 +429,7 @@ TEST_F(Navigation2DTest, WalksAroundAnObstacleThatMovesWithComponentsOfNodes) {
     fixture.frames(5);
     EXPECT_EQ(lua("return tostring(sent) .. ' ' .. tostring(agent.crowd == crowd) .. ' ' .. tostring(agent.mesh == mesh) .. ' ' .. tostring(navigation2d.crowd(world) == crowd) .. ' ' .. agent.state .. ' ' .. agent.target.x"), "true true true true walking 200.0");
     fixture.runLua("cart.y = 0");
-    ASSERT_TRUE(fixture.frameUntil([this] { return lua("if guard.valid then aside = math.max(aside, math.abs(guard.y)) end return arrival ~= nil") == "true"; }, std::chrono::seconds(20)));
+    ASSERT_TRUE(fixture.frameWithin(900, [this] { return lua("if guard.valid then aside = math.max(aside, math.abs(guard.y)) end return arrival ~= nil") == "true"; }));
     EXPECT_EQ(lua("return tostring(aside > 60) .. ' ' .. tostring(math.abs(arrival.position.x - 200) < 4) .. ' ' .. tostring(arrival.partial) .. ' ' .. crowd.count"), "true true false 0");
     EXPECT_NE(lua("navigation2d.agent(cart:component('obstacle2d'))").find("An agent needs a component of the type \"agent2d\"."), std::string::npos);
     EXPECT_EQ(lua("navigation2d.setMesh(world, nil) return tostring(navigation2d.mesh(world))"), "nil");

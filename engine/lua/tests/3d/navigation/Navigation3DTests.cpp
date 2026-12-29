@@ -254,7 +254,7 @@ TEST_F(Navigation3DTest, WalksAndCarvesTheMeshOfAWorldWithComponentsOfNodes) {
         crate:addComponent('obstacle3d', {shape = 'box', halfExtents = m.vec3(1, 0.5, 2)})
     )");
     fixture.frames(1);
-    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return mesh.upToDate") == "true"; }, std::chrono::seconds(20)));
+    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return mesh.upToDate") == "true"; }));
     fixture.runLua(R"(
         guard = tree:add({name = 'guard', position = m.vec3(-10, 0, 0)})
         component = guard:addComponent('agent3d', {radius = 0.4, maxSpeed = 5})
@@ -268,7 +268,7 @@ TEST_F(Navigation3DTest, WalksAndCarvesTheMeshOfAWorldWithComponentsOfNodes) {
     fixture.frames(5);
     EXPECT_EQ(lua("return tostring(sent) .. ' ' .. tostring(agent.crowd == crowd) .. ' ' .. tostring(agent.mesh == mesh) .. ' ' .. tostring(navigation3d.crowd(world) == crowd) .. ' ' .. agent.state .. ' ' .. agent.target.x .. ' ' .. #crowd.agents .. ' ' .. tostring(agent.filter:excluded('lava'))"), "true true true true walking 10.0 1 true");
     EXPECT_EQ(lua("return #mesh:findPath({-10, 0, 0}, {10, 0, 0}).points > 2"), "true");
-    ASSERT_TRUE(fixture.frameUntil([this] { return lua("return arrival ~= nil") == "true"; }, std::chrono::seconds(20)));
+    ASSERT_TRUE(fixture.frameWithin(900, [this] { return lua("return arrival ~= nil") == "true"; }));
     EXPECT_EQ(lua("return tostring(math.abs(arrival.position.x - 10) < 0.2) .. ' ' .. tostring(arrival.partial) .. ' ' .. crowd.count"), "true false 0");
     EXPECT_NE(lua("navigation3d.agent(crate:component('obstacle3d'))").find("An agent needs a component of the type \"agent3d\"."), std::string::npos);
     EXPECT_EQ(lua("navigation3d.setMesh(world, mesh, {name = 'far', origin = m.dvec3(100000, 0, 50)}) local origin = navigation3d.meshOrigin(world, 'far') return origin.x .. ' ' .. origin.z .. ' ' .. tostring(navigation3d.meshOrigin(world, 'none'))"), "100000.0 50.0 nil");
