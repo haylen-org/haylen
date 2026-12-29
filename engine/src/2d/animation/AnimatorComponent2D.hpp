@@ -13,6 +13,7 @@
 
 #include "2d/animation/ModifierStack2D.hpp"
 #include "animation/AnimatorEvent.hpp"
+#include "animation/LeavingClips.hpp"
 #include "haylen/2d/animation/Animator2D.hpp"
 #include "haylen/2d/animation/BoneMask2D.hpp"
 #include "haylen/2d/animation/Clip2D.hpp"
@@ -22,6 +23,7 @@
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/Event.hpp"
+#include "haylen/animation/FadeProgress.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/StateGraph.hpp"
 #include "haylen/core/Connection.hpp"
@@ -29,7 +31,6 @@
 #include "haylen/core/Signal.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
-#include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentEvents.hpp"
@@ -94,29 +95,29 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         std::vector<std::shared_ptr<ModifierStack2D>> modifying;
     };
 
-    // A clip that plays, with the clip it took over from in a crossfade, which plays on without reporting its events and gives way to it over the seconds of the fade along the curve, following the share of a pass of the playing clip when the fade syncs.
+    // A clip that fades out, which plays on without reporting its events and gives way to the clip after it over the fade, following the share of a pass of that clip when the fade syncs.
+    struct LeavingClip {
+        std::unique_ptr<ClipPlayer2D> player{};
+        animation::FadeProgress progress{};
+    };
+
+    // A clip that plays, with the clips that it crossfades out of.
     struct Playback {
         std::unique_ptr<ClipPlayer2D> player{};
-        std::unique_ptr<ClipPlayer2D> fading{};
-        float fade = 0.0F;
-        float fadeDuration = 0.0F;
-        math::Easing::Type curve = math::Easing::Type::Linear;
-        bool sync = false;
+        animation::LeavingClips<LeavingClip> leaving{};
 
-        // The share of the playing clip in the crossfade along its curve, 1 without a clip that fades out.
-        [[nodiscard]] float getMix() const noexcept;
         void stop() noexcept;
 
-        // Makes a player of the clip that plays which goes on from where it stands, on its way back too for a clip that turns at its ends, or null for no clip or a fade of zero seconds.
-        [[nodiscard]] std::unique_ptr<ClipPlayer2D> makeLeaving(const animation::StateGraph::Fade& given) const;
+        // Takes the clips that fade out once another clip starts over the fade: those that fade out already and the clip that plays, which goes on from where it stands, on its way back too for a clip that turns at its ends. Without a clip that plays or for a fade of zero seconds nothing fades out.
+        [[nodiscard]] animation::LeavingClips<LeavingClip> takeLeaving(const animation::StateGraph::Fade& given);
 
-        // Starts the fade from a clip that `makeLeaving` made to the clip that plays now, or leaves that clip alone when either is null.
-        void startFade(std::unique_ptr<ClipPlayer2D> leaving, const animation::StateGraph::Fade& given) noexcept;
+        // Fades the clips that `takeLeaving` took out under the clip that plays now, or lets go of them without one.
+        void startFade(animation::LeavingClips<LeavingClip> taken) noexcept;
 
         // Copies the places of the players and the fade into `saved`, reusing its memory.
         void save(Animator2D::State::Playback& saved) const;
 
-        // Takes back the places that `save` copied into the player of the clip that the caller started, and makes a player of the clip that fades out only when it changed.
+        // Takes back the places that `save` copied into the player of the clip that the caller started, and makes the players of the clips that fade out only when they changed.
         void restore(const Animator2D::State::Playback& saved, const std::shared_ptr<const Skeleton2D>& skeleton);
         void mix(core::Fnv1a<std::uint64_t>& hash) const noexcept;
     };
@@ -182,7 +183,7 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         // The skeleton modifiers, which the first call that needs them makes, so an animator without one pays nothing.
         std::shared_ptr<ModifierStack2D> modifiers{};
 
-        // The pose before a crossfade and the pose of the clip that fades out, which every crossfade reuses, so an update allocates nothing once they have grown.
+        // The pose before a crossfade and the blend of the clips that fade out, which every crossfade reuses, so an update allocates nothing once they have grown.
         Pose2D::Snapshot before{};
         Pose2D::Snapshot faded{};
 

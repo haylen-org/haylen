@@ -594,6 +594,74 @@ TEST_F(Animator3DTest, RollsBackHowTheNextClipStarts) {
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
+// A crossfade that starts before the one under it ended goes on from the pose that shows, however often it happens, for the bones, the morph targets, the tracks of plugins and the nodes alike, so no update moves them farther than the fades do, and a rollback into two crossfades at once plays them again.
+TEST_F(Animator3DTest, CrossfadesOutOfACrossfadeWithoutAJump) {
+    const animation::TracksClient tracks = app.engine().getClient<animation::TracksClient>();
+    tracks.add("test.glow", glow.getClient(), test::Owners::make(app.engine()));
+    const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
+    const nodes3d::Node3D character = tree->add({.name = "Character"});
+    const nodes3d::Node3D lamp = character.add({.name = "Lamp"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+
+    // Each clip holds the hand, the glow, the lamp and the smile at one place, so everything that moves comes from the fades, and the clip that rests keys none of them but the lamp.
+    // clang-format off
+    const auto still = [](std::string name, float place, bool keyed) {
+        std::vector<Track3D> held;
+        held.push_back(Track3D({.target = "Lamp", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {place, 0.0F, 0.0F, place, 0.0F, 0.0F}}));
+        if (keyed) {
+            held.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {place, 0.0F, 0.0F, place, 0.0F, 0.0F}}));
+            held.push_back(Track3D({.target = "Aura", .property = "test.glow", .type = Track3D::Type::Number, .times = {0.0F, 1.0F}, .values = {place, place}}));
+            held.push_back(Track3D({.target = "Lamp", .property = "weights", .type = Track3D::Type::Weights, .times = {0.0F, 1.0F}, .values = {place, place}}));
+        }
+        return std::make_shared<const Clip3D>(Clip3D({.name = std::move(name), .tracks = std::move(held)}));
+    };
+    const auto read = [&] {
+        const std::span<const float> smile = animator.getMorphWeights(lamp);
+        return std::array<float, 4>{reachOf(animator), glow.value.x, lamp.getPosition().x, smile.empty() ? 0.0F : smile[0]};
+    };
+    // clang-format on
+    animator.addClip(still("rest", 0.0F, false));
+    animator.addClip(still("run", 1.0F, true));
+    animator.addClip(still("jump", 2.0F, true));
+    animator.setClip("rest");
+    update(*tree, 0.1F);
+
+    // Every fade takes a second, so one that turns a value by the two units between the clips moves it by 0.2 in an update of a tenth, and those that go on under it add less the older they are.
+    core::StatePart<Animator3D> part(animator);
+    const std::array<std::string_view, 6> order{"run", "jump", "rest", "jump", "run", "rest"};
+    std::vector<std::array<float, 4>> values{read()};
+    // clang-format off
+    const auto step = [&](std::uint64_t index) {
+        if (index < 24 ? index % 4 == 0 : index < 44) {
+            animator.crossfade(order[(index < 24 ? index / 4 : index) % order.size()], {.seconds = 1.0F});
+        }
+
+        update(*tree, 0.1F);
+        return read();
+    };
+    // clang-format on
+    for (std::uint64_t index = 0; index < 60; ++index) {
+        if (index == 10) {
+            static_cast<void>(part.save(index));
+        }
+
+        const std::array<float, 4> value = step(index);
+        for (std::size_t kind = 0; kind < value.size(); ++kind) {
+            EXPECT_LT(std::abs(value[kind] - values.back()[kind]), 0.3F) << "Value " << kind << " at the update " << index << ".";
+        }
+        values.push_back(value);
+    }
+    EXPECT_FALSE(animator.isCrossfading());
+
+    const std::uint64_t ahead = animator.computeStateHash();
+    part.restore(10);
+    for (std::uint64_t index = 10; index < 60; ++index) {
+        ASSERT_EQ(step(index), values[index + 1]) << "The update " << index << ".";
+    }
+    EXPECT_EQ(animator.computeStateHash(), ahead);
+}
+
 // A clip that turns at its ends and stands on its way back goes on that way as it fades out, and in a copy of its animator.
 TEST_F(Animator3DTest, KeepsTheWayBackOfAClipThroughACrossfadeAndACopy) {
     const nodes3d::Node3D character = getTree()->add({.name = "Character"});

@@ -358,6 +358,53 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
     EXPECT_EQ(animator.getLoop(), animation::Loop::Loop);
 }
 
+// A crossfade that starts before the one under it ended goes on from the pose that shows, however often it happens, on the clip of the animator and on a layer, so no update moves a bone farther than the clips and their fades do, and a rollback into two crossfades at once plays them again.
+TEST_F(Animator2DTest, CrossfadesOutOfACrossfadeWithoutAJump) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
+    animator.setSkeleton(hero());
+    Animator2D layered = addAnimator(tree->add({.name = "Rider"}));
+    layered.setSkeleton(hero());
+    layered.addLayer("arm", {.clip = "wave", .weight = 1.0F});
+    const std::array<Animator2D*, 2> animators{&animator, &layered};
+
+    for (std::size_t which = 0; which < animators.size(); ++which) {
+        Animator2D& moving = *animators[which];
+        Animator2D::StateGraphTarget target = which == 0 ? Animator2D::StateGraphTarget(moving) : Animator2D::StateGraphTarget(moving, "arm");
+        core::StatePart<Animator2D> part(moving);
+        std::vector<float> rotations;
+        // clang-format off
+        const auto step = [&](std::uint64_t index) {
+            if (index == 15 || index == 33) {
+                target.play("lift", 0.0F, {.seconds = 0.3F});
+            } else if (index == 24 || (index > 40 && index < 60)) {
+                target.play("wave", 0.0F, {.seconds = 0.3F});
+            }
+
+            tree->getComponents().run(nodes::Phase::Update, 1.0F / 60.0F);
+            return boneOf(moving, "upper").rotation;
+        };
+        // clang-format on
+
+        for (std::uint64_t index = 0; index < 90; ++index) {
+            if (index == 40) {
+                part.save(index);
+            }
+
+            rotations.push_back(step(index));
+            const float moved = index == 0 ? 0.0F : std::abs(rotations[index] - rotations[index - 1]);
+            EXPECT_LT(moved, 0.15F) << "Animator " << which << " at the update " << index << ".";
+        }
+
+        const std::uint64_t ahead = moving.computeStateHash();
+        part.restore(40);
+        for (std::uint64_t index = 40; index < 90; ++index) {
+            ASSERT_EQ(step(index), rotations[index]) << "Animator " << which << " at the update " << index << ".";
+        }
+        EXPECT_EQ(moving.computeStateHash(), ahead);
+    }
+}
+
 // A clip that turns at its ends and stands on its way back goes on that way as it fades out, on a layer too, and in a copy of its animator.
 TEST_F(Animator2DTest, KeepsTheWayBackOfAClipThroughACrossfadeAndACopy) {
     const nodes2d::Node2D character = getTree()->add({.name = "Hero"});

@@ -579,6 +579,10 @@ Plays the clip of the name while the clip that plays fades out: it plays on with
 | `from` | string | the clip that plays | The name of the clip that fades out. |
 | `fromTime` | number | the time it reached | The time that the clip that fades out goes on from, which is its start without one for a clip that `from` names. |
 
+A crossfade that starts while another one goes on takes over from the pose that shows, and the clips that fade out already go on fading under it. One that names `from` starts from that clip alone.
+
+A bone, a morph target and a track of a plugin that only one of the clips keys fade between its value and their rest.
+
 A paused animator shows the moment of the crossfade that `elapsed`, `time`, `from` and `fromTime` name, and another call with the same two clips moves that moment without starting the clips again, so an editor scrubs a crossfade as a timeline does.
 
 ```lua

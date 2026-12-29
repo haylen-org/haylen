@@ -9,6 +9,8 @@
 #include <iterator>
 #include <memory>
 #include <optional>
+#include <ranges>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -548,7 +550,7 @@ bool AnimatorComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active
         if (animator.isHeld()) {
             continue;
         }
-        if (animator.fading || (animator.player && animator.speedRate != 0.0F && animator.player->getSpeed() != animator.speedTarget)) {
+        if (!animator.leaving.isEmpty() || (animator.player && animator.speedRate != 0.0F && animator.player->getSpeed() != animator.speedTarget)) {
             return true;
         }
 
@@ -588,7 +590,7 @@ void AnimatorComponent3D::Animator::setClip(std::string value) {
     }
 
     std::shared_ptr<const Clip3D> named = findClip(value);
-    std::optional<AskedTracks> asked = askTracks(named, nullptr);
+    std::optional<AskedTracks> asked = askTracks(named, {});
     if (!asked) {
         return;
     }
@@ -665,10 +667,11 @@ void AnimatorComponent3D::Animator::setSkeleton(std::shared_ptr<const Skeleton3D
         checkTreeMask(value.get(), leaf->mask);
     }
     checkRoot(value.get(), rootMotion);
-    for (const std::unique_ptr<ClipPlayer3D>* played : {&player, &fading}) {
-        if (*played) {
-            checkProperties((*played)->getClip());
-        }
+    if (player) {
+        checkProperties(player->getClip());
+    }
+    for (const LeavingClip& leaver : leaving.getClips()) {
+        checkProperties(leaver.player->getClip());
     }
     if (value) {
         bindModifiers(*value);
@@ -789,41 +792,48 @@ std::vector<std::shared_ptr<AnimatorComponent3D::PluginTrack>> AnimatorComponent
 }
 
 // A plugin may run code of the app while it tells a rest, so the tracks wait in lists of the call, and what the call reads after an answer it holds itself until it knows that the animator lives.
-std::optional<AnimatorComponent3D::AskedTracks> AnimatorComponent3D::Animator::askTracks(const std::shared_ptr<const Clip3D>& entering, const std::shared_ptr<const Clip3D>& leaving) const {
+std::optional<AnimatorComponent3D::AskedTracks> AnimatorComponent3D::Animator::askTracks(const std::shared_ptr<const Clip3D>& entering, std::span<const std::shared_ptr<const Clip3D>> sources) const {
     AskedTracks asked;
     if (entering) {
         checkTracks(*entering);
         checkProperties(*entering);
         asked.entering = findPluginTracks(*entering);
     }
-    if (leaving) {
-        checkProperties(*leaving);
-        asked.leaving = findPluginTracks(*leaving);
+    for (const std::shared_ptr<const Clip3D>& source : sources) {
+        std::vector<std::shared_ptr<PluginTrack>>& tracks = asked.leaving.emplace_back();
+        if (source) {
+            checkProperties(*source);
+            tracks = findPluginTracks(*source);
+        }
+    }
+
+    std::vector<std::shared_ptr<PluginTrack>> unanswered = asked.entering;
+    for (const std::vector<std::shared_ptr<PluginTrack>>& tracks : asked.leaving) {
+        unanswered.insert(unanswered.end(), tracks.begin(), tracks.end());
     }
 
     const std::shared_ptr<Listeners> held = listeners;
     const std::uint64_t started = starts;
-    for (const std::vector<std::shared_ptr<PluginTrack>>* tracks : {&asked.entering, &asked.leaving}) {
-        for (const std::shared_ptr<PluginTrack>& track : *tracks) {
-            // A track that left while another one answered keeps no rest, and the next update names it.
-            if (track->track.lifetime.isEnded()) {
-                continue;
-            }
+    for (const std::shared_ptr<PluginTrack>& track : unanswered) {
+        // A track that left while another one answered keeps no rest, and the next update names it.
+        if (track->track.lifetime.isEnded()) {
+            continue;
+        }
 
-            track->rest = track->track.client.getRest(node.getTree().getKey(), node.getKey(), track->target);
-            if (!held->alive || starts != started) {
-                return std::nullopt;
-            }
+        track->rest = track->track.client.getRest(node.getTree().getKey(), node.getKey(), track->target);
+        if (!held->alive || starts != started) {
+            return std::nullopt;
         }
     }
 
-    const bool keeps = (!entering || findClip(entering->getName()) == entering) && (!leaving || findClip(leaving->getName()) == leaving);
+    const auto holds = [this](const std::shared_ptr<const Clip3D>& asking) { return !asking || findClip(asking->getName()) == asking; };
+    const bool keeps = holds(entering) && std::ranges::all_of(sources, holds);
     return keeps ? std::optional(std::move(asked)) : std::nullopt;
 }
 
 void AnimatorComponent3D::Animator::start() {
     std::shared_ptr<const Clip3D> named = findClip(clip);
-    if (std::optional<AskedTracks> asked = askTracks(named, nullptr)) {
+    if (std::optional<AskedTracks> asked = askTracks(named, {})) {
         play(std::move(named), std::move(asked->entering));
     }
 }
@@ -845,12 +855,7 @@ void AnimatorComponent3D::Animator::play(std::shared_ptr<const Clip3D> playing, 
     propertyTracks.clear();
     visibilityTracks.clear();
     morphWeights.clear();
-    fading.reset();
-    fadingBoneTracks.clear();
-    fadingNodeTracks.clear();
-    leaveTracks(fadingPluginTracks);
-    fadingWeightsTracks.clear();
-    fadingPropertyTracks.clear();
+    dropLeaving(leaving.getClips().size());
     if (!playing) {
         return;
     }
@@ -863,10 +868,11 @@ void AnimatorComponent3D::Animator::play(std::shared_ptr<const Clip3D> playing, 
     bind();
 }
 
-// The clip that fades out goes on in a player of its own from where it stands, on its way back too for a clip that turns at its ends. No listener hears that player, which stands still only while the animator is paused, and the way the clip before played carries over to the new clip as `play` carries it.
+// The clip that starts to fade out goes on in a player of its own from where it stands, on its way back too for a clip that turns at its ends. No listener hears that player, which stands still only while the animator is paused, and the way the clip before played carries over to the new clip as `play` carries it. The clips that faded out before it go on under it, unless the crossfade names the clip that it starts from.
 bool AnimatorComponent3D::Animator::crossfade(std::string_view name, const Animator3D::Crossfade& with) {
     const bool named = !with.from.empty();
-    const bool goesOn = named && player && fading && clip == name && fading->getClip().getName() == with.from;
+    const animation::FadeProgress progress{.fade = {.seconds = with.seconds, .curve = with.curve, .sync = with.sync}, .elapsed = with.elapsed};
+    const bool goesOn = named && player && leaving.getClips().size() == 1 && clip == name && leaving.getClips().front().player->getClip().getName() == with.from;
     if (!goesOn) {
         const std::shared_ptr<const Clip3D> entering = findClip(name);
         std::shared_ptr<const Clip3D> source;
@@ -874,47 +880,51 @@ bool AnimatorComponent3D::Animator::crossfade(std::string_view name, const Anima
             source = named ? findClip(with.from) : (player ? player->getClipPointer() : nullptr);
         }
 
-        std::optional<AskedTracks> asked = askTracks(entering, source);
+        std::optional<AskedTracks> asked = askTracks(entering, source ? std::span(&source, 1) : std::span<const std::shared_ptr<const Clip3D>>());
         if (!asked) {
             return false;
         }
 
-        std::unique_ptr<ClipPlayer3D> leaving;
+        LeavingClip last{.progress = progress};
+        animation::LeavingClips<LeavingClip> before;
         if (source) {
-            leaving = std::make_unique<ClipPlayer3D>(std::move(source), ClipPlayer3D::Options{.loop = getLoop(), .speed = getSpeed()});
-            if (!named) {
-                leaving->restore(player->save());
-                leaving->setPaused(false);
-            }
+            last.player = std::make_unique<ClipPlayer3D>(source, ClipPlayer3D::Options{.loop = getLoop(), .speed = getSpeed()});
+            last.pluginTracks = std::move(asked->leaving.front());
+        }
+        if (source && !named) {
+            last.player->restore(player->save());
+            last.player->setPaused(false);
+            before = std::exchange(leaving, {});
         }
 
         clip = entering->getName();
         options.time.reset();
         play(entering, std::move(asked->entering));
-        fading = std::move(leaving);
-        if (fading) {
-            fadingPluginTracks = std::move(asked->leaving);
-            bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingWeightsTracks, fadingPropertyTracks);
-            matchFading();
+        if (last.player) {
+            bindTracks(last.player->getClip(), last.boneTracks, last.nodeTracks, last.weightsTracks, last.propertyTracks);
+            leaving = std::move(before);
+            if (std::optional<LeavingClip> faintest = leaving.add(std::move(last))) {
+                leaveTracks(faintest->pluginTracks);
+            }
+
+            matchClips();
             bindRoot();
-            gatherWeights();
         }
     }
 
     if (with.time) {
         setTime(*with.time);
     }
-    if (!fading) {
+    if (leaving.isEmpty()) {
         return true;
     }
 
+    LeavingClip& newest = leaving.getClips().back();
     if (with.fromTime) {
-        fading->setTime(*with.fromTime);
+        newest.player->setTime(*with.fromTime);
     }
-    fade = with.elapsed;
-    fadeDuration = with.seconds;
-    fadeCurve = with.curve;
-    fadeSync = with.sync;
+
+    newest.progress = progress;
     return true;
 }
 
@@ -1011,8 +1021,8 @@ void AnimatorComponent3D::Animator::bindRoot() {
     if (player) {
         root->bind(player->getClip(), rootClip);
     }
-    if (fading) {
-        root->bind(fading->getClip(), rootFading);
+    for (LeavingClip& leaver : leaving.getClips()) {
+        root->bind(leaver.player->getClip(), leaver.root);
     }
 }
 
@@ -1020,8 +1030,8 @@ void AnimatorComponent3D::Animator::captureRoot() {
     if (player) {
         root->capture(rootClip, *player);
     }
-    if (fading) {
-        root->capture(rootFading, *fading);
+    for (LeavingClip& leaver : leaving.getClips()) {
+        root->capture(leaver.root, *leaver.player);
     }
     for (Layer& layer : layers) {
         if (layer.player) {
@@ -1035,15 +1045,17 @@ void AnimatorComponent3D::Animator::captureRoot() {
     }
 }
 
-// The motion blends as the bones do: the clip that fades out by the share of the fade that is left, the clips of blend trees that override by their weights among the weight of the clip under them, and each override layer that shows by its weight and the share of the root bone in its mask.
+// The motion blends as the bones do: the clips that fade out by their shares of the pose, the clips of blend trees that override by their weights among the weight of the clip under them, and each override layer that shows by its weight and the share of the root bone in its mask.
 void AnimatorComponent3D::Animator::moveRoot(float deltaSeconds) {
     RootMotion3D::Step step{};
     if (player) {
         step = root->measure(rootClip, *player);
     }
-    if (fading) {
-        step = RootMotion3D::mix(step, root->measure(rootFading, *fading), getFadingShare());
-    }
+    // clang-format off
+    leaving.visit([&](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) {
+        step = RootMotion3D::mix(step, root->measure(leaver.root, *leaver.player), part.share);
+    });
+    // clang-format on
 
     float total = 1.0F - treeWeight;
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
@@ -1144,7 +1156,7 @@ void AnimatorComponent3D::Animator::advance(float deltaSeconds) {
         player->update(deltaSeconds);
     }
 
-    advanceFade(deltaSeconds);
+    advanceLeaving(deltaSeconds);
     advanceTree(deltaSeconds);
     advanceLayers(deltaSeconds);
 }
@@ -1152,7 +1164,7 @@ void AnimatorComponent3D::Animator::advance(float deltaSeconds) {
 bool AnimatorComponent3D::Animator::isShareable() const noexcept {
     const bool layered = std::ranges::any_of(layers, [](const Layer& layer) { return layer.player != nullptr; });
     const bool modified = modifiers && !modifiers->entries.empty();
-    return player && !fading && !layered && !modified && !showsTree() && (holding || !player->isFinished());
+    return player && leaving.isEmpty() && !layered && !modified && !showsTree() && (holding || !player->isFinished());
 }
 
 bool AnimatorComponent3D::Animator::isHeld() const noexcept {
@@ -1189,29 +1201,32 @@ void AnimatorComponent3D::Animator::advanceLayers(float deltaSeconds) {
     }
 }
 
-void AnimatorComponent3D::Animator::advanceFade(float deltaSeconds) {
-    if (!fading) {
-        return;
-    }
-
+// Each clip that fades out moves after the clip that follows it, whose share of a pass a fade that syncs gives it.
+void AnimatorComponent3D::Animator::advanceLeaving(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
-    if (fadeSync && step > 0.0F) {
-        fading->follow(player->getShare());
-    } else {
-        fading->update(step);
+    const ClipPlayer3D* next = player.get();
+    for (LeavingClip& leaver : std::views::reverse(leaving.getClips())) {
+        if (leaver.progress.fade.sync && step > 0.0F) {
+            leaver.player->follow(next->getShare());
+        } else {
+            leaver.player->update(step);
+        }
+
+        next = leaver.player.get();
     }
 
-    fade += step;
-    if (fade >= fadeDuration) {
-        fading.reset();
-        fadingBoneTracks.clear();
-        fadingNodeTracks.clear();
-        leaveTracks(fadingPluginTracks);
-        fadingWeightsTracks.clear();
-        fadingPropertyTracks.clear();
-        matchFading();
-        gatherWeights();
+    if (const std::size_t gone = leaving.advance(step); gone > 0) {
+        dropLeaving(gone);
+        matchClips();
     }
+}
+
+void AnimatorComponent3D::Animator::dropLeaving(std::size_t count) {
+    for (LeavingClip& leaver : std::span(leaving.getClips()).first(count)) {
+        leaveTracks(leaver.pluginTracks);
+    }
+
+    leaving.removeOldest(count);
 }
 
 // The clips that leave the trees stay with their players, so a clip that comes back costs no allocation, and a clip that comes back plays from its start unless its leaf seeks.
@@ -1394,39 +1409,38 @@ void AnimatorComponent3D::Animator::advanceTree(float deltaSeconds) {
     }
 }
 
-// The start of the clip of the state ends the crossfade that went on, so its clip that fades out starts again too.
-bool AnimatorComponent3D::Animator::restartsFade(const Animator3D::State& state, bool restarts) const noexcept {
-    return state.player && state.fadingPlayer && (restarts || !fading || fading->getClip().getName() != state.fading);
+// The start of the clip of the state ends the crossfade that went on, so its clips that fade out start again too.
+bool AnimatorComponent3D::Animator::restartsLeaving(const Animator3D::State& state, bool restarts) const noexcept {
+    const auto same = [](const LeavingClip& leaver, const Animator3D::State::Leaving& saved) { return leaver.player->getClip().getName() == saved.clip; };
+    return state.player && !state.leaving.empty() && (restarts || !std::ranges::equal(leaving.getClips(), state.leaving, same));
 }
 
-// A crossfade of the state plays its clip that fades out again by name, and a player of that clip goes on playing, so a restore of the same crossfade allocates nothing.
-void AnimatorComponent3D::Animator::restoreFade(const Animator3D::State& state, std::vector<std::shared_ptr<PluginTrack>> tracks) {
-    fade = state.fade;
-    fadeDuration = state.fadeDuration;
-    fadeCurve = state.fadeCurve;
-    fadeSync = state.fadeSync;
-    if (!state.player || !state.fadingPlayer) {
-        fading.reset();
-        fadingBoneTracks.clear();
-        fadingNodeTracks.clear();
-        leaveTracks(fadingPluginTracks);
-        fadingWeightsTracks.clear();
-        fadingPropertyTracks.clear();
-        matchFading();
-        gatherWeights();
+// A crossfade of the state plays its clips that fade out again by name, and players of the same clips go on playing, so a restore of the same crossfade allocates nothing.
+void AnimatorComponent3D::Animator::restoreLeaving(const Animator3D::State& state, std::vector<std::vector<std::shared_ptr<PluginTrack>>> tracks) {
+    std::vector<LeavingClip>& leavers = leaving.getClips();
+    if (!state.player || state.leaving.empty()) {
+        dropLeaving(leavers.size());
+        matchClips();
         return;
     }
 
-    if (restartsFade(state, false)) {
-        fading = std::make_unique<ClipPlayer3D>(findClip(state.fading), ClipPlayer3D::Options{});
-        leaveTracks(fadingPluginTracks);
-        fadingPluginTracks = std::move(tracks);
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingWeightsTracks, fadingPropertyTracks);
-        matchFading();
+    if (restartsLeaving(state, false)) {
+        dropLeaving(leavers.size());
+        for (std::size_t index = 0; index < state.leaving.size(); ++index) {
+            LeavingClip& leaver = leavers.emplace_back();
+            leaver.player = std::make_unique<ClipPlayer3D>(findClip(state.leaving[index].clip), ClipPlayer3D::Options{});
+            leaver.pluginTracks = std::move(tracks[index]);
+            bindTracks(leaver.player->getClip(), leaver.boneTracks, leaver.nodeTracks, leaver.weightsTracks, leaver.propertyTracks);
+        }
+
+        matchClips();
         bindRoot();
-        gatherWeights();
     }
-    fading->restore(*state.fadingPlayer);
+
+    for (std::size_t index = 0; index < leavers.size(); ++index) {
+        leavers[index].player->restore(state.leaving[index].player);
+        leavers[index].progress = state.leaving[index].progress;
+    }
 }
 
 // A clip of a tree that the animator holds under the same key goes on with its player, so a restore of the same blend allocates nothing. The clips take the order of the state, since the order in which the weights add up shows in the last bits of the pose, and the clips that came after the state leave.
@@ -1451,12 +1465,12 @@ void AnimatorComponent3D::Animator::restoreTree(const Animator3D::State& state) 
 void AnimatorComponent3D::Animator::bind() {
     bindTracks(player->getClip(), boneTracks, nodeTracks, weightsTracks, propertyTracks);
     bindVisibility(player->getClip());
-    if (fading) {
-        bindTracks(fading->getClip(), fadingBoneTracks, fadingNodeTracks, fadingWeightsTracks, fadingPropertyTracks);
+    for (LeavingClip& leaver : leaving.getClips()) {
+        bindTracks(leaver.player->getClip(), leaver.boneTracks, leaver.nodeTracks, leaver.weightsTracks, leaver.propertyTracks);
     }
-    matchFading();
+
+    matchClips();
     bindRoot();
-    gatherWeights();
 }
 
 void AnimatorComponent3D::Animator::bindVisibility(const Clip3D& played) {
@@ -1620,24 +1634,83 @@ void AnimatorComponent3D::Animator::checkProperties(const Clip3D& played) const 
     }
 }
 
-void AnimatorComponent3D::Animator::matchFading() {
-    for (const std::shared_ptr<PluginTrack>& playing : pluginTracks) {
-        playing->fadingMatch.reset();
-        for (std::size_t index = 0; index < fadingPluginTracks.size(); ++index) {
-            const PluginTrack& leaving = *fadingPluginTracks[index];
-            if (leaving.track.name == playing->track.name && leaving.target == playing->target) {
-                playing->fadingMatch = index;
-                break;
-            }
+void AnimatorComponent3D::Animator::matchClips() {
+    matchPluginTracks();
+    matchBones();
+    gatherWeights();
+}
+
+// The clips take their tracks of the newest first, so every track of an older clip learns whether a newer one keys its target too.
+void AnimatorComponent3D::Animator::matchPluginTracks() {
+    const std::vector<LeavingClip>& leavers = leaving.getClips();
+    for (const LeavingClip& leaver : leavers) {
+        for (const std::shared_ptr<PluginTrack>& track : leaver.pluginTracks) {
+            track->covered = false;
+        }
+    }
+
+    for (const std::shared_ptr<PluginTrack>& track : pluginTracks) {
+        matchPluginTrack(*track, leavers.size());
+    }
+    for (std::size_t index = leavers.size(); index-- > 0;) {
+        for (const std::shared_ptr<PluginTrack>& track : leavers[index].pluginTracks) {
+            matchPluginTrack(*track, index);
         }
     }
 }
 
-// A node keeps its place while both clips key it, so the clip that fades out moves the weights that the playing clip wrote there.
+void AnimatorComponent3D::Animator::matchPluginTrack(PluginTrack& track, std::size_t older) const {
+    const std::vector<LeavingClip>& leavers = leaving.getClips();
+    track.matches.assign(leavers.size(), std::nullopt);
+    for (std::size_t index = 0; index < leavers.size(); ++index) {
+        const std::vector<std::shared_ptr<PluginTrack>>& others = leavers[index].pluginTracks;
+        const auto found = std::ranges::find_if(others, [&track](const std::shared_ptr<PluginTrack>& other) { return other->track.name == track.track.name && other->target == track.target; });
+        if (found == others.end()) {
+            continue;
+        }
+
+        track.matches[index] = static_cast<std::size_t>(found - others.begin());
+        (*found)->covered = (*found)->covered || index < older;
+    }
+}
+
+void AnimatorComponent3D::Animator::matchBones() {
+    if (!skeleton || leaving.isEmpty()) {
+        return;
+    }
+
+    // The parts of the bones that the clips after the one at hand key, and those that it keys itself.
+    constexpr std::size_t kParts = 3;
+    const auto place = [](const BoneTrack& track) { return track.bone * kParts + static_cast<std::size_t>(track.part); };
+    std::vector<bool> keyed(skeleton->getBones().size() * kParts);
+    std::vector<bool> own(keyed.size());
+    for (const BoneTrack& track : boneTracks) {
+        keyed[place(track)] = true;
+    }
+
+    for (LeavingClip& leaver : std::views::reverse(leaving.getClips())) {
+        own.assign(keyed.size(), false);
+        for (const BoneTrack& track : leaver.boneTracks) {
+            own[place(track)] = true;
+        }
+
+        leaver.restTracks.clear();
+        for (std::size_t index = 0; index < keyed.size(); ++index) {
+            if (keyed[index] && !own[index]) {
+                leaver.restTracks.push_back({.bone = index / kParts, .part = static_cast<Part>(index % kParts)});
+            }
+
+            keyed[index] = keyed[index] || own[index];
+        }
+    }
+}
+
+// A node keeps its place while several clips key it, so each of them adds its part to the weights there.
 void AnimatorComponent3D::Animator::gatherWeights() {
     morphWeights.clear();
-    for (std::vector<WeightsTrack>* tracks : {&weightsTracks, &fadingWeightsTracks}) {
-        for (WeightsTrack& track : *tracks) {
+    // clang-format off
+    const auto gather = [this](std::vector<WeightsTrack>& tracks) {
+        for (WeightsTrack& track : tracks) {
             const auto found = std::ranges::find(morphWeights, track.node, &MorphWeights::node);
             track.slot = static_cast<std::size_t>(found - morphWeights.begin());
             if (found == morphWeights.end()) {
@@ -1646,6 +1719,11 @@ void AnimatorComponent3D::Animator::gatherWeights() {
                 found->weights.resize(track.count, 0.0F);
             }
         }
+    };
+    // clang-format on
+    gather(weightsTracks);
+    for (LeavingClip& leaver : leaving.getClips()) {
+        gather(leaver.weightsTracks);
     }
 }
 
@@ -1693,22 +1771,44 @@ void AnimatorComponent3D::Animator::setBlend(std::optional<Animator3D::Blend> va
     blend = std::move(value);
 }
 
-// The clip that fades out moves the value of each target that it keys from the value of the playing clip toward its own by the share of the fade that is left, as it does for the nodes, and a target that only one of the two clips keys blends with its rest in the place of the clip that leaves it unkeyed, as a node blends with its bind pose.
+// The value of each target is the sum of the values of the clips that show by their parts of the pose, where a clip that leaves the target unkeyed stands at its rest, as a bone does at its bind pose. The newest clip that keys a target hands its track the sum.
 void AnimatorComponent3D::Animator::queueTracks(Queue& waiting) const {
     const std::span<const float> sampled = player->getValues();
-    const float share = getFadingShare();
-    const std::span<const float> fadingValues = fading ? fading->getValues() : std::span<const float>();
-    for (const std::shared_ptr<PluginTrack>& track : pluginTracks) {
-        const math::Vec4 value = valueOf(*track, sampled);
-        const math::Vec4 leaving = track->fadingMatch ? valueOf(*fadingPluginTracks[*track->fadingMatch], fadingValues) : track->rest;
-        queueTrack(waiting, track, fading ? math::Vec4::lerp(value, leaving, share) : value);
+    if (leaving.isEmpty()) {
+        for (const std::shared_ptr<PluginTrack>& track : pluginTracks) {
+            queueTrack(waiting, track, valueOf(*track, sampled));
+        }
+
+        return;
     }
 
-    for (std::size_t index = 0; index < fadingPluginTracks.size(); ++index) {
-        const bool matched = std::ranges::any_of(pluginTracks, [index](const std::shared_ptr<PluginTrack>& track) { return track->fadingMatch == index; });
-        if (!matched) {
-            const std::shared_ptr<PluginTrack>& track = fadingPluginTracks[index];
-            queueTrack(waiting, track, math::Vec4::lerp(track->rest, valueOf(*track, fadingValues), share));
+    const std::vector<LeavingClip>& leavers = leaving.getClips();
+    std::array<float, animation::LeavingClips<LeavingClip>::kMaxCount> weights{};
+    std::size_t next = leavers.size();
+    // clang-format off
+    leaving.visit([&](const LeavingClip&, animation::LeavingClips<LeavingClip>::Part part) {
+        weights[--next] = part.weight;
+    });
+    const auto sum = [&](const PluginTrack& track, math::Vec4 value) {
+        for (std::size_t index = 0; index < leavers.size(); ++index) {
+            if (track.matches[index]) {
+                const PluginTrack& match = *leavers[index].pluginTracks[*track.matches[index]];
+                value += (valueOf(match, leavers[index].player->getValues()) - track.rest) * weights[index];
+            }
+        }
+        return value;
+    };
+    // clang-format on
+    for (const std::shared_ptr<PluginTrack>& track : pluginTracks) {
+        const math::Vec4 playing = track->rest + (valueOf(*track, sampled) - track->rest) * leaving.getPlayingWeight();
+        queueTrack(waiting, track, sum(*track, playing));
+    }
+
+    for (const LeavingClip& leaver : leavers) {
+        for (const std::shared_ptr<PluginTrack>& track : leaver.pluginTracks) {
+            if (!track->covered) {
+                queueTrack(waiting, track, sum(*track, track->rest));
+            }
         }
     }
 }
@@ -1728,7 +1828,8 @@ void AnimatorComponent3D::Animator::queueRests(Queue& waiting) {
             return track->track.name == resting->track.name && track->target == resting->target;
         };
         // clang-format on
-        const bool keyed = std::ranges::any_of(pluginTracks, keys) || std::ranges::any_of(fadingPluginTracks, keys);
+        const bool leaves = std::ranges::any_of(leaving.getClips(), [&keys](const LeavingClip& leaver) { return std::ranges::any_of(leaver.pluginTracks, keys); });
+        const bool keyed = leaves || std::ranges::any_of(pluginTracks, keys);
         if (!keyed) {
             const math::Vec4 rest = resting->rest;
             waiting.trackValues.push_back({.listeners = listeners, .node = node, .track = std::move(resting), .value = rest});
@@ -1769,7 +1870,7 @@ void AnimatorComponent3D::Animator::writeBones() {
     pose->setRest();
     if (player && (holding || !player->isFinished())) {
         writeClip();
-        writeFading();
+        writeLeaving();
     }
 
     writeTree();
@@ -1800,34 +1901,45 @@ void AnimatorComponent3D::Animator::writeClip() {
     }
 }
 
-float AnimatorComponent3D::Animator::getFadingShare() const noexcept {
-    return fadeDuration > 0.0F ? 1.0F - math::Easing::apply(fadeCurve, std::min(1.0F, fade / fadeDuration)) : 0.0F;
-}
-
-// The clip that fades out moves each bone it holds from the value of the playing clip toward its own by the share of the fade that is left, as an override layer does.
-void AnimatorComponent3D::Animator::writeFading() {
-    if (!fading) {
-        return;
-    }
-
-    const float share = getFadingShare();
-    const std::span<const float> sampled = fading->getValues();
+// Each clip that fades out, the newest first, moves the bones from the blend of the clips after it toward its own values by its share of the pose, as an override layer does, and those that it leaves unkeyed toward their rest.
+void AnimatorComponent3D::Animator::writeLeaving() {
     const std::span<math::Transform3D> local = pose->getLocalTransforms();
-    for (const BoneTrack& track : fadingBoneTracks) {
-        const float* value = sampled.data() + track.offset;
-        math::Transform3D& bone = local[track.bone];
-        switch (track.part) {
-        case Part::Position:
-            bone.position = PoseBlend3D::overrideVector(bone.position, {value[0], value[1], value[2]}, share);
-            break;
-        case Part::Rotation:
-            bone.rotation = PoseBlend3D::overrideRotation(bone.rotation, {.x = value[0], .y = value[1], .z = value[2], .w = value[3]}, share);
-            break;
-        case Part::Scale:
-            bone.scale = PoseBlend3D::overrideVector(bone.scale, {value[0], value[1], value[2]}, share);
-            break;
+    // clang-format off
+    leaving.visit([&](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) {
+        const std::span<const float> sampled = leaver.player->getValues();
+        for (const BoneTrack& track : leaver.boneTracks) {
+            const float* value = sampled.data() + track.offset;
+            math::Transform3D& bone = local[track.bone];
+            switch (track.part) {
+            case Part::Position:
+                bone.position = PoseBlend3D::overrideVector(bone.position, {value[0], value[1], value[2]}, part.share);
+                break;
+            case Part::Rotation:
+                bone.rotation = PoseBlend3D::overrideRotation(bone.rotation, {.x = value[0], .y = value[1], .z = value[2], .w = value[3]}, part.share);
+                break;
+            case Part::Scale:
+                bone.scale = PoseBlend3D::overrideVector(bone.scale, {value[0], value[1], value[2]}, part.share);
+                break;
+            }
         }
-    }
+
+        for (const BoneTrack& track : leaver.restTracks) {
+            const math::Transform3D& rest = skeleton->getBones()[track.bone].rest;
+            math::Transform3D& bone = local[track.bone];
+            switch (track.part) {
+            case Part::Position:
+                bone.position = PoseBlend3D::overrideVector(bone.position, rest.position, part.share);
+                break;
+            case Part::Rotation:
+                bone.rotation = PoseBlend3D::overrideRotation(bone.rotation, rest.rotation, part.share);
+                break;
+            case Part::Scale:
+                bone.scale = PoseBlend3D::overrideVector(bone.scale, rest.scale, part.share);
+                break;
+            }
+        }
+    });
+    // clang-format on
 }
 
 // The clips of the trees that override take each part of a bone by their weights among the weight that the part gathered so far, which starts at the share of the clip under the trees, so the parts blend by weights that sum to one and a part that a mask leaves out keeps the clip under the trees. The clips that add go over them by their weights. A clip without weight moves nothing, since a part that no other clip moved has no weight to share.
@@ -1938,61 +2050,59 @@ void AnimatorComponent3D::Animator::writeNodes() const {
         }
     }
 
-    if (!fading) {
+    // clang-format off
+    leaving.visit([](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) {
+        for (const NodeTrack& track : leaver.nodeTracks) {
+            moveNode(track, leaver.player->getValues(), part.share);
+        }
+    });
+    // clang-format on
+}
+
+void AnimatorComponent3D::Animator::moveNode(const NodeTrack& track, std::span<const float> sampled, float share) {
+    if (!track.node.isValid()) {
         return;
     }
 
-    const float share = getFadingShare();
-    const std::span<const float> fadingValues = fading->getValues();
-    for (const NodeTrack& track : fadingNodeTracks) {
-        if (!track.node.isValid()) {
-            continue;
-        }
-
-        nodes3d::Node3D moved = track.node;
-        const float* value = fadingValues.data() + track.offset;
-        switch (track.part) {
-        case Part::Position:
-            moved.setPosition(PoseBlend3D::overrideVector(moved.getPosition(), {value[0], value[1], value[2]}, share));
-            break;
-        case Part::Rotation:
-            moved.setRotation(PoseBlend3D::overrideRotation(moved.getRotation(), {.x = value[0], .y = value[1], .z = value[2], .w = value[3]}, share));
-            break;
-        case Part::Scale:
-            moved.setScale(PoseBlend3D::overrideVector(moved.getScale(), {value[0], value[1], value[2]}, share));
-            break;
-        }
+    nodes3d::Node3D moved = track.node;
+    const float* value = sampled.data() + track.offset;
+    switch (track.part) {
+    case Part::Position:
+        moved.setPosition(PoseBlend3D::overrideVector(moved.getPosition(), {value[0], value[1], value[2]}, share));
+        break;
+    case Part::Rotation:
+        moved.setRotation(PoseBlend3D::overrideRotation(moved.getRotation(), {.x = value[0], .y = value[1], .z = value[2], .w = value[3]}, share));
+        break;
+    case Part::Scale:
+        moved.setScale(PoseBlend3D::overrideVector(moved.getScale(), {value[0], value[1], value[2]}, share));
+        break;
     }
 }
 
-// The clip that fades out moves the weights of each node that the playing clip keys too from those of the playing clip toward its own by the share of the fade that is left, and the weights of a node that only it keys fall to zero with the fade.
+// The weights of each node are the sum of those of the clips that show by their parts of the pose, where a clip that keys none for the node counts as zero.
 void AnimatorComponent3D::Animator::writeWeights() {
     for (MorphWeights& entry : morphWeights) {
         std::ranges::fill(entry.weights, 0.0F);
     }
 
-    const std::span<const float> sampled = player->getValues();
-    for (const WeightsTrack& track : weightsTracks) {
-        std::copy_n(sampled.begin() + static_cast<std::ptrdiff_t>(track.offset), track.count, morphWeights[track.slot].weights.begin());
-    }
+    addWeights(weightsTracks, player->getValues(), leaving.getPlayingWeight());
+    // clang-format off
+    leaving.visit([this](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) {
+        addWeights(leaver.weightsTracks, leaver.player->getValues(), part.weight);
+    });
+    // clang-format on
+}
 
-    if (!fading) {
-        return;
-    }
-
-    const float share = getFadingShare();
-    const std::span<const float> fadingValues = fading->getValues();
-    for (const WeightsTrack& track : fadingWeightsTracks) {
-        const bool keyed = std::ranges::any_of(weightsTracks, [&track](const WeightsTrack& playing) { return playing.slot == track.slot; });
+void AnimatorComponent3D::Animator::addWeights(std::span<const WeightsTrack> tracks, std::span<const float> sampled, float weight) {
+    for (const WeightsTrack& track : tracks) {
         std::vector<float>& weights = morphWeights[track.slot].weights;
         for (std::size_t target = 0; target < track.count; ++target) {
-            const float value = fadingValues[track.offset + target];
-            weights[target] = keyed ? weights[target] + ((value - weights[target]) * share) : value * share;
+            weights[target] += sampled[track.offset + target] * weight;
         }
     }
 }
 
-// The clip that fades out moves the value of each property that it keys from the value that the property holds toward its own by the share of the fade that is left, as it moves the nodes.
+// Each clip that fades out moves the value of each property that it keys from the value that the property holds toward its own by its share of the pose, as it moves the nodes.
 void AnimatorComponent3D::Animator::queueProperties(Queue& waiting) {
     const std::span<const float> sampled = player->getValues();
     for (PropertyTrack& track : propertyTracks) {
@@ -2012,18 +2122,17 @@ void AnimatorComponent3D::Animator::queueProperties(Queue& waiting) {
         waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, value), .limited = track.limited});
     }
 
-    if (!fading) {
-        return;
-    }
-
-    const float share = getFadingShare();
-    const std::span<const float> fadingValues = fading->getValues();
-    for (const PropertyTrack& track : fadingPropertyTracks) {
-        const bool steps = track.type == Track3D::Type::Boolean || track.type == Track3D::Type::String;
-        if (!steps && track.component.isValid()) {
-            waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, fadingValues.data() + track.offset), .share = share, .limited = track.limited});
+    // clang-format off
+    leaving.visit([&](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) {
+        const std::span<const float> values = leaver.player->getValues();
+        for (const PropertyTrack& track : leaver.propertyTracks) {
+            const bool steps = track.type == Track3D::Type::Boolean || track.type == Track3D::Type::String;
+            if (!steps && track.component.isValid()) {
+                waiting.propertyValues.push_back({.listeners = listeners, .component = track.component, .property = track.property, .value = keyedValue(track, values.data() + track.offset), .share = part.share, .limited = track.limited});
+            }
         }
-    }
+    });
+    // clang-format on
 }
 
 core::Variant AnimatorComponent3D::Animator::keyedValue(const PropertyTrack& track, const float* value) {

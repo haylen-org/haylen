@@ -8,6 +8,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -148,55 +149,40 @@ void AnimatorComponent2D::applyModifiers() const {
     failures.raise();
 }
 
-float AnimatorComponent2D::Playback::getMix() const noexcept {
-    return fading && fadeDuration > 0.0F ? math::Easing::apply(curve, std::min(1.0F, fade / fadeDuration)) : 1.0F;
-}
-
 void AnimatorComponent2D::Playback::stop() noexcept {
     player.reset();
-    fading.reset();
-    fade = 0.0F;
-    fadeDuration = 0.0F;
-    curve = math::Easing::Type::Linear;
-    sync = false;
+    leaving.clear();
 }
 
-std::unique_ptr<ClipPlayer2D> AnimatorComponent2D::Playback::makeLeaving(const animation::StateGraph::Fade& given) const {
+animation::LeavingClips<AnimatorComponent2D::LeavingClip> AnimatorComponent2D::Playback::takeLeaving(const animation::StateGraph::Fade& given) {
     if (!(given.seconds > 0.0F) || !player) {
-        return nullptr;
+        return {};
     }
 
-    auto leaving = std::make_unique<ClipPlayer2D>(player->getSkeleton(), player->getClip().name, ClipPlayer2D::Options{});
-    leaving->restore(player->save());
-    leaving->setPaused(false);
-    return leaving;
+    auto last = std::make_unique<ClipPlayer2D>(player->getSkeleton(), player->getClip().name, ClipPlayer2D::Options{});
+    last->restore(player->save());
+    last->setPaused(false);
+
+    animation::LeavingClips<LeavingClip> taken = std::exchange(leaving, {});
+    taken.add({.player = std::move(last), .progress = {.fade = given}});
+    return taken;
 }
 
-void AnimatorComponent2D::Playback::startFade(std::unique_ptr<ClipPlayer2D> leaving, const animation::StateGraph::Fade& given) noexcept {
-    if (!leaving || !player) {
-        return;
+void AnimatorComponent2D::Playback::startFade(animation::LeavingClips<LeavingClip> taken) noexcept {
+    if (player) {
+        leaving = std::move(taken);
     }
-
-    fading = std::move(leaving);
-    fadeDuration = given.seconds;
-    curve = given.curve;
-    sync = given.sync;
 }
 
 void AnimatorComponent2D::Playback::save(Animator2D::State::Playback& saved) const {
     saved.player = player ? std::optional(player->save()) : std::nullopt;
-    if (fading) {
-        saved.fading = fading->getClip().name;
-        saved.fadingPlayer = fading->save();
-    } else {
-        saved.fading.clear();
-        saved.fadingPlayer.reset();
+    const std::vector<LeavingClip>& clips = leaving.getClips();
+    saved.leaving.resize(clips.size());
+    for (std::size_t index = 0; index < clips.size(); ++index) {
+        saved.leaving[index].clip = clips[index].player->getClip().name;
+        saved.leaving[index].player = clips[index].player->save();
+        saved.leaving[index].progress = clips[index].progress;
     }
-
-    saved.fade = fade;
-    saved.fadeDuration = fadeDuration;
-    saved.curve = curve;
-    saved.sync = sync;
 }
 
 void AnimatorComponent2D::Playback::restore(const Animator2D::State::Playback& saved, const std::shared_ptr<const Skeleton2D>& skeleton) {
@@ -206,19 +192,18 @@ void AnimatorComponent2D::Playback::restore(const Animator2D::State::Playback& s
     }
 
     player->restore(*saved.player);
-    fade = saved.fade;
-    fadeDuration = saved.fadeDuration;
-    curve = saved.curve;
-    sync = saved.sync;
-    if (!saved.fadingPlayer) {
-        fading.reset();
-        return;
-    }
+    std::vector<LeavingClip>& clips = leaving.getClips();
+    clips.resize(saved.leaving.size());
+    for (std::size_t index = 0; index < clips.size(); ++index) {
+        LeavingClip& clip = clips[index];
+        const Animator2D::State::Playback::Leaving& from = saved.leaving[index];
+        if (!clip.player || clip.player->getClip().name != from.clip) {
+            clip.player = std::make_unique<ClipPlayer2D>(skeleton, from.clip, ClipPlayer2D::Options{});
+        }
 
-    if (!fading || fading->getClip().name != saved.fading) {
-        fading = std::make_unique<ClipPlayer2D>(skeleton, saved.fading, ClipPlayer2D::Options{});
+        clip.player->restore(from.player);
+        clip.progress = from.progress;
     }
-    fading->restore(*saved.fadingPlayer);
 }
 
 void AnimatorComponent2D::Playback::mix(core::Fnv1a<std::uint64_t>& hash) const noexcept {
@@ -227,18 +212,14 @@ void AnimatorComponent2D::Playback::mix(core::Fnv1a<std::uint64_t>& hash) const 
         player->save().mix(hash);
     }
 
-    hash.mix(fading ? 1U : 0U);
-    if (fading) {
-        const std::string& name = fading->getClip().name;
+    hash.mix(static_cast<std::uint64_t>(leaving.getClips().size()));
+    for (const LeavingClip& clip : leaving.getClips()) {
+        const std::string& name = clip.player->getClip().name;
         hash.mix(static_cast<std::uint64_t>(name.size()));
         hash.mix(name);
-        fading->save().mix(hash);
+        clip.player->save().mix(hash);
+        clip.progress.mix(hash);
     }
-
-    hash.mix(std::bit_cast<std::uint32_t>(fade));
-    hash.mix(std::bit_cast<std::uint32_t>(fadeDuration));
-    hash.mix(static_cast<std::uint64_t>(curve));
-    hash.mix(sync ? 1U : 0U);
 }
 
 AnimatorComponent2D::Pool::~Pool() {
@@ -357,7 +338,7 @@ bool AnimatorComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active
         if (entry.isHeld()) {
             continue;
         }
-        if (entry.playback.fading || entry.isChangingSpeed()) {
+        if (!entry.playback.leaving.isEmpty() || entry.isChangingSpeed()) {
             return true;
         }
         if (std::ranges::any_of(entry.treeLeaves, [](const std::unique_ptr<TreeLeaf>& leaf) { return leaf->shows && leaf->player->isMoving(); })) {
@@ -365,7 +346,7 @@ bool AnimatorComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active
         }
 
         for (const Layer& layer : entry.layers) {
-            if ((layer.playback.player && layer.playback.player->isMoving()) || layer.playback.fading || layer.settings.weight != layer.target) {
+            if ((layer.playback.player && layer.playback.player->isMoving()) || !layer.playback.leaving.isEmpty() || layer.settings.weight != layer.target) {
                 return true;
             }
         }
@@ -484,11 +465,11 @@ void AnimatorComponent2D::Entry::start() {
     options.time.reset();
 }
 
-// The clip that fades out stands still only while the animator is paused, and the way it played carries over to the new clip as `start` carries it.
+// The clips that fade out stand still only while the animator is paused, and the way the last one played carries over to the new clip as `start` carries it.
 void AnimatorComponent2D::Entry::crossFade(std::string name, const animation::StateGraph::Fade& fade) {
-    std::unique_ptr<ClipPlayer2D> leaving = playback.makeLeaving(fade);
+    animation::LeavingClips<LeavingClip> leaving = playback.takeLeaving(fade);
     startClip(std::move(name));
-    playback.startFade(std::move(leaving), fade);
+    playback.startFade(std::move(leaving));
 }
 
 // The time that the clip starts at, the tracks with their rests and the masks of the layers are checked and the modifiers bind before anything changes, so a skeleton whose clip ends before that time, that keys a track that no plugin added or that lacks a bone that a mask or a modifier names leaves the animator as it was.
@@ -671,10 +652,10 @@ void AnimatorComponent2D::Entry::startLayer(Layer& layer) {
 }
 
 void AnimatorComponent2D::Entry::crossFadeLayer(Layer& layer, std::string name, const animation::StateGraph::Fade& fade) {
-    std::unique_ptr<ClipPlayer2D> leaving = layer.playback.makeLeaving(fade);
+    animation::LeavingClips<LeavingClip> leaving = layer.playback.takeLeaving(fade);
     layer.settings.clip = std::move(name);
     startLayer(layer);
-    layer.playback.startFade(std::move(leaving), fade);
+    layer.playback.startFade(std::move(leaving));
 }
 
 AnimatorComponent2D::Layer* AnimatorComponent2D::Entry::findLayer(std::string_view name) noexcept {
@@ -738,24 +719,19 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, c
     const bool completes = leader != nullptr && step > 0.0F ? played.player->advanceToShare(leader->getShare()) : played.player->advance(step);
     queuePassed(*played.player, completes);
 
-    if (!played.fading) {
-        return;
+    // Each clip that fades out moves after the clip that follows it, whose share of a pass a fade that syncs gives it.
+    const ClipPlayer2D* next = played.player.get();
+    for (LeavingClip& leaver : std::views::reverse(played.leaving.getClips())) {
+        if (leaver.progress.fade.sync && step > 0.0F) {
+            static_cast<void>(leaver.player->advanceToShare(next->getShare()));
+        } else {
+            static_cast<void>(leaver.player->advance(step));
+        }
+
+        next = leaver.player.get();
     }
 
-    if (played.sync && step > 0.0F) {
-        static_cast<void>(played.fading->advanceToShare(played.player->getShare()));
-    } else {
-        static_cast<void>(played.fading->advance(step));
-    }
-
-    played.fade += step;
-    if (played.fade >= played.fadeDuration) {
-        played.fading.reset();
-        played.fade = 0.0F;
-        played.fadeDuration = 0.0F;
-        played.curve = math::Easing::Type::Linear;
-        played.sync = false;
-    }
+    played.leaving.removeOldest(played.leaving.advance(step));
 }
 
 void AnimatorComponent2D::Entry::queuePassed(const ClipPlayer2D& played, bool completes) {
@@ -939,33 +915,42 @@ void AnimatorComponent2D::Entry::sample() {
     queueTracks();
 }
 
-// A clip that crossfades samples both clips over the pose before it, and the pose becomes their blend by the share of the fade, mixed in by the weight and the mask of the layer. The clips of an additive layer add to the pose instead, each by its share of the fade.
+// A clip that crossfades samples it and the clips that fade out over the pose before them, and the pose becomes their blend, each clip over the ones before it by the share of its fade, mixed in by the weight and the mask of the layer. The clips of an additive layer add to the pose instead, each by its part of the blend.
 void AnimatorComponent2D::Entry::samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds, animation::LayerMode mode) {
     if (!played.player || (!holds && played.player->isFinished())) {
         return;
     }
 
-    const float mix = played.getMix();
     if (mode == animation::LayerMode::Additive) {
-        played.player->sampleAdditive(*pose, weight * mix, mask);
-        if (mix < 1.0F) {
-            played.fading->sampleAdditive(*pose, weight * (1.0F - mix), mask);
-        }
-
+        played.player->sampleAdditive(*pose, weight * played.leaving.getPlayingWeight(), mask);
+        // clang-format off
+        played.leaving.visit([&](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) {
+            leaver.player->sampleAdditive(*pose, weight * part.weight, mask);
+        });
+        // clang-format on
         return;
     }
 
-    if (mix >= 1.0F) {
+    if (played.leaving.isEmpty()) {
         played.player->sample(*pose, weight, mask);
         return;
     }
 
     pose->save(before);
-    played.fading->sample(*pose, 1.0F);
-    pose->save(faded);
+    const std::vector<LeavingClip>& clips = played.leaving.getClips();
+    for (std::size_t index = 0; index < clips.size(); ++index) {
+        pose->restore(before);
+        clips[index].player->sample(*pose, 1.0F);
+        if (index > 0) {
+            pose->blend(before, faded, played.leaving.getMix(index - 1), 1.0F);
+        }
+
+        pose->save(faded);
+    }
+
     pose->restore(before);
     played.player->sample(*pose, 1.0F);
-    pose->blend(before, faded, mix, weight, mask);
+    pose->blend(before, faded, played.leaving.getPlayingWeight(), weight, mask);
 }
 
 void AnimatorComponent2D::Entry::save(Animator2D::State& state) const {
@@ -1079,13 +1064,13 @@ void AnimatorComponent2D::Entry::restoreTree(const Animator2D::State& state) {
 }
 
 void AnimatorComponent2D::Entry::requireSavedClips(const std::string& played, const Animator2D::State::Playback& saved) const {
+    const auto leaving = std::ranges::find_if(saved.leaving, [this](const Animator2D::State::Playback::Leaving& leaver) { return !hasClip(leaver.clip); });
     const bool playedMissing = saved.player && !hasClip(played);
-    const bool fadingMissing = saved.fadingPlayer && !hasClip(saved.fading);
-    if (!playedMissing && !fadingMissing) {
+    if (!playedMissing && leaving == saved.leaving.end()) {
         return;
     }
 
-    const std::string& missing = playedMissing ? played : saved.fading;
+    const std::string& missing = playedMissing ? played : leaving->clip;
     throw std::invalid_argument(std::format("The animator of \"{}\" has no clip \"{}\" in its skeleton, which plays in the state it restores. Give the animator the skeleton that played the state first.", node.getPath(), missing));
 }
 

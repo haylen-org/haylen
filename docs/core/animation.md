@@ -127,6 +127,8 @@ A blend space is a state that places clips at points of a vector parameter, such
 
 A transition with a `fade` crossfades on the targets that blend clips: the clip of the state before plays on without its events and gives way to the new clip over the seconds of the fade. The `curve` of the transition, an [easing](../lua-api/tween.md#easing) such as `'sineInOut'`, shapes how the share of the new clip grows, so a fade can start slowly and settle smoothly. A transition with `sync = true` keeps two clips of one motion in step. The new clip enters at the share of one pass that the clip before reached, and the clip before follows the new clip at the same share until the fade ends. A walk of one second that turns into a run of half a second at the middle of a stride enters the run at the middle of its stride, and the feet never jump.
 
+A fade may start while another one goes on, such as a hit that breaks into the start of a jump. The new clip then takes over from the pose that shows, and the clips under it go on with their own fades, so the pose never jumps to one of them. An animator keeps up to eight clips that fade out, and past that it lets go of the one that shows the least.
+
 A layer of an animator syncs the same way with `sync = true`: its clip plays at the share of one pass of the clip of the animator in every update, so a run layer that a blend raises over a walk keeps both strides together whatever their lengths. A clip that follows another moves only in an update that moves the time, so a paused animator holds both, and its events still reach the listeners in the order it passes them.
 
 ```lua

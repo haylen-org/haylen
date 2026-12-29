@@ -14,6 +14,7 @@
 
 #include "3d/animation/RootMotion3D.hpp"
 #include "animation/AnimatorEvent.hpp"
+#include "animation/LeavingClips.hpp"
 #include "haylen/3d/animation/Animator3D.hpp"
 #include "haylen/3d/animation/Clip3D.hpp"
 #include "haylen/3d/animation/ClipPlayer3D.hpp"
@@ -26,6 +27,7 @@
 #include "haylen/animation/AnimationPlugin.hpp"
 #include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/Event.hpp"
+#include "haylen/animation/FadeProgress.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/FunctionRef.hpp"
@@ -35,7 +37,6 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/math/Easing.hpp"
 #include "haylen/math/Transform3D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
@@ -92,7 +93,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         nodes3d::Node3D node{};
     };
 
-    // The weights of the morph targets of one node as of the last update, mixed from the playing clip and the clip that fades out.
+    // The weights of the morph targets of one node as of the last update, summed from the playing clip and the clips that fade out by their parts of the pose.
     struct MorphWeights {
         nodes3d::Node3D node{};
         std::vector<float> weights{};
@@ -109,20 +110,34 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         std::optional<std::size_t> writtenString{};
     };
 
-    // A track of a clip whose property names a track of a plugin, with the count of its numbers, the rest of its target that the plugin reported when the clip started and the track of the clip that fades out for the same target, whose value the crossfade mixes in.
+    // A track of a clip whose property names a track of a plugin, with the count of its numbers, the rest of its target that the plugin reported when the clip started, the track for the same target in each clip that fades out, whose value the crossfade mixes in, and whether a clip that came after this one keys the target too, whose track then carries the value of both.
     struct PluginTrack {
         std::size_t offset = 0;
         std::size_t components = 0;
         std::string target{};
         animation::AnimationPlugin::Track track{};
         math::Vec4 rest{};
-        std::optional<std::size_t> fadingMatch{};
+        std::vector<std::optional<std::size_t>> matches{};
+        bool covered = false;
     };
 
-    // The tracks of plugins of a clip that starts and of the clip that fades out under it, each with the rest that its plugin told, before the animator plays either of them.
+    // The tracks of plugins of a clip that starts and of each clip that starts to fade out under it, each with the rest that its plugin told, before the animator plays any of them.
     struct AskedTracks {
         std::vector<std::shared_ptr<PluginTrack>> entering{};
-        std::vector<std::shared_ptr<PluginTrack>> leaving{};
+        std::vector<std::vector<std::shared_ptr<PluginTrack>>> leaving{};
+    };
+
+    // A clip that fades out, which plays on without reporting its events and gives way to the clip after it over the fade, following the share of a pass of that clip when the fade syncs, with its tracks bound to bones, nodes, morph targets and properties, the parts of the bones that only a clip after it keys, which it holds at their rest, and its root bone.
+    struct LeavingClip {
+        std::unique_ptr<ClipPlayer3D> player{};
+        animation::FadeProgress progress{};
+        std::vector<BoneTrack> boneTracks{};
+        std::vector<BoneTrack> restTracks{};
+        std::vector<NodeTrack> nodeTracks{};
+        std::vector<std::shared_ptr<PluginTrack>> pluginTracks{};
+        std::vector<WeightsTrack> weightsTracks{};
+        std::vector<PropertyTrack> propertyTracks{};
+        RootMotion3D::Binding root{};
     };
 
     // A value that an update of an animator keyed for a property of a component, moved from the value that the property holds toward it by a share below 1, waiting until every animator moved.
@@ -270,20 +285,11 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // The events that the clips passed in the update, which the pool hands the queue in the order of its animators once they all moved, so the clips move on the job system.
         std::vector<Pending> passed{};
 
-        // The clip that the playing clip took over from in a crossfade, which plays on without reporting its events and gives way to the playing clip over the seconds of the fade along its curve, following the share of a pass of the playing clip when the fade syncs, with its tracks bound to bones and to nodes.
-        std::unique_ptr<ClipPlayer3D> fading{};
-        std::vector<BoneTrack> fadingBoneTracks{};
-        std::vector<NodeTrack> fadingNodeTracks{};
-        std::vector<std::shared_ptr<PluginTrack>> fadingPluginTracks{};
+        // The clips that the playing clip takes over from in a crossfade.
+        animation::LeavingClips<LeavingClip> leaving{};
 
         // The tracks of plugins of the clips that stopped playing, whose targets go back to their rest in the next update unless a clip that plays keys them.
         std::vector<std::shared_ptr<PluginTrack>> restingPluginTracks{};
-        std::vector<WeightsTrack> fadingWeightsTracks{};
-        std::vector<PropertyTrack> fadingPropertyTracks{};
-        float fade = 0.0F;
-        float fadeDuration = 0.0F;
-        math::Easing::Type fadeCurve = math::Easing::Type::Linear;
-        bool fadeSync = false;
 
         // The blend with its parameter and what it asks its blend node, which a new blend makes.
         std::optional<Animator3D::Blend> blend{};
@@ -298,11 +304,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // The skeleton modifiers, which the first modifier makes.
         std::shared_ptr<Modifiers> modifiers{};
 
-        // The root motion that the app set, the measure of it while the animator has a skeleton, the tracks of the root bone in the playing clip and in the clip that fades out, and the motion of the last update.
+        // The root motion that the app set, the measure of it while the animator has a skeleton, the tracks of the root bone in the playing clip, and the motion of the last update.
         std::optional<Animator3D::RootMotion> rootMotion{};
         std::optional<RootMotion3D> root{};
         RootMotion3D::Binding rootClip{};
-        RootMotion3D::Binding rootFading{};
         Animator3D::RootDelta rootDelta{};
 
         static void describe(core::TypeBuilder<Animator>& type);
@@ -335,8 +340,8 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // The clip of the name among the clips of the animator, or null.
         [[nodiscard]] std::shared_ptr<const Clip3D> findClip(std::string_view name) const noexcept;
 
-        // Checks the tracks of the clip that starts and of the clip that fades out, each null for none, and asks the plugins for the rest of each target that they key. Nothing of the animator changes meanwhile. Returns nothing when a plugin ended the animator, started or stopped a clip or took one of the clips away while it answered, after which the caller leaves the animator alone, since it may be gone. Throws `std::invalid_argument` as `checkTracks` and `checkProperties` do.
-        [[nodiscard]] std::optional<AskedTracks> askTracks(const std::shared_ptr<const Clip3D>& entering, const std::shared_ptr<const Clip3D>& leaving) const;
+        // Checks the tracks of the clip that starts and of the clips that start to fade out, null for none, and asks the plugins for the rest of each target that they key. Nothing of the animator changes meanwhile. Returns nothing when a plugin ended the animator, started or stopped a clip or took one of the clips away while it answered, after which the caller leaves the animator alone, since it may be gone. Throws `std::invalid_argument` as `checkTracks` and `checkProperties` do.
+        [[nodiscard]] std::optional<AskedTracks> askTracks(const std::shared_ptr<const Clip3D>& entering, std::span<const std::shared_ptr<const Clip3D>> sources) const;
 
         // The tracks of plugins that the clip keys, whose rests nobody told yet.
         [[nodiscard]] std::vector<std::shared_ptr<PluginTrack>> findPluginTracks(const Clip3D& played) const;
@@ -347,13 +352,13 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Plays the clip from its start with the tracks of plugins that `askTracks` returned, binds its other tracks and connects its events, or stops playing for null. It ends a crossfade.
         void play(std::shared_ptr<const Clip3D> playing, std::vector<std::shared_ptr<PluginTrack>> tracks);
 
-        // Plays the clip of the name, as `setClip` does, while the clip that played, or the clip that the crossfade names, fades out, or at once for zero seconds or no clip that played. The crossfade that goes on between the same two clips moves to the times instead. The clips and the times were checked before. Returns false when `askTracks` returned nothing, after which the animator may be gone.
+        // Plays the clip of the name, as `setClip` does, while the clip that played fades out with those that fade out already, or the clip that the crossfade names alone, or at once for zero seconds or no clip that played. The crossfade that goes on between the same two clips moves to the times instead. The clips and the times were checked before. Returns false when `askTracks` returned nothing, after which the animator may be gone.
         [[nodiscard]] bool crossfade(std::string_view name, const Animator3D::Crossfade& with);
 
         // Gives the animator a skeleton, with a pose at its rest, or takes it away for null, and binds the tracks again.
         void setSkeleton(std::shared_ptr<const Skeleton3D> value);
 
-        // Binds the tracks of the playing clip, and of the clip that fades out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets, and those of the playing clip that show or hide a node, to the nodes of the subtree of the animator by their names, and those whose property names a property of a component of a node of the subtree to that property. The tracks of plugins stay as `askTracks` found them. Throws `std::invalid_argument` as `bindProperty` does.
+        // Binds the tracks of the playing clip, and of the clips that fade out, to the bones of the skeleton by their names, the others that move a transform or the weights of morph targets, and those of the playing clip that show or hide a node, to the nodes of the subtree of the animator by their names, and those whose property names a property of a component of a node of the subtree to that property. The tracks of plugins stay as `askTracks` found them. Throws `std::invalid_argument` as `bindProperty` does.
         void bind();
         void bindVisibility(const Clip3D& played);
         void bindTracks(const Clip3D& played, std::vector<BoneTrack>& bones, std::vector<NodeTrack>& nodes, std::vector<WeightsTrack>& weights, std::vector<PropertyTrack>& properties) const;
@@ -367,10 +372,15 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Throws `std::invalid_argument` as `bindProperty` does for a track of the clip that names a property of a component of the subtree, before the clip starts to play.
         void checkProperties(const Clip3D& played) const;
 
-        // Pairs each track of a plugin of the playing clip with the one of the clip that fades out for the same target.
-        void matchFading();
+        // Brings the tracks of the playing clip and of the clips that fade out together after any of them came or left: the tracks of plugins for one target, the parts of the bones that a clip leaves at their rest and the weights of the morph targets of each node.
+        void matchClips();
+        void matchPluginTracks();
 
-        // Gives every node that a track of weights of the playing clip or of the clip that fades out keys its weights, for as many morph targets as its longest track.
+        // Finds the track for the same target in each clip that fades out, and marks those of the clips before the one of the index `older` as covered.
+        void matchPluginTrack(PluginTrack& track, std::size_t older) const;
+        void matchBones();
+
+        // Gives every node that a track of weights of the playing clip or of a clip that fades out keys its weights, for as many morph targets as its longest track.
         void gatherWeights();
 
         // The weights of the morph targets of the node as of the last update, or null for a node that no track of weights keys.
@@ -388,7 +398,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Measures the motion of the root bone of the update, blended as the pose blends the clips, and moves the node by it unless the app takes it.
         void moveRoot(float deltaSeconds);
 
-        // Queues the value of each target of the tracks of plugins, from the playing clip and the clip that fades out, blended toward the rest of a target that only one of them keys. Throws `std::logic_error` for a track that left its registry.
+        // Queues the value of each target of the tracks of plugins, from the playing clip and the clips that fade out by their parts of the pose, with the rest of the target for a clip that leaves it unkeyed. Throws `std::logic_error` for a track that left its registry.
         void queueTracks(Queue& waiting) const;
 
         // Queues the rest of the targets of the clips that stopped, except the targets that a clip that plays keys.
@@ -457,17 +467,20 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Moves the clips of the layers and their fades by the time, a layer that syncs to the share of a pass of the clip of the animator.
         void advanceLayers(float deltaSeconds);
 
-        // Moves the clip that fades out and its fade by the time, and lets it go once the fade ends.
-        void advanceFade(float deltaSeconds);
+        // Moves the clips that fade out and their fades by the time, and lets go of those that no longer show.
+        void advanceLeaving(float deltaSeconds);
+
+        // Lets go of the oldest clips that fade out, whose tracks of plugins go back to their rest.
+        void dropLeaving(std::size_t count);
 
         // Moves the clips of the blend trees that show by the time, each clip that follows another to the share of a pass of that clip.
         void advanceTree(float deltaSeconds);
 
-        // Whether a restore of the state makes a player of its clip that fades out, given whether the restore starts the clip of the state again.
-        [[nodiscard]] bool restartsFade(const Animator3D::State& state, bool restarts) const noexcept;
+        // Whether a restore of the state makes players of its clips that fade out, given whether the restore starts the clip of the state again.
+        [[nodiscard]] bool restartsLeaving(const Animator3D::State& state, bool restarts) const noexcept;
 
-        // Takes back the crossfade of a state whose clips the caller checked, after the player of the clip of the state took back its place, with the tracks of plugins that `askTracks` returned for a clip that starts to fade out again.
-        void restoreFade(const Animator3D::State& state, std::vector<std::shared_ptr<PluginTrack>> tracks);
+        // Takes back the crossfades of a state whose clips the caller checked, after the player of the clip of the state took back its place, with the tracks of plugins that `askTracks` returned for the clips that start to fade out again.
+        void restoreLeaving(const Animator3D::State& state, std::vector<std::vector<std::shared_ptr<PluginTrack>>> tracks);
 
         // Takes back the clips of the blend trees of a state, after it checked every clip and mask that they name, and lets go of the clips that the state does not hold.
         void restoreTree(const Animator3D::State& state);
@@ -478,12 +491,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Whether the pose of the update holds the playing clip alone, which animators of the same skeleton, clip, time and root motion share.
         [[nodiscard]] bool isShareable() const noexcept;
 
-        // Writes the values of the playing clip, of the clip that fades out and of the layers into the pose, and those of the playing clip and of the clip that fades out into the nodes of the tracks and the weights of their morph targets.
+        // Writes the values of the playing clip, of the clips that fade out and of the layers into the pose, and those of the playing clip and of the clips that fade out into the nodes of the tracks and the weights of their morph targets.
         void writeBones();
         void writeNodes() const;
         void writeWeights();
 
-        // Queues the values of the property tracks of the playing clip and of the clip that fades out, a text only when its key changes.
+        // Queues the values of the property tracks of the playing clip and of the clips that fade out, a text only when its key changes.
         void queueProperties(Queue& waiting);
 
         // Throws for a bone of the mask of a layer that the skeleton lacks.
@@ -495,15 +508,16 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Makes the measure of the root motion for the skeleton and binds the root bone of every clip.
         void makeRoot();
 
-        // Binds the root bone of the playing clip and of the clip that fades out.
+        // Binds the root bone of the playing clip and of the clips that fade out.
         void bindRoot();
         void connect(ClipPlayer3D& played);
         void bindLayer(Layer& layer) const;
         void writeClip();
         void writeTree();
         void writeLayers();
-        void writeFading();
-        [[nodiscard]] float getFadingShare() const noexcept;
+        void writeLeaving();
+        static void moveNode(const NodeTrack& track, std::span<const float> sampled, float share);
+        void addWeights(std::span<const WeightsTrack> tracks, std::span<const float> sampled, float weight);
 
         [[nodiscard]] static std::optional<Part> partOf(const Track3D& track) noexcept;
 

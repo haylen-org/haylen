@@ -18,12 +18,12 @@
 #include "haylen/2d/animation/SkeletonModifier2D.hpp"
 #include "haylen/animation/BlendTree.hpp"
 #include "haylen/animation/Event.hpp"
+#include "haylen/animation/FadeProgress.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Signal.hpp"
-#include "haylen/math/Easing.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/Node.hpp"
@@ -62,16 +62,18 @@ class Animator2D final {
         std::vector<std::string> layers{};
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the speed it moves to with the rate of that change, whether a clip that plays once holds its last pose, and the clip of the animator and of each layer, in their order, with the place of its player, the clip it fades from by name with the place of that player and the fade with its curve, the weight and the fade of the weight of each layer, the clips of the blend trees that a state graph player blends with the share they take together, and the parameter of its blend.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, the speed it moves to with the rate of that change, whether a clip that plays once holds its last pose, and the clip of the animator and of each layer, in their order, with the place of its player and the clips that it crossfades out of, the oldest first, the weight and the fade of the weight of each layer, the clips of the blend trees that a state graph player blends with the share they take together, and the parameter of its blend.
     struct State {
         struct Playback {
+            // A clip that fades out by its name, with the place of its player and the fade that brings in the clip after it.
+            struct Leaving {
+                std::string clip{};
+                ClipPlayer2D::State player{};
+                animation::FadeProgress progress{};
+            };
+
             std::optional<ClipPlayer2D::State> player{};
-            std::string fading{};
-            std::optional<ClipPlayer2D::State> fadingPlayer{};
-            float fade = 0.0F;
-            float fadeDuration = 0.0F;
-            math::Easing::Type curve = math::Easing::Type::Linear;
-            bool sync = false;
+            std::vector<Leaving> leaving{};
         };
 
         struct Layer {

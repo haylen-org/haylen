@@ -130,7 +130,7 @@ void Animator3D::crossfade(std::string_view clip, const Crossfade& with) {
 }
 
 bool Animator3D::isCrossfading() const {
-    return AnimatorComponent3D::find(component).animator.fading != nullptr;
+    return !AnimatorComponent3D::find(component).animator.leaving.isEmpty();
 }
 
 bool Animator3D::isPlaying() const {
@@ -392,18 +392,13 @@ void Animator3D::save(State& state) const {
     state.speedTarget = animator.speedTarget;
     state.speedRate = animator.speedRate;
 
-    if (animator.fading) {
-        state.fading = animator.fading->getClip().getName();
-        state.fadingPlayer = animator.fading->save();
-    } else {
-        state.fading.clear();
-        state.fadingPlayer.reset();
+    const std::vector<AnimatorComponent3D::LeavingClip>& leaving = animator.leaving.getClips();
+    state.leaving.resize(leaving.size());
+    for (std::size_t index = 0; index < leaving.size(); ++index) {
+        state.leaving[index].clip = leaving[index].player->getClip().getName();
+        state.leaving[index].player = leaving[index].player->save();
+        state.leaving[index].progress = leaving[index].progress;
     }
-
-    state.fade = animator.fade;
-    state.fadeDuration = animator.fadeDuration;
-    state.fadeCurve = animator.fadeCurve;
-    state.fadeSync = animator.fadeSync;
 
     state.layers.resize(animator.layers.size());
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
@@ -455,7 +450,14 @@ void Animator3D::restore(const State& state) {
     const bool playsAnother = !animator.player || animator.player->getClip().getName() != state.clip;
     const bool starts = animator.clip != state.clip || (state.player && playsAnother);
     std::shared_ptr<const Clip3D> played = starts ? animator.findClip(state.clip) : nullptr;
-    std::optional<AnimatorComponent3D::AskedTracks> asked = animator.askTracks(played, animator.restartsFade(state, starts) ? animator.findClip(state.fading) : nullptr);
+    std::vector<std::shared_ptr<const Clip3D>> sources;
+    if (animator.restartsLeaving(state, starts)) {
+        for (const State::Leaving& saved : state.leaving) {
+            sources.push_back(animator.findClip(saved.clip));
+        }
+    }
+
+    std::optional<AnimatorComponent3D::AskedTracks> asked = animator.askTracks(played, sources);
     if (!asked) {
         return;
     }
@@ -480,8 +482,10 @@ void Animator3D::restore(const State& state) {
             throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + clip + "\", which plays in the state it restores. Add the clip to the animator first.");
         }
     }
-    if (state.fadingPlayer && !animator.findClip(state.fading)) {
-        throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + state.fading + "\", which plays in the state it restores. Add the clip to the animator first.");
+    for (const State::Leaving& saved : state.leaving) {
+        if (!animator.findClip(saved.clip)) {
+            throw std::invalid_argument("The animator of \"" + component.getNode().getPath() + "\" holds no clip named \"" + saved.clip + "\", which plays in the state it restores. Add the clip to the animator first.");
+        }
     }
 
     for (const State::Leaf& saved : state.leaves) {
@@ -504,7 +508,7 @@ void Animator3D::restore(const State& state) {
     }
     animator.speedTarget = state.speedTarget;
     animator.speedRate = state.speedRate;
-    animator.restoreFade(state, std::move(asked->leaving));
+    animator.restoreLeaving(state, std::move(asked->leaving));
 
     for (std::size_t index = 0; index < animator.layers.size(); ++index) {
         AnimatorComponent3D::Layer& layer = animator.layers[index];
@@ -563,17 +567,14 @@ std::uint64_t Animator3D::computeStateHash() const {
     hash.mix(std::bit_cast<std::uint32_t>(animator.speedTarget));
     hash.mix(std::bit_cast<std::uint32_t>(animator.speedRate));
 
-    hash.mix(animator.fading ? 1U : 0U);
-    if (animator.fading) {
-        const std::string& fading = animator.fading->getClip().getName();
-        hash.mix(static_cast<std::uint64_t>(fading.size()));
-        hash.mix(fading);
-        animator.fading->save().mix(hash);
+    hash.mix(static_cast<std::uint64_t>(animator.leaving.getClips().size()));
+    for (const AnimatorComponent3D::LeavingClip& leaver : animator.leaving.getClips()) {
+        const std::string& name = leaver.player->getClip().getName();
+        hash.mix(static_cast<std::uint64_t>(name.size()));
+        hash.mix(name);
+        leaver.player->save().mix(hash);
+        leaver.progress.mix(hash);
     }
-    hash.mix(std::bit_cast<std::uint32_t>(animator.fade));
-    hash.mix(std::bit_cast<std::uint32_t>(animator.fadeDuration));
-    hash.mix(static_cast<std::uint64_t>(animator.fadeCurve));
-    hash.mix(animator.fadeSync ? 1U : 0U);
 
     for (const AnimatorComponent3D::Layer& layer : animator.layers) {
         hash.mix(std::bit_cast<std::uint32_t>(layer.settings.weight));

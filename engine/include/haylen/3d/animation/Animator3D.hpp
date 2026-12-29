@@ -18,6 +18,7 @@
 #include "haylen/3d/animation/SkeletonModifier3D.hpp"
 #include "haylen/3d/nodes/Node3D.hpp"
 #include "haylen/animation/Event.hpp"
+#include "haylen/animation/FadeProgress.hpp"
 #include "haylen/animation/LayerMode.hpp"
 #include "haylen/animation/Loop.hpp"
 #include "haylen/animation/StateGraphPlayer.hpp"
@@ -107,7 +108,7 @@ class Animator3D final {
         float seconds = 0.0F;
     };
 
-    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, the place of the player of its clip, the speed it moves to with the rate of that change, the clip that it crossfades from by name with the place of its player and the fade with its curve, the weight, the fade and the place of the player of each layer, in their order, the clips of the blend trees that a state graph player blends with the share they take together, and the parameter of its blend.
+    // The state of the animator for the snapshots of a simulation: the clip it names, how the next clip starts, whether a clip that plays once holds its last pose, the place of the player of its clip, the speed it moves to with the rate of that change, the clips that it crossfades out of, the oldest first, the weight, the fade and the place of the player of each layer, in their order, the clips of the blend trees that a state graph player blends with the share they take together, and the parameter of its blend.
     struct State {
         struct Layer {
             std::string name{};
@@ -115,6 +116,13 @@ class Animator3D final {
             float target = 0.0F;
             float rate = 0.0F;
             std::optional<ClipPlayer3D::State> player{};
+        };
+
+        // A clip that fades out by its name, with the place of its player and the fade that brings in the clip after it.
+        struct Leaving {
+            std::string clip{};
+            ClipPlayer3D::State player{};
+            animation::FadeProgress progress{};
         };
 
         // A clip of a blend tree by the key of its leaf, with its mask, its weight, whether it adds and shows, its group and the place of its player.
@@ -135,12 +143,7 @@ class Animator3D final {
         std::optional<ClipPlayer3D::State> player{};
         float speedTarget = 1.0F;
         float speedRate = 0.0F;
-        std::string fading{};
-        std::optional<ClipPlayer3D::State> fadingPlayer{};
-        float fade = 0.0F;
-        float fadeDuration = 0.0F;
-        math::Easing::Type fadeCurve = math::Easing::Type::Linear;
-        bool fadeSync = false;
+        std::vector<Leaving> leaving{};
         std::vector<Layer> layers{};
         std::vector<Leaf> leaves{};
         float treeWeight = 0.0F;
@@ -190,7 +193,7 @@ class Animator3D final {
     // Plays the clip of the name from its start, or from its end while the speed is negative, or stops for an empty name. The clip that the animator has already goes on as it plays, and `setTime` starts it over. Throws `std::invalid_argument` for a name that no clip of the animator has and for a clip that keys a property that a component of the subtree lacks or that takes no keys of its type, which leaves the animator as it was.
     void setClip(std::string_view name);
 
-    // Plays the clip of the name while the clip that plays, or the clip that the crossfade names, fades out. Called again with the clips of the crossfade that goes on, it moves that crossfade to the times it names and allocates nothing, so a paused animator shows any moment between two clips. Throws `std::invalid_argument` for a name that no clip of the animator has, seconds that are not finite or below zero, elapsed seconds outside the fade and a time outside its clip, which leaves the animator as it was.
+    // Plays the clip of the name while the clip that plays fades out, with the clips that fade out already going on under it, or the clip that the crossfade names alone. Called again with the clips of the crossfade that goes on, it moves that crossfade to the times it names and allocates nothing, so a paused animator shows any moment between two clips. Throws `std::invalid_argument` for a name that no clip of the animator has, seconds that are not finite or below zero, elapsed seconds outside the fade and a time outside its clip, which leaves the animator as it was.
     void crossfade(std::string_view clip, const Crossfade& with);
 
     // Whether a clip fades out under the playing clip, which `setClip` ends.
