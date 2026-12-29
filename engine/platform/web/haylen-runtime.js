@@ -1179,7 +1179,7 @@ class HaylenContentStoreLink {
     }
 }
 
-// The downloads that the runtime follows. A page that leaves the WebAssembly module to the runtime, neither instantiating it with `Module.instantiateWasm` nor handing its bytes as `Module.wasmBinary`, such as the default shell of C++ apps, sees the module, the files that the build preloads and the package of `packageUrl` download through `onLoadProgress({loaded, total})`. The `total` is 0 while the size of a download is unknown, which is the case of a compressed response, since it tells only its compressed length.
+// The downloads that the runtime follows. A page that leaves the WebAssembly module to the runtime, neither instantiating it with `Module.instantiateWasm` nor handing it compiled as `Module.haylen.wasmModule`, such as the default shell of C++ apps, sees the module, the files that the build preloads and the package of `packageUrl` download through `onLoadProgress({loaded, total})`. The `total` is 0 while the size of a download is unknown, which is the case of a compressed response, since it tells only its compressed length.
 class HaylenDownloads {
     constructor(runtime) {
         this.runtime = runtime;
@@ -1242,8 +1242,8 @@ class HaylenDownloads {
         return response;
     }
 
-    // Downloads a file, following its progress. One that starts once every earlier download ended counts from the start again, so a bar that reached its end fills anew.
-    async fetch(url) {
+    // Downloads a file, following its progress, and returns what `read` makes of it, by default its bytes. One that starts once every earlier download ended counts from the start again, so a bar that reached its end fills anew.
+    async fetch(url, read = (response) => response.arrayBuffer()) {
         if ([...this.downloads.values()].every((download) => download.ended)) {
             this.downloads.clear();
         }
@@ -1252,7 +1252,7 @@ class HaylenDownloads {
         this.downloads.set(url, download);
         try {
             const response = await HaylenDownloads.request(url);
-            return await HaylenDownloads.track(download, response, this).arrayBuffer();
+            return await read(HaylenDownloads.track(download, response, this));
         } finally {
             download.ended = true;
         }
@@ -1270,21 +1270,26 @@ class HaylenDownloads {
         };
     }
 
-    // Instantiates the module from the supplied bytes or downloads it with progress.
+    // Instantiates the module that the page compiled, or compiles it while it downloads with progress. The page and the runtime let go of the module once it runs.
     instantiateModule() {
         if (Module.instantiateWasm) {
             return;
         }
 
         Module.instantiateWasm = (imports, receive) => {
-            const supplied = Module.wasmBinary;
-            const address = supplied ? null : findWasmBinary();
-            const bytes = supplied ? Promise.resolve(supplied) : this.fetch(address);
-            bytes
-                .then((bytes) => WebAssembly.instantiate(bytes, imports))
-                .then((result) => receive(result.instance))
-                .catch((error) => this.runtime.refuseStart("The WebAssembly module " + (supplied ? "that the page handed over" : "\"" + address + "\"") + " did not load: " + error.message + ". Update the browser, or upload every file of the runtime again."));
+            const { wasmModule } = this.runtime.options;
+            delete this.runtime.options.wasmModule;
+            const address = wasmModule === undefined ? findWasmBinary() : null;
+            const compiled = wasmModule === undefined ? this.fetch(address, HaylenDownloads.compile) : Promise.resolve(wasmModule);
+            compiled
+                .then((module) => WebAssembly.instantiate(module, imports).then((instance) => receive(instance, module)))
+                .catch((error) => this.runtime.refuseStart("The WebAssembly module " + (address === null ? "that the page handed over" : "\"" + address + "\"") + " did not load: " + error.message + ". Update the browser, or upload every file of the runtime again."));
         };
+    }
+
+    // Some servers answer the module with another type than the one that the browser compiles from a stream.
+    static compile(response) {
+        return WebAssembly.compileStreaming(new Response(response.body, { headers: { "Content-Type": "application/wasm" } }));
     }
 
     // Downloads the zipped package of `packageUrl` next to the module, as the runtime loads, and writes it before the app starts. Without it the app does not load, with the reason on its screen, while the runtime goes on.

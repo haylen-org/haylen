@@ -66,12 +66,13 @@ class HaylenSiteFiles {
         await new Promise((resolve) => setTimeout(resolve, wait));
     }
 
-    // Downloads a file and hands its response to `begin` as each try starts and every part of it to `receive`, and returns its parts. Whatever a try that failed brought is gone, since the next one starts from the first byte.
-    download(url, { begin = () => undefined, receive = () => undefined } = {}) {
-        return this.retry(() => HaylenSiteFiles.attempt(url, begin, receive));
+    // Downloads a file and returns what `read` makes of its response, by default its bytes. Each try hands its response to `begin` and every part that arrives to `receive`, and starts from the first byte.
+    download(url, { begin = () => undefined, receive = () => undefined, read = (response) => response.arrayBuffer() } = {}) {
+        return this.retry(() => HaylenSiteFiles.attempt(url, begin, receive, read));
     }
 
-    static async attempt(url, begin, receive) {
+    // The response goes to `read` as the browser gave it, since a browser keeps the compiled code of a module only for a response of its own, and a copy of it tells what arrived.
+    static async attempt(url, begin, receive, read) {
         const abort = new AbortController();
         let quiet = null;
         const listen = () => {
@@ -88,18 +89,25 @@ class HaylenSiteFiles {
             }
 
             begin(response);
-            const reader = response.body.getReader();
-            const chunks = [];
+            const reader = response.clone().body.getReader();
+            const reading = Promise.allSettled([read(response)]);
             for (;;) {
                 listen();
                 const { done, value } = await reader.read();
                 if (done) {
-                    return chunks;
+                    break;
                 }
 
-                chunks.push(value);
                 receive(value);
             }
+
+            clearTimeout(quiet);
+            const [result] = await reading;
+            if (result.status === "rejected") {
+                throw result.reason;
+            }
+
+            return result.value;
         } catch (error) {
             throw error instanceof HaylenDownloadError ? error : new HaylenDownloadError("The file \"" + url + "\" could not be downloaded: " + error.message + ".", true);
         } finally {
@@ -216,7 +224,7 @@ class HaylenLoader {
 
     // Many servers answer the address of a file that they lack with a page of theirs, and some with the status of a success.
     async readConfig() {
-        const text = await new Blob(await this.files.download(this.configuration)).text();
+        const text = await this.files.download(this.configuration, { read: (response) => response.text() });
         try {
             return JSON.parse(text);
         } catch {
@@ -251,9 +259,7 @@ class HaylenLoader {
             return;
         }
 
-        let type = "";
-        const chunks = await this.files.download(address, { begin: (response) => (type = response.headers.get("Content-Type") ?? "") });
-        const source = URL.createObjectURL(new Blob(chunks, { type }));
+        const source = URL.createObjectURL(await this.files.download(address, { read: (response) => response.blob() }));
         logo.alt = this.config.name;
         logo.src = source;
         await logo.decode();
@@ -274,8 +280,8 @@ class HaylenLoader {
         }
     }
 
-    // Downloads one file into memory, counting what arrived into `received` at its place, and takes the length of the actual bytes as its total when the server tells it.
-    async download(file, index, received, totals) {
+    // Downloads one file, counting what arrived into `received` at its place, and takes the length of the actual bytes as its total when the server tells it.
+    download({ url, read }, index, received, totals) {
         const begin = (response) => {
             received[index] = 0;
             const length = Number(response.headers.get("Content-Length"));
@@ -287,23 +293,31 @@ class HaylenLoader {
             received[index] += chunk.length;
             this.splash.progress({ loaded: received.reduce((sum, size) => sum + size, 0), total: totals.reduce((sum, size) => sum + size, 0) });
         };
-        const chunks = await this.files.download(file.url, { begin, receive });
-
-        const bytes = new Uint8Array(received[index]);
-        let offset = 0;
-        for (const chunk of chunks) {
-            bytes.set(chunk, offset);
-            offset += chunk.length;
-        }
-
-        return bytes;
+        return this.files.download(url, { begin, receive, read });
     }
 
-    // Downloads every file into memory while one bar shows the progress of all of them. Compressed responses report their compressed length, so the sizes of `config.json` give the total whenever the length of the actual bytes is unknown.
+    // Downloads every file while one bar shows the progress of all of them. Compressed responses report their compressed length, so the sizes of `config.json` give the total whenever the length of the actual bytes is unknown.
     downloadAll(files) {
         const received = new Array(files.length).fill(0);
         const totals = files.map((file) => file.size || 0);
         return Promise.all(files.map((file, index) => this.download(file, index, received, totals)));
+    }
+
+    // Compiles the module while it downloads. A response of the server goes to the browser as it is, so the browser keeps the compiled code for the next visit, while one of another type, as some servers answer, and one whose gzip data the page unpacks compile the same way without that.
+    static async compile(response, name) {
+        const type = { "Content-Type": "application/wasm" };
+        const compressed = name.endsWith(".gz");
+        const plain = (response.headers.get("Content-Type") ?? "").trim().toLowerCase() === type["Content-Type"];
+        const module = compressed ? new Response(response.body.pipeThrough(new DecompressionStream("gzip")), { headers: type }) : plain ? response : new Response(response.body, { headers: type });
+        try {
+            return await WebAssembly.compileStreaming(module);
+        } catch (error) {
+            if (compressed && !(error instanceof WebAssembly.CompileError)) {
+                throw new HaylenDownloadError("The file \"" + name + "\" arrived as something else than gzip data. Upload it again, and let the server send it without the header \"Content-Encoding\".", false);
+            }
+
+            throw new HaylenDownloadError("The browser could not run the file \"" + name + "\": " + error.message + ". Update the browser, or upload every file of the site again.", false);
+        }
     }
 
     // Downloads what the runtime loads by itself as it starts, next to the module, so the browser has these files in its cache then, and a request that fails is asked again here, since the runtime asks once.
@@ -317,7 +331,7 @@ class HaylenLoader {
         return Module.haylen.hosting === "worker" ? "haylen-page.js" : "haylen.js";
     }
 
-    // A protected release downloads only its manifests and its app domain before the app starts, and the content streams in as the app needs it, while development downloads the zipped package. The runtime compiles the bytes of the module downloaded here, so the browser fetches it only once, and in the Worker mode the bytes go to the worker, which compiles them.
+    // A protected release downloads only its manifests and its app domain before the app starts, and the content streams in as the app needs it, while development downloads the zipped package. The page hands the runtime the module that compiled as it downloaded, on the page and in the Worker mode alike.
     async startRuntime() {
         const config = this.config;
         const compressed = config.wasmEncoding === "gzip";
@@ -332,23 +346,9 @@ class HaylenLoader {
         const files = config.release ? config.release.files.map((name) => ({ url: this.addressOf("app/" + name), size: config.sizes["app/" + name] })) : [{ url: this.addressOf("app.zip"), size: config.sizes["app.zip"] }];
         HaylenLoader.step("The page downloads the runtime and the files of the app.");
         const moduleFile = compressed ? "haylen.wasm.gz" : "haylen.wasm";
-        const downloads = this.downloadAll([{ url: this.addressOf(moduleFile), size: config.sizes[moduleFile] }, ...files]);
-        const [[runtime, ...packageFiles]] = await Promise.all([downloads, this.cacheScripts()]);
-        const decoded = compressed ? new Blob([runtime]).stream().pipeThrough(new DecompressionStream("gzip")) : null;
-        const wasm = decoded === null ? runtime : new Uint8Array(await new Response(decoded).arrayBuffer().catch(() => {
-            throw new Error("The file \"" + moduleFile + "\" arrived as something else than gzip data. Upload it again, and let the server send it without the header \"Content-Encoding\".");
-        }));
-        if (Module.haylen.hosting === "worker") {
-            Module.wasmBinary = wasm;
-        } else {
-            Module.instantiateWasm = (imports, receive) => {
-                WebAssembly.instantiate(wasm, imports).then(
-                    (result) => receive(result.instance),
-                    (error) => this.splash.fail("The app could not be loaded.", "The browser could not run the file \"" + moduleFile + "\": " + (error.message || error) + ". Update the browser, or upload every file of the site again."),
-                );
-            };
-        }
-
+        const module = { url: this.addressOf(moduleFile), size: config.sizes[moduleFile], read: (response) => HaylenLoader.compile(response, moduleFile) };
+        const [[compiled, ...packageFiles]] = await Promise.all([this.downloadAll([module, ...files]), this.cacheScripts()]);
+        Module.haylen.wasmModule = compiled;
         if (config.release) {
             Module.haylen.release = { address: "app/", identifier: config.identifier, files: config.release.files.map((name, index) => ({ name, bytes: packageFiles[index] })) };
         } else {

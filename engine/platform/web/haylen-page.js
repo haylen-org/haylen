@@ -7259,7 +7259,7 @@ class HaylenWorkerBridge {
         return value instanceof ArrayBuffer ? value : ArrayBuffer.isView(value) ? value.buffer : null;
     }
 
-    // Starts the worker once the page read the device, with the canvas, the options of the page and the state that the engine reads as it starts. The bytes of the package and of the module that the page holds move to the worker, and the addresses of the page become absolute, since the worker resolves addresses against its own script.
+    // Starts the worker once the page read the device, with the canvas, the options of the page and the state that the engine reads as it starts. The bytes of the package that the page holds move to the worker, the module that it compiled goes along, and the addresses of the page become absolute, since the worker resolves addresses against its own script.
     async start() {
         const page = this.page;
         await Promise.all([page.device.read(), HaylenWorkerBridge.runPreRun()]);
@@ -7285,16 +7285,17 @@ class HaylenWorkerBridge {
             packageUrl: options.packageUrl ? new URL(options.packageUrl, document.baseURI).href : undefined,
             pluginLibraries: options.pluginLibraries ? options.pluginLibraries.map((library) => ({ ...library, url: new URL(library.url, document.baseURI).href })) : undefined,
             packageData: options.packageData,
-            wasmBinary: Module.wasmBinary,
+            wasmModule: options.wasmModule,
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,
         };
-        const moved = [launch.packageData, launch.wasmBinary].map(HaylenWorkerBridge.bytesOf).filter((bytes) => bytes !== null);
+        delete options.wasmModule;
+        const packageBytes = HaylenWorkerBridge.bytesOf(options.packageData);
         const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), handheld: page.isHandheld(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), audioSession: page.audioSession.state(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
         this.thread = new Worker(page.runtimeFile("haylen-worker.js"));
         this.thread.onmessage = (event) => this.receive(event.data);
         this.thread.onerror = (event) => this.fail(event);
-        this.post({ type: "start", script, canvas: offscreen, options: launch, state }, [offscreen, ...new Set(moved)]);
+        this.post({ type: "start", script, canvas: offscreen, options: launch, state }, packageBytes === null ? [offscreen] : [offscreen, packageBytes]);
 
         for (const { message, transfer } of this.queued.splice(0)) {
             this.post(message, transfer);
