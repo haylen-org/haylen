@@ -31,6 +31,8 @@
         "failed": "That did not work",
         "joining": "Taking off",
         "invite": "Tell your friend this code",
+        "lost": "Connection lost",
+        "returning": "Coming back to your plane",
         "waiting": "The duel starts as soon as your friend is here.",
         "code": "Invite code {code}",
         "leave": "Leave",

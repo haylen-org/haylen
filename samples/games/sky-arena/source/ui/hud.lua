@@ -7,7 +7,8 @@ local Ranks = require('rules.ranks')
 local preferences = require('systems.preferences')
 local widgets = require('ui.widgets')
 
-local Hud = {ranks = 5, newsTime = 2.4}
+-- A connection that is back within `quietLoss` seconds is no news.
+local Hud = {ranks = 5, newsTime = 2.4, quietLoss = 0.5}
 Hud.__index = Hud
 
 -- Takes the scene of the match, which the HUD hides and closes with, and what runs when the player leaves.
@@ -232,10 +233,12 @@ function Hud:hearFalls(match)
     end
 end
 
--- Returns what the middle of the screen says: the countdown, who fell, who scored and who won.
+-- Returns what the middle of the screen says: that the connection is lost, the countdown, who fell, who scored and who won.
 function Hud:news(match)
     local world = match.world
-    if world.phase == 'ready' then
+    if (match.away or 0) > Hud.quietLoss then
+        return localization.text('match.lost'), localization.text('match.returning')
+    elseif world.phase == 'ready' then
         return tostring((world.timer + 49) // 50), Hud.isNew(world) and localization.text('modes.' .. world.mode .. '.goal') or nil
     elseif world.phase == 'play' then
         if self.time > 0 then

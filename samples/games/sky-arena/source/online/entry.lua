@@ -9,12 +9,13 @@ local Mirror = require('matches.mirror')
 local Prediction = require('matches.prediction')
 local RollbackMatch = require('matches.rollback-match')
 
-local Entry = {lobbies = 'sky-arena.Lobbies', members = {duel = 2, squad = 8}}
+-- A server that never answered within `patience` seconds is not there, while a player that it knows comes back on its own.
+local Entry = {lobbies = 'sky-arena.Lobbies', members = {duel = 2, squad = 8}, patience = 10}
 Entry.__index = Entry
 
 -- Takes the mode, the way in, `host`, `join` or `enter`, the invite code of a join, the address of the server and what the others see of the player.
 function Entry.new(request, server, profile, owner)
-    local self = setmetatable({request = request, server = server, profile = profile, owner = owner}, Entry)
+    local self = setmetatable({request = request, server = server, profile = profile, owner = owner, since = haylen.elapsed()}, Entry)
     local peer = self:connect(request.way == 'enter' and 'arena' or 'lobby')
     if peer and request.way == 'enter' then
         self.match = Prediction.new(peer, profile)
@@ -29,7 +30,7 @@ function Entry:connect(place)
     local overSocket = haylen.platform == 'web' or Address.isWhole(self.server)
     local valid, link
     if overSocket then
-        valid, link = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner, reconnect = place == 'lobby'})
+        valid, link = pcall(net.connectWebSocket, Address.socket(self.server, place), {owner = self.owner, reconnect = {maxDelay = 4}})
     else
         local host, port = Address.session(self.server, place)
         valid, link = pcall(net.newUdpSession, {host = host, port = port})
@@ -74,6 +75,7 @@ function Entry:update()
         return
     end
 
+    self:goOn()
     if self.match and self.match.ended then
         self.failure = self.match.ended
     elseif not self.lobby then
@@ -86,6 +88,17 @@ function Entry:update()
         self:fail('code', self.lobby.message)
     elseif self.lobby.state == 'entered' then
         self.match = self:open()
+    end
+end
+
+-- Takes the match that follows a lost connection once the player flies there, so the last picture stays until then.
+function Entry:goOn()
+    local match = self.match
+    while match and match.next do
+        match = match.next
+    end
+    if match and match ~= self.match and match.slot then
+        self.match = match
     end
 end
 
@@ -108,6 +121,11 @@ end
 function Entry:watchServer()
     if self.socket and self.socket.state == 'closed' then
         self:fail('server', 'The WebSocket to the server closed.')
+    elseif self.socket and not self.reached then
+        self.reached = self.match.host ~= nil
+        if not self.reached and haylen.elapsed() - self.since > Entry.patience then
+            self:fail('server', 'The server did not answer.')
+        end
     end
     for _, notice in ipairs(self.session and self.session:receive() or {}) do
         -- A datagram that the system refused to send, such as between two networks, has the code "failed", and the session goes on.

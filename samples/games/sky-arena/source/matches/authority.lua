@@ -9,8 +9,8 @@ local Profile = require('matches.profile')
 local Replica = require('matches.replica')
 local World = require('rules.world')
 
--- A shot looks back by `mostLag` steps at most to where its pilot saw the others, a command waits for its step when it comes up to `mostEarly` steps before it, as after a moment in which the server stood still, and the host shows the planes that players fly `flightDelay` steps late, so their next place is there before it is needed. A player who connects tells who it is within `patience` steps, or makes room for others.
-local Authority = {bytesPerStep = 600, mostLag = 45, mostEarly = 240, flightDelay = 4, patience = 600}
+-- A shot looks back by `mostLag` steps at most to where its pilot saw the others, a command waits for its step when it comes up to `mostEarly` steps before it, as after a moment in which the server stood still, and the host shows the planes that players fly `flightDelay` steps late, so their next place is there before it is needed. A player who connects tells who it is within `patience` steps, or makes room for others. In the arena a player whose connection was lost keeps its plane and its score for `absence` steps, while a bot flies on.
+local Authority = {bytesPerStep = 600, mostLag = 45, mostEarly = 240, flightDelay = 4, patience = 600, absence = 3600}
 Authority.__index = Authority
 
 -- Takes the peer of the host, the mode and, when the host plays too, its own profile.
@@ -37,6 +37,7 @@ end
 function Authority:update(dt, command)
     self:receive()
     self:dropStrangers()
+    self:dropAbsent()
     if self.slot then
         self.world.planes[self.slot].command = command
     end
@@ -55,7 +56,11 @@ function Authority:receive()
             self.strangers[event.player] = self.step
         elseif event.kind == 'left' then
             self.strangers[event.player] = nil
-            self:leave(event.player)
+            if event.mayReturn and self.mode == 'arena' then
+                self:keepSeat(event.player)
+            else
+                self:leave(event.player)
+            end
         elseif event.kind == 'received' and not self.time:hear(event.player, event.data) and not self:read(event.player, event.data) then
             self.strangers[event.player] = nil
             self:leave(event.player)
@@ -74,11 +79,28 @@ function Authority:dropStrangers()
     end
 end
 
+-- The bot of a player who is away flies its plane, so it is no easy prey, and nothing goes to the player meanwhile.
+function Authority:keepSeat(player)
+    local seat = self.players[player]
+    if seat and not seat.away then
+        seat.away, seat.bot = self.step, Bot.new(seat.slot)
+        self.state:removePlayer(player)
+    end
+end
+
+function Authority:dropAbsent()
+    for player, seat in pairs(self.players) do
+        if seat.away and self.step - seat.away > Authority.absence then
+            self:leave(player)
+        end
+    end
+end
+
 -- Reads a message of a player, and returns whether it was one of this match.
 function Authority:read(player, data)
     local kind = data:sub(1, 1)
     local seat = self.players[player]
-    if not seat then
+    if not seat or seat.away then
         local profile = Profile.unpack(data)
         if profile then
             self:join(player, profile)
@@ -121,9 +143,12 @@ function Authority.lag(steps)
     return math.max(0, math.min(Authority.mostLag, steps))
 end
 
--- Takes a player into the match and tells it the ID that it plays with here.
+-- Takes a player into the match and tells it the ID that it plays with here. A player that came back takes its plane over from the bot.
 function Authority:join(player, profile)
-    if not self:seat(player, profile) then
+    local kept = self.players[player]
+    if kept then
+        self.players[player] = Authority.newSeat(kept.slot)
+    elseif not self:seat(player, profile) then
         self.peer:send(player, 'F')
         return
     end
@@ -138,7 +163,9 @@ function Authority:leave(player)
     local seat = self.players[player]
     if seat then
         self.players[player] = nil
-        self.state:removePlayer(player)
+        if not seat.away then
+            self.state:removePlayer(player)
+        end
         self:removePilot(seat.slot)
         self:fillWithBots()
     end
@@ -155,9 +182,13 @@ function Authority:seat(player, profile)
         self:removePilot(slot)
     end
 
-    self.players[player] = {slot = slot, commands = {}, lag = 0}
+    self.players[player] = Authority.newSeat(slot)
     self:addPilot(slot, profile.name, profile.livery, player)
     return slot
+end
+
+function Authority.newSeat(slot)
+    return {slot = slot, commands = {}, lag = 0}
 end
 
 function Authority:freeSlot()
@@ -215,7 +246,7 @@ function Authority:run()
     self:share()
     self.state:capture(self.step)
     for player, seat in pairs(self.players) do
-        if player ~= self.peer.localPlayer then
+        if player ~= self.peer.localPlayer and not seat.away then
             self:send(player, self.world.planes[seat.slot])
         end
     end
@@ -228,7 +259,9 @@ end
 function Authority:takeCommands()
     for player, seat in pairs(self.players) do
         local plane = self.world.planes[seat.slot]
-        if plane.flown then
+        if seat.away then
+            plane.command, plane.step, plane.lag = seat.bot:think(self.world), self.step, 0
+        elseif plane.flown then
             plane.x, plane.y = plane.place.x, plane.place.y
             plane.lag = Authority.lag(self.step - plane.seen)
         elseif player ~= self.peer.localPlayer then

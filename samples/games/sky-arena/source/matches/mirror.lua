@@ -1,4 +1,4 @@
--- A player of a squad. It flies its own plane, whose place it writes itself, and shows everything else as the host shares it, a moment in the past so the planes move without a pause.
+-- A player of a squad. It flies its own plane, whose place it writes itself, and shows everything else as the host shares it, a moment in the past so the planes move without a pause. When the connection is lost, the match stands still for `patience` seconds until the player is back, and then `next` is the match that goes on.
 local m = require('haylen.math')
 local net = require('haylen.net')
 
@@ -11,7 +11,7 @@ local Ranks = require('rules.ranks')
 local Replica = require('matches.replica')
 local Sky = require('rules.sky')
 
-local Mirror = {mode = 'squad'}
+local Mirror = {mode = 'squad', patience = 60}
 Mirror.__index = Mirror
 
 function Mirror.new(peer, profile)
@@ -24,8 +24,18 @@ function Mirror.newState(peer, profile, mode)
 end
 
 function Mirror:update(dt, command)
+    if self.next then
+        self.next:update(dt, command)
+        self.ended = self.next.ended
+        return
+    end
+
     self:receive()
-    if not self.state then
+    if self.away then
+        self.away = self.away + dt
+        self.ended = self.ended or (self.away > Mirror.patience and 'left' or nil)
+    end
+    if self.away or not self.state then
         return
     end
 
@@ -38,15 +48,26 @@ end
 function Mirror:receive()
     for _, event in ipairs(self.peer:receive()) do
         if event.kind == 'joined' then
-            self.host = event.player
+            self:follow().host = event.player
             self.peer:send(event.player, Profile.pack(self.profile))
+        elseif event.kind == 'left' and event.mayReturn then
+            self.away, self.host = 0, nil
         elseif event.kind == 'left' then
             self.ended = self.ended or (self.host and 'left' or 'server')
             self.host = nil
         else
-            self:take(event.player, event.data)
+            (self.next or self):take(event.player, event.data)
         end
     end
+end
+
+-- Returns the match that a join belongs to: this one, or after a lost connection a new one with the same players, since what was on its way is gone and the host sends everything again.
+function Mirror:follow()
+    if self.away then
+        self.next = getmetatable(self).new(self.peer, self.profile)
+        self.next.watcher = self.watcher
+    end
+    return self.next or self
 end
 
 -- Ends the match of a host that sends anything else than the messages of the match, since the host is another player, whose app may be damaged or changed.

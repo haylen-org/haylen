@@ -84,6 +84,9 @@ function Match:update(dt)
 
     if self.entry then
         self.entry:update()
+        if self.stage and self.entry.match ~= self.match then
+            self:clearStage()
+        end
         self.match = self.entry.match
     end
     if self.request.check then
@@ -162,8 +165,7 @@ function Match:explain(dt)
 
     self.explained = state
     if self.hud then
-        self.hud:close()
-        self.hud, self.stage = nil, nil
+        self:clearStage()
         sound.engine(nil)
     end
     self.notice:set('title', {text = widgets.text('match.' .. (failure and 'failed' or state))})
@@ -171,6 +173,12 @@ function Match:explain(dt)
     self.notice:set('text', {visible = failure ~= nil or state == 'invite', text = widgets.text(failure and 'failure.' .. failure or 'match.waiting')})
     self.notice:set('busy', {visible = not failure})
     self.notice:command(failure and 'practice' or 'cancel', 'focus')
+end
+
+-- Closes the picture of a match that ended or that goes on as another one after a lost connection.
+function Match:clearStage()
+    self.hud:close()
+    self.hud, self.stage = nil, nil
 end
 
 function Match:leave()

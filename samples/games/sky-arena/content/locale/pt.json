@@ -31,6 +31,8 @@
         "failed": "Não deu certo",
         "joining": "Decolando",
         "invite": "Passe este código ao seu amigo",
+        "lost": "Conexão perdida",
+        "returning": "Voltando ao seu avião",
         "waiting": "O duelo começa assim que o seu amigo chegar.",
         "code": "Código do convite {code}",
         "leave": "Sair",
