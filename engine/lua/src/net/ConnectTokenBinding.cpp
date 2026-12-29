@@ -51,10 +51,11 @@ int ConnectTokenBinding::tokenKeys(lua_State* L) {
     return 1;
 }
 
-// Signs a token with `connectToken({server = name, expiresIn = seconds, data = bytes}, secretKey)`, which expires the given seconds after the time of the system.
+// Signs a token with `connectToken(secretKey, {server = name, expiresIn = seconds, data = bytes})`, which expires the given seconds after the time of the system.
 int ConnectTokenBinding::connectToken(lua_State* L) {
-    luaL_checktype(L, 1, LUA_TTABLE);
-    const lua::Options fields(L, 1, {kTokenOptions});
+    const Key secretKey = toKey(lua::Stack::read<std::string_view>(L, 1), "secretKey");
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const lua::Options fields(L, 2, {kTokenOptions});
     std::string server;
     double expiresIn = 0.0;
     std::string data;
@@ -62,8 +63,7 @@ int ConnectTokenBinding::connectToken(lua_State* L) {
     fields.read("expiresIn", expiresIn);
     fields.read("data", data);
 
-    const Key secretKey = toKey(lua::Stack::read<std::string_view>(L, 2), "secretKey");
-    const std::vector<std::byte> token = haylen::net::ConnectToken::signFor(server, expiresIn, std::as_bytes(std::span(data)), secretKey);
+    const std::vector<std::byte> token = haylen::net::ConnectToken::sign(secretKey, {.server = server, .expiresAt = haylen::net::ConnectToken::getExpiry(expiresIn), .data = std::as_bytes(std::span(data))});
     lua::Stack::push(L, std::string_view(reinterpret_cast<const char*>(token.data()), token.size()));
     return 1;
 }

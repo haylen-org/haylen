@@ -23,14 +23,14 @@ class ConnectTokenTest : public ::testing::Test {
 };
 
 TEST_F(ConnectTokenTest, ReadsTheClaimsOfATokenThatItsKeySigned) {
-    const std::vector<std::byte> token = ConnectToken::sign("eu-1", 1700000000, bytesOf("account 7"), keys.secretKey);
+    const std::vector<std::byte> token = ConnectToken::sign(keys.secretKey, {.server = "eu-1", .expiresAt = 1700000000, .data = bytesOf("account 7")});
     const std::optional<ConnectToken::Claims> claims = ConnectToken::verify(token, keys.publicKey);
     ASSERT_TRUE(claims.has_value());
     EXPECT_EQ(claims->server, "eu-1");
     EXPECT_EQ(claims->expiresAt, 1700000000);
     EXPECT_EQ(claims->data, bytesOf("account 7"));
 
-    const std::vector<std::byte> other = ConnectToken::sign("eu-1", 1700000000, bytesOf("account 7"), keys.secretKey);
+    const std::vector<std::byte> other = ConnectToken::sign(keys.secretKey, {.server = "eu-1", .expiresAt = 1700000000, .data = bytesOf("account 7")});
     const std::optional<ConnectToken::Claims> otherClaims = ConnectToken::verify(other, keys.publicKey);
     ASSERT_TRUE(otherClaims.has_value());
     EXPECT_NE(claims->nonce, otherClaims->nonce);
@@ -38,7 +38,7 @@ TEST_F(ConnectTokenTest, ReadsTheClaimsOfATokenThatItsKeySigned) {
 
 // A token that another key signed, whose bytes someone changed, that someone cut short or that carries more bytes after its signature is refused.
 TEST_F(ConnectTokenTest, RefusesATokenThatItsKeyDidNotSign) {
-    const std::vector<std::byte> token = ConnectToken::sign("eu-1", 1700000000, bytesOf("account 7"), keys.secretKey);
+    const std::vector<std::byte> token = ConnectToken::sign(keys.secretKey, {.server = "eu-1", .expiresAt = 1700000000, .data = bytesOf("account 7")});
     EXPECT_FALSE(ConnectToken::verify(token, ConnectToken::makeKeyPair().publicKey).has_value());
 
     for (std::size_t index = 0; index < token.size(); ++index) {
@@ -57,11 +57,11 @@ TEST_F(ConnectTokenTest, RefusesATokenThatItsKeyDidNotSign) {
 }
 
 TEST_F(ConnectTokenTest, RefusesClaimsOutOfTheirRanges) {
-    EXPECT_THROW(static_cast<void>(ConnectToken::sign("", 0, {}, keys.secretKey)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(ConnectToken::sign(std::string(ConnectToken::kMaxServerSize + 1, 's'), 0, {}, keys.secretKey)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(ConnectToken::sign("eu-1", 0, std::vector<std::byte>(ConnectToken::kMaxDataSize + 1), keys.secretKey)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ConnectToken::sign(keys.secretKey, {.server = "", .expiresAt = 0, .data = {}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ConnectToken::sign(keys.secretKey, {.server = std::string(ConnectToken::kMaxServerSize + 1, 's'), .expiresAt = 0, .data = {}})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(ConnectToken::sign(keys.secretKey, {.server = "eu-1", .expiresAt = 0, .data = std::vector<std::byte>(ConnectToken::kMaxDataSize + 1)})), std::invalid_argument);
 
-    const std::vector<std::byte> largest = ConnectToken::sign(std::string(ConnectToken::kMaxServerSize, 's'), 0, std::vector<std::byte>(ConnectToken::kMaxDataSize), keys.secretKey);
+    const std::vector<std::byte> largest = ConnectToken::sign(keys.secretKey, {.server = std::string(ConnectToken::kMaxServerSize, 's'), .expiresAt = 0, .data = std::vector<std::byte>(ConnectToken::kMaxDataSize)});
     EXPECT_EQ(largest.size(), ConnectToken::kMaxSize);
     EXPECT_TRUE(ConnectToken::verify(largest, keys.publicKey).has_value());
 }

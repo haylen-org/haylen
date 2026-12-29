@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `32f2445016db8def4d082ee7276ac8da8b43a152f12c576f43db3d78fb456c96`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e2a4df2bd81d92250c7b3ca9d275f13c081a08315bad9d7757ea6d6e082d56a4`.
 #pragma once
 
 #include <functional>
@@ -14,7 +14,7 @@ class FakeNetConnectTokens final : public haylen::net::ConnectTokensProvider {
   public:
     struct Answers {
         std::function<haylen::net::KeyPair()> makeKeys;
-        std::function<std::span<const std::byte>(const haylen::net::ConnectTokensClient::TokenOptions& options, std::span<const std::byte> secretKey)> sign;
+        std::function<std::span<const std::byte>(std::span<const std::byte> secretKey, const haylen::net::ConnectTokensClient::TokenOptions& options)> sign;
         std::function<haylen::net::ConnectTokensClient::Claims(std::span<const std::byte> token, std::span<const std::byte> publicKey)> verify;
     };
 
@@ -29,10 +29,10 @@ class FakeNetConnectTokens final : public haylen::net::ConnectTokensProvider {
         return {};
     }
 
-    [[nodiscard]] std::span<const std::byte> sign(const haylen::net::ConnectTokensClient::TokenOptions& options, std::span<const std::byte> secretKey) override {
+    [[nodiscard]] std::span<const std::byte> sign(std::span<const std::byte> secretKey, const haylen::net::ConnectTokensClient::TokenOptions& options) override {
         calls.emplace_back("sign");
         if (answers.sign) {
-            return answers.sign(options, secretKey);
+            return answers.sign(secretKey, options);
         }
         return {};
     }

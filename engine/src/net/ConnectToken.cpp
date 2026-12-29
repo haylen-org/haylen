@@ -23,24 +23,24 @@ ConnectToken::KeyPair ConnectToken::makeKeyPair() {
     return pair;
 }
 
-std::vector<std::byte> ConnectToken::sign(std::string_view server, std::int64_t expiresAt, std::span<const std::byte> data, const Key& secretKey) {
-    if (server.empty() || server.size() > kMaxServerSize) {
-        throw std::invalid_argument(std::format("A connect token names a server of 1 to {} bytes, and the name has {}.", kMaxServerSize, server.size()));
+std::vector<std::byte> ConnectToken::sign(const Key& secretKey, const Options& options) {
+    if (options.server.empty() || options.server.size() > kMaxServerSize) {
+        throw std::invalid_argument(std::format("A connect token names a server of 1 to {} bytes, and the name has {}.", kMaxServerSize, options.server.size()));
     }
 
-    if (data.size() > kMaxDataSize) {
-        throw std::invalid_argument(std::format("A connect token carries at most {} bytes of data, and the data has {}.", kMaxDataSize, data.size()));
+    if (options.data.size() > kMaxDataSize) {
+        throw std::invalid_argument(std::format("A connect token carries at most {} bytes of data, and the data has {}.", kMaxDataSize, options.data.size()));
     }
 
     const UdpHandshake::Key nonce = UdpHandshake::makeRandomKey();
     core::ByteWriter writer;
     writer.writeInteger(kVersion);
-    writer.writeInteger(expiresAt);
+    writer.writeInteger(options.expiresAt);
     writer.writeBytes(std::as_bytes(std::span(nonce).first<kNonceSize>()));
-    writer.writeInteger(static_cast<std::uint8_t>(server.size()));
-    writer.writeBytes(std::as_bytes(std::span(server)));
-    writer.writeInteger(static_cast<std::uint16_t>(data.size()));
-    writer.writeBytes(data);
+    writer.writeInteger(static_cast<std::uint8_t>(options.server.size()));
+    writer.writeBytes(std::as_bytes(std::span(options.server)));
+    writer.writeInteger(static_cast<std::uint16_t>(options.data.size()));
+    writer.writeBytes(options.data);
 
     const content::SigningKey signer(secretKey);
     const content::VerifyingKey::Signature signature = signer.sign(UdpCipher::toUnsigned(writer.getBytes()));
@@ -49,13 +49,13 @@ std::vector<std::byte> ConnectToken::sign(std::string_view server, std::int64_t 
     return {bytes.begin(), bytes.end()};
 }
 
-std::vector<std::byte> ConnectToken::signFor(std::string_view server, double expiresIn, std::span<const std::byte> data, const Key& secretKey) {
+std::int64_t ConnectToken::getExpiry(double expiresIn) {
     if (!std::isfinite(expiresIn) || expiresIn <= 0.0 || expiresIn > kLongestLife) {
         throw std::invalid_argument("A connect token needs a time to expire in \"expiresIn\" of more than 0 seconds and at most 100 years.");
     }
 
     const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
-    return sign(server, now + static_cast<std::int64_t>(std::ceil(expiresIn)), data, secretKey);
+    return now + static_cast<std::int64_t>(std::ceil(expiresIn));
 }
 
 // The sizes must add up to the whole token before the signature is checked, so no byte of the token is left out of what the signature covers.

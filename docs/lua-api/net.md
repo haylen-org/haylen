@@ -755,7 +755,7 @@ local backend = net.tokenKeys()
 local server = net.newUdpSession({role = 'server', port = 7400, tokenKey = backend.publicKey, serverName = 'eu-1'})
 ```
 
-### net.connectToken(options, secretKey)
+### net.connectToken(secretKey, options)
 
 Signs a connect token with the secret key of a backend and returns it as a string of bytes, which the backend hands the player, such as in the answer of a request of matchmaking. A token lets one player join the server that it names once, until it expires. The [network architecture guide](../network/architecture.md#connect-tokens) describes its bytes, so a backend in any language writes it.
 
@@ -769,7 +769,7 @@ Signs a connect token with the secret key of a backend and returns it as a strin
 local net = require('haylen.net')
 
 local backend = net.tokenKeys()
-local token = net.connectToken({server = 'eu-1', expiresIn = 30, data = 'account-7'}, backend.secretKey)
+local token = net.connectToken(backend.secretKey, {server = 'eu-1', expiresIn = 30, data = 'account-7'})
 local session = net.newUdpSession({host = 'eu-1.example.com', port = 7400, token = token})
 ```
 
@@ -781,7 +781,7 @@ Returns the claims `{server, expiresAt, data}` of a token whose signature the pu
 local net = require('haylen.net')
 
 local backend = net.tokenKeys()
-local token = net.connectToken({server = 'eu-1', expiresIn = 30}, backend.secretKey)
+local token = net.connectToken(backend.secretKey, {server = 'eu-1', expiresIn = 30})
 local claims = net.verifyConnectToken(token, backend.publicKey)
 if claims then
     print(claims.server .. ' until ' .. claims.expiresAt)

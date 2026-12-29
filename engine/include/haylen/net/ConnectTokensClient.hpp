@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `47f5949a6f78f782868a0db7bd4f87391a09766eccd7458422865613d3a6098d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `87addda8976981bea8c938f07cf2cedda64acc6924fe9ffaedeb9571b3702991`.
 #pragma once
 
 #include <cstddef>
@@ -95,11 +95,11 @@ class ConnectTokensClient final {
         return KeyPair::fromC(result);
     }
 
-    [[nodiscard]] std::span<const std::byte> sign(const ConnectTokensClient::TokenOptions& options, std::span<const std::byte> secretKey) const {
+    [[nodiscard]] std::span<const std::byte> sign(std::span<const std::byte> secretKey, const ConnectTokensClient::TokenOptions& options) const {
         const HaylenNetConnectTokensTokenOptions optionsValue = ConnectTokensClient::TokenOptions::toC(options);
         HaylenBytes result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->sign(self, &optionsValue, haylen::core::ContractValues::toC(secretKey), &result, failure.getError());
+        const HaylenResult code = table->sign(self, haylen::core::ContractValues::toC(secretKey), &optionsValue, &result, failure.getError());
         failure.check(code, kName, "sign");
         return haylen::core::ContractValues::fromC(result);
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9583a28c8f4d5adb9086b725e052afb455d2c463f33933d06488641331b1f3a0`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b4f7e8eb2dcc1d52431ae57593610e44db4694303032c6e0c30a75c663ba64bb`.
 #pragma once
 
 #include <cstddef>
@@ -43,7 +43,7 @@ class ConnectTokensProvider {
     }
 
     [[nodiscard]] virtual KeyPair makeKeys() = 0;
-    [[nodiscard]] virtual std::span<const std::byte> sign(const ConnectTokensClient::TokenOptions& options, std::span<const std::byte> secretKey) = 0;
+    [[nodiscard]] virtual std::span<const std::byte> sign(std::span<const std::byte> secretKey, const ConnectTokensClient::TokenOptions& options) = 0;
     [[nodiscard]] virtual ConnectTokensClient::Claims verify(std::span<const std::byte> token, std::span<const std::byte> publicKey) = 0;
 
   protected:
@@ -54,11 +54,11 @@ class ConnectTokensProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConnectTokensClient::kName, "makeKeys", {}}, [&] { *result = KeyPair::toC(static_cast<ConnectTokensProvider*>(self)->makeKeys()); });
     }
 
-    static HaylenResult signEntry(void* self, const HaylenNetConnectTokensTokenOptions* options, HaylenBytes secretKey, HaylenBytes* result, HaylenError* error) noexcept {
+    static HaylenResult signEntry(void* self, HaylenBytes secretKey, const HaylenNetConnectTokensTokenOptions* options, HaylenBytes* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConnectTokensClient::kName, "sign", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_CONNECT_TOKENS_TOKEN_OPTIONS_TYPE, "haylen.net.ConnectTokens.TokenOptions"}}}, [&] {
             haylen::core::ContractChain::requireKnown(options->header.next, static_cast<ConnectTokensProvider*>(self)->getKnownChains(), ConnectTokensClient::kName, "sign");
-            *result = haylen::core::ContractValues::toC(static_cast<ConnectTokensProvider*>(self)->sign(ConnectTokensClient::TokenOptions::fromC(*options), haylen::core::ContractValues::fromC(secretKey)));
+            *result = haylen::core::ContractValues::toC(static_cast<ConnectTokensProvider*>(self)->sign(haylen::core::ContractValues::fromC(secretKey), ConnectTokensClient::TokenOptions::fromC(*options)));
         });
         // clang-format on
     }

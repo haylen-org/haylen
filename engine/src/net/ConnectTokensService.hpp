@@ -16,7 +16,7 @@ namespace haylen::net {
 class ConnectTokensService final : public ConnectTokensProvider {
   public:
     [[nodiscard]] KeyPair makeKeys() override;
-    [[nodiscard]] std::span<const std::byte> sign(const ConnectTokensClient::TokenOptions& options, std::span<const std::byte> secretKey) override;
+    [[nodiscard]] std::span<const std::byte> sign(std::span<const std::byte> secretKey, const ConnectTokensClient::TokenOptions& options) override;
     [[nodiscard]] ConnectTokensClient::Claims verify(std::span<const std::byte> token, std::span<const std::byte> publicKey) override;
 
   private:

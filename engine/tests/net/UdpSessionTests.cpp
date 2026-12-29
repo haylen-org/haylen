@@ -435,7 +435,7 @@ TEST_F(UdpSessionTest, DropsCopiesAndChangedPackets) {
 TEST_F(UdpSessionTest, JoinsAClientWithAConnectTokenOfItsBackend) {
     const ConnectToken::KeyPair backend = ConnectToken::makeKeyPair();
     const Peer server = harness.addServer({.tokenKey = backend.publicKey, .serverName = "eu-1"});
-    const Peer client = harness.addClient({.token = ConnectToken::sign("eu-1", getUnixTime() + 60, PeerHarness::bytesOf("Account 7."), backend.secretKey)});
+    const Peer client = harness.addClient({.token = ConnectToken::sign(backend.secretKey, {.server = "eu-1", .expiresAt = getUnixTime() + 60, .data = PeerHarness::bytesOf("Account 7.")})});
     EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"joined 2"}));
     EXPECT_EQ(describe(harness.waitFor(client, 1)), (std::vector<std::string>{"joined 1"}));
 
@@ -448,12 +448,12 @@ TEST_F(UdpSessionTest, RefusesAClientWhoseTokenDoesNotLetItJoin) {
     const ConnectToken::KeyPair backend = ConnectToken::makeKeyPair();
     const Peer server = harness.addServer({.tokenKey = backend.publicKey, .serverName = "eu-1"});
     const std::int64_t later = getUnixTime() + 60;
-    const std::vector<std::byte> used = ConnectToken::sign("eu-1", later, {}, backend.secretKey);
+    const std::vector<std::byte> used = ConnectToken::sign(backend.secretKey, {.server = "eu-1", .expiresAt = later, .data = {}});
     const Peer first = harness.addClient({.token = used});
     EXPECT_EQ(describe(harness.waitFor(first, 1)), (std::vector<std::string>{"joined 1"}));
 
     const std::vector<std::tuple<std::vector<std::byte>, std::string, std::string>> cases{
-        {{}, "tokenRequired", "takes only players with a connect token of its backend. Hand the session the token in \"token\"."}, {ConnectToken::sign("eu-1", getUnixTime() - 10, {}, backend.secretKey), "tokenExpired", "refused the connect token, which expired. Ask the backend for a new one."}, {ConnectToken::sign("us-1", later, {}, backend.secretKey), "tokenInvalid", "refused the connect token, which the backend issued for another server."}, {ConnectToken::sign("eu-1", later, {}, ConnectToken::makeKeyPair().secretKey), "tokenInvalid", "refused the connect token, which does not carry the signature of its backend."}, {used, "tokenUsed", "refused the connect token, which a player joined with before. Ask the backend for a new one."},
+        {{}, "tokenRequired", "takes only players with a connect token of its backend. Hand the session the token in \"token\"."}, {ConnectToken::sign(backend.secretKey, {.server = "eu-1", .expiresAt = getUnixTime() - 10, .data = {}}), "tokenExpired", "refused the connect token, which expired. Ask the backend for a new one."}, {ConnectToken::sign(backend.secretKey, {.server = "us-1", .expiresAt = later, .data = {}}), "tokenInvalid", "refused the connect token, which the backend issued for another server."}, {ConnectToken::sign(ConnectToken::makeKeyPair().secretKey, {.server = "eu-1", .expiresAt = later, .data = {}}), "tokenInvalid", "refused the connect token, which does not carry the signature of its backend."}, {used, "tokenUsed", "refused the connect token, which a player joined with before. Ask the backend for a new one."},
     };
     for (const auto& [token, code, sentence] : cases) {
         const Peer client = harness.addClient({.token = token});

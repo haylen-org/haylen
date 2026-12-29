@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `57d31860028b369156fafc9da3f189152b3053cfd24cd85855f4d3f8a9d2bc7a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `67a15f434e3b7a679ed23e73884ebe421ae2befc392c4092b038545d344b99cc`.
 #pragma once
 
 #include <array>
@@ -45,9 +45,9 @@ class ConnectTokensClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::ConnectTokensClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto options = readNetConnectTokensTokenOptions(L, 2, storage);
-            const auto secretKey = haylen::lua::ContractValues::readBytes(L, 3, storage);
-            const auto result = client.sign(options, secretKey);
+            const auto secretKey = haylen::lua::ContractValues::readBytes(L, 2, storage);
+            const auto options = readNetConnectTokensTokenOptions(L, 3, storage);
+            const auto result = client.sign(secretKey, options);
             haylen::lua::ContractValues::pushBytes(L, result);
             return 1;
         });

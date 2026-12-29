@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `a8c63682bc4f3b76d1ffb7215b58e8595f5656eb9f3d4ba228e211dc1b7efe12`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ff8aa8b0a1bb15a9ce6aa49e94ae36193ddaf2179e9a3e6bff8154c05792532d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -728,7 +728,7 @@ typedef struct HaylenNetConnectTokensTable {
     // Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`.
     HaylenResult (*makeKeys)(void* self, HaylenNetKeyPair* result, HaylenError* error);
     // Signs a token with a random nonce, which a server takes once.
-    HaylenResult (*sign)(void* self, const HaylenNetConnectTokensTokenOptions* options, HaylenBytes secretKey, HaylenBytes* result, HaylenError* error);
+    HaylenResult (*sign)(void* self, HaylenBytes secretKey, const HaylenNetConnectTokensTokenOptions* options, HaylenBytes* result, HaylenError* error);
     // Reads a token whose signature the public key verifies. It fails with the code `tokenInvalid` for bytes that break the form of a token or that another key signed, and with `invalid` for a key of another size. A server checks the tokens of its clients on its own.
     HaylenResult (*verify)(void* self, HaylenBytes token, HaylenBytes publicKey, HaylenNetConnectTokensClaims* result, HaylenError* error);
 } HaylenNetConnectTokensTable;

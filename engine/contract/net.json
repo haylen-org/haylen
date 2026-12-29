@@ -1666,8 +1666,8 @@
           "thread": "frame",
           "errors": ["invalid", "unsupported", "failed"],
           "parameters": [
-            {"name": "options", "type": "struct<TokenOptions>", "documentation": "What the token says."},
-            {"name": "secretKey", "type": "bytes", "documentation": "The secret key of the backend, of 32 bytes."}
+            {"name": "secretKey", "type": "bytes", "documentation": "The secret key of the backend, of 32 bytes."},
+            {"name": "options", "type": "struct<TokenOptions>", "documentation": "What the token says."}
           ],
           "returns": {"type": "bytes", "documentation": "The token, which stays valid until the next call of the service."}
         },

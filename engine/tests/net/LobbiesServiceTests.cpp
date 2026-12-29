@@ -101,7 +101,7 @@ TEST_F(LobbiesServiceTest, ABackendOfAPluginSignsTokensThatItsPublicKeyVerifies)
     const KeyPair first = tokens.makeKeys();
     const std::vector<std::byte> secretKey(first.secretKey.begin(), first.secretKey.end());
     const std::vector<std::byte> publicKey(first.publicKey.begin(), first.publicKey.end());
-    const std::span<const std::byte> answer = tokens.sign({.server = "eu-1", .expiresIn = 30.0, .data = bytesOf("account-7")}, secretKey);
+    const std::span<const std::byte> answer = tokens.sign(secretKey, {.server = "eu-1", .expiresIn = 30.0, .data = bytesOf("account-7")});
     const std::vector<std::byte> token(answer.begin(), answer.end());
 
     const ConnectTokensClient::Claims claims = tokens.verify(token, publicKey);
@@ -113,7 +113,7 @@ TEST_F(LobbiesServiceTest, ABackendOfAPluginSignsTokensThatItsPublicKeyVerifies)
     EXPECT_FALSE(std::ranges::equal(publicKey, otherKey));
     EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(tokens.verify(token, otherKey)); }), "tokenInvalid");
     EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(tokens.verify(token, bytesOf("short"))); }), "invalid");
-    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(tokens.sign({.server = "eu-1"}, secretKey)); }), "invalid");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(tokens.sign(secretKey, {.server = "eu-1"})); }), "invalid");
 }
 
 } // namespace haylen::net

@@ -10,9 +10,9 @@ KeyPair ConnectTokensService::makeKeys() {
     return {.secretKey = std::as_bytes(std::span(keys.secretKey)), .publicKey = std::as_bytes(std::span(keys.publicKey))};
 }
 
-std::span<const std::byte> ConnectTokensService::sign(const ConnectTokensClient::TokenOptions& options, std::span<const std::byte> secretKey) {
+std::span<const std::byte> ConnectTokensService::sign(std::span<const std::byte> secretKey, const ConnectTokensClient::TokenOptions& options) {
     const ConnectToken::Key key = ContractArguments::readKey(secretKey, "secretKey");
-    signedToken = ContractArguments::checked([&] { return ConnectToken::signFor(options.server, options.expiresIn, options.data, key); });
+    signedToken = ContractArguments::checked([&] { return ConnectToken::sign(key, {.server = options.server, .expiresAt = ConnectToken::getExpiry(options.expiresIn), .data = options.data}); });
     return signedToken;
 }
 

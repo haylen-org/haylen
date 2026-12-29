@@ -32,6 +32,13 @@ class ConnectToken final {
         Key publicKey{};
     };
 
+    // What a token says: the name of the server that it lets the player join, the Unix time in seconds when it expires, and bytes of the backend.
+    struct Options {
+        std::string_view server;
+        std::int64_t expiresAt = 0;
+        std::span<const std::byte> data{};
+    };
+
     struct Claims {
         std::string server;
         std::int64_t expiresAt = 0;
@@ -41,11 +48,11 @@ class ConnectToken final {
 
     [[nodiscard]] static KeyPair makeKeyPair();
 
-    // Signs a token for the server named `server` that expires at `expiresAt` with a nonce of random bytes. Throws `std::invalid_argument` for an empty server name or one longer than 255 bytes, and for data larger than `kMaxDataSize` bytes.
-    [[nodiscard]] static std::vector<std::byte> sign(std::string_view server, std::int64_t expiresAt, std::span<const std::byte> data, const Key& secretKey);
+    // Signs a token with a nonce of random bytes. Throws `std::invalid_argument` for an empty server name or one longer than 255 bytes, and for data larger than `kMaxDataSize` bytes.
+    [[nodiscard]] static std::vector<std::byte> sign(const Key& secretKey, const Options& options);
 
-    // Signs a token as `sign` does, which expires the seconds after the time of the system. Throws `std::invalid_argument` for a time that is not above 0 and at most 100 years too.
-    [[nodiscard]] static std::vector<std::byte> signFor(std::string_view server, double expiresIn, std::span<const std::byte> data, const Key& secretKey);
+    // The Unix time in seconds that lies the given seconds after the time of the system, for the `expiresAt` of a token. Throws `std::invalid_argument` for a time that is not above 0 and at most 100 years.
+    [[nodiscard]] static std::int64_t getExpiry(double expiresIn);
 
     // Answers the claims of a token whose signature the public key verifies, and nothing for a token that breaks the form or that another key signed. The expiry and the server are left to the caller.
     [[nodiscard]] static std::optional<Claims> verify(std::span<const std::byte> token, const Key& publicKey);

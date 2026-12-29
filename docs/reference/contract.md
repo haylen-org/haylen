@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 544 of the contract.
+The engine follows version 545 of the contract.
 
 ## The context ai
 
@@ -11692,7 +11692,7 @@ In Lua: the module `haylen.net` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `makeKeys()` | `struct<KeyPair>` | `frame` | `failed` | Makes the key pair of a backend from random bytes of the system. The backend keeps the secret key, and its servers take the public key as their `tokenKey`. |
-| `sign(options: struct<TokenOptions>, secretKey: bytes)` | `bytes` | `frame` | `invalid`, `unsupported`, `failed` | Signs a token with a random nonce, which a server takes once. |
+| `sign(secretKey: bytes, options: struct<TokenOptions>)` | `bytes` | `frame` | `invalid`, `unsupported`, `failed` | Signs a token with a random nonce, which a server takes once. |
 | `verify(token: bytes, publicKey: bytes)` | `struct<Claims>` | `frame` | `invalid`, `failed` | Reads a token whose signature the public key verifies. It fails with the code `tokenInvalid` for bytes that break the form of a token or that another key signed, and with `invalid` for a key of another size. A server checks the tokens of its clients on its own. |
 
 #### The struct `ConnectTokens.TokenOptions` of net

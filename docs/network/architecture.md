@@ -223,7 +223,7 @@ A server with a `tokenKey` takes only the players that bring a connect token of 
 local net = require('haylen.net')
 
 -- On the backend, which may itself be a Haylen app without a window.
-local token = net.connectToken({server = 'eu-1', expiresIn = 30, data = 'account-7'}, backend.secretKey)
+local token = net.connectToken(backend.secretKey, {server = 'eu-1', expiresIn = 30, data = 'account-7'})
 
 -- On the server.
 local server = net.newUdpSession({role = 'server', port = 7400, tokenKey = backendPublicKey, serverName = 'eu-1'})

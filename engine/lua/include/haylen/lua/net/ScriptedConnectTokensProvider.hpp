@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e349ac0d3c81752cd2588c3200d11495236d7960898c2daa48584c1a79022dbb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e6757588edee0951c3a85d1fd940c38ac1324011ccdfab785ded23ed78626e6a`.
 #pragma once
 
 #include <lua.hpp>
@@ -41,13 +41,13 @@ class ScriptedConnectTokensProvider final : public haylen::net::ConnectTokensPro
         return result;
     }
 
-    [[nodiscard]] std::span<const std::byte> sign(const haylen::net::ConnectTokensClient::TokenOptions& options, std::span<const std::byte> secretKey) override {
+    [[nodiscard]] std::span<const std::byte> sign(std::span<const std::byte> secretKey, const haylen::net::ConnectTokensClient::TokenOptions& options) override {
         results.clear();
         std::span<const std::byte> result{};
         // clang-format off
         runMethod("sign", [&](lua_State* L) {
-            pushNetConnectTokensTokenOptions(L, options);
             haylen::lua::ContractValues::pushBytes(L, secretKey);
+            pushNetConnectTokensTokenOptions(L, options);
             callMethod(L, 2, 1);
             result = haylen::lua::ContractValues::readBytes(L, -1, results);
         });
