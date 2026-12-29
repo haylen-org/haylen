@@ -26,13 +26,13 @@ function GltfPhysics:enter()
     self.world = physics3d.world(scene.world(self))
     self.inside = 0
     -- Only the zone of the file that the world holds now counts, so a zone that was taken out with the file before counts nothing.
-    self.world:on('sensorBegin', function(sensor)
-        if sensor == self.zone then
+    self.world:on('sensorBegin', function(event)
+        if event.sensor == self.zone then
             self.inside = self.inside + 1
         end
     end, {owner = self})
-    self.world:on('sensorEnd', function(sensor)
-        if sensor == self.zone then
+    self.world:on('sensorEnd', function(event)
+        if event.sensor == self.zone then
             self.inside = self.inside - 1
         end
     end, {owner = self})
@@ -145,7 +145,7 @@ function GltfPhysics:codeText()
         'local physics = world:addGltf(document)',
         string.format('local body = physics:body(document.nodes[%d])  -- The node "%s" made %s.', self.picked, node.name, self:describe(body)),
         string.format('body.friction, body.restitution = %.2f, %.2f', body.friction, body.restitution),
-        "world:on('sensorBegin', function(sensor, visitor) inside = inside + 1 end)",
+        "world:on('sensorBegin', function() inside = inside + 1 end)",
     }, '\n')
 end
 

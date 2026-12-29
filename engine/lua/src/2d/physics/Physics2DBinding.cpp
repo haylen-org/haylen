@@ -42,7 +42,7 @@
 namespace haylen::lua::physics2d {
 
 void Physics2DBinding::pushContact(lua_State* L, const haylen::physics2d::ContactEvent2D& contact) {
-    lua_createtable(L, 0, 6);
+    lua_createtable(L, 0, 8);
     if (contact.pointCount > 0) {
         lua::Stack::push(L, contact.points[0].point);
         lua_setfield(L, -2, "point");

@@ -98,7 +98,8 @@ function LocksAndAir:build()
     Look.dress(target, 'iron')
     self.target = target
     -- A shot that bounces back off the target crosses the gate again, so the gate counts each shot once.
-    self.world:on('sensorBegin', function(sensor, visitor)
+    self.world:on('sensorBegin', function(event)
+        local visitor = event.visitor
         if visitor.data.shot and not visitor.data.counted then
             visitor.data.counted = true
             self.counted = self.counted + 1

@@ -115,6 +115,7 @@ The listeners of contacts and hits receive the two bodies and a table that tells
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `first`, `second` | Body3D or nil | The two bodies in the events of the world, each `nil` for a body that was destroyed. |
 | `point` | Vec3 or nil | The first point of the contact, or `nil` for a contact that ended. |
 | `normal` | Vec3 | The direction from the first body toward the second, a unit vector, or zero for a contact that ended. |
 | `speed` | number | How fast the bodies closed in along the normal before the step solved them, in meters per second, the fastest over the points. It is about 0 for bodies at rest. With several `collisionSteps`, each one measures its contacts with the velocities it began with. |
@@ -124,7 +125,7 @@ The listeners of contacts and hits receive the two bodies and a table that tells
 The normal impulse of a body at rest is its weight over one collision step, so a pressure plate or a scale reads the weight that rests on it, the normal impulse of an impact tells how hard it was, and the tangent impulse of the contact tells how hard friction holds or drags a body, such as a crate on a slope or tires that grip.
 
 ```lua
-world:on('contactBegin', function(first, second, contact)
+world:on('contactBegin', function(contact)
     local impulse = 0
     for _, point in ipairs(contact.points) do
         impulse = impulse + point.normalImpulse
@@ -135,75 +136,75 @@ world:on('contactBegin', function(first, second, contact)
 end)
 ```
 
-#### contactBegin(first, second, contact)
+#### contactBegin(contact)
 
-Called when two solid bodies start touching, with the [contact table](#contact-tables) of the step that found the contact.
+Called when two solid bodies start touching, with the [contact table](#contact-tables) of the step that found the contact, which holds the two bodies as `first` and `second`.
 
 ```lua
-world:on('contactBegin', function(first, second, contact)
-    local up = first == hero and -contact.normal.y or contact.normal.y
-    if (first == hero or second == hero) and up > 0.7 then
+world:on('contactBegin', function(contact)
+    local up = contact.first == hero and -contact.normal.y or contact.normal.y
+    if (contact.first == hero or contact.second == hero) and up > 0.7 then
         hero.data.grounded = true
     end
 end)
 ```
 
-#### contactPersist(first, second, contact)
+#### contactPersist(contact)
 
 Called in every step while two solid bodies keep touching, once for the pair whatever the parts of them that touch, when either body has `persistEvents` on. A body that sleeps raises none until it wakes.
 
 ```lua
-world:on('contactPersist', function(first, second, contact)
-    if first == conveyor then
-        second:applyForce({8, 0, 0})
-    elseif second == conveyor then
-        first:applyForce({8, 0, 0})
+world:on('contactPersist', function(contact)
+    if contact.first == conveyor then
+        contact.second:applyForce({8, 0, 0})
+    elseif contact.second == conveyor then
+        contact.first:applyForce({8, 0, 0})
     end
 end)
 ```
 
-#### contactEnd(first, second, contact)
+#### contactEnd(contact)
 
 Called when two solid bodies stop touching. The contact table has no point, normal or speed. A pair whose body falls asleep still touches, so it raises no end, and when the body wakes the contact goes on without a new begin, or ends after the first step awake if the bodies no longer touch. A body that is destroyed or turned off ends its contacts in the next step.
 
 ```lua
-world:on('contactEnd', function(first, second)
-    if first == hero or second == hero then
+world:on('contactEnd', function(contact)
+    if contact.first == hero or contact.second == hero then
         hero.data.grounded = false
     end
 end)
 ```
 
-#### hit(first, second, contact)
+#### hit(contact)
 
 Called when two solid bodies start touching faster than the `hitThreshold` of the world, one meter per second unless the world sets it, when either body has `hitEvents` on. It suits impact sounds, sparks and damage.
 
 ```lua
-world:on('hit', function(first, second, contact)
+world:on('hit', function(contact)
     sounds.clank:play({volume = math.min(1, contact.speed / 10)})
 end)
 ```
 
-#### sensorBegin(sensor, visitor)
+#### sensorBegin(event)
 
-Called when a body starts to overlap a sensor, with the sensor first.
+Called when a body starts to overlap a sensor, with a table of `sensor`, the body of the sensor, and `visitor`, the other body.
 
 ```lua
-world:on('sensorBegin', function(sensor, visitor)
-    if sensor == finish and visitor == hero then
+world:on('sensorBegin', function(event)
+    if event.sensor == finish and event.visitor == hero then
         scene.push(results)
     end
 end)
 ```
 
-#### sensorEnd(sensor, visitor)
+#### sensorEnd(event)
 
-Called when a body stops overlapping a sensor, with the same arguments as `sensorBegin`.
+Called when a body stops overlapping a sensor, with the same table as `sensorBegin`.
 
 ```lua
-world:on('sensorEnd', function(sensor, visitor)
-    if visitor ~= nil then
-        visitor.gravityScale = 1
+world:on('sensorEnd', function(event)
+    if event.visitor ~= nil then
+        event.visitor.gravityScale = 1
     end
 end)
 ```
@@ -342,7 +343,7 @@ A call with options while the physics world lives raises `The world already has 
 | `speculativeContactDistance` | number | `0.02` | The distance in meters at which a contact starts before the bodies touch, which stops fast bodies before they overlap. |
 | `penetrationSlop` | number | `0.02` | The overlap in meters that the solver leaves, which keeps resting bodies from jittering. |
 | `restitutionThreshold` | number | `1` | The speed in meters per second under which a hit does not bounce. |
-| `hitThreshold` | number | `1` | The speed in meters per second above which two bodies that start touching report a [`hit`](#hitfirst-second-contact). |
+| `hitThreshold` | number | `1` | The speed in meters per second above which two bodies that start touching report a [`hit`](#hitcontact). |
 | `maxBodies` | integer | `10240` | The most bodies the world holds, from 1 to 8388607. |
 | `maxBodyPairs` | integer | `65536` | The most pairs of bodies whose bounds touch in one step, from 1 to 8388607. |
 | `maxContactConstraints` | integer | `20480` | The most contacts the world solves in one step, from 1 to 8388607. |
@@ -381,12 +382,12 @@ Connects the function `listener` to an event of the world and returns its `Conne
 
 | Event | Listener | When |
 | --- | --- | --- |
-| `contactBegin` | `function(first, second, contact)` | Two solid bodies started touching, as [`contactBegin`](#contactbeginfirst-second-contact) describes. |
-| `contactPersist` | `function(first, second, contact)` | Two solid bodies kept touching, as [`contactPersist`](#contactpersistfirst-second-contact) describes. |
-| `contactEnd` | `function(first, second, contact)` | Two solid bodies stopped touching, as [`contactEnd`](#contactendfirst-second-contact) describes. |
-| `hit` | `function(first, second, contact)` | Two solid bodies started touching fast, as [`hit`](#hitfirst-second-contact) describes. |
-| `sensorBegin` | `function(sensor, visitor)` | A body started to overlap a sensor, as [`sensorBegin`](#sensorbeginsensor-visitor) describes. |
-| `sensorEnd` | `function(sensor, visitor)` | A body stopped overlapping a sensor, as [`sensorEnd`](#sensorendsensor-visitor) describes. |
+| `contactBegin` | `function(contact)` | Two solid bodies started touching, as [`contactBegin`](#contactbegincontact) describes. |
+| `contactPersist` | `function(contact)` | Two solid bodies kept touching, as [`contactPersist`](#contactpersistcontact) describes. |
+| `contactEnd` | `function(contact)` | Two solid bodies stopped touching, as [`contactEnd`](#contactendcontact) describes. |
+| `hit` | `function(contact)` | Two solid bodies started touching fast, as [`hit`](#hitcontact) describes. |
+| `sensorBegin` | `function(event)` | A body started to overlap a sensor, as [`sensorBegin`](#sensorbeginevent) describes. |
+| `sensorEnd` | `function(event)` | A body stopped overlapping a sensor, as [`sensorEnd`](#sensorendevent) describes. |
 | `bodyWake` | `function(body)` | A body woke, as [`bodyWake`](#bodywakebody) describes. |
 | `bodySleep` | `function(body)` | A body fell asleep, as [`bodySleep`](#bodysleepbody) describes. |
 | `jointBreak` | `function(joint, info)` | A step broke a joint, as [Breaking joints](#breaking-joints) describes. |

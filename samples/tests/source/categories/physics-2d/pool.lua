@@ -18,7 +18,7 @@ Pool.code = [[
 local world = physics2d.world(scene.world(self), {gravity = {0, 0}})
 local ball = world:addBody({position = {300, 0}, shape = physics2d.newCircle(22), linearDamping = 0.9, sleepVelocity = 12, restitution = 0.95})
 local pocket = world:addBody({type = 'static', position = spot, shape = physics2d.newCircle(30), sensor = true})
-world:on('sensorBegin', function(pocket, ball) self:sink(ball) end, {owner = self})
+world:on('sensorBegin', function(event) self:sink(event.visitor) end, {owner = self})
 local hit = world:castShape(circle, {cue.x, cue.y}, aim * 1600)  -- The guide.
 cue:applyImpulse(aim * power * cue.mass)]]
 
@@ -96,9 +96,9 @@ function Pool:build()
     self.cueBall = self:addBall(Pool.head[1], Pool.head[2], 0, Pool.cueCategory)
     self.aim, self.power, self.pocketed, self.shots, self.charging, self.breaking = 0, 0, 0, 0, false, false
 
-    self.world:on('sensorBegin', function(_, visitor)
-        if visitor.type == 'dynamic' then
-            self:sink(visitor)
+    self.world:on('sensorBegin', function(event)
+        if event.visitor.type == 'dynamic' then
+            self:sink(event.visitor)
         end
     end, {owner = self})
 end

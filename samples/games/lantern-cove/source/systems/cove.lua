@@ -69,7 +69,7 @@ function Cove:loadAsync(owner, progress)
     self.raid:buildAsync(owner)
     progress(0.9)
 
-    self.physics:on('hit', function(first, second, contact) Cove.hearHit(first, second, contact) end, {owner = owner})
+    self.physics:on('hit', function(contact) Cove.hearHit(contact) end, {owner = owner})
     self:setDetail(preferences.get('detail') == 'rich')
     self:restart()
     self.view:drift(0)
@@ -86,8 +86,8 @@ function Cove:placeBarrels()
 end
 
 -- Tells the barrels of a contact how hard they hit.
-function Cove.hearHit(first, second, contact)
-    for _, body in ipairs({first, second}) do
+function Cove.hearHit(contact)
+    for _, body in ipairs({contact.first, contact.second}) do
         if body.data then
             body.data:hit(contact.speed)
         end

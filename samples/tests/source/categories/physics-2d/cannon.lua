@@ -106,8 +106,8 @@ function Cannon:build()
     end
     self.hits, self.shots, self.reloading = 0, 0, 0
 
-    self.world:on('hit', function(a, b, contact)
-        for _, pair in ipairs({{a, b}, {b, a}}) do
+    self.world:on('hit', function(contact)
+        for _, pair in ipairs({{contact.first, contact.second}, {contact.second, contact.first}}) do
             local bullet, other = pair[1], pair[2]
             if bullet.data and bullet.data.bullet and not bullet.data.scored and other.data and other.data.block then
                 bullet.data.scored = true

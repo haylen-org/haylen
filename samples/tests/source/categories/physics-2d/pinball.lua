@@ -164,11 +164,11 @@ function Pinball:build()
     self.slider = self.world:addJoint('slider', self.cabinet, self.plunger, {point = {Pinball.lane, Pinball.plungerY}, axis = {0, 1}, lower = -10, upper = 70})
     self:serve()
 
-    self.world:on('contactBegin', function(first, second)
-        if first == self.ball then
-            self:touch(second)
-        elseif second == self.ball then
-            self:touch(first)
+    self.world:on('contactBegin', function(contact)
+        if contact.first == self.ball then
+            self:touch(contact.second)
+        elseif contact.second == self.ball then
+            self:touch(contact.first)
         end
     end, {owner = self})
 end

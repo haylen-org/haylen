@@ -159,7 +159,7 @@ void PhysicsWorld3DBinding::pushBodyOrNil(lua_State* L, int worldIndex, const ha
 
 // Pushes `{point, normal, speed, tangentImpulse, points}`, whose `point` is the first point of the contact, or `nil` without points.
 void PhysicsWorld3DBinding::pushContact(lua_State* L, const haylen::physics3d::ContactEvent3D& contact) {
-    lua_createtable(L, 0, 5);
+    lua_createtable(L, 0, 7);
     if (contact.pointCount > 0) {
         lua::Stack::push(L, contact.points[0].point);
         lua_setfield(L, -2, "point");
@@ -194,10 +194,12 @@ void PhysicsWorld3DBinding::dispatchContacts(lua_State* L, int worldIndex, Event
 
     const std::vector<haylen::physics3d::ContactEvent3D> copies = events;
     for (const haylen::physics3d::ContactEvent3D& contact : copies) {
-        pushBodyOrNil(L, worldIndex, contact.first);
-        pushBodyOrNil(L, worldIndex, contact.second);
         pushContact(L, contact);
-        getEvents(L, worldIndex).dispatch(L, event, 3);
+        pushBodyOrNil(L, worldIndex, contact.first);
+        lua_setfield(L, -2, "first");
+        pushBodyOrNil(L, worldIndex, contact.second);
+        lua_setfield(L, -2, "second");
+        getEvents(L, worldIndex).dispatch(L, event, 1);
     }
 }
 
@@ -208,9 +210,12 @@ void PhysicsWorld3DBinding::dispatchSensors(lua_State* L, int worldIndex, Event 
 
     const std::vector<haylen::physics3d::SensorEvent3D> copies = events;
     for (const haylen::physics3d::SensorEvent3D& sensed : copies) {
+        lua_createtable(L, 0, 2);
         pushBodyOrNil(L, worldIndex, sensed.sensor);
+        lua_setfield(L, -2, "sensor");
         pushBodyOrNil(L, worldIndex, sensed.visitor);
-        getEvents(L, worldIndex).dispatch(L, event, 2);
+        lua_setfield(L, -2, "visitor");
+        getEvents(L, worldIndex).dispatch(L, event, 1);
     }
 }
 

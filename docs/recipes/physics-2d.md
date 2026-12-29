@@ -26,9 +26,9 @@ function Yard:load()
         self:drop(math.random(-500, 500), -index * 100)
     end
 
-    self.world:on('hit', function(first, second, contact)
-        self:flash(first)
-        self:flash(second)
+    self.world:on('hit', function(contact)
+        self:flash(contact.first)
+        self:flash(contact.second)
     end, {owner = self})
 end
 

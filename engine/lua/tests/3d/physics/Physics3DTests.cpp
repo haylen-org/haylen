@@ -47,7 +47,7 @@ TEST(Physics3DTest, FindsWhatATableKeepsUnderABody) {
         ground = world:addBody({type = 'static', position = {0, -0.5, 0}, shape = physics3d.newBox({20, 1, 20})})
         crate = world:addBody({position = {0, 1, 0}, shape = box})
         names = {[ground] = 'ground', [crate] = 'crate'}
-        world:on('contactBegin', function(a, b) met = {names[a], names[b]} table.sort(met) end)
+        world:on('contactBegin', function(contact) met = {names[contact.first], names[contact.second]} table.sort(met) end)
         for i = 1, 60 do world:step(1 / 60) end
         hit = world:raycast(require('haylen.math').ray3d({0, 10, 0}, {0, -1, 0}, 20))
         seen, again = {[crate] = true}, 0

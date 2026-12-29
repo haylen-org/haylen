@@ -89,7 +89,7 @@ function City:loadAsync(progress)
     self.missions = Missions(self, saved and saved.story)
     self.weather:reset(self.missions:repaired() / #config.districts)
     self:restore(saved)
-    self.physics:on('contactBegin', function(first, second) Weapon.touch(first, second) end, {owner = self.owner})
+    self.physics:on('contactBegin', function(contact) Weapon.touch(contact.first, contact.second) end, {owner = self.owner})
     progress(0.9)
 
     self:setDetail(preferences.get('detail') == 'rich')

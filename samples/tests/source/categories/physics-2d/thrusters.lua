@@ -21,7 +21,7 @@ lander:applyForce({upX * force, upY * force}, {nozzleX, nozzleY})  -- Off center
 pad:addChild(physics2d.newBox({200, 60}), {position = {0, -38}, sensor = true})
 local overPad = #pad:overlaps() > 0  -- The bodies inside its sensor part.
 -- A landing faster than 150 units a second crashes the lander.
-world:on('hit', function(a, b, contact) crashed = crashed or contact.speed > 150 end)]]
+world:on('hit', function(contact) crashed = crashed or contact.speed > 150 end)]]
 
 Thrusters.actions = {
     {name = 'leftThruster', type = 'button', bindings = {'key:a', 'key:left', 'axis:leftTrigger+', 'button:dpadLeft', 'virtual:leftThruster'}},
@@ -103,8 +103,8 @@ function Thrusters:build()
     local start = Thrusters.start
     self.lander = self.world:addBody({shape = Thrusters.landerShape, position = {start[1], start[2]}, angularDamping = 4})
 
-    self.world:on('hit', function(a, b, contact)
-        if (a == self.lander or b == self.lander) and self.state ~= 'crashed' then
+    self.world:on('hit', function(contact)
+        if (contact.first == self.lander or contact.second == self.lander) and self.state ~= 'crashed' then
             self.touchdown = math.max(self.touchdown, contact.speed)
             if contact.speed > Thrusters.crashSpeed then
                 self.state = 'crashed'

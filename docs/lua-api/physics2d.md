@@ -158,7 +158,7 @@ The properties of the `body2d` component, which `node:addComponent('body2d', opt
 | `group` | integer | `0` | The collision group, whose bodies always collide when it is positive and never when it is negative. |
 | `sensor` | boolean | `false` | Whether the body only detects what it overlaps. |
 | `contactEvents`, `hitEvents`, `sensorEvents` | boolean | `true` | The [events](#bodyevents2d) that the body raises. |
-| `persistEvents`, `sleepEvents` | boolean | `false` | Whether the body raises the events of the world that need them, [`contactPersist`](#contactpersistfirst-second-contact), [`bodyWake`](#bodywakebody) and [`bodySleep`](#bodysleepbody). |
+| `persistEvents`, `sleepEvents` | boolean | `false` | Whether the body raises the events of the world that need them, [`contactPersist`](#contactpersistcontact), [`bodyWake`](#bodywakebody) and [`bodySleep`](#bodysleepbody). |
 | `linearDamping`, `angularDamping` | number | `0`, `0` | How fast the motion and the turn of the body slow down. |
 | `gravityScale` | number | `1` | How much gravity pulls the body. |
 | `sync` | string | `'type'` | Which follows the other: `'type'` lets the type decide, `'body'` makes the node follow the body, and `'node'` makes the body move to its node through its velocities over each frame. A static body keeps `'type'`. |
@@ -207,8 +207,8 @@ scene.push({
         world = physics2d.world(scene.world(self))
         ground = world:addBody({type = 'static', position = {0, 300}, shape = physics2d.newBox({1000, 40})})
         crate = world:addBody({position = {100, -400}, shape = physics2d.newBox({64, 64})})
-        world:on('hit', function(first, second, contact)
-            if (first == crate or second == crate) and crate.valid and contact.speed > 400 then
+        world:on('hit', function(contact)
+            if (contact.first == crate or contact.second == crate) and crate.valid and contact.speed > 400 then
                 physics2d.fracture(crate, {pieces = 10, impact = contact.point})
             end
         end)
@@ -247,7 +247,7 @@ A world has many methods. This section describes those that step and read the wo
 | Tiled maps | [`world:addTileCollision`](#worldaddtilecollisionmap-options) |
 | Queries | [`world:queryPoint`](#worldquerypointpoint-filter-results), [`world:queryCircle`](#worldquerycirclecircle-filter-results), [`world:queryRect`](#worldqueryrectrect-filter-results), [`world:overlapShape`](#worldoverlapshapeshape-position-options-results) and [`world:pick`](#worldpickpoint-options-results) |
 | Ray and shape casts | [`world:raycast`](#worldraycastray-filter), [`world:raycastAny`](#worldraycastanyray-filter), [`world:raycastAll`](#worldraycastallray-filter-results), [`world:castShape`](#worldcastshapeshape-position-motion-options), [`world:castShapeAny`](#worldcastshapeanyshape-position-motion-options), [`world:castShapeAll`](#worldcastshapeallshape-position-motion-options-results), [`world:bounceRay`](#worldbouncerayray-bounces-filter), [`world:rayFan`](#worldrayfanorigin-angle-spread-count-length-filter), [`world:raycastBatch`](#worldraycastbatchbatch-filter), [`world:raycastBatchAsync`](#worldraycastbatchasyncbatch-filter), [`world:predictPath`](#worldpredictpathposition-velocity-options) and [`world:debugDrawRays`](#worlddebugdrawraysorder) |
-| Events | [`world:on`](#worldonevent-listener-options) with the events [`contactBegin`](#contactbeginfirst-second-contact), [`contactEnd`](#contactendfirst-second-contact), [`hit`](#hitfirst-second-contact), [`sensorBegin`](#sensorbeginsensor-visitor-shapes), [`sensorEnd`](#sensorendsensor-visitor-shapes) and [`jointBreak`](#jointbreakjoint-info), and their reads in one call, [`world:readContactBegins`](#worldreadcontactbeginslist), [`world:readContactEnds`](#worldreadcontactendslist), [`world:readHits`](#worldreadhitslist), [`world:readSensorBegins`](#worldreadsensorbeginslist) and [`world:readSensorEnds`](#worldreadsensorendslist) |
+| Events | [`world:on`](#worldonevent-listener-options) with the events [`contactBegin`](#contactbegincontact), [`contactEnd`](#contactendcontact), [`hit`](#hitcontact), [`sensorBegin`](#sensorbeginevent), [`sensorEnd`](#sensorendevent) and [`jointBreak`](#jointbreakjoint-info), and their reads in one call, [`world:readContactBegins`](#worldreadcontactbeginslist), [`world:readContactEnds`](#worldreadcontactendslist), [`world:readHits`](#worldreadhitslist), [`world:readSensorBegins`](#worldreadsensorbeginslist) and [`world:readSensorEnds`](#worldreadsensorendslist) |
 | Properties | [World properties](#world-properties), such as `gravity`, `subSteps` and `debugRays` |
 
 ### physics2d.world(world, options)
@@ -1190,6 +1190,7 @@ The contact tables of `contactBegin`, `contactPersist`, `contactEnd` and `hit`, 
 
 | Field | Type | Meaning |
 | --- | --- | --- |
+| `first`, `second` | `Body2D` or nil | The two bodies, each `nil` in the events of the world for a body that was destroyed. |
 | `point` | `Vec2` or nil | The first contact point, or `nil` without points. |
 | `normal` | `Vec2` | The contact normal as a unit vector, pointing from the first body toward the second. So the second body was hit from the side the normal points away from, and the first from the side it points to. |
 | `speed` | number | How fast the bodies closed in along the normal before the step solved them, the fastest over the points, in world units per second. It is 0 for bodies that rest or move apart. |
@@ -1207,7 +1208,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-world:on('contactBegin', function(first, second, contact)
+world:on('contactBegin', function(contact)
     -- Damage grows with the speed of the impact, and the normal tells which side took it.
     if contact.speed > 300 then
         print('Hard landing', contact.speed, contact.normal.y > 0 and 'on top' or 'from below', #contact.points)
@@ -1215,9 +1216,9 @@ world:on('contactBegin', function(first, second, contact)
 end)
 ```
 
-#### contactBegin(first, second, contact)
+#### contactBegin(contact)
 
-Raised when solid parts of two bodies start touching. The arguments `first` and `second` are the two bodies, and `contact.firstShape` and `contact.secondShape` name the children that touch. The table `contact` is a [contact table](#contact-tables), where `speed` is how fast the bodies met.
+Raised when solid parts of two bodies start touching. The table `contact` is a [contact table](#contact-tables) with the two bodies as `first` and `second`, where `firstShape` and `secondShape` name the children that touch and `speed` is how fast the bodies met.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1229,8 +1230,8 @@ local ground = world:addBody({type = 'static', position = {0, 200}, shape = phys
 local player = world:addBody({position = {0, 0}, shape = physics2d.newBox({32, 48})})
 player.data = {name = 'player', grounded = false}
 
-world:on('contactBegin', function(first, second, contact)
-    for _, body in ipairs({first, second}) do
+world:on('contactBegin', function(contact)
+    for _, body in ipairs({contact.first, contact.second}) do
         if body.data and body.data.name == 'player' then
             body.data.grounded = true
         end
@@ -1238,7 +1239,7 @@ world:on('contactBegin', function(first, second, contact)
 end)
 ```
 
-#### contactPersist(first, second, contact)
+#### contactPersist(contact)
 
 Raised in every step after the one of `contactBegin` while solid parts of two bodies keep touching, when either body has `persistEvents` on. The table `contact` is the [contact table](#contact-tables) of the step, so it tells how hard the bodies press each other now. A body that sleeps raises none until it wakes.
 
@@ -1250,8 +1251,8 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local plate = world:addBody({type = 'static', position = {0, 200}, shape = physics2d.newBox({120, 20}), persistEvents = true})
 
-world:on('contactPersist', function(first, second, contact)
-    if first == plate or second == plate then
+world:on('contactPersist', function(contact)
+    if contact.first == plate or contact.second == plate then
         local impulse = 0
         for _, point in ipairs(contact.points) do
             impulse = impulse + point.normalImpulse
@@ -1261,9 +1262,9 @@ world:on('contactPersist', function(first, second, contact)
 end)
 ```
 
-#### contactEnd(first, second, contact)
+#### contactEnd(contact)
 
-Raised when solid parts of two bodies stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a body was destroyed during the step, its argument is `nil`.
+Raised when solid parts of two bodies stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a body was destroyed during the step, `first` or `second` is `nil`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1271,14 +1272,14 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-world:on('contactEnd', function(first, second, contact)
-    if first and second then
-        print('Separated', first.data, second.data)
+world:on('contactEnd', function(contact)
+    if contact.first and contact.second then
+        print('Separated', contact.first.data, contact.second.data)
     end
 end)
 ```
 
-#### hit(first, second, contact)
+#### hit(contact)
 
 Raised when solid parts of two bodies hit each other faster than `world.hitThreshold`. That is one meter per second, or `pixelsPerMeter` world units per second, unless the world sets it. The table `contact` is a [contact table](#contact-tables). So it holds the hit point, the normal and `speed`, the approach speed in world units per second, with the points of the contact. Use it for impact sounds and damage.
 
@@ -1292,14 +1293,14 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld, {hitThreshold = 120})
 local thud = assets.load('sfx/thud.wav')
 
-world:on('hit', function(first, second, contact)
+world:on('hit', function(contact)
     audio.play(thud, {volume = math.min(1, contact.speed / 800), x = contact.point.x, y = contact.point.y})
 end)
 ```
 
-#### sensorBegin(sensor, visitor, shapes)
+#### sensorBegin(event)
 
-Raised when a body starts to overlap a sensor, a sensor body or a sensor child of a compound. The argument `sensor` is the body of the sensor, and `visitor` is the other body. The table `shapes` has the fields `sensorShape` and `visitorShape`, the indices of the children of the two compounds that met, counted from 1, each `nil` for a body whose shape is not a compound.
+Raised when a body starts to overlap a sensor, a sensor body or a sensor child of a compound. The table `event` holds `sensor`, the body of the sensor, `visitor`, the other body, and `sensorShape` and `visitorShape`, the indices of the children of the two compounds that met, counted from 1, each `nil` for a body whose shape is not a compound.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1310,16 +1311,16 @@ local world = physics2d.world(nodesWorld)
 local zone = world:addBody({type = 'static', position = {0, 200}, shape = physics2d.newBox({200, 40}), sensor = true})
 zone.data = {kind = 'water'}
 
-world:on('sensorBegin', function(sensor, visitor, shapes)
-    if sensor.data and sensor.data.kind == 'water' then
-        visitor.gravityScale = 0.3
+world:on('sensorBegin', function(event)
+    if event.sensor.data and event.sensor.data.kind == 'water' then
+        event.visitor.gravityScale = 0.3
     end
 end)
 ```
 
-#### sensorEnd(sensor, visitor, shapes)
+#### sensorEnd(event)
 
-Raised when a body stops overlapping a sensor, with the same arguments as `sensorBegin`. When a body was destroyed during the step, its argument is `nil`.
+Raised when a body stops overlapping a sensor, with the same table as `sensorBegin`. When a body was destroyed during the step, `sensor` or `visitor` is `nil`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1327,9 +1328,9 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-world:on('sensorEnd', function(sensor, visitor, shapes)
-    if visitor then
-        visitor.gravityScale = 1
+world:on('sensorEnd', function(event)
+    if event.visitor then
+        event.visitor.gravityScale = 1
     end
 end)
 ```
@@ -1737,7 +1738,7 @@ Makes a compound: one shape built from other shapes, each placed in the space of
 
 A child takes the material, the filter and the sensor flag of its body unless it gives its own. A child that sets any key of the material has a material of its own, and the keys it leaves out take their defaults, not the values of the body. The filter works the same way. So a cart can carry a sensor that finds its load, and a spiked ball can have a bouncy core with sharp, quiet spikes.
 
-The children count from 1 in the order of the list. [Hits](#hit-tables), [contacts](#contact-tables) and [sensor events](#sensorbeginsensor-visitor-shapes) name the child they met by that number, so code tells the wheel of a cart from its bed.
+The children count from 1 in the order of the list. [Hits](#hit-tables), [contacts](#contact-tables) and [sensor events](#sensorbeginevent) name the child they met by that number, so code tells the wheel of a cart from its bed.
 
 These errors can happen:
 
@@ -1761,8 +1762,8 @@ local cart = physics2d.newCompound({
 })
 local wagon = world:addBody({position = {0, 0}, shape = cart, density = 2})
 
-world:on('sensorBegin', function(sensor, visitor, shapes)
-    if sensor == wagon and shapes.sensorShape == 4 then
+world:on('sensorBegin', function(event)
+    if event.sensor == wagon and event.sensorShape == 4 then
         print('A crate landed in the cart')
     end
 end)

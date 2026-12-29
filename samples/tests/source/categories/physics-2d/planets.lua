@@ -86,9 +86,9 @@ function Planets:build()
         end
     end
 
-    self.world:on('contactBegin', function(a, b)
-        self:crash(a, b)
-        self:crash(b, a)
+    self.world:on('contactBegin', function(contact)
+        self:crash(contact.first, contact.second)
+        self:crash(contact.second, contact.first)
     end)
     self:launchFromDock(1)
     if self.secondLaunch then

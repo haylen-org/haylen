@@ -17,20 +17,18 @@ TEST(PhysicsContact3DTest, CallsTheListenersOfContactsAndHitsAfterTheStep) {
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.5), position = {0, 2, 0}, hitEvents = true, persistEvents = true})
         begins, persists, hits, ends = {}, 0, {}, 0
-        world:on('contactBegin', function(first, second, contact)
-            begins[#begins + 1] = {first = first, second = second, contact = contact}
-        end)
+        world:on('contactBegin', function(contact) begins[#begins + 1] = contact end)
         world:on('contactPersist', function() persists = persists + 1 end)
-        world:on('hit', function(first, second, contact) hits[#hits + 1] = contact end)
-        world:on('contactEnd', function(first, second, contact) ends = ends + 1 end)
+        world:on('hit', function(contact) hits[#hits + 1] = contact end)
+        world:on('contactEnd', function() ends = ends + 1 end)
         for step = 1, 90 do world:step(1 / 60) end
         ball.position = {0, 6, 0}
         world:step(1 / 60)
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("local event = begins[1] local ballFirst = event.first == ball local other = ballFirst and event.second or event.first local up = ballFirst and -event.contact.normal.y or event.contact.normal.y return #begins .. ' ' .. tostring(other == floor) .. ' ' .. #event.contact.points .. string.format(' %.1f', up)"), "1 true 1 1.0");
-    EXPECT_EQ(fixture.lua("local point = begins[1].contact.points[1] return tostring(point.normalImpulse > 0) .. ' ' .. tostring(begins[1].contact.tangentImpulse >= 0) .. ' ' .. tostring(point.separation <= 0.01) .. ' ' .. tostring(begins[1].contact.speed > 4) .. string.format(' %.1f', math.abs(begins[1].contact.point.y))"), "true true true true 0.0");
+    EXPECT_EQ(fixture.lua("local event = begins[1] local ballFirst = event.first == ball local other = ballFirst and event.second or event.first local up = ballFirst and -event.normal.y or event.normal.y return #begins .. ' ' .. tostring(other == floor) .. ' ' .. #event.points .. string.format(' %.1f', up)"), "1 true 1 1.0");
+    EXPECT_EQ(fixture.lua("local point = begins[1].points[1] return tostring(point.normalImpulse > 0) .. ' ' .. tostring(begins[1].tangentImpulse >= 0) .. ' ' .. tostring(point.separation <= 0.01) .. ' ' .. tostring(begins[1].speed > 4) .. string.format(' %.1f', math.abs(begins[1].point.y))"), "true true true true 0.0");
     EXPECT_EQ(fixture.lua("return #hits .. ' ' .. ends .. ' ' .. tostring(persists > 20)"), "1 1 true");
     EXPECT_EQ(fixture.lua("return tostring(ball.hitEvents) .. ' ' .. tostring(ball.contactEvents) .. ' ' .. tostring(ball.sleepEvents) .. ' ' .. world.hitThreshold"), "true true false 2.0");
 }
@@ -47,8 +45,8 @@ TEST(PhysicsContact3DTest, CallsTheListenersOfSensorsAndOfBodiesThatSleepOrWake)
         floor = world:addBody({type = 'static', shape = physics3d.newBox({100, 1, 100}), position = {0, -0.5, 0}})
         ball = world:addBody({shape = physics3d.newSphere(0.5), position = {0, 8, 0}, sleepEvents = true})
         entered, left, slept = 0, 0, 0
-        world:on('sensorBegin', function(sensor, visitor) if sensor == zone and visitor == ball then entered = entered + 1 end end)
-        world:on('sensorEnd', function(sensor, visitor) left = left + 1 end)
+        world:on('sensorBegin', function(event) if event.sensor == zone and event.visitor == ball then entered = entered + 1 end end)
+        world:on('sensorEnd', function() left = left + 1 end)
         world:on('bodySleep', function(body) if body == ball then slept = slept + 1 end end)
         waking = world:on('bodyWake', function(body) woke = body == ball end)
         for step = 1, 240 do world:step(1 / 60) end

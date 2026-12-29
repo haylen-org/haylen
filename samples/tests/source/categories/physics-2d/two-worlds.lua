@@ -133,10 +133,10 @@ function TwoWorlds:build()
 
     -- A hard hit pops a critter in either world, since a critter that flies off may land on the other planet.
     for _, planet in ipairs({self.home, self.moon}) do
-        planet.world:on('hit', function(a, b, contact)
+        planet.world:on('hit', function(contact)
             if contact.speed >= TwoWorlds.popSpeed then
-                self:pop(a)
-                self:pop(b)
+                self:pop(contact.first)
+                self:pop(contact.second)
             end
         end)
     end

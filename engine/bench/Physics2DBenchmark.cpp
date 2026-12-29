@@ -447,8 +447,8 @@ class Physics2DBenchmark final {
             benchmarkEvents = 0
             quietWorld = benchmarkPile()
             busyWorld = benchmarkPile()
-            busyWorld:on('hit', function(a, b, contact) benchmarkEvents = benchmarkEvents + 1 end)
-            busyWorld:on('contactBegin', function(a, b, contact) benchmarkEvents = benchmarkEvents + 1 end)
+            busyWorld:on('hit', function() benchmarkEvents = benchmarkEvents + 1 end)
+            busyWorld:on('contactBegin', function() benchmarkEvents = benchmarkEvents + 1 end)
         )";
         // clang-format on
         if (!BenchmarkLua::run(L, setup)) {

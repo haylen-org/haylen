@@ -28,10 +28,10 @@ TEST(Physics2DTest, TellsWhatACrateMeetsAsItFalls) {
         crate = world:addBody({position = {0, 0}, locks = {rotation = true}, linearDamping = 0.1, shape = physics2d.newBox({32, 32}), density = 2, restitution = 0})
         crate.data = {name = 'crate'}
         events = {}
-        world:on('contactBegin', function(a, b, contact) events[#events + 1] = 'begin ' .. (a.data or b.data).name begun = contact end)
+        world:on('contactBegin', function(contact) events[#events + 1] = 'begin ' .. (contact.first.data or contact.second.data).name begun = contact end)
         world:on('contactEnd', function() events[#events + 1] = 'end' end)
-        world:on('hit', function(a, b, contact) hitSpeed = contact.speed end)
-        world:on('sensorBegin', function(sensor, visitor, shapes) events[#events + 1] = 'sensed ' .. visitor.data.name .. ' ' .. tostring(sensor.sensor) .. ' ' .. tostring(shapes.sensorShape) end)
+        world:on('hit', function(contact) hitSpeed = contact.speed end)
+        world:on('sensorBegin', function(event) events[#events + 1] = 'sensed ' .. event.visitor.data.name .. ' ' .. tostring(event.sensor.sensor) .. ' ' .. tostring(event.sensorShape) end)
         world:on('sensorEnd', function() events[#events + 1] = 'left' end)
         for i = 1, 120 do world:step(1 / 60) end
     )");
@@ -55,7 +55,7 @@ TEST(Physics2DTest, FindsWhatATableKeepsUnderABody) {
         ground = world:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({400, 20})})
         crate = world:addBody({position = {0, 60}, shape = physics2d.newBox({32, 32})})
         names = {[ground] = 'ground', [crate] = 'crate'}
-        world:on('contactBegin', function(a, b) met = {names[a], names[b]} table.sort(met) end)
+        world:on('contactBegin', function(contact) met = {names[contact.first], names[contact.second]} table.sort(met) end)
         for i = 1, 60 do world:step(1 / 60) end
         hit = world:raycast(require('haylen.math').ray2d({-100, 74}, {1, 0}, 200))
         seen, again = {[crate] = true}, 0
@@ -240,7 +240,7 @@ TEST(Physics2DTest, ReadsTheEventsOfAStepInOneCall) {
         crate = world:addBody({position = {0, 0}, shape = physics2d.newBox({32, 32})})
         crate.data = 'crate'
         heard, read, entered, left, contacts, hits, sensed = {}, {}, {}, {}, {}, {}, {}
-        world:on('contactBegin', function(a, b) heard[#heard + 1] = a.data .. ' ' .. b.data end)
+        world:on('contactBegin', function(contact) heard[#heard + 1] = contact.first.data .. ' ' .. contact.second.data end)
         repeat
             world:step(1 / 60)
             for index = 1, world:readContactBegins(contacts) do
@@ -340,9 +340,9 @@ TEST(Physics2DTest, TellsScriptsOfContactsThatContinueAndOfBodiesThatWakeAndSlee
         crate.data = 'crate'
         told, continued, listed = {}, 0, {}
         world:on('bodyWake', function(body) told[#told + 1] = 'woke ' .. body.data end)
-        world:on('contactPersist', function(first, second, contact)
+        world:on('contactPersist', function(contact)
             continued = continued + 1
-            pressed = #contact.points == 2 and (first == crate or second == crate)
+            pressed = #contact.points == 2 and (contact.first == crate or contact.second == crate)
         end)
         world:on('bodySleep', function(body) told[#told + 1] = 'slept ' .. body.data end)
         for _ = 1, 300 do

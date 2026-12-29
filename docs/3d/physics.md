@@ -935,8 +935,8 @@ A body that falls asleep keeps its contacts. Its pairs raise no events while it 
 ```lua
 local coin = world:addBody({type = 'static', shape = physics3d.newSphere(0.3), position = {4, 1, 0}, sensor = true})
 
-world:on('sensorBegin', function(sensor, visitor)
-    if sensor == coin and visitor == hero then
+world:on('sensorBegin', function(event)
+    if event.sensor == coin and event.visitor == hero then
         score = score + 1
         coin:destroy()
     end

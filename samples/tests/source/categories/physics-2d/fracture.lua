@@ -15,8 +15,8 @@ local Fracture = haylen.class('Fracture', PhysicsTest)
 
 Fracture.code = [[
 local pieces = physics2d.fracture(body, {pieces = 10, impact = {x, y}, seed = 1})
-world:on('hit', function(a, b, contact)
-    if contact.speed > 500 and a.valid then physics2d.fracture(a, {pieces = 10, impact = {contact.point.x, contact.point.y}}) end
+world:on('hit', function(contact)
+    if contact.speed > 500 and contact.first.valid then physics2d.fracture(contact.first, {pieces = 10, impact = {contact.point.x, contact.point.y}}) end
 end)
 local x, y = camera:screenToWorld(pointerX, pointerY)
 local body = world:pick({x, y})[1]  -- The object under a tap.]]
@@ -83,9 +83,9 @@ function Fracture:build()
     Look.dress(self.ball, 'iron')
     self.world:addJoint('distance', self.ball, nil, {point = {Fracture.pivot[1], bottom - 90}, secondPoint = Fracture.pivot})
 
-    self.world:on('hit', function(a, b, contact)
+    self.world:on('hit', function(contact)
         if contact.speed > Fracture.breakSpeed then
-            for _, body in ipairs({a, b}) do
+            for _, body in ipairs({contact.first, contact.second}) do
                 if body.valid and body.data and body.data.material then
                     self:shatter(body, contact.point.x, contact.point.y)
                 end

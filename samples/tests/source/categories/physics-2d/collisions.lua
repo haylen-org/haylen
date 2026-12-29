@@ -15,8 +15,8 @@ local Scenery = require('categories.physics-2d.scenery')
 local Collisions = haylen.class('Collisions', PhysicsTest)
 
 Collisions.code = [[
-world:on('contactBegin', function(a, b, contact)
-    mark(contact.points, contact.normal, b:velocityAt(contact.point) - a:velocityAt(contact.point))
+world:on('contactBegin', function(contact)
+    mark(contact.points, contact.normal, contact.second:velocityAt(contact.point) - contact.first:velocityAt(contact.point))
     label(contact.speed, contact.points[1].normalImpulse)  -- How fast they met and how hard they press.
 end)
 -- The weight of the crate counts only the contacts that hold it from below.
@@ -78,7 +78,7 @@ function Collisions:build()
     self.last, self.shownImpact = nil, nil
     self:set('status', {text = 'Throw a ball or drop a crate to see its impact.'})
     self.time, self.clock, self.thrown = 0, 0, 0
-    self.world:on('contactBegin', function(a, b, contact) self:record(a, b, contact) end)
+    self.world:on('contactBegin', function(contact) self:record(contact) end)
     for index, x in ipairs({-180, 60, 600}) do
         self:addCrate(x, Collisions.ground - 30 - index * 5, 50 + index * 10)
     end
@@ -121,10 +121,11 @@ function Collisions:throw(kind)
 end
 
 -- Keeps the newest impacts, each with what its contact table told, seen from the body that moved into the other: the body that is not part of the room, or the upper one of two that move. The normal points from the other body toward it, out into the open, and the velocity is the one it kept against the other.
-function Collisions:record(a, b, contact)
+function Collisions:record(contact)
     if contact.speed < Collisions.slowest then
         return
     end
+    local a, b = contact.first, contact.second
     local normalX, normalY = contact.normal.x, contact.normal.y
     local kept = b:velocityAt(contact.point) - a:velocityAt(contact.point)
     local velocityX, velocityY = kept.x, kept.y

@@ -83,8 +83,8 @@ local cart = world:addBody({position = {150, 0}, shape = physics2d.newCompound({
     {shape = physics2d.newBox({110, 40}), position = {0, -28}, sensor = true},
 })})
 
-world:on('sensorBegin', function(sensor, visitor, shapes)
-    if sensor == cart and shapes.sensorShape == 4 then
+world:on('sensorBegin', function(event)
+    if event.sensor == cart and event.sensorShape == 4 then
         print('A crate fell into the cart.')
     end
 end)
@@ -466,13 +466,14 @@ local world = physics2d.world(nodesWorld)
 local coin = world:addBody({type = 'static', position = {200, 0}, shape = physics2d.newCircle(10), sensor = true})
 coin.data = {kind = 'coin'}
 
-world:on('sensorBegin', function(sensor, visitor, shapes)
+world:on('sensorBegin', function(event)
+    local sensor = event.sensor
     if sensor.data and sensor.data.kind == 'coin' then
         print('Coin taken.')
         sensor:destroy()
     end
 end)
-world:on('hit', function(first, second, contact)
+world:on('hit', function(contact)
     print('Impact at ' .. math.floor(contact.speed) .. ' units per second.')
 end)
 ```

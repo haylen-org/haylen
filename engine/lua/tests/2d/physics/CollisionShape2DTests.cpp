@@ -107,7 +107,7 @@ TEST_F(CollisionShape2DTest, GivesTheChildrenOfACompoundTheirOwnSettings) {
     // A body that enters the sensor child is inside the body, and the event names the child it entered.
     // clang-format off
     fixture.runLua(R"(
-        world:on('sensorBegin', function(sensor, visitor, shapes) entered = shapes.sensorShape .. ' ' .. tostring(shapes.visitorShape) end)
+        world:on('sensorBegin', function(event) entered = event.sensorShape .. ' ' .. tostring(event.visitorShape) end)
         visitor = world:addBody({position = {200, 0}, shape = physics2d.newCircle(5)})
         run(2)
     )");
@@ -129,7 +129,7 @@ TEST_F(CollisionShape2DTest, AddsAndRemovesChildrenWhoseIndicesHitsAndContactsRe
             local hit = world:raycast(m.ray2dBetween({x, -100}, {x, 100}))
             return tostring(hit and hit.shape)
         end
-        world:on('contactBegin', function(first, second, contact) touched = first == rack and contact.firstShape or contact.secondShape end)
+        world:on('contactBegin', function(contact) touched = contact.first == rack and contact.firstShape or contact.secondShape end)
     )");
     // clang-format on
 

@@ -16,7 +16,7 @@ BouncesHits.code = [[
 local world = physics2d.world(nodes.newWorld({owner = self}), {pixelsPerMeter = 300})  -- Bounces and hits from 300 units per second.
 local lively = physics2d.world(nodes.newWorld({owner = self}), {pixelsPerMeter = 300, restitutionThreshold = 4, hitThreshold = 8})
 world:addBody({shape = physics2d.newCircle(24), restitution = 0.9})
-world:on('hit', function(a, b, contact) flash(a, b) end)  -- Every impact faster than the hit threshold.]]
+world:on('hit', function(contact) flash(contact.first, contact.second) end)  -- Every impact faster than the hit threshold.]]
 
 BouncesHits.ground = 340
 BouncesHits.radius = 24
@@ -70,8 +70,8 @@ function BouncesHits:build()
             Look.dress(ball, BouncesHits.colors[slot])
             half.balls[slot] = ball
         end
-        world:on('hit', function(a, b)
-            for _, body in ipairs({a, b}) do
+        world:on('hit', function(contact)
+            for _, body in ipairs({contact.first, contact.second}) do
                 if body.data and body.data.flash then
                     body.data.flash = BouncesHits.flash
                     half.hits = half.hits + 1

@@ -161,24 +161,28 @@ int PhysicsWorld2DBinding::on(lua_State* L) {
 // Calls each listener with the first body, the second body and the contact.
 void PhysicsWorld2DBinding::dispatchContacts(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics2d::ContactEvent2D>& events) {
     for (const haylen::physics2d::ContactEvent2D& contact : events) {
-        pushBodyOrNil(L, worldIndex, contact.first);
-        pushBodyOrNil(L, worldIndex, contact.second);
         Physics2DBinding::pushContact(L, contact);
-        getEvents(L, worldIndex).dispatch(L, event, 3);
+        pushBodyOrNil(L, worldIndex, contact.first);
+        lua_setfield(L, -2, "first");
+        pushBodyOrNil(L, worldIndex, contact.second);
+        lua_setfield(L, -2, "second");
+        getEvents(L, worldIndex).dispatch(L, event, 1);
     }
 }
 
 // Calls each listener with the body of the sensor, the visitor and `{sensorShape, visitorShape}`.
 void PhysicsWorld2DBinding::dispatchSensors(lua_State* L, int worldIndex, Event event, const std::vector<haylen::physics2d::SensorEvent2D>& events) {
     for (const haylen::physics2d::SensorEvent2D& sensed : events) {
+        lua_createtable(L, 0, 4);
         pushBodyOrNil(L, worldIndex, sensed.sensor);
+        lua_setfield(L, -2, "sensor");
         pushBodyOrNil(L, worldIndex, sensed.visitor);
-        lua_createtable(L, 0, 2);
+        lua_setfield(L, -2, "visitor");
         Physics2DBinding::pushChild(L, sensed.sensorShape);
         lua_setfield(L, -2, "sensorShape");
         Physics2DBinding::pushChild(L, sensed.visitorShape);
         lua_setfield(L, -2, "visitorShape");
-        getEvents(L, worldIndex).dispatch(L, event, 3);
+        getEvents(L, worldIndex).dispatch(L, event, 1);
     }
 }
 
