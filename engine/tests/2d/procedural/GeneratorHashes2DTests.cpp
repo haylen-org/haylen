@@ -71,9 +71,9 @@ class GeneratorHashes2DTest : public ::testing::Test {
     // Sea, sand and grass, where sand keeps the other two apart, with weights that a float does not hold exactly.
     static std::uint64_t hashWaves() {
         WaveFunctionCollapse2D::Rules rules(3);
-        for (const auto direction : {WaveFunctionCollapse2D::Direction::Right, WaveFunctionCollapse2D::Direction::Down}) {
+        for (const auto side : {Side2D::Right, Side2D::Down}) {
             for (const auto& [first, second] : std::vector<std::pair<std::size_t, std::size_t>>{{0, 0}, {0, 1}, {1, 0}, {1, 1}, {1, 2}, {2, 1}, {2, 2}}) {
-                rules.allow(first, second, direction);
+                rules.allow(first, second, side);
             }
         }
 

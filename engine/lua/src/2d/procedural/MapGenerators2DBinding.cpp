@@ -112,7 +112,7 @@ haylen::procedural2d::WaveFunctionCollapse2D::Rules MapGenerators2DBinding::read
                 lua_rawgeti(L, -1, 1);
                 lua_rawgeti(L, -2, 2);
                 lua_rawgeti(L, -3, 3);
-                rules->allow(lua::Stack::read<std::size_t>(L, -3), lua::Stack::read<std::size_t>(L, -2), lua::Stack::read<haylen::procedural2d::WaveFunctionCollapse2D::Direction>(L, -1));
+                rules->allow(lua::Stack::read<std::size_t>(L, -3), lua::Stack::read<std::size_t>(L, -2), lua::Stack::read<haylen::procedural2d::Side2D>(L, -1));
                 lua_pop(L, 4);
             }
         }
@@ -338,7 +338,7 @@ int MapGenerators2DBinding::rulesAllowed(lua_State* L) {
     const auto& rules = lua::Userdata::check<haylen::procedural2d::WaveFunctionCollapse2D::Rules>(L, 1);
     const auto first = lua::Stack::read<std::size_t>(L, 2);
     const auto second = lua::Stack::read<std::size_t>(L, 3);
-    lua::Stack::push(L, rules.isAllowed(first, second, lua::Stack::read<haylen::procedural2d::WaveFunctionCollapse2D::Direction>(L, 4)));
+    lua::Stack::push(L, rules.isAllowed(first, second, lua::Stack::read<haylen::procedural2d::Side2D>(L, 4)));
     return 1;
 }
 
@@ -366,12 +366,21 @@ int MapGenerators2DBinding::rulesValid(lua_State* L) {
 }
 
 int MapGenerators2DBinding::mazeOpenings(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::procedural2d::Maze2D>(L, 1).getOpenings(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3)));
+    const haylen::procedural2d::Maze2D::Openings openings = lua::Userdata::check<haylen::procedural2d::Maze2D>(L, 1).getOpenings(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3));
+    lua_createtable(L, 0, 4);
+    lua_pushboolean(L, openings.right ? 1 : 0);
+    lua_setfield(L, -2, "right");
+    lua_pushboolean(L, openings.down ? 1 : 0);
+    lua_setfield(L, -2, "down");
+    lua_pushboolean(L, openings.left ? 1 : 0);
+    lua_setfield(L, -2, "left");
+    lua_pushboolean(L, openings.up ? 1 : 0);
+    lua_setfield(L, -2, "up");
     return 1;
 }
 
 int MapGenerators2DBinding::mazeOpen(lua_State* L) {
-    lua::Userdata::check<haylen::procedural2d::Maze2D>(L, 1).open(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<std::uint8_t>(L, 4));
+    lua::Userdata::check<haylen::procedural2d::Maze2D>(L, 1).open(lua::Stack::read<int>(L, 2), lua::Stack::read<int>(L, 3), lua::Stack::read<haylen::procedural2d::Side2D>(L, 4));
     return 0;
 }
 
@@ -476,10 +485,6 @@ void MapGenerators2DBinding::addFunctions(lua_State* L) {
         {"cellularAutomaton", &lua::Binding::native<&cellularAutomaton>}, {"cellularAutomatonAsync", &lua::Binding::native<&cellularAutomatonAsync>}, {"cellularAutomatonStep", &lua::Binding::native<&cellularAutomatonStep>}, {"drunkardWalk", &lua::Binding::native<&drunkardWalk>}, {"drunkardWalkAsync", &lua::Binding::native<&drunkardWalkAsync>}, {"dungeon", &lua::Binding::native<&dungeon>}, {"dungeonAsync", &lua::Binding::native<&dungeonAsync>}, {"maze", &lua::Binding::native<&maze>}, {"mazeAsync", &lua::Binding::native<&mazeAsync>}, {"newMaze", &lua::Binding::native<&newMaze>}, {"waveFunctionCollapse", &lua::Binding::native<&waveFunctionCollapse>}, {"waveFunctionCollapseAsync", &lua::Binding::native<&waveFunctionCollapseAsync>}, {"waveFunctionCollapseRules", &lua::Binding::native<&newRules>}, {"mask4", &lua::Binding::native<&mask4>}, {"mask8", &lua::Binding::native<&mask8>}, {"blobIndex", &lua::Binding::native<&blobIndex>}, {"autotile4", &lua::Binding::native<&autotile4>}, {"autotile8", &lua::Binding::native<&autotile8>}, {"autotileWang", &lua::Binding::native<&autotileWang>}, {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);
-    for (const auto& [name, side] : {std::pair{"north", haylen::procedural2d::Maze2D::kNorth}, std::pair{"east", haylen::procedural2d::Maze2D::kEast}, std::pair{"south", haylen::procedural2d::Maze2D::kSouth}, std::pair{"west", haylen::procedural2d::Maze2D::kWest}}) {
-        lua_pushinteger(L, side);
-        lua_setfield(L, -2, name);
-    }
 }
 
 } // namespace haylen::lua::procedural2d

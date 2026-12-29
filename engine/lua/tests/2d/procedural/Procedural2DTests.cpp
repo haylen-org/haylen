@@ -105,17 +105,19 @@ TEST_F(Procedural2DTest, GeneratesMapsAsCellGrids) {
 
     fixture.runLua("maze = procedural2d.maze({width = 8, height = 6, algorithm = 'kruskal', seed = 1})");
     EXPECT_EQ(lua("return maze.width .. ' ' .. maze.height .. ' ' .. maze.passageCount .. ' ' .. maze:toGrid().width"), "8 6 47 17");
-    EXPECT_EQ(lua("local open = procedural2d.maze({width = 2, height = 1}) return open:openings(0, 0) == procedural2d.east"), "true");
-    EXPECT_EQ(lua("local closed = procedural2d.maze({width = 1, height = 1}) return closed:openings(0, 0)"), "0");
+    EXPECT_EQ(lua("local open = procedural2d.maze({width = 2, height = 1}) local sides = open:openings(0, 0) return tostring(sides.right) .. ' ' .. tostring(sides.down)"), "true false");
+    EXPECT_EQ(lua("local closed = procedural2d.maze({width = 1, height = 1}) local sides = closed:openings(0, 0) return tostring(sides.right or sides.down or sides.left or sides.up)"), "false");
     EXPECT_NE(lua("procedural2d.maze({width = 2, height = 2, algorithm = 'eller'})").find("unknown value 'eller'"), std::string::npos);
     EXPECT_NE(lua("procedural2d.maze({width = 40000, height = 40000})").find("a tile grid of at most 16777216 cells"), std::string::npos);
     EXPECT_NE(lua("procedural2d.cellularAutomaton({size = 3})").find("Unknown option \"size\""), std::string::npos);
 
     // Mazes built by hand start closed and open wall by wall, on both sides of each wall.
-    fixture.runLua("room = procedural2d.newMaze(3, 2) room:open(0, 0, procedural2d.east) room:open(1, 0, procedural2d.south)");
-    EXPECT_EQ(lua("return room.width .. ' ' .. room.height .. ' ' .. room.passageCount .. ' ' .. room:openings(1, 0) .. ' ' .. room:openings(1, 1) .. ' ' .. room:openings(2, 1)"), "3 2 2 12 1 0");
+    fixture.runLua("room = procedural2d.newMaze(3, 2) room:open(0, 0, 'right') room:open(1, 0, 'down')");
+    EXPECT_EQ(lua("return room.width .. ' ' .. room.height .. ' ' .. room.passageCount"), "3 2 2");
+    EXPECT_EQ(lua("local above, below = room:openings(1, 0), room:openings(1, 1) return tostring(above.left) .. ' ' .. tostring(above.down) .. ' ' .. tostring(above.right) .. ' ' .. tostring(below.up)"), "true true false true");
+    EXPECT_NE(lua("room:open(0, 0, 'east')").find("unknown value 'east'"), std::string::npos);
     EXPECT_EQ(lua("local tiles = room:toGrid() return tiles:get(2, 1) .. tiles:get(3, 2) .. tiles:get(4, 1)"), "001");
-    EXPECT_NE(lua("room:open(2, 0, procedural2d.east)").find("Only walls between two cells of the maze can open."), std::string::npos);
+    EXPECT_NE(lua("room:open(2, 0, 'right')").find("Only walls between two cells of the maze can open."), std::string::npos);
     EXPECT_NE(lua("procedural2d.newMaze(0, 4)").find("at least one cell on each side"), std::string::npos);
 
     // One smoothing step works on any grid, such as a hand-painted one.

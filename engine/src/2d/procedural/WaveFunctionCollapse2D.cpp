@@ -14,16 +14,16 @@ const WaveFunctionCollapse2D::CheckOptions WaveFunctionCollapse2D::kDefaultCheck
 
 WaveFunctionCollapse2D::Rules::Rules(std::size_t tiles) : rules(tiles, 2) {}
 
-void WaveFunctionCollapse2D::Rules::allow(std::size_t first, std::size_t second, Direction direction) {
-    rules.allow(first, second, static_cast<std::size_t>(direction));
+void WaveFunctionCollapse2D::Rules::allow(std::size_t first, std::size_t second, Side2D side) {
+    rules.allow(first, second, static_cast<std::size_t>(side));
 }
 
 void WaveFunctionCollapse2D::Rules::setWeight(std::size_t tile, float weight) {
     rules.setWeight(tile, weight);
 }
 
-bool WaveFunctionCollapse2D::Rules::isAllowed(std::size_t first, std::size_t second, Direction direction) const noexcept {
-    return rules.isAllowed(first, second, static_cast<std::size_t>(direction));
+bool WaveFunctionCollapse2D::Rules::isAllowed(std::size_t first, std::size_t second, Side2D side) const noexcept {
+    return rules.isAllowed(first, second, static_cast<std::size_t>(side));
 }
 
 WaveFunctionCollapse2D::Rules WaveFunctionCollapse2D::Rules::fromSample(const spatial2d::CellGrid2D& sample, const Learning& learning) {
@@ -42,11 +42,11 @@ WaveFunctionCollapse2D::Rules WaveFunctionCollapse2D::Rules::fromSample(const sp
             const auto tile = static_cast<std::size_t>(sample[{x, y}]);
             counts[tile] += 1.0F;
             if (x + 1 < width || learning.periodic) {
-                rules.allow(tile, static_cast<std::size_t>(sample[{(x + 1) % width, y}]), Direction::Right);
+                rules.allow(tile, static_cast<std::size_t>(sample[{(x + 1) % width, y}]), Side2D::Right);
             }
 
             if (y + 1 < height || learning.periodic) {
-                rules.allow(tile, static_cast<std::size_t>(sample[{x, (y + 1) % height}]), Direction::Down);
+                rules.allow(tile, static_cast<std::size_t>(sample[{x, (y + 1) % height}]), Side2D::Down);
             }
         }
     }

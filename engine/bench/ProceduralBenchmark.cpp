@@ -57,14 +57,14 @@ class ProceduralBenchmark final {
   private:
     [[nodiscard]] static procedural2d::WaveFunctionCollapse2D::Rules coastRules() {
         procedural2d::WaveFunctionCollapse2D::Rules rules(3);
-        for (const auto direction : {procedural2d::WaveFunctionCollapse2D::Direction::Right, procedural2d::WaveFunctionCollapse2D::Direction::Down}) {
-            rules.allow(0, 0, direction);
-            rules.allow(1, 1, direction);
-            rules.allow(2, 2, direction);
-            rules.allow(0, 1, direction);
-            rules.allow(1, 0, direction);
-            rules.allow(1, 2, direction);
-            rules.allow(2, 1, direction);
+        for (const auto side : {procedural2d::Side2D::Right, procedural2d::Side2D::Down}) {
+            rules.allow(0, 0, side);
+            rules.allow(1, 1, side);
+            rules.allow(2, 2, side);
+            rules.allow(0, 1, side);
+            rules.allow(1, 0, side);
+            rules.allow(1, 2, side);
+            rules.allow(2, 1, side);
         }
 
         return rules;

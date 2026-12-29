@@ -257,9 +257,10 @@ TEST_F(Procedural2DTest, MazesArePerfect) {
     }
 
     Maze2D maze(2, 1);
-    maze.open(0, 0, Maze2D::kEast);
-    EXPECT_EQ(maze.getOpenings(1, 0), Maze2D::kWest);
-    EXPECT_THROW(maze.open(0, 0, Maze2D::kNorth), std::invalid_argument);
+    maze.open(0, 0, Side2D::Right);
+    EXPECT_EQ(maze.getOpenings(0, 0), (Maze2D::Openings{.right = true}));
+    EXPECT_EQ(maze.getOpenings(1, 0), (Maze2D::Openings{.left = true}));
+    EXPECT_THROW(maze.open(0, 0, Side2D::Up), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(maze.getOpenings(2, 0)), std::out_of_range);
 
     // The tile grid of a maze is a `CellGrid`, so the maze refuses a size whose grid would hold more cells than one does.

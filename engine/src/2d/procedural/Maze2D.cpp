@@ -22,16 +22,21 @@ Maze2D::Maze2D(int columns, int rows) : width(columns), height(rows) {
     openings.assign(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), 0);
 }
 
+std::uint8_t Maze2D::bitOf(Side2D side) noexcept {
+    static constexpr std::array<std::uint8_t, 4> kBits{kRight, kDown, kLeft, kUp};
+    return kBits[static_cast<std::size_t>(side)];
+}
+
 int Maze2D::stepX(std::uint8_t side) noexcept {
-    return side == kEast ? 1 : (side == kWest ? -1 : 0);
+    return side == kRight ? 1 : (side == kLeft ? -1 : 0);
 }
 
 int Maze2D::stepY(std::uint8_t side) noexcept {
-    return side == kSouth ? 1 : (side == kNorth ? -1 : 0);
+    return side == kDown ? 1 : (side == kUp ? -1 : 0);
 }
 
 std::uint8_t Maze2D::opposite(std::uint8_t side) noexcept {
-    return static_cast<std::uint8_t>(side <= kEast ? side << 2U : side >> 2U);
+    return static_cast<std::uint8_t>(side <= kRight ? side << 2U : side >> 2U);
 }
 
 bool Maze2D::contains(int x, int y) const noexcept {
@@ -42,23 +47,27 @@ std::size_t Maze2D::indexOf(int x, int y) const noexcept {
     return static_cast<std::size_t>(y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(x);
 }
 
-std::uint8_t Maze2D::getOpenings(int x, int y) const {
+Maze2D::Openings Maze2D::getOpenings(int x, int y) const {
     if (!contains(x, y)) {
         throw std::out_of_range("The cell is outside the maze.");
     }
 
-    return openings[indexOf(x, y)];
+    const std::uint8_t cell = openings[indexOf(x, y)];
+    return {.right = (cell & kRight) != 0, .down = (cell & kDown) != 0, .left = (cell & kLeft) != 0, .up = (cell & kUp) != 0};
 }
 
-void Maze2D::open(int x, int y, std::uint8_t side) {
-    const int nextX = x + stepX(side);
-    const int nextY = y + stepY(side);
-    if (!contains(x, y) || !contains(nextX, nextY) || std::popcount(side) != 1 || side > kWest) {
+void Maze2D::open(int x, int y, Side2D side) {
+    const std::uint8_t bit = bitOf(side);
+    if (!contains(x, y) || !contains(x + stepX(bit), y + stepY(bit))) {
         throw std::invalid_argument("Only walls between two cells of the maze can open.");
     }
 
+    carve(x, y, bit);
+}
+
+void Maze2D::carve(int x, int y, std::uint8_t side) {
     std::uint8_t& cell = openings[indexOf(x, y)];
-    std::uint8_t& neighbor = openings[indexOf(nextX, nextY)];
+    std::uint8_t& neighbor = openings[indexOf(x + stepX(side), y + stepY(side))];
     cell = static_cast<std::uint8_t>(cell | side);
     neighbor = static_cast<std::uint8_t>(neighbor | opposite(side));
 }
@@ -78,11 +87,11 @@ spatial2d::CellGrid2D Maze2D::toGrid() const {
         for (int x = 0; x < width; ++x) {
             const std::uint8_t cell = openings[indexOf(x, y)];
             grid.set({x * 2 + 1, y * 2 + 1}, 0);
-            if ((cell & kEast) != 0) {
+            if ((cell & kRight) != 0) {
                 grid.set({x * 2 + 2, y * 2 + 1}, 0);
             }
 
-            if ((cell & kSouth) != 0) {
+            if ((cell & kDown) != 0) {
                 grid.set({x * 2 + 1, y * 2 + 2}, 0);
             }
         }
@@ -115,7 +124,7 @@ void Maze2D::carveBacktracker(math::Random& random) {
         }
 
         const std::uint8_t side = choices[static_cast<std::size_t>(random.range(0, static_cast<int>(count) - 1))];
-        open(x, y, side);
+        carve(x, y, side);
         visited[indexOf(x + stepX(side), y + stepY(side))] = true;
         path.emplace_back(x + stepX(side), y + stepY(side));
     }
@@ -149,7 +158,7 @@ void Maze2D::carvePrim(math::Random& random) {
         const int nextX = wall.x + stepX(wall.side);
         const int nextY = wall.y + stepY(wall.side);
         if (!visited[indexOf(nextX, nextY)]) {
-            open(wall.x, wall.y, wall.side);
+            carve(wall.x, wall.y, wall.side);
             visit(nextX, nextY);
         }
     }
@@ -161,11 +170,11 @@ void Maze2D::carveKruskal(math::Random& random) {
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             if (x + 1 < width) {
-                walls.push_back({x, y, kEast});
+                walls.push_back({x, y, kRight});
             }
 
             if (y + 1 < height) {
-                walls.push_back({x, y, kSouth});
+                walls.push_back({x, y, kDown});
             }
         }
     }
@@ -175,7 +184,7 @@ void Maze2D::carveKruskal(math::Random& random) {
     spatial2d::UnionFind2D sets(openings.size());
     for (const Wall& wall : walls) {
         if (sets.unite(indexOf(wall.x, wall.y), indexOf(wall.x + stepX(wall.side), wall.y + stepY(wall.side)))) {
-            open(wall.x, wall.y, wall.side);
+            carve(wall.x, wall.y, wall.side);
         }
     }
 }

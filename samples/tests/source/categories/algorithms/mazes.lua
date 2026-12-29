@@ -17,7 +17,7 @@ local Mazes = haylen.class('Mazes', AlgorithmTest)
 Mazes.code = [[
 local maze = procedural2d.mazeAsync({width = 31, height = 17, algorithm = '%s', seed = 1}):await()
 local tiles = maze:toGrid()  -- Cell x, y sits on tile 2x + 1, 2y + 1.
-local deadEnd = maze:openings(3, 4) == procedural2d.north  -- It opens to the north alone.
+local open = maze:openings(3, 4).up  -- Whether the wall above the cell is open.
 local path = grid:findPath({1, 1}, {61, 33}, {diagonal = false})  -- A grid walkable where the tiles are 0.]]
 
 local kWidth, kHeight = 31, 17
@@ -81,8 +81,11 @@ function Mazes:show(maze)
     self.deadEnds = 0
     for y = 0, kHeight - 1 do
         for x = 0, kWidth - 1 do
-            local openings = maze:openings(x, y)
-            if openings == procedural2d.north or openings == procedural2d.east or openings == procedural2d.south or openings == procedural2d.west then
+            local count = 0
+            for _, open in pairs(maze:openings(x, y)) do
+                count = count + (open and 1 or 0)
+            end
+            if count == 1 then
                 self.deadEnds = self.deadEnds + 1
             end
         end

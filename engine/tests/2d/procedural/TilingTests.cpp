@@ -16,18 +16,18 @@ namespace haylen::procedural2d {
 TEST(Tiling2DTest, WaveFunctionCollapseFollowsTheRules) {
     // Land (0), coast (1) and sea (2): land never touches sea.
     WaveFunctionCollapse2D::Rules rules(3);
-    for (const auto direction : {WaveFunctionCollapse2D::Direction::Right, WaveFunctionCollapse2D::Direction::Down}) {
-        rules.allow(0, 0, direction);
-        rules.allow(1, 1, direction);
-        rules.allow(2, 2, direction);
-        rules.allow(0, 1, direction);
-        rules.allow(1, 0, direction);
-        rules.allow(1, 2, direction);
-        rules.allow(2, 1, direction);
+    for (const auto side : {Side2D::Right, Side2D::Down}) {
+        rules.allow(0, 0, side);
+        rules.allow(1, 1, side);
+        rules.allow(2, 2, side);
+        rules.allow(0, 1, side);
+        rules.allow(1, 0, side);
+        rules.allow(1, 2, side);
+        rules.allow(2, 1, side);
     }
 
-    EXPECT_TRUE(rules.isAllowed(1, 0, WaveFunctionCollapse2D::Direction::Left));
-    EXPECT_FALSE(rules.isAllowed(0, 2, WaveFunctionCollapse2D::Direction::Up));
+    EXPECT_TRUE(rules.isAllowed(1, 0, Side2D::Left));
+    EXPECT_FALSE(rules.isAllowed(0, 2, Side2D::Up));
 
     math::Random random(14);
     const std::optional<spatial2d::CellGrid2D> map = WaveFunctionCollapse2D::generate(rules, {.width = 40, .height = 30}, random);
@@ -52,15 +52,15 @@ TEST(Tiling2DTest, WaveFunctionCollapseFollowsTheRules) {
     fixed.set({1, 0}, 0);
     EXPECT_FALSE(WaveFunctionCollapse2D::generate(rules, {.width = 10, .height = 10, .fixed = fixed}, random).has_value());
     EXPECT_THROW(static_cast<void>(WaveFunctionCollapse2D::generate(rules, {.width = 5, .height = 10, .fixed = fixed}, random)), std::invalid_argument);
-    EXPECT_THROW(rules.allow(0, 3, WaveFunctionCollapse2D::Direction::Right), std::out_of_range);
+    EXPECT_THROW(rules.allow(0, 3, Side2D::Right), std::out_of_range);
 }
 
 TEST(Tiling2DTest, WaveFunctionCollapseKeepsATileThatNothingFollowsAtTheEdge) {
     // A path (0) between its left end (1), which nothing sits left of, and its right end (2), which nothing sits right of.
     WaveFunctionCollapse2D::Rules rules(3);
-    rules.allow(1, 0, WaveFunctionCollapse2D::Direction::Right);
-    rules.allow(0, 0, WaveFunctionCollapse2D::Direction::Right);
-    rules.allow(0, 2, WaveFunctionCollapse2D::Direction::Right);
+    rules.allow(1, 0, Side2D::Right);
+    rules.allow(0, 0, Side2D::Right);
+    rules.allow(0, 2, Side2D::Right);
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
         math::Random random(seed);
         const std::optional<spatial2d::CellGrid2D> path = WaveFunctionCollapse2D::generate(rules, {.width = 12, .height = 1}, random);
@@ -80,8 +80,8 @@ TEST(Tiling2DTest, WaveFunctionCollapseLearnsFromASample) {
 
     const WaveFunctionCollapse2D::Rules rules = WaveFunctionCollapse2D::Rules::fromSample(sample, {.periodic = true});
     EXPECT_EQ(rules.getTileCount(), 3U);
-    EXPECT_TRUE(rules.isAllowed(2, 0, WaveFunctionCollapse2D::Direction::Right));
-    EXPECT_FALSE(rules.isAllowed(0, 2, WaveFunctionCollapse2D::Direction::Right));
+    EXPECT_TRUE(rules.isAllowed(2, 0, Side2D::Right));
+    EXPECT_FALSE(rules.isAllowed(0, 2, Side2D::Right));
     EXPECT_FLOAT_EQ(rules.getWeight(1), 8.0F);
 
     math::Random random(2);

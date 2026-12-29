@@ -42,8 +42,6 @@ The module has these functions. Each one is described in the section of what it 
 | [`procedural2d.autotile8(grid, value, options)`](#procedural2dautotile8grid-value-options) | A grid of blob indexes | [Autotiling](#autotiling) |
 | [`procedural2d.autotileWang(colors, wangSet, options)`](#procedural2dautotilewangcolors-wangset-options) | A grid of the tile ids of a Wang set | [Autotiling](#autotiling) |
 
-The fields `procedural2d.north`, `procedural2d.east`, `procedural2d.south` and `procedural2d.west` are the [sides of a maze cell](#procedural2dnorth-procedural2deast-procedural2dsouth-procedural2dwest).
-
 ### Seeds, maps and promises
 
 Every generator draws its random numbers from a generator. Give it a `Random` of [`haylen.math`](math.md#random) in the `random` field, and it advances as the generator draws. Or give a `seed` field, an integer, and the function makes a new generator from it. The seed is `0` when the options have neither.
@@ -438,18 +436,6 @@ async.spawn(function()
 end)
 ```
 
-#### procedural2d.north, procedural2d.east, procedural2d.south, procedural2d.west
-
-The sides of a maze cell as bits of a mask: `procedural2d.north` is `1`, `procedural2d.east` is `2`, `procedural2d.south` is `4` and `procedural2d.west` is `8`. Test a side with the `&` operator of Lua.
-
-```lua
-local procedural2d = require('haylen.procedural2d')
-
-local maze = procedural2d.maze({width = 8, height = 8, seed = 1})
-local exits = maze:openings(0, 0)
-print(exits & procedural2d.east ~= 0, exits & procedural2d.south ~= 0, exits & procedural2d.north ~= 0)
-```
-
 ### Wave Function Collapse
 
 Wave Function Collapse fills a map with tiles so that every pair of neighbors follows adjacency rules. A rule says that one tile may sit on one side of another. This is the simple tiled model of the algorithm.
@@ -782,37 +768,38 @@ local procedural2d = require('haylen.procedural2d')
 
 local corridor = procedural2d.newMaze(4, 1)
 for x = 0, 2 do
-    corridor:open(x, 0, procedural2d.east)
+    corridor:open(x, 0, 'right')
 end
-print(corridor.passageCount, corridor:openings(1, 0)) -- 3 10
+local sides = corridor:openings(1, 0)
+print(corridor.passageCount, sides.left, sides.right, sides.up) -- 3 true true false
 ```
 
 ### maze:openings(x, y)
 
-Returns the sides of a cell that are open, as a mask of [`procedural2d.north`, `procedural2d.east`, `procedural2d.south` and `procedural2d.west`](#procedural2dnorth-procedural2deast-procedural2dsouth-procedural2dwest).
+Returns the sides of a cell as one table with the booleans `right`, `down`, `left` and `up`, each `true` where the wall on that side is open.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
 
 local maze = procedural2d.maze({width = 8, height = 8, seed = 1})
 local exits = maze:openings(3, 3)
-for _, side in ipairs({'north', 'east', 'south', 'west'}) do
-    if exits & procedural2d[side] ~= 0 then
-        print('The cell opens to the ' .. side .. '.')
+for side, open in pairs(exits) do
+    if open then
+        print('An open side: ' .. side)
     end
 end
 ```
 
 ### maze:open(x, y, side)
 
-Opens the wall on one side of a cell, and the matching wall of the neighbor on that side. The argument `side` is one of the four side values. A wall on the edge of the maze, or a `side` that is not one side, raises `Only walls between two cells of the maze can open.`
+Opens the wall on one side of a cell, and the matching wall of the neighbor on that side. The argument `side` is `'right'`, `'down'`, `'left'` or `'up'`, the sides that the rules of [Wave Function Collapse](#wave-function-collapse) take too. A wall on the edge of the maze raises `Only walls between two cells of the maze can open.`
 
 ```lua
 local procedural2d = require('haylen.procedural2d')
 
 local room = procedural2d.newMaze(2, 2)
-room:open(0, 0, procedural2d.south)
-print(room:openings(0, 1) == procedural2d.north) -- true
+room:open(0, 0, 'down')
+print(room:openings(0, 1).up) -- true
 ```
 
 ### maze:toGrid()
@@ -989,7 +976,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `The dungeon and its leaves must fit the smallest room with its padding.` | The map or `minLeafSize` is too small for one room. |
 | `A maze needs at least one cell on each side and a tile grid of at most 16777216 cells.` | A side of a maze is below 1, or the maze is too large. |
 | `The cell is outside the maze.` | A method of a maze got a cell outside it. |
-| `Only walls between two cells of the maze can open.` | The method `maze:open` got a wall on the edge or a value that is not one side. |
+| `Only walls between two cells of the maze can open.` | The method `maze:open` got a wall on the edge of the maze. |
 | `Wave function collapse needs from 1 to 4096 tiles.` | The rules have no sample and no tiles, or a `tiles` outside 1 to 4096. |
 | `The rules have no tile <tile>.` | A rule or a weight names a tile beyond the tile count. |
 | `Tile weights must be finite and cannot be negative.` | A weight of the rules is negative or not finite. |

@@ -6,8 +6,8 @@
 #include <optional>
 #include <string_view>
 
+#include "haylen/2d/procedural/Side2D.hpp"
 #include "haylen/2d/spatial/CellGrid2D.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/procedural/TileRules.hpp"
 #include "haylen/procedural/TileSolver.hpp"
 
@@ -25,14 +25,6 @@ class WaveFunctionCollapse2D final {
     static constexpr std::size_t kMaxStates = procedural::TileSolver::kMaxStates;
     static constexpr int kMaxAttempts = procedural::TileSolver::kMaxAttempts;
 
-    // The directions follow the sides of `procedural::TileRules`.
-    enum class Direction : std::uint8_t {
-        Right,
-        Down,
-        Left,
-        Up,
-    };
-
     // How a sample teaches its rules. A periodic sample also pairs the cells across opposite edges.
     struct Learning {
         bool periodic = false;
@@ -48,11 +40,11 @@ class WaveFunctionCollapse2D final {
         [[nodiscard]] static Rules fromSample(const spatial2d::CellGrid2D& sample, const Learning& learning);
 
         // Lets `second` sit on the given side of `first`, which also lets `first` sit on the opposite side of `second`. Throws `std::out_of_range` for unknown tiles.
-        void allow(std::size_t first, std::size_t second, Direction direction);
+        void allow(std::size_t first, std::size_t second, Side2D side);
         // Tiles with a weight of 0 never appear. Throws `std::out_of_range` for unknown tiles and `std::invalid_argument` for a weight that is negative or not finite.
         void setWeight(std::size_t tile, float weight);
 
-        [[nodiscard]] bool isAllowed(std::size_t first, std::size_t second, Direction direction) const noexcept;
+        [[nodiscard]] bool isAllowed(std::size_t first, std::size_t second, Side2D side) const noexcept;
         [[nodiscard]] float getWeight(std::size_t tile) const noexcept {
             return rules.getWeight(tile);
         }
@@ -91,11 +83,3 @@ class WaveFunctionCollapse2D final {
 };
 
 } // namespace haylen::procedural2d
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::procedural2d::WaveFunctionCollapse2D::Direction> : EnumTable<haylen::procedural2d::WaveFunctionCollapse2D::Direction> {
-    static constexpr std::array<Entry, 4> kNames{{{"right", Value::Right}, {"down", Value::Down}, {"left", Value::Left}, {"up", Value::Up}}};
-};
-
-} // namespace haylen::core
