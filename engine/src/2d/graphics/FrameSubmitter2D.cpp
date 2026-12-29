@@ -858,22 +858,29 @@ std::uint8_t FrameSubmitter2D::getBlend(const Command2D& command, const Draws& d
 
 // Most of what fills a screen is a texture, a color or plain text outside every fade, which programs without the other steps draw.
 std::uint8_t FrameSubmitter2D::getFeatures(const Command2D& command, PassTarget2D pass, TextureForm form) const noexcept {
-    const bool fills = command.program == Program2D::Sprite || command.program == Program2D::Mesh || command.program == Program2D::Shape;
     const bool text = command.program == Program2D::PlainText;
-    if ((!fills && !text) || pass == PassTarget2D::LitScene || command.fade != 0) {
+    const bool fills = text || command.program == Program2D::Sprite || command.program == Program2D::Mesh || command.program == Program2D::Shape;
+    if (!fills || pass == PassTarget2D::LitScene || command.fade != 0 || (!text && form == TextureForm::PixelArt)) {
         return command.features;
     }
 
-    if (text) {
-        return RendererState2D::kDirectFeature;
-    }
-
-    if (form == TextureForm::PixelArt) {
+    const bool solid = !text && form == TextureForm::White && (command.program != Program2D::Shape || command.even);
+    if (!takesSmall(command, solid)) {
         return command.features;
     }
 
-    const bool solid = form == TextureForm::White && (command.program != Program2D::Shape || command.even);
     return solid ? RendererState2D::kSolidFeature : RendererState2D::kDirectFeature;
+}
+
+// The small programs of shapes and glyphs write colors multiplied by their alpha, which the blend `opaque` would keep that way. A color that varies over its draw, from a texture or the vertices of a mesh, reaches the fragment stage before its alpha multiplies it, which `multiply` and `screen` need, and a shape multiplies its texels by their alpha, which those of the blend `premultiplied` hold already.
+bool FrameSubmitter2D::takesSmall(const Command2D& command, bool solid) noexcept {
+    const RendererState2D::OutputColors colors = RendererState2D::getOutputColors(command.blend);
+    if (command.program == Program2D::PlainText || command.program == Program2D::Shape) {
+        const bool texels = command.program == Program2D::Shape && !solid;
+        return command.blend != graphics::BlendMode::Type::Opaque && !(texels && colors == RendererState2D::OutputColors::Premultiplied);
+    }
+
+    return colors != RendererState2D::OutputColors::Premultiply || (solid && command.program == Program2D::Sprite);
 }
 
 // Counted draws read white wherever they would read an image that the frame never drew.
@@ -1757,7 +1764,8 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
 
         const TextureForm form = getTextureForm(*command.texture, command.program == Program2D::Batch);
         const std::uint8_t blend = getBlend(command, draws);
-        const gpu::Device::Pipeline pipeline = shade.material != nullptr ? state.getMaterialPipeline(*shade.material, command.program, blend, pass, passLayout) : state.getPipeline(command.program, blend, pass, passLayout, getFeatures(command, pass, form));
+        const std::uint8_t features = shade.material != nullptr ? std::uint8_t{0} : getFeatures(command, pass, form);
+        const gpu::Device::Pipeline pipeline = shade.material != nullptr ? state.getMaterialPipeline(*shade.material, command.program, blend, pass, passLayout) : state.getPipeline(command.program, blend, pass, passLayout, features);
         const bool fresh = pipeline.id != currentPipeline.id;
         if (fresh) {
             state.getGpu().applyPipeline(pipeline);
@@ -1767,8 +1775,11 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
 
         const math::Vec2 size{static_cast<float>(command.texture->getWidth()), static_cast<float>(command.texture->getHeight())};
         if (fresh || size != currentSize || command.transform != currentTransform || command.tint != currentTint || command.fade != currentFade || form != currentForm || command.part != currentPart) {
-            applyUniforms(placed, command.blend, passRect.getSize(), getTexels(command, size));
-            applyDraw(command.fade, command.transform, form, command.tint);
+            applyUniforms(placed, command.blend, passRect.getSize(), getTexels(command, size), command.tint);
+            if (!RendererState2D::isSmall(command.program, features)) {
+                applyDraw(command.fade, command.transform, form, command.tint);
+            }
+
             currentTransform = command.transform;
             currentTint = command.tint;
             currentFade = command.fade;
@@ -2370,10 +2381,10 @@ std::array<float, 4> FrameSubmitter2D::getTexels(const Command2D& command, math:
     return {part.x, part.y, part.width, part.height};
 }
 
-void FrameSubmitter2D::applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport, const std::array<float, 4>& texels) {
+void FrameSubmitter2D::applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport, const std::array<float, 4>& texels, math::Color tint) {
     const bool across = (state.getGpu().getPassTurns() & 1) != 0;
     const std::array<float, 2> pixels = across ? std::array{viewport.y, viewport.x} : std::array{viewport.x, viewport.y};
-    const VertexParams params{.viewProjection = matrix, .premultiply = static_cast<float>(RendererState2D::getOutputColors(blend)), .viewport = pixels, .texels = texels};
+    const VertexParams params{.viewProjection = matrix, .premultiply = static_cast<float>(RendererState2D::getOutputColors(blend)), .viewport = pixels, .texels = texels, .tint = {tint.r, tint.g, tint.b, tint.a}};
     applyBlock(RendererState2D::kVertexBlock, params);
 }
 

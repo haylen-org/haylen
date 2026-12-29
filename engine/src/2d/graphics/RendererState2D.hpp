@@ -110,7 +110,7 @@ struct RendererState2D {
 
     // The bind slots of the programs of the renderer, which their sources declare with `layout(binding = ...)` and `getProgram` checks against the reflection of their packages. Every program reads its view projection from the vertex block slot, its fade and the form of its texture from the draw block slot and the lighting of lit passes from the lit block slot, which the shader library reserves.
     static constexpr int kVertexBlock = 0;
-    static constexpr std::uint32_t kVertexBlockSize = 96;
+    static constexpr std::uint32_t kVertexBlockSize = 112;
     static constexpr std::uint32_t kLitBlockSize = 32;
     static constexpr int kFragmentBlock = 1;
     static constexpr int kPolygonBlock = 2;
@@ -469,6 +469,12 @@ struct RendererState2D {
     // Returns the pipeline blend of a blend mode, which mixes what the shader wrote with the target, so every mode but `premultiplied` blends the straight colors of a draw.
     [[nodiscard]] static gpu::Device::Blend blendState(graphics::BlendMode::Type mode) noexcept;
 
+    // Tells whether a draw takes a small program of its kind, whose vertex stage finds the whole color of the draw, so its fragment stage reads no block of the draw.
+    [[nodiscard]] static bool isSmall(Program2D program, std::uint8_t features) noexcept;
+
+    // Tells whether a program writes its colors multiplied by their alpha whatever the blend of the draw, as the small programs of shapes and glyphs do, which scale one color by the coverage of the pixel.
+    [[nodiscard]] static bool writesPremultiplied(Program2D program, std::uint8_t features) noexcept;
+
     // The blend of the pipelines of the view of overdraw, which stands beside the blend modes in the keys of the pipelines: it multiplies what lies under a draw by the blend color of the pass and leaves out what the shader writes.
     static constexpr std::uint8_t kOverdrawBlend = 0xFF;
 
@@ -573,7 +579,7 @@ struct RendererState2D {
     // Records one shadow of a box.
     void addBoxShadow(const BoxInstance2D::Part& part, const Box2D::Shadow& shadow, float margin, const DrawOrder2D& order, float standingY);
     [[nodiscard]] static std::span<const Input> getPairedInputs(Program2D program) noexcept;
-    [[nodiscard]] Targets describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const;
+    [[nodiscard]] Targets describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, bool premultiplied) const;
 
     // Makes a pipeline of a program of a package with the layout of a program of the renderer and the colors of a pass target.
     [[nodiscard]] graphics::GpuObject<gpu::Device::Pipeline> makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features = 0);

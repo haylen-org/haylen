@@ -92,6 +92,7 @@ class FrameSubmitter2D final {
 
         // Half a texel in the first two numbers, or for shapes the start and the size of the part of the texture that they show.
         std::array<float, 4> texels{};
+        Vector tint{1.0F, 1.0F, 1.0F, 1.0F};
     };
 
     // The parameters of the fragment stage of a draw as the shader library reads them: the slopes along x, the slopes along y and the offsets of the first four edges of its fade, then of the next four, where the slots past the last edge cover every point, the tint that multiplies its result, the count of its edges and the form of its texture.
@@ -506,6 +507,7 @@ class FrameSubmitter2D final {
     void countGroup(std::optional<std::size_t> image, const Draws& draws);
     [[nodiscard]] static std::uint8_t getBlend(const Command2D& command, const Draws& draws) noexcept;
     [[nodiscard]] std::uint8_t getFeatures(const Command2D& command, PassTarget2D pass, TextureForm form) const noexcept;
+    [[nodiscard]] static bool takesSmall(const Command2D& command, bool solid) noexcept;
     [[nodiscard]] BoundImage getWhite() const;
 
     // Returns how many records of the instance stream each instance of a command reads.
@@ -541,7 +543,7 @@ class FrameSubmitter2D final {
     void drawDistanceField(const Command2D& command, const Matrix& matrix);
 
     // Applies the vertex block of a draw, whose texture has a size in texels.
-    void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport, const std::array<float, 4>& texels);
+    void applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport, const std::array<float, 4>& texels, math::Color tint = math::Color::white());
     [[nodiscard]] static std::array<float, 4> getHalfTexel(math::Vec2 textureSize) noexcept;
 
     // What the vertex stage of a command reads of its texture.

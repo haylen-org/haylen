@@ -1,5 +1,10 @@
 // The parameters of the fragment stage of a draw. Its tint multiplies its color and alpha, and its fade fades its alpha out toward the edges of the fades around it. Each of the eight edges covers a point by `x * point.x + y * point.y + offset`, clamped to 0 and 1, and the coverages of the edges multiply, where an edge that fades nothing covers every point with 1. The count of edges lets a draw without a fade skip it and a fade of four edges or fewer read only the first four. The form of its texture lets its lookups skip work. Every vertex stage of a program that reads the fade passes `haylen_output_point`, the point of the canvas it draws at.
 @block haylen_draw
+#ifdef HAYLEN_SMALL
+// The renderer feeds a small program no block of the draw, so none of its functions may read one.
+const vec4 haylen_draw_tint = vec4(1.0);
+const float haylen_texture_form = 0.0;
+#else
 layout(binding=6) uniform haylen_draw_params {
     vec4 haylen_fade_x;
     vec4 haylen_fade_y;
@@ -12,12 +17,16 @@ layout(binding=6) uniform haylen_draw_params {
     // 0 when the filter of the texture is `pixelArt`, whose lookups keep the inside of every texel flat, 1 when it has mip levels or a batch picks one of several textures, 2 when it has a single level, which lookups read without slopes, and 3 for the white texture, whose texels are all 1.
     float haylen_texture_form;
 };
+#endif
 
+#ifdef HAYLEN_SMALL
+const vec2 haylen_output_point = vec2(0.0);
+#else
 in vec2 haylen_output_point;
+#endif
 
-// A program of the engine for draws outside every fade defines `HAYLEN_UNFADED`, since a modest GPU pays for a branch that no draw takes.
 mediump float haylen_fade() {
-#ifdef HAYLEN_UNFADED
+#ifdef HAYLEN_SMALL
     return 1.0;
 #else
     if (haylen_fade_count < 0.5) {
@@ -39,7 +48,11 @@ mediump float haylen_fade() {
 // Writes the result of a fragment shader, which a shape fades by how much of the pixel it covers and every draw by its fade. Lit canvases compile it with `HAYLEN_LIT`, which fills four images at once: the color, the emission, the surface normal with its specular strength, and the light mask, layer and shininess that the light pass reads. Every vertex stage of a program that writes through it passes `haylen_output_premultiply`, which is 0 when the blend mode of the draw takes straight colors, 1 when it expects colors premultiplied by their alpha, which the output premultiplies, and 2 when the colors of the draw hold their alpha already, as the image of a group does, so the tint, the coverage and the fade scale every channel of them.
 @block haylen_output
 @include_block haylen_draw
+#ifdef HAYLEN_SMALL
+const float haylen_output_premultiply = 0.0;
+#else
 flat in float haylen_output_premultiply;
+#endif
 
 // Tints the result, and fades it by the coverage of a shape and by the fade of the draw. Colors and coverages take the medium precision that a modest GPU computes twice as fast, while points and distances keep the full one. No parameter of a function takes it, since the Vulkan driver of the Adreno 610 links no program that has one.
 mediump vec4 haylen_output_shade(vec4 result) {
@@ -95,6 +108,13 @@ void haylen_output_surface(vec4 result, vec2 normal, float specular, float shini
 
 void haylen_output(vec4 result) {
     haylen_output_surface(result, vec2(0.0), 0.0, 0.0);
+}
+#elif defined(HAYLEN_SMALL)
+out vec4 frag_color;
+
+// The small programs of the engine draw outside every fade with colors that their vertex stage finished, since a modest GPU pays for every step in every pixel.
+void haylen_output(vec4 result) {
+    frag_color = result;
 }
 #else
 out vec4 frag_color;

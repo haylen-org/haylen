@@ -8,8 +8,8 @@
 @feature lit HAYLEN_LIT
 
 // The programs of the engine add two features for the draws that most apps fill the screen with, both outside every fade: `direct` for a texture whose filter is not `pixelArt` and `solid` for the white texture, whose shapes are rectangles and circles. Both leave the other steps out, since a modest GPU pays for the branches that no draw takes.
-@feature direct HAYLEN_DIRECT HAYLEN_UNFADED
-@feature solid HAYLEN_SOLID HAYLEN_UNFADED
+@feature direct HAYLEN_DIRECT HAYLEN_SMALL
+@feature solid HAYLEN_SOLID HAYLEN_SMALL
 @variants * [batch|text|mesh|shape] [lit]
 
 // How much longer than half a pixel the steps to the right, in `xy`, and down, in `zw`, reach from a point of a glyph to read how its field changes, in texels. The filter of a GPU tells 256 places inside a texel apart, so a glyph drawn so large that half a pixel crosses only a few of them reads the field a quarter of a texel away.
@@ -34,6 +34,8 @@ layout(binding=0) uniform haylen_vs_params {
     // Half a texel of the texture of the draw in texture coordinates, or 0 for a program that reads the size of its texture itself.
     vec2 haylen_half_texel;
 #endif
+    // The tint of the draw, which the small programs of the engine multiply into its colors here.
+    vec4 haylen_vertex_tint;
 };
 
 #ifdef HAYLEN_MESH
@@ -68,15 +70,27 @@ in float instance_texture;
 #endif
 
 // The values of an instance hold across its quad, so they reach the fragment stage flat, without the work of interpolating them, while the vertices of a mesh each have their own color.
-out vec2 uv;
 #ifdef HAYLEN_MESH
 out vec4 color;
 #else
 flat out vec4 color;
 #endif
-// Every GPU links at most 15 locations between the stages, so each kind of draw hands over only the values that differ between its instances, and the fragment stage knows the others.
+// Every GPU links at most 15 locations between the stages, so each kind of draw hands over only the values that differ between its instances, and the fragment stage knows the others. A small program keeps what its fragment stage never reads in the vertex stage.
+#if defined(HAYLEN_SOLID) || (defined(HAYLEN_SMALL) && defined(HAYLEN_TEXT))
+vec2 uv;
+vec4 haylen_flash;
+#else
+out vec2 uv;
 #if !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
 flat out vec4 haylen_flash;
+#endif
+#endif
+#ifdef HAYLEN_SMALL
+vec4 haylen_source;
+vec2 haylen_transform;
+vec3 haylen_text_style;
+#else
+#if !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
 flat out vec4 haylen_source;
 #endif
 #ifndef HAYLEN_MESH
@@ -85,7 +99,8 @@ flat out vec2 haylen_transform;
 #ifdef HAYLEN_TEXT
 flat out vec3 haylen_text_style;
 #endif
-#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
+#endif
+#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE) && !defined(HAYLEN_TEXT)
 // The texels of the source, half a texel in from its sides, which hold across the quad.
 flat out vec4 haylen_inset;
 #endif
@@ -101,8 +116,13 @@ flat out vec4 haylen_shape_form;
 flat out vec4 haylen_shape_radii;
 flat out vec4 haylen_shape_border;
 #endif
+#ifdef HAYLEN_SMALL
+float haylen_output_premultiply;
+vec2 haylen_output_point;
+#else
 flat out float haylen_output_premultiply;
 out vec2 haylen_output_point;
+#endif
 #ifdef HAYLEN_TEXT
 // The point of the quad of a glyph from 0 to 1 across its whole field, which depends only on where the quad lies, so the fragment stage finds the same spot of the glyph wherever its atlas holds it.
 out vec2 haylen_glyph_corner;
@@ -128,6 +148,38 @@ vec4 haylen_instance_source(float flags) {
     float span = exp2(mod(floor(flags / 8.0), 16.0));
     float shift = floor(flags / 128.0) * span * 0.5;
     return instance_uv * span - shift;
+}
+#endif
+
+#ifdef HAYLEN_SMALL
+// A color of a small program with the tint of the draw, whose alpha scales every channel of a color that holds its alpha already.
+vec4 haylen_tinted(vec4 value) {
+    vec4 tint = haylen_vertex_tint;
+    return value * (haylen_premultiply > 1.5 ? vec4(tint.rgb * tint.a, tint.a) : tint);
+}
+
+// The same color multiplied by its alpha, so the fragment stage scales it by a coverage as a whole.
+vec4 haylen_premultiplied(vec4 value) {
+    vec4 tinted = haylen_tinted(value);
+    return haylen_premultiply > 1.5 ? tinted : vec4(tinted.rgb * tinted.a, tinted.a);
+}
+
+// The vertex stage of a small program finds the whole color of the draw, so the fragment stage asks nothing about it. A picture multiplies its texels with one color and adds the other, the flash, a color alone takes the flash here, and shapes and text take their colors multiplied by their alpha.
+void haylen_small_colors() {
+#if defined(HAYLEN_SHAPE)
+    color = haylen_premultiplied(color);
+    haylen_shape_border = haylen_premultiplied(haylen_shape_border);
+#elif defined(HAYLEN_TEXT)
+    color = haylen_premultiplied(color);
+#elif defined(HAYLEN_MESH)
+    color = haylen_tinted(color);
+#elif defined(HAYLEN_SOLID)
+    vec4 flashed = vec4(mix(color.rgb, haylen_flash.rgb, haylen_flash.a), color.a);
+    color = haylen_premultiply > 0.5 ? haylen_premultiplied(flashed) : haylen_tinted(flashed);
+#else
+    color = haylen_tinted(vec4(color.rgb * (1.0 - haylen_flash.a), color.a));
+    haylen_flash = haylen_tinted(vec4(haylen_flash.rgb * haylen_flash.a, 0.0));
+#endif
 }
 #endif
 
@@ -235,7 +287,7 @@ void haylen_vertex_main() {
 #endif
     uv = mix(source.xy, source.zw, texel);
     haylen_source = vec4(min(source.xy, source.zw), max(source.xy, source.zw));
-#ifdef HAYLEN_DIRECT
+#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_TEXT)
     vec2 margin = haylen_half_texel;
     vec2 center = (haylen_source.xy + haylen_source.zw) * 0.5;
     haylen_inset = vec4(min(haylen_source.xy + margin, center), max(haylen_source.zw - margin, center));
@@ -247,6 +299,9 @@ void haylen_vertex_main() {
     haylen_data = instance_data;
     haylen_texture_index = instance_texture;
 #endif
+#endif
+#ifdef HAYLEN_SMALL
+    haylen_small_colors();
 #endif
 }
 @end
@@ -277,30 +332,37 @@ layout(binding=31) uniform texture2D sprite_texture_7;
 #endif
 #endif
 
-in vec2 uv;
 #ifdef HAYLEN_MESH
 in vec4 color;
 #else
 flat in vec4 color;
 #endif
-#if !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
-flat in vec4 haylen_flash;
-flat in vec4 haylen_source;
+#if defined(HAYLEN_SOLID) || (defined(HAYLEN_SMALL) && defined(HAYLEN_TEXT))
+const vec2 uv = vec2(0.0);
 #else
+in vec2 uv;
+#endif
+#if defined(HAYLEN_MESH) || defined(HAYLEN_SHAPE) || defined(HAYLEN_SOLID) || (defined(HAYLEN_SMALL) && defined(HAYLEN_TEXT))
 const vec4 haylen_flash = vec4(0.0);
-const vec4 haylen_source = vec4(0.0, 0.0, 1.0, 1.0);
-#endif
-#ifndef HAYLEN_MESH
-flat in vec2 haylen_transform;
 #else
-const vec2 haylen_transform = vec2(0.0);
+flat in vec4 haylen_flash;
 #endif
-#ifdef HAYLEN_TEXT
+#if defined(HAYLEN_MESH) || defined(HAYLEN_SHAPE) || defined(HAYLEN_SMALL)
+const vec4 haylen_source = vec4(0.0, 0.0, 1.0, 1.0);
+#else
+flat in vec4 haylen_source;
+#endif
+#if defined(HAYLEN_MESH) || defined(HAYLEN_SMALL)
+const vec2 haylen_transform = vec2(0.0);
+#else
+flat in vec2 haylen_transform;
+#endif
+#if defined(HAYLEN_TEXT) && !defined(HAYLEN_SMALL)
 flat in vec3 haylen_text_style;
 #else
 const vec3 haylen_text_style = vec3(0.0);
 #endif
-#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
+#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE) && !defined(HAYLEN_TEXT)
 flat in vec4 haylen_inset;
 #endif
 #ifdef HAYLEN_BATCH
@@ -597,7 +659,21 @@ vec2 haylen_draw_point(vec2 size) {
 // A texel of the draw multiplied by the draw color and mixed toward the flash color by its alpha, which a shape paints with its border, since shapes never flash.
 mediump vec4 haylen_tint(vec4 texel) {
     mediump vec4 tone = color;
-#ifdef HAYLEN_SHAPE
+#if defined(HAYLEN_SMALL) && defined(HAYLEN_SHAPE)
+    mediump vec2 cover = haylen_shape_cover();
+    mediump vec4 border = haylen_shape_border;
+#ifdef HAYLEN_DIRECT
+    tone *= vec4(texel.rgb * texel.a, texel.a);
+#endif
+    return tone * cover.y + border * (cover.x - cover.y);
+#elif defined(HAYLEN_SMALL) && defined(HAYLEN_SOLID)
+    return tone;
+#elif defined(HAYLEN_SMALL) && defined(HAYLEN_MESH)
+    return texel * tone;
+#elif defined(HAYLEN_SMALL)
+    mediump vec4 flash = haylen_flash;
+    return texel * tone + flash;
+#elif defined(HAYLEN_SHAPE)
     return haylen_shape_paint(texel * tone);
 #else
     mediump vec4 flash = haylen_flash;
@@ -619,7 +695,7 @@ vec4 haylen_sprite(vec2 point) {
 // The sprite at the texture coordinate of the draw, which is how sprites, meshes and shapes draw. The coordinate moves linearly across the draw and the move inside the source only stops it, so the texture takes the mip level from the coordinate itself, the level that `haylen_texture` picks for it, without the lookup by gradients. A draw of the white texture skips the lookup, and the lookup of a batch, which picks one of its textures, takes the slopes of the coordinate.
 mediump vec4 haylen_draw_sprite() {
     mediump vec4 texel = vec4(1.0);
-#if defined(HAYLEN_DIRECT)
+#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_TEXT)
 #if defined(HAYLEN_MESH)
     texel = texture(sampler2D(sprite_texture, sprite_sampler), uv);
 #elif defined(HAYLEN_SHAPE)
@@ -673,7 +749,12 @@ vec4 haylen_text_at(vec2 at, vec4 texels, vec4 steps, vec2 stretch) {
     float distance = haylen_text_field(at, texels);
 #ifdef HAYLEN_TEXT_PLAIN
     float smoothing = max(haylen_text_smoothing(at, texels, steps, stretch) * 0.7, 0.0001);
-    return vec4(color.rgb, color.a * smoothstep(0.5 - smoothing, 0.5 + smoothing, distance));
+    mediump float share = smoothstep(0.5 - smoothing, 0.5 + smoothing, distance);
+#ifdef HAYLEN_SMALL
+    return color * share;
+#else
+    return vec4(color.rgb, color.a * share);
+#endif
 #else
     if (haylen_text_style.y > 0.0) {
         vec2 spread = vec2(haylen_text_style.y * (texels.z - texels.x), 0.0);

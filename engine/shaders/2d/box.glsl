@@ -16,6 +16,7 @@ layout(binding=0) uniform haylen_vs_params {
     // The size of the viewport of the pass in pixels, which turns lengths of the canvas into pixels.
     vec2 haylen_viewport;
     vec2 haylen_half_texel;
+    vec4 haylen_vertex_tint;
 };
 
 in vec2 corner;

@@ -47,10 +47,11 @@ namespace haylen::graphics2d {
 // The transforms, tints and clips that the draws of a canvas take from the stacks of the renderer, as the null device records the draws of a frame.
 class Renderer2DPlacementTest : public ::testing::Test {
   protected:
-    // The slots of the uniform blocks of the 2D programs, whose vertex block opens with the view projection, whose draw block holds the tint after six vectors of the fade and whose fragment block of a distance field ends with its sizes, its light and its area.
+    // The slots of the uniform blocks of the 2D programs, whose vertex block opens with the view projection, whose draw block, which the small programs leave out, holds the tint after six vectors of the fade, where the vertex block holds it too, and whose fragment block of a distance field ends with its sizes, its light and its area.
     static constexpr int kVertexSlot = 0;
     static constexpr int kDrawSlot = 6;
     static constexpr int kFieldSlot = 1;
+    static constexpr std::size_t kMatrixSize = 64;
     static constexpr std::size_t kTintOffset = 96;
 
     Renderer2DPlacementTest() {
@@ -72,7 +73,7 @@ class Renderer2DPlacementTest : public ::testing::Test {
         return fixture.engine().getService<haylen::graphics2d::Renderer2D>();
     }
 
-    // Draws one frame with the function and returns the draws the device recorded that read the draw block of the 2D programs.
+    // Draws one frame with the function and returns the draws of 2D programs that the device recorded.
     [[nodiscard]] std::vector<gpu::NullDevice::DrawRecord> drawFrame(std::function<void(Renderer2D&)> draw) {
         // clang-format off
         fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([draw = std::move(draw)](core::Engine& engine) {
@@ -83,7 +84,7 @@ class Renderer2DPlacementTest : public ::testing::Test {
 
         std::vector<gpu::NullDevice::DrawRecord> drawn;
         for (const gpu::NullDevice::DrawRecord& record : fixture.device().getGpu().getLastDraws()) {
-            if (!findBlock(record, kDrawSlot).empty()) {
+            if (findBlock(record, kVertexSlot).size() >= kMatrixSize) {
                 drawn.push_back(record);
             }
         }
@@ -111,7 +112,8 @@ class Renderer2DPlacementTest : public ::testing::Test {
     }
 
     [[nodiscard]] static math::Color tintOf(const gpu::NullDevice::DrawRecord& record) {
-        const std::span<const std::byte> block = findBlock(record, kDrawSlot);
+        const std::span<const std::byte> drawn = findBlock(record, kDrawSlot);
+        const std::span<const std::byte> block = drawn.empty() ? findBlock(record, kVertexSlot) : drawn;
         std::array<float, 4> tint{};
         EXPECT_GE(block.size(), kTintOffset + sizeof(tint));
         std::memcpy(tint.data(), block.data() + kTintOffset, sizeof(tint));

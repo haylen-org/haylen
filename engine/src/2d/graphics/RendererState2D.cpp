@@ -1215,6 +1215,14 @@ RendererState2D::OutputColors RendererState2D::getOutputColors(graphics::BlendMo
     return mode == Mode::Premultiplied ? OutputColors::Premultiplied : OutputColors::Straight;
 }
 
+bool RendererState2D::isSmall(Program2D program, std::uint8_t features) noexcept {
+    return features != 0 && (program == Program2D::Sprite || program == Program2D::Mesh || program == Program2D::Shape || program == Program2D::PlainText);
+}
+
+bool RendererState2D::writesPremultiplied(Program2D program, std::uint8_t features) noexcept {
+    return features != 0 && (program == Program2D::Shape || program == Program2D::PlainText);
+}
+
 gpu::Device::Blend RendererState2D::blendState(graphics::BlendMode::Type mode) noexcept {
     using Mode = graphics::BlendMode::Type;
     using Factor = gpu::Device::BlendFactor;
@@ -1386,11 +1394,15 @@ std::span<const RendererState2D::Input> RendererState2D::getPairedInputs(Program
     return kBatchInputs;
 }
 
-RendererState2D::Targets RendererState2D::describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout) const {
+RendererState2D::Targets RendererState2D::describeTargets(std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, bool premultiplied) const {
     using Mode = graphics::BlendMode::Type;
     using Factor = gpu::Device::BlendFactor;
     const auto mode = static_cast<Mode>(blend);
-    const gpu::Device::Blend blending = blend == kOverdrawBlend ? gpu::Device::Blend{.enabled = true, .sourceColor = Factor::Zero, .destinationColor = Factor::BlendColor, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One} : blendState(mode);
+    gpu::Device::Blend blending = blend == kOverdrawBlend ? gpu::Device::Blend{.enabled = true, .sourceColor = Factor::Zero, .destinationColor = Factor::BlendColor, .sourceAlpha = Factor::Zero, .destinationAlpha = Factor::One} : blendState(mode);
+    if (premultiplied && blending.sourceColor == Factor::SourceAlpha) {
+        blending.sourceColor = Factor::One;
+    }
+
     const gpu::Device::PixelFormat offscreen = device.getOffscreenFormat();
     Targets targets;
     switch (target) {
@@ -1423,7 +1435,7 @@ RendererState2D::Targets RendererState2D::describeTargets(std::uint8_t blend, Pa
 // Every input of the layout reads the vertex attribute of the program that has its name, wherever the compiler placed it.
 graphics::GpuObject<gpu::Device::Pipeline> RendererState2D::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::uint8_t features) {
     const Layout layout = describeLayout(program, features);
-    const Targets targets = describeTargets(blend, target, passLayout);
+    const Targets targets = describeTargets(blend, target, passLayout, writesPremultiplied(program, features));
     std::array<gpu::Device::VertexAttribute, gpu::Device::kMaxAttributes> attributes{};
     std::size_t count = 0;
     for (const std::span<const Input> group : layout.inputs) {
@@ -1496,17 +1508,17 @@ std::string_view RendererState2D::getProgramName(Program2D program, bool lit, st
         return "composite_plain";
     }
 
-    if (features != 0 && (program == Program2D::Sprite || program == Program2D::Mesh || program == Program2D::Shape)) {
+    if (isSmall(program, features)) {
         if (lit) {
             throw std::logic_error("The programs of draws outside every fade have no version for lit canvases.");
         }
 
+        if (program == Program2D::PlainText) {
+            return "text_plain_direct";
+        }
+
         const auto& [direct, solid] = kFastVariants[program == Program2D::Sprite ? 0U : (program == Program2D::Mesh ? 1U : 2U)];
         return features == kSolidFeature ? solid : direct;
-    }
-
-    if (features == kDirectFeature && program == Program2D::PlainText) {
-        return "text_plain_unfaded";
     }
 
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
