@@ -392,7 +392,7 @@ TEST_F(TileLayerCollision2DTest, FillsWhatTheShapesOfRandomGroundsFill) {
             {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{0.0F, 1.0F}, {1.0F - lean, 0.0F}, {1.0F - lean, 1.0F}}, {{lean, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{0.0F, lean}, {1.0F, lean}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{lean, 0.0F}, {1.0F - lean, 0.0F}, {1.0F - lean, 1.0F}, {lean, 1.0F}}, {{-lean, 0.3F}, {1.0F, 0.0F}, {1.0F, 1.0F}}, {{0.0F, 0.0F}, {1.0F, -lean}, {0.5F, 1.0F}}, {{-lean, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}, {{0.0F, 1.0F}, {1.0F + lean, 0.0F}, {1.0F, 1.0F}},
         };
         math::Random random(static_cast<std::uint64_t>(seed) + 1);
-        floor.destroy();
+        floor.remove();
         floor = world.addBody({.type = Body2D::Type::Static});
         TileLayerCollision2D tiles(floor, 1, {}, size);
         std::vector<math::Polygon2D::Outline> all;

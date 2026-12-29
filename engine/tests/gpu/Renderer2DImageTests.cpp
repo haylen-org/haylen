@@ -453,9 +453,9 @@ TEST_P(GpuRenderer2DTest, DrawsPathsAtEveryScale) {
         for (const float scale : scales) {
             const math::Transform2D upper = math::Transform2D::compose({x, 32.0F}, 0.2F, {scale, scale});
             const math::Transform2D lower = math::Transform2D::compose({x, 92.0F}, -0.3F, {scale, scale});
-            renderer.fillPath(star, {.color = math::Color::fromRgba8(255, 200, 60), .rule = math::Polygon2D::FillRule::EvenOdd}, {}, upper);
-            renderer.fillPath(leaf, {.color = math::Color::fromRgba8(90, 200, 110), .rule = math::Polygon2D::FillRule::EvenOdd}, {}, lower);
-            renderer.strokePath(leaf, {.width = 2.0F, .color = math::Color::white(), .join = graphics2d::Stroke2D::Join::Round}, {}, lower);
+            renderer.fillPath(star, {.color = math::Color::fromRgba8(255, 200, 60), .rule = math::Polygon2D::FillRule::EvenOdd}, {.transform = upper});
+            renderer.fillPath(leaf, {.color = math::Color::fromRgba8(90, 200, 110), .rule = math::Polygon2D::FillRule::EvenOdd}, {.transform = lower});
+            renderer.strokePath(leaf, {.width = 2.0F, .color = math::Color::white(), .join = graphics2d::Stroke2D::Join::Round}, {.transform = lower});
             x += 40.0F;
         }
     });

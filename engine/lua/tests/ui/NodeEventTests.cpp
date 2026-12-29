@@ -79,7 +79,7 @@ TEST_F(NodeEventTest, HandsTheClipboardAndRefusedCharactersToLua) {
     )");
     // clang-format on
     frames(2);
-    getFixture().device().setClipboard("a7", [](haylen::platform::SystemAnswer) {});
+    getFixture().device().writeClipboard("a7", [](haylen::platform::SystemAnswer) {});
     sendClipboardKey(haylen::input::Key::C);
     sendClipboardKey(haylen::input::Key::V);
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "copy paste:a7");
@@ -113,7 +113,7 @@ TEST_F(NodeEventTest, CopiesAndPastesOnACardWithoutAControl) {
     sendClipboardKey(haylen::input::Key::C);
     EXPECT_EQ(getUi().getBackend().getSystem().getClipboard(), "Meet at the harbor.");
 
-    getFixture().device().setClipboard("Bring a rope.", [](haylen::platform::SystemAnswer) {});
+    getFixture().device().writeClipboard("Bring a rope.", [](haylen::platform::SystemAnswer) {});
     sendClipboardKey(haylen::input::Key::V);
     EXPECT_EQ(getFixture().lua("return page:get('text').text"), "Bring a rope.");
 }

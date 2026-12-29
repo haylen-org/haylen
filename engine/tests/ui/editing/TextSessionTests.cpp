@@ -69,7 +69,7 @@ TEST_F(TextSessionTest, HandsThePlatformTheFieldsOfAFormBeforeOneOfThemEdits) {
     // clang-format off
     auto gui = ui.getUi().createGui(core::Json::parse(R"({"kind": "form", "children": [{"kind": "textField", "id": "user", "contentType": "username"}, {"kind": "secretField", "id": "password", "contentType": "password"}]})"), Placement::Screen);
     // clang-format on
-    ui.getUi().mount(gui, 0);
+    ui.getUi().mount(gui);
     gui->command(ui.getUi().getContext(), "user", "focus", core::Json::object());
     for (int frame = 0; frame < 5 && getInput().getPublished().empty(); ++frame) {
         ui.frames();

@@ -106,7 +106,7 @@ TEST_F(NodeKeyTest, HearsTheClipboardFromTheFocusInsideIt) {
     gui->listen("panel", Component::Notice::Paste, true);
     sendClipboardKey(input::Key::V);
     EXPECT_TRUE(getEventNames().empty());
-    getFixture().device().setClipboard("Three crates", [](platform::SystemAnswer) {});
+    getFixture().device().writeClipboard("Three crates", [](platform::SystemAnswer) {});
     sendClipboardKey(input::Key::C);
     sendClipboardKey(input::Key::X);
     sendClipboardKey(input::Key::V);

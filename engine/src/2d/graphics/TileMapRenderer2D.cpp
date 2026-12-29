@@ -429,7 +429,7 @@ void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& la
         baked = true;
         trim();
     } else if (view.visible) {
-        findAhead(layer, state, cache, view.visible->translated(-shift), options.ysort);
+        findAhead(layer, state, cache, view.visible->translated(-shift), options.ySort);
     }
 
     for (const auto& [key, region] : cache.regions) {

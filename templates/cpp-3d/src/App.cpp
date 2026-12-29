@@ -52,7 +52,7 @@ class App final : public haylen::core::Application {
 
             haylen::lighting3d::Light3D sun;
             sun.type = haylen::lighting3d::Light3D::Type::Directional;
-            sun.color = haylen::math::Color::fromHex(0xFFF1DCFFU);
+            sun.color = haylen::math::Color::fromHex(0xFFFFF1DCU);
             sun.intensity = 5.0F;
             sun.direction = haylen::math::Vec3{-0.5F, -0.8F, -0.6F}.getNormalized();
             sun.castsShadows = true;
@@ -61,9 +61,9 @@ class App final : public haylen::core::Application {
             // One unit is one meter, y points up, and a mesh lies around its middle.
             using haylen::graphics3d::Primitives3D;
             haylen::graphics::Device& device = engine.getGraphics();
-            add(device, Primitives3D::cylinder({.topRadius = 40.0F, .bottomRadius = 40.0F, .height = 0.2F, .radialSegments = 96}), 0x7FA65AFFU, 0.95F, -0.5F);
-            add(device, Primitives3D::cylinder({.topRadius = 1.7F, .bottomRadius = 1.9F, .height = 0.4F, .radialSegments = 64}), 0xD9C3A0FFU, 0.8F, -0.2F);
-            block = add(device, Primitives3D::roundedBox({.size = {1.3F, 1.3F, 1.3F}, .radius = 0.14F, .segments = 6}), 0xF2703DFFU, 0.35F, kBlockHeight);
+            add(device, Primitives3D::cylinder({.topRadius = 40.0F, .bottomRadius = 40.0F, .height = 0.2F, .radialSegments = 96}), 0xFF7FA65AU, 0.95F, -0.5F);
+            add(device, Primitives3D::cylinder({.topRadius = 1.7F, .bottomRadius = 1.9F, .height = 0.4F, .radialSegments = 64}), 0xFFD9C3A0U, 0.8F, -0.2F);
+            block = add(device, Primitives3D::roundedBox({.size = {1.3F, 1.3F, 1.3F}, .radius = 0.14F, .segments = 6}), 0xFFF2703DU, 0.35F, kBlockHeight);
 
             camera.position = {0.0F, 2.4F, 6.0F};
             camera.clear = haylen::graphics3d::Camera3D::Clear::Environment;

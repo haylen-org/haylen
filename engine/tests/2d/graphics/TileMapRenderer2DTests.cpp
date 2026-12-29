@@ -214,7 +214,7 @@ TEST(TileMapRenderer2DTest, BakesOneBlockInAFrameAheadOfAViewThatWalks) {
     map->height = 128;
     for (const std::string_view name : {"ground", "plants"}) {
         map->addLayer({.name = std::string(name)});
-        map->fill(name, spatial2d::CellGrid2D(512, 128, 0), 1);
+        map->fill(name, 0, 0, spatial2d::CellGrid2D(512, 128, 0), {.firstGid = 1});
     }
 
     for (const bool apart : {false, true}) {
