@@ -140,6 +140,22 @@ TEST_F(NodeEventTest, ReportsAPopupThatOpensAndCloses) {
     EXPECT_EQ(countEvents("mode:close"), 2U);
 }
 
+// A node that a scroll brings into its view and takes out of it tells both, once each, while it draws all the time.
+TEST_F(NodeEventTest, ReportsWhenAScrollBringsANodeIntoItsView) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "id": "page", "height": 200, "children": [{"kind": "column", "children": [{"kind": "card", "id": "first", "height": 100}, {"kind": "spacer", "height": 600}, {"kind": "card", "id": "last", "height": 100}]}]}]})", {{"first", {Notice::EnterView, Notice::LeaveView}}, {"last", {Notice::EnterView, Notice::LeaveView, Notice::Hide}}});
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"first:enterView"}));
+
+    clearEvents();
+    gui->command(getUi().getContext(), "page", "scrollTo", {{"offset", 600}, {"animated", false}});
+    frames(4);
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"first:leaveView", "last:enterView"}));
+
+    clearEvents();
+    gui->set("last", {{"visible", false}});
+    frames(2);
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"last:leaveView", "last:hide"}));
+}
+
 // A finger that lifts takes the pointer with it, so the button it tapped clicks once and stops being hovered.
 TEST_F(NodeEventTest, EndsTheHoverWhenAFingerLifts) {
     auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "button", "id": "tapped", "text": "Tap"}]})", {{"tapped", {Notice::Hover}}});

@@ -220,6 +220,8 @@ class Component {
         Swipe,
         Open,
         Close,
+        EnterView,
+        LeaveView,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -431,6 +433,22 @@ class Component {
 
         static void describe(core::TypeBuilder<PinchEnded>& type) {
             type.name("ComponentPinchEnded").category(core::TypeDescriptor::Category::Event).field<&PinchEnded::x>("x").field<&PinchEnded::y>("y").field<&PinchEnded::scale>("scale").field<&PinchEnded::rotation>("rotation").field<&PinchEnded::cancelled>("cancelled");
+        }
+    };
+
+    // A part of the node came into the view of the areas around it, such as a picture that a scroll brings up, or the last part of it left that view.
+    struct ViewEntered {
+        static constexpr std::string_view kName = "enterView";
+
+        static void describe(core::TypeBuilder<ViewEntered>& type) {
+            type.name("ComponentViewEntered").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct ViewLeft {
+        static constexpr std::string_view kName = "leaveView";
+
+        static void describe(core::TypeBuilder<ViewLeft>& type) {
+            type.name("ComponentViewLeft").category(core::TypeDescriptor::Category::Event);
         }
     };
 
@@ -1224,6 +1242,9 @@ class Component {
     void reportPinch(Context& context);
     void endPinch(Context& context, bool cancelled);
 
+    // Reports that the node came into the view of the areas around it or left it.
+    void reportView(Context& context, bool shown);
+
     // Reports a press that ended as a swipe.
     void reportSwipe(Context& context);
 
@@ -1394,6 +1415,9 @@ class Component {
     // Whether the popup of the node was open in the last frame.
     bool popupOpen = false;
 
+    // Whether a part of the node showed inside the clip of the areas around it in the last frame, for a node that listens to it.
+    bool inView = false;
+
     // The pinch on a node that listens to one, while two fingers hold it.
     std::unique_ptr<input::PinchMotion> pinch;
 
@@ -1472,7 +1496,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 27> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}}};
+    static constexpr std::array<Entry, 29> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}}};
 };
 
 } // namespace haylen::core

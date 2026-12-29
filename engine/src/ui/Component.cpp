@@ -151,7 +151,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<Swiped>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<ViewEntered>().event<ViewLeft>().event<Swiped>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
 }
 
@@ -1203,6 +1203,10 @@ void Component::draw(Context& context) {
         reportPointer(context);
     }
 
+    if (isListening(Notice::EnterView) || isListening(Notice::LeaveView)) {
+        reportView(context, Widgets::isVisible(context, bounds));
+    }
+
     context.dropItems(*this);
     if (!enabled) {
         context.endDisabled();
@@ -1749,6 +1753,18 @@ void Component::reportPinch(Context& context) {
     context.emit(*this, Pinched{.x = center.x, .y = center.y, .deltaX = moved.x, .deltaY = moved.y, .scale = pinch->getScale(), .rotation = pinch->getRotation()});
 }
 
+void Component::reportView(Context& context, bool shown) {
+    if (std::exchange(inView, shown) == shown) {
+        return;
+    }
+
+    if (shown && isListening(Notice::EnterView)) {
+        context.emit(*this, ViewEntered{});
+    } else if (!shown && isListening(Notice::LeaveView)) {
+        context.emit(*this, ViewLeft{});
+    }
+}
+
 void Component::followPopup(Context& context, bool open) {
     if (std::exchange(popupOpen, open) == open) {
         return;
@@ -1953,6 +1969,7 @@ void Component::stopDrawing(Context& context) {
     dragOver = false;
     endPinch(context, true);
     followPopup(context, false);
+    reportView(context, false);
 
     // A node that no longer draws is neither under the pointer, pressed nor focused.
     pointerState.clear();
