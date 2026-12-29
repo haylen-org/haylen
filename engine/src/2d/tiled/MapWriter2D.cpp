@@ -135,7 +135,7 @@ core::Json MapWriter2D::writeObject(const Object2D& object, std::string_view dir
 
 core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t firstGid, std::string_view directory) {
     core::Json entry{
-        {"firstgid", firstGid}, {"name", tileset.name}, {"class", tileset.type}, {"tilewidth", tileset.tileSize.x}, {"tileheight", tileset.tileSize.y}, {"tilecount", tileset.tileCount}, {"columns", tileset.columns}, {"margin", tileset.margin}, {"spacing", tileset.spacing}, {"objectalignment", tileset.objectAlignment}, {"tilerendersize", tileset.renderGridSize ? "grid" : "tile"}, {"fillmode", tileset.preserveAspect ? "preserve-aspect-fit" : "stretch"},
+        {"firstgid", firstGid}, {"name", tileset.name}, {"class", tileset.type}, {"tilewidth", tileset.tileSize.x}, {"tileheight", tileset.tileSize.y}, {"tilecount", tileset.tileCount}, {"columns", tileset.columns}, {"margin", tileset.margin}, {"spacing", tileset.spacing}, {"objectalignment", TiledNames2D::ObjectAlignments::name(tileset.objectAlignment)}, {"tilerendersize", tileset.renderGridSize ? "grid" : "tile"}, {"fillmode", tileset.preserveAspect ? "preserve-aspect-fit" : "stretch"},
     };
 
     if (tileset.image.empty() && tileset.texture.isValid()) {
@@ -223,7 +223,7 @@ core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t fir
             wangTiles.push_back({{"tileid", tile.tileId}, {"wangid", tile.wangId}});
         }
 
-        wangSets.push_back({{"name", set.name}, {"class", set.type}, {"type", set.kind}, {"tile", set.tile}, {"colors", std::move(colors)}, {"wangtiles", std::move(wangTiles)}, {"properties", writeProperties(set.properties, directory)}});
+        wangSets.push_back({{"name", set.name}, {"class", set.type}, {"type", TiledNames2D::WangKinds::name(set.kind)}, {"tile", set.tile}, {"colors", std::move(colors)}, {"wangtiles", std::move(wangTiles)}, {"properties", writeProperties(set.properties, directory)}});
     }
 
     if (!wangSets.empty()) {

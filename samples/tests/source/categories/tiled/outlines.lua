@@ -8,9 +8,9 @@ local kRoundSegments = 24
 
 -- The point of a tile object that sits at its position, as fractions of its size, by the object alignment of its tileset.
 local kAnchors = {
-    unspecified = {0, 1}, bottomleft = {0, 1}, bottom = {0.5, 1}, bottomright = {1, 1},
+    unspecified = {0, 1}, bottomLeft = {0, 1}, bottom = {0.5, 1}, bottomRight = {1, 1},
     left = {0, 0.5}, center = {0.5, 0.5}, right = {1, 0.5},
-    topleft = {0, 0}, top = {0.5, 0}, topright = {1, 0},
+    topLeft = {0, 0}, top = {0.5, 0}, topRight = {1, 0},
 }
 
 function outlines.ellipse(width, height)

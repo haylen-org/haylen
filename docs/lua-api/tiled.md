@@ -329,7 +329,7 @@ Returns the tilesets of the map, in the order of their first gid. Every tileset 
 | `columns`, `tileCount` | integer | The columns of the tileset image and the number of tiles. |
 | `margin`, `spacing` | integer | The pixels around the tiles and between them in the image. |
 | `tileOffset` | Vec2 | The offset applied when the tiles are drawn. |
-| `objectAlignment` | string | The anchor of tile objects, such as `'unspecified'`, `'bottomleft'`, `'bottom'` or `'center'`. |
+| `objectAlignment` | string | The anchor of tile objects, `'unspecified'`, `'topLeft'`, `'top'`, `'topRight'`, `'left'`, `'center'`, `'right'`, `'bottomLeft'`, `'bottom'` or `'bottomRight'`. Unspecified is bottom left on most maps and bottom center on isometric ones. |
 | `renderGridSize` | boolean | The value is `true` when tiles draw at the size of the map grid instead of the size of their image, with their offsets and collision shapes scaled the same way. |
 | `preserveAspect` | boolean | The value is `true` when tiles drawn at the size of the grid keep their aspect ratio. |
 | `grid` | table | The grid Tiled places tile objects of the tileset on, with `orientation`, `'orthogonal'` or `'isometric'`, and `width` and `height`, which are the tile size unless the tileset sets another. |
@@ -625,7 +625,7 @@ These errors can happen:
 - An image too small to hold one tile, or a `tileCount` of 0, raises `A tileset needs a positive tile size and at least one tile.`.
 - A `tileCount` above the tiles that the image holds raises `The image of the tileset "<name>" holds <count> tiles, fewer than its "tileCount" of <tileCount>.`.
 - A negative `margin` or `spacing` raises `The "margin" and the "spacing" of a tileset are 0 or more.`.
-- A Wang set of another type raises `A Wang set has the type "corner", "edge" or "mixed".`.
+- A Wang set of another type raises `The option "type" of "addTileset" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".`.
 - A Wang tile without eight colors raises `A tile of a Wang set needs "wangId", the eight colors of its edges and corners from the top clockwise.`.
 - A Wang color that is not a whole number from 0 to 255 raises `The Wang set "<name>" gives the tile <tile> the color <color>, which is not a whole number from 0 to 255.`.
 
@@ -965,7 +965,7 @@ The functions and methods raise these errors:
 | `The "margin" and the "spacing" of a tileset are 0 or more.` | The method `map:addTileset` got a negative `margin` or `spacing`. |
 | `The image of the tileset "<name>" holds <count> tiles, fewer than its "tileCount" of <tileCount>.` | The method `map:addTileset` got a `tileCount` above the tiles of the image. |
 | `A tileset needs the package path of its "image" or a "texture".` | The method `map:addTileset` got neither an image nor a texture. |
-| `A Wang set has the type "corner", "edge" or "mixed".` | A Wang set of `map:addTileset` has another type. |
+| `The option "type" of "addTileset" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".` | A Wang set of `map:addTileset` has another type. |
 | `A tile of a Wang set needs "wangId", the eight colors of its edges and corners from the top clockwise.` | A Wang tile of `map:addTileset` lacks its eight colors. |
 | `The Wang set "<name>" gives the tile <tile> the color <color>, which is not a whole number from 0 to 255.` | A Wang tile of `map:addTileset` has a color outside 0 to 255. |
 | `A layer of a map needs a name of its own, and "<name>" is empty or taken.` | The method `map:addLayer` got an empty or taken name. |

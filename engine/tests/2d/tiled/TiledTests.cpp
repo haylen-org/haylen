@@ -164,6 +164,7 @@ TEST_F(MapTest, RejectsBrokenData) {
         {"negative height", plain, [](haylen::core::Json& map) { map["height"] = -1; }, R"(The Tiled map "maps/broken.tmj" has a negative size.)"},
         {"tile without a width", plain, [](haylen::core::Json& map) { map["tilewidth"] = 0; }, R"(The Tiled map "maps/broken.tmj" needs a positive tile size.)"},
         {"background color", plain, [](haylen::core::Json& map) { map["backgroundcolor"] = "blue"; }, R"(The key "backgroundcolor" of "maps/broken.tmj" needs a color such as "#RRGGBB" or "#AARRGGBB", not "blue".)"},
+        {"alignment of objects", plain, [](haylen::core::Json& map) { map["tilesets"][1]["objectalignment"] = "bottomLeft"; }, R"(The key "tilesets[1].objectalignment" of "maps/broken.tmj" needs "unspecified", "topleft", "top", "topright", "left", "center", "right", "bottomleft", "bottom" or "bottomright", not "bottomLeft".)"},
         {"property of another type", plain, [](haylen::core::Json& map) { map["properties"][3]["value"] = "yes"; }, R"(The key "properties[3].value" of "maps/broken.tmj" needs true or false, not "yes".)"},
         {"kind of layer", plain, [](haylen::core::Json& map) { map["layers"][0]["type"] = "shapelayer"; }, R"(The key "layers[0].type" of "maps/broken.tmj" needs "tilelayer", "objectgroup", "imagelayer" or "group", not "shapelayer".)"},
         // Layer caches tell layers apart by their ids.
@@ -495,7 +496,7 @@ TEST_F(MapTest, FindsALayerByItsNameAndItsKind) {
 
 // Painting changes the tiles whose colors it changes and no other, so tiles of other sets and chosen variants beside it stay.
 TEST_F(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
-    WangSet2D paths{.name = "path", .kind = "edge", .colors = {{.name = "stone"}}};
+    WangSet2D paths{.name = "path", .kind = WangSet2D::Kind::Edge, .colors = {{.name = "stone"}}};
     for (std::uint32_t id = 0; id < 16; ++id) {
         WangSet2D::Tile tile{.tileId = id};
         for (std::uint32_t edge = 0; edge < 4; ++edge) {
@@ -529,7 +530,7 @@ TEST_F(MapTest, KeepsTheTilesWhoseTerrainThePaintLeaves) {
 
 // Tiles with the same colors come out mixed by their probabilities, the same for the same seed, and a turned tile counts with the colors that it shows.
 TEST_F(MapTest, PaintsTheVariantsOfATerrainAndReadsTurnedTiles) {
-    WangSet2D rock{.name = "rock", .kind = "corner", .colors = {{.name = "rock"}}};
+    WangSet2D rock{.name = "rock", .kind = WangSet2D::Kind::Corner, .colors = {{.name = "rock"}}};
     for (std::uint32_t id = 0; id < 16; ++id) {
         WangSet2D::Tile tile{.tileId = id};
         for (std::uint32_t corner = 0; corner < 4; ++corner) {

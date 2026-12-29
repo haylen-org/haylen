@@ -246,7 +246,7 @@ void Tiled2DBinding::pushTileset(lua_State* L, const haylen::tiled::Tileset2D& t
     setInteger(L, "spacing", tileset.spacing);
     lua::Stack::push(L, tileset.tileOffset);
     lua_setfield(L, -2, "tileOffset");
-    setString(L, "objectAlignment", tileset.objectAlignment);
+    setString(L, "objectAlignment", haylen::core::EnumNames<haylen::tiled::Tileset2D::ObjectAlignment>::name(tileset.objectAlignment));
     setBoolean(L, "renderGridSize", tileset.renderGridSize);
     setBoolean(L, "preserveAspect", tileset.preserveAspect);
     lua_createtable(L, 0, 3);
@@ -277,7 +277,7 @@ void Tiled2DBinding::pushTileset(lua_State* L, const haylen::tiled::Tileset2D& t
         lua_createtable(L, 0, 8);
         setString(L, "name", set.name);
         setString(L, "type", set.type);
-        setString(L, "kind", set.kind);
+        setString(L, "kind", haylen::core::EnumNames<haylen::tiled::WangSet2D::Kind>::name(set.kind));
         setInteger(L, "tile", set.tile);
         setProperties(L, set.properties);
         lua_createtable(L, static_cast<int>(set.colors.size()), 0);

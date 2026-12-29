@@ -135,7 +135,7 @@ TEST(Tiling2DTest, AutotileMasksFollowTheNeighbors) {
 
 TEST(Tiling2DTest, WangSetsPickTilesByCornersAndEdges) {
     // A corner set with grass (1) and water (2): tile 0 is all grass, tile 1 all water and tile 2 has water in the bottom right corner.
-    tiled::WangSet2D corners{.kind = "corner"};
+    tiled::WangSet2D corners{.kind = tiled::WangSet2D::Kind::Corner};
     corners.tiles = {{0, {0, 1, 0, 1, 0, 1, 0, 1}}, {1, {0, 2, 0, 2, 0, 2, 0, 2}}, {2, {0, 1, 0, 2, 0, 1, 0, 1}}, {7, {0, 1, 0, 2, 0, 1, 0, 1}}};
     spatial2d::CellGrid2D colors(3, 3, 1);
     colors.set({2, 2}, 2);
@@ -149,7 +149,7 @@ TEST(Tiling2DTest, WangSetsPickTilesByCornersAndEdges) {
     EXPECT_EQ((Autotile2D::applyWang(colors, corners)[{0, 0}]), -1);
 
     // An edge set of roads (1): a straight road east to west and a dead end.
-    tiled::WangSet2D roads{.kind = "edge"};
+    tiled::WangSet2D roads{.kind = tiled::WangSet2D::Kind::Edge};
     roads.tiles = {{10, {0, 0, 1, 0, 0, 0, 1, 0}}, {11, {0, 0, 1, 0, 0, 0, 0, 0}}};
     spatial2d::CellGrid2D map(3, 1, 1);
     map.set({2, 0}, 0);
@@ -157,9 +157,6 @@ TEST(Tiling2DTest, WangSetsPickTilesByCornersAndEdges) {
     EXPECT_EQ((roadTiles[{0, 0}]), 11);
     EXPECT_EQ((roadTiles[{1, 0}]), -1);
     EXPECT_EQ((roadTiles[{2, 0}]), -1);
-
-    const tiled::WangSet2D unknown{.kind = "diagonal"};
-    EXPECT_THROW(static_cast<void>(Autotile2D::applyWang(map, unknown)), std::invalid_argument);
 }
 
 } // namespace haylen::procedural2d

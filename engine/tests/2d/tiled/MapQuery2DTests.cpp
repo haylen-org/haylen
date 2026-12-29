@@ -183,7 +183,7 @@ TEST_F(MapQuery2DTest, OutlinesObjectsAndCastsRaysAgainstThem) {
 TEST_F(MapQuery2DTest, OutlinesTileObjectsWhereTheirImagesDraw) {
     // The tree tileset aligns its objects by their bottom center, so the tree at 100, 40 covers 92 to 108 across.
     Map2D map = queryMap(Map2D::Orientation::Orthogonal);
-    map.tilesets.front().tileset->objectAlignment = "bottom";
+    map.tilesets.front().tileset->objectAlignment = Tileset2D::ObjectAlignment::Bottom;
     const Object2D& tree = test::TiledHelper::layer(map, "rocks").objects[4];
     std::vector<haylen::math::Vec2> outline;
     MapQuery2D(map).getOutline(tree, {}, outline);

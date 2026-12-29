@@ -1,7 +1,6 @@
 #include "haylen/2d/procedural/Autotile2D.hpp"
 
 #include <algorithm>
-#include <stdexcept>
 
 #include "haylen/2d/tiled/WangSet2D.hpp"
 
@@ -102,11 +101,7 @@ std::int32_t Autotile2D::pickWangTile(const tiled::WangSet2D& set, const std::ar
 }
 
 spatial2d::CellGrid2D Autotile2D::applyWang(const spatial2d::CellGrid2D& colors, const tiled::WangSet2D& set, const WangOptions& options) {
-    const bool corners = set.kind == "corner" || set.kind == "mixed";
-    if (!corners && set.kind != "edge") {
-        throw std::invalid_argument("Wang sets must be of the \"corner\", \"edge\" or \"mixed\" kind.");
-    }
-
+    const bool corners = set.kind != tiled::WangSet2D::Kind::Edge;
     const int width = corners ? colors.getWidth() - 1 : colors.getWidth();
     const int height = corners ? colors.getHeight() - 1 : colors.getHeight();
     spatial2d::CellGrid2D result(width, height, -1);
@@ -119,7 +114,7 @@ spatial2d::CellGrid2D Autotile2D::applyWang(const spatial2d::CellGrid2D& colors,
                 wanted[3] = colorAt(colors, {x + 1, y + 1});
                 wanted[5] = colorAt(colors, {x, y + 1});
                 wanted[7] = colorAt(colors, {x, y});
-                if (set.kind == "mixed") {
+                if (set.kind == tiled::WangSet2D::Kind::Mixed) {
                     wanted[0] = wanted[7] == wanted[1] ? wanted[1] : kAny;
                     wanted[2] = wanted[1] == wanted[3] ? wanted[3] : kAny;
                     wanted[4] = wanted[3] == wanted[5] ? wanted[5] : kAny;

@@ -57,7 +57,7 @@ class MapQuery2D final {
     [[nodiscard]] static math::Vec2 rotateAround(math::Vec2 point, math::Vec2 origin, float angle) noexcept;
 
     // Returns the point of a tile object image that sits on the object position, as fractions of the image size. Unspecified alignment is bottom left on most maps and bottom center on isometric ones.
-    [[nodiscard]] static math::Vec2 alignmentPivot(std::string_view alignment, Map2D::Orientation orientation) noexcept;
+    [[nodiscard]] static math::Vec2 alignmentPivot(Tileset2D::ObjectAlignment alignment, Map2D::Orientation orientation) noexcept;
 
   private:
     friend class Map2D;

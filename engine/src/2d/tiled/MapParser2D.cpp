@@ -527,7 +527,10 @@ std::shared_ptr<Tileset2D> MapParser2D::readTileset(const core::JsonReader& docu
         tileset->tileOffset = {offset->readFloat("x", 0.0F), offset->readFloat("y", 0.0F)};
     }
 
-    tileset->objectAlignment = document.readText("objectalignment", "unspecified");
+    if (const std::optional<core::JsonReader> alignment = document.find("objectalignment")) {
+        tileset->objectAlignment = readTiledName<TiledNames2D::ObjectAlignments>(*alignment);
+    }
+
     tileset->renderGridSize = document.readText("tilerendersize", "tile") == "grid";
     tileset->preserveAspect = document.readText("fillmode", "stretch") == "preserve-aspect-fit";
     tileset->grid.size = tileset->tileSize;
@@ -579,7 +582,11 @@ Tile2D MapParser2D::readTile(const core::JsonReader& entry, std::string_view dir
 }
 
 WangSet2D MapParser2D::readWangSet(const core::JsonReader& entry, std::string_view directory) {
-    WangSet2D set{.name = entry.readText("name", ""), .type = entry.readText("class", ""), .kind = entry.readText("type", "corner"), .tile = readField<std::int32_t>(entry, std::nullopt, "tile", -1), .properties = readProperties(entry, directory)};
+    WangSet2D set{.name = entry.readText("name", ""), .type = entry.readText("class", ""), .tile = readField<std::int32_t>(entry, std::nullopt, "tile", -1), .properties = readProperties(entry, directory)};
+    if (const std::optional<core::JsonReader> kind = entry.find("type")) {
+        set.kind = readTiledName<TiledNames2D::WangKinds>(*kind);
+    }
+
     for (const core::JsonReader& color : listItems(entry, "colors")) {
         set.colors.push_back({
             .name = color.readText("name", ""),

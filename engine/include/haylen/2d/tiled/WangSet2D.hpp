@@ -7,12 +7,20 @@
 #include <vector>
 
 #include "haylen/2d/tiled/Properties2D.hpp"
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Color.hpp"
 
 namespace haylen::tiled {
 
 // A terrain set of a tileset, which the Tiled terrain brush paints with.
 struct WangSet2D {
+    // Whether the colors of the tiles meet at their corners, at their edges or at both.
+    enum class Kind : std::uint8_t {
+        Corner,
+        Edge,
+        Mixed,
+    };
+
     struct Color {
         std::string name;
         std::string type{};
@@ -32,7 +40,7 @@ struct WangSet2D {
 
     std::string name{};
     std::string type{};
-    std::string kind;
+    Kind kind = Kind::Corner;
     std::int32_t tile = -1;
     std::vector<Color> colors{};
     std::vector<Tile> tiles{};
@@ -40,3 +48,11 @@ struct WangSet2D {
 };
 
 } // namespace haylen::tiled
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::tiled::WangSet2D::Kind> : EnumTable<haylen::tiled::WangSet2D::Kind> {
+    static constexpr std::array<Entry, 3> kNames{{{"corner", Value::Corner}, {"edge", Value::Edge}, {"mixed", Value::Mixed}}};
+};
+
+} // namespace haylen::core

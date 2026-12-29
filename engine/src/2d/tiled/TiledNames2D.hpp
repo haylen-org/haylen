@@ -5,6 +5,8 @@
 #include "haylen/2d/tiled/AutoMapper2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/2d/tiled/Object2D.hpp"
+#include "haylen/2d/tiled/Tileset2D.hpp"
+#include "haylen/2d/tiled/WangSet2D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/graphics/BlendMode.hpp"
 
@@ -38,6 +40,18 @@ class TiledNames2D final {
     class VerticalAligns final : public core::EnumTable<Object2D::VerticalAlign, VerticalAligns> {
       public:
         static constexpr std::array<Entry, 3> kNames{{{"top", Value::Top}, {"center", Value::Center}, {"bottom", Value::Bottom}}};
+    };
+
+    // The `objectalignment` of tilesets.
+    class ObjectAlignments final : public core::EnumTable<Tileset2D::ObjectAlignment, ObjectAlignments> {
+      public:
+        static constexpr std::array<Entry, 10> kNames{{{"unspecified", Value::Unspecified}, {"topleft", Value::TopLeft}, {"top", Value::Top}, {"topright", Value::TopRight}, {"left", Value::Left}, {"center", Value::Center}, {"right", Value::Right}, {"bottomleft", Value::BottomLeft}, {"bottom", Value::Bottom}, {"bottomright", Value::BottomRight}}};
+    };
+
+    // The `type` of Wang sets.
+    class WangKinds final : public core::EnumTable<WangSet2D::Kind, WangKinds> {
+      public:
+        static constexpr std::array<Entry, 3> kNames{{{"corner", Value::Corner}, {"edge", Value::Edge}, {"mixed", Value::Mixed}}};
     };
 
     // The `MatchType` of the tiles of automapping rules.

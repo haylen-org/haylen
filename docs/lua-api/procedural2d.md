@@ -682,7 +682,7 @@ Picks the tiles of a Wang set of Tiled and returns a `CellGrid2D` of the tile id
 - The argument `wangSet` is one of the `wangSets` of a tileset of [`haylen.tiled`](tiled.md#maptilesets), or a table like it: `{kind = 'corner', tiles = {{tileId = 0, wangId = {0, 1, 0, 1, 0, 1, 0, 1}}}}`. A Wang id lists 8 colors, clockwise from the top edge.
 - The optional table `options` takes `seed`, an integer that is `0` by default, which picks among several tiles that match. A hash of the cell and the seed makes the choice, so a cell keeps its tile.
 
-A `'corner'` or `'mixed'` set reads the colors at the corners of the cells from `colors`, which is one cell wider and taller than the result. Cell `(x, y)` has its corners at `(x, y)`, `(x + 1, y)`, `(x + 1, y + 1)` and `(x, y + 1)`. A mixed set colors an edge when both of its corners agree, and accepts any color on it otherwise. An `'edge'` set reads one color per cell and colors each side whose neighbor shares that color, which suits paths and fences. Another kind raises `Wang sets must be of the "corner", "edge" or "mixed" kind.`
+A `'corner'` or `'mixed'` set reads the colors at the corners of the cells from `colors`, which is one cell wider and taller than the result. Cell `(x, y)` has its corners at `(x, y)`, `(x + 1, y)`, `(x + 1, y + 1)` and `(x, y + 1)`. A mixed set colors an edge when both of its corners agree, and accepts any color on it otherwise. An `'edge'` set reads one color per cell and colors each side whose neighbor shares that color, which suits paths and fences. Another kind raises `The option "kind" of "autotileWang" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -991,4 +991,4 @@ These messages come from the functions and methods of the module. Messages that 
 | `bad argument #1 to 'circumcenter' (the triangle is outside the triangulation)` | The triangle of `mesh:circumcenter` is out of range. |
 | `bad argument #2 to 'findNearest' (the start is outside the points)` | The start of `mesh:findNearest` is out of range. |
 | `bad argument #2 to 'mask4' (the cell is outside the grid)` | The cell of `procedural2d.mask4` or `procedural2d.mask8` is outside the grid. |
-| `Wang sets must be of the "corner", "edge" or "mixed" kind.` | The `kind` of a Wang set is another value. |
+| `The option "kind" of "autotileWang" is invalid: unknown value '<name>'. It takes "corner", "edge" or "mixed".` | The `kind` of a Wang set is another value. |

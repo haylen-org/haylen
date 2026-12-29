@@ -149,12 +149,9 @@ int MapBuilder2DBinding::addTileset(lua_State* L) {
             const int entry = lua_gettop(L);
             luaL_checktype(L, entry, LUA_TTABLE);
             const lua::Options entryFields(L, entry, {kWangSetFields});
-            haylen::tiled::WangSet2D set{.kind = "corner"};
+            haylen::tiled::WangSet2D set;
             entryFields.read("name", set.name);
             entryFields.read("type", set.kind);
-            if (set.kind != "corner" && set.kind != "edge" && set.kind != "mixed") {
-                throw std::runtime_error("A Wang set has the type \"corner\", \"edge\" or \"mixed\".");
-            }
 
             std::vector<std::string> colors;
             entryFields.read("colors", colors);

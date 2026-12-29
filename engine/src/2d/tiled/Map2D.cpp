@@ -611,8 +611,8 @@ void Map2D::paintTerrain(std::string_view name, std::string_view wangSet, int co
         throw std::invalid_argument("The Wang set \"" + std::string(wangSet) + "\" has the colors 1 to " + std::to_string(set->colors.size()) + ", and 0 erases.");
     }
 
-    const bool corners = set->kind != "edge";
-    const bool edges = set->kind != "corner";
+    const bool corners = set->kind != WangSet2D::Kind::Edge;
+    const bool edges = set->kind != WangSet2D::Kind::Corner;
     std::vector<std::uint32_t> variants;
     const auto paintedVertex = [column, row](int x, int y) { return (x == column || x == column + 1) && (y == row || y == row + 1); };
 
