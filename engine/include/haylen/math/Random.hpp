@@ -16,6 +16,9 @@ class Random final {
   public:
     explicit Random(std::uint64_t seed = 0x9E3779B97F4A7C15ULL) noexcept;
 
+    // Returns a generator with a seed of the system, whose numbers differ in every run, for dice that nothing has to repeat.
+    [[nodiscard]] static Random fromEntropy();
+
     void reseed(std::uint64_t seed) noexcept;
 
     // The whole state of the generator, which a replay or the snapshots of a simulation take back to draw the same numbers again.

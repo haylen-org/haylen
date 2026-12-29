@@ -126,7 +126,7 @@ TEST_F(GeometryTest, DealsFromBagsAndWeightedChoices) {
 
     // clang-format off
     fixture.runLua(R"(
-        loot = m.newWeightedChoice({'common', 'rare', 'never'}, {9, 1, 0}, 3)
+        loot = m.newWeightedChoice({'common', 'rare', 'never'}, {9, 1, 0}, {seed = 3})
         counts = {common = 0, rare = 0, never = 0}
         for i = 1, 2000 do
             local item = loot:pick()
@@ -137,6 +137,8 @@ TEST_F(GeometryTest, DealsFromBagsAndWeightedChoices) {
     EXPECT_EQ(lua("return tostring(counts.common > counts.rare * 5) .. ' ' .. counts.never .. ' ' .. loot.size .. ' ' .. string.format('%.3f', loot:probability(2))"), "true 0 3 0.100");
     EXPECT_EQ(lua("return loot:pick(m.random(5)) ~= nil"), "true");
     EXPECT_EQ(lua("return m.newWeightedChoice({'never', 'always'}, {0, 1}):pick()"), "always");
+    EXPECT_EQ(lua("local items, weights = {'a', 'b', 'c', 'd'}, {1, 1, 1, 1} local one, other = m.newWeightedChoice(items, weights, {seed = 9}), m.newWeightedChoice(items, weights, {seed = 9}) for draw = 1, 50 do if one:pick() ~= other:pick() then return 'differs' end end return 'same'"), "same");
+    EXPECT_NE(lua("return m.newWeightedChoice({'a'}, {1}, {seeds = 1})").find("Unknown option \"seeds\"."), std::string::npos);
     EXPECT_NE(lua("return m.newWeightedChoice({'a'}, {1, 2})").find("one weight per item"), std::string::npos);
     EXPECT_NE(lua("return m.newWeightedChoice({'a'}, {-1})").find("not negative"), std::string::npos);
 }

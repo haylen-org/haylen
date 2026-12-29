@@ -3,6 +3,7 @@
 #include <lua.hpp>
 
 #include <array>
+#include <optional>
 #include <string_view>
 
 namespace haylen::math {
@@ -18,8 +19,12 @@ class ChoiceBinding final {
     // Sets `newShuffleBag` and `newWeightedChoice` on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
+    // Returns the generator of a seed, or one whose numbers differ in every run without a seed.
+    [[nodiscard]] static haylen::math::Random makeRandom(std::optional<lua_Integer> seed);
+
   private:
     static constexpr std::array<std::string_view, 2> kBagFields{"counts", "seed"};
+    static constexpr std::array<std::string_view, 1> kChoiceFields{"seed"};
 
     // Returns the generator passed at `index`, or the one the object owns.
     [[nodiscard]] static haylen::math::Random& generatorOf(lua_State* L, int index, haylen::math::Random& own);

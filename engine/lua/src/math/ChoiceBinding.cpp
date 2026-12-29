@@ -34,6 +34,10 @@ haylen::math::Random& ChoiceBinding::generatorOf(lua_State* L, int index, haylen
     return lua_isnoneornil(L, index) ? own : lua::Userdata::check<haylen::math::Random>(L, index);
 }
 
+haylen::math::Random ChoiceBinding::makeRandom(std::optional<lua_Integer> seed) {
+    return seed ? haylen::math::Random(static_cast<std::uint64_t>(*seed)) : haylen::math::Random::fromEntropy();
+}
+
 void ChoiceBinding::pushItem(lua_State* L, std::size_t item) {
     lua::Userdata::pushField(L, 1, "items");
     lua_rawgeti(L, -1, static_cast<lua_Integer>(item + 1));
@@ -61,12 +65,7 @@ int ChoiceBinding::newShuffleBag(lua_State* L) {
     const int bag = lua_gettop(L);
     lua::Userdata::setField(L, bag, "items", 1);
 
-    if (seed) {
-        lua::Userdata::emplace<haylen::math::Random>(L, static_cast<std::uint64_t>(*seed));
-    } else {
-        lua::Userdata::emplace<haylen::math::Random>(L);
-    }
-
+    lua::Userdata::emplace<haylen::math::Random>(L, makeRandom(seed));
     lua::Userdata::setField(L, bag, "random", -1);
     lua_settop(L, bag);
     return 1;
@@ -95,7 +94,7 @@ int ChoiceBinding::bagSize(lua_State* L) {
     return 1;
 }
 
-// Creates a choice with `newWeightedChoice(items, weights, seed)`, where the seed is optional.
+// Creates a choice with `newWeightedChoice(items, weights, {seed = n})`.
 int ChoiceBinding::newWeightedChoice(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const auto weights = lua::Stack::read<std::vector<float>>(L, 2);
@@ -103,18 +102,16 @@ int ChoiceBinding::newWeightedChoice(lua_State* L) {
         return luaL_argerror(L, 2, "expected one weight per item");
     }
 
-    const std::optional<lua_Integer> seed = lua_isnoneornil(L, 3) ? std::nullopt : std::optional(luaL_checkinteger(L, 3));
+    std::optional<lua_Integer> seed;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kChoiceFields})) {
+        fields->read("seed", seed);
+    }
 
     lua::Userdata::emplace<haylen::math::WeightedChoice>(L, weights);
     const int choice = lua_gettop(L);
     lua::Userdata::setField(L, choice, "items", 1);
 
-    if (seed) {
-        lua::Userdata::emplace<haylen::math::Random>(L, static_cast<std::uint64_t>(*seed));
-    } else {
-        lua::Userdata::emplace<haylen::math::Random>(L);
-    }
-
+    lua::Userdata::emplace<haylen::math::Random>(L, makeRandom(seed));
     lua::Userdata::setField(L, choice, "random", -1);
     lua_settop(L, choice);
     return 1;

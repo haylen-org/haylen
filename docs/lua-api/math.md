@@ -4782,13 +4782,13 @@ A `Random` is a seeded generator of random numbers, made with `m.random`. It use
 
 ### m.random(seed)
 
-Returns a new `Random`. The argument `seed` is a whole number. Without one, the generator uses a fixed seed, so it repeats the same numbers on every run. Pass something like `os.time()` for different numbers on each run.
+Returns a new `Random`. The argument `seed` is a whole number, which gives the same numbers in every run and on every platform. Without one, the system picks the seed, so every run draws other numbers. Give a seed to everything that has to repeat, such as a level, a test, a replay or the simulation of a [match with rollback](../network/architecture.md#deterministic-lua).
 
 ```lua
 local m = require('haylen.math')
 
 local levelRandom = m.random(2024)
-local lootRandom = m.random(os.time())
+local lootRandom = m.random()
 print(levelRandom:integer(1, 6), lootRandom:nextFloat())
 ```
 
@@ -6484,7 +6484,7 @@ A `ShuffleBag` deals items in a random order without repeats until the bag runs 
 
 ### m.newShuffleBag(items, options)
 
-Returns a new `ShuffleBag` of the list `items`. The table `options` is optional. In it, item `i` goes into the bag `counts[i]` times, once by default, and `seed` seeds the generator of the bag, or it takes the default seed of `m.random`. A `counts` list of another length raises `bad argument #2 to 'shuffleBag' (expected one count per item)`, and a bag without items raises `A shuffle bag needs at least one item.`
+Returns a new `ShuffleBag` of the list `items`. The table `options` is optional. In it, item `i` goes into the bag `counts[i]` times, once by default, and `seed` makes the bag draw the same items in every run. Without it the items differ, as the numbers of `m.random` do. A `counts` list of another length raises `bad argument #2 to 'newShuffleBag' (expected one count per item)`, and a bag without items raises `A shuffle bag needs at least one item.`
 
 ```lua
 local m = require('haylen.math')
@@ -6527,14 +6527,14 @@ A `WeightedChoice` picks items in proportion to fixed weights, in the same short
 | --- | --- | --- | --- |
 | `size` | integer | read | The number of items. |
 
-### m.newWeightedChoice(items, weights, seed)
+### m.newWeightedChoice(items, weights, options)
 
-Returns a new `WeightedChoice` of the list `items` and a list of `weights` of the same length. The whole number `seed` seeds the generator of the choice, or it takes the default seed of `m.random`. A list of weights of another length raises `bad argument #2 to 'weightedChoice' (expected one weight per item)`. A weight that is negative or not finite raises `Weights must be finite and not negative.`, and weights that are all zero raise `A weighted choice needs at least one positive weight.`
+Returns a new `WeightedChoice` of the list `items` and a list of `weights` of the same length. The table `options` is optional. In it, the whole number `seed` makes the choice draw the same items in every run, and without it the items differ, as the numbers of `m.random` do. An unknown key raises `Unknown option "<key>".`. A list of weights of another length raises `bad argument #2 to 'newWeightedChoice' (expected one weight per item)`. A weight that is negative or not finite raises `Weights must be finite and not negative.`, and weights that are all zero raise `A weighted choice needs at least one positive weight.`
 
 ```lua
 local m = require('haylen.math')
 
-local loot = m.newWeightedChoice({'common', 'rare', 'legendary'}, {90, 9, 1}, 42)
+local loot = m.newWeightedChoice({'common', 'rare', 'legendary'}, {90, 9, 1}, {seed = 42})
 print(loot.size) -- 3
 ```
 
@@ -6696,8 +6696,8 @@ These messages come from the functions and methods of the module. Messages that 
 | `The window of a filter holds from 1 to <maximum> updates, not <window>.` | The `window` of a filter is out of range. |
 | `The threshold of a Hampel filter is a positive number of spreads.` | The `threshold` of a Hampel filter is not positive. |
 | `The process noise and the measurement noise of a Kalman filter are positive numbers.` | A noise of a Kalman filter is not positive. |
-| `bad argument #2 to 'shuffleBag' (expected one count per item)` | The `counts` of a shuffle bag have another length. |
+| `bad argument #2 to 'newShuffleBag' (expected one count per item)` | The `counts` of a shuffle bag have another length. |
 | `A shuffle bag needs at least one item.` | A shuffle bag would hold no item. |
-| `bad argument #2 to 'weightedChoice' (expected one weight per item)` | The weights of a weighted choice have another length. |
+| `bad argument #2 to 'newWeightedChoice' (expected one weight per item)` | The weights of a weighted choice have another length. |
 | `A weighted choice needs at least one positive weight.` | The weights of a weighted choice are all zero. |
 | `bad argument #1 to 'probability' (expected an item number from 1)` | The position of `choice:probability` is below 1. |

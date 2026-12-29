@@ -112,7 +112,7 @@ TEST_F(MathTest, GeneratesDeterministicRandomValuesAndNoise) {
     EXPECT_EQ(lua("local r = m.random(1) return r:weightedIndex({0, 0, 1})"), "3");
     EXPECT_EQ(lua("local r = m.random(3) local t = r:shuffle({1, 2, 3, 4, 5}) table.sort(t) return table.concat(t)"), "12345");
     EXPECT_EQ(lua("local r = m.random(5) local first = r:nextFloat() r:reseed(5) return r:nextFloat() == first"), "true");
-    EXPECT_EQ(lua("return type(m.random():nextFloat())"), "number");
+    EXPECT_EQ(lua("return m.random():save() == m.random():save()"), "false") << "A generator without a seed never repeats another one.";
     EXPECT_NE(lua("return m.random(1):weightedIndex({})").find("expected at least one weight"), std::string::npos);
 
     EXPECT_EQ(lua("local n = m.noise2d(4) return n:perlin(1.5, 2.5) == m.noise2d(4):perlin(1.5, 2.5)"), "true");

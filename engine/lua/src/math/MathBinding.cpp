@@ -268,12 +268,8 @@ haylen::math::Transform2D MathBinding::transformInverse(const haylen::math::Tran
 }
 
 int MathBinding::randomNew(lua_State* L) {
-    if (lua_isnoneornil(L, 1)) {
-        lua::Userdata::emplace<haylen::math::Random>(L);
-        return 1;
-    }
-
-    lua::Userdata::emplace<haylen::math::Random>(L, static_cast<std::uint64_t>(luaL_checkinteger(L, 1)));
+    const std::optional<lua_Integer> seed = lua::Stack::read<std::optional<lua_Integer>>(L, 1);
+    lua::Userdata::emplace<haylen::math::Random>(L, ChoiceBinding::makeRandom(seed));
     return 1;
 }
 

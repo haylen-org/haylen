@@ -85,14 +85,14 @@ haylen::navigation3d::NavMesh3D::QueryOptions NavigationOptions3D::readQuery(lua
 
 haylen::math::Random& NavigationOptions3D::readRandom(lua_State* L, int index, haylen::math::Random& own) {
     haylen::math::Random* random = nullptr;
-    lua_Integer seed = 0;
+    std::optional<lua_Integer> seed;
     if (!lua_isnoneornil(L, index)) {
         // clang-format off
         lua::Table::readFields(L, index, kRandomFields, {kQueryFields}, [L, &random, &seed](std::string_view key) {
             if (key == "random") {
                 random = &lua::Userdata::check<haylen::math::Random>(L, -1);
             } else {
-                lua::Table::readValue(L, key, seed);
+                lua::Table::readValue(L, key, seed.emplace());
             }
         });
         // clang-format on
@@ -102,7 +102,7 @@ haylen::math::Random& NavigationOptions3D::readRandom(lua_State* L, int index, h
         return *random;
     }
 
-    own = haylen::math::Random(static_cast<std::uint64_t>(seed));
+    own = seed ? haylen::math::Random(static_cast<std::uint64_t>(*seed)) : haylen::math::Random::fromEntropy();
     return own;
 }
 

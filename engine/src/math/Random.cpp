@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <random>
 #include <stdexcept>
 
 #include "haylen/core/Fnv1a.hpp"
@@ -13,6 +14,12 @@ namespace haylen::math {
 
 Random::Random(std::uint64_t seed) noexcept {
     reseed(seed);
+}
+
+Random Random::fromEntropy() {
+    std::random_device device;
+    const std::uint64_t high = device();
+    return Random((high << 32U) | device());
 }
 
 std::uint64_t Random::splitMix(std::uint64_t& seed) noexcept {

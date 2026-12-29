@@ -346,7 +346,7 @@ print(wall and wall.distance)
 
 ### mesh:findRandomPoint(options) and mesh:findRandomPointAround(center, radius, options)
 
-Return a random point of the mesh as `{position, polygon, area}`, where every square meter of ground, seen from above, is as likely as any other, or `nil` for a mesh without polygons that the filter passes. The second one picks within `radius` of the center, among the polygons that the center reaches, so the point never lies across a wall. The options also take the generator: a `Random` of [`haylen.math`](math.md#random) in `random`, which advances, or a `seed`, `0` by default.
+Return a random point of the mesh as `{position, polygon, area}`, where every square meter of ground, seen from above, is as likely as any other, or `nil` for a mesh without polygons that the filter passes. The second one picks within `radius` of the center, among the polygons that the center reaches, so the point never lies across a wall. The options also take the generator: a `Random` of [`haylen.math`](math.md#random) in `random`, which advances, or a `seed`, which gives the same point again. Without either, every call picks another point, which differs in each run.
 
 ```lua
 local assets = require('haylen.assets')
