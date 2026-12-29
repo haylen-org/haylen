@@ -11,9 +11,9 @@ namespace haylen::test {
 std::vector<std::uint8_t> DamagedNavMeshes2D::build() {
     navigation2d::SourceGeometry2D source;
     source.addBox({0.0F, 0.0F}, {100.0F, 100.0F});
-    source.addBox({0.0F, 70.0F}, {100.0F, 10.0F}, 0.0F, "road");
+    source.addBox({0.0F, 70.0F}, {100.0F, 10.0F}, {.area = "road"});
     source.addCircle({{-30.0F, -30.0F}, 12.0F}, navigation2d::SourceGeometry2D::kNone);
-    source.addLink({.start = {-90.0F, -90.0F}, .end = {90.0F, -90.0F}});
+    source.addLink({.from = {-90.0F, -90.0F}, .to = {90.0F, -90.0F}});
 
     navigation2d::NavMeshSettings2D settings;
     settings.tileSize = 100.0F;
