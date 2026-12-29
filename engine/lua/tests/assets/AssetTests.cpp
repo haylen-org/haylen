@@ -50,7 +50,7 @@ TEST_F(AssetsManagerTest, PublishesLoadedUnloadedAndReloadedEvents) {
         fixture.frames(1);
         EXPECT_EQ(log, (std::vector<std::string>{"loaded texture images/red.png"}));
 
-        fixture.package().setFile("content/images/red.png", test::TestFiles::pngImage(8, 8, 0x00FF00FFU));
+        fixture.package().setFile("content/images/red.png", test::TestFiles::pngImage(8, 8, 0xFF00FF00U));
         EXPECT_EQ(assets.reload("images/red.png"), (haylen::assets::Manager::Reload{.inPlace = 1}));
         fixture.frames(1);
         EXPECT_EQ(log.back(), "reloaded texture images/red.png");

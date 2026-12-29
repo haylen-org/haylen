@@ -607,7 +607,7 @@ TEST_F(TextInputTest, PaintsTheCaretWithTheThemeColor) {
     const haylen::math::Rect2D field = test::LuaUiFixture::getComponent(*gui, "name").getBounds();
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
     const std::vector<haylen::graphics2d::Shape2D>& shapes = drawn.shapes;
-    const auto caret = std::ranges::find_if(shapes, [&field](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFF0000FFU) && field.contains(shape.bounds.getCenter()); });
+    const auto caret = std::ranges::find_if(shapes, [&field](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFFFF0000U) && field.contains(shape.bounds.getCenter()); });
     EXPECT_NE(caret, shapes.end());
 }
 

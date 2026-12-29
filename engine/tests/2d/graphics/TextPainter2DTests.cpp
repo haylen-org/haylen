@@ -115,7 +115,7 @@ TEST_F(TextPainter2DTest, PacksSyntheticStylesIntoTheGlyphParameters) {
     const GpuInstance2D& outline = batches[0].instances[0];
     const GpuInstance2D& outlined = batches[1].instances[1];
     EXPECT_NEAR(static_cast<float>(outline.parameters[0]) / 255.0F * 0.5F, font.toDistance(2.0F, 32.0F), 0.5F / 255.0F);
-    EXPECT_EQ(outline.flash, math::Color::fromHex(0xFF0000FFU).toRgba8());
+    EXPECT_EQ(outline.flash, math::Color::fromHex(0xFFFF0000U).toRgba8());
     EXPECT_EQ(outline.color >> 24U, 0U);
     EXPECT_EQ(outlined.parameters[0], 0U);
     EXPECT_EQ(outlined.flash >> 24U, 0U);
@@ -126,7 +126,7 @@ TEST_F(TextPainter2DTest, PacksSyntheticStylesIntoTheGlyphParameters) {
 TEST_F(TextPainter2DTest, FillsTheCharactersOfEachRunInItsColor) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
     const text::Style style{.size = 24.0F, .color = math::Color::white()};
-    const std::array<text::ColorRun, 2> runs{{{.begin = 0, .end = 2, .color = math::Color::fromHex(0xFF0000FFU)}, {.begin = 3, .end = 5, .color = math::Color::fromHex(0x0000FFFFU)}}};
+    const std::array<text::ColorRun, 2> runs{{{.begin = 0, .end = 2, .color = math::Color::fromHex(0xFFFF0000U)}, {.begin = 3, .end = 5, .color = math::Color::fromHex(0xFF0000FFU)}}};
     TextPainter2D painter = makePainter();
     painter.paintText(*font.layout("ifxend", style), {}, style, runs, {});
     ASSERT_EQ(painter.getBatches().size(), 1U);
@@ -199,7 +199,7 @@ TEST_F(TextPainter2DTest, DrawsShadowsAndGlowsUnderTheGlyphs) {
     ASSERT_EQ(batches.size(), 4U);
     EXPECT_EQ(batches[0].program, Program2D::Sprite);
     EXPECT_EQ(batches[0].instances.size(), 1U);
-    EXPECT_EQ(batches[0].instances[0].color, math::Color::fromHex(0x203040FFU).toRgba8());
+    EXPECT_EQ(batches[0].instances[0].color, math::Color::fromHex(0xFF203040U).toRgba8());
     EXPECT_EQ(batches[1].program, Program2D::Text);
     ASSERT_EQ(batches[1].instances.size(), 2U);
     EXPECT_EQ(batches[2].program, Program2D::PlainText);
@@ -213,7 +213,7 @@ TEST_F(TextPainter2DTest, DrawsShadowsAndGlowsUnderTheGlyphs) {
     EXPECT_EQ(glow.parameters[1], 0U);
     EXPECT_GT(glow.parameters[3], 0U);
     EXPECT_EQ(glow.color >> 24U, 0U);
-    EXPECT_EQ(glow.flash, math::Color::fromHex(0xFFFF00FFU).toRgba8());
+    EXPECT_EQ(glow.flash, math::Color::fromHex(0xFFFFFF00U).toRgba8());
     EXPECT_GT(shadow.parameters[3], 0U);
     EXPECT_FLOAT_EQ(shadow.position[0], glyph.position[0] + 3.0F);
     EXPECT_EQ(glyph.parameters[3], 0U);
@@ -494,7 +494,7 @@ TEST_F(TextPainter2DTest, DrawsThinLinesOfRichTextAPixelThick) {
 // A glyph with a gradient draws through the gradient text program with the record of its gradient after it, which runs from the top of its line to the bottom, so every line shows the whole gradient.
 TEST_F(TextPainter2DTest, FillsGlyphsWithTheGradientOfTheirLine) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();
-    const std::array<math::Color, 2> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x0000FFFFU)};
+    const std::array<math::Color, 2> colors{math::Color::fromHex(0xFFFF0000U), math::Color::fromHex(0xFF0000FFU)};
     const text::Style style{.size = 32.0F, .color = math::Color{1.0F, 1.0F, 1.0F, 0.5F}, .gradient = text::Gradient::fromColors(colors)};
     const std::shared_ptr<const text::Layout> layout = font.layout("Ab\nCd", style);
     TextPainter2D painter = makePainter();

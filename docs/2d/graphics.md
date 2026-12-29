@@ -582,12 +582,12 @@ class CardScene final : public haylen::core::Scene {
     void enter(haylen::core::Engine&, const haylen::core::Variant&) override {
         card.background.color = haylen::math::Color::white();
         card.setRadius(16.0F);
-        card.setBorder(1.0F, haylen::math::Color::fromHex(0xD5DBE5FFU));
+        card.setBorder(1.0F, haylen::math::Color::fromHex(0xFFD5DBE5U));
         for (haylen::graphics2d::Box2D::Corner& corner : card.corners) {
             corner.shape = haylen::graphics2d::Box2D::CornerShape::Continuous;
         }
 
-        card.shadows = {{.offset = {0.0F, 8.0F}, .blur = 24.0F, .color = haylen::math::Color::fromHex(0x00000040U)}};
+        card.shadows = {{.offset = {0.0F, 8.0F}, .blur = 24.0F, .color = haylen::math::Color::fromHex(0x40000000U)}};
     }
 
     void ui(haylen::core::Engine& engine) override {
@@ -739,7 +739,7 @@ class RingScene final : public haylen::core::Scene {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         const haylen::math::Transform2D place = haylen::math::Transform2D::compose({400.0F, 300.0F}, 0.0F, {1.5F, 1.5F});
         renderer.beginScreen();
-        renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0x3A7BD5FFU), .rule = haylen::math::Polygon2D::FillRule::EvenOdd}, {}, place);
+        renderer.fillPath(ring, {.color = haylen::math::Color::fromHex(0xFF3A7BD5U), .rule = haylen::math::Polygon2D::FillRule::EvenOdd}, {}, place);
         renderer.strokePath(ring, {.width = 2.0F, .color = haylen::math::Color::white()}, {}, place);
     }
 
@@ -1897,16 +1897,16 @@ class NightScene final : public haylen::core::Scene {
     void enter(haylen::core::Engine& engine, const haylen::core::Variant&) override {
         haylen::graphics2d::SpriteBatch2D row(engine.getGraphics().getWhiteTexture());
         for (int column = 0; column < 64; ++column) {
-            row.add({.position = {static_cast<float>(column) * 32.0F, 0.0F}, .size = {30.0F, 30.0F}, .pivot = {0.0F, 0.0F}, .color = haylen::math::Color::fromHex(0x3A7D44FFU)});
+            row.add({.position = {static_cast<float>(column) * 32.0F, 0.0F}, .size = {30.0F, 30.0F}, .pivot = {0.0F, 0.0F}, .color = haylen::math::Color::fromHex(0xFF3A7D44U)});
         }
         ground = row.bake(engine.getService<haylen::graphics2d::Renderer2D>());
     }
 
     void render(haylen::core::Engine& engine) override {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Depth, .ambientLight = haylen::math::Color::fromHex(0x303050FFU)});
+        renderer.beginWorld(camera, {.sort = haylen::graphics2d::Renderer2D::SortMode::Depth, .ambientLight = haylen::math::Color::fromHex(0xFF303050U)});
         renderer.drawStatic(ground);
-        renderer.drawLight({.position = {400.0F, 16.0F}, .radius = 240.0F, .color = haylen::math::Color::fromHex(0xFFB060FFU)});
+        renderer.drawLight({.position = {400.0F, 16.0F}, .radius = 240.0F, .color = haylen::math::Color::fromHex(0xFFFFB060U)});
     }
 
     void ui(haylen::core::Engine& engine) override {

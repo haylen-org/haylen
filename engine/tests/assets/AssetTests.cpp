@@ -768,7 +768,7 @@ TEST_F(AssetsManagerTest, ReloadsATextureIntoEveryValueThatALoadHandedOut) {
     const graphics::Texture copy = background.get();
     EXPECT_EQ(direct.getWidth(), 4);
 
-    const std::vector<std::uint8_t> larger = test::TestFiles::pngImage(8, 8, 0x00FF00FFU);
+    const std::vector<std::uint8_t> larger = test::TestFiles::pngImage(8, 8, 0xFF00FF00U);
     fixture.package().setFile("content/images/red.png", larger);
     EXPECT_EQ(assets.reload("images/red.png"), (Manager::Reload{.inPlace = 1}));
     EXPECT_EQ(direct.getWidth(), 8);

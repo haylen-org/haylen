@@ -281,7 +281,7 @@ TEST_F(GltfReaderRules3DTest, RefusesFilesThatMultiplyWhatTheyHold) {
 
     const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
     const test::TemporaryDirectory folder;
-    const std::vector<std::uint8_t> wood = test::TestFiles::pngImage(4, 4, 0x8B5A2BFF);
+    const std::vector<std::uint8_t> wood = test::TestFiles::pngImage(4, 4, 0xFF8B5A2B);
     ASSERT_LT(wood.size(), 500U);
     std::filesystem::create_directories(folder.getPath() / "content");
     test::TestFiles::write(folder.getPath() / "content" / "wood.png", wood);

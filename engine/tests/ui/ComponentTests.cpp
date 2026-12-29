@@ -29,7 +29,7 @@ namespace haylen::ui {
 class ComponentTest : public ::testing::Test, public test::ComponentFixture {
   protected:
     // A sound of a tenth of a second for the views that play one.
-    ComponentTest() : ComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}, {"content/art/photo.png", test::TestFiles::toText(test::TestFiles::pngImage(8, 8, 0xFF336699))}}) {}
+    ComponentTest() : ComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}, {"content/art/photo.png", test::TestFiles::toText(test::TestFiles::pngImage(8, 8, 0x99FF3366))}}) {}
 };
 
 TEST_F(ComponentTest, DrawsEveryKind) {

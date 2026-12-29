@@ -14,7 +14,7 @@ using haylen::math::Quat;
 using haylen::math::Vec3;
 
 Checkpoint::Checkpoint(Stage& stage, const CourseData::Place& where) : place(where), figure(stage.getView(), stage.loadModel("models/moving/checkpoint"), where.getTransform()) {
-    figure.setTint("flag", Color::fromHex(0xF0473EFFU));
+    figure.setTint("flag", Color::fromHex(0xFFF0473EU));
     update(0.0F);
 }
 

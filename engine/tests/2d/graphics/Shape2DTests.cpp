@@ -61,9 +61,9 @@ TEST_F(ShapeRecord2DTest, PacksTheFieldsTheShapeProgramReads) {
         .rotation = 0.5F,
         .startAngle = -haylen::math::Math::kHalfPi,
         .sweep = haylen::math::Math::kPi,
-        .color = haylen::math::Color::fromHex(0xFF8040C0U),
+        .color = haylen::math::Color::fromHex(0xC0FF8040U),
         .borderWidth = 2.0F,
-        .borderColor = haylen::math::Color::fromHex(0x10203040U),
+        .borderColor = haylen::math::Color::fromHex(0x40102030U),
         .softness = 3.0F,
     };
     const GpuInstance2D packed = GpuInstance2D::makeShape(shape, 1.5F);
@@ -132,7 +132,7 @@ TEST_F(ShapeCanvas2DTest, ReachesOnePixelPastTheEdgeAtEveryScale) {
 TEST(PolygonMesh2DTest, FadesTheEdgeOverOnePixelAtEveryScale) {
     const std::vector<haylen::math::Vec2> square{{0.0F, 0.0F}, {10.0F, 0.0F}, {10.0F, 10.0F}, {0.0F, 10.0F}};
     const std::vector<haylen::math::Vec2> reversed{square.rbegin(), square.rend()};
-    const std::uint32_t color = haylen::math::Color::fromHex(0xFF336699U).toRgba8();
+    const std::uint32_t color = haylen::math::Color::fromHex(0x99FF3366U).toRgba8();
     const std::array<std::uint32_t, 1> four{4};
     PolygonMesh2D mesh;
     for (const std::vector<haylen::math::Vec2>* outline : {&square, &reversed}) {

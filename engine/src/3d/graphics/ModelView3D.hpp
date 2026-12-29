@@ -64,7 +64,7 @@ class ModelView3D final : public ui::Component {
 
     // The largest side in pixels of the picture of a view, and the color behind the model by default.
     static constexpr int kMaxSide = 2048;
-    static constexpr math::Color kBackground = math::Color::fromHex(0x2A2F38FFU);
+    static constexpr math::Color kBackground = math::Color::fromHex(0xFF2A2F38U);
 
     explicit ModelView3D(core::Engine& engine);
     ~ModelView3D() override;

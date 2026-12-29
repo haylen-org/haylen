@@ -49,7 +49,7 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
   protected:
     ComponentAssetTest()
         : ComponentFixture({
-              {"content/ui/icon.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFF0000FFU))},
+              {"content/ui/icon.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFF0000U))},
               {"content/ui/panel.png", test::TestFiles::toText(test::TestFiles::pngImage(24, 24, 0xFFFFFFFFU))},
               {"content/ui/fill.png", test::TestFiles::toText(test::TestFiles::pngImage(8, 8, 0xFFFFFFFFU))},
               {"content/fonts/ui.ttf", test::TestFiles::toText(core::EmbeddedFiles::getDefaultFont())},
@@ -64,8 +64,8 @@ class ComponentAssetTest : public ::testing::Test, public test::ComponentFixture
               {"content/ui/hover.png", test::TestFiles::toText(test::TestFiles::pngImage(24, 24, 0xFFFFFFFFU))},
               {"content/ui/bar.png", test::TestFiles::toText(test::TestFiles::pngImage(24, 24, 0xFFFFFFFFU))},
               {"content/ui/body.png", test::TestFiles::toText(test::TestFiles::pngImage(24, 24, 0xFFFFFFFFU))},
-              {"content/ui/close.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFF0000FFU))},
-              {"content/ui/closing.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFF0000FFU))},
+              {"content/ui/close.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFF0000U))},
+              {"content/ui/closing.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFF0000U))},
               // clang-format off
               {"content/themes/plates.json", R"({"name": "plates", "surfaces": {"radio": {"image": "ui/mark.png"}, "radioSelected": {"image": "ui/dot.png"}, "cellSelected": {"image": "ui/row.png", "slice": 8},
                   "cellHover": {"image": "ui/hover.png", "slice": 8}, "titleBar": {"image": "ui/bar.png", "slice": 8, "padding": [10, 16, 12, 16]}, "toast": {"image": "ui/panel.png", "slice": 8, "padding": 20},

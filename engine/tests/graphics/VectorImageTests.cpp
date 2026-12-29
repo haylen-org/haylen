@@ -81,7 +81,7 @@ TEST_F(VectorImageTest, RasterizesFillsStrokesGradientsAndGroupsAtAScale) {
     ASSERT_EQ(raster.getHeight(), 40);
 
     // Every unit of the view box covers four pixels at a scale of 2.
-    EXPECT_EQ(raster.getPixel(10, 10), math::Color::fromHex(0xFF0000FFU));
+    EXPECT_EQ(raster.getPixel(10, 10), math::Color::fromHex(0xFFFF0000U));
     EXPECT_EQ(raster.getPixel(60, 4), math::Color::white());
     EXPECT_EQ(raster.getPixel(60, 16).a, 0.0F);
     const math::Color left = raster.getPixel(2, 36);
@@ -137,8 +137,8 @@ TEST_F(VectorImageTest, LeavesOutTheShapesThatAreHidden) {
     </svg>)svg")
                                                .rasterize(1.0F);
     // clang-format on
-    EXPECT_EQ(raster.getPixel(2, 5), math::Color::fromHex(0xFF0000FFU));
-    EXPECT_EQ(raster.getPixel(37, 5), math::Color::fromHex(0xFF0000FFU));
+    EXPECT_EQ(raster.getPixel(2, 5), math::Color::fromHex(0xFFFF0000U));
+    EXPECT_EQ(raster.getPixel(37, 5), math::Color::fromHex(0xFFFF0000U));
 
     for (const int x : {8, 15, 25, 32}) {
         EXPECT_EQ(raster.getPixel(x, 5).a, 0.0F) << "x " << x;
@@ -154,8 +154,8 @@ TEST_F(VectorImageTest, ReadsStylesWithEmptyDeclarations) {
     </svg>)svg")
                                                .rasterize(1.0F);
     // clang-format on
-    EXPECT_EQ(raster.getPixel(5, 5), math::Color::fromHex(0xFF0000FFU));
-    EXPECT_EQ(raster.getPixel(15, 5), math::Color::fromHex(0x00FF00FFU));
+    EXPECT_EQ(raster.getPixel(5, 5), math::Color::fromHex(0xFFFF0000U));
+    EXPECT_EQ(raster.getPixel(15, 5), math::Color::fromHex(0xFF00FF00U));
 }
 
 TEST_F(VectorImageTest, RejectsDocumentsWithoutASize) {

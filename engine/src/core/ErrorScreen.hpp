@@ -149,16 +149,16 @@ class ErrorScreen final {
     static constexpr float kButtonHeight = 42.0F;
     static constexpr float kLineStep = 40.0F;
 
-    static constexpr math::Color kBackgroundColor = math::Color::fromHex(0x161925FFU);
-    static constexpr math::Color kPanelColor = math::Color::fromHex(0x202432FFU);
-    static constexpr math::Color kHighlightColor = math::Color::fromHex(0xFF6B6B38U);
-    static constexpr math::Color kTitleColor = math::Color::fromHex(0xFF6B6BFFU);
-    static constexpr math::Color kTextColor = math::Color::fromHex(0xECEEF4FFU);
-    static constexpr math::Color kCodeColor = math::Color::fromHex(0xC9CFDCFFU);
-    static constexpr math::Color kMutedColor = math::Color::fromHex(0x8D96ABFFU);
-    static constexpr math::Color kAccentColor = math::Color::fromHex(0xF5C26BFFU);
-    static constexpr math::Color kButtonColor = math::Color::fromHex(0x2E3447FFU);
-    static constexpr math::Color kKeyColor = math::Color::fromHex(0x454D66FFU);
+    static constexpr math::Color kBackgroundColor = math::Color::fromHex(0xFF161925U);
+    static constexpr math::Color kPanelColor = math::Color::fromHex(0xFF202432U);
+    static constexpr math::Color kHighlightColor = math::Color::fromHex(0x38FF6B6BU);
+    static constexpr math::Color kTitleColor = math::Color::fromHex(0xFFFF6B6BU);
+    static constexpr math::Color kTextColor = math::Color::fromHex(0xFFECEEF4U);
+    static constexpr math::Color kCodeColor = math::Color::fromHex(0xFFC9CFDCU);
+    static constexpr math::Color kMutedColor = math::Color::fromHex(0xFF8D96ABU);
+    static constexpr math::Color kAccentColor = math::Color::fromHex(0xFFF5C26BU);
+    static constexpr math::Color kButtonColor = math::Color::fromHex(0xFF2E3447U);
+    static constexpr math::Color kKeyColor = math::Color::fromHex(0xFF454D66U);
 
     [[nodiscard]] static std::string expandTabs(std::string_view text);
     [[nodiscard]] std::vector<SourceLine> readExcerpt() const;

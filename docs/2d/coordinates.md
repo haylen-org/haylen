@@ -105,6 +105,6 @@ Colors of 2D are written as `'#RRGGBB'` or `'#AARRGGBB'` strings or as `Color` v
 ```lua
 local m = require('haylen.math')
 
-local sky = m.fromHex(0x87CEEBFF)
+local sky = m.fromHex(0xFF87CEEB)
 print(sky.b > sky.r) -- true
 ```

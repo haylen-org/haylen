@@ -68,9 +68,9 @@ class EmbeddedReplayTest : public ::testing::TestWithParam<gpu::Api> {
         void render(core::Engine& engine, const StageContext&) {
             graphics2d::Renderer2D& renderer = engine.getService<graphics2d::Renderer2D>();
             renderer.beginScreen();
-            renderer.drawRect({0.0F, 0.0F, static_cast<float>(kWidth), static_cast<float>(kHeight)}, math::Color::fromHex(0x204060FFU));
+            renderer.drawRect({0.0F, 0.0F, static_cast<float>(kWidth), static_cast<float>(kHeight)}, math::Color::fromHex(0xFF204060U));
             for (std::size_t index = 0; index < squares.size(); ++index) {
-                const math::Color color = index % 2 == 0 ? math::Color::fromHex(0xE0A040FFU) : math::Color::fromHex(0x60C080FFU);
+                const math::Color color = index % 2 == 0 ? math::Color::fromHex(0xFFE0A040U) : math::Color::fromHex(0xFF60C080U);
                 renderer.drawRect({squares[index].x - kSide / 2.0F, squares[index].y - kSide / 2.0F, kSide, kSide}, bright ? math::Color::white() : color);
             }
         }

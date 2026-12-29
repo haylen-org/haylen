@@ -31,7 +31,7 @@ TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     // A transparent window clears to transparent unless `clearColor` says otherwise, and so does its splash screen.
     EXPECT_EQ(config.clearColor, math::Color::transparent());
     EXPECT_EQ(config.splash.background, math::Color::transparent());
-    EXPECT_EQ(core::AppConfig::fromJson(core::Json::parse(R"({"window": {"transparent": true}, "clearColor": "#102030"})")).clearColor, math::Color::fromHex(0x102030FFU));
+    EXPECT_EQ(core::AppConfig::fromJson(core::Json::parse(R"({"window": {"transparent": true}, "clearColor": "#102030"})")).clearColor, math::Color::fromHex(0xFF102030U));
 
     const core::AppConfig defaults = core::AppConfig::fromJson(core::Json::object());
     EXPECT_TRUE(defaults.window.decorated);
@@ -65,7 +65,7 @@ TEST(WindowConfigTest, RejectsInvalidDesktopOptions) {
 TEST(WindowConfigTest, ReadsTheStatusBarOfHaylenJson) {
     const core::AppConfig config = core::AppConfig::fromJson(core::Json::parse(R"({"window": {"statusBar": "dark", "statusBarColor": "#F0F0F0"}})"));
     EXPECT_EQ(config.window.statusBar, Window::StatusBar::Dark);
-    EXPECT_EQ(config.window.statusBarColor, math::Color::fromHex(0xF0F0F0FFU));
+    EXPECT_EQ(config.window.statusBarColor, math::Color::fromHex(0xFFF0F0F0U));
     EXPECT_EQ(core::AppConfig::fromJson(config.toJson()).toJson(), config.toJson());
 
     const core::AppConfig defaults = core::AppConfig::fromJson(core::Json::object());

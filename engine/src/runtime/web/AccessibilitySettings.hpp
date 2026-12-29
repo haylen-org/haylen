@@ -11,7 +11,7 @@ class AccessibilitySettings final : public SystemObserver {
   public:
     AccessibilitySettings();
 
-    // The forced colors are a JSON array of the eight system colors as `0xRRGGBBAA` numbers in the order of `SystemColors::Role`, or an empty text while the browser forces no colors.
+    // The forced colors are a JSON array of the eight system colors as `0xAARRGGBB` numbers in the order of `SystemColors::Role`, or an empty text while the browser forces no colors.
     static void report(double textScale, bool reducedMotion, bool highContrast, bool reducedTransparency, std::string_view forcedColors);
 };
 

@@ -27,11 +27,11 @@ class GradientTest : public ::testing::Test {
 
 // Colors blend premultiplied between the stops around a position, hold the first and last colors past them, and switch at a hard stop.
 TEST_F(GradientTest, BlendsTheColorsOfTheStopsAroundAPosition) {
-    const Gradient gradient({{0.25F, haylen::math::Color::fromHex(0xFF0000FFU)}, {0.5F, haylen::math::Color::fromHex(0x0000FFFFU)}, {0.5F, haylen::math::Color::fromHex(0x00FF00FFU)}, {1.0F, haylen::math::Color::fromHex(0x00FF0000U)}});
-    EXPECT_EQ(gradient.getColor(0.0F), haylen::math::Color::fromHex(0xFF0000FFU));
+    const Gradient gradient({{0.25F, haylen::math::Color::fromHex(0xFFFF0000U)}, {0.5F, haylen::math::Color::fromHex(0xFF0000FFU)}, {0.5F, haylen::math::Color::fromHex(0xFF00FF00U)}, {1.0F, haylen::math::Color::fromHex(0x0000FF00U)}});
+    EXPECT_EQ(gradient.getColor(0.0F), haylen::math::Color::fromHex(0xFFFF0000U));
     EXPECT_EQ(gradient.getColor(0.375F).toHex(), "#FF800080");
-    EXPECT_EQ(gradient.getColor(0.5F), haylen::math::Color::fromHex(0x00FF00FFU));
-    EXPECT_EQ(gradient.getColor(2.0F), haylen::math::Color::fromHex(0x00FF0000U));
+    EXPECT_EQ(gradient.getColor(0.5F), haylen::math::Color::fromHex(0xFF00FF00U));
+    EXPECT_EQ(gradient.getColor(2.0F), haylen::math::Color::fromHex(0x0000FF00U));
 
     // A stop that fades out keeps the color of its neighbor instead of blending toward black.
     const haylen::math::Color fading = gradient.getColor(0.75F);
@@ -63,7 +63,7 @@ TEST_F(GradientTest, PaintsALinearGradientAcrossTheArea) {
     EXPECT_EQ(red(column, 0, 3), 32);
 
     // The area is the frame of the gradient, and only its pixels inside the image change.
-    Image framed(4, 2, haylen::math::Color::fromHex(0x102030FFU));
+    Image framed(4, 2, haylen::math::Color::fromHex(0xFF102030U));
     plain(Gradient::Kind::Linear).paint(framed, {2, 0, 4, 1});
     EXPECT_EQ(red(framed, 1, 0), 0x10);
     EXPECT_EQ(red(framed, 2, 0), 32);

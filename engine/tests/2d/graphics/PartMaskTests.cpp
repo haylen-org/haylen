@@ -29,7 +29,7 @@ class PartMask2DTest : public ::testing::Test {
 
 // The record after a recolored sprite holds the colors of its red, green, blue and yellow parts in its first sixteen bytes.
 TEST_F(PartMask2DTest, PacksThePartColorsIntoTheRecordAfterTheSprite) {
-    const PartColors2D colors{.red = math::Color::fromHex(0xC03030FFU), .green = math::Color::fromHex(0x30C030FFU), .blue = math::Color::fromHex(0x3030C080U), .yellow = math::Color::transparent()};
+    const PartColors2D colors{.red = math::Color::fromHex(0xFFC03030U), .green = math::Color::fromHex(0xFF30C030U), .blue = math::Color::fromHex(0x803030C0U), .yellow = math::Color::transparent()};
     const GpuInstance2D packed = GpuInstance2D::makeParts(colors);
     std::array<std::uint32_t, 4> read{};
     std::memcpy(read.data(), &packed, sizeof(read));

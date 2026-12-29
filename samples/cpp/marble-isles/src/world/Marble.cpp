@@ -36,10 +36,10 @@ Marble::Marble(Stage& owner, Vec3 start, const CourseLook& look) : stage(owner),
     body = stage.getPhysics().addBody(options);
 
     Material3D material = Material3D::create({.shader = stage.loadShader("marble")});
-    material.set("marble_glass", Color::fromHex(0x1E86E0FFU).getLinear());
-    material.set("marble_first", Color::fromHex(0xFFC93CFFU).getLinear());
+    material.set("marble_glass", Color::fromHex(0xFF1E86E0U).getLinear());
+    material.set("marble_first", Color::fromHex(0xFFFFC93CU).getLinear());
     material.set("marble_second", Color::fromHex(0xFFFFFFFFU).getLinear());
-    material.set("marble_third", Color::fromHex(0xF0473EFFU).getLinear());
+    material.set("marble_third", Color::fromHex(0xFFF0473EU).getLinear());
     material.set("marble_sun", std::array{-look.sun.direction.x, -look.sun.direction.y, -look.sun.direction.z, 0.60F});
     const Mesh3D ball = Mesh3D::create(stage.getEngine().getGraphics(), Primitives3D::sphere({.radius = kRadius, .widthSegments = 28, .heightSegments = 16, .tangents = false}));
     glass = stage.getView()->add({.mesh = ball, .materials = {material}, .transform = Mat4::compose(start, Quat::identity(), {1.0F, 1.0F, 1.0F})});

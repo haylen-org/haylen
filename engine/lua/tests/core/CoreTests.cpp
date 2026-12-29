@@ -127,11 +127,11 @@ TEST(CoreTest, LaunchesAnotherAppPackageOnceTheFrameEnds) {
     fixture.runLua("require('haylen').launch('" + path + "', {returnOverlay = {panel = '#181D29', border = '#33394A', text = '#E2E6F1', track = '#11131C', progress = '#6A50E5'}})");
     ASSERT_TRUE(fixture.engine().getLaunchRequest().has_value());
     const platform::ReturnOverlayStyle& style = fixture.engine().getLaunchRequest()->returnOverlay;
-    EXPECT_EQ(style.panel, math::Color::fromHex(0x181D29FFU));
-    EXPECT_EQ(style.border, math::Color::fromHex(0x33394AFFU));
-    EXPECT_EQ(style.text, math::Color::fromHex(0xE2E6F1FFU));
-    EXPECT_EQ(style.track, math::Color::fromHex(0x11131CFFU));
-    EXPECT_EQ(style.progress, math::Color::fromHex(0x6A50E5FFU));
+    EXPECT_EQ(style.panel, math::Color::fromHex(0xFF181D29U));
+    EXPECT_EQ(style.border, math::Color::fromHex(0xFF33394AU));
+    EXPECT_EQ(style.text, math::Color::fromHex(0xFFE2E6F1U));
+    EXPECT_EQ(style.track, math::Color::fromHex(0xFF11131CU));
+    EXPECT_EQ(style.progress, math::Color::fromHex(0xFF6A50E5U));
     EXPECT_NE(fixture.lua("require('haylen').launch('" + path + "', {returnOverlay = {delay = 3}})").find("Unknown option \"delay\"."), std::string::npos);
     fixture.runLua("require('haylen').launch('" + path + "', {returnHold = {escape = false, back = true}})");
     ASSERT_TRUE(fixture.engine().getLaunchRequest().has_value());

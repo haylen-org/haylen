@@ -31,7 +31,7 @@ class VectorFormatsServiceTest : public ::testing::Test, public test::UiFixture 
 };
 
 TEST_F(VectorFormatsServiceTest, DrawsTheFilesOfAFormatOfAPluginInCWhichAlsoReadsSvgWhileItsOwnerLasts) {
-    const math::Color red = math::Color::fromHex(0xFF0000FFU);
+    const math::Color red = math::Color::fromHex(0xFFFF0000U);
     const VectorImage badge = getEngine().getAssets().load<VectorImage>("vectorImage", "studio/logo.badge");
     EXPECT_EQ(badge.getSize(), math::Vec2(20.0F, 10.0F));
     EXPECT_EQ(badge.rasterize(2.0F).getPixel(39, 19), red);

@@ -155,7 +155,7 @@ TEST_F(StrokeBuilder2DTest, ClosesPathsWithoutASeam) {
 
 TEST_F(StrokeBuilder2DTest, BlendsWidthsAndColorsAndRunsTexturesAlong) {
     const std::array<float, 3> widths{2.0F, 10.0F, 20.0F};
-    const std::array<math::Color, 3> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU)};
+    const std::array<math::Color, 3> colors{math::Color::fromHex(0xFFFF0000U), math::Color::fromHex(0xFF00FF00U), math::Color::fromHex(0xFF0000FFU)};
     build(corner, {.widths = widths, .colors = colors});
     test::VectorExpectations::expectNear(at(1, 1), {0.0F, 0.5F});
     EXPECT_EQ(builder.getVertices()[1 * 4 + 1].color, colors[0].toRgba8());

@@ -48,7 +48,7 @@ TEST(AssetReloadTest, ReloadsAModelOnceForTheFilesOfOneSave) {
     test::LuaFixture fixture({
         {"content/shape.gltf", file.document.dump()},
         {"content/shape.bin", binary},
-        {"content/paint.png", test::TestFiles::toText(test::TestFiles::pngImage(4, 4, 0xFF0000FFU))},
+        {"content/paint.png", test::TestFiles::toText(test::TestFiles::pngImage(4, 4, 0xFFFF0000U))},
         {"source/main.lua", R"(
             assets = require('haylen.assets')
             reloads = 0
@@ -63,7 +63,7 @@ TEST(AssetReloadTest, ReloadsAModelOnceForTheFilesOfOneSave) {
     file.document["meshes"].push_back(file.document["meshes"][0]);
     fixture.package().setFile("content/shape.gltf", test::TestFiles::bytes(file.document.dump()));
     fixture.package().setFile("content/shape.bin", file.binary);
-    fixture.package().setFile("content/paint.png", test::TestFiles::pngImage(8, 4, 0xFF0000FFU));
+    fixture.package().setFile("content/paint.png", test::TestFiles::pngImage(8, 4, 0xFFFF0000U));
     const std::vector<std::string> saved{"content/shape.gltf", "content/shape.bin", "content/paint.png"};
     fixture.developmentSession().addChanges(saved, 1);
     fixture.frames(2);

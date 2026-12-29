@@ -78,10 +78,10 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_EQ(config.scaling, viewport::ScalingPolicy::Fit);
     EXPECT_EQ(config.orientation, platform::Orientation::Portrait);
     EXPECT_EQ(config.fixedRate, 30.0);
-    EXPECT_EQ(config.clearColor, math::Color::fromHex(0x102030FFU));
+    EXPECT_EQ(config.clearColor, math::Color::fromHex(0xFF102030U));
     EXPECT_EQ(config.splash.logo, "ui/logo.png");
-    EXPECT_EQ(config.splash.background, math::Color::fromHex(0x405060FFU));
-    EXPECT_EQ(config.splash.darkBackground, math::Color::fromHex(0x000000FFU));
+    EXPECT_EQ(config.splash.background, math::Color::fromHex(0xFF405060U));
+    EXPECT_EQ(config.splash.darkBackground, math::Color::fromHex(0xFF000000U));
     EXPECT_EQ(config.splash.duration, 1.5F);
     EXPECT_EQ(config.splash.fadeOut, 0.5F);
     EXPECT_TRUE(config.input.mouseAsTouch);
@@ -97,7 +97,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_EQ(config.uiScaling.factor, 1.25F);
     EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"ui", {{"scaleMode", "huge"}}}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(AppConfig::fromJson(Json{{"ui", {{"scale", 9}}}})), std::invalid_argument);
-    EXPECT_EQ(AppConfig::fromJson(Json{{"clearColor", "#102030"}}).splash.background, math::Color::fromHex(0x102030FFU));
+    EXPECT_EQ(AppConfig::fromJson(Json{{"clearColor", "#102030"}}).splash.background, math::Color::fromHex(0xFF102030U));
 
     // Without a splash section the launch screen keeps no dark background, lasts until the first frame and fades out over a quarter of a second.
     const AppConfig::Splash plain = AppConfig::fromJson(Json::object()).splash;

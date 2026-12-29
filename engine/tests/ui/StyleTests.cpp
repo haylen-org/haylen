@@ -74,12 +74,12 @@ TEST_F(StyleTest, ResolvesTheThemeColorsAStyleNames) {
     context.pushStyle("", &inner, false);
     EXPECT_EQ(context.getColor(Theme::Color::Panel), getThemeColor(Theme::Color::Accent));
     EXPECT_EQ(context.getColor(Theme::Color::Border), getThemeColor(Theme::Color::Success));
-    EXPECT_EQ(context.getColor(Theme::Color::Success), math::Color::fromHex(0xFF0000FFU));
+    EXPECT_EQ(context.getColor(Theme::Color::Success), math::Color::fromHex(0xFFFF0000U));
     context.popStyle();
 
     context.pushStyle("", &outer, false);
     context.pushStyle("", &inner, false);
-    EXPECT_EQ(context.getColor(Theme::Color::Panel), math::Color::fromHex(0x00FF00FFU));
+    EXPECT_EQ(context.getColor(Theme::Color::Panel), math::Color::fromHex(0xFF00FF00U));
     context.popStyle();
     const Theme* light = getUi().findTheme("light");
     ASSERT_NE(light, nullptr);

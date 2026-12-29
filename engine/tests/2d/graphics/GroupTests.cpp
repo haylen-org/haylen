@@ -140,13 +140,13 @@ TEST_F(Group2DTest, DrawsTheCanvasOfAMaskOnTheScreen) {
     test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
         Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(camera);
-        renderer.drawRect({-50.0F, -50.0F, 100.0F, 100.0F}, math::Color::fromHex(0x0000FFFFU));
+        renderer.drawRect({-50.0F, -50.0F, 100.0F, 100.0F}, math::Color::fromHex(0xFF0000FFU));
         renderer.pushMask({});
         renderer.drawCircle({0.0F, 0.0F}, 30.0F, math::Color::white());
         renderer.endMaskShape();
-        renderer.drawRect({-50.0F, -50.0F, 100.0F, 100.0F}, math::Color::fromHex(0x00FF00FFU));
+        renderer.drawRect({-50.0F, -50.0F, 100.0F, 100.0F}, math::Color::fromHex(0xFF00FF00U));
         renderer.popMask();
-        renderer.drawRect({-10.0F, -10.0F, 20.0F, 20.0F}, math::Color::fromHex(0xFF0000FFU));
+        renderer.drawRect({-10.0F, -10.0F, 20.0F, 20.0F}, math::Color::fromHex(0xFFFF0000U));
     });
     // clang-format on
     EXPECT_EQ(fixture.engine().getError(), nullptr);

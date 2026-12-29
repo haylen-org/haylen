@@ -212,7 +212,7 @@ TEST(Particles2DTest, ReadsParticlesAndSteersEmitters) {
 
 TEST(Particles2DTest, CreatesSystemsTrailsAndImageShapes) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
-    const std::vector<std::uint8_t> faint = test::TestFiles::pngImage(2, 2, 0xFFFFFF20U);
+    const std::vector<std::uint8_t> faint = test::TestFiles::pngImage(2, 2, 0x20FFFFFFU);
     test::LuaFixture fixture({
         {"content/effects/spark.particles", R"({"texture": "../images/dot.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"},
         {"content/effects/blast.particles", R"({"emitters": [{"name": "core", "effect": "spark.particles"}, {"name": "ring", "effect": "spark.particles", "offset": [20, 0], "delay": 0.2}]})"},

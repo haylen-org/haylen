@@ -838,7 +838,7 @@ TEST_F(Model3DTest, ReloadsOnceWithTheFilesBesideIt) {
     const auto save = [this, &file](int width) {
         app.package().setFile("content/models/shape.gltf", test::TestFiles::bytes(file.document.dump()));
         app.package().setFile("content/models/shape.bin", file.binary);
-        app.package().setFile("content/models/paint.png", test::TestFiles::pngImage(width, 4, 0xFF0000FFU));
+        app.package().setFile("content/models/paint.png", test::TestFiles::pngImage(width, 4, 0xFFFF0000U));
     };
     // clang-format on
     save(4);

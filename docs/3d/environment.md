@@ -652,8 +652,8 @@ Environment3D::Options options;
 options.sky = Environment3D::Sky::Atmosphere;
 options.atmosphere.hazeDensity = 2.0F;
 options.ambient = Environment3D::Ambient::Hemisphere;
-options.ambientColor = haylen::math::Color::fromHex(0x9DB8D9FF);
-options.groundColor = haylen::math::Color::fromHex(0x4A4036FF);
+options.ambientColor = haylen::math::Color::fromHex(0xFF9DB8D9);
+options.groundColor = haylen::math::Color::fromHex(0xFF4A4036);
 world.setEnvironment(Environment3D::create(options));
 
 const haylen::graphics3d::LightInstance3D sun = world.addLight({.intensity = 10.0F, .direction = {0.3F, -0.6F, 0.7F}, .skyBody = haylen::lighting3d::Light3D::SkyBody::Sun});

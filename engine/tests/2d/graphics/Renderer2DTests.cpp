@@ -1357,7 +1357,7 @@ TEST(Renderer2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
     const lighting2d::Occluder2D wall{.points = {{-20.0F, 30.0F}, {20.0F, 30.0F}}, .closed = false};
     Camera2D camera;
     camera.flash(math::Color::white(), 100.0F);
-    const std::array<math::Color, 3> gold{math::Color::fromHex(0xFFF6C26BU), math::Color::fromHex(0xFFC8861EU), math::Color::fromHex(0xFF7A4A10U)};
+    const std::array<math::Color, 3> gold{math::Color::fromHex(0x6BFFF6C2U), math::Color::fromHex(0x1EFFC886U), math::Color::fromHex(0x10FF7A4AU)};
     const text::Gradient gradient = text::Gradient::fromColors(gold);
 
     // clang-format off

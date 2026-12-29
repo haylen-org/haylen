@@ -38,8 +38,9 @@ struct Color {
         return {static_cast<float>(red) / 255.0F, static_cast<float>(green) / 255.0F, static_cast<float>(blue) / 255.0F, static_cast<float>(alpha) / 255.0F};
     }
 
-    [[nodiscard]] static constexpr Color fromHex(std::uint32_t rrggbbaa) noexcept {
-        return fromRgba8(static_cast<std::uint8_t>((rrggbbaa >> 24U) & 0xFFU), static_cast<std::uint8_t>((rrggbbaa >> 16U) & 0xFFU), static_cast<std::uint8_t>((rrggbbaa >> 8U) & 0xFFU), static_cast<std::uint8_t>(rrggbbaa & 0xFFU));
+    // Reads alpha, red, green and blue from the highest byte to the lowest, the order of the digits of `#AARRGGBB`.
+    [[nodiscard]] static constexpr Color fromHex(std::uint32_t aarrggbb) noexcept {
+        return fromRgba8(static_cast<std::uint8_t>((aarrggbb >> 16U) & 0xFFU), static_cast<std::uint8_t>((aarrggbb >> 8U) & 0xFFU), static_cast<std::uint8_t>(aarrggbb & 0xFFU), static_cast<std::uint8_t>((aarrggbb >> 24U) & 0xFFU));
     }
 
     // Parses `#RRGGBB` and `#AARRGGBB`, the notations used by Tiled, with or without the hash.

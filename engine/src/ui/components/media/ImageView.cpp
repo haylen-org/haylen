@@ -400,7 +400,7 @@ void ImageView::paintChecker(Painter& painter, math::Vec2 origin, const math::Re
     for (int row = firstRow; origin.y + static_cast<float>(row) * kCheckerSize < area.getBottom(); ++row) {
         for (int column = firstColumn + (firstColumn + row) % 2; origin.x + static_cast<float>(column) * kCheckerSize < area.getRight(); column += 2) {
             const math::Rect2D square{origin.x + static_cast<float>(column) * kCheckerSize, origin.y + static_cast<float>(row) * kCheckerSize, kCheckerSize, kCheckerSize};
-            painter.drawShape({.bounds = square.intersection(area), .color = math::Color::fromHex(0xCCCCCCFFU)});
+            painter.drawShape({.bounds = square.intersection(area), .color = math::Color::fromHex(0xFFCCCCCCU)});
         }
     }
 }

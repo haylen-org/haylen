@@ -64,10 +64,10 @@ class UpdateScreen final {
     static constexpr float kBarHeight = 10.0F;
     static constexpr float kBarWidth = 520.0F;
 
-    static constexpr math::Color kTrackColor = math::Color::fromHex(0xFFFFFF33U);
-    static constexpr math::Color kBarColor = math::Color::fromHex(0xF5C26BFFU);
-    static constexpr math::Color kButtonColor = math::Color::fromHex(0x2E3447E6U);
-    static constexpr math::Color kErrorColor = math::Color::fromHex(0xFF8A80FFU);
+    static constexpr math::Color kTrackColor = math::Color::fromHex(0x33FFFFFFU);
+    static constexpr math::Color kBarColor = math::Color::fromHex(0xFFF5C26BU);
+    static constexpr math::Color kButtonColor = math::Color::fromHex(0xE62E3447U);
+    static constexpr math::Color kErrorColor = math::Color::fromHex(0xFFFF8A80U);
 
     [[nodiscard]] float getUnit() const;
     [[nodiscard]] math::Color getTextColor() const;

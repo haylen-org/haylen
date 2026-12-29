@@ -33,7 +33,7 @@ struct FogVolume3D {
     float fadeDistance = 1.0F;
 
     // The light that the volume gives by itself where it hides everything, the color times the intensity, and the share of it that comes from the environment around it, as `Fog3D` takes them.
-    math::Color color = math::Color::fromHex(0xB8C4CFFF);
+    math::Color color = math::Color::fromHex(0xFFB8C4CF);
     float intensity = 1.0F;
     float environment = 0.0F;
 

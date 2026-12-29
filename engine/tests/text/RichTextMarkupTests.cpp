@@ -69,7 +69,7 @@ TEST_F(RichTextMarkupTest, NestsInlineStylesAndMergesRuns) {
     const RichTextDocument::Style& red = document.styles[inlines[4].style];
     EXPECT_EQ(inlines[4].text, U"red");
     EXPECT_TRUE(red.underline);
-    EXPECT_EQ(red.color, math::Color::fromHex(0xFF0000FFU));
+    EXPECT_EQ(red.color, math::Color::fromHex(0xFFFF0000U));
     EXPECT_FLOAT_EQ(document.styles[inlines[6].style].sizeFactor, 1.5F);
     EXPECT_TRUE(document.styles[inlines[6].style].strike);
 
@@ -83,7 +83,7 @@ TEST_F(RichTextMarkupTest, ReadsStylesWithAttributes) {
     const RichTextDocument document = RichText::parse("[outline=3 color=blue][shadow=2,4 color=#80000000 blur=3][glow=5 color=gold][alpha=0.5][alpha=0.5][font=title][size=20][code][bgcolor=yellow]x[/bgcolor][/code][/size][/font][/alpha][/alpha][/glow][/shadow][/outline]");
     const RichTextDocument::Style& style = document.styles[document.paragraphs[0].inlines[0].style];
     EXPECT_FLOAT_EQ(style.outlineWidth, 3.0F);
-    EXPECT_EQ(style.outlineColor, math::Color::fromHex(0x0000FFFFU));
+    EXPECT_EQ(style.outlineColor, math::Color::fromHex(0xFF0000FFU));
     ASSERT_TRUE(style.shadow);
     EXPECT_EQ(style.shadow->offset, math::Vec2(2.0F, 4.0F));
     EXPECT_FLOAT_EQ(style.shadow->blur, 3.0F);
@@ -94,7 +94,7 @@ TEST_F(RichTextMarkupTest, ReadsStylesWithAttributes) {
     EXPECT_EQ(style.font, "title");
     EXPECT_EQ(style.size, 20.0F);
     EXPECT_TRUE(style.mono);
-    EXPECT_EQ(style.background, math::Color::fromHex(0xFFFF00FFU));
+    EXPECT_EQ(style.background, math::Color::fromHex(0xFFFFFF00U));
 }
 
 TEST_F(RichTextMarkupTest, EscapesBracketsAndSplitsParagraphs) {
@@ -185,7 +185,7 @@ TEST_F(RichTextMarkupTest, RecordsEffectsAndBuildsTablesAndDropCaps) {
     const RichTextDocument::Table& table = document.tables[0];
     EXPECT_EQ(table.columns, 2U);
     ASSERT_EQ(table.cells.size(), 3U);
-    EXPECT_EQ(table.cells[0].background, math::Color::fromHex(0x202020FFU));
+    EXPECT_EQ(table.cells[0].background, math::Color::fromHex(0xFF202020U));
     EXPECT_FLOAT_EQ(table.cells[0].padding, 6.0F);
     EXPECT_EQ(table.cells[1].paragraphs.size(), 2U);
     EXPECT_EQ(document.paragraphs[1].kind, RichTextDocument::Paragraph::Kind::Table);
@@ -293,7 +293,7 @@ TEST_F(RichTextMarkupTest, ReadsGradientsWithTheirOffsetsAndAngle) {
     const Gradient& spread = *even.styles.back().gradient;
     ASSERT_EQ(spread.getStops().size(), 3U);
     EXPECT_FLOAT_EQ(spread.getStops()[1].offset, 0.5F);
-    EXPECT_EQ(spread.getStops()[1].color.toRgba8(), math::Color::fromHex(0xFF8000FFU).toRgba8());
+    EXPECT_EQ(spread.getStops()[1].color.toRgba8(), math::Color::fromHex(0xFFFF8000U).toRgba8());
     EXPECT_FLOAT_EQ(spread.getAngle(), Gradient::kDown);
 
     const RichTextDocument placed = RichText::parse("[gradient=white,black offsets=0.25,0.75 angle=0]x[/gradient]");

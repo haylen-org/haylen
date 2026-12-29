@@ -19,7 +19,7 @@ using haylen::math::Quat;
 using haylen::math::Vec3;
 
 Gate::Gate(Stage& stage, const CourseData::Place& where) : place(where), figure(stage.getView(), stage.loadModel("models/moving/gate"), where.getTransform()), light(Material3D::create({.alphaMode = Material3D::AlphaMode::Blend, .doubleSided = true, .shader = stage.loadShader("portal")})) {
-    light.set("portal_outer", Color::fromHex(0x2F86F6FFU).getLinear());
+    light.set("portal_outer", Color::fromHex(0xFF2F86F6U).getLinear());
     shine(1.0F);
 
     const float size = kRadius * 2.0F;
@@ -43,7 +43,7 @@ void Gate::update(float seconds) {
 }
 
 void Gate::shine(float strength) {
-    Color inner = Color::fromHex(0xBFF4FFFFU).getLinear();
+    Color inner = Color::fromHex(0xFFBFF4FFU).getLinear();
     inner.a = strength;
     light.set("portal_inner", inner);
 }

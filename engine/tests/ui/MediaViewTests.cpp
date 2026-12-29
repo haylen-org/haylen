@@ -44,7 +44,7 @@ namespace haylen::ui {
 class MediaViewTest : public ::testing::Test, public test::UiFixture {
   protected:
     // A picture of 40 by 20 pixels, which fits a view of 200 by 200 units at 5 units for each pixel, a sound of one second whose first half is loud and whose second half is silent, and two video files, whose decoder the test sets.
-    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}, {"content/art/glass.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFF80U))}, {"content/audio/half.wav", test::TestFiles::toText(makeHalfLoud())}, {"content/videos/clip.mp4", "not a real video"}, {"content/videos/broken.mp4", "broken"}}) {}
+    MediaViewTest() : UiFixture({{"content/art/wide.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0xFFFFFFFFU))}, {"content/art/glass.png", test::TestFiles::toText(test::TestFiles::pngImage(40, 20, 0x80FFFFFFU))}, {"content/audio/half.wav", test::TestFiles::toText(makeHalfLoud())}, {"content/videos/clip.mp4", "not a real video"}, {"content/videos/broken.mp4", "broken"}}) {}
 
     static std::vector<std::uint8_t> makeHalfLoud() {
         std::vector<float> samples(48000, 0.0F);

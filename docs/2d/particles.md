@@ -697,7 +697,7 @@ class Campfire final : public haylen::core::Scene {
         haylen::particles2d::EmitterConfig2D config;
         config.texture = engine.getAssets().load<haylen::graphics::Texture>("texture", "effects/spark.png");
         config.rate = 60.0F;
-        config.colors = {haylen::math::Color::fromHex(0xFFE080FFU), haylen::math::Color::transparent()};
+        config.colors = {haylen::math::Color::fromHex(0xFFFFE080U), haylen::math::Color::transparent()};
         fire.emplace(std::move(config), 7);
     }
 

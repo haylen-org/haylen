@@ -397,8 +397,8 @@ TEST_P(GpuRenderer3DReferenceTest, DrawsEveryFileOfTheCoreOfGltfThroughItsModel)
 // A gray wall lit by a warm point light on the upper left and a cool spot light on the right, whose cone ends in a soft edge.
 TEST_P(GpuRenderer3DReferenceTest, LightsAWallWithAPointLightAndASpotLight) {
     addLit(makeQuad(20.0F), math::Mat4::identity());
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFC890FFU), .intensity = 3.0F, .position = {-1.2F, 0.8F, 1.0F}, .range = 100.0F}));
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .color = math::Color::fromHex(0x90B8FFFFU), .intensity = 24.0F, .position = {1.2F, -0.4F, 2.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 100.0F, .innerConeAngle = 0.15F, .outerConeAngle = 0.35F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFFFC890U), .intensity = 3.0F, .position = {-1.2F, 0.8F, 1.0F}, .range = 100.0F}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .color = math::Color::fromHex(0xFF90B8FFU), .intensity = 24.0F, .position = {1.2F, -0.4F, 2.0F}, .direction = {0.0F, 0.0F, -1.0F}, .range = 100.0F, .innerConeAngle = 0.15F, .outerConeAngle = 0.35F}));
 
     // The light falls off smoothly, so only the last bits of the math of each GPU and the rounding of the soft edge of the cone differ.
     expectScene("point-and-spot-lights", {.channel = 3, .allowedPixels = kSize * kSize / 100});
@@ -437,7 +437,7 @@ TEST_P(GpuRenderer3DReferenceTest, SpreadsTheGlowOfAnEmissiveSurfaceWithBloom) {
 
 // Squares that glow white from middle gray to 16 times white, and red, green, blue and yellow at 4 times white, through the curves of AgX and of ACES.
 TEST_P(GpuRenderer3DReferenceTest, TakesGlowsThroughTheCurvesOfAgxAndAces) {
-    constexpr std::array<std::uint32_t, 8> kColors{0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFF0000FFU, 0x00FF00FFU, 0x0000FFFFU, 0xFFFF00FFU};
+    constexpr std::array<std::uint32_t, 8> kColors{0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFFFFFFU, 0xFFFF0000U, 0xFF00FF00U, 0xFF0000FFU, 0xFFFFFF00U};
     constexpr std::array<float, 8> kStrengths{0.18F, 1.0F, 4.0F, 16.0F, 4.0F, 4.0F, 4.0F, 4.0F};
     const graphics3d::Mesh3D square = makeQuad(0.9F);
     for (std::size_t index = 0; index < kColors.size(); ++index) {
@@ -846,11 +846,11 @@ TEST_P(GpuRenderer3DReferenceTest, OpensBrightSquaresIntoTheBladesOfTheDepthOfFi
     useSize(kSide);
     addUnlit(makeQuad(1.4F), math::Mat4::identity(), kGray);
     const graphics3d::Mesh3D near = makeQuad(0.04F);
-    addGlow(near, {-0.95F, 0.6F, 1.5F}, 0xFFB060FFU, 40.0F);
-    addGlow(near, {-0.45F, -0.4F, 1.5F}, 0xFFB060FFU, 40.0F);
+    addGlow(near, {-0.95F, 0.6F, 1.5F}, 0xFFFFB060U, 40.0F);
+    addGlow(near, {-0.45F, -0.4F, 1.5F}, 0xFFFFB060U, 40.0F);
     const graphics3d::Mesh3D far = makeQuad(0.12F);
-    addGlow(far, {1.5F, 0.7F, -4.0F}, 0x70A0FFFFU, 40.0F);
-    addGlow(far, {3.0F, -2.0F, -4.0F}, 0x70A0FFFFU, 40.0F);
+    addGlow(far, {1.5F, 0.7F, -4.0F}, 0xFF70A0FFU, 40.0F);
+    addGlow(far, {3.0F, -2.0F, -4.0F}, 0xFF70A0FFU, 40.0F);
     camera.post.effects = {{.name = "depthOfField", .settings = graphics3d::PostSettings3D::of(graphics3d::DepthOfField3D::Options{.focusDistance = 4.0F, .focusRange = 0.5F, .nearTransition = 1.0F, .farTransition = 2.0F, .maxBlur = 0.05F, .blades = 6})}};
 
     // The blur gathers half floats at points between the texels, which each GPU filters with its own precision.
@@ -861,7 +861,7 @@ TEST_P(GpuRenderer3DReferenceTest, OpensBrightSquaresIntoTheBladesOfTheDepthOfFi
 TEST_P(GpuRenderer3DReferenceTest, ScattersALampInTheLensAlongTheLineThroughTheMiddle) {
     useSize(kLargeSize);
     addUnlit(makeQuad(20.0F), placedAt({0.0F, 0.0F, -2.0F}), {0.05F, 0.08F, 0.2F, 1.0F});
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFD8A0FFU), .intensity = 14.0F, .position = {0.9F, 0.6F, 0.0F}, .lensFlare = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFFFD8A0U), .intensity = 14.0F, .position = {0.9F, 0.6F, 0.0F}, .lensFlare = true}));
     camera.post.effects = {{"lensFlares"}};
 
     // The discs fade smoothly over the wall in half floats, so only the last bits of their light differ between GPUs.
@@ -879,7 +879,7 @@ TEST_P(GpuRenderer3DReferenceTest, CutsTheShaftsOfALampByThePlateInFrontOfItAlon
     const math::Color blue{0.1F, 0.15F, 0.3F, 1.0F};
     addUnlit(makeRectangle(-0.225F, -0.075F, 0.5F, 0.6F), placedAt({0.0F, 0.0F, 1.0F}), blue);
     addUnlit(makeRectangle(0.95F, -0.15F, 1.0F, 1.2F), placedAt({0.0F, 0.0F, -2.0F}), blue);
-    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFB060FFU), .intensity = 26.0F, .position = {0.5F, 0.3F, 0.0F}, .lightShafts = true}));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Point, .color = math::Color::fromHex(0xFFFFB060U), .intensity = 26.0F, .position = {0.5F, 0.3F, 0.0F}, .lightShafts = true}));
     camera.post.effects = {{"lightShafts"}};
 
     // Each pixel gathers the glow at places between the texels, which each GPU filters with its own precision.
@@ -888,7 +888,7 @@ TEST_P(GpuRenderer3DReferenceTest, CutsTheShaftsOfALampByThePlateInFrontOfItAlon
 
 // A panorama of eight columns of colors, light at its top and dark at its bottom, around a camera that looks up and to the right, so the columns lean toward each other and the light falls from the top of the view to its bottom.
 TEST_P(GpuRenderer3DReferenceTest, ShowsAPanoramaAroundACameraThatLooksUp) {
-    constexpr std::array<std::uint32_t, 8> kColumns{0xE04040FFU, 0xE0A040FFU, 0xD0D040FFU, 0x40C040FFU, 0x40C0C0FFU, 0x4060E0FFU, 0xA040E0FFU, 0xE0E0E0FFU};
+    constexpr std::array<std::uint32_t, 8> kColumns{0xFFE04040U, 0xFFE0A040U, 0xFFD0D040U, 0xFF40C040U, 0xFF40C0C0U, 0xFF4060E0U, 0xFFA040E0U, 0xFFE0E0E0U};
     constexpr int kPanoramaWidth = 64;
     constexpr int kPanoramaHeight = 32;
     graphics::Image panorama(kPanoramaWidth, kPanoramaHeight);
@@ -972,7 +972,7 @@ TEST_P(GpuRenderer3DReferenceTest, ShowsABedThroughWaterThatDeepensUnderTwoWaves
 
     useSize(kLargeSize);
     const graphics3d::Graphics3DPlugin& plugin = fixture->engine().getService<graphics3d::Graphics3DPlugin>();
-    const graphics3d::Material3D sand = graphics3d::Material3D::create({.baseColor = math::Color::fromHex(0xD8BE8CFFU), .roughness = 1.0F});
+    const graphics3d::Material3D sand = graphics3d::Material3D::create({.baseColor = math::Color::fromHex(0xFFD8BE8CU), .roughness = 1.0F});
     static_cast<void>(world->add({.mesh = makeFloor(), .materials = {sand}, .transform = placedAt({0.0F, -0.9F, 0.0F}, math::Quat::fromAxisAngle(math::Vec3::right(), 0.3F))}));
 
     graphics3d::Material3D::Options options{.transmission = 1.0F, .doubleSided = true};

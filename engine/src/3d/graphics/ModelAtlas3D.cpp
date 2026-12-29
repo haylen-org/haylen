@@ -165,8 +165,8 @@ ModelAtlas3D::ModelAtlas3D(core::Engine& running, Graphics3DPlugin& plugin, Opti
 
     world = engine.getService<nodes::NodesPlugin>().createWorld();
     renderWorld = graphics.getRenderWorld(*world);
-    ambient = renderWorld->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = math::Color::fromHex(0x9EBDFFFFU), .groundColor = math::Color::fromHex(0x524538FFU), .intensity = 0.9F});
-    sun = renderWorld->addLight({.type = lighting3d::Light3D::Type::Directional, .color = math::Color::fromHex(0xFFF2DBFFU), .intensity = 3.0F, .direction = {-0.6F, -2.0F, -0.9F}});
+    ambient = renderWorld->addLight({.type = lighting3d::Light3D::Type::Hemisphere, .color = math::Color::fromHex(0xFF9EBDFFU), .groundColor = math::Color::fromHex(0xFF524538U), .intensity = 0.9F});
+    sun = renderWorld->addLight({.type = lighting3d::Light3D::Type::Directional, .color = math::Color::fromHex(0xFFFFF2DBU), .intensity = 3.0F, .direction = {-0.6F, -2.0F, -0.9F}});
     density = measureDensity();
     if (options.shadows) {
         // One map holds the shadows of a view, whose models all stand between the planes of the camera.

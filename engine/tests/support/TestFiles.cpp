@@ -73,8 +73,8 @@ std::string TestFiles::toText(std::span<const std::uint8_t> data) {
     return {data.begin(), data.end()};
 }
 
-std::vector<std::uint8_t> TestFiles::pngImage(int width, int height, std::uint32_t rgba) {
-    return graphics::Image(width, height, math::Color::fromHex(rgba)).encodePng();
+std::vector<std::uint8_t> TestFiles::pngImage(int width, int height, std::uint32_t argb) {
+    return graphics::Image(width, height, math::Color::fromHex(argb)).encodePng();
 }
 
 std::vector<std::uint8_t> TestFiles::ktxTexture(int side) {

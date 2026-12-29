@@ -27,8 +27,8 @@ class TestFiles final {
     // Returns the bytes of a file as the text that a package of files in memory holds.
     [[nodiscard]] static std::string toText(std::span<const std::uint8_t> data);
 
-    // Encodes a PNG image of one color, given as `0xRRGGBBAA`.
-    [[nodiscard]] static std::vector<std::uint8_t> pngImage(int width, int height, std::uint32_t rgba);
+    // Encodes a PNG image of one color, given as `0xAARRGGBB`.
+    [[nodiscard]] static std::vector<std::uint8_t> pngImage(int width, int height, std::uint32_t argb);
 
     // The bytes of a KTX2 file of a square texture of noise in RGBA of sRGB, with every mip level down to one pixel.
     [[nodiscard]] static std::vector<std::uint8_t> ktxTexture(int side);

@@ -54,8 +54,8 @@ TEST_F(WindowShapeTest, AsksToTurnTheDeviceWhileAWindowOfTheOtherShapeFillsTheSc
     frame(kTall);
     ASSERT_TRUE(turnScreen().has_value());
     EXPECT_EQ(turnScreen()->orientation, platform::TurnScreenClient::Orientation::Landscape);
-    EXPECT_EQ(turnScreen()->background, math::Color::fromHex(0x203040FFU));
-    EXPECT_EQ(turnScreen()->darkBackground, math::Color::fromHex(0x000000FFU));
+    EXPECT_EQ(turnScreen()->background, math::Color::fromHex(0xFF203040U));
+    EXPECT_EQ(turnScreen()->darkBackground, math::Color::fromHex(0xFF000000U));
     EXPECT_EQ(viewport().getScaling(), viewport::ScalingPolicy::Fit) << "The app lays out under the turn screen as it shows once the window turns.";
 
     frame(kWide);
@@ -84,7 +84,7 @@ TEST(WindowShapeSplashTest, TurnsTheScreenOfAnAppWithoutADarkBackgroundOnItsBack
     const std::optional<platform::TurnScreenClient::Request>& shown = fixture.device().getTurnScreen();
     ASSERT_TRUE(shown.has_value());
     EXPECT_EQ(shown->orientation, platform::TurnScreenClient::Orientation::Portrait);
-    EXPECT_EQ(shown->darkBackground, math::Color::fromHex(0x203040FFU));
+    EXPECT_EQ(shown->darkBackground, math::Color::fromHex(0xFF203040U));
 }
 
 TEST(WindowShapeAnyTest, LaysAnAppOfAnyOrientationOutInEveryWindow) {

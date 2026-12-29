@@ -33,7 +33,7 @@ float UpdateScreen::getUnit() const {
 math::Color UpdateScreen::getTextColor() const {
     const math::Color background = engine.getConfig().splash.background;
     const float luminance = 0.299F * background.r + 0.587F * background.g + 0.114F * background.b;
-    return luminance > 0.6F ? math::Color::fromHex(0x1B1F2AFFU) : math::Color::fromHex(0xF2F4F8FFU);
+    return luminance > 0.6F ? math::Color::fromHex(0xFF1B1F2AU) : math::Color::fromHex(0xFFF2F4F8U);
 }
 
 void UpdateScreen::render() {
@@ -97,7 +97,7 @@ float UpdateScreen::getButtonWidth(text::Font& font, std::string_view label, flo
 }
 
 void UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, std::string_view label, Action action, float unit) const {
-    const text::Style style{.size = kBodySize * unit, .color = math::Color::fromHex(0xF2F4F8FFU)};
+    const text::Style style{.size = kBodySize * unit, .color = math::Color::fromHex(0xFFF2F4F8U)};
     const math::Vec2 size = font.measure(label, style);
     canvas.drawPanel({.bounds = button, .radius = kButtonRadius * unit, .color = kButtonColor, .borderWidth = action == focused ? std::max(2.0F, 2.0F * unit) : 0.0F, .borderColor = kBarColor});
     canvas.drawText(font, label, {button.x + (button.width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);

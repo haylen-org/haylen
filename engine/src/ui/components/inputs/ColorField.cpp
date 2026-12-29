@@ -366,7 +366,7 @@ void ColorField::paintPicker(Context& context, const Parts& parts) const {
         painter.drawShape({.bounds = bar, .color = math::Color::white()});
         for (float y = bar.y; y < bar.getBottom(); y += cell) {
             const bool shifted = static_cast<int>((y - bar.y) / cell) % 2 == 1;
-            painter.drawShape({.bounds = {shifted ? bar.x + cell : bar.x, y, cell, cell}, .color = math::Color::fromHex(0xCCCCCCFFU)});
+            painter.drawShape({.bounds = {shifted ? bar.x + cell : bar.x, y, cell, cell}, .color = math::Color::fromHex(0xFFCCCCCCU)});
         }
 
         painter.popClip();

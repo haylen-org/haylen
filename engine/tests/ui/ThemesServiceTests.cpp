@@ -24,7 +24,7 @@ class ThemesServiceTest : public ::testing::Test {
 // The UI keeps the name that the app chose and draws the default theme in the place of the theme that left.
 TEST_F(ThemesServiceTest, DrawsTheThemeOfAPluginInCWhileItsOwnerLasts) {
     getUi().setTheme("studio");
-    EXPECT_EQ(getAccent(), math::Color::fromHex(0x102030FFU));
+    EXPECT_EQ(getAccent(), math::Color::fromHex(0xFF102030U));
     EXPECT_EQ(getUi().getTheme().getColor(Theme::Color::Text), Theme::light().getColor(Theme::Color::Text));
 
     fixture.retire();

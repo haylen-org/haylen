@@ -30,7 +30,7 @@ TEST(ColorTest, PackingAndHelpers) {
     EXPECT_EQ(Color::transparent().toRgba8(), 0x00000000U);
     EXPECT_EQ((Color{2.0F, -1.0F, 0.0F, 1.0F}).toRgba8(), 0xFF0000FFU);
     EXPECT_EQ((Color{1.0F, std::numeric_limits<float>::quiet_NaN(), 0.0F, 1.0F}).toRgba8(), 0xFF0000FFU);
-    EXPECT_EQ(Color::fromHex(0x11223344U), Color::fromRgba8(0x11, 0x22, 0x33, 0x44));
+    EXPECT_EQ(Color::fromHex(0x44112233U), Color::fromRgba8(0x11, 0x22, 0x33, 0x44));
     EXPECT_EQ(Color::white().withAlpha(0.5F).a, 0.5F);
     EXPECT_EQ((Color{1.0F, 0.5F, 0.2F, 0.5F}.getPremultiplied()), (Color{0.5F, 0.25F, 0.1F, 0.5F}));
     EXPECT_EQ(Color::white() * (Color{0.5F, 0.5F, 0.5F, 1.0F}), (Color{0.5F, 0.5F, 0.5F, 1.0F}));
@@ -63,16 +63,16 @@ TEST(ColorTest, AHueThatIsNotFiniteGivesChannelsThatAreNotNumbers) {
 TEST(ColorTest, MeasuresLuminanceAndContrast) {
     EXPECT_FLOAT_EQ(Color::black().getLuminance(), 0.0F);
     EXPECT_FLOAT_EQ(Color::white().getLuminance(), 1.0F);
-    EXPECT_NEAR(Color::fromHex(0x777777FFU).getLuminance(), 0.1845F, 0.001F);
+    EXPECT_NEAR(Color::fromHex(0xFF777777U).getLuminance(), 0.1845F, 0.001F);
     EXPECT_FLOAT_EQ(Color::contrast(Color::black(), Color::white()), 21.0F);
     EXPECT_FLOAT_EQ(Color::contrast(Color::white(), Color::black()), 21.0F);
-    EXPECT_NEAR(Color::contrast(Color::fromHex(0x767676FFU), Color::white()), 4.54F, 0.01F);
+    EXPECT_NEAR(Color::contrast(Color::fromHex(0xFF767676U), Color::white()), 4.54F, 0.01F);
 
-    EXPECT_TRUE(Color::fromHex(0x1E2A44FFU).isDark());
-    EXPECT_FALSE(Color::fromHex(0xF4EFE3FFU).isDark());
-    EXPECT_FALSE(Color::fromHex(0xFFD54FFFU).isDark());
-    EXPECT_EQ(Color::fromHex(0x1E2A4480U).getContrastingColor(), Color::white().withAlpha(Color::fromHex(0x1E2A4480U).a));
-    EXPECT_EQ(Color::fromHex(0xFFD54FFFU).getContrastingColor(), Color::black());
+    EXPECT_TRUE(Color::fromHex(0xFF1E2A44U).isDark());
+    EXPECT_FALSE(Color::fromHex(0xFFF4EFE3U).isDark());
+    EXPECT_FALSE(Color::fromHex(0xFFFFD54FU).isDark());
+    EXPECT_EQ(Color::fromHex(0x801E2A44U).getContrastingColor(), Color::white().withAlpha(Color::fromHex(0x801E2A44U).a));
+    EXPECT_EQ(Color::fromHex(0xFFFFD54FU).getContrastingColor(), Color::black());
 }
 
 // A color of light above 1 is finite, and a channel alone that is not, the alpha too, keeps the color from it.

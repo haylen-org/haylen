@@ -4584,7 +4584,7 @@ TEST_F(Renderer3DTest, FollowsTheSunOfAnAtmosphereWithoutHoldingItsFramesBack) {
 TEST_F(Renderer3DTest, FollowsTheColorsOfAGradientOverFrames) {
     using Environment = lighting3d::Environment3D;
     static_cast<void>(addAt({}, Material3D::create()));
-    Environment environment = Environment::create({.sky = Environment::Sky::Gradient, .gradient = {.zenithColor = math::Color::fromHex(0x3A6FB4FF)}, .ambient = Environment::Ambient::Hemisphere, .resolution = 16});
+    Environment environment = Environment::create({.sky = Environment::Sky::Gradient, .gradient = {.zenithColor = math::Color::fromHex(0xFF3A6FB4)}, .ambient = Environment::Ambient::Hemisphere, .resolution = 16});
     world->setEnvironment(environment);
     camera.clear = Camera3D::Clear::Environment;
     renderWorldEachFrame();
@@ -4595,8 +4595,8 @@ TEST_F(Renderer3DTest, FollowsTheColorsOfAGradientOverFrames) {
 
     // The first frame draws the six faces of the sky and each of the others one face of the two levels of the reflection.
     Environment::Options options = environment.getOptions();
-    options.gradient.zenithColor = math::Color::fromHex(0x305C98FF);
-    options.ambientColor = math::Color::fromHex(0xC0C0C0FF);
+    options.gradient.zenithColor = math::Color::fromHex(0xFF305C98);
+    options.ambientColor = math::Color::fromHex(0xFFC0C0C0);
     environment.setOptions(options);
     for (int frame = 0; frame < EnvironmentBaker3D::kFollowSteps; ++frame) {
         fixture.frames(1);
@@ -4606,13 +4606,13 @@ TEST_F(Renderer3DTest, FollowsTheColorsOfAGradientOverFrames) {
     ASSERT_TRUE(fixture.frameUntil([this] { return !getRenderer().isSettling(); }));
 
     // The ambient light alone bakes nothing.
-    options.ambientColor = math::Color::fromHex(0xA0A0A0FF);
+    options.ambientColor = math::Color::fromHex(0xFFA0A0A0);
     environment.setOptions(options);
     fixture.frames(1);
     EXPECT_EQ(countEnvironmentPasses(), 0);
 
     // A sky that jumps, such as from a day to a night, bakes whole in its frame.
-    options.gradient = {.zenithColor = math::Color::fromHex(0x101830FF), .horizonColor = math::Color::fromHex(0x182038FF), .groundColor = math::Color::fromHex(0x0C0C10FF)};
+    options.gradient = {.zenithColor = math::Color::fromHex(0xFF101830), .horizonColor = math::Color::fromHex(0xFF182038), .groundColor = math::Color::fromHex(0xFF0C0C10)};
     environment.setOptions(options);
     fixture.frames(1);
     EXPECT_EQ(countEnvironmentPasses(), 18);
@@ -6116,8 +6116,8 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
     data.positions = {{-0.5F, -0.5F, 0.0F}, {0.5F, -0.5F, 0.0F}, {0.5F, 0.5F, 0.0F}, {-0.5F, 0.5F, 0.0F}};
     data.indices = {0, 1, 2, 0, 2, 3};
     const Mesh3D square = Mesh3D::create(fixture.engine().getGraphics(), data);
-    const Material3D red = Material3D::create({.baseColor = math::Color::fromHex(0xFF0000FFU)});
-    const Material3D blue = Material3D::create({.baseColor = math::Color::fromHex(0x0000FFFFU)});
+    const Material3D red = Material3D::create({.baseColor = math::Color::fromHex(0xFFFF0000U)});
+    const Material3D blue = Material3D::create({.baseColor = math::Color::fromHex(0xFF0000FFU)});
     const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
     std::vector<int> order(600);
     std::iota(order.begin(), order.end(), 0);
@@ -6160,8 +6160,8 @@ TEST_F(Renderer3DTest, DrawsTheInstancesThatShareASubmeshAMeshAndAMaterialInOneD
 
 // The meshes of a pool that share a material draw in one indirect draw whatever their number, and so do their shadows, while the meshes of another material, of no pool and of blended surfaces draw apart.
 TEST_F(Renderer3DTest, DrawsTheMeshesOfAPoolThatShareAMaterialInOneIndirectDraw) {
-    const Material3D red = Material3D::create({.baseColor = math::Color::fromHex(0xFF0000FFU)});
-    const Material3D blue = Material3D::create({.baseColor = math::Color::fromHex(0x0000FFFFU)});
+    const Material3D red = Material3D::create({.baseColor = math::Color::fromHex(0xFFFF0000U)});
+    const Material3D blue = Material3D::create({.baseColor = math::Color::fromHex(0xFF0000FFU)});
     const Material3D glass = Material3D::create({.alphaMode = Material3D::AlphaMode::Blend});
     const MeshPool3D pool = MeshPool3D::create(fixture.engine().getGraphics(), {.attributes = {MeshData3D::Semantic::Position}});
     std::vector<MeshInstance3D> toys;

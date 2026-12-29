@@ -117,7 +117,7 @@ class App final : public haylen::core::Application {
             }
         };
 
-        static constexpr haylen::math::Color kMuted = haylen::math::Color::fromHex(0xA7B0BEFFU);
+        static constexpr haylen::math::Color kMuted = haylen::math::Color::fromHex(0xFFA7B0BEU);
 
         haylen::graphics::Texture logo;
         std::shared_ptr<Echo> echo = std::make_shared<Echo>();

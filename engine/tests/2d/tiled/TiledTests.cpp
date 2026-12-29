@@ -123,7 +123,7 @@ TEST_F(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
     EXPECT_EQ(things.objects[3].points.size(), 3U);
     EXPECT_EQ(things.objects[4].shape, Object2D::Shape::Polyline);
     EXPECT_EQ(things.objects[5].text.horizontalAlign, Object2D::HorizontalAlign::Center);
-    EXPECT_EQ(things.objects[5].text.color, haylen::math::Color::fromHex(0x00FF00FFU));
+    EXPECT_EQ(things.objects[5].text.color, haylen::math::Color::fromHex(0xFF00FF00U));
     EXPECT_EQ(things.objects[6].shape, Object2D::Shape::Tile);
 
     const Object2D& rock = things.objects[7];
@@ -137,7 +137,7 @@ TEST_F(MapTest, ParsesMapsTilesetsLayersAndTemplates) {
 
     const Layer2D& sky = test::TiledHelper::layer(map, "sky");
     EXPECT_EQ(sky.kind, Layer2D::Kind::Image);
-    EXPECT_EQ(sky.transparentColor, haylen::math::Color::fromHex(0xFF00FFFFU));
+    EXPECT_EQ(sky.transparentColor, haylen::math::Color::fromHex(0xFFFF00FFU));
     EXPECT_EQ(sky.parallax, haylen::math::Vec2(0.5F, 0.5F));
 
     const std::vector<Map2D::Image> images = map.getImages();

@@ -20,7 +20,7 @@ class ImageFiltersTest : public ::testing::Test {
 // A blur spreads a block over its surroundings, and since it mixes premultiplied colors the transparent pixels around a red block never turn its edge dark.
 TEST_F(ImageFiltersTest, BlursWithoutDarkeningTransparentEdges) {
     Image image(21, 21);
-    image.fill({8, 8, 5, 5}, haylen::math::Color::fromHex(0xFF0000FFU));
+    image.fill({8, 8, 5, 5}, haylen::math::Color::fromHex(0xFFFF0000U));
     ImageFilters::blur(image, 2.0F);
     const haylen::math::Color center = image.getPixel(10, 10);
     const haylen::math::Color edge = image.getPixel(6, 10);
@@ -32,7 +32,7 @@ TEST_F(ImageFiltersTest, BlursWithoutDarkeningTransparentEdges) {
     EXPECT_EQ(edge.g, 0.0F);
     EXPECT_EQ(image.getPixel(0, 0).a, 0.0F);
 
-    Image flat = makeFlat(8, 8, 0x336699FFU);
+    Image flat = makeFlat(8, 8, 0xFF336699U);
     ImageFilters::blur(flat, 3.0F);
     EXPECT_EQ(flat.getPixel(4, 4).toHex(), "#FF336699");
     EXPECT_THROW(ImageFilters::blur(flat, -1.0F), std::invalid_argument);
@@ -40,8 +40,8 @@ TEST_F(ImageFiltersTest, BlursWithoutDarkeningTransparentEdges) {
 }
 
 TEST_F(ImageFiltersTest, SharpensTheEdgesBetweenColors) {
-    Image image = makeFlat(10, 4, 0x808080FFU);
-    image.fill({5, 0, 5, 4}, haylen::math::Color::fromHex(0x404040FFU));
+    Image image = makeFlat(10, 4, 0xFF808080U);
+    image.fill({5, 0, 5, 4}, haylen::math::Color::fromHex(0xFF404040U));
     ImageFilters::sharpen(image, 1.0F);
     EXPECT_GT(image.getPixel(4, 2).r, 0.502F);
     EXPECT_LT(image.getPixel(5, 2).r, 0.25F);
@@ -50,19 +50,19 @@ TEST_F(ImageFiltersTest, SharpensTheEdgesBetweenColors) {
 }
 
 TEST_F(ImageFiltersTest, AdjustsBrightnessContrastSaturationAndHue) {
-    Image gray = makeFlat(1, 1, 0x808080FFU);
+    Image gray = makeFlat(1, 1, 0xFF808080U);
     ImageFilters::adjust(gray, {.brightness = 0.1F});
     EXPECT_NEAR(gray.getPixel(0, 0).r, 0.6F, 0.004F);
 
-    Image light = makeFlat(1, 1, 0xBFBFBFFFU);
+    Image light = makeFlat(1, 1, 0xFFBFBFBFU);
     ImageFilters::adjust(light, {.contrast = 2.0F});
     EXPECT_NEAR(light.getPixel(0, 0).r, 1.0F, 0.004F);
 
-    Image red = makeFlat(1, 1, 0xFF0000FFU);
+    Image red = makeFlat(1, 1, 0xFFFF0000U);
     ImageFilters::adjust(red, {.hue = 1.0F / 3.0F});
     EXPECT_EQ(red.getPixel(0, 0).toHex(), "#FF00FF00");
 
-    Image vivid = makeFlat(1, 1, 0xFF0000FFU);
+    Image vivid = makeFlat(1, 1, 0xFFFF0000U);
     ImageFilters::grayscale(vivid, 1.0F);
     const haylen::math::Color luma = vivid.getPixel(0, 0);
     EXPECT_NEAR(luma.r, 0.2126F, 0.004F);
@@ -71,18 +71,18 @@ TEST_F(ImageFiltersTest, AdjustsBrightnessContrastSaturationAndHue) {
 }
 
 TEST_F(ImageFiltersTest, InvertsTintsAndPixelates) {
-    Image image = makeFlat(1, 1, 0x0A141E80U);
+    Image image = makeFlat(1, 1, 0x800A141EU);
     ImageFilters::invert(image);
     EXPECT_EQ(image.getPixel(0, 0).toHex(), "#80F5EBE1");
 
-    Image red = makeFlat(1, 1, 0xFF0000FFU);
-    ImageFilters::tint(red, haylen::math::Color::fromHex(0x0000FFFFU), 0.5F);
+    Image red = makeFlat(1, 1, 0xFFFF0000U);
+    ImageFilters::tint(red, haylen::math::Color::fromHex(0xFF0000FFU), 0.5F);
     EXPECT_EQ(red.getPixel(0, 0).toHex(), "#FF800080");
 
     Image checker(2, 2);
-    checker.setPixel(0, 0, haylen::math::Color::fromHex(0xFF0000FFU));
-    checker.setPixel(1, 0, haylen::math::Color::fromHex(0x00FF00FFU));
-    checker.setPixel(0, 1, haylen::math::Color::fromHex(0x0000FFFFU));
+    checker.setPixel(0, 0, haylen::math::Color::fromHex(0xFFFF0000U));
+    checker.setPixel(1, 0, haylen::math::Color::fromHex(0xFF00FF00U));
+    checker.setPixel(0, 1, haylen::math::Color::fromHex(0xFF0000FFU));
     checker.setPixel(1, 1, haylen::math::Color::fromHex(0xFFFFFFFFU));
     ImageFilters::pixelate(checker, 2);
     EXPECT_EQ(checker.getPixel(0, 0).toHex(), "#FF808080");
@@ -94,7 +94,7 @@ TEST_F(ImageFiltersTest, InvertsTintsAndPixelates) {
 TEST_F(ImageFiltersTest, OutlinesWhatShows) {
     Image image(9, 9);
     image.setPixel(4, 4, haylen::math::Color::fromHex(0xFFFFFFFFU));
-    ImageFilters::outline(image, haylen::math::Color::fromHex(0x000000FFU), 1.0F);
+    ImageFilters::outline(image, haylen::math::Color::fromHex(0xFF000000U), 1.0F);
     EXPECT_EQ(image.getPixel(4, 4).toHex(), "#FFFFFFFF");
     EXPECT_EQ(image.getPixel(5, 4).toHex(), "#FF000000");
     EXPECT_GT(image.getPixel(5, 5).a, 0.5F);
@@ -107,7 +107,7 @@ TEST_F(ImageFiltersTest, OutlinesWhatShows) {
 TEST_F(ImageFiltersTest, RefusesValuesThatAreNotFinite) {
     const float nan = std::numeric_limits<float>::quiet_NaN();
     const float infinity = std::numeric_limits<float>::infinity();
-    Image image = makeFlat(4, 4, 0x336699FFU);
+    Image image = makeFlat(4, 4, 0xFF336699U);
     EXPECT_THROW(ImageFilters::adjust(image, {.brightness = nan}), std::invalid_argument);
     EXPECT_THROW(ImageFilters::adjust(image, {.hue = infinity}), std::invalid_argument);
     EXPECT_THROW(ImageFilters::grayscale(image, nan), std::invalid_argument);

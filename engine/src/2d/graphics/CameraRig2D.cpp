@@ -149,12 +149,12 @@ void CameraRig2D::drawDebug(Renderer2D& renderer, const math::Rect2D& screen, co
     const math::Vec2 rest = getRestingPoint({}, worldView);
     const math::Vec2 anchorPoint = following ? goal : camera->position;
     const math::Rect2D box = math::Rect2D::fromMinMax(anchorPoint - math::Vec2{slack.left, slack.top} - rest, anchorPoint + math::Vec2{slack.right, slack.bottom} - rest);
-    renderer.drawRectOutline(box, thickness, math::Color::fromHex(0xFFD84AE0U), order);
+    renderer.drawRectOutline(box, thickness, math::Color::fromHex(0xE0FFD84AU), order);
 
     if (following) {
         const float arm = thickness * 6.0F;
-        renderer.drawLine(lastTarget - math::Vec2{arm, 0.0F}, lastTarget + math::Vec2{arm, 0.0F}, thickness, math::Color::fromHex(0x4AD8FFFFU), order);
-        renderer.drawLine(lastTarget - math::Vec2{0.0F, arm}, lastTarget + math::Vec2{0.0F, arm}, thickness, math::Color::fromHex(0x4AD8FFFFU), order);
+        renderer.drawLine(lastTarget - math::Vec2{arm, 0.0F}, lastTarget + math::Vec2{arm, 0.0F}, thickness, math::Color::fromHex(0xFF4AD8FFU), order);
+        renderer.drawLine(lastTarget - math::Vec2{0.0F, arm}, lastTarget + math::Vec2{0.0F, arm}, thickness, math::Color::fromHex(0xFF4AD8FFU), order);
     }
 }
 

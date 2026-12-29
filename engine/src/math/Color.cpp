@@ -28,12 +28,7 @@ std::optional<Color> Color::parse(std::string_view text) noexcept {
         return std::nullopt;
     }
 
-    if (text.size() == 6) {
-        return fromHex((value << 8U) | 0xFFU);
-    }
-
-    const std::uint32_t alpha = (value >> 24U) & 0xFFU;
-    return fromHex((value << 8U) | alpha);
+    return fromHex(text.size() == 6 ? 0xFF000000U | value : value);
 }
 
 std::string Color::toHex() const {

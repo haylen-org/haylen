@@ -12,13 +12,13 @@
 namespace haylen::assets {
 
 TEST(AssetReloadTest, UpdatesTexturesInPlaceAndDropsOtherAssets) {
-    test::EngineFixture fixture({{"content/hero.png", test::TestFiles::toText(test::TestFiles::pngImage(4, 4, 0xFF0000FFU))}, {"content/data.json", R"({"level": 1})"}});
+    test::EngineFixture fixture({{"content/hero.png", test::TestFiles::toText(test::TestFiles::pngImage(4, 4, 0xFFFF0000U))}, {"content/data.json", R"({"level": 1})"}});
     Manager& assets = fixture.engine().getAssets();
     const graphics::Texture hero = assets.load<graphics::Texture>("texture", "hero.png");
     EXPECT_EQ(assets.load<std::shared_ptr<const core::Json>>("json", "data.json")->at("level"), 1);
     EXPECT_EQ(hero.getWidth(), 4);
 
-    fixture.package().setFile("content/hero.png", test::TestFiles::pngImage(8, 2, 0x00FF00FFU));
+    fixture.package().setFile("content/hero.png", test::TestFiles::pngImage(8, 2, 0xFF00FF00U));
     fixture.package().setFile("content/data.json", test::TestFiles::bytes(R"({"level": 2})"));
     EXPECT_EQ(assets.reload("hero.png"), (Manager::Reload{.inPlace = 1}));
     EXPECT_EQ(hero.getWidth(), 8);

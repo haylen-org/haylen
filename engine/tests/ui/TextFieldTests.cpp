@@ -630,7 +630,7 @@ TEST_F(TextFieldTest, KeepsTheCaretOfAnEmptyFieldClearOfItsPlaceholder) {
     focus(*gui, "name");
     const DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
     const std::vector<graphics2d::Shape2D>& shapes = drawn.shapes;
-    const auto caret = std::ranges::find_if(shapes, [](const graphics2d::Shape2D& shape) { return shape.color == math::Color::fromHex(0xFF0000FFU); });
+    const auto caret = std::ranges::find_if(shapes, [](const graphics2d::Shape2D& shape) { return shape.color == math::Color::fromHex(0xFFFF0000U); });
     const std::vector<DrawListPlayer::DrawnText>& texts = drawn.texts;
     const auto placeholder = std::ranges::find_if(texts, [](const DrawListPlayer::DrawnText& text) { return text.content == "Island name"; });
     ASSERT_NE(caret, shapes.end());

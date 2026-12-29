@@ -324,7 +324,7 @@ TEST_F(TextTest, ShowsTheNewPixelsOfAnImageWhoseFileChanges) {
     const haylen::graphics::Texture shown = label.getLayout().images[0].texture;
     EXPECT_EQ(shown.getSize().x, 32.0F);
 
-    fixture.package().setFile("content/images/coin.png", test::TestFiles::pngImage(48, 16, 0xFF0000FFU));
+    fixture.package().setFile("content/images/coin.png", test::TestFiles::pngImage(48, 16, 0xFFFF0000U));
     EXPECT_EQ(fixture.engine().getAssets().reload("images/coin.png").inPlace, 1U);
     EXPECT_EQ(label.getLayout().images[0].texture, shown);
     EXPECT_EQ(shown.getSize().x, 48.0F);

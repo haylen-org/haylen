@@ -42,20 +42,20 @@
 namespace haylen::graphics {
 
 TEST(ImageTest, CreatesDecodesAndEditsPixels) {
-    graphics::Image image(4, 2, math::Color::fromHex(0xFF0000FFU));
+    graphics::Image image(4, 2, math::Color::fromHex(0xFFFF0000U));
     EXPECT_EQ(image.getWidth(), 4);
     EXPECT_EQ(image.getHeight(), 2);
     EXPECT_FALSE(image.isEmpty());
-    EXPECT_EQ(image.getPixel(3, 1), math::Color::fromHex(0xFF0000FFU));
+    EXPECT_EQ(image.getPixel(3, 1), math::Color::fromHex(0xFFFF0000U));
     EXPECT_EQ(image.getPixel(9, 9), math::Color::transparent());
 
     image.setPixel(1, 1, math::Color::white());
     image.setPixel(-1, 0, math::Color::white());
     EXPECT_EQ(image.getPixel(1, 1), math::Color::white());
 
-    const graphics::Image decoded = graphics::Image::decode(test::TestFiles::pngImage(3, 5, 0x00FF00FFU));
+    const graphics::Image decoded = graphics::Image::decode(test::TestFiles::pngImage(3, 5, 0xFF00FF00U));
     EXPECT_EQ(decoded.getWidth(), 3);
-    EXPECT_EQ(decoded.getPixel(2, 4), math::Color::fromHex(0x00FF00FFU));
+    EXPECT_EQ(decoded.getPixel(2, 4), math::Color::fromHex(0xFF00FF00U));
     EXPECT_THROW(static_cast<void>(graphics::Image::decode(test::TestFiles::bytes("not an image"))), std::runtime_error);
     EXPECT_THROW(graphics::Image(2, 2, std::vector<std::uint8_t>(3)), std::invalid_argument);
     EXPECT_THROW(graphics::Image(-1, 2), std::invalid_argument);
@@ -69,7 +69,7 @@ TEST(ImageTest, CreatesDecodesAndEditsPixels) {
 
 TEST(ImageTest, RefusesAnImageWhoseHeaderDeclaresASideTooLongBeforeDecodingIt) {
     // The width and the height of the header of a PNG file are the big-endian numbers at bytes 16 and 20.
-    std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
+    std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFF0000U);
     const std::uint32_t width = graphics::Image::kMaxSide + 1;
     const std::uint32_t height = 16000;
     for (std::size_t index = 0; index < 4; ++index) {
@@ -88,7 +88,7 @@ TEST(ImageTest, RefusesAnImageWhoseHeaderDeclaresASideTooLongBeforeDecodingIt) {
     }
 
     EXPECT_LT(tracker.getLargest(), 64U * 1024U);
-    EXPECT_THROW(static_cast<void>(graphics::Image::decode(test::TestFiles::pngImage(4, 4, 0xFF0000FFU), 3)), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(graphics::Image::decode(test::TestFiles::pngImage(4, 4, 0xFFFF0000U), 3)), std::runtime_error);
     EXPECT_THROW(static_cast<void>(graphics::Image::decode(png, 0)), std::invalid_argument);
 }
 
@@ -125,7 +125,7 @@ TEST(ImageTest, StopsADecodeWhoseDataInflatesPastItsImage) {
 
 TEST(ImageTest, KeepsTheBufferTheDecoderFilledInsteadOfACopy) {
     graphics::Image source(512, 512);
-    source.fill({0, 0, 256, 512}, math::Color::fromHex(0x3366CCFFU));
+    source.fill({0, 0, 256, 512}, math::Color::fromHex(0xFF3366CCU));
     const std::vector<std::uint8_t> png = source.encodePng();
     const std::size_t pixelBytes = 512U * 512U * 4U;
 
@@ -133,13 +133,13 @@ TEST(ImageTest, KeepsTheBufferTheDecoderFilledInsteadOfACopy) {
     test::AllocationTracker tracker;
     const graphics::Image decoded = graphics::Image::decode(png);
     EXPECT_EQ(decoded.getPixel(300, 7), math::Color::transparent());
-    EXPECT_EQ(decoded.getPixel(7, 300), math::Color::fromHex(0x3366CCFFU));
+    EXPECT_EQ(decoded.getPixel(7, 300), math::Color::fromHex(0xFF3366CCU));
     EXPECT_LT(tracker.getTotal(), pixelBytes * 5U / 2U);
 }
 
 TEST(ImageTest, FillsBlitsCropsAndExtrudesAreas) {
-    const math::Color red = math::Color::fromHex(0xFF0000FFU);
-    const math::Color blue = math::Color::fromHex(0x0000FFFFU);
+    const math::Color red = math::Color::fromHex(0xFFFF0000U);
+    const math::Color blue = math::Color::fromHex(0xFF0000FFU);
     graphics::Image image(8, 8);
     image.fill({-2, -2, 4, 4}, red);
     EXPECT_EQ(image.getPixel(1, 1), red);
@@ -202,7 +202,7 @@ TEST(ImageTest, ReadsAndWritesThePixelsOfAnAreaInOnePass) {
 
 // Every photo and every texture of a model passes here as it loads, so an image without a transparent pixel takes no memory for it.
 TEST(ImageTest, BleedsAnOpaqueImageWithoutMemory) {
-    graphics::Image photo(256, 256, math::Color::fromHex(0x336699FFU));
+    graphics::Image photo(256, 256, math::Color::fromHex(0xFF336699U));
     const std::vector<std::uint8_t> before(photo.getPixels().begin(), photo.getPixels().end());
     const test::AllocationTracker allocations;
     photo.bleed();
@@ -211,7 +211,7 @@ TEST(ImageTest, BleedsAnOpaqueImageWithoutMemory) {
 }
 
 TEST(ImageTest, BleedsIntoAHoleFromEverySide) {
-    graphics::Image frame(9, 9, math::Color::fromHex(0x336699FFU));
+    graphics::Image frame(9, 9, math::Color::fromHex(0xFF336699U));
     frame.fill({2, 2, 5, 5}, math::Color::fromRgba8(0, 0, 0, 0));
     frame.bleed();
     const std::span<const std::uint8_t> pixels = frame.getPixels();
@@ -228,8 +228,8 @@ TEST(ImageTest, BleedsIntoAHoleFromEverySide) {
 
 TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
     graphics::Image image(6, 1);
-    image.setPixel(0, 0, math::Color::fromHex(0xFF0000FFU));
-    image.setPixel(5, 0, math::Color::fromHex(0x0000FFFFU));
+    image.setPixel(0, 0, math::Color::fromHex(0xFFFF0000U));
+    image.setPixel(5, 0, math::Color::fromHex(0xFF0000FFU));
     image.bleed();
     EXPECT_EQ(image.getPixels()[4 * 1 + 0], 255);
     EXPECT_EQ(image.getPixels()[4 * 1 + 3], 0);
@@ -245,7 +245,7 @@ TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
 
     // A pixel that shows keeps its color in the smaller level, whatever color its transparent neighbors hold.
     graphics::Image pair(2, 2, math::Color::fromRgba8(255, 255, 255, 0));
-    pair.setPixel(0, 0, math::Color::fromHex(0xFF0000FFU));
+    pair.setPixel(0, 0, math::Color::fromHex(0xFFFF0000U));
     const graphics::Image half = pair.halved();
     EXPECT_EQ(half.getWidth(), 1);
     EXPECT_EQ(half.getPixels()[0], 255);
@@ -262,7 +262,7 @@ TEST(ImageTest, BleedsColorsIntoTransparentPixelsAndHalvesByAlpha) {
     EXPECT_TRUE(square.getMipmaps().empty());
 
     // Decoding for a linear texture bleeds, and decoding for mipmaps makes them.
-    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
+    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFF0000U);
     EXPECT_EQ(graphics::TextureImage::decode(png, {.mipmaps = true}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().size(), 2U);
 }
 
@@ -385,7 +385,7 @@ TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
     EXPECT_FALSE(device.createRenderTarget(8, 8, {.filter = kLinear}).getTexture().getOptions().hasMipmaps());
 
     // Decoding for a linear texture makes the smaller copies on the thread that decodes, and decoding for pixel art makes none.
-    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
+    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFF0000U);
     EXPECT_EQ(graphics::TextureImage::decode(png, {.filter = kLinear}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().size(), 2U);
     EXPECT_TRUE(graphics::TextureImage::decode(png, {}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().empty());
 }
@@ -543,7 +543,7 @@ TEST(ImageTest, TurnsRenderedPixelsIntoStraightColorsAndPngFiles) {
     EXPECT_EQ(image.getPixel(0, 1), math::Color::fromRgba8(0, 0, 255, 255));
     EXPECT_EQ(graphics::Image::fromRendered({10, 20, 30, 0}, 1, 1).getPixel(0, 0), math::Color::fromRgba8(10, 20, 30, 0));
 
-    graphics::Image picture(5, 3, math::Color::fromHex(0xFF336699U));
+    graphics::Image picture(5, 3, math::Color::fromHex(0x99FF3366U));
     picture.setPixel(4, 2, math::Color::fromRgba8(1, 2, 3, 4));
     const graphics::Image decoded = graphics::Image::decode(picture.encodePng());
     EXPECT_EQ(decoded.getWidth(), 5);

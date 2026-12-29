@@ -1397,7 +1397,7 @@ TEST_P(GpuMaterial3DTest, LightsTheSurfaceOfAMaterialGraphAsTheMaterialOfTheEngi
 
 // A layer of a terrain in a middle gray takes the light of a sun and of the sky as a material of that base color does, whether its texture holds the gray as sRGB or as linear light, also when the material takes the other texture while the terrain stays the same.
 TEST_P(GpuMaterial3DTest, LightsTheLayerOfATerrainAsAMaterialOfItsColor) {
-    const math::Color gray = math::Color::fromHex(0x808080FFU);
+    const math::Color gray = math::Color::fromHex(0xFF808080U);
     const math::Vec3 toward{0.3F, 0.4F, 1.0F};
     coverView({.baseColor = gray, .roughness = 1.0F});
     addSun(toward);
@@ -1490,7 +1490,7 @@ TEST_P(GpuMaterial3DTest, KeepsTheGlowOfALightPastTheBrightestOneOfTheImageFinit
 
 // A terrain of 16 layers shows the layers past the first ones, and a point where more layers meet than it blends shows the strongest ones: the first half of the layers is black and weighs less than the other half, whose gray lights the ground alone.
 TEST_P(GpuMaterial3DTest, ShowsTheStrongestLayersOfATerrainOfManyLayers) {
-    const math::Color gray = math::Color::fromHex(0x808080FFU);
+    const math::Color gray = math::Color::fromHex(0xFF808080U);
     const math::Vec3 toward{0.3F, 0.4F, 1.0F};
     coverView({.baseColor = gray, .roughness = 1.0F});
     addSun(toward);

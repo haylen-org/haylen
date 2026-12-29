@@ -106,15 +106,15 @@ class TextureImageTest : public ::testing::Test {
 
 // An image of sRGB keeps its bytes and the mipmaps that its options keep, made on the thread that prepares it.
 TEST_F(TextureImageTest, KeepsTheBytesOfAnImageOfSrgb) {
-    const TextureImage prepared = TextureImage::prepare(Image(8, 4, math::Color::fromHex(0xFF336699U)), {.mipmaps = true});
+    const TextureImage prepared = TextureImage::prepare(Image(8, 4, math::Color::fromHex(0x99FF3366U)), {.mipmaps = true});
     EXPECT_EQ(prepared.getFormat(), gpu::Device::PixelFormat::Rgba8);
     EXPECT_EQ(prepared.getImage().getMipmaps().size(), 3U);
-    EXPECT_EQ(prepared.getImage().getPixel(7, 3), math::Color::fromHex(0xFF336699U));
+    EXPECT_EQ(prepared.getImage().getPixel(7, 3), math::Color::fromHex(0x99FF3366U));
     EXPECT_TRUE(prepared.getHalfLevels().empty());
     EXPECT_FALSE(prepared.isOpaque());
-    EXPECT_TRUE(TextureImage::prepare(Image(8, 4, math::Color::fromHex(0x336699FFU)), {}).isOpaque());
+    EXPECT_TRUE(TextureImage::prepare(Image(8, 4, math::Color::fromHex(0xFF336699U)), {}).isOpaque());
 
-    const TextureImage decoded = TextureImage::decode(test::TestFiles::pngImage(4, 4, 0xFF0000FFU), {.colorSpace = Texture::ColorSpace::Linear}, kDevice, kDecoders);
+    const TextureImage decoded = TextureImage::decode(test::TestFiles::pngImage(4, 4, 0xFFFF0000U), {.colorSpace = Texture::ColorSpace::Linear}, kDevice, kDecoders);
     EXPECT_EQ(decoded.getFormat(), gpu::Device::PixelFormat::Rgba8);
     EXPECT_EQ(decoded.getWidth(), 4);
 }
@@ -136,7 +136,7 @@ TEST_F(TextureImageTest, KeepsTheColorsOfDisplayP3ThatSrgbCannotShow) {
     const TextureImage prepared = TextureImage::prepare(Image(2, 2, std::vector<std::uint8_t>(16, 0)), {.colorSpace = Texture::ColorSpace::DisplayP3});
     EXPECT_FLOAT_EQ(readHalf(prepared, 0), 0.0F);
 
-    const TextureImage red = TextureImage::prepare(Image(4, 4, math::Color::fromHex(0xFF000080U)), {.filter = Texture::Filter::Linear, .colorSpace = Texture::ColorSpace::DisplayP3});
+    const TextureImage red = TextureImage::prepare(Image(4, 4, math::Color::fromHex(0x80FF0000U)), {.filter = Texture::Filter::Linear, .colorSpace = Texture::ColorSpace::DisplayP3});
     const math::Color expected = math::ColorSpace::convert({1.0F, 0.0F, 0.0F, 1.0F}, math::ColorSpace::Kind::DisplayP3, math::ColorSpace::Kind::Srgb);
     EXPECT_GT(readHalf(red, 0), 1.0F);
     EXPECT_LT(readHalf(red, 1), 0.0F);

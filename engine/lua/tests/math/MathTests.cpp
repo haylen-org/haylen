@@ -85,7 +85,7 @@ TEST_F(MathTest, WorksWithColors) {
 
     EXPECT_EQ(lua("return m.white():toHex() .. ' ' .. m.black():toHex() .. ' ' .. m.transparent():toHex()"), "#FFFFFFFF #FF000000 #00000000");
     EXPECT_EQ(lua("return m.fromRgba8(255, 128, 0):toHex() .. ' ' .. m.fromRgba8(0, 0, 255, 64):toHex()"), "#FFFF8000 #400000FF");
-    EXPECT_EQ(lua("return m.fromHex(0xFF800080):toHex()"), "#80FF8000");
+    EXPECT_EQ(lua("return m.fromHex(0x80FF8000):toHex()"), "#80FF8000");
     EXPECT_EQ(lua("local c = m.color(1, 0.5, 0, 0.5):premultiplied() return c.r .. ' ' .. c.g .. ' ' .. c.a"), "0.5 0.25 0.5");
     EXPECT_NE(lua("return m.fromRgba8(256, 0, 0)").find("bad argument #1 to 'fromRgba8' (expected an integer from 0 to 255)"), std::string::npos);
     EXPECT_NE(lua("return m.fromHex(-1)").find("bad argument #1 to 'fromHex' (expected an integer from 0 to 0xFFFFFFFF)"), std::string::npos);

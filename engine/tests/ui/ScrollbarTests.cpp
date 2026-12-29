@@ -64,7 +64,7 @@ class ScrollbarTest : public ::testing::Test, public test::UiFixture {
     // Design units on a desktop, twice as large, a window so small that the theme gap spans fewer than four points, a dense screen in the physical mode, the physical mode at half its size, and a design area that is not scaled on a dense screen.
     static const std::array<Display, 6> kScreens;
 
-    ScrollbarTest() : UiFixture({{"content/ui/thumb.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0xFFFFFFFFU))}, {"content/ui/groove.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0x808080FFU))}}) {}
+    ScrollbarTest() : UiFixture({{"content/ui/thumb.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0xFFFFFFFFU))}, {"content/ui/groove.png", test::TestFiles::toText(test::TestFiles::pngImage(12, 12, 0xFF808080U))}}) {}
 
     [[nodiscard]] static std::string marked(const std::string& node) {
         return R"({"kind": "column", )" + std::string(kMarks) + R"(, "children": [)" + node + "]}";

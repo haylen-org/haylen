@@ -14,8 +14,8 @@
 
 namespace haylen::physics2d {
 
-const math::Color Sight2D::kConeColor = math::Color::fromHex(0xFFCC44CCU);
-const math::Color Sight2D::kSeenColor = math::Color::fromHex(0xFF5544EEU);
+const math::Color Sight2D::kConeColor = math::Color::fromHex(0xCCFFCC44U);
+const math::Color Sight2D::kSeenColor = math::Color::fromHex(0xEEFF5544U);
 
 Sight2D::Sight2D(Senses2D& owner, Options settings) : options(std::move(settings)) {
     owner.requireLive();

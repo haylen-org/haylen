@@ -29,7 +29,7 @@ namespace haylen::lua::ui {
 class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
   protected:
     // A sound of a tenth of a second for the views that play one.
-    ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}, {"content/art/photo.png", test::TestFiles::toText(test::TestFiles::pngImage(8, 8, 0xFF336699))}}) {}
+    ComponentTest() : LuaComponentFixture({{"content/audio/tone.wav", test::TestFiles::toText(test::TestFiles::wav(48000, 1, std::vector<float>(4800, 0.25F)))}, {"content/videos/clip.mp4", "not a real video"}, {"content/art/photo.png", test::TestFiles::toText(test::TestFiles::pngImage(8, 8, 0x99FF3366))}}) {}
 
     // Mounts a node of a kind of a script that paints, runs a frame and returns the error that its paint stopped the app with, which it clears.
     std::string paintError(std::string_view kind) {
@@ -42,7 +42,7 @@ class ComponentTest : public ::testing::Test, public test::LuaComponentFixture {
         return message;
     }
 
-    // The bounds of the shape that the GUIs drew last in a color, as `0xRRGGBBAA`.
+    // The bounds of the shape that the GUIs drew last in a color, as `0xAARRGGBB`.
     std::optional<haylen::math::Rect2D> findShape(std::uint32_t color) {
         const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
         const auto shape = std::ranges::find_if(drawn.shapes, [color](const haylen::graphics2d::Shape2D& candidate) { return candidate.color == haylen::math::Color::fromHex(color); });
@@ -500,7 +500,7 @@ TEST_F(ComponentTest, PaintsTheNodesOfAKindOfAScriptFromAListOfDrawings) {
     frames();
     const haylen::math::Rect2D meter = getBounds(*gui, "meter");
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
-    const auto bar = std::ranges::find_if(drawn.shapes, [](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFF3366FF); });
+    const auto bar = std::ranges::find_if(drawn.shapes, [](const haylen::graphics2d::Shape2D& shape) { return shape.color == haylen::math::Color::fromHex(0xFFFF3366); });
     ASSERT_NE(bar, drawn.shapes.end());
     EXPECT_EQ(bar->bounds, haylen::math::Rect2D(meter.x, meter.y, 100.0F, 40.0F));
     ASSERT_EQ(drawn.polylines.size(), 1U);
@@ -569,17 +569,17 @@ TEST_F(ComponentTest, StylesTheNodesOfAKindOfAScriptWithItsStyleAndItsVariants) 
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "statTile", "id": "tile", "share": 0.5, "width": 200, "height": 60}]})");
     frames();
     const haylen::math::Rect2D tile = getBounds(*gui, "tile");
-    EXPECT_EQ(findShape(0x102030FF), tile);
-    EXPECT_EQ(findShape(0x405060FF), haylen::math::Rect2D(tile.x, tile.y, 100.0F, 6.0F));
+    EXPECT_EQ(findShape(0xFF102030), tile);
+    EXPECT_EQ(findShape(0xFF405060), haylen::math::Rect2D(tile.x, tile.y, 100.0F, 6.0F));
     const haylen::ui::DrawListPlayer::Drawn drawn = test::UiFixture::inspect(getUi());
     const auto sales = std::ranges::find_if(drawn.texts, [](const haylen::ui::DrawListPlayer::DrawnText& text) { return text.content == "Sales"; });
     ASSERT_NE(sales, drawn.texts.end());
-    EXPECT_EQ(sales->style.color, haylen::math::Color::fromHex(0x708090FF));
+    EXPECT_EQ(sales->style.color, haylen::math::Color::fromHex(0xFF708090));
 
     gui->set("tile", haylen::core::Json::parse(R"({"variant": "good"})"));
     frames();
-    EXPECT_EQ(findShape(0x33AA55FF), haylen::math::Rect2D(tile.x, tile.y, 100.0F, 6.0F));
-    EXPECT_FALSE(findShape(0x405060FF).has_value());
+    EXPECT_EQ(findShape(0xFF33AA55), haylen::math::Rect2D(tile.x, tile.y, 100.0F, 6.0F));
+    EXPECT_FALSE(findShape(0xFF405060).has_value());
 
     // clang-format off
     script.runLua(R"(
@@ -616,12 +616,12 @@ TEST_F(ComponentTest, PaintsAKindOfAScriptWithTheStylePropertiesItDeclares) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "gauge", "id": "fuel", "width": 200, "height": 40}]})");
     frames();
     const haylen::math::Rect2D fuel = getBounds(*gui, "fuel");
-    EXPECT_EQ(findShape(0x2E9E62FF), haylen::math::Rect2D(fuel.x, fuel.y, 3.0F, 40.0F));
+    EXPECT_EQ(findShape(0xFF2E9E62), haylen::math::Rect2D(fuel.x, fuel.y, 3.0F, 40.0F));
     EXPECT_EQ(script.lua("return tostring(trackWidth == 2)"), "true");
 
     gui->set("fuel", haylen::core::Json::parse(R"({"variant": "warn"})"));
     frames();
-    EXPECT_EQ(findShape(0xE67E22FF), haylen::math::Rect2D(fuel.x, fuel.y, 5.0F, 40.0F));
+    EXPECT_EQ(findShape(0xFFE67E22), haylen::math::Rect2D(fuel.x, fuel.y, 5.0F, 40.0F));
 
     EXPECT_THROW(gui->set("fuel", haylen::core::Json::parse(R"({"style": {"properties": {"needles": "#FFFFFF"}}})")), std::invalid_argument);
     EXPECT_NE(script.lua("ui.addComponent('dial', {styleProperties = {needle = true}, build = print})").find("takes a color or a finite number as its initial value."), std::string::npos);

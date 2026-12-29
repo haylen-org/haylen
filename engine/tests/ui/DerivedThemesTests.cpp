@@ -26,8 +26,8 @@ class DerivedThemesTest : public ::testing::Test, public test::UiFixture {
         return getUi().getTheme().getColor(role);
     }
 
-    static constexpr math::Color kRed = math::Color::fromHex(0xC80000FFU);
-    static constexpr math::Color kGreen = math::Color::fromHex(0x00C800FFU);
+    static constexpr math::Color kRed = math::Color::fromHex(0xFFC80000U);
+    static constexpr math::Color kGreen = math::Color::fromHex(0xFF00C800U);
 };
 
 // A person edits the theme that others start from, however many lie between, and each keeps what it changes itself.

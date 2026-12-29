@@ -144,7 +144,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
     text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
     const float unit = engine.getWindow().getDpiScale() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
-    const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xE8F0FFFFU)};
+    const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xFFE8F0FFU)};
     float width = 0.0F;
     for (std::size_t index = 0; index < lineCount; ++index) {
         width = std::max(width, font.measure(lines[index], style).x);
@@ -158,7 +158,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
 
     // The highest canvas order keeps the display above every canvas of the app.
     canvas.begin({.order = std::numeric_limits<int>::max()});
-    canvas.drawRect(panel, math::Color::fromHex(0x0B0F18C0U));
+    canvas.drawRect(panel, math::Color::fromHex(0xC00B0F18U));
 
     for (std::size_t index = 0; index < lineCount; ++index) {
         canvas.drawText(font, lines[index], {panel.x + padding, panel.y + padding + lineHeight * static_cast<float>(index)}, style);

@@ -20,8 +20,8 @@ namespace haylen::graphics3d {
 class MaterialFile3DTest : public ::testing::Test {
   protected:
     void SetUp() override {
-        fixture.package().setFile("content/textures/crate.png", test::TestFiles::pngImage(4, 4, 0xC08040FFU));
-        fixture.package().setFile("content/textures/crate-normal.png", test::TestFiles::pngImage(4, 4, 0x8080FFFFU));
+        fixture.package().setFile("content/textures/crate.png", test::TestFiles::pngImage(4, 4, 0xFFC08040U));
+        fixture.package().setFile("content/textures/crate-normal.png", test::TestFiles::pngImage(4, 4, 0xFF8080FFU));
         fixture.package().setFile("content/shaders/glow.shader", test::MaterialShaders::read("surface-glow"));
     }
 

@@ -112,7 +112,7 @@ class ImageDecodersTest : public ::testing::Test {
 TEST_F(ImageDecodersTest, DecodesTheFilesOfADecoderOfAPluginBeforeTheEngineWhileItsOwnerLives) {
     ImageDecoders decoders;
     EXPECT_EQ(decoders.getExtensions(), (std::vector<std::string>{".hdr", ".png", ".jpg", ".jpeg", ".webp", ".tga", ".bmp", ".gif"}));
-    EXPECT_EQ(decoders.decode(test::TestFiles::pngImage(3, 2, 0xFF00FF00U)).getWidth(), 3);
+    EXPECT_EQ(decoders.decode(test::TestFiles::pngImage(3, 2, 0x00FF00FFU)).getWidth(), 3);
 
     core::LifetimeSource plugin;
     const auto decoder = std::make_shared<TinyDecoder>();
@@ -168,7 +168,7 @@ TEST_F(ImageDecodersTest, DecodesThroughADecoderOfAPluginOfAnyLanguageWhileItsOw
     EXPECT_EQ(image.getPixel(0, 0), math::Color::white());
 
     // A plugin decodes any file that a decoder reads, the files of the engine included, into a view of the size that the header declares.
-    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(2, 2, 0xFF0000FFU);
+    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(2, 2, 0xFFFF0000U);
     const ImageDecoderClient::Size size = client.measure(std::as_bytes(std::span(png)));
     EXPECT_EQ(size.width, 2);
     std::vector<std::uint8_t> pixels(16);

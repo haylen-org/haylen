@@ -31,7 +31,7 @@ class AtlasBuilder2DTest : public ::testing::Test {
 };
 
 TEST_F(AtlasBuilder2DTest, PacksTrimmedFramesWithoutOverlapAndKeepsTheirPlace) {
-    const math::Color red = math::Color::fromHex(0xFF0000FFU);
+    const math::Color red = math::Color::fromHex(0xFFFF0000U);
     AtlasBuilder2D builder;
     builder.add("ring", sprite(40, 30, {10, 5, 20, 20}, red));
     builder.add("bar", sprite(100, 10, {0, 0, 100, 10}, red));
@@ -81,8 +81,8 @@ TEST_F(AtlasBuilder2DTest, PacksTrimmedFramesWithoutOverlapAndKeepsTheirPlace) {
 
 TEST_F(AtlasBuilder2DTest, CarriesTheFramesAndAnimationsOfAtlases) {
     auto sheet = std::make_shared<graphics::Image>(64, 32);
-    sheet->fill({0, 0, 32, 32}, math::Color::fromHex(0xFF0000FFU));
-    sheet->fill({40, 8, 16, 16}, math::Color::fromHex(0x00FF00FFU));
+    sheet->fill({0, 0, 32, 32}, math::Color::fromHex(0xFFFF0000U));
+    sheet->fill({40, 8, 16, 16}, math::Color::fromHex(0xFF00FF00U));
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(*sheet);
     // clang-format off
     const SpriteAtlas2D source = SpriteAtlas2D::parse(nlohmann::ordered_json::parse(R"json({

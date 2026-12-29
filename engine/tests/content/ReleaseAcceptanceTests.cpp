@@ -39,7 +39,7 @@ class ReleaseAcceptanceTest : public ::testing::Test {
         text("source/scenes/island.lua", "return {title = 'The island of the release test'}");
         text("source/state/player.lua", "return {name = 'The player of the release test'}");
         text("content/data/enemies.json", R"({"enemies": ["the slime of the release test", "the bat of the release test"]})");
-        files.emplace("content/images/hero.png", test::TestFiles::pngImage(64, 64, 0x3366CCFF));
+        files.emplace("content/images/hero.png", test::TestFiles::pngImage(64, 64, 0xFF3366CC));
         files.emplace("content/music/theme.ogg", test::TestFiles::randomBytes(kMegabyte, 99));
         return files;
     }

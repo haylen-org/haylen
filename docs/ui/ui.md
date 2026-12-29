@@ -490,8 +490,8 @@ void Gauge::render(ui::Context& context, const math::Rect2D&) {
 void Gauge::paint(ui::PaintContext& paintContext, ui::Painter& painter) {
     const math::Rect2D& bounds = paintContext.getBounds();
     const math::Rect2D filled{bounds.x, bounds.y, bounds.width * static_cast<float>(level), bounds.height};
-    painter.drawShape({.bounds = bounds, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0x20242AFF)});
-    painter.drawShape({.bounds = filled, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0x4CAF50FF)});
+    painter.drawShape({.bounds = bounds, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0xFF20242A)});
+    painter.drawShape({.bounds = filled, .radii = {8.0F, 8.0F, 8.0F, 8.0F}, .color = math::Color::fromHex(0xFF4CAF50)});
     painter.drawChildren();
     painter.drawOutline(bounds, 8.0F, 2.0F, math::Color::white());
 }

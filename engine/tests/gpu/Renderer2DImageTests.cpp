@@ -273,7 +273,7 @@ TEST_P(GpuRenderer2DTest, DrawsSpritesThroughTheirOutlineAsThroughTheirRectangle
         // clang-format off
         const auto drawSprites = [&](const std::shared_ptr<const graphics::ImageOutline>& shape) {
             return [&, shape](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-                graphics2d::Renderer2D::CanvasOptions options{.clear = math::Color::fromHex(0x1B2A3AFFU)};
+                graphics2d::Renderer2D::CanvasOptions options{.clear = math::Color::fromHex(0xFF1B2A3AU)};
                 if (lit) {
                     options.ambientLight = math::Color{0.3F, 0.3F, 0.35F, 1.0F};
                 }
@@ -287,10 +287,10 @@ TEST_P(GpuRenderer2DTest, DrawsSpritesThroughTheirOutlineAsThroughTheirRectangle
                 renderer.draw({.texture = texture, .position = cellCenter(5), .size = {30.0F, 58.0F}, .outline = shape});
                 renderer.draw({.texture = texture, .position = {16.0F, 8.0F}, .size = {16.0F, 16.0F}, .outline = shape});
                 renderer.draw({.texture = texture, .position = {48.0F, 8.0F}, .size = {12.0F, 12.0F}, .outline = shape});
-                renderer.draw({.texture = texture, .position = cellCenter(6), .color = math::Color::fromHex(0xFF9A3CB0U), .outline = shape});
+                renderer.draw({.texture = texture, .position = cellCenter(6), .color = math::Color::fromHex(0xB0FF9A3CU), .outline = shape});
                 renderer.draw({.texture = texture, .position = cellCenter(7), .flash = math::Color{1.0F, 1.0F, 1.0F, 0.5F}, .outline = shape});
                 if (lit) {
-                    renderer.drawLight({.position = {48.0F, 56.0F}, .radius = 90.0F, .color = math::Color::fromHex(0xFFE2A8FFU)});
+                    renderer.drawLight({.position = {48.0F, 56.0F}, .radius = 90.0F, .color = math::Color::fromHex(0xFFFFE2A8U)});
                 }
             };
         };
@@ -414,16 +414,16 @@ TEST_P(GpuRenderer2DTest, CastsTheShadowsOfTheShapesOfADistanceField) {
 TEST_P(GpuRenderer2DTest, DrawsShapes) {
     // clang-format off
     expectScene("shapes", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
-        renderer.drawRect({8.0F, 8.0F, 40.0F, 24.0F}, math::Color::fromHex(0xE8A33DFFU));
-        renderer.drawRectOutline({56.0F, 8.0F, 40.0F, 24.0F}, 3.0F, math::Color::fromHex(0x7BC67BFFU));
-        renderer.drawCircle({28.0F, 60.0F}, 18.0F, math::Color::fromHex(0x4FA3E0FFU));
-        renderer.drawRing({76.0F, 60.0F}, 16.0F, 4.0F, math::Color::fromHex(0xF2F2F2FFU));
-        renderer.drawArc({108.0F, 60.0F}, 14.0F, 5.0F, 0.0F, std::numbers::pi_v<float>, math::Color::fromHex(0xD9534FFFU));
-        renderer.drawEllipse({30.0F, 104.0F}, {22.0F, 12.0F}, math::Color::fromHex(0xB07CC6FFU));
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A3AU)});
+        renderer.drawRect({8.0F, 8.0F, 40.0F, 24.0F}, math::Color::fromHex(0xFFE8A33DU));
+        renderer.drawRectOutline({56.0F, 8.0F, 40.0F, 24.0F}, 3.0F, math::Color::fromHex(0xFF7BC67BU));
+        renderer.drawCircle({28.0F, 60.0F}, 18.0F, math::Color::fromHex(0xFF4FA3E0U));
+        renderer.drawRing({76.0F, 60.0F}, 16.0F, 4.0F, math::Color::fromHex(0xFFF2F2F2U));
+        renderer.drawArc({108.0F, 60.0F}, 14.0F, 5.0F, 0.0F, std::numbers::pi_v<float>, math::Color::fromHex(0xFFD9534FU));
+        renderer.drawEllipse({30.0F, 104.0F}, {22.0F, 12.0F}, math::Color::fromHex(0xFFB07CC6U));
         const std::array<math::Vec2, 5> star{{{76.0F, 84.0F}, {92.0F, 120.0F}, {58.0F, 98.0F}, {94.0F, 98.0F}, {60.0F, 120.0F}}};
-        renderer.drawPolygon(star, math::Color::fromHex(0xF5D547CCU));
-        renderer.drawLine({100.0F, 86.0F}, {124.0F, 122.0F}, 2.0F, math::Color::fromHex(0x5BC0BEFFU));
+        renderer.drawPolygon(star, math::Color::fromHex(0xCCF5D547U));
+        renderer.drawLine({100.0F, 86.0F}, {124.0F, 122.0F}, 2.0F, math::Color::fromHex(0xFF5BC0BEU));
     });
     // clang-format on
 }
@@ -467,7 +467,7 @@ TEST_P(GpuRenderer2DTest, DrawsSprites) {
     graphics::Image checker(8, 8, math::Color::white());
     for (int y = 0; y < 8; ++y) {
         for (int x = 0; x < 8; ++x) {
-            checker.setPixel(x, y, (x + y) % 2 == 0 ? math::Color::fromHex(0xFF6B6BFFU) : math::Color::fromHex(0x4ECDC4FFU));
+            checker.setPixel(x, y, (x + y) % 2 == 0 ? math::Color::fromHex(0xFFFF6B6BU) : math::Color::fromHex(0xFF4ECDC4U));
         }
     }
 
@@ -477,10 +477,10 @@ TEST_P(GpuRenderer2DTest, DrawsSprites) {
 
     // clang-format off
     expectScene("sprites", [&](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF202020U)});
         renderer.draw({.texture = nearest, .position = {32.0F, 32.0F}, .size = {48.0F, 48.0F}});
         renderer.draw({.texture = linear, .position = {96.0F, 32.0F}, .size = {48.0F, 48.0F}, .rotation = std::numbers::pi_v<float> / 6.0F});
-        renderer.draw({.texture = nearest, .position = {32.0F, 96.0F}, .size = {40.0F, 40.0F}, .color = math::Color::fromHex(0x80C0FFFFU), .flip = {.horizontal = true}});
+        renderer.draw({.texture = nearest, .position = {32.0F, 96.0F}, .size = {40.0F, 40.0F}, .color = math::Color::fromHex(0xFF80C0FFU), .flip = {.horizontal = true}});
         renderer.draw({.texture = nearest, .position = {88.0F, 96.0F}, .size = {40.0F, 40.0F}, .color = math::Color{1.0F, 1.0F, 1.0F, 0.6F}});
         renderer.draw({.texture = nearest, .position = {104.0F, 104.0F}, .size = {40.0F, 40.0F}, .order = {.layer = 1, .blend = graphics::BlendMode::Type::Additive}});
     });
@@ -525,7 +525,7 @@ TEST_P(GpuRenderer2DTest, DrawsAWebpTextureAsTheSamePixels) {
     for (const auto& [texture, image] : {std::pair{&reference, &fromPixels}, std::pair{&webp, &fromWebp}}) {
         // clang-format off
         readScene("webp", [texture](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF202020U)});
             renderer.draw({.texture = *texture, .position = {64.0F, 64.0F}, .size = {96.0F, 96.0F}});
         }, *image);
         // clang-format on
@@ -554,7 +554,7 @@ TEST_P(GpuRenderer2DTest, DrawsATextureOfDisplayP3AsTheSameColorsOfSrgb) {
     for (const auto& [texture, image] : {std::pair{&reference, &fromSrgb}, std::pair{&wide, &fromDisplayP3}}) {
         // clang-format off
         readScene("display p3", [texture](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF202020U)});
             renderer.draw({.texture = *texture, .position = {64.0F, 64.0F}, .size = {96.0F, 96.0F}});
         }, *image);
         // clang-format on
@@ -574,7 +574,7 @@ TEST_P(GpuRenderer2DTest, DrawsATextureOfDisplayP3AsTheSameColorsOfSrgb) {
 
 // Batches of every number of textures, each in one draw call, where the last texture of the largest takes slot 31. The Metal device binds that slot at a compact index, since the Apple TV 4K of the first generation binds only the texture indices 0 to 30.
 TEST_P(GpuRenderer2DTest, DrawsBatchesThatReachEveryTextureOfTheBatch) {
-    const std::array<math::Color, graphics2d::SpriteData2D::kMaxTextures> colors{math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0x00FF00FFU), math::Color::fromHex(0x0000FFFFU), math::Color::fromHex(0xFFFF00FFU), math::Color::fromHex(0xFF00FFFFU), math::Color::fromHex(0x00FFFFFFU), math::Color::fromHex(0xFFFFFFFFU), math::Color::fromHex(0xFF8000FFU)};
+    const std::array<math::Color, graphics2d::SpriteData2D::kMaxTextures> colors{math::Color::fromHex(0xFFFF0000U), math::Color::fromHex(0xFF00FF00U), math::Color::fromHex(0xFF0000FFU), math::Color::fromHex(0xFFFFFF00U), math::Color::fromHex(0xFFFF00FFU), math::Color::fromHex(0xFF00FFFFU), math::Color::fromHex(0xFFFFFFFFU), math::Color::fromHex(0xFFFF8000U)};
     std::vector<graphics::Texture> textures;
     std::vector<graphics2d::SpriteInstance2D> sprites;
     std::vector<graphics2d::SpriteData2D> data;
@@ -695,8 +695,8 @@ TEST_P(GpuRenderer2DTest, DrawsPixelArtEvenAtAnyScale) {
 TEST_P(GpuRenderer2DTest, DrawsText) {
     // clang-format off
     expectScene("text", [](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x101820FFU)});
-        renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Haylen", {8.0F, 8.0F}, {.size = 28.0F, .color = math::Color::fromHex(0xF2AA4CFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF101820U)});
+        renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Haylen", {8.0F, 8.0F}, {.size = 28.0F, .color = math::Color::fromHex(0xFFF2AA4CU)});
         renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Every API\ndraws alike", {8.0F, 52.0F}, {.size = 16.0F, .outlineWidth = 1.5F, .outlineColor = math::Color::black(), .shadowOffset = {2.0F, 2.0F}, .shadowColor = math::Color{0.0F, 0.0F, 0.0F, 0.5F}});
     });
     // clang-format on
@@ -712,7 +712,7 @@ TEST_P(GpuRenderer2DTest, DrawsTheSameTextWhereverItsGlyphsSitInTheAtlas) {
 
     const std::string_view content = "Haylen draws";
     const text::Style plain{.size = 21.0F, .color = math::Color::white()};
-    const text::Style outlined{.size = 17.0F, .color = math::Color::fromHex(0xF2AA4CFFU), .outlineWidth = 1.5F, .outlineColor = math::Color::black()};
+    const text::Style outlined{.size = 17.0F, .color = math::Color::fromHex(0xFFF2AA4CU), .outlineWidth = 1.5F, .outlineColor = math::Color::black()};
     const std::shared_ptr<const text::Layout> freshLayout = fresh.layout(content, plain);
     const std::shared_ptr<const text::Layout> usedLayout = used.layout(content, plain);
     ASSERT_FALSE(freshLayout->glyphs.empty());
@@ -724,7 +724,7 @@ TEST_P(GpuRenderer2DTest, DrawsTheSameTextWhereverItsGlyphsSitInTheAtlas) {
     for (const auto& [font, image] : {std::pair{&fresh, &fromFresh}, std::pair{&used, &fromUsed}}) {
         // clang-format off
         readScene("atlas placement", [font, content, &plain, &outlined](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x101820FFU)});
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF101820U)});
             renderer.drawText(*font, content, {6.3F, 10.6F}, plain);
             renderer.drawText(*font, content, {9.7F, 48.2F}, outlined);
             renderer.pushTransform(math::Transform2D::compose({14.0F, 84.0F}, 0.21F, {1.0F, 1.0F}));
@@ -744,11 +744,11 @@ TEST_P(GpuRenderer2DTest, DrawsLightsAndShadows) {
     // clang-format off
     expectScene("lighting", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
         renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.15F, 0.15F, 0.2F, 1.0F}, .clear = math::Color::black()});
-        renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xC8C0B0FFU));
-        renderer.drawRect({56.0F, 56.0F, 16.0F, 16.0F}, math::Color::fromHex(0x6B4F3AFFU));
+        renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xFFC8C0B0U));
+        renderer.drawRect({56.0F, 56.0F, 16.0F, 16.0F}, math::Color::fromHex(0xFF6B4F3AU));
         renderer.drawOccluder({.points = {{56.0F, 56.0F}, {72.0F, 56.0F}, {72.0F, 72.0F}, {56.0F, 72.0F}}});
-        renderer.drawLight({.position = {32.0F, 40.0F}, .radius = 96.0F, .color = math::Color::fromHex(0xFFE2A8FFU), .intensity = 1.2F, .castsShadows = true});
-        renderer.drawLight({.type = lighting2d::Light2D::Type::Spot, .position = {112.0F, 112.0F}, .radius = 72.0F, .color = math::Color::fromHex(0x6FA8FFFFU), .rotation = -2.4F, .innerConeAngle = 0.15F, .outerConeAngle = 0.3F});
+        renderer.drawLight({.position = {32.0F, 40.0F}, .radius = 96.0F, .color = math::Color::fromHex(0xFFFFE2A8U), .intensity = 1.2F, .castsShadows = true});
+        renderer.drawLight({.type = lighting2d::Light2D::Type::Spot, .position = {112.0F, 112.0F}, .radius = 72.0F, .color = math::Color::fromHex(0xFF6FA8FFU), .rotation = -2.4F, .innerConeAngle = 0.15F, .outerConeAngle = 0.3F});
     });
     // clang-format on
 }
@@ -756,7 +756,7 @@ TEST_P(GpuRenderer2DTest, DrawsLightsAndShadows) {
 // Particles of an emitter with a fixed seed, after a second of simulation, drawn additively.
 TEST_P(GpuRenderer2DTest, DrawsParticles) {
     const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
-    particles2d::ParticleEmitter2D emitter({.texture = dot, .rate = 60.0F, .maxParticles = 64, .lifetime = {1.5F, 1.5F}, .speed = {40.0F, 60.0F}, .direction = -std::numbers::pi_v<float> / 2.0F, .spread = 0.8F, .gravity = {0.0F, 30.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476F80U)}, .order = {.blend = graphics::BlendMode::Type::Additive}}, 7);
+    particles2d::ParticleEmitter2D emitter({.texture = dot, .rate = 60.0F, .maxParticles = 64, .lifetime = {1.5F, 1.5F}, .speed = {40.0F, 60.0F}, .direction = -std::numbers::pi_v<float> / 2.0F, .spread = 0.8F, .gravity = {0.0F, 30.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFFFD166U), math::Color::fromHex(0x80EF476FU)}, .order = {.blend = graphics::BlendMode::Type::Additive}}, 7);
     emitter.position = {64.0F, 112.0F};
     for (int step = 0; step < 60; ++step) {
         emitter.update(1.0F / 60.0F);
@@ -764,7 +764,7 @@ TEST_P(GpuRenderer2DTest, DrawsParticles) {
 
     // clang-format off
     expectScene("particles", [&emitter](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF0B0F1AU)});
         emitter.draw(renderer);
     });
     // clang-format on
@@ -780,7 +780,7 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     ASSERT_TRUE(fixture->frameUntil([&plugin] { return plugin.getGpuSimulation()->getPrograms().isReady(); }, std::chrono::seconds(60))) << "The programs of the simulation never compiled.";
 
     const graphics::Texture dot = fixture->engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
-    const particles2d::EmitterConfig2D config{.texture = dot, .rate = 0.0F, .maxParticles = 64, .lifetime = {2.0F, 2.0F}, .speed = {30.0F, 30.0F}, .direction = 0.0F, .spread = 0.0F, .gravity = {0.0F, 20.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFD166FFU), math::Color::fromHex(0xEF476FFFU)}};
+    const particles2d::EmitterConfig2D config{.texture = dot, .rate = 0.0F, .maxParticles = 64, .lifetime = {2.0F, 2.0F}, .speed = {30.0F, 30.0F}, .direction = 0.0F, .spread = 0.0F, .gravity = {0.0F, 20.0F}, .startSize = {6.0F, 6.0F}, .endSize = {2.0F, 2.0F}, .colors = {math::Color::fromHex(0xFFFFD166U), math::Color::fromHex(0xFFEF476FU)}};
     particles2d::EmitterConfig2D onGpu = config;
     onGpu.simulation = particles2d::EmitterConfig2D::Simulation::Gpu;
     particles2d::ParticleEmitter2D cpu(config, 7);
@@ -881,7 +881,7 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
     std::optional<graphics::Image> image;
     // clang-format off
     readScene("gpu-particles", [&cpu, &gpu, &mirroredCpu, &mirroredGpu, &wrappingCpu, &wrappingGpu, &stirredCpu, &stirredGpu, &tiltedCpu, &tiltedGpu, &briefCpu, &briefGpu](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x0B0F1AFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF0B0F1AU)});
         cpu.draw(renderer);
         gpu.draw(renderer);
         mirroredCpu.draw(renderer);
@@ -917,7 +917,7 @@ TEST_P(GpuRenderer2DTest, SimulatesParticlesOnTheGpuAsTheCpuDoes) {
 TEST_P(GpuRenderer2DTest, PostProcessesCanvases) {
     // clang-format off
     expectScene("post-process", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.postProcess = graphics2d::PostProcess2D{.tint = math::Color::fromHex(0xFFF0D8FFU), .saturation = 0.6F, .contrast = 1.2F, .vignetteStrength = 0.6F}, .clear = math::Color::fromHex(0x3A86FFFFU)});
+        renderer.beginTarget(into, topLeft(), {.postProcess = graphics2d::PostProcess2D{.tint = math::Color::fromHex(0xFFFFF0D8U), .saturation = 0.6F, .contrast = 1.2F, .vignetteStrength = 0.6F}, .clear = math::Color::fromHex(0xFF3A86FFU)});
 
         for (int index = 0; index < 4; ++index) {
             const float x = 16.0F + static_cast<float>(index) * 28.0F;
@@ -932,11 +932,11 @@ TEST_P(GpuRenderer2DTest, ComposesRenderTargets) {
     const graphics::RenderTarget inner = fixture->engine().getGraphics().createRenderTarget(32, 32, {.filter = graphics::Texture::Filter::Linear});
     // clang-format off
     expectScene("render-targets", [&inner](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(inner, topLeft(), {.clear = math::Color::fromHex(0x2EC4B6FFU)});
-        renderer.drawCircle({16.0F, 16.0F}, 10.0F, math::Color::fromHex(0xFF9F1CFFU));
+        renderer.beginTarget(inner, topLeft(), {.clear = math::Color::fromHex(0xFF2EC4B6U)});
+        renderer.drawCircle({16.0F, 16.0F}, 10.0F, math::Color::fromHex(0xFFFF9F1CU));
         renderer.drawRect({0.0F, 0.0F, 8.0F, 8.0F}, math::Color::white());
 
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x011627FFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF011627U)});
         renderer.draw({.texture = inner.getTexture(), .position = {36.0F, 36.0F}, .size = {48.0F, 48.0F}});
         renderer.draw({.texture = inner.getTexture(), .position = {92.0F, 92.0F}, .size = {48.0F, 48.0F}, .rotation = std::numbers::pi_v<float> / 4.0F});
     });
@@ -992,8 +992,8 @@ TEST_P(GpuRenderer2DTest, DrawsCanvasesIntoTheSamplesOfARenderTarget) {
 TEST_P(GpuRenderer2DTest, BlendsGroupsWithWhatLiesBelow) {
     // clang-format off
     expectScene("blend-groups", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
-        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A41U)});
+        const std::array<std::uint32_t, 4> stripes{0xFFE63946U, 0xFFF1FAEEU, 0xFF457B9DU, 0xFFFFB703U};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
             renderer.drawRect({static_cast<float>(index) * 32.0F, 0.0F, 32.0F, static_cast<float>(kSize)}, math::Color::fromHex(stripes[index]));
         }
@@ -1001,8 +1001,8 @@ TEST_P(GpuRenderer2DTest, BlendsGroupsWithWhatLiesBelow) {
         const std::array<std::pair<graphics::BlendMode::Type, float>, 3> groups{{{graphics::BlendMode::Type::Overlay, 32.0F}, {graphics::BlendMode::Type::Difference, 64.0F}, {graphics::BlendMode::Type::ColorBurn, 96.0F}}};
         for (const auto& [blend, y] : groups) {
             renderer.beginGroup({.opacity = 0.9F, .order = {.blend = blend}});
-            renderer.drawCircle({48.0F, y}, 22.0F, math::Color::fromHex(0x2A9D8FFFU));
-            renderer.drawCircle({80.0F, y}, 22.0F, math::Color::fromHex(0xE9C46AFFU));
+            renderer.drawCircle({48.0F, y}, 22.0F, math::Color::fromHex(0xFF2A9D8FU));
+            renderer.drawCircle({80.0F, y}, 22.0F, math::Color::fromHex(0xFFE9C46AU));
             renderer.endGroup();
         }
     });
@@ -1014,8 +1014,8 @@ TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
     const graphics::Texture& white = fixture->engine().getGraphics().getWhiteTexture();
     // clang-format off
     expectScene("fades", [&white](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
-        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A41U)});
+        const std::array<std::uint32_t, 4> stripes{0xFFE63946U, 0xFFF1FAEEU, 0xFF457B9DU, 0xFFFFB703U};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
             renderer.drawRect({static_cast<float>(index) * 32.0F, 0.0F, 32.0F, static_cast<float>(kSize)}, math::Color::fromHex(stripes[index]));
         }
@@ -1026,8 +1026,8 @@ TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
 
         for (int row = 0; row < 7; ++row) {
             const float y = 4.0F + static_cast<float>(row) * 18.0F;
-            renderer.drawShape({.bounds = {20.0F, y, 88.0F, 14.0F}, .radii = {6.0F, 6.0F, 6.0F, 6.0F}, .color = math::Color::fromHex(0x2A9D8FFFU), .borderWidth = 2.0F, .borderColor = math::Color::fromHex(0x0B3D3AFFU)});
-            renderer.draw({.texture = white, .position = {30.0F, y + 7.0F}, .size = {8.0F, 8.0F}, .color = math::Color::fromHex(0xE9C46AFFU)});
+            renderer.drawShape({.bounds = {20.0F, y, 88.0F, 14.0F}, .radii = {6.0F, 6.0F, 6.0F, 6.0F}, .color = math::Color::fromHex(0xFF2A9D8FU), .borderWidth = 2.0F, .borderColor = math::Color::fromHex(0xFF0B3D3AU)});
+            renderer.draw({.texture = white, .position = {30.0F, y + 7.0F}, .size = {8.0F, 8.0F}, .color = math::Color::fromHex(0xFFE9C46AU)});
             renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Row", {44.0F, y + 1.0F}, {.size = 12.0F, .color = math::Color::white()});
         }
 
@@ -1035,11 +1035,11 @@ TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
         renderer.beginGroup({.opacity = 0.8F});
 
         for (int column = 0; column < 6; ++column) {
-            renderer.drawCircle({24.0F + static_cast<float>(column) * 16.0F, 68.0F}, 7.0F, math::Color::fromHex(0xF4A261FFU));
+            renderer.drawCircle({24.0F + static_cast<float>(column) * 16.0F, 68.0F}, 7.0F, math::Color::fromHex(0xFFF4A261U));
         }
 
         renderer.endGroup();
-        renderer.drawLine({16.0F, 76.0F}, {112.0F, 76.0F}, 2.0F, math::Color::fromHex(0x264653FFU));
+        renderer.drawLine({16.0F, 76.0F}, {112.0F, 76.0F}, 2.0F, math::Color::fromHex(0xFF264653U));
         renderer.popFade();
         renderer.popFade();
         renderer.popClip();
@@ -1061,21 +1061,21 @@ TEST_P(GpuRenderer2DTest, DrawsTheSamePixelsOutsideAFadeAsInsideOneThatCoversThe
     for (std::size_t index = 0; index < images.size(); ++index) {
         // clang-format off
         readScene("fast draws", [&texture, faded = index == 1](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A3AU)});
             if (faded) {
                 renderer.pushFade({-512.0F, -512.0F, 1152.0F, 1152.0F}, {.length = 1.0F, .left = 1.0F, .top = 1.0F, .right = 1.0F, .bottom = 1.0F});
             }
 
-            renderer.drawRect({4.0F, 4.0F, 28.0F, 20.0F}, math::Color::fromHex(0xE8A33DB0U));
+            renderer.drawRect({4.0F, 4.0F, 28.0F, 20.0F}, math::Color::fromHex(0xB0E8A33DU));
             renderer.draw({.texture = texture, .source = {4.0F, 4.0F, 8.0F, 8.0F}, .position = {52.0F, 16.0F}, .size = {27.0F, 23.0F}, .rotation = 0.4F, .flash = {1.0F, 1.0F, 1.0F, 0.4F}});
-            renderer.draw({.texture = texture, .position = {88.0F, 16.0F}, .size = {9.0F, 7.0F}, .color = math::Color::fromHex(0x80C0FFC0U), .flip = {.horizontal = true, .diagonal = true}});
+            renderer.draw({.texture = texture, .position = {88.0F, 16.0F}, .size = {9.0F, 7.0F}, .color = math::Color::fromHex(0xC080C0FFU), .flip = {.horizontal = true, .diagonal = true}});
             renderer.draw({.texture = texture, .position = {112.0F, 16.0F}, .size = {24.0F, 24.0F}, .order = {.blend = graphics::BlendMode::Type::Multiply}});
-            renderer.drawShape({.bounds = {4.0F, 32.0F, 56.0F, 36.0F}, .radii = {2.0F, 6.0F, 12.0F, 0.0F}, .rotation = 0.1F, .color = math::Color::fromHex(0x2A9D8FC0U), .borderWidth = 3.0F, .borderColor = math::Color::fromHex(0xF1FAEEA0U)});
-            renderer.drawCircle({82.0F, 48.0F}, 15.0F, math::Color::fromHex(0x4FA3E0FFU));
-            renderer.drawRing({112.0F, 48.0F}, 13.0F, 4.0F, math::Color::fromHex(0xF2F2F2FFU));
-            renderer.drawArc({20.0F, 88.0F}, 14.0F, 5.0F, 0.3F, 4.0F, math::Color::fromHex(0xD9534FFFU));
-            renderer.drawEllipse({56.0F, 88.0F}, {18.0F, 9.0F}, math::Color::fromHex(0xB07CC6FFU));
-            renderer.drawPolygon(std::array<math::Vec2, 3>{{{84.0F, 74.0F}, {104.0F, 102.0F}, {78.0F, 98.0F}}}, math::Color::fromHex(0xF5D547CCU));
+            renderer.drawShape({.bounds = {4.0F, 32.0F, 56.0F, 36.0F}, .radii = {2.0F, 6.0F, 12.0F, 0.0F}, .rotation = 0.1F, .color = math::Color::fromHex(0xC02A9D8FU), .borderWidth = 3.0F, .borderColor = math::Color::fromHex(0xA0F1FAEEU)});
+            renderer.drawCircle({82.0F, 48.0F}, 15.0F, math::Color::fromHex(0xFF4FA3E0U));
+            renderer.drawRing({112.0F, 48.0F}, 13.0F, 4.0F, math::Color::fromHex(0xFFF2F2F2U));
+            renderer.drawArc({20.0F, 88.0F}, 14.0F, 5.0F, 0.3F, 4.0F, math::Color::fromHex(0xFFD9534FU));
+            renderer.drawEllipse({56.0F, 88.0F}, {18.0F, 9.0F}, math::Color::fromHex(0xFFB07CC6U));
+            renderer.drawPolygon(std::array<math::Vec2, 3>{{{84.0F, 74.0F}, {104.0F, 102.0F}, {78.0F, 98.0F}}}, math::Color::fromHex(0xCCF5D547U));
             if (faded) {
                 renderer.popFade();
             }
@@ -1094,8 +1094,8 @@ TEST_P(GpuRenderer2DTest, LightsTheSameFromAMapOfHalfTheSize) {
         // clang-format off
         readScene("soft light", [whole = index == 1](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
             renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.15F, 0.15F, 0.2F, 1.0F}, .postProcess = graphics2d::PostProcess2D{.vignetteStrength = 0.4F}, .clear = math::Color::black()});
-            renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xC8C0B0FFU));
-            renderer.drawLight({.position = {40.0F, 48.0F}, .radius = 140.0F, .color = math::Color::fromHex(0xFFE2A8FFU)});
+            renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xFFC8C0B0U));
+            renderer.drawLight({.position = {40.0F, 48.0F}, .radius = 140.0F, .color = math::Color::fromHex(0xFFFFE2A8U)});
             if (whole) {
                 renderer.drawLight({.position = {40.0F, 48.0F}, .radius = 8.0F, .intensity = 0.0F});
             }
@@ -1114,9 +1114,9 @@ TEST_P(GpuRenderer2DTest, CompositesTheSameWithoutGrading) {
         const float saturation = index == 0 ? 1.0F : std::nextafter(1.0F, 2.0F);
         // clang-format off
         readScene("plain composite", [saturation](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-            renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.9F, 0.7F, 1.2F, 1.0F}, .postProcess = graphics2d::PostProcess2D{.tint = math::Color::fromHex(0xFFF0D8FFU), .saturation = saturation, .vignetteStrength = 0.6F, .fade = {0.1F, 0.2F, 0.3F, 0.25F}}, .clear = math::Color{0.2F, 0.1F, 0.0F, 0.5F}});
-            renderer.drawCircle({64.0F, 64.0F}, 50.0F, math::Color::fromHex(0x3A86FFD0U));
-            renderer.drawRect({0.0F, 90.0F, 128.0F, 38.0F}, math::Color::fromHex(0xF5D547FFU));
+            renderer.beginTarget(into, topLeft(), {.ambientLight = math::Color{0.9F, 0.7F, 1.2F, 1.0F}, .postProcess = graphics2d::PostProcess2D{.tint = math::Color::fromHex(0xFFFFF0D8U), .saturation = saturation, .vignetteStrength = 0.6F, .fade = {0.1F, 0.2F, 0.3F, 0.25F}}, .clear = math::Color{0.2F, 0.1F, 0.0F, 0.5F}});
+            renderer.drawCircle({64.0F, 64.0F}, 50.0F, math::Color::fromHex(0xD03A86FFU));
+            renderer.drawRect({0.0F, 90.0F, 128.0F, 38.0F}, math::Color::fromHex(0xFFF5D547U));
         }, images[index]);
         // clang-format on
         ASSERT_TRUE(images[index].has_value());
@@ -1162,7 +1162,7 @@ TEST_P(GpuRenderer2DTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
     graphics::Image checker(64, 64, math::Color::white());
     for (int y = 0; y < 64; ++y) {
         for (int x = 0; x < 64; ++x) {
-            checker.setPixel(x, y, (x + y) % 2 == 0 ? math::Color::fromHex(0xFF0000FFU) : math::Color::fromHex(0x0000FFFFU));
+            checker.setPixel(x, y, (x + y) % 2 == 0 ? math::Color::fromHex(0xFFFF0000U) : math::Color::fromHex(0xFF0000FFU));
         }
     }
 
@@ -1193,13 +1193,13 @@ TEST_P(GpuRenderer2DTest, ReadsTexturesAtThePixelFootprintWherePointsJump) {
 TEST_P(GpuRenderer2DTest, DrawsGlassOverWhatLiesBehindIt) {
     // clang-format off
     expectScene("glass", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
-        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A41U)});
+        const std::array<std::uint32_t, 4> stripes{0xFFE63946U, 0xFFF1FAEEU, 0xFF457B9DU, 0xFFFFB703U};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
             renderer.drawRect({static_cast<float>(index) * 32.0F, 0.0F, 16.0F, static_cast<float>(kSize)}, math::Color::fromHex(stripes[index]));
         }
-        renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0x2A9D8FFFU));
-        renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xE9C46AFFU));
+        renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0xFF2A9D8FU));
+        renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xFFE9C46AU));
         renderer.drawGlass({.bounds = {8.0F, 8.0F, 52.0F, 36.0F}, .radii = {8.0F, 8.0F, 8.0F, 8.0F}}, {.blur = 6.0F});
         renderer.drawGlass({.bounds = {68.0F, 8.0F, 52.0F, 52.0F}, .radii = {14.0F, 14.0F, 14.0F, 14.0F}, .borderWidth = 1.0F, .borderColor = math::Color(1.0F, 1.0F, 1.0F, 0.5F)}, {.blur = 10.0F, .saturation = 1.6F, .tint = math::Color(1.0F, 1.0F, 1.0F, 0.25F), .rim = 0.7F, .refraction = 6.0F});
         renderer.drawGlass({.bounds = {14.0F, 70.0F, 56.0F, 34.0F}, .radii = {10.0F, 10.0F, 10.0F, 10.0F}, .rotation = 0.35F}, {.blur = 16.0F, .brightness = 0.8F, .refraction = 4.0F});
@@ -1296,9 +1296,9 @@ TEST_P(GpuRenderer2DTest, DrawsGlassFramesWithoutAllocating) {
     // clang-format off
     fixture->engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this](core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginTarget(target, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
-        renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0x2A9D8FFFU));
-        renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xE9C46AFFU));
+        renderer.beginTarget(target, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A41U)});
+        renderer.drawCircle({40.0F, 40.0F}, 18.0F, math::Color::fromHex(0xFF2A9D8FU));
+        renderer.drawCircle({96.0F, 92.0F}, 22.0F, math::Color::fromHex(0xFFE9C46AU));
         renderer.drawGlass({.bounds = {8.0F, 8.0F, 52.0F, 36.0F}, .radii = {8.0F, 8.0F, 8.0F, 8.0F}}, {.blur = 6.0F});
         renderer.drawGlass({.bounds = {68.0F, 8.0F, 52.0F, 52.0F}, .radii = {14.0F, 14.0F, 14.0F, 14.0F}}, {.blur = 10.0F, .saturation = 1.6F, .tint = math::Color(1.0F, 1.0F, 1.0F, 0.25F), .rim = 0.7F, .refraction = 6.0F});
         renderer.drawGlass({.kind = graphics2d::Shape2D::Kind::Ellipse, .bounds = {74.0F, 72.0F, 44.0F, 40.0F}}, {.blur = 16.0F});
@@ -1528,7 +1528,7 @@ TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
                     renderer.drawRect({-400.0F, -400.0F, 800.0F, 800.0F}, math::Color::transparent());
                 }
             };
-            renderer.beginTarget(into, camera, {.clear = math::Color::fromHex(0x457B9DFFU)});
+            renderer.beginTarget(into, camera, {.clear = math::Color::fromHex(0xFF457B9DU)});
             for (int index = 0; index < 6; ++index) {
                 const math::Vec2 place{static_cast<float>(index % 3) * 34.0F, static_cast<float>(index / 3) * 40.0F};
                 renderer.pushClip({place.x - 14.0F, place.y - 12.5F, 27.5F, 30.0F});
@@ -1536,10 +1536,10 @@ TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
                 renderer.drawCircle(place, 11.3F, math::Color::white());
                 cover();
                 renderer.endMaskShape();
-                renderer.drawRect({place.x - 13.0F, place.y - 9.0F, 26.0F, 24.0F}, math::Color::fromHex(0xE63946FFU));
+                renderer.drawRect({place.x - 13.0F, place.y - 9.0F, 26.0F, 24.0F}, math::Color::fromHex(0xFFE63946U));
                 renderer.beginGroup({.opacity = 0.6F, .order = {.blend = index < 3 ? graphics::BlendMode::Type::Alpha : graphics::BlendMode::Type::Additive}});
                 renderer.drawText(font, "Aq", {place.x - 9.0F, place.y - 9.0F}, {.size = 15.0F});
-                renderer.drawCircle(place + math::Vec2{5.0F, 5.0F}, 6.0F, math::Color::fromHex(0xFFB703FFU));
+                renderer.drawCircle(place + math::Vec2{5.0F, 5.0F}, 6.0F, math::Color::fromHex(0xFFFFB703U));
                 cover();
                 renderer.endGroup();
                 cover();
@@ -1547,17 +1547,17 @@ TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
                 renderer.popClip();
             }
             renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::Overlay}});
-            renderer.drawRect({10.0F, 10.0F, 50.0F, 20.0F}, math::Color::fromHex(0xF1FAEEC0U));
+            renderer.drawRect({10.0F, 10.0F, 50.0F, 20.0F}, math::Color::fromHex(0xC0F1FAEEU));
             cover();
             renderer.endGroup();
             renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::Difference}});
-            renderer.drawCircle({30.0F, 60.0F}, 14.0F, math::Color::fromHex(0xF1FAEEC0U));
+            renderer.drawCircle({30.0F, 60.0F}, 14.0F, math::Color::fromHex(0xC0F1FAEEU));
             cover();
             renderer.endGroup();
             renderer.beginGroup({.opacity = 0.8F});
-            renderer.drawRect({50.0F, 45.0F, 26.0F, 22.0F}, math::Color::fromHex(0x2A9D8FFFU));
+            renderer.drawRect({50.0F, 45.0F, 26.0F, 22.0F}, math::Color::fromHex(0xFF2A9D8FU));
             renderer.beginGroup({.order = {.blend = graphics::BlendMode::Type::SoftLight}});
-            renderer.drawCircle({66.0F, 58.0F}, 12.0F, math::Color::fromHex(0xE63946E0U));
+            renderer.drawCircle({66.0F, 58.0F}, 12.0F, math::Color::fromHex(0xE0E63946U));
             cover();
             renderer.endGroup();
             cover();
@@ -1592,14 +1592,14 @@ TEST_P(GpuRenderer2DTest, BlursPartsOfGroupsAsWholeGroups) {
     for (const bool whole : {false, true}) {
         // clang-format off
         readScene("blurred parts", [&filters, &places, whole](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x457B9DFFU)});
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF457B9DU)});
             for (std::size_t index = 0; index < filters.size(); ++index) {
                 const math::Vec2 place = places[index];
                 renderer.pushClip({place.x - 24.0F, place.y - 22.0F, 44.0F, 48.0F});
                 renderer.beginGroup({.opacity = 0.9F, .filter = filters[index]});
                 renderer.pushTransform(math::Transform2D::translation(place) * math::Transform2D::rotation(0.3F * static_cast<float>(index)));
-                renderer.drawRect({-11.0F, -9.0F, 22.0F, 18.0F}, math::Color::fromHex(0xE63946FFU));
-                renderer.drawCircle({4.0F, 3.0F}, 7.0F, math::Color::fromHex(0xFFB703FFU));
+                renderer.drawRect({-11.0F, -9.0F, 22.0F, 18.0F}, math::Color::fromHex(0xFFE63946U));
+                renderer.drawCircle({4.0F, 3.0F}, 7.0F, math::Color::fromHex(0xFFFFB703U));
                 renderer.popTransform();
                 if (whole) {
                     renderer.drawRect({-400.0F, -400.0F, 800.0F, 800.0F}, math::Color::transparent());
@@ -1619,23 +1619,23 @@ TEST_P(GpuRenderer2DTest, BlursPartsOfGroupsAsWholeGroups) {
 TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off
     expectScene("dither", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
-        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A41U)});
+        const std::array<std::uint32_t, 4> stripes{0xFFE63946U, 0xFFF1FAEEU, 0xFF457B9DU, 0xFFFFB703U};
         for (std::size_t index = 0; index < stripes.size(); ++index) {
             renderer.drawRect({0.0F, static_cast<float>(index) * 32.0F, static_cast<float>(kSize), 16.0F}, math::Color::fromHex(stripes[index]));
         }
         renderer.beginGroup({.opacity = 0.5F, .dither = 2.0F});
-        renderer.drawRect({8.0F, 8.0F, 48.0F, 48.0F}, math::Color::fromHex(0x2A9D8FFFU));
+        renderer.drawRect({8.0F, 8.0F, 48.0F, 48.0F}, math::Color::fromHex(0xFF2A9D8FU));
         renderer.endGroup();
         renderer.pushMask({.mode = graphics2d::Renderer2D::MaskMode::Outside, .dither = 2.0F});
         renderer.drawShape({.bounds = {72.0F, 8.0F, 48.0F, 48.0F}, .radii = {24.0F, 24.0F, 24.0F, 24.0F}, .softness = 24.0F});
         renderer.endMaskShape();
-        renderer.drawRect({64.0F, 0.0F, 64.0F, 64.0F}, math::Color::fromHex(0x264653FFU));
+        renderer.drawRect({64.0F, 0.0F, 64.0F, 64.0F}, math::Color::fromHex(0xFF264653U));
         renderer.popMask();
         renderer.pushMask({.mode = graphics2d::Renderer2D::MaskMode::Inside, .dither = 4.0F});
         renderer.drawShape({.bounds = {16.0F, 72.0F, 96.0F, 48.0F}, .radii = {24.0F, 24.0F, 24.0F, 24.0F}, .softness = 20.0F});
         renderer.endMaskShape();
-        renderer.drawRect({0.0F, 64.0F, 128.0F, 64.0F}, math::Color::fromHex(0xE9C46AFFU));
+        renderer.drawRect({0.0F, 64.0F, 128.0F, 64.0F}, math::Color::fromHex(0xFFE9C46AU));
         renderer.popMask();
     });
     // clang-format on
@@ -1645,8 +1645,8 @@ TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
 TEST_P(GpuRenderer2DTest, PlacesTintsAndClipsDraws) {
     // clang-format off
     expectScene("placement", [](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
-        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0xF1FAEEFFU, 0x457B9DFFU, 0xFFB703FFU};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A41U)});
+        const std::array<std::uint32_t, 4> stripes{0xFFE63946U, 0xFFF1FAEEU, 0xFF457B9DU, 0xFFFFB703U};
 
         renderer.pushClip({6.0F, 6.0F, 52.0F, 52.0F}, 14.0F);
         for (std::size_t index = 0; index < stripes.size(); ++index) {
@@ -1665,7 +1665,7 @@ TEST_P(GpuRenderer2DTest, PlacesTintsAndClipsDraws) {
         const text::Style style{.size = 16.0F, .color = math::Color::white(), .outlineWidth = 1.0F, .outlineColor = math::Color::black()};
         const std::shared_ptr<const text::Layout> layout = engine.getService<text::FontLibrary>().getDefaultFont()->layout("Placed", style);
         renderer.pushTransform(math::Transform2D::compose({12.0F, 76.0F}, 0.0F, {1.5F, 1.5F}));
-        renderer.pushTint(math::Color::fromHex(0x2A9D8FFFU));
+        renderer.pushTint(math::Color::fromHex(0xFF2A9D8FU));
         renderer.drawShape({.bounds = {0.0F, 0.0F, 64.0F, 20.0F}, .radii = {6.0F, 6.0F, 6.0F, 6.0F}, .color = math::Color::white()});
         renderer.popTint();
         renderer.drawText(*layout, {4.0F, 1.0F}, style);
@@ -1684,30 +1684,30 @@ TEST_P(GpuRenderer2DTest, PlacesTintsAndClipsDraws) {
 TEST_P(GpuRenderer2DTest, DrawsBoxesWithEllipticalCorners) {
     // clang-format off
     expectScene("box-corners", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A3AU)});
         graphics2d::Box2D wide;
-        wide.background.color = math::Color::fromHex(0xE8A33DFFU);
+        wide.background.color = math::Color::fromHex(0xFFE8A33DU);
         for (graphics2d::Box2D::Corner& corner : wide.corners) {
             corner.radius = {24.0F, 10.0F};
         }
         renderer.drawBox({8.0F, 8.0F, 52.0F, 40.0F}, wide);
 
         graphics2d::Box2D tall = wide;
-        tall.background.color = math::Color::fromHex(0x4FA3E0FFU);
-        tall.setBorder(3.0F, math::Color::fromHex(0xF2F2F2FFU));
+        tall.background.color = math::Color::fromHex(0xFF4FA3E0U);
+        tall.setBorder(3.0F, math::Color::fromHex(0xFFF2F2F2U));
         for (graphics2d::Box2D::Corner& corner : tall.corners) {
             corner.radius = {10.0F, 22.0F};
         }
         renderer.drawBox({68.0F, 8.0F, 52.0F, 52.0F}, tall);
 
         graphics2d::Box2D leaf;
-        leaf.background.color = math::Color::fromHex(0x7BC67BFFU);
+        leaf.background.color = math::Color::fromHex(0xFF7BC67BU);
         leaf.corners[0].radius = {56.0F, 40.0F};
         leaf.corners[2].radius = {30.0F, 20.0F};
         renderer.drawBox({8.0F, 68.0F, 56.0F, 52.0F}, leaf);
 
         graphics2d::Box2D tab;
-        tab.background.color = math::Color::fromHex(0xB07CC6FFU);
+        tab.background.color = math::Color::fromHex(0xFFB07CC6U);
         tab.corners[0].radius = {16.0F, 16.0F};
         tab.corners[1].radius = {16.0F, 16.0F};
         renderer.drawBox({72.0F, 76.0F, 48.0F, 44.0F}, tab);
@@ -1719,14 +1719,14 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithEllipticalCorners) {
 TEST_P(GpuRenderer2DTest, DrawsBoxesWithAColorForEachSide) {
     // clang-format off
     expectScene("box-sides", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A3AU)});
         graphics2d::Box2D box;
-        box.background.color = math::Color::fromHex(0x2E4A62FFU);
+        box.background.color = math::Color::fromHex(0xFF2E4A62U);
         box.border.sides = {{
-            {.width = 6.0F, .color = math::Color::fromHex(0xD9534FFFU)},
-            {.width = 3.0F, .color = math::Color::fromHex(0x5BC0BEFFU)},
-            {.width = 10.0F, .color = math::Color::fromHex(0xF5D547FFU)},
-            {.width = 1.0F, .color = math::Color::fromHex(0x7BC67BFFU)},
+            {.width = 6.0F, .color = math::Color::fromHex(0xFFD9534FU)},
+            {.width = 3.0F, .color = math::Color::fromHex(0xFF5BC0BEU)},
+            {.width = 10.0F, .color = math::Color::fromHex(0xFFF5D547U)},
+            {.width = 1.0F, .color = math::Color::fromHex(0xFF7BC67BU)},
         }};
         box.setRadius(12.0F);
         renderer.drawBox({10.0F, 10.0F, 50.0F, 50.0F}, box);
@@ -1739,8 +1739,8 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithAColorForEachSide) {
         renderer.drawBox({16.0F, 80.0F, 36.0F, 30.0F}, box);
 
         graphics2d::Box2D underline;
-        underline.background.color = math::Color::fromHex(0xF2F2F2FFU);
-        underline.border.sides[2] = {.width = 4.0F, .color = math::Color::fromHex(0xE8A33DFFU)};
+        underline.background.color = math::Color::fromHex(0xFFF2F2F2U);
+        underline.border.sides[2] = {.width = 4.0F, .color = math::Color::fromHex(0xFFE8A33DU)};
         renderer.drawBox({72.0F, 84.0F, 48.0F, 24.0F}, underline);
     });
     // clang-format on
@@ -1750,23 +1750,23 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithAColorForEachSide) {
 TEST_P(GpuRenderer2DTest, DrawsBoxesWithDashedAndDottedBorders) {
     // clang-format off
     expectScene("box-dashes", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A3AU)});
         graphics2d::Box2D dashed;
-        dashed.background.color = math::Color::fromHex(0x2E4A62FFU);
-        dashed.setBorder(3.0F, math::Color::fromHex(0xF2F2F2FFU));
+        dashed.background.color = math::Color::fromHex(0xFF2E4A62U);
+        dashed.setBorder(3.0F, math::Color::fromHex(0xFFF2F2F2U));
         dashed.border.style = graphics2d::Box2D::BorderStyle::Dashed;
         renderer.drawBox({8.0F, 8.0F, 52.0F, 40.0F}, dashed);
 
         graphics2d::Box2D dotted = dashed;
         dotted.border.style = graphics2d::Box2D::BorderStyle::Dotted;
-        dotted.setBorder(5.0F, math::Color::fromHex(0xF5D547FFU));
+        dotted.setBorder(5.0F, math::Color::fromHex(0xFFF5D547U));
         dotted.setRadius(14.0F);
         renderer.drawBox({68.0F, 8.0F, 52.0F, 52.0F}, dotted);
 
         graphics2d::Box2D focused;
-        focused.background.color = math::Color::fromHex(0x4FA3E0FFU);
+        focused.background.color = math::Color::fromHex(0xFF4FA3E0U);
         focused.setRadius(8.0F);
-        focused.outline = {.width = 2.0F, .color = math::Color::fromHex(0xF2F2F2FFU), .style = graphics2d::Box2D::BorderStyle::Dashed, .offset = 3.0F, .dash = 4.0F, .gap = 3.0F};
+        focused.outline = {.width = 2.0F, .color = math::Color::fromHex(0xFFF2F2F2U), .style = graphics2d::Box2D::BorderStyle::Dashed, .offset = 3.0F, .dash = 4.0F, .gap = 3.0F};
         renderer.drawBox({18.0F, 72.0F, 92.0F, 40.0F}, focused);
     });
     // clang-format on
@@ -1776,7 +1776,7 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithDashedAndDottedBorders) {
 TEST_P(GpuRenderer2DTest, DrawsBoxesWithEveryCornerShape) {
     // clang-format off
     expectScene("box-shapes", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A3AU)});
         const std::array<std::pair<graphics2d::Box2D::CornerShape, float>, 5> shapes{{
             {graphics2d::Box2D::CornerShape::Round, 2.0F},
             {graphics2d::Box2D::CornerShape::Cut, 2.0F},
@@ -1786,8 +1786,8 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithEveryCornerShape) {
         }};
         for (std::size_t index = 0; index < shapes.size(); ++index) {
             graphics2d::Box2D box;
-            box.background.color = math::Color::fromHex(0x4FA3E0FFU);
-            box.setBorder(3.0F, math::Color::fromHex(0xF2F2F2FFU));
+            box.background.color = math::Color::fromHex(0xFF4FA3E0U);
+            box.setBorder(3.0F, math::Color::fromHex(0xFFF2F2F2U));
             for (graphics2d::Box2D::Corner& corner : box.corners) {
                 corner = {.radius = {16.0F, 16.0F}, .shape = shapes[index].first, .exponent = shapes[index].second};
             }
@@ -1803,8 +1803,8 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithEveryCornerShape) {
 TEST_P(GpuRenderer2DTest, DrawsBoxesWithGradients) {
     // clang-format off
     expectScene("box-gradients", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
-        const std::array<math::Color, 3> colors{math::Color::fromHex(0xD9534FFFU), math::Color::fromHex(0xF5D547FFU), math::Color::fromHex(0x4FA3E0FFU)};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A3AU)});
+        const std::array<math::Color, 3> colors{math::Color::fromHex(0xFFD9534FU), math::Color::fromHex(0xFFF5D547U), math::Color::fromHex(0xFF4FA3E0U)};
 
         graphics2d::Box2D linear;
         linear.background.gradient = graphics::Gradient::fromColors(colors);
@@ -1822,7 +1822,7 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithGradients) {
         renderer.drawBox({8.0F, 68.0F, 52.0F, 52.0F}, conic);
 
         graphics2d::Box2D bordered;
-        bordered.background.color = math::Color::fromHex(0x2E4A62FFU);
+        bordered.background.color = math::Color::fromHex(0xFF2E4A62U);
         bordered.setBorder(6.0F, math::Color::white());
         bordered.border.gradient = graphics::Gradient::fromColors(colors);
         bordered.setRadius(14.0F);
@@ -1835,31 +1835,31 @@ TEST_P(GpuRenderer2DTest, DrawsBoxesWithGradients) {
 TEST_P(GpuRenderer2DTest, DrawsBoxesWithOuterAndInnerShadows) {
     // clang-format off
     expectScene("box-shadows", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xE6E9EDFFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFFE6E9EDU)});
         graphics2d::Box2D card;
         card.background.color = math::Color::white();
         card.setRadius(10.0F);
-        card.shadows = {{.offset = {0.0F, 4.0F}, .blur = 12.0F, .color = math::Color::fromHex(0x00000060U)}, {.offset = {0.0F, 1.0F}, .blur = 2.0F, .color = math::Color::fromHex(0x00000040U)}};
+        card.shadows = {{.offset = {0.0F, 4.0F}, .blur = 12.0F, .color = math::Color::fromHex(0x60000000U)}, {.offset = {0.0F, 1.0F}, .blur = 2.0F, .color = math::Color::fromHex(0x40000000U)}};
         renderer.drawBox({14.0F, 14.0F, 40.0F, 36.0F}, card);
 
         graphics2d::Box2D spread;
-        spread.background.color = math::Color::fromHex(0x4FA3E0FFU);
-        spread.shadows = {{.offset = {6.0F, 6.0F}, .blur = 0.0F, .spread = 2.0F, .color = math::Color::fromHex(0x1B2A3AFFU)}};
+        spread.background.color = math::Color::fromHex(0xFF4FA3E0U);
+        spread.shadows = {{.offset = {6.0F, 6.0F}, .blur = 0.0F, .spread = 2.0F, .color = math::Color::fromHex(0xFF1B2A3AU)}};
         renderer.drawBox({72.0F, 14.0F, 38.0F, 34.0F}, spread);
 
         graphics2d::Box2D well;
-        well.background.color = math::Color::fromHex(0xF2F2F2FFU);
+        well.background.color = math::Color::fromHex(0xFFF2F2F2U);
         well.setRadius(12.0F);
-        well.setBorder(2.0F, math::Color::fromHex(0x8899AAFFU));
-        well.shadows = {{.offset = {0.0F, 3.0F}, .blur = 8.0F, .color = math::Color::fromHex(0x00000080U), .inset = true}};
+        well.setBorder(2.0F, math::Color::fromHex(0xFF8899AAU));
+        well.shadows = {{.offset = {0.0F, 3.0F}, .blur = 8.0F, .color = math::Color::fromHex(0x80000000U), .inset = true}};
         renderer.drawBox({12.0F, 70.0F, 46.0F, 46.0F}, well);
 
         graphics2d::Box2D cut;
-        cut.background.color = math::Color::fromHex(0xE8A33DFFU);
+        cut.background.color = math::Color::fromHex(0xFFE8A33DU);
         for (graphics2d::Box2D::Corner& corner : cut.corners) {
             corner = {.radius = {10.0F, 10.0F}, .shape = graphics2d::Box2D::CornerShape::Cut};
         }
-        cut.shadows = {{.offset = {0.0F, 4.0F}, .blur = 10.0F, .spread = -1.0F, .color = math::Color::fromHex(0x00000070U)}};
+        cut.shadows = {{.offset = {0.0F, 4.0F}, .blur = 10.0F, .spread = -1.0F, .color = math::Color::fromHex(0x70000000U)}};
         renderer.drawBox({72.0F, 70.0F, 40.0F, 40.0F}, cut);
     });
     // clang-format on
@@ -1938,8 +1938,8 @@ TEST_P(GpuRenderer2DTest, GradesGroupsByEveryColorFunction) {
     }};
     // clang-format off
     expectScene("group-filters", [&functions](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x202020FFU)});
-        const std::array<std::uint32_t, 4> bands{0xE63946FFU, 0x2A9D8FFFU, 0x457B9DFFU, 0xF4E3B2FFU};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF202020U)});
+        const std::array<std::uint32_t, 4> bands{0xFFE63946U, 0xFF2A9D8FU, 0xFF457B9DU, 0xFFF4E3B2U};
         for (std::size_t index = 0; index < functions.size(); ++index) {
             const math::Vec2 corner{static_cast<float>(index % 4) * 32.0F, static_cast<float>(index / 4) * 64.0F};
             renderer.beginGroup({.filter = makeFilter({functions[index]})});
@@ -1956,23 +1956,23 @@ TEST_P(GpuRenderer2DTest, GradesGroupsByEveryColorFunction) {
 TEST_P(GpuRenderer2DTest, BlursGroupsAndCastsTheirDropShadows) {
     // clang-format off
     expectScene("group-blur", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xF1FAEEFFU)});
-        renderer.drawCircle({32.0F, 32.0F}, 18.0F, math::Color::fromHex(0x1D3557FFU));
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFFF1FAEEU)});
+        renderer.drawCircle({32.0F, 32.0F}, 18.0F, math::Color::fromHex(0xFF1D3557U));
         renderer.beginGroup({.filter = makeFilter({{.kind = graphics2d::Filter2D::Kind::Blur, .amount = 6.0F}})});
-        renderer.drawCircle({96.0F, 32.0F}, 18.0F, math::Color::fromHex(0x1D3557FFU));
-        renderer.drawRect({88.0F, 24.0F, 16.0F, 16.0F}, math::Color::fromHex(0xE63946FFU));
+        renderer.drawCircle({96.0F, 32.0F}, 18.0F, math::Color::fromHex(0xFF1D3557U));
+        renderer.drawRect({88.0F, 24.0F, 16.0F, 16.0F}, math::Color::fromHex(0xFFE63946U));
         renderer.endGroup();
 
         graphics2d::Filter2D::Function sharp{.kind = graphics2d::Filter2D::Kind::DropShadow};
-        sharp.shadow = {.offset = {5.0F, 5.0F}, .blur = 0.0F, .color = math::Color::fromHex(0x000000A0U)};
+        sharp.shadow = {.offset = {5.0F, 5.0F}, .blur = 0.0F, .color = math::Color::fromHex(0xA0000000U)};
         renderer.beginGroup({.filter = makeFilter({sharp})});
-        renderer.drawRect({14.0F, 78.0F, 30.0F, 30.0F}, math::Color::fromHex(0xFFB703FFU));
+        renderer.drawRect({14.0F, 78.0F, 30.0F, 30.0F}, math::Color::fromHex(0xFFFFB703U));
         renderer.endGroup();
 
         graphics2d::Filter2D::Function soft{.kind = graphics2d::Filter2D::Kind::DropShadow};
-        soft.shadow = {.offset = {0.0F, 6.0F}, .blur = 8.0F, .color = math::Color::fromHex(0x000000C0U)};
+        soft.shadow = {.offset = {0.0F, 6.0F}, .blur = 8.0F, .color = math::Color::fromHex(0xC0000000U)};
         renderer.beginGroup({.filter = makeFilter({soft})});
-        renderer.drawCircle({96.0F, 90.0F}, 18.0F, math::Color::fromHex(0x457B9DFFU));
+        renderer.drawCircle({96.0F, 90.0F}, 18.0F, math::Color::fromHex(0xFF457B9DU));
         renderer.endGroup();
     });
     // clang-format on
@@ -1994,22 +1994,22 @@ TEST_P(GpuRenderer2DTest, MasksGroupsByGradientsAndPictures) {
     const graphics::Gradient fade({{.offset = 0.0F, .color = math::Color::white()}, {.offset = 1.0F, .color = math::Color::transparent()}});
     // clang-format off
     expectScene("group-masks", [&picture, &fade](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A41FFU)});
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFF1B2A41U)});
         for (int stripe = 0; stripe < 8; ++stripe) {
-            renderer.drawRect({static_cast<float>(stripe) * 16.0F, 0.0F, 8.0F, static_cast<float>(kSize)}, math::Color::fromHex(0x3A506BFFU));
+            renderer.drawRect({static_cast<float>(stripe) * 16.0F, 0.0F, 8.0F, static_cast<float>(kSize)}, math::Color::fromHex(0xFF3A506BU));
         }
 
         renderer.beginGroup({.mask = graphics2d::Renderer2D::GroupMask{.area = {8.0F, 8.0F, 112.0F, 48.0F}, .gradient = fade}});
-        renderer.drawRect({8.0F, 8.0F, 112.0F, 48.0F}, math::Color::fromHex(0xFFB703FFU));
-        renderer.drawCircle({64.0F, 32.0F}, 16.0F, math::Color::fromHex(0xE63946FFU));
+        renderer.drawRect({8.0F, 8.0F, 112.0F, 48.0F}, math::Color::fromHex(0xFFFFB703U));
+        renderer.drawCircle({64.0F, 32.0F}, 16.0F, math::Color::fromHex(0xFFE63946U));
         renderer.endGroup();
 
         renderer.beginGroup({.mask = graphics2d::Renderer2D::GroupMask{.area = {8.0F, 68.0F, 52.0F, 52.0F}, .image = picture}});
-        renderer.drawRect({8.0F, 68.0F, 52.0F, 52.0F}, math::Color::fromHex(0x2A9D8FFFU));
+        renderer.drawRect({8.0F, 68.0F, 52.0F, 52.0F}, math::Color::fromHex(0xFF2A9D8FU));
         renderer.endGroup();
 
         renderer.beginGroup({.mask = graphics2d::Renderer2D::GroupMask{.area = {68.0F, 68.0F, 52.0F, 52.0F}, .image = picture, .mode = graphics2d::Renderer2D::MaskMode::Outside}});
-        renderer.drawRect({68.0F, 68.0F, 52.0F, 52.0F}, math::Color::fromHex(0xE9C46AFFU));
+        renderer.drawRect({68.0F, 68.0F, 52.0F, 52.0F}, math::Color::fromHex(0xFFE9C46AU));
         renderer.endGroup();
     });
     // clang-format on
@@ -2019,21 +2019,21 @@ TEST_P(GpuRenderer2DTest, MasksGroupsByGradientsAndPictures) {
 TEST_P(GpuRenderer2DTest, ClipsByRoundedShapes) {
     // clang-format off
     expectScene("rounded-clips", [](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
-        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xF1FAEEFFU)});
-        const std::array<std::uint32_t, 4> stripes{0xE63946FFU, 0x2A9D8FFFU, 0x457B9DFFU, 0xFFB703FFU};
+        renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0xFFF1FAEEU)});
+        const std::array<std::uint32_t, 4> stripes{0xFFE63946U, 0xFF2A9D8FU, 0xFF457B9DU, 0xFFFFB703U};
         renderer.pushClip({8.0F, 8.0F, 112.0F, 52.0F}, 20.0F);
         for (std::size_t index = 0; index < 8; ++index) {
             renderer.drawRect({static_cast<float>(index) * 16.0F, 0.0F, 16.0F, static_cast<float>(kSize)}, math::Color::fromHex(stripes[index % stripes.size()]));
         }
         renderer.pushClip({40.0F, 20.0F, 48.0F, 28.0F}, 10.0F);
-        renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0x1D3557FFU));
+        renderer.drawRect({0.0F, 0.0F, static_cast<float>(kSize), static_cast<float>(kSize)}, math::Color::fromHex(0xFF1D3557U));
         renderer.popClip();
         renderer.popClip();
 
         renderer.pushClip({16.0F, 72.0F, 96.0F, 48.0F}, 24.0F);
         renderer.beginGroup({.opacity = 0.8F});
-        renderer.drawRect({0.0F, 64.0F, static_cast<float>(kSize), 64.0F}, math::Color::fromHex(0x457B9DFFU));
-        renderer.drawCircle({64.0F, 96.0F}, 30.0F, math::Color::fromHex(0xE9C46AFFU));
+        renderer.drawRect({0.0F, 64.0F, static_cast<float>(kSize), 64.0F}, math::Color::fromHex(0xFF457B9DU));
+        renderer.drawCircle({64.0F, 96.0F}, 30.0F, math::Color::fromHex(0xFFE9C46AU));
         renderer.endGroup();
         renderer.popClip();
     });

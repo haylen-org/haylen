@@ -6,7 +6,7 @@
 namespace haylen::platform::linux {
 
 TEST(LinuxVisualColorTest, PlacesEachChannelInTheBitsOfItsMask) {
-    const math::Color splash = math::Color::fromHex(0xE9E6DCFFU);
+    const math::Color splash = math::Color::fromHex(0xFFE9E6DCU);
     EXPECT_EQ(VisualColor::toPixel(splash, 0xFF0000UL, 0x00FF00UL, 0x0000FFUL), 0xE9E6DCUL);
     EXPECT_EQ(VisualColor::toPixel(splash, 0x0000FFUL, 0x00FF00UL, 0xFF0000UL), 0xDCE6E9UL);
 

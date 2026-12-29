@@ -198,7 +198,7 @@ class PathsPlugin final : public core::Plugin, public debug::DrawerProvider {
         }
 
         const float width = 2.0F * target.getUnitSize();
-        target.drawLine({100.0F, 100.0F, 0.0F}, {260.0F, 140.0F, 0.0F}, width, math::Color::fromHex(0xFF40C0FFU));
+        target.drawLine({100.0F, 100.0F, 0.0F}, {260.0F, 140.0F, 0.0F}, width, math::Color::fromHex(0xFFFF40C0U));
     }
 
     HaylenObject drawingsObject{};

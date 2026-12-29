@@ -100,16 +100,16 @@ class Box2DTest : public ::testing::Test {
 // A box that only rounds its corners alike and draws one solid border records the very instance that the same shape records, in the call of the shapes.
 TEST_F(Box2DTest, DrawsAPlainRoundedBoxAsTheShapeItIs) {
     Box2D box;
-    box.background.color = math::Color::fromHex(0x4FA3E0FFU);
+    box.background.color = math::Color::fromHex(0xFF4FA3E0U);
     box.setRadius(12.0F);
-    box.setBorder(2.0F, math::Color::fromHex(0xF2F2F2FFU));
+    box.setBorder(2.0F, math::Color::fromHex(0xFFF2F2F2U));
     state.addBox({10.0F, 20.0F, 120.0F, 40.0F}, box, {});
     ASSERT_EQ(state.items.size(), 1U);
     ASSERT_EQ(state.instances.size(), 1U);
     EXPECT_EQ(state.items[0].program, Program2D::Shape);
     EXPECT_EQ(state.items[0].features, 0U);
 
-    state.addShape({.bounds = {10.0F, 20.0F, 120.0F, 40.0F}, .radii = {12.0F, 12.0F, 12.0F, 12.0F}, .color = box.background.color, .borderWidth = 2.0F, .borderColor = math::Color::fromHex(0xF2F2F2FFU)}, {});
+    state.addShape({.bounds = {10.0F, 20.0F, 120.0F, 40.0F}, .radii = {12.0F, 12.0F, 12.0F, 12.0F}, .color = box.background.color, .borderWidth = 2.0F, .borderColor = math::Color::fromHex(0xFFF2F2F2U)}, {});
     ASSERT_EQ(state.instances.size(), 2U);
     using Bytes = std::array<std::uint8_t, sizeof(GpuInstance2D)>;
     EXPECT_EQ(std::bit_cast<Bytes>(state.instances[0]), std::bit_cast<Bytes>(state.instances[1]));
@@ -285,12 +285,12 @@ TEST_F(Box2DTest, LaysTheOutlineAndThePaddingAroundTheBody) {
 // The first record holds the center and half size, the margin, the fill and the color of the widest side, the widths and the horizontal radii as shares, and the second the vertical radii, the exponents, the color of each side and the dashes.
 TEST_F(Box2DTest, PacksTheRecordsTheBoxProgramReads) {
     Box2D box;
-    box.background.color = math::Color::fromHex(0xFF8040C0U);
+    box.background.color = math::Color::fromHex(0xC0FF8040U);
     box.border.sides = {{
-        {.width = 2.0F, .color = math::Color::fromHex(0x102030FFU)},
-        {.width = 4.0F, .color = math::Color::fromHex(0x405060FFU)},
-        {.width = 2.0F, .color = math::Color::fromHex(0x708090FFU)},
-        {.width = 1.0F, .color = math::Color::fromHex(0xA0B0C0FFU)},
+        {.width = 2.0F, .color = math::Color::fromHex(0xFF102030U)},
+        {.width = 4.0F, .color = math::Color::fromHex(0xFF405060U)},
+        {.width = 2.0F, .color = math::Color::fromHex(0xFF708090U)},
+        {.width = 1.0F, .color = math::Color::fromHex(0xFFA0B0C0U)},
     }};
     box.border.style = Box2D::BorderStyle::Dotted;
     box.corners = {{{.radius = {20.0F, 10.0F}}, {.radius = {8.0F, 8.0F}, .shape = Box2D::CornerShape::Superellipse, .exponent = 6.0F}, {}, {.radius = {4.0F, 4.0F}, .shape = Box2D::CornerShape::Cut}}};
@@ -364,8 +364,8 @@ TEST_F(Box2DTest, BoundsTheQuadOfEveryShadow) {
     const BoxInstance2D::Part body = BoxInstance2D::layOut({0.0F, 0.0F, 40.0F, 20.0F}, box);
     std::array<GpuInstance2D, BoxInstance2D::kShadowRecords> records{};
 
-    BoxInstance2D::packShadow(records, body, {.offset = {4.0F, 6.0F}, .blur = 8.0F, .spread = 2.0F, .color = math::Color::fromHex(0x00000080U)}, 1.0F);
-    EXPECT_EQ(at<std::uint32_t>(records[0], 24), math::Color::fromHex(0x00000080U).toRgba8());
+    BoxInstance2D::packShadow(records, body, {.offset = {4.0F, 6.0F}, .blur = 8.0F, .spread = 2.0F, .color = math::Color::fromHex(0x80000000U)}, 1.0F);
+    EXPECT_EQ(at<std::uint32_t>(records[0], 24), math::Color::fromHex(0x80000000U).toRgba8());
     EXPECT_FLOAT_EQ(at<float>(records[1], 16), 4.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 20), 6.0F);
     EXPECT_FLOAT_EQ(at<float>(records[1], 24), 4.0F);
@@ -420,7 +420,7 @@ TEST_F(Box2DTest, DrawsEveryVariantOnPlainAndLitCanvases) {
     std::vector<Box2D> boxes;
     for (unsigned features = 0; features < 16; ++features) {
         Box2D box;
-        box.background.color = math::Color::fromHex(0x4FA3E0FFU);
+        box.background.color = math::Color::fromHex(0xFF4FA3E0U);
         for (Box2D::Corner& corner : box.corners) {
             corner = {.radius = {12.0F, 6.0F}, .shape = (features & 1U) != 0 ? Box2D::CornerShape::Superellipse : Box2D::CornerShape::Round};
         }
@@ -438,7 +438,7 @@ TEST_F(Box2DTest, DrawsEveryVariantOnPlainAndLitCanvases) {
             box.background.gradient = seeded(static_cast<int>(features));
         }
 
-        box.shadows = {{.offset = {0.0F, 4.0F}, .blur = 8.0F, .color = math::Color::fromHex(0x00000060U)}, {.blur = 4.0F, .color = math::Color::fromHex(0x00000040U), .inset = true}};
+        box.shadows = {{.offset = {0.0F, 4.0F}, .blur = 8.0F, .color = math::Color::fromHex(0x60000000U)}, {.blur = 4.0F, .color = math::Color::fromHex(0x40000000U), .inset = true}};
         boxes.push_back(std::move(box));
     }
 
@@ -483,7 +483,7 @@ TEST_F(Box2DTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
     std::vector<Box2D> boxes(100);
     for (std::size_t index = 0; index < boxes.size(); ++index) {
         Box2D& box = boxes[index];
-        box.background.color = math::Color::fromHex(0x4FA3E0FFU);
+        box.background.color = math::Color::fromHex(0xFF4FA3E0U);
         box.setRadius(static_cast<float>(index % 12));
         box.setBorder(static_cast<float>(index % 3), math::Color::white());
         if (index % 4 == 1) {
@@ -496,7 +496,7 @@ TEST_F(Box2DTest, DrawsTheSameBoxesEveryFrameWithoutAllocating) {
         }
 
         if (index % 3 == 0) {
-            box.shadows = {{.offset = {0.0F, 2.0F}, .blur = 6.0F, .color = math::Color::fromHex(0x00000060U)}};
+            box.shadows = {{.offset = {0.0F, 2.0F}, .blur = 6.0F, .color = math::Color::fromHex(0x60000000U)}};
         }
 
         box.outline = {.width = index % 6 == 0 ? 1.0F : 0.0F, .color = math::Color::white(), .offset = 1.0F};

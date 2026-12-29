@@ -142,7 +142,7 @@ TEST(GraphicsTest, SamplesTexturesAsTheirOptionsSay) {
 
 // A texture says what its values mean: colors of sRGB for images, values as they are in the other formats, and an image of Display P3 becomes half floats of sRGB, from its options in Lua and in the asset loader alike.
 TEST(GraphicsTest, TellsTheColorSpaceOfEachTexture) {
-    const std::vector<std::uint8_t> image = test::TestFiles::pngImage(4, 4, 0xFF0000FFU);
+    const std::vector<std::uint8_t> image = test::TestFiles::pngImage(4, 4, 0xFFFF0000U);
     test::LuaFixture fixture({{"content/images/photo.png", std::string(image.begin(), image.end())}});
     fixture.runLua("graphics = require('haylen.graphics') assets = require('haylen.assets') png = assets.bytes('images/photo.png')");
 
@@ -195,7 +195,7 @@ TEST(GraphicsTest, TrimsTheMemoryThatTheDeviceHoldsForLater) {
 
 // The bytes of an image file, such as a PNG that a plugin returns, become a texture.
 TEST(GraphicsTest, CreatesTexturesFromTheBytesOfImageFiles) {
-    const std::vector<std::uint8_t> image = test::TestFiles::pngImage(5, 3, 0x336699FFU);
+    const std::vector<std::uint8_t> image = test::TestFiles::pngImage(5, 3, 0xFF336699U);
     test::LuaFixture fixture;
     lua_pushlstring(fixture.lua(), reinterpret_cast<const char*>(image.data()), image.size());
     lua_setglobal(fixture.lua(), "png");
@@ -336,7 +336,7 @@ TEST(GraphicsTest, ReadsAndWritesThePixelsOfImagesInBulk) {
 
 // Images keep pixels on the CPU, decode and blit on the task pool, pack into atlases and become textures, and work on the pool never sees what Lua changes later.
 TEST(GraphicsTest, EditsImagesAndPacksThemIntoAtlases) {
-    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(6, 4, 0x336699FFU);
+    const std::vector<std::uint8_t> png = test::TestFiles::pngImage(6, 4, 0xFF336699U);
     test::LuaFixture fixture({{"content/images/tile.png", std::string(png.begin(), png.end())}});
     lua_pushlstring(fixture.lua(), reinterpret_cast<const char*>(png.data()), png.size());
     lua_setglobal(fixture.lua(), "png");

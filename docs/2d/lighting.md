@@ -319,7 +319,7 @@ class Cellar final : public haylen::core::Scene {
   public:
     void render(haylen::core::Engine& engine) override {
         haylen::graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
-        renderer.beginWorld(camera, {.ambientLight = haylen::math::Color::fromHex(0x141824FF)});
+        renderer.beginWorld(camera, {.ambientLight = haylen::math::Color::fromHex(0xFF141824)});
         renderer.drawLight(lamp);
     }
 

@@ -50,10 +50,10 @@ class EmbeddingApp final : public haylen::core::Application {
             renderer.beginScreen();
 
             renderer.drawText(font, "Haylen from a C++ project", safe.getMin() + Vec2{64.0F, 56.0F}, {.size = 56.0F});
-            renderer.drawText(font, "A CMake project of its own adds the engine and draws with its renderer.", safe.getMin() + Vec2{64.0F, 132.0F}, {.size = 28.0F, .color = Color::fromHex(0x9AA3B8FFU)});
+            renderer.drawText(font, "A CMake project of its own adds the engine and draws with its renderer.", safe.getMin() + Vec2{64.0F, 132.0F}, {.size = 28.0F, .color = Color::fromHex(0xFF9AA3B8U)});
 
             // A soft glow sits behind the symbol, which floats a little above and below the middle, and the far half of the comet passes behind the symbol.
-            renderer.drawShape({.kind = haylen::graphics2d::Shape2D::Kind::Ellipse, .bounds = haylen::math::Rect2D::fromCenter(center, {300.0F, 300.0F}), .color = Color::fromHex(0x00D4E92EU), .softness = 220.0F});
+            renderer.drawShape({.kind = haylen::graphics2d::Shape2D::Kind::Ellipse, .bounds = haylen::math::Rect2D::fromCenter(center, {300.0F, 300.0F}), .color = Color::fromHex(0x2E00D4E9U), .softness = 220.0F});
             drawComet(renderer, center, false);
             const float bob = std::sin(time * 1.6F) * 8.0F;
             renderer.drawVector(symbol, {.position = center + Vec2{0.0F, bob}, .size = {172.0F, 205.0F}});
@@ -71,7 +71,7 @@ class EmbeddingApp final : public haylen::core::Application {
                     continue;
                 }
                 const haylen::math::Vec2 point = center + haylen::math::Vec2{std::cos(angle), std::sin(angle) * 0.38F} * kOrbit;
-                const Color color = Color::lerp(Color::fromHex(0x00D4E9FFU), Color::fromHex(0x3D7BFFFFU), behind).withAlpha(1.0F - behind * 0.9F);
+                const Color color = Color::lerp(Color::fromHex(0xFF00D4E9U), Color::fromHex(0xFF3D7BFFU), behind).withAlpha(1.0F - behind * 0.9F);
                 renderer.drawCircle(point, 14.0F * (1.0F - behind * 0.7F), color);
             }
         }

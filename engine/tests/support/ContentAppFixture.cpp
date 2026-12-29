@@ -42,7 +42,7 @@ ContentAppFixture::Files ContentAppFixture::getForest() {
     Files files;
     files.emplace("content/levels/forest.tmj", TestFiles::bytes(R"({"type": "map", "orientation": "orthogonal", "renderorder": "right-down", "width": 1, "height": 1, "tilewidth": 16, "tileheight": 16, "tilesets": [{"firstgid": 1, "source": "trees.tsj"}], "layers": [{"id": 1, "type": "tilelayer", "name": "ground", "width": 1, "height": 1, "data": [1]}]})"));
     files.emplace("content/levels/trees.tsj", TestFiles::bytes(R"({"type": "tileset", "name": "trees", "tilewidth": 16, "tileheight": 16, "tilecount": 1, "columns": 1, "image": "trees.png", "imagewidth": 16, "imageheight": 16, "margin": 0, "spacing": 0, "transparentcolor": "#ff00ff"})"));
-    files.emplace("content/levels/trees.png", TestFiles::pngImage(16, 16, 0xFF00FFFFU));
+    files.emplace("content/levels/trees.png", TestFiles::pngImage(16, 16, 0xFFFF00FFU));
     return files;
 }
 

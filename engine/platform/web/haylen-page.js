@@ -78,7 +78,7 @@ class HaylenDevice {
         const channels = getComputedStyle(probe).color.match(/[\d.]+/g).map(Number);
         const alpha = channels.length > 3 ? channels[3] : 1;
         const bytes = [channels[0], channels[1], channels[2], alpha * 255].map((channel) => Math.round(channel));
-        return ((bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3]) >>> 0;
+        return ((bytes[3] << 24) | (bytes[0] << 16) | (bytes[1] << 8) | bytes[2]) >>> 0;
     }
 
     // A browser that cannot read the battery reports a full one on mains power, which is also how it reports a device without a battery.

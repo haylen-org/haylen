@@ -2,9 +2,9 @@
 
 namespace haylen::physics2d {
 
-const math::Color RayDebugDraw2D::kMissColor = math::Color::fromHex(0x66CC66CCU);
-const math::Color RayDebugDraw2D::kHitColor = math::Color::fromHex(0xFF5544EEU);
-const math::Color RayDebugDraw2D::kNormalColor = math::Color::fromHex(0x55AAFFEEU);
+const math::Color RayDebugDraw2D::kMissColor = math::Color::fromHex(0xCC66CC66U);
+const math::Color RayDebugDraw2D::kHitColor = math::Color::fromHex(0xEEFF5544U);
+const math::Color RayDebugDraw2D::kNormalColor = math::Color::fromHex(0xEE55AAFFU);
 
 math::Vec3 RayDebugDraw2D::toPoint(math::Vec2 point) noexcept {
     return {point.x, point.y, 0.0F};

@@ -16,9 +16,9 @@ class ImagePaletteTest : public ::testing::Test {
     // A cover of three bands, a wide deep blue, a vivid orange and a pale sand, over a transparent border that shows nothing.
     [[nodiscard]] static Image makeCover() {
         Image image(120, 100);
-        image.fill({10, 10, 100, 50}, haylen::math::Color::fromHex(0x1E3A8AFFU));
-        image.fill({10, 60, 100, 25}, haylen::math::Color::fromHex(0xF97316FFU));
-        image.fill({10, 85, 100, 10}, haylen::math::Color::fromHex(0xE8E2D6FFU));
+        image.fill({10, 10, 100, 50}, haylen::math::Color::fromHex(0xFF1E3A8AU));
+        image.fill({10, 60, 100, 25}, haylen::math::Color::fromHex(0xFFF97316U));
+        image.fill({10, 85, 100, 10}, haylen::math::Color::fromHex(0xFFE8E2D6U));
         return image;
     }
 };

@@ -45,7 +45,7 @@ SampleView3D::SampleView3D(gpu::Api api, std::shared_ptr<const io::Package> samp
 
     target = fixture->engine().getGraphics().createRenderTarget(kSize, kSize);
     camera.fieldOfView = kFieldOfView;
-    camera.clearColor = math::Color::fromHex(0x3C4248FF);
+    camera.clearColor = math::Color::fromHex(0xFF3C4248);
     camera.colorFormat = gpu::Device::PixelFormat::Rgba16Float;
     camera.samples = 4;
 }

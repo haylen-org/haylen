@@ -145,9 +145,9 @@ float MarkupParser::amount(const Tag& tag, std::string_view text, std::string_vi
 }
 
 std::optional<math::Color> MarkupParser::parseColor(std::string_view text) noexcept {
-    for (const auto& [name, rgba] : kNamedColors) {
+    for (const auto& [name, argb] : kNamedColors) {
         if (name == text) {
-            return math::Color::fromHex(rgba);
+            return math::Color::fromHex(argb);
         }
     }
 

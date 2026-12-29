@@ -391,7 +391,7 @@ TEST_F(ShapingTest, SpansStylesAcrossDirections) {
 
     ASSERT_EQ(underlines.size(), 2U);
     EXPECT_NE(underlines[0]->rightToLeft, underlines[1]->rightToLeft);
-    const auto red = std::ranges::count_if(layout.glyphs, [](const Layout::Glyph& glyph) { return glyph.color == math::Color::fromHex(0xFF0000FFU); });
+    const auto red = std::ranges::count_if(layout.glyphs, [](const Layout::Glyph& glyph) { return glyph.color == math::Color::fromHex(0xFFFF0000U); });
     EXPECT_GE(red, 4);
 
     // A right-to-left paragraph of markup lines up on the right and puts its list markers there.

@@ -577,7 +577,7 @@ TEST_F(WindowEngineTest, ShowsTheStatusBarAndPaintsItsColor) {
     test::LuaFixture fixture({{"haylen.json", R"({"window": {"statusBar": "light", "statusBarColor": "#102030"}})"}});
     haylen::test::TestDevice& host = fixture.device();
     EXPECT_EQ(host.getStatusBar(), haylen::platform::Window::StatusBar::Light);
-    EXPECT_EQ(fixture.engine().getStatusBarColor(), haylen::math::Color::fromHex(0x102030FFU));
+    EXPECT_EQ(fixture.engine().getStatusBarColor(), haylen::math::Color::fromHex(0xFF102030U));
     fixture.frames(1);
     const std::size_t canvases = fixture.engine().getService<haylen::graphics2d::Renderer2D>().getStats().canvases;
 

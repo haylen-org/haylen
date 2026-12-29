@@ -111,7 +111,7 @@ TEST_F(TextMesher3DTest, OutlinesTheLettersThatAskForContrast) {
     EXPECT_EQ(mesher.getData().colors[0], math::Color::white());
     EXPECT_EQ(mesher.getData().colors[4], kBlue.getLinear());
 
-    const math::Color dark = math::Color::fromHex(0x202020FFU);
+    const math::Color dark = math::Color::fromHex(0xFF202020U);
     build("a", {.size = 50.0F, .outlineWidth = 6.0F, .outlineColor = dark}, {.contrastOutline = 0.08F});
     EXPECT_EQ(mesher.getData().colors[0], dark.getLinear());
 

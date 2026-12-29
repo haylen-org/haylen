@@ -26,7 +26,7 @@ void DebugDraw2D::draw(b2WorldId world) {
 
 math::Color DebugDraw2D::toColor(b2HexColor color) noexcept {
     const auto value = static_cast<std::uint32_t>(color);
-    return math::Color::fromHex((value << 8U) | 0xCCU);
+    return math::Color::fromHex(0xCC000000U | value);
 }
 
 math::Vec3 DebugDraw2D::toPixels(b2Vec2 value) const noexcept {

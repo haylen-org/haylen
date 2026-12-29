@@ -1131,7 +1131,7 @@ void Glow::makeObjects() {
 }
 
 void Glow::renderOffscreen(std::uint64_t) {
-    const std::array<HaylenGpuGraphicsDeviceColorAttachment, 1> colors{Graphics::ColorAttachment::toC({.image = image, .clear = haylen::math::Color::fromHex(0xFFB300FF)})};
+    const std::array<HaylenGpuGraphicsDeviceColorAttachment, 1> colors{Graphics::ColorAttachment::toC({.image = image, .clear = haylen::math::Color::fromHex(0xFFFFB300)})};
     device.beginPass({.colors = colors, .label = "glow", .views = 1});
     device.endPass();
 }

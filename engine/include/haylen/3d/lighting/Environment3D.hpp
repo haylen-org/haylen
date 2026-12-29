@@ -46,9 +46,9 @@ class Environment3D final {
 
     // A sky of three colors in sRGB, those of the zenith, the horizon and the ground, which blend by the height of each direction. The sun and the moon of the world show in front of it with a glow around them, and its colors stay as they are wherever those stand.
     struct Gradient {
-        math::Color zenithColor = math::Color::fromHex(0x3A6FB4FF);
-        math::Color horizonColor = math::Color::fromHex(0xC9DCEBFF);
-        math::Color groundColor = math::Color::fromHex(0x5A5148FF);
+        math::Color zenithColor = math::Color::fromHex(0xFF3A6FB4);
+        math::Color horizonColor = math::Color::fromHex(0xFFC9DCEB);
+        math::Color groundColor = math::Color::fromHex(0xFF5A5148);
 
         friend bool operator==(const Gradient&, const Gradient&) = default;
     };
@@ -69,7 +69,7 @@ class Environment3D final {
         math::Vec3 ozoneAbsorption{0.650e-6F, 1.881e-6F, 0.085e-6F};
 
         // The color of the ground of the planet in sRGB, which shows under the horizon and gives light back to the air.
-        math::Color groundColor = math::Color::fromHex(0x959595FF);
+        math::Color groundColor = math::Color::fromHex(0xFF959595);
         float planetRadius = 6360000.0F;
 
         // The height above the sea level at which the air ends.
@@ -141,7 +141,7 @@ class Environment3D final {
     // The options of an environment. The color, the texture, the faces, the gradient, the atmosphere and the shader with its values are the sources of the skies that read them, and the intensity scales the light of every source, in the units the exposure of a view takes, nits under a physical camera. The sky of an atmosphere stands still in its world, so its rotation turns its stars alone. The star intensity is the light of its brightest stars in the units of the sky, or 0 for a sky without stars, and the layers of clouds hide the stars, the sun and the moon behind them. The shader of a sky comes from a source that includes `haylen/3d/sky3d.glsl` and gives each direction its light, and the light interval is the shortest time in seconds of the world after which the environment takes the light of a shader that moves with the time again, or 0 for light that stands still until a value of the shader changes. The faces of a sky of faces, in the order +X, -X, +Y, -Y, +Z and -Z, are square flat textures of one size, each the view of a camera at the middle of the cube that looks along the axis of its face with a field of view of 90 degrees and its up along +Y for the faces of x and z, along -Z for +Y and along +Z for -Y. The rotation, a quaternion of length one, turns the sky as the views read it, so a direction of the sky without its rotation lies along the rotated direction in the world, and turns its ambient light and its reflections with it. The ambient color and the ground color are sRGB, the ambient harmonics are the nine spherical harmonics of the radiance of the ambient light in linear light, in the order of their bands and the units of the sky, and the ambient intensity and the reflection intensity scale the light that the sky gives the surfaces, apart from the background. The resolution is the side in pixels of the faces of the cube that the sky bakes into, a power of 2 from 16 to 2048.
     struct Options {
         Sky sky = Sky::Color;
-        math::Color color = math::Color::fromHex(0x8C9AA8FF);
+        math::Color color = math::Color::fromHex(0xFF8C9AA8);
         graphics::Texture texture{};
         std::array<graphics::Texture, 6> faces{};
         Gradient gradient{};
@@ -202,7 +202,7 @@ class Environment3D final {
     static constexpr int kFirstShaderBlock = 2;
 
     // The color of the debug sky for each face, in the order +X, -X, +Y, -Y, +Z and -Z.
-    static constexpr std::array<std::uint32_t, 6> kDebugColors{0xE05A4FFF, 0x5AB8C9FF, 0x7CC35BFF, 0xB25BC9FF, 0x5B78E0FF, 0xE0C25AFF};
+    static constexpr std::array<std::uint32_t, 6> kDebugColors{0xFFE05A4F, 0xFF5AB8C9, 0xFF7CC35B, 0xFFB25BC9, 0xFF5B78E0, 0xFFE0C25A};
 
     [[nodiscard]] bool operator==(const Environment3D& other) const noexcept {
         return state == other.state;

@@ -9,9 +9,9 @@
 namespace haylen::graphics {
 
 TEST(ImageComparisonTest, MatchesWhatLiesWithinTheTolerance) {
-    const Image reference(8, 4, math::Color::fromHex(0x808080FFU));
+    const Image reference(8, 4, math::Color::fromHex(0xFF808080U));
     Image actual = reference;
-    actual.setPixel(3, 2, math::Color::fromHex(0x828080FFU));
+    actual.setPixel(3, 2, math::Color::fromHex(0xFF828080U));
 
     const ImageComparison::Result result = ImageComparison::compare(actual, reference, {});
     EXPECT_TRUE(result.matches);
@@ -37,11 +37,11 @@ TEST(ImageComparisonTest, TellsHowManyPixelsDifferAndWhere) {
 
 // Nobody sees the color of a transparent pixel, so it never differs, while its alpha does.
 TEST(ImageComparisonTest, ComparesTheColorsAsTheyShow) {
-    const Image clearRed(4, 4, math::Color::fromHex(0xFF000000U));
-    const Image clearBlue(4, 4, math::Color::fromHex(0x0000FF00U));
+    const Image clearRed(4, 4, math::Color::fromHex(0x00FF0000U));
+    const Image clearBlue(4, 4, math::Color::fromHex(0x000000FFU));
     EXPECT_EQ(ImageComparison::compare(clearRed, clearBlue, {.channel = 0}).largest, 0);
 
-    const Image red(4, 4, math::Color::fromHex(0xFF0000FFU));
+    const Image red(4, 4, math::Color::fromHex(0xFFFF0000U));
     EXPECT_FALSE(ImageComparison::compare(clearRed, red, {}).matches);
 }
 
@@ -55,13 +55,13 @@ TEST(ImageComparisonTest, NeverMatchesAnImageOfAnotherSize) {
 }
 
 TEST(ImageComparisonTest, ShowsTheDifferenceOfEachPixelInGray) {
-    const Image reference(2, 1, math::Color::fromHex(0x101010FFU));
+    const Image reference(2, 1, math::Color::fromHex(0xFF101010U));
     Image actual = reference;
-    actual.setPixel(1, 0, math::Color::fromHex(0x105010FFU));
+    actual.setPixel(1, 0, math::Color::fromHex(0xFF105010U));
 
     const Image difference = ImageComparison::makeDifference(actual, reference);
     EXPECT_EQ(difference.getPixel(0, 0), math::Color::black());
-    EXPECT_EQ(difference.getPixel(1, 0), math::Color::fromHex(0x404040FFU));
+    EXPECT_EQ(difference.getPixel(1, 0), math::Color::fromHex(0xFF404040U));
 }
 
 TEST(ImageComparisonTest, RefusesAToleranceThatNoPixelHas) {

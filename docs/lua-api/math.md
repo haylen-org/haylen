@@ -4384,15 +4384,15 @@ local m = require('haylen.math')
 print(m.fromRgba8(37, 99, 235)) -- #FF2563EB
 ```
 
-### m.fromHex(rrggbbaa)
+### m.fromHex(aarrggbb)
 
-Returns a new `Color` from a whole number that packs red, green, blue and alpha in that order, one byte each, such as `0xFF8000FF`. Mind the order: color text puts alpha first, and this number puts it last. A value outside `0` to `0xFFFFFFFF` raises `bad argument #1 to 'fromHex' (expected an integer from 0 to 0xFFFFFFFF)`.
+Returns a new `Color` from a whole number that packs alpha, red, green and blue in that order, one byte each, such as `0xFFFF8000`. It is the order of the digits of color text, such as `'#FFFF8000'`. A value outside `0` to `0xFFFFFFFF` raises `bad argument #1 to 'fromHex' (expected an integer from 0 to 0xFFFFFFFF)`.
 
 ```lua
 local m = require('haylen.math')
 
-local orange = m.fromHex(0xFF8000FF)
-local glass = m.fromHex(0x3399FF40)
+local orange = m.fromHex(0xFFFF8000)
+local glass = m.fromHex(0x403399FF)
 print(orange, glass) -- #FFFF8000 #403399FF
 ```
 
