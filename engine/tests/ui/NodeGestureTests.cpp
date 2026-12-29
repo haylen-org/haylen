@@ -119,4 +119,32 @@ TEST_F(NodeGestureTest, SwipesARowOfAList) {
     EXPECT_LT(getBounds(*gui, "row").y, top);
 }
 
+// A release says whether the press ended as something else: the list that scrolled with the finger, the system that took it or the node that hid, and not for a finger that lifts on the node or slides off it.
+TEST_F(NodeGestureTest, TellsAReleaseThatIsNoneOfThePerson) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "height": 300, "width": 600, "children": [{"kind": "column", "children": [{"kind": "card", "id": "row", "width": 500, "height": 200}, )" + labels(40) + "]}]}]}", "row", {Notice::Press, Notice::Release});
+    const math::Vec2 center = getBounds(*gui, "row").getCenter();
+    const auto release = [this, center](math::Vec2 way, Type end) {
+        clearEvents();
+        touch(Type::TouchBegan, 1, center);
+        frames(2);
+        move(1, center + way);
+        touch(end, 1, center + way);
+        frames(3);
+        return findLastEvent("release").value.at("cancelled");
+    };
+
+    EXPECT_EQ(release({}, Type::TouchEnded), false);
+    EXPECT_EQ(release({400.0F, 0.0F}, Type::TouchEnded), false);
+    EXPECT_EQ(release({}, Type::TouchCancelled), true);
+    EXPECT_EQ(release({0.0F, -60.0F}, Type::TouchEnded), true);
+    EXPECT_EQ(release({}, Type::TouchEnded), false);
+
+    clearEvents();
+    touch(Type::TouchBegan, 1, getBounds(*gui, "row").getCenter());
+    frames(2);
+    gui->set("row", {{"visible", false}});
+    frames(2);
+    EXPECT_EQ(findLastEvent("release").value.at("cancelled"), true);
+}
+
 } // namespace haylen::ui

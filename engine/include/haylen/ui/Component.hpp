@@ -307,7 +307,7 @@ class Component {
         }
     };
 
-    // The release of the button that pressed the node, wherever the pointer is, and whether it was over the node.
+    // The release of the button that pressed the node, wherever the pointer is, whether it was over the node, and whether it is no release of the person: a gesture around the node took the press, such as an area that scrolls, the system took the pointer away, or the node stopped drawing.
     struct Released {
         static constexpr std::string_view kName = "release";
 
@@ -315,10 +315,11 @@ class Component {
         float y = 0.0F;
         std::string button;
         bool inside = false;
+        bool cancelled = false;
         PointerReading pointer;
 
         static void describe(core::TypeBuilder<Released>& type) {
-            type.name("ComponentReleased").category(core::TypeDescriptor::Category::Event).field<&Released::x>("x").field<&Released::y>("y").field<&Released::button>("button").field<&Released::inside>("inside");
+            type.name("ComponentReleased").category(core::TypeDescriptor::Category::Event).field<&Released::x>("x").field<&Released::y>("y").field<&Released::button>("button").field<&Released::inside>("inside").field<&Released::cancelled>("cancelled");
             PointerReading::describe(type);
         }
     };

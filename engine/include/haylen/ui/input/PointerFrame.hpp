@@ -22,11 +22,12 @@ class PointerFrame final {
   public:
     static constexpr std::size_t kButtonCount = input::Controls::kMouseButtonCount;
 
-    // One input of the pointer in the order it came: where the pointer stands, which is unset once it leaves, or a button that goes down or up.
+    // One input of the pointer in the order it came: where the pointer stands, which is unset once it leaves, a button that goes down or up, or a gesture around the pressed node that took the press of the button, such as an area that scrolls.
     struct Input {
         enum class Kind : std::uint8_t {
             Position,
             Button,
+            Taken,
         };
 
         Kind kind = Kind::Position;
@@ -50,7 +51,7 @@ class PointerFrame final {
         double time = 0.0;
     };
 
-    // A button in the frame: whether it is down, went down or let go in this frame, which a press that the system cancelled never does, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, how many quick presses the last press ended, which stays while it is down and after it lets go, and the modifier keys that were held as it went down, which a quick press keeps when they went up in the same frame.
+    // A button in the frame: whether it is down, went down or let go in this frame, which a press that the system cancelled never does, where the pointer stood last when it went down, how long it has been down, which is 0 in the frame it went down and negative while it is up, the farthest the pointer travelled from where it went down, squared, in the frame it went down how many quick presses in one place that press ends, which is 0 in the other frames, how many quick presses the last press ended, which stays while it is down and after it lets go, the modifier keys that were held as it went down, which a quick press keeps when they went up in the same frame, and whether the press belongs to nobody anymore, because a gesture around the pressed node took it or the system took it away, which stays until the next press.
     struct Button {
         bool down = false;
         bool began = false;
@@ -61,6 +62,7 @@ class PointerFrame final {
         int clicks = 0;
         int series = 0;
         input::KeyModifiers modifiers{};
+        bool cancelled = false;
     };
 
     // Where the pointer stands, or nothing while it is away.

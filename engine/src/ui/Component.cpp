@@ -1706,7 +1706,7 @@ void Component::reportPress(Context& context, bool over) {
     pressedButton.reset();
 
     if (isListening(Notice::Release)) {
-        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .inside = over, .pointer = readPointer(pointer)});
+        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .inside = over, .cancelled = pointer.getButton(static_cast<input::MouseButton>(button)).cancelled, .pointer = readPointer(pointer)});
     }
 }
 
@@ -1955,7 +1955,7 @@ void Component::stopDrawing(Context& context) {
     if (const std::optional<int> button = std::exchange(pressedButton, std::nullopt); button && isListening(Notice::Release)) {
         const PointerFrame& pointer = context.getBackend().getPointer();
         const math::Vec2 point = context.toDesign(pointer.getLastPosition());
-        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false, .pointer = readPointer(pointer)});
+        context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(*button)), .inside = false, .cancelled = true, .pointer = readPointer(pointer)});
     }
 
     if (isListening(Notice::Hide)) {

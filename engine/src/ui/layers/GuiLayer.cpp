@@ -657,9 +657,9 @@ bool GuiLayer::press(const PointerEvent& event) {
     }
 
     // A press on what the GUIs drew is the UI's alone, while a press elsewhere moves the pointer of the UI and goes on to the game.
-    collectDecisions(event.time);
     record.taken = kept;
     backend.handlePointer(down);
+    collectDecisions(event.time);
     return record.taken;
 }
 
@@ -901,6 +901,11 @@ void GuiLayer::win(const Target& target, GestureArena::Gesture gesture) {
     }
 }
 
+bool GuiLayer::takesPress(GestureArena::Gesture gesture) noexcept {
+    using Gesture = GestureArena::Gesture;
+    return gesture == Gesture::ScrollHorizontal || gesture == Gesture::ScrollVertical || gesture == Gesture::PanHorizontal || gesture == Gesture::PanVertical || gesture == Gesture::Pinch;
+}
+
 void GuiLayer::endSwipe(const Press& record, const PointerEvent& lifted) {
     const auto seconds = static_cast<float>(lifted.time - record.started);
     const float distance = (lifted.position - record.start).getLength();
@@ -1050,6 +1055,10 @@ void GuiLayer::collectDecisions(double time) {
         }
 
         follow(*record, made);
+        if (made.winner && takesPress(made.gesture) && !record->native) {
+            backend.takePress(record->device, record->id);
+        }
+
         const Target* winner = made.winner && *made.winner < record->memberCount ? &record->members[*made.winner] : nullptr;
         if (decisions.size() == kKeptDecisions) {
             decisions.erase(decisions.begin());

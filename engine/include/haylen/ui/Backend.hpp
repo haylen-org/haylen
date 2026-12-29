@@ -182,6 +182,9 @@ class Backend final {
         pointer.setPressSeries(value);
     }
 
+    // Tells the pointer of the UI that a gesture around the pressed node took the press of a pointer, such as an area that a finger scrolls, which changes nothing for a pointer that does not drive the UI.
+    void takePress(PointerEvent::Device device, std::uint64_t id);
+
     // The button that a pointer that goes down presses, where a left press of the mouse with the Control key held on a Mac is a right press, as every app of the Mac reads it.
     [[nodiscard]] input::MouseButton getPressButton(const PointerEvent& down) const;
 

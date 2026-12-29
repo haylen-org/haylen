@@ -283,6 +283,9 @@ class GuiLayer final : public Layer {
     // Whether the node of a target listens to long presses.
     [[nodiscard]] static bool hearsLongPress(const Target& target);
 
+    // Whether a gesture takes a press away from the node that it started on, as the scroll of an area, the pan of a surface and a pinch do.
+    [[nodiscard]] static bool takesPress(GestureArena::Gesture gesture) noexcept;
+
     // Tells the node that won the pointer for a swipe that the pointer let go far and quickly enough for one.
     void endSwipe(const Press& record, const PointerEvent& lifted);
 

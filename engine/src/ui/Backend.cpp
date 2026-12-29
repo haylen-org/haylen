@@ -181,6 +181,12 @@ void Backend::handlePointer(const PointerEvent& event) {
     }
 }
 
+void Backend::takePress(PointerEvent::Device device, std::uint64_t id) {
+    if (device != PointerEvent::Device::Touch || primaryTouch == id) {
+        pushPointer({.kind = PointerFrame::Input::Kind::Taken, .device = device});
+    }
+}
+
 input::MouseButton Backend::getPressButton(const PointerEvent& down) const {
     const bool secondary = !down.isFingerLike() && down.button == input::MouseButton::Left && down.modifiers.control && system.getInfo().os == platform::SystemInfo::Os::MacOs;
     return secondary ? input::MouseButton::Right : down.button;

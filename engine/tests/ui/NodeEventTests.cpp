@@ -184,7 +184,7 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     EXPECT_EQ(findLastEvent("hover").value, (core::Json{{"hovered", false}, {"device", "mouse"}}));
     pointer(platform::Event::Type::MouseUp, outside);
     frames(2);
-    EXPECT_EQ(findLastEvent("release").value, atRest({{"x", toDesign(outside).x}, {"y", toDesign(outside).y}, {"button", "left"}, {"inside", false}}, "mouse"));
+    EXPECT_EQ(findLastEvent("release").value, atRest({{"x", toDesign(outside).x}, {"y", toDesign(outside).y}, {"button", "left"}, {"inside", false}, {"cancelled", false}}, "mouse"));
 
     clearEvents();
     pointer(platform::Event::Type::MouseMove, card.getCenter());

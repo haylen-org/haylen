@@ -64,6 +64,7 @@ void PointerFrame::apply(const Input& input) noexcept {
 
         if (input.down) {
             buttons[static_cast<std::size_t>(input.button)].modifiers = input.modifiers;
+            buttons[static_cast<std::size_t>(input.button)].cancelled = false;
         }
 
         buttons[static_cast<std::size_t>(input.button)].down = input.down;
@@ -71,6 +72,9 @@ void PointerFrame::apply(const Input& input) noexcept {
             cancel(buttons[static_cast<std::size_t>(input.button)]);
         }
 
+        break;
+    case Input::Kind::Taken:
+        buttons[static_cast<std::size_t>(input.button)].cancelled = true;
         break;
     }
 }
@@ -84,6 +88,7 @@ void PointerFrame::clear() noexcept {
 }
 
 void PointerFrame::cancel(Button& button) noexcept {
+    button.cancelled = button.cancelled || button.down || button.heldSeconds >= 0.0F;
     button.down = false;
     button.heldSeconds = -1.0F;
 }

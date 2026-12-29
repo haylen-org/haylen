@@ -58,7 +58,7 @@ std::span<const PointerFrame::Input> PointerQueue::take(const PointerFrame& fram
 
             moved = true;
             latest.position = input.position;
-        } else {
+        } else if (input.kind == PointerFrame::Input::Kind::Button) {
             const std::size_t button = static_cast<std::size_t>(input.button);
             if (latest.down[button] == input.down) {
                 continue;
