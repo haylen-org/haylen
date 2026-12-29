@@ -43,6 +43,9 @@ class MotionSet final {
     // Moves the style of a node from the look on the screen to the target, by the transitions that the target gives each property. A spring keeps its speed when its target changes, and a property without a transition takes its target at once. Returns whether anything moves.
     bool moveStyle(Component& node, const ResolvedStyle& onScreen, const ResolvedStyle& target, bool reduced);
 
+    // Moves the style of a node that appears from its look to appear from to its style. The time of the frame that made the node, which may have built a whole GUI, does not count, so the motion shows from its start.
+    void appear(Component& node, const ResolvedStyle& target, bool reduced);
+
     // The look a node appears from or disappears to, which the node resolves into the slot before it moves to or from it.
     [[nodiscard]] ResolvedStyle& getEdgeStyle(Component& node);
 
@@ -164,6 +167,9 @@ class MotionSet final {
         LayoutMotion layout;
         std::optional<Flight> flight;
         bool styleMoving = false;
+
+        // The node appeared in the frame before, whose time went to building it, so the next step of its motion shows it where it starts.
+        bool appearing = false;
         bool held = false;
         bool heldMoving = false;
         bool hidden = false;

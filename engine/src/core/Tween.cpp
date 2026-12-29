@@ -256,6 +256,7 @@ void Tween::render(double totalTime, bool silent) {
 }
 
 void Tween::advance(double seconds) {
+    stepped = true;
     double step = seconds * static_cast<double>(timeScale);
     if (!reversed && delayLeft > 0.0) {
         delayLeft -= step;

@@ -17,6 +17,7 @@
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/TweenManager.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
 #include "haylen/graphics/Viewport.hpp"
@@ -522,14 +523,18 @@ void SceneManager::lateUpdate(const FrameClock& clock) {
     }
 }
 
-// A change whose hook or listener fails ends there, with the stack as the failure left it, so once the app recovers from the error no step runs twice, such as a pop that would pop one scene more.
+// The frame that starts a motion of a change also runs the hooks of its scenes, which may build a whole level, so neither that frame nor its time in the next update counts and the motion shows from its start. A change whose hook or listener fails ends there, with the stack as the failure left it, so once the app recovers from the error no step runs twice, such as a pop that would pop one scene more.
 void SceneManager::advance(float deltaSeconds) {
-    float remaining = deltaSeconds;
+    float remaining = pending && std::exchange(pending->fresh, false) ? 0.0F : deltaSeconds;
     while (pending) {
         const std::shared_ptr<Change> change = pending;
         try {
             if (!step(change, remaining)) {
                 return;
+            }
+
+            if (change->fresh) {
+                remaining = 0.0F;
             }
         } catch (const std::exception& exception) {
             if (pending == change) {
@@ -731,6 +736,7 @@ void SceneManager::start(const std::shared_ptr<Change>& change) {
     // The scenes that leave the stack start exiting, the top scene hears that the transition takes it off the screen, and the next scene loads during the out phase unless the replaced scene unloads first.
     prepareImages(*effect);
     change->phase = Phase::Out;
+    change->fresh = true;
 
     for (std::size_t level = keep; level < stack.size(); ++level) {
         stack[level]->state = Scene::State::Exiting;
@@ -786,6 +792,7 @@ bool SceneManager::waitForLoad(const std::shared_ptr<Change>& change, float delt
         }
 
         if (change->phase == Phase::Covered && change->faded < change->options.loadingFadeOut) {
+            change->fresh = !change->fading;
             change->fading = true;
             change->blocked = true;
             return false;
@@ -902,6 +909,7 @@ void SceneManager::revealScene(const std::shared_ptr<Change>& change) {
     }
 
     change->phase = Phase::In;
+    change->fresh = true;
     publishPhase<TransitionInStarted>(*change);
 }
 
@@ -933,6 +941,7 @@ void SceneManager::restoreScenes(const std::shared_ptr<Change>& change) {
     }
 
     change->phase = Phase::In;
+    change->fresh = true;
     publishPhase<TransitionInStarted>(*change);
 }
 
@@ -1009,6 +1018,7 @@ void SceneManager::switchScenes(const std::shared_ptr<Change>& change) {
 
     // An effect that shows both scenes hides the current scenes while it shows the next ones, so both halves start together.
     change->phase = Phase::In;
+    change->fresh = true;
     publishPhase<TransitionOutStarted>(*change);
 
     if (pending != change) {
@@ -1085,6 +1095,11 @@ void SceneManager::enterScene(const std::shared_ptr<Scene>& scene) {
 
     if (scene->state == Scene::State::Entering) {
         publish<SceneEntered>(*scene);
+    }
+
+    // The tweens that came with the scene play from their start in the next frame, whatever time its hook took to build it.
+    if (TweenManager* tweens = engine->findService<TweenManager>()) {
+        tweens->holdNew();
     }
 }
 

@@ -29,6 +29,9 @@ class TweenManager final {
 
     void update(const FrameClock& clock);
 
+    // Makes the frame tweens that have not played yet start at their beginning in the next update, whatever time it counts, which the manager of the scenes and the navigation call once they built something, so the time that it took never eats the start of the tweens that came with it.
+    void holdNew() noexcept;
+
     // Advances fixed-step tweens by one fixed step of the clock.
     void fixedUpdate(const FrameClock& clock);
 

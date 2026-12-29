@@ -245,6 +245,7 @@ void NavigationStack::release(const std::shared_ptr<Screen>& screen) {
     navigation.removeScreen(*screen);
 }
 
+// The first step only starts the move, since its time went to the frame that built the screen, so a heavy screen slides in from its start.
 void NavigationStack::advance(float deltaSeconds) {
     if (!change) {
         return;
@@ -258,10 +259,11 @@ void NavigationStack::advance(float deltaSeconds) {
         }
 
         pairShared();
+    } else {
+        change->elapsed += deltaSeconds;
     }
 
     // A change whose effect left ends at once, since nothing poses its screens any longer.
-    change->elapsed += deltaSeconds;
     if (change->elapsed >= change->transition.duration || change->effect.get() == nullptr) {
         finish();
         return;

@@ -85,7 +85,7 @@ TEST(SceneTest, DrawsCustomTransitionsAndHearsThePause) {
                 graphics2d.beginScreen()
                 graphics2d.draw(outgoing, 0, 0, {pivotX = 0, pivotY = 0})
                 graphics2d.draw(incoming, 0, 0, {pivotX = 0, pivotY = 0, width = 1920 * progress, height = 1080, source = {0, 0, incoming.width * progress, incoming.height}})
-                log[#log + 1] = string.format('draw %.1f %dx%d', progress, outgoing.width, incoming.height)
+                log[#log + 1] = string.format('draw %.2f %dx%d', progress, outgoing.width, incoming.height)
             end,
         }
         game = {paused = note('game paused'), unpaused = note('game unpaused')}
@@ -95,8 +95,11 @@ TEST(SceneTest, DrawsCustomTransitionsAndHearsThePause) {
     // clang-format on
     fixture.frames(1);
     fixture.runLua("scene.push(menu, {duration = 1, effect = wipe})");
+    fixture.frames(4, 0.1);
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "draw 0.00 1920x1080, draw 0.00 1920x1080, draw 0.10 1920x1080, draw 0.20 1920x1080");
+    fixture.runLua("log = {}");
     fixture.frames(3, 0.1);
-    EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "draw 0.1 1920x1080, draw 0.2 1920x1080, menu enter, draw 0.3 1920x1080");
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "menu enter, draw 0.30 1920x1080, draw 0.30 1920x1080, draw 0.40 1920x1080");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     fixture.runLua("log = {} haylen.setPaused(true) haylen.setPaused(false)");
@@ -124,7 +127,7 @@ TEST(SceneTest, CustomEffectsThatShowBothScenesExitTheLeavingScenesAtTheirExitPr
     // clang-format on
     fixture.frames(1);
     fixture.runLua("scene.replace({}, {duration = 1, effect = halfway})");
-    fixture.frames(2, 0.2);
+    fixture.frames(4, 0.2);
     EXPECT_EQ(fixture.lua("return tostring(exited) .. ' ' .. tostring(scene.transitioning())"), "nil true");
     fixture.frames(2, 0.2);
     EXPECT_EQ(fixture.lua("return tostring(exited) .. ' ' .. tostring(scene.transitioning())"), "true true");
@@ -180,8 +183,9 @@ TEST(SceneTest, PlaysBuiltInEffectsWithBothScenesAlive) {
     fixture.runLua("log = {} done = nil require('haylen.events').on('sceneEnterTransitionFinished', function() done = true end, {once = true}) scene.replace(game, {effect = 'slideIn', direction = 'up', duration = 0.5, ease = 'quadOut'})");
     fixture.frames(1, 0.25);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "game enter, menu render, game render");
-    fixture.frames(1, 0.25);
-    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' ' .. tostring(done)"), "game enter, menu render, game render, menu exit, game render true");
+    fixture.runLua("log = {}");
+    fixture.frames(3, 0.25);
+    EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' ' .. tostring(done)"), "menu render, game render, menu render, game render, menu exit, game render true");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
     // Every built-in effect draws both images through a frame of the transition, in every direction that applies.
@@ -195,7 +199,7 @@ TEST(SceneTest, PlaysBuiltInEffectsWithBothScenesAlive) {
     )");
     // clang-format on
 
-    for (int frame = 0; frame < 24 * 6; ++frame) {
+    for (int frame = 0; frame < 24 * 8; ++frame) {
         fixture.frames(1, 0.1);
     }
 
@@ -243,7 +247,7 @@ TEST(SceneTest, LoadsScenesInCoroutinesBehindALoadingView) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(scene.state(level)) .. ' ' .. scene.state(menu)"), "nil active");
     fixture.runLua("done = nil events.on('sceneEnterTransitionFinished', function() done = true end, {once = true}) scene.replace(level, {duration = 0.2, loading = view, parameters = {name = 'forest'}})");
-    fixture.frames(2, 0.05);
+    fixture.frames(4, 0.05);
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ') .. ' | ' .. scene.state(level) .. ' ' .. scene.state(menu)"), "load forest, view enter | loading unloaded");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return view.progress .. ' ' .. view.message .. ' ' .. view.rendered"), "0.5 reading the map 0.5");

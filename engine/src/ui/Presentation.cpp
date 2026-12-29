@@ -99,6 +99,7 @@ void Presentation::leave(Reason why, core::Json value, const std::optional<Navig
 
     phase = Phase::Leaving;
     elapsed = 0.0F;
+    moving = false;
     dragging = false;
     reason = why;
     result = std::move(value);
@@ -159,8 +160,11 @@ void Presentation::advance(float deltaSeconds) {
     }
 
     // It arrives once its screen laid out with every picture it shows, so nothing pops in as it rises, or once it waited the longest a change waits.
-    if (phase == Phase::Arriving && !moving) {
-        moving = navigation.isReady(*screen) || waited >= Navigation::kReadyWait;
+    // The first step of a move only starts it, since its time went to the frame that built the screen or asked for the dismissal.
+    if (moving) {
+        elapsed += deltaSeconds;
+    } else {
+        moving = phase == Phase::Leaving || navigation.isReady(*screen) || waited >= Navigation::kReadyWait;
         waited += deltaSeconds;
         if (!moving) {
             return;
@@ -168,7 +172,6 @@ void Presentation::advance(float deltaSeconds) {
     }
 
     // A presentation whose effect left ends its move at once, since nothing poses it any longer.
-    elapsed += deltaSeconds;
     if (elapsed < transition.duration && effect.get() != nullptr) {
         return;
     }

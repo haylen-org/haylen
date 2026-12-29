@@ -6,6 +6,7 @@
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
+#include "haylen/core/TweenManager.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoredJson.hpp"
@@ -244,8 +245,9 @@ void Navigation::unmountScreen(Screen& screen) {
     }
 }
 
-// The screen that comes takes the focus of a player who navigates, while a sheet that is not modal leaves the input to what lies under it.
+// The screen that comes takes the focus of a player who navigates, while a sheet that is not modal leaves the input to what lies under it. The tweens that the hooks of a screen start as it builds play from their start in the next frame.
 void Navigation::beginAppear(Screen& screen) {
+    const bool builds = !screen.gui;
     mountScreen(screen);
     const std::shared_ptr<Presentation> presentation = screen.presentation.lock();
     if (screen.gui && (!presentation || presentation->isModal())) {
@@ -254,6 +256,10 @@ void Navigation::beginAppear(Screen& screen) {
 
     screen.state = Screen::State::Appearing;
     notify(screen, [&](Screen& target) { target.appear(engine); });
+    core::TweenManager* tweens = builds ? engine.findService<core::TweenManager>() : nullptr;
+    if (tweens != nullptr) {
+        tweens->holdNew();
+    }
 
     // The hook may have hidden the screen again, such as one that selects another tab.
     if (screen.state == Screen::State::Appearing) {

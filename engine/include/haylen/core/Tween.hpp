@@ -297,6 +297,10 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     bool cancelled = false;
     bool rendered = false;
 
+    // Whether the manager advanced the tween before, and whether its next step counts no time, which `TweenManager::holdNew` asks of a tween that comes with work that took long.
+    bool stepped = false;
+    bool held = false;
+
     // Set until the playhead leaves the start moving forward, and again when it goes back to the start or seeks to it, so callbacks at time zero run every time the tween plays from its start.
     bool atStart = true;
 

@@ -97,7 +97,7 @@ void TweenManager::advanceAll(const FrameClock& clock, bool fixed) {
                 step *= static_cast<double>(kShortenedSpeed);
             }
 
-            tween.advance(step);
+            tween.advance(std::exchange(tween.held, false) ? 0.0 : step);
         }
     } catch (...) {
         finishUpdate();
@@ -121,6 +121,14 @@ bool TweenManager::isAnimating(const FrameClock& clock) const {
 
 void TweenManager::update(const FrameClock& clock) {
     advanceAll(clock, false);
+}
+
+void TweenManager::holdNew() noexcept {
+    for (const auto* list : {&tweens, &pending}) {
+        for (const std::shared_ptr<Tween>& tween : *list) {
+            tween->held = !tween->stepped && tween->getTimeSource() != Tween::TimeSource::FixedStep;
+        }
+    }
 }
 
 void TweenManager::fixedUpdate(const FrameClock& clock) {

@@ -280,7 +280,7 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     // What the presentation laid out against when it last drew, which a glide between detents and the end of a drag measure from.
     std::optional<PresentationStyle::Frame> lastFrame;
 
-    // How long the presentation waited for its screen to lay out with every picture it shows before it started to arrive.
+    // How long the presentation waited for its screen to lay out with every picture it shows before it started to arrive, and whether the move that brings it in or takes it away started.
     float waited = 0.0F;
     bool moving = false;
 };

@@ -141,6 +141,9 @@ class Message final : public std::enable_shared_from_this<Message> {
 
     // How far it came in, its distance from the edge of its stack, how many messages of a closed deck lie in front of it, and how far a swipe moved it.
     float appear = 0.0F;
+
+    // The message came on screen or started to leave since its last step, so the time of the frame that did so does not count and its move shows from its start.
+    bool fresh = false;
     float offset = 0.0F;
     float depth = 0.0F;
     float swipe = 0.0F;

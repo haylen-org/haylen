@@ -2232,7 +2232,7 @@ void Component::moveStyle(Context& context, const ResolvedStyle* previous, const
     }
 
     if (appears) {
-        motions->moveStyle(*this, motions->getEdgeStyle(*this), found, reduced);
+        motions->appear(*this, found, reduced);
         return;
     }
 

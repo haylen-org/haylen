@@ -207,6 +207,38 @@ TEST_F(NavigationTest, HoldsATransitionUntilThePicturesOfTheScreenThatComesArriv
     EXPECT_FALSE(stack->isTransitioning());
 }
 
+// The frame that builds a heavy screen takes long, and the change that follows it still moves the screens from their start.
+TEST_F(NavigationTest, MovesFromTheStartAfterAFrameThatTookLong) {
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    frames(2);
+    const math::Rect2D list = getBounds(*frame, "list");
+    const float bottom = getUi().getBackend().getLiftedDisplayRect().getBottom();
+    const auto profile = make("profile");
+    stack->push(profile);
+    frames(1);
+    getFixture().frames(1, 0.1);
+    EXPECT_FLOAT_EQ(getBounds(*profile->getGui(), "open").x, list.x + list.width);
+    frames(1);
+    EXPECT_LT(getBounds(*profile->getGui(), "open").x, list.x + list.width);
+    settle();
+
+    const auto cover = make("cover");
+    const std::shared_ptr<Presentation> shown = getNavigation().present(cover, {.style = std::string(Presentation::kFullScreen)});
+    frames(1);
+    getFixture().frames(1, 0.1);
+    EXPECT_GE(getBounds(*cover->getGui(), "open").y, bottom);
+    settle();
+
+    const float rest = getBounds(*cover->getGui(), "open").y;
+    shown->dismiss();
+    getFixture().frames(1, 0.1);
+    EXPECT_FLOAT_EQ(getBounds(*cover->getGui(), "open").y, rest);
+    frames(1);
+    EXPECT_GT(getBounds(*cover->getGui(), "open").y, rest);
+    settle();
+    EXPECT_TRUE(shown->isDismissed());
+}
+
 // A presentation rises only once its screen laid out with every picture it shows.
 TEST_F(NavigationTest, HoldsAPresentationUntilThePicturesOfItsScreenArrived) {
     frames(2);

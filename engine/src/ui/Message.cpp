@@ -108,6 +108,7 @@ void Message::leave(Reason why) {
 
     reason = why;
     phase = phase == Phase::Waiting ? Phase::Gone : Phase::Leaving;
+    fresh = true;
 }
 
 void Message::vanish() {

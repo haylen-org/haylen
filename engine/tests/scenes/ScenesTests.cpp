@@ -428,7 +428,7 @@ TEST_F(ScenesTest, PlaysATransitionByTheNameOfItsEffect) {
     static_cast<void>(scenes.replace("test.Journal", options));
     fixture.frames(1, 0.1);
     EXPECT_TRUE(scenes.isTransitioning());
-    fixture.frames(6, 0.1);
+    fixture.frames(8, 0.1);
     EXPECT_FALSE(scenes.isTransitioning());
     EXPECT_EQ(endings, std::vector<std::string>{"completed "});
     EXPECT_EQ(scenes.getDepth(), 1U);
@@ -614,7 +614,7 @@ TEST_F(ScenesTest, HandsTheFrameTheViewsOfItsScenes) {
     const ViewsClient::View last = views.beginView(count - 1);
     views.endView(count - 1);
     EXPECT_TRUE(last.effect);
-    fixture.frames(6, 0.1);
+    fixture.frames(8, 0.1);
     EXPECT_EQ(views.getCount(), 1U);
 }
 

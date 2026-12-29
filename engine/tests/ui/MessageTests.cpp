@@ -149,6 +149,22 @@ TEST_F(MessageTest, GivesEachStyleItsPlaceAndShape) {
 }
 
 // A toast lasts 3 seconds, a snackbar 4, or 6 with an action the person needs time to reach, and a banner 5, from the frame it comes on screen.
+// A toast that comes with work that takes long, such as a file that saves, still moves in from its edge, and one that leaves moves out from its place.
+TEST_F(MessageTest, MovesFromTheStartAfterAFrameThatTookLong) {
+    const std::shared_ptr<Message> message = show(R"({"style": "banner", "text": "Saved", "duration": 0})");
+    frames(1);
+    const float start = requireMessage("Saved").y;
+    getFixture().frames(1, 0.1);
+    EXPECT_FLOAT_EQ(requireMessage("Saved").y, start);
+    frames(kSettleFrames);
+    const float rest = requireMessage("Saved").y;
+    EXPECT_GT(rest, start);
+
+    message->dismiss();
+    getFixture().frames(1, 0.1);
+    EXPECT_FLOAT_EQ(requireMessage("Saved").y, rest);
+}
+
 TEST_F(MessageTest, StaysForTheDurationOfItsStyle) {
     const std::shared_ptr<Message> toast = show(R"({"text": "Saved"})");
     const std::shared_ptr<Message> snackbar = show(R"({"style": "snackbar", "text": "Archived"})");

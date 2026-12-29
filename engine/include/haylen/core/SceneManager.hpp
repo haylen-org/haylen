@@ -386,6 +386,9 @@ class SceneManager final {
         std::shared_ptr<Scene> from{};
         std::optional<core::AppError> failure{};
         float elapsed = 0.0F;
+
+        // The out phase, the in phase or the fade of the loading view started since the last update, so the time of the frame that started it does not count.
+        bool fresh = false;
         float waited = 0.0F;
         float shown = 0.0F;
         float faded = 0.0F;

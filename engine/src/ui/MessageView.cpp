@@ -90,7 +90,8 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
     const bool reduced = accessibility.getSettings().reducedMotion;
     const float depth = static_cast<float>(place->depth);
     const float target = place->depth > 0 ? place->offset + place->front - spacing - layout.size.y * (1.0F - depth * kDeckShrink) : place->offset;
-    if (message.phase == Message::Phase::Waiting) {
+    const bool entered = message.phase == Message::Phase::Waiting;
+    if (entered) {
         message.phase = Message::Phase::Shown;
         message.shownOnce = true;
         message.since = context.getTime();
@@ -123,7 +124,9 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
     const float transition = context.getMetric(Theme::Metric::TransitionDuration);
     const float step = transition > 0.0F ? context.getDeltaSeconds() / transition : 1.0F;
     const float settle = reduced ? 1.0F : std::min(1.0F, step * 3.0F);
-    message.appear = going ? std::max(0.0F, message.appear - step) : std::min(1.0F, message.appear + step);
+    const bool fresh = std::exchange(message.fresh, entered) || entered;
+    const float move = fresh && transition > 0.0F ? 0.0F : step;
+    message.appear = going ? std::max(0.0F, message.appear - move) : std::min(1.0F, message.appear + move);
     message.offset += (target - message.offset) * settle;
     message.depth += (depth - message.depth) * settle;
     if (going && message.appear <= 0.0F) {

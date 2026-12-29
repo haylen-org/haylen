@@ -198,6 +198,11 @@ void MotionSet::addChannel(Slot& slot, Channel channel, std::span<const float> f
     scatterChannel(slot, slot.channels.back());
 }
 
+void MotionSet::appear(Component& node, const ResolvedStyle& target, bool reduced) {
+    Slot& slot = acquire(node);
+    slot.appearing = moveStyle(node, slot.edge, target, reduced);
+}
+
 ResolvedStyle& MotionSet::getEdgeStyle(Component& node) {
     return acquire(node).edge;
 }
@@ -342,7 +347,7 @@ void MotionSet::advance(Context& context) {
             continue;
         }
 
-        advanceSlot(*slot, delta);
+        advanceSlot(*slot, std::exchange(slot->appearing, false) ? 0.0F : delta);
         moving = moving || slot->styleMoving || slot->layout.progress.running;
         if (isResting(*slot)) {
             releaseSlot(*slot);
@@ -609,6 +614,7 @@ void MotionSet::releaseSlot(Slot& slot) noexcept {
     slot.layout = {};
     slot.flight.reset();
     slot.styleMoving = false;
+    slot.appearing = false;
     slot.held = false;
     slot.hidden = false;
     slot.departing = false;

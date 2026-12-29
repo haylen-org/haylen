@@ -228,6 +228,15 @@ TEST_F(MotionTest, MovesANewNodeFromItsLookToAppearFrom) {
     EXPECT_FLOAT_EQ(getOpacity(*gui, "play"), 1.0F);
 }
 
+// The frame that builds a GUI takes long, and its nodes still appear from their look to appear from.
+TEST_F(MotionTest, AppearsFromTheStartAfterAFrameThatTookLong) {
+    auto gui = mountButton(std::string(kLinear) + R"(, "appear": {"opacity": 0})");
+    getFixture().frames(1, 0.1);
+    EXPECT_FLOAT_EQ(getOpacity(*gui, "play"), 0.0F);
+    frames(1);
+    EXPECT_GT(getOpacity(*gui, "play"), 0.0F);
+}
+
 // The siblings of a removed item draw at their old places and slide to their new ones through the transforms of their paint, so the layout runs once.
 TEST_F(MotionTest, SlidesTheSiblingsOfARemovedItemWithoutASecondLayout) {
     // clang-format off
@@ -347,7 +356,7 @@ TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     ASSERT_TRUE(flying);
     const DrawListPlayer::DrawnText early = findDrawnText(getUi(), "Photo");
     EXPECT_FLOAT_EQ(early.style.color.a, opaque);
-    frames(kSettleFrames);
+    frames(kSettleFrames + 2);
     ASSERT_FALSE(stack->isTransitioning());
     const math::Vec2 own = findDrawnText(getUi(), "Photo").origin;
     EXPECT_LT(math::Vec2::distance(early.origin, thumb), math::Vec2::distance(own, thumb) * 0.4F);

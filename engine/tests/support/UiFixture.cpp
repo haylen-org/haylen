@@ -42,7 +42,7 @@ float UiFixture::getMetric(ui::Theme::Metric role) {
 }
 
 int UiFixture::getTransitionFrames() {
-    return static_cast<int>(getMetric(ui::Theme::Metric::TransitionDuration) * 60.0F) + 2;
+    return static_cast<int>(getMetric(ui::Theme::Metric::TransitionDuration) * 60.0F) + 3;
 }
 
 std::string UiFixture::labels(int count) {

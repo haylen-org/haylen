@@ -23,9 +23,13 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LoadingView.hpp"
 #include "haylen/core/Log.hpp"
+#include "haylen/core/PropertyTrack.hpp"
+#include "haylen/core/PropertyTween.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/TransitionEffect.hpp"
+#include "haylen/core/TweenManager.hpp"
+#include "haylen/core/TweenProperty.hpp"
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
@@ -278,10 +282,10 @@ TEST_F(SceneManagerTest, UsesTheDefaultHooksOfALoadingView) {
     auto slow = std::make_shared<test::RecordingScene>("slow", log);
     slow->loadMode = test::RecordingScene::Load::Deferred;
     scenes.push(slow, {.transition = graphics2d::SceneTransition2D::fade(0.2F), .loading = std::make_shared<LoadingView>()});
-    fixture.frames(3, 0.1);
+    fixture.frames(5, 0.1);
     EXPECT_TRUE(scenes.isLoadingViewShown());
     slow->completeLoad();
-    fixture.frames(5, 0.1);
+    fixture.frames(7, 0.1);
     EXPECT_EQ(slow->getState(), Scene::State::Active);
 }
 
@@ -372,6 +376,8 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
 
     // At full cover the menu leaves before the game loads, and the hold draws the covered frame alone.
     log.clear();
+    fixture.frames(2, 0.25);
+    EXPECT_FLOAT_EQ(effect->progresses.back(), 0.25F);
     const int renders = menu->renders;
     fixture.frames(1, 0.25);
     EXPECT_EQ(log, (std::vector<std::string>{"transitionOutFinished menu>game", "menu:exit", "sceneExited menu", "menu:unload", "sceneUnloaded menu", "sceneLoading game", "game:load"}));
@@ -392,7 +398,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     EXPECT_EQ(game->getState(), Scene::State::Entering);
     EXPECT_EQ(game->enterParameters.getString(), "level 3");
     EXPECT_EQ(effect->progresses.back(), 0.5F);
-    fixture.frames(1, 0.25);
+    fixture.frames(2, 0.25);
     EXPECT_FLOAT_EQ(effect->progresses.back(), 0.75F);
     EXPECT_TRUE(outcomes.empty());
 
@@ -402,6 +408,44 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     EXPECT_EQ(game->getState(), Scene::State::Active);
     EXPECT_EQ(outcomes, std::vector<scenes::Outcome>{scenes::Outcome::Completed});
     EXPECT_FALSE(scenes.isTransitioning());
+}
+
+// The hooks of a scene build a whole level in one frame, and the time of that frame never eats the start of the effect, in both of its halves, nor the start of the tweens that the scene starts.
+TEST_F(SceneManagerTest, PlaysEachHalfOfAnEffectFromItsStartAfterAFrameThatTookLong) {
+    std::vector<std::string> log;
+    float shown = 0.0F;
+    const LifetimeSource target;
+    test::EngineFixture fixture;
+    Engine& engine = fixture.engine();
+    SceneManager& scenes = engine.getService<SceneManager>();
+    scenes.push(std::make_shared<test::RecordingScene>("menu", log));
+    fixture.frames(1);
+
+    // clang-format off
+    const ScopedConnection entering(engine.getEvents().on<SceneManager::SceneEntered>([&](const SceneManager::SceneEntered&, EventBus::Event&) {
+        auto tween = std::make_shared<PropertyTween>(1.0F);
+        tween->addTrack(std::make_unique<PropertyTrack>(target.getLifetime(), std::vector<std::string>{"shown"}, [&shown] { return Variant::fromNumber(shown); }, [&shown](const Variant& value) {
+            shown = static_cast<float>(value.getNumber());
+            return true;
+        }, TweenProperty::to(Variant::fromNumber(1.0))));
+        engine.getService<TweenManager>().add(std::move(tween));
+    }));
+    // clang-format on
+    auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
+    scenes.replace(std::make_shared<test::RecordingScene>("game", log), {.transition = {.duration = 1.0F, .effect = effect}});
+    fixture.frames(1);
+    EXPECT_FLOAT_EQ(effect->progresses.back(), 0.0F);
+    fixture.frames(1, 0.25);
+    EXPECT_FLOAT_EQ(effect->progresses.back(), 0.0F);
+    fixture.frames(2, 0.25);
+    ASSERT_EQ(log.back(), "game:enter");
+    EXPECT_FLOAT_EQ(effect->progresses.back(), 0.5F);
+    fixture.frames(1, 0.25);
+    EXPECT_FLOAT_EQ(effect->progresses.back(), 0.5F);
+    EXPECT_FLOAT_EQ(shown, 0.0F);
+    fixture.frames(1, 0.25);
+    EXPECT_FLOAT_EQ(effect->progresses.back(), 0.75F);
+    EXPECT_GT(shown, 0.0F);
 }
 
 TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
@@ -418,7 +462,7 @@ TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
     log.clear();
     fixture.frames(1, 0.25);
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "game:load"}));
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.25);
     EXPECT_EQ(log.size(), 2U);
     EXPECT_EQ(scenes.getTop(), nullptr);
 
@@ -427,12 +471,12 @@ TEST_F(SceneManagerTest, KeepsTheReplacedSceneUntilTheNextOneLoadedWhenAsked) {
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "game:load", "menu:exit", "menu:unload", "game:enter"}));
 
     // A pushed-over scene only pauses at full cover and comes back when the pushed scene pops.
-    fixture.frames(2, 0.25);
+    fixture.frames(3, 0.25);
     log.clear();
     scenes.push(std::make_shared<test::RecordingScene>("map", log), {.transition = graphics2d::SceneTransition2D::fade(0.5F)});
-    fixture.frames(4, 0.125);
+    fixture.frames(7, 0.125);
     scenes.pop(graphics2d::SceneTransition2D::fade(0.5F));
-    fixture.frames(4, 0.125);
+    fixture.frames(7, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"game:exitTransitionStarted", "map:load", "game:pause", "map:enter", "map:enterTransitionFinished", "map:exitTransitionStarted", "map:exit", "map:unload", "game:resume", "game:enterTransitionFinished"}));
 }
 
@@ -468,8 +512,8 @@ TEST_F(SceneManagerTest, LoadsFirstForEffectsThatShowBothScenes) {
     ASSERT_TRUE(effect->last.outgoing.isValid());
     EXPECT_NE(effect->last.outgoing, effect->last.incoming);
     const int renders = menu->renders;
-    fixture.frames(3, 0.25);
-    EXPECT_EQ(menu->renders, renders + 3);
+    fixture.frames(4, 0.25);
+    EXPECT_EQ(menu->renders, renders + 4);
     fixture.frames(1, 0.25);
     EXPECT_EQ(log, (std::vector<std::string>{"game:load", "menu:exitTransitionStarted", "game:enter", "menu:exit", "menu:unload", "game:enterTransitionFinished"}));
     EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 1U);
@@ -494,7 +538,7 @@ TEST_F(SceneManagerTest, ReportsBothHalvesOfAnEffectThatShowsBothScenes) {
 
     fixture.frames(1, 0.25);
     EXPECT_EQ(transitions(), (std::vector<std::string>{"transitionOutStarted menu>game", "transitionInStarted menu>game"}));
-    fixture.frames(2, 0.25);
+    fixture.frames(3, 0.25);
     EXPECT_EQ(transitions().back(), "transitionOutFinished menu>game");
     fixture.frames(3, 0.25);
     EXPECT_EQ(transitions(), (std::vector<std::string>{"transitionOutStarted menu>game", "transitionInStarted menu>game", "transitionOutFinished menu>game", "transitionInFinished none>game"}));
@@ -535,7 +579,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = view, .loadingDelay = 0.2F, .minimumLoadingTime = 0.5F});
-    fixture.frames(2, 0.125);
+    fixture.frames(4, 0.125);
     fixture.frames(1, 0.125);
     EXPECT_FALSE(scenes.isLoadingViewShown());
     fixture.frames(1, 0.125);
@@ -559,7 +603,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     // Then the view fades out into the covered frame, rendering into an image of its own that blends over it.
     fixture.frames(1, 0.125);
     EXPECT_EQ(scenes.getLoadingViewOpacity(), 1.0F);
-    fixture.frames(1, 0.125);
+    fixture.frames(2, 0.125);
     EXPECT_EQ(scenes.getLoadingViewOpacity(), 0.5F);
     EXPECT_EQ(fixture.engine().getFrameComposer().getStats().passes, 2U);
     fixture.frames(1, 0.125);
@@ -655,7 +699,7 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     broken->loadMode = test::RecordingScene::Load::Failing;
     scenes.push(broken, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .completion = [&](const SceneManager::Result& result) { results.push_back(result); }, .owner = owner.getLifetime()});
     log.clear();
-    fixture.frames(4, 0.125);
+    fixture.frames(7, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"menu:exitTransitionStarted", "sceneExitTransitionStarted menu", "transitionOutStarted menu>broken", "sceneLoading broken", "broken:load", "sceneLoadFailed broken broken cannot load", "broken:unload", "sceneUnloaded broken", "transitionOutFinished menu>broken", "transitionInStarted menu>menu", "transitionInFinished menu>menu", "menu:enterTransitionFinished", "sceneEnterTransitionFinished menu"}));
     ASSERT_EQ(results.size(), 1U);
     EXPECT_EQ(results[0].outcome, scenes::Outcome::Failed);
@@ -671,11 +715,11 @@ TEST_F(SceneManagerTest, FailedLoadsKeepTheCurrentSceneAndRejectTheChange) {
     auto late = std::make_shared<test::RecordingScene>("late", log);
     late->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(late, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .unloadBeforeLoad = false});
-    fixture.frames(2, 0.125);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(menu->getState(), Scene::State::Exiting);
     log.clear();
     late->failLoad(core::AppError("late failed"));
-    fixture.frames(3, 0.125);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"sceneLoadFailed late late failed", "late:unload", "sceneUnloaded late", "transitionInStarted menu>menu", "transitionInFinished menu>menu", "menu:enterTransitionFinished", "sceneEnterTransitionFinished menu"}));
     EXPECT_EQ(scenes.getTop(), menu.get());
     EXPECT_EQ(menu->getState(), Scene::State::Active);
@@ -702,12 +746,12 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     }));
     // clang-format on
     scenes.push(shop, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = view, .minimumLoadingTime = 5.0F});
-    fixture.frames(3, 0.125);
+    fixture.frames(5, 0.125);
     EXPECT_EQ(menu->getState(), Scene::State::Covered);
     EXPECT_TRUE(scenes.isLoadingViewShown());
     log.clear();
     shop->failLoad(core::AppError("closed"));
-    fixture.frames(3, 0.125);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(log, (std::vector<std::string>{"error closed", "shop:unload", "view:exit", "menu:resume", "menu:enterTransitionFinished"}));
     EXPECT_EQ(menu->getState(), Scene::State::Active);
     taking.disconnect();
@@ -716,7 +760,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
     auto cave = std::make_shared<test::RecordingScene>("cave", log);
     cave->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(cave, {.transition = graphics2d::SceneTransition2D::fade(0.5F)});
-    fixture.frames(2, 0.125);
+    fixture.frames(4, 0.125);
     log.clear();
     cave->failLoad(core::AppError("flooded"));
     fixture.frames(1, 0.125);
@@ -737,7 +781,7 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTak
         auto broken = std::make_shared<test::RecordingScene>("broken", log);
         broken->loadMode = test::RecordingScene::Load::Deferred;
         scenes.replace(broken, {.transition = graphics2d::SceneTransition2D::fade(0.5F)});
-        fixture.frames(2, 0.125);
+        fixture.frames(4, 0.125);
         broken->failLoad(core::AppError("no map"));
         fixture.frames(1, 0.125);
         ASSERT_NE(fixture.engine().getError(), nullptr);
@@ -774,12 +818,12 @@ TEST_F(SceneManagerTest, FailedLoadsAfterTheCurrentSceneLeftGoToAListenerThatTak
     // clang-format on
     scenes.replace(broken, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
 
-    fixture.frames(2, 0.125);
+    fixture.frames(4, 0.125);
     broken->failLoad(core::AppError("no map"));
     fixture.frames(1, 0.125);
     EXPECT_EQ(errors, std::vector<std::string>{"no map"});
     EXPECT_TRUE(scenes.empty());
-    fixture.frames(2, 0.125);
+    fixture.frames(3, 0.125);
     EXPECT_EQ(outcomes, std::vector<scenes::Outcome>{scenes::Outcome::Failed});
     EXPECT_EQ(scenes.getTop(), fallback.get());
     EXPECT_EQ(fixture.engine().getError(), nullptr);
@@ -1193,7 +1237,7 @@ TEST_F(SceneManagerTest, LoadsThroughThePauseAndHaltsWithTheApp) {
     game->loadMode = test::RecordingScene::Load::Deferred;
     scenes.replace(game, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = view});
     engine.setPaused(true);
-    fixture.frames(2, 0.125);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(game->getState(), Scene::State::Loading);
     EXPECT_TRUE(scenes.isLoadingViewShown());
 
@@ -1206,10 +1250,10 @@ TEST_F(SceneManagerTest, LoadsThroughThePauseAndHaltsWithTheApp) {
     EXPECT_EQ(game->getState(), Scene::State::Loading);
     EXPECT_EQ(view->updates, updates);
     engine.handleEvent({.type = platform::Event::Type::Resumed});
-    fixture.frames(3, 0.125);
+    fixture.frames(4, 0.125);
     EXPECT_EQ(game->getState(), Scene::State::Entering);
     EXPECT_FALSE(scenes.isLoadingViewShown());
-    fixture.frames(2, 0.125);
+    fixture.frames(3, 0.125);
     EXPECT_EQ(game->getState(), Scene::State::Active);
     EXPECT_EQ(game->updates, 0);
 }
@@ -1226,14 +1270,14 @@ TEST_F(SceneManagerTest, FocusLossHaltsTheCoverAndTheLoadingDelay) {
     // The cover stands still while the app is halted, and the first frame back takes no time.
     auto effect = std::make_shared<test::RecordingEffect>(0.5F, 0.5F);
     scenes.replace(std::make_shared<test::RecordingScene>("game", log), {.transition = {.duration = 1.0F, .effect = effect}});
-    fixture.frames(1, 0.25);
+    fixture.frames(3, 0.25);
     engine.handleEvent({.type = platform::Event::Type::FocusLost});
     fixture.frames(4, 0.25);
     EXPECT_EQ(effect->progresses.back(), 0.25F);
     engine.handleEvent({.type = platform::Event::Type::FocusGained});
     fixture.frames(1, 0.25);
     EXPECT_EQ(effect->progresses.back(), 0.25F);
-    fixture.frames(3, 0.25);
+    fixture.frames(4, 0.25);
     EXPECT_FALSE(scenes.isTransitioning());
 
     // The delay of a loading view counts real time only while the app runs.
@@ -1263,7 +1307,7 @@ TEST_F(SceneManagerTest, StoppingTheEngineDuringALoadUnloadsEveryScene) {
         fixture.frames(1);
         scenes.replace(game, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = std::make_shared<RecordingView>(log)});
         scenes.preload(spare);
-        fixture.frames(2, 0.125);
+        fixture.frames(4, 0.125);
         log.clear();
     }
 
@@ -1382,7 +1426,7 @@ TEST_F(SceneManagerTest, ASceneHearsTheInputWhileACoveringEffectRevealsIt) {
     scenes.push(std::make_shared<test::RecordingScene>("game", log), {.transition = graphics2d::SceneTransition2D::fade(1.0F)});
     fixture.frames(1, 0.25);
     EXPECT_TRUE(scenes.isInputBlocked());
-    fixture.frames(2, 0.25);
+    fixture.frames(3, 0.25);
     ASSERT_TRUE(scenes.isTransitioning());
     engine.handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Space});
     fixture.frames(1, 0.01);
@@ -1431,7 +1475,7 @@ TEST_F(SceneManagerTest, EasesTransitionsOnRealTime) {
     engine.getService<SceneManager>().push(std::make_shared<test::RecordingScene>("menu", log), {.transition = transition});
 
     // With quad in, the eased progress reaches the halfway switch at about 0.71 of the time.
-    fixture.frames(2, 0.25);
+    fixture.frames(4, 0.25);
     fixture.frames(1, 0.2);
     EXPECT_EQ(log, std::vector<std::string>{"menu:load"});
     fixture.frames(1, 0.05);
@@ -1457,11 +1501,11 @@ TEST_F(SceneManagerTest, ShortensOrSkipsTransitionsUnderReducedMotion) {
     SceneManager::Transition shortened = graphics2d::SceneTransition2D::fade(1.0F);
     shortened.motionReduction = MotionReduction::Shorten;
     scenes.push(std::make_shared<test::RecordingScene>("map", log), {.transition = shortened});
-    fixture.frames(1, 0.1);
+    fixture.frames(3, 0.1);
     EXPECT_EQ(log.back(), "map:load");
     fixture.frames(1, 0.05);
     EXPECT_EQ(log.back(), "map:enter");
-    fixture.frames(1, 0.15);
+    fixture.frames(2, 0.15);
     EXPECT_FALSE(scenes.isTransitioning());
 
     // Transitions that keep their motion play as they are.
@@ -1477,14 +1521,14 @@ TEST_F(SceneManagerTest, CustomEffectsChooseWhereTheyCoverTheScreen) {
     auto effect = std::make_shared<test::RecordingEffect>(0.25F, 0.25F);
     fixture.engine().getService<SceneManager>().push(std::make_shared<test::RecordingScene>("level", log), {.transition = {.duration = 1.0F, .effect = effect}});
 
-    fixture.frames(1, 0.2);
+    fixture.frames(3, 0.2);
     EXPECT_EQ(log, std::vector<std::string>{"level:load"});
     fixture.frames(1, 0.2);
     EXPECT_EQ(log.back(), "level:enter");
-    fixture.frames(4, 0.2);
+    fixture.frames(5, 0.2);
     EXPECT_EQ(log.back(), "level:enterTransitionFinished");
-    ASSERT_EQ(effect->progresses.size(), 4U);
-    EXPECT_NEAR(effect->progresses.front(), 0.2F, 1e-5F);
+    ASSERT_EQ(effect->progresses.size(), 7U);
+    EXPECT_NEAR(effect->progresses.front(), 0.0F, 1e-5F);
     EXPECT_NEAR(effect->progresses.back(), 0.8F, 1e-5F);
     EXPECT_THROW(fixture.engine().getService<SceneManager>().push(std::make_shared<test::RecordingScene>("other", log), {.transition = {.duration = 1.0F}}), std::invalid_argument);
     EXPECT_THROW(fixture.engine().getService<SceneManager>().push(std::make_shared<test::RecordingScene>("other", log), {.loadingDelay = -1.0F}), std::invalid_argument);
@@ -1626,8 +1670,8 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
             scenes.replace(game, options);
         }
 
-        // The cover takes two frames, and the load of the game ends during the hold.
-        fixture.frames(2, 0.125);
+        // The cover takes two frames after the two that start it, and the load of the game ends during the hold.
+        fixture.frames(4, 0.125);
 
         if (game->deferral && entry.failing) {
             game->failLoad(core::AppError("the game cannot load"));
@@ -1635,7 +1679,7 @@ TEST_F(SceneManagerTest, DropsAChangeWhoseHookOrListenerClearedTheStack) {
             game->completeLoad();
         }
 
-        fixture.frames(4, 0.125);
+        fixture.frames(6, 0.125);
         EXPECT_TRUE(cleared) << label;
         EXPECT_EQ(outcomes, std::vector<scenes::Outcome>{scenes::Outcome::Dropped}) << label;
         EXPECT_TRUE(scenes.empty()) << label;

@@ -241,7 +241,7 @@ The `transform` value moves and scales a node around its center only on the scre
 
 ### Appearing and disappearing
 
-The keys `appear` and `disappear` hold the look that a node comes from when it shows for the first time and the look it goes to when it leaves its GUI. The node moves between them and its style by its transitions. A node that disappears stays on the screen until its motion ends, without input or focus and hidden from screen readers, while its `unmount` event arrives at once.
+The keys `appear` and `disappear` hold the look that a node comes from when it shows for the first time and the look it goes to when it leaves its GUI. The node moves between them and its style by its transitions. The time of the frame that built the node does not count, so it appears from the start even when it comes with a heavy screen. A node that disappears stays on the screen until its motion ends, without input or focus and hidden from screen readers, while its `unmount` event arrives at once.
 
 ```lua
 local ui = require('haylen.ui')

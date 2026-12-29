@@ -66,7 +66,7 @@ class UiFixture {
 
     [[nodiscard]] float getMetric(ui::Theme::Metric role);
 
-    // The frames that a transition of the theme takes, with two to spare.
+    // The frames that a transition of the theme takes, with the one that starts it and two to spare.
     [[nodiscard]] int getTransitionFrames();
 
     // Labels of the text "Line 1" and on, as JSON nodes separated by commas.
