@@ -165,7 +165,7 @@ The callbacks are options too. Each one is a function, and another value raises 
 | `onLoop` | `loop` (integer) | A new loop begins. The number is `1` when the first repeat begins, then `2`, and so on. An update that crosses more than 256 loops reports only the last 256. |
 | `onStep` | `step` (integer) | Only for timelines. A step of the timeline ends while it plays forward, counted from `1`. |
 | `onComplete` | none | The tween reaches its end in the direction it plays: the end when it plays forward, and the start when it plays backwards. A tween that repeats forever never completes. |
-| `onCancel` | none | The tween leaves the engine, once: it was cancelled, its target or its owner ended, or it completed with `autoRemove`. |
+| `onCancel` | none | The tween ends before it completes, once: it was cancelled, or its target or its owner ended. A tween that completed and leaves the engine runs only `onComplete`. |
 
 A tween lets go of its callbacks and of its easing function once it leaves the engine. So a callback that refers to the handle of its tween never keeps it alive, such as `local t; t = tween.to(box, 1, {x = 5}, {onComplete = function() print(t.time) end})`. A tween with an owner holds its callbacks and its easing function through the owner, so they may refer to the owner without keeping it alive. When the garbage collector frees such an owner, its tweens end at the end of that frame without their callbacks, which went away with the owner.
 
@@ -793,7 +793,7 @@ print(bar.width) -- 100.0
 
 ### handle:complete(withCallbacks)
 
-Jumps to the end in the direction the tween plays, which is the start for a tween that plays backwards. The argument `withCallbacks`, `true` when left out, runs the callbacks on the way, such as `onComplete`, and `false` skips them. A tween with `autoRemove` then leaves the engine and runs its `onCancel` either way. It does nothing on a tween that repeats forever or that left the engine.
+Jumps to the end in the direction the tween plays, which is the start for a tween that plays backwards. The argument `withCallbacks`, `true` when left out, runs the callbacks on the way, such as `onComplete`, and `false` skips them. A tween with `autoRemove` then leaves the engine. It does nothing on a tween that repeats forever or that left the engine.
 
 ```lua
 local tween = require('haylen.tween')
@@ -807,7 +807,7 @@ print(door.angle) -- 90.0
 
 ### handle:cancel()
 
-Stops the tween for good and runs its `onCancel`. The fields keep their current values. A tween inside a timeline leaves it, and a timeline whose end now lies before its playhead completes in the next frame. A timeline cancels the tweens inside it. Cancelling a tween that already left the engine does nothing.
+Stops the tween for good and runs its `onCancel`, unless the tween stands at the end that it completed at. The fields keep their current values. A tween inside a timeline leaves it, and a timeline whose end now lies before its playhead completes in the next frame. A timeline cancels the tweens inside it. Cancelling a tween that already left the engine does nothing.
 
 ```lua
 local tween = require('haylen.tween')

@@ -121,7 +121,7 @@ float Tween::getRenderedProgress() const noexcept {
 
 void Tween::prepare() {}
 
-void Tween::cancelChildren() {}
+void Tween::endChildren(bool) {}
 
 bool Tween::cancelTarget(const Lifetime&) {
     return false;
@@ -251,7 +251,7 @@ void Tween::render(double totalTime, bool silent) {
     }
 
     if (autoRemove && parent == nullptr) {
-        end(true);
+        end(Ending::Completed);
     }
 }
 
@@ -340,17 +340,17 @@ void Tween::complete(bool withCallbacks) {
 }
 
 void Tween::cancel() {
-    end(false);
+    end(completed ? Ending::Removed : Ending::Cancelled);
 }
 
-void Tween::end(bool justCompleted) {
+void Tween::end(Ending ending) {
     if (cancelled) {
         return;
     }
 
     const std::shared_ptr<Tween> keepAlive = weak_from_this().lock();
     cancelled = true;
-    cancelChildren();
+    endChildren(ending != Ending::Cancelled);
 
     // A cancelled tween belongs to no timeline, so nothing reaches a timeline that may go away before the tween does.
     if (Timeline* timeline = std::exchange(parent, nullptr); timeline != nullptr) {
@@ -363,14 +363,14 @@ void Tween::end(bool justCompleted) {
 
     std::exception_ptr failure;
     try {
-        if (events && events->cancel) {
+        if (ending == Ending::Cancelled && events && events->cancel) {
             events->cancel();
         }
     } catch (...) {
         failure = std::current_exception();
     }
 
-    if (!justCompleted) {
+    if (ending != Ending::Completed) {
         finished.emit(false);
     }
 

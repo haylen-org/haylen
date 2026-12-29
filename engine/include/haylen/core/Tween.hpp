@@ -30,7 +30,7 @@ class TweenManager;
 // Anything that plays over time: a `PropertyTween` that animates values or a `Timeline` that plays other tweens. A tween has a delay, repeats a number of times or forever with restart, ping-pong or incremental loops and an optional pause between loops, and can play, pause, reverse, seek and complete. Times exclude the delay. The manager plays root tweens, and a timeline plays the tweens placed in it.
 class Tween : public Connection::Link, public std::enable_shared_from_this<Tween> {
   public:
-    // The callback `start` runs when the tween starts playing forward after its delay, `update` after every render with the progress, `loop` with the number of the loop that begins, `step` with the index of a timeline step that ends, `complete` when the tween reaches its end in the direction it plays and `cancel` once when it leaves.
+    // The callback `start` runs when the tween starts playing forward after its delay, `update` after every render with the progress, `loop` with the number of the loop that begins, `step` with the index of a timeline step that ends, `complete` when the tween reaches its end in the direction it plays and `cancel` once when the tween ends before it completes.
     struct Callbacks {
         std::function<void()> start{};
         std::function<void(float progress)> update{};
@@ -155,7 +155,7 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Jumps to the end in the direction the tween plays, with or without the callbacks on the way. It has no effect on a tween that repeats forever.
     void complete(bool withCallbacks = true);
 
-    // Stops the tween for good. It runs the `cancel` callback, emits `finished` with `false`, and a tween in a timeline leaves it. The cancel that removes a tween that just completed emits nothing more.
+    // Stops the tween for good and emits `finished` with `false`, and a tween in a timeline leaves it. It runs the `cancel` callback unless the tween stands at the end that it completed at.
     void cancel();
 
     // Cancels the tween when it animates the target, or the tweens of a timeline that do. Returns whether the tween itself was cancelled.
@@ -223,8 +223,8 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Returns the progress to report to the `update` callback.
     [[nodiscard]] virtual float getRenderedProgress() const noexcept;
 
-    // Cancels the tweens a timeline holds.
-    virtual void cancelChildren();
+    // Ends the tweens that a timeline holds, those of a timeline that completed without their `cancel` callback.
+    virtual void endChildren(bool timelineCompleted);
 
     // Drops the tween without running any callback and lets go of everything it holds, which is what shutdown needs before the Lua state closes.
     virtual void discard() noexcept;
@@ -267,7 +267,10 @@ class Tween : public Connection::Link, public std::enable_shared_from_this<Tween
     // Advances a root tween by the elapsed time, spending the delay first.
     void advance(double seconds);
 
-    void end(bool justCompleted);
+    // How a tween ends: `Completed` right after it reported its completion, `Removed` after it completed earlier or with a timeline that completed, and `Cancelled` before it completed.
+    enum class Ending { Completed, Removed, Cancelled };
+
+    void end(Ending ending);
 
     // Callers hold the callbacks while they run them, so a callback that cancels the tween keeps running while the tween lets go of them.
     std::shared_ptr<Callbacks> callbacks;

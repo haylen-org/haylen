@@ -279,7 +279,7 @@ TEST(TweenManagerTest, PlaysEasedProgressWithDelayAndCallbacks) {
     EXPECT_TRUE(tween->isPlaying());
     rig.step(1.0);
     EXPECT_DOUBLE_EQ(box.x, 10.0);
-    EXPECT_EQ(log, (std::vector<std::string>{"start", "25", "100", "complete", "cancel"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"start", "25", "100", "complete"}));
     EXPECT_TRUE(finished);
     EXPECT_FALSE(tween->isAlive());
     EXPECT_EQ(rig.tweens.size(), 0U);
@@ -565,6 +565,43 @@ TEST(TweenManagerTest, CallbacksThatCancelTheTweenStopItWhereItIs) {
     EXPECT_EQ(cancels, 1);
     EXPECT_FALSE(completing->isAlive());
     EXPECT_EQ(rig.tweens.size(), 0U);
+}
+
+// The cancel callback tells of a tween that ends before it completes, so neither a tween that stands at its end nor the tweens of a timeline that completed run theirs.
+TEST(TweenManagerTest, RunsTheCancelCallbackOnlyBeforeTheTweenCompletes) {
+    TweenRig rig;
+    TweenRig::Box box;
+    TweenRig::Box inner;
+    int cancels = 0;
+    const auto count = [&cancels] { ++cancels; };
+    auto staying = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
+    staying->setAutoRemove(false);
+    staying->getCallbacks().cancel = count;
+    auto replayed = rig.tweenX(box, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
+    replayed->setAutoRemove(false);
+    replayed->getCallbacks().cancel = count;
+
+    // The tween of the timeline stands at its start when the timeline completes there.
+    auto held = rig.tweenX(inner, 0.5F, TweenProperty::to(Variant::fromNumber(5.0)), false);
+    held->getCallbacks().cancel = count;
+    auto timeline = std::make_shared<Timeline>();
+    timeline->append(held);
+    timeline->setLoopMode(tweens::LoopMode::PingPong);
+    timeline->setRepeatCount(1);
+    rig.tweens.add(timeline);
+
+    rig.step(1.0);
+    EXPECT_FALSE(timeline->isAlive());
+    EXPECT_FALSE(held->isAlive());
+    EXPECT_DOUBLE_EQ(inner.x, 0.0);
+    staying->cancel();
+    EXPECT_FALSE(staying->isAlive());
+    EXPECT_EQ(cancels, 0);
+
+    replayed->restart();
+    rig.step(0.5);
+    replayed->cancel();
+    EXPECT_EQ(cancels, 1);
 }
 
 // A tween that ended keeps nothing of what it animated while something still holds the tween, also when one of its tracks ends it in the middle of a frame.

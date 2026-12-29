@@ -320,13 +320,13 @@ void Timeline::renderLoop(float loopTime, float previous, int, bool silent) {
     }
 }
 
-void Timeline::cancelChildren() {
+void Timeline::endChildren(bool timelineCompleted) {
     const WalkGuard guard(*this);
 
     for (std::size_t index = 0; index < children.size(); ++index) {
         if (children[index].tween && !children[index].removed) {
             const std::shared_ptr<Tween> tween = children[index].tween;
-            tween->cancel();
+            tween->end(timelineCompleted ? Ending::Removed : Ending::Cancelled);
         }
 
         children[index].removed = true;

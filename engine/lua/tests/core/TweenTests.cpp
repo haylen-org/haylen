@@ -119,7 +119,7 @@ TEST(TweenTest, RunsCallbacksAndControlsHandles) {
     fixture.frames(8, 0.125);
     EXPECT_EQ(fixture.lua("return box.x .. ' ' .. table.concat(log, ',')"), "50.0 start,0.00,0.12,0.25,0.38,0.50,0.62,0.75,0.88,loop 1,1.00,0.88,0.75,0.62,0.50");
     fixture.frames(4, 0.125);
-    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. log[#log - 1] .. ' ' .. log[#log] .. ' ' .. tostring(handle.alive) .. ' ' .. tostring(handle.completed)"), "0.0 done cancel false true");
+    EXPECT_EQ(fixture.lua("return box.x .. ' ' .. log[#log] .. ' ' .. tostring(handle.alive) .. ' ' .. tostring(handle.completed)"), "0.0 done false true");
 
     // clang-format off
     fixture.runLua(R"(
