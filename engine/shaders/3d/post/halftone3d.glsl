@@ -20,7 +20,8 @@ float halftone3d_ink(vec3 color, int ink) {
     if (ink == 3) {
         return black;
     }
-    return black > 0.999 ? 0.0 : clamp((1.0 - color[ink] - black) / (1.0 - black), 0.0, 1.0);
+    // The other inks left above, but a compiler that unrolls the calls refuses a constant index past the three colors even where nothing reaches it, as the OpenGL compiler of NVIDIA does.
+    return black > 0.999 ? 0.0 : clamp((1.0 - color[min(ink, 2)] - black) / (1.0 - black), 0.0, 1.0);
 }
 
 // The share of the pixel that the dots of the four nearest cells cover. A dot of a full ink reaches the corners of its cell.
