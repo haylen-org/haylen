@@ -500,7 +500,7 @@ TEST_F(Renderer2DPlacementTest, DrawsADistanceFieldWithItsStyle) {
     EXPECT_THROW(renderer().drawDistanceField(field), std::logic_error);
 
     field.upload(fixture.engine().getGraphics());
-    const Renderer2D::DistanceFieldStyle style{.outlineWidth = 2.0F, .glowRadius = 6.0F, .light = math::Vec2{20.0F, 24.0F}, .softness = 4.0F};
+    const Renderer2D::DistanceFieldStyle style{.outlineWidth = 2.0F, .glowRadius = 6.0F, .light = math::Vec2{20.0F, 24.0F}, .softness = 0.25F};
     EXPECT_THROW(renderer().drawDistanceField(field, {.softness = 0.0F}), std::invalid_argument);
     EXPECT_THROW(renderer().drawDistanceField(field, {.glowRadius = -1.0F}), std::invalid_argument);
 

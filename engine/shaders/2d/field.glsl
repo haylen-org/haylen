@@ -83,7 +83,7 @@ float field_shadow(vec2 point, float start) {
             lit = 0.0;
             break;
         }
-        lit = min(lit, sizes.z * gap / travelled);
+        lit = min(lit, gap / (sizes.z * travelled));
         travelled += max(gap, least);
     }
     return 1.0 - clamp(lit, 0.0, 1.0);

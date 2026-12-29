@@ -195,7 +195,7 @@ class Renderer2D final : public graphics::FrameSource {
         float threshold = 0.5F;
     };
 
-    // How `drawDistanceField` shows a field over its area, each part over the one before: the shadows that the shapes cast from the light, which the march along the field softens by the softness the farther a shape stands from the point it shades, the glow that fades out over its radius around the shapes, the outline of its width along their edges and the fill inside them. The light and the sizes take the units of the field.
+    // How `drawDistanceField` shows a field over its area, each part over the one before: the shadows that the shapes cast from the light, whose edges the softness widens by that share of the distance from the shape to the point it shades, so a larger softness gives softer shadows, the glow that fades out over its radius around the shapes, the outline of its width along their edges and the fill inside them. The light and the sizes take the units of the field.
     struct DistanceFieldStyle {
         math::Color fill = math::Color::transparent();
         math::Color outlineColor = math::Color::white();
@@ -204,7 +204,7 @@ class Renderer2D final : public graphics::FrameSource {
         float glowRadius = 0.0F;
         std::optional<math::Vec2> light{};
         math::Color shadowColor{0.0F, 0.0F, 0.0F, 0.6F};
-        float softness = 8.0F;
+        float softness = 0.125F;
     };
 
     // A textured draw that a canvas holds: the corners of a sprite, of a piece of a nine-slice or of a baked batch, or the bounds of a block of text, with the label of the texture of the first quad of a draw.

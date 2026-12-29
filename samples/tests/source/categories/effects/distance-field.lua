@@ -12,7 +12,7 @@ local DistanceField = haylen.class('DistanceField', ParticleTest)
 DistanceField.code = [[
 local field = graphics2d.newDistanceField({area = {%d, %d, %d, %d}, columns = %d, rows = %d})
 field:build({occluders = crates, circles = {{center = {x, y}, radius = 90}}, boxes = {pillar}})
-graphics2d.drawDistanceField(field, {light = lamp, softness = 8, glowRadius = 40, outlineWidth = 4})
+graphics2d.drawDistanceField(field, {light = lamp, softness = 0.125, glowRadius = 40, outlineWidth = 4})
 drops:setCollisionField(field)  -- Water bounces off the same shapes.]]
 
 -- The side of a cell of the field in world units, which grows for a view so long that it would need more cells than `most` along a side, and how many cells the field goes on past each edge of the view.
@@ -33,7 +33,7 @@ function DistanceField:init(entry)
     self.orbs = {{center = {0, 0}, radius = 90}}
     self.boxes = {DistanceField.pillar}
     self.shapes = {occluders = self.crates, circles = self.orbs, boxes = self.boxes}
-    self.style = {light = {0, 0}, softness = 8, fill = '#FF3B4566', outlineColor = '#FFFFE6A8', outlineWidth = 4, glowColor = '#C06AA8FF', glowRadius = 40, shadowColor = '#B0101420', layer = 1}
+    self.style = {light = {0, 0}, softness = 0.125, fill = '#FF3B4566', outlineColor = '#FFFFE6A8', outlineWidth = 4, glowColor = '#C06AA8FF', glowRadius = 40, shadowColor = '#B0101420', layer = 1}
     self.shadows = true
     self.paused = false
     self.time = 0
@@ -68,7 +68,7 @@ function DistanceField:enter()
         cursor = true,
         controls = {
             ui.toggle{id = 'shadows', text = 'Shadows from the lamp', checked = self.shadows, onChange = function(event) self.shadows = event.checked end},
-            ui.formField{label = 'Shadow softness', ui.slider{id = 'softness', min = 1, max = 32, value = self.style.softness, showValue = true, decimals = 0, onChange = function(event) self.style.softness = event.value end}},
+            ui.formField{label = 'Shadow softness', ui.slider{id = 'softness', min = 0.03, max = 1, value = self.style.softness, showValue = true, decimals = 2, onChange = function(event) self.style.softness = event.value end}},
             ui.formField{label = 'Glow radius', ui.slider{id = 'glow', min = 0, max = 120, value = self.style.glowRadius, showValue = true, decimals = 0, onChange = function(event) self.style.glowRadius = event.value end}},
             ui.formField{label = 'Outline width', ui.slider{id = 'outline', min = 0, max = 16, value = self.style.outlineWidth, showValue = true, decimals = 0, onChange = function(event) self.style.outlineWidth = event.value end}},
         },

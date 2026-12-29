@@ -353,7 +353,7 @@ TEST_P(GpuRenderer2DTest, DrawsTheFillOutlineAndGlowOfADistanceFieldByItsDistanc
 
 // The shapes of a distance field hide the light from the points behind them, leave the points that the light reaches free as they are and soften the edge between both.
 TEST_P(GpuRenderer2DTest, CastsTheShadowsOfTheShapesOfADistanceField) {
-    constexpr float kSoftness = 6.0F;
+    constexpr float kSoftness = 1.0F / 6.0F;
     constexpr float kStep = 0.25F;
     const math::Circle2D circle{.center = {40.0F, 48.0F}, .radius = 12.0F};
     const math::Rect2D box{76.0F, 44.0F, 20.0F, 20.0F};
@@ -390,7 +390,7 @@ TEST_P(GpuRenderer2DTest, CastsTheShadowsOfTheShapesOfADistanceField) {
             for (float travelled = start; travelled < reach; travelled += kStep) {
                 const float gap = findGap(point + toward * travelled, circle, box);
                 nearest = std::min(nearest, gap);
-                share = std::min(share, kSoftness * gap / travelled);
+                share = std::min(share, gap / (kSoftness * travelled));
             }
 
             const float seen = image->getPixel(x, y).r;

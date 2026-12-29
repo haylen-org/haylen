@@ -49,7 +49,7 @@ TEST_F(DistanceField2DTest, MeasuresShapesAndDrawsThem) {
         require('haylen.scene').push({render = function()
             graphics2d.beginScreen()
             graphics2d.drawDistanceField(field, {fill = '#203040FF', outlineColor = '#FFFFFFFF', outlineWidth = 2, glowColor = '#FF808080', glowRadius = 8, layer = 2})
-            graphics2d.drawDistanceField(field, {light = {10, 90}, shadowColor = '#00000099', softness = 6})
+            graphics2d.drawDistanceField(field, {light = {10, 90}, shadowColor = '#99000000', softness = 0.2})
         end})
     )");
     // clang-format on

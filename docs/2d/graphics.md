@@ -1503,7 +1503,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        graphics2d.drawDistanceField(field, {light = {-260, -120}, softness = 12, fill = '#FF505A6E', outlineWidth = 2, glowColor = '#6080FFFF', glowRadius = 20})
+        graphics2d.drawDistanceField(field, {light = {-260, -120}, softness = 0.08, fill = '#FF505A6E', outlineWidth = 2, glowColor = '#6080FFFF', glowRadius = 20})
     end,
 })
 ```

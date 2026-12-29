@@ -5380,7 +5380,7 @@ Draws one quad over the area of the field that shows, from the back: the shadows
 | `glowRadius` | number | `0` | How far the glow reaches in world units. |
 | `light` | Vec2 | none | The point in the world that casts the shadows of the shapes. Without it the draw has no shadows. |
 | `shadowColor` | Color | `'#99000000'` | The color of the shadows. |
-| `softness` | number | `8` | How soft the edges of the shadows are, where larger values give harder shadows. |
+| `softness` | number | `0.125` | How soft the edges of the shadows are, as a share of the distance from the shape that casts them. An edge that falls 100 units behind its shape is about 12 units wide with `0.125` and 50 units wide with `0.5`. |
 
 A field that never built raises `A distance field draws once its texture is on the device. Upload the field after it builds.`, a negative outline width or glow radius raises `The outline width and the glow radius of a distance field draw must be zero or more.`, and a softness that is not positive raises `The softness of the shadows of a distance field draw must be positive.`.
 
@@ -5400,7 +5400,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        graphics2d.drawDistanceField(field, {light = {-240, -140}, softness = 10, glowColor = '#8060C0FF', glowRadius = 24, fill = '#FF404858', outlineWidth = 2})
+        graphics2d.drawDistanceField(field, {light = {-240, -140}, softness = 0.1, glowColor = '#8060C0FF', glowRadius = 24, fill = '#FF404858', outlineWidth = 2})
     end,
 })
 ```
