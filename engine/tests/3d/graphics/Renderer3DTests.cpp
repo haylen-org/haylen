@@ -1256,6 +1256,20 @@ TEST_F(Renderer3DTest, DrawsTheCausticsOfAWaterBetweenTheTexturesAndTheViewsOfAF
     std::ranges::transform(fixture.engine().getFrameComposer().getPasses(), std::back_inserter(labels), &graphics::FrameComposer::PassInfo::label);
     EXPECT_EQ(std::ranges::count(labels, "haylen-watercaustics3d-pass"), 1);
     EXPECT_LT(std::ranges::find(labels, "haylen-watercaustics3d-pass"), std::ranges::find(labels, "haylen-view3d-pass"));
+
+    // Views that end above the water show no caustics, which draw again once a view reaches under the water.
+    // clang-format off
+    const auto drawsCaustics = [this, &water](double time) {
+        water->setTime(time);
+        fixture.frames(1);
+        return std::ranges::any_of(fixture.engine().getFrameComposer().getPasses(), [](const graphics::FrameComposer::PassInfo& pass) { return pass.label == "haylen-watercaustics3d-pass"; });
+    };
+    // clang-format on
+    camera.position = {0.0F, 5.0F, 0.0F};
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), math::Math::kHalfPi);
+    EXPECT_FALSE(drawsCaustics(3.0));
+    camera.rotation = math::Quat::fromAxisAngle(math::Vec3::right(), -math::Math::kHalfPi);
+    EXPECT_TRUE(drawsCaustics(4.0));
 }
 
 // An effect of the scene runs on the light of the view before its antialiasing, through the projection with the jitter of the frame, and an effect of the lens after it, through the projection without the jitter, whatever order the camera names them in.

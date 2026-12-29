@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "3d/graphics/ObliqueView3D.hpp"
 #include "3d/graphics/Underwater3D.hpp"
 #include "3d/graphics/WaterCaustics3D.hpp"
 #include "3d/graphics/WaterDetail3D.hpp"
@@ -21,6 +22,9 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/RenderGraph.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Frustum3D.hpp"
+#include "haylen/math/Mat4.hpp"
+#include "haylen/math/Plane3D.hpp"
 #include "haylen/math/Sphere3D.hpp"
 
 namespace haylen::graphics3d {
@@ -46,6 +50,12 @@ struct Water3D::State {
     // Gives the caustics of the time to the world and has the frame draw them before its views, or takes them back.
     void moveCaustics(const Water3D& water, RenderWorld3D& world, double time);
 
+    // Finds the places of the instances of the water again once a material of the world changed.
+    void findPlaces(const RenderWorld3D& world);
+
+    // Whether a view reaches a visible instance of the water in its world.
+    [[nodiscard]] bool isInSight(const RenderWorld3D::View& view);
+
     // Whether the mesh of a visible instance of the water in the world lies over a point, seen from straight above.
     [[nodiscard]] bool covers(const RenderWorld3D& world, math::Vec3 point);
 
@@ -70,6 +80,9 @@ struct Water3D::State {
     // Where the camera of the first view of the frame stood, the frame of that view, and whether a frame showed the water before anything pushed it.
     math::Vec3 viewer{};
     std::optional<std::uint64_t> seen;
+
+    // Whether a view of that frame reaches under the lowest trough of the long waves, where the caustics show.
+    bool seenBelow = false;
 
     // The frame whose views the mirror draws.
     std::optional<std::uint64_t> mirrored;
@@ -425,7 +438,9 @@ void Water3D::State::moveCaustics(const Water3D& water, RenderWorld3D& world, do
         return;
     }
 
-    if (caustics->holds(time)) {
+    // The views of a frame that all end above the water show none of its caustics.
+    const bool unseen = seen == kit->getPrograms().getFrame() && !seenBelow;
+    if (unseen || caustics->holds(time)) {
         return;
     }
 
@@ -435,19 +450,41 @@ void Water3D::State::moveCaustics(const Water3D& water, RenderWorld3D& world, do
     composer.getRenderGraph().addStep("haylen-watercaustics3d", [drawn = caustics, &device, &composer, time](const graphics::RenderGraph&) { drawn->draw(device, composer, time); });
 }
 
-bool Water3D::State::covers(const RenderWorld3D& world, math::Vec3 point) {
-    const RenderWorld3D::Instances instances = world.getInstances();
-    if (placesVersion != world.getMaterialsVersion()) {
-        places.clear();
-        for (std::size_t place = 0; place < instances.materials.size(); ++place) {
-            if (std::ranges::find(instances.materials[place], *options.material) != instances.materials[place].end()) {
-                places.push_back(place);
-            }
-        }
-
-        placesVersion = world.getMaterialsVersion();
+void Water3D::State::findPlaces(const RenderWorld3D& world) {
+    if (placesVersion == world.getMaterialsVersion()) {
+        return;
     }
 
+    const RenderWorld3D::Instances instances = world.getInstances();
+    places.clear();
+    for (std::size_t place = 0; place < instances.materials.size(); ++place) {
+        if (std::ranges::find(instances.materials[place], *options.material) != instances.materials[place].end()) {
+            places.push_back(place);
+        }
+    }
+
+    placesVersion = world.getMaterialsVersion();
+}
+
+// The bounds are the ones that the view culls its instances by, so the answer never leaves out water that the view draws.
+bool Water3D::State::isInSight(const RenderWorld3D::View& view) {
+    findPlaces(*view.world);
+    const RenderWorld3D::Instances instances = view.world->getInstances();
+    const Camera3D& camera = view.camera;
+    const math::Mat4 viewProjection = camera.getProjectionMatrix(view.pixels, math::Mat4::DepthRange::ZeroToOne, false) * camera.getViewMatrix();
+    const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, math::Mat4::DepthRange::ZeroToOne);
+    // clang-format off
+    return std::ranges::any_of(places, [&instances, &camera, &frustum](std::size_t place) {
+        const bool shown = instances.visible[place] != 0 && (instances.layers[place] & camera.layers) != 0;
+        const bool reached = instances.culled[place] == 0 || frustum.classify(instances.bounds[place]) != math::Frustum3D::Containment::Outside;
+        return shown && reached;
+    });
+    // clang-format on
+}
+
+bool Water3D::State::covers(const RenderWorld3D& world, math::Vec3 point) {
+    findPlaces(world);
+    const RenderWorld3D::Instances instances = world.getInstances();
     for (const std::size_t place : places) {
         if (instances.visible[place] == 0) {
             continue;
@@ -501,7 +538,7 @@ Water3D::Effect Water3D::getEffect(const RenderWorld3D& world, const RenderWorld
 
 void Water3D::precede(Renderer3D& renderer, const RenderWorld3D::View& view) {
     const Options& options = state->options;
-    if (!state->kit->isRunning() || options.reflections != Reflections::Planar || !state->kit->getMirrorRefusal().empty()) {
+    if (!state->kit->isRunning() || options.reflections != Reflections::Planar || !state->kit->getMirrorRefusal().empty() || !state->isInSight(view)) {
         return;
     }
 
@@ -525,7 +562,18 @@ void Water3D::see(const RenderWorld3D::View& view) {
     const std::uint64_t frame = state->kit->getPrograms().getFrame();
     if (std::exchange(state->seen, frame) != frame) {
         state->viewer = view.viewer;
+        state->seenBelow = false;
     }
+
+    if (!state->options.caustics || state->seenBelow) {
+        return;
+    }
+
+    // The eyes of a stereo view stand beside its camera, so such a view counts as one that reaches the water.
+    const Options& options = state->options;
+    Camera3D under = view.camera;
+    under.obliquePlane = math::Plane3D::fromPoint(-math::Vec3::up(), {0.0F, options.level - options.waves.getMaxHeight(), 0.0F});
+    state->seenBelow = view.camera.stereo || ObliqueView3D::reachesPlane(under, view.pixels);
 }
 
 // Every view of a frame draws the same water, so it moves with the first one. The time of the frame before stays the one that it showed, so its motion vectors end with the frame after it stops.

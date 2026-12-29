@@ -892,7 +892,7 @@ Water mirrors the light of the sky and of the [reflection probes](reflection-pro
 | `'screen'` | Also the opaque surfaces that the view already shows. What stands outside the view or hides behind something is missing, and the sky takes its place. | A search of up to 32 steps over the screen for each pixel of water. | On water that transmits light, a material with a `transmission` above 0. |
 | `'planar'` | The whole world, as still water mirrors it, tilted by the waves. | The world draws once more for each view, at the `reflectionScale` of its size. | On every device that blends into textures of half floats and filters them. |
 
-A lake with a village on its shore looks best with `'planar'`, and an open sea with a few boats does well with `'screen'` or `'sky'`. The `reflectionScale`, 0.5 by default, makes the mirrored view smaller, and `reflectionLayers` holds the bits of the layers that it draws, such as 1 for the first layer alone while the grass of the shore stands in the second. The mirrored view leaves the water itself out and draws without the effects of the screen.
+A lake with a village on its shore looks best with `'planar'`, and an open sea with a few boats does well with `'screen'` or `'sky'`. The `reflectionScale`, 0.5 by default, makes the mirrored view smaller, and `reflectionLayers` holds the bits of the layers that it draws, such as 1 for the first layer alone while the grass of the shore stands in the second. The mirrored view leaves the water itself out and draws without the effects of the screen. It draws only for a view that reaches a visible mesh of the water, so a lake behind the camera costs no second view.
 
 ```lua
 local surface = graphics3d.newMaterial({preset = 'water', alphaMode = 'opaque', transmission = 1})
@@ -910,7 +910,7 @@ On the bed of a sunny pool, the waves gather the light into a net of bright line
 local pool = world:addWater({material = surface, waves = waves, level = 1.2, caustics = true, causticsArea = 4, causticsDepth = 1.5})
 ```
 
-Every directional light that shines down then draws the net on whatever its light reaches under the lowest wave, times its color and with its shadows, so a fish under a boat stays dark. The lines are sharpest `causticsDepth` meters down, 2 by default, and blur above and below that depth. The net is one square of `causticsArea` meters, 6 by default, that repeats, so a small pool takes a small one and a lagoon a larger one. The option `causticsSize` gives the texels along the square, 128, 256 by default, or 512. The water draws the square once for each frame in which its time moves. The net comes from ripples of its own and not from the waves that show.
+Every directional light that shines down then draws the net on whatever its light reaches under the lowest wave, times its color and with its shadows, so a fish under a boat stays dark. The lines are sharpest `causticsDepth` meters down, 2 by default, and blur above and below that depth. The net is one square of `causticsArea` meters, 6 by default, that repeats, so a small pool takes a small one and a lagoon a larger one. The option `causticsSize` gives the texels along the square, 128, 256 by default, or 512. The water draws the square once for each frame in which its time moves and a view reaches under its `level`. The net comes from ripples of its own and not from the waves that show.
 
 Keep these in mind:
 
