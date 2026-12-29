@@ -24,7 +24,7 @@ StageInput.selectedOutline = {color = '#FFFFFFFF', width = 3, hiddenOpacity = 0.
 
 -- The length of the arrows of the gizmo of the selected handle in points of the screen, the shares of that length where the automatic run may press an arrow, in the order it tries them, and the room in points around the arrows, their cones and squares that the name of the handle stays off.
 StageInput.gizmoSize = 120
-StageInput.gizmoGrips = {0.75, 0.6, 0.9, 0.5}
+StageInput.gizmoGrips = {0.75, 0.6, 0.9, 0.5, 0.35}
 StageInput.gizmoRoom = 16
 
 -- How long a press of the action button may last to count as a tap rather than a hold.
@@ -747,11 +747,12 @@ function StageInput:followTourArrow(handle, tour, step)
     self:checkTourArrow(handle, arrow)
 end
 
--- The point of the screen where the automatic run presses the arrow of the gizmo whose middle shows at `middle` and whose arrow runs over `offset` on the screen: the first share of `StageInput.gizmoGrips` whose point lies clear of the marker of every other handle, since a press on a marker takes its handle, or `nil` when the marker of another handle covers every one.
+-- The point of the screen where the automatic run presses the arrow of the gizmo whose middle shows at `middle` and whose arrow runs over `offset` on the screen: the first share of `StageInput.gizmoGrips` whose point lies inside the view of the pane of the handle, past whose edge the arrow does not show, and clear of the marker of every other handle, since a press on a marker takes its handle, or `nil` when no share has such a point.
 function StageInput:arrowGrip(handle, middle, offset)
+    local view = self.test.orbit.panes[handle.pane].view
     for _, share in ipairs(StageInput.gizmoGrips) do
         local point = middle + offset * share
-        local clear = true
+        local clear = view == nil or view:contains(point)
         for _, other in ipairs(self.handles) do
             if other ~= handle and self:markerDistance(other, point.x, point.y) <= StageInput.handleRadius then
                 clear = false
@@ -809,7 +810,7 @@ function StageInput:checkTourArrowBesideMarker(handle, arrow)
     if claimed then
         detail = string.format('The arrow %s took the press beside the marker of %s.', arrow.name, other.text)
     elseif not grip then
-        detail = string.format('The marker of %s covers every point where the run presses the arrow %s.', other.text, arrow.name)
+        detail = string.format('The marker of %s or the edge of the view takes every point where the run presses the arrow %s.', other.text, arrow.name)
     else
         detail = string.format('The press at the arrow %s beside the marker of %s did not take it.', arrow.name, other.text)
     end
@@ -891,7 +892,7 @@ function StageInput:checkTourArrow(handle, arrow)
     local moved = arrow.claimed and StageInput.isFinite(target) and math.abs(along) > 1.0e-4 and across:length() < 1.0e-3
     local detail
     if not arrow.from then
-        detail = string.format('The markers of other handles cover every point where the run presses the arrow %s.', arrow.name)
+        detail = string.format('The markers of other handles or the edge of the view take every point where the run presses the arrow %s.', arrow.name)
     elseif not arrow.claimed then
         detail = string.format('The press at the arrow %s of the gizmo did not take it.', arrow.name)
     else

@@ -21,8 +21,8 @@ BehaviorGraphs.wind = 0.8
 BehaviorGraphs.copies = {{text = 'Left', at = m.vec3(-1.45, 0, 0)}, {text = 'Right', at = m.vec3(1.45, 0, 0)}}
 BehaviorGraphs.box = m.box3d({-1.35, 0, -1.35}, {1.35, 2.3, 1.35})
 
--- The middle of the door under its hinge, and the seconds at which the test acts by itself.
-BehaviorGraphs.doorMiddle = m.vec3(0.19, 0.28, 0)
+-- The middle of the third of the four planks of the door, from its hinge, since a ray between two planks passes the door, and the seconds at which the test acts by itself.
+BehaviorGraphs.doorPlank = m.vec3(0.2375, 0.28, 0)
 BehaviorGraphs.steps = {
     {at = 0.5, run = function(self) self:pressDoor(1) end},
     {at = 0.9, run = function(self) self:lightLamp(2, true) end},
@@ -107,10 +107,10 @@ function BehaviorGraphs:pressAlong(ray)
     return hit
 end
 
--- The ray from the camera to the middle of the door of a cottage.
+-- The ray from the camera to a plank of the door of a cottage.
 function BehaviorGraphs:rayToDoor(index)
     local from = self:eye().position
-    return m.ray3d(from, self.cottages[index].door:toWorld(BehaviorGraphs.doorMiddle) - from)
+    return m.ray3d(from, self.cottages[index].door:toWorld(BehaviorGraphs.doorPlank) - from)
 end
 
 function BehaviorGraphs:pressDoor(index)
