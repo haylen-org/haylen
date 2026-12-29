@@ -22,10 +22,10 @@ blade:update(dt)  -- Then blade:draw() in the canvas.]]
 -- The curve runs from the width of the start at 0 to that of the end at 1, and the times place the three colors over the life of a point.
 TrailsRibbons.wedge = {widthCurve = 'linear', colorTimes = {}}
 TrailsRibbons.spindle = {widthCurve = {points = {1, 0, 1}}, colorTimes = {0, 0.12, 1}}
--- The edge of the festival square, the line in front of it that everything stands on, and the hands of the adventurer, which the sword points away from.
+-- The edge of the festival square, the line in front of it that everything stands on, and the front fist of the adventurer, which holds the grip of the sword.
 TrailsRibbons.square, TrailsRibbons.stand = 300, 370
-TrailsRibbons.hands = {-10, 275}
-TrailsRibbons.reach = 400
+TrailsRibbons.hands = {-10, 287}
+TrailsRibbons.reach = 337
 -- How far behind its tip the blade of the sword ends in its guard.
 TrailsRibbons.blade = 300
 TrailsRibbons.neon = {'#FFFF40C0', '#FF40E0FF', '#FFB0FF40', '#FFFFB030'}
@@ -49,7 +49,7 @@ end
 
 function TrailsRibbons:enter()
     self:frame{
-        hint = 'The blade follows the cursor: swing it with the mouse, a finger, the arrows, WASD or a stick. The neon sparks on the left draw a ribbon each, and a wisp circles on the right.',
+        hint = 'The sword points at the cursor: swing it with the mouse, a finger, the arrows, WASD or a stick. The neon sparks on the left draw a ribbon each, and a wisp circles on the right.',
         code = TrailsRibbons.code,
         cursor = true,
         controls = {
@@ -78,10 +78,9 @@ function TrailsRibbons:update(dt)
         self.swinging = false
     end
     if self.swinging then
-        local angle, hands = -1.2 + math.sin(self.time * 3) * 1.3, TrailsRibbons.hands
-        self.blade.x, self.blade.y = hands[1] + math.cos(angle) * TrailsRibbons.reach, hands[2] + math.sin(angle) * TrailsRibbons.reach
+        self:swing(-1.2 + math.sin(self.time * 3) * 1.3)
     else
-        self.blade.x, self.blade.y = self.cursorX, self.cursorY
+        self:swing(math.atan(self.cursorY - TrailsRibbons.hands[2], self.cursorX - TrailsRibbons.hands[1]))
     end
     self.wisp.x, self.wisp.y = 760 + math.cos(self.time * 2.2) * 260, -40 + math.sin(self.time * 3.1) * 200
     ParticleTest.updateAll(self.ribbons, dt)
@@ -89,7 +88,13 @@ function TrailsRibbons:update(dt)
     self:report('%d sparks draw ribbons of %d points, and the blade keeps %d points for %.2f seconds.', self.sparks.count, self.length, self.blade.count, self.lifetime)
 end
 
--- Draws the sword whose tip lies at the blade ribbon and that points away from the hands of the adventurer.
+-- Puts the tip of the sword at its reach from the fist, in the direction of `angle`.
+function TrailsRibbons:swing(angle)
+    local hands, reach = TrailsRibbons.hands, TrailsRibbons.reach
+    self.blade.x, self.blade.y = hands[1] + math.cos(angle) * reach, hands[2] + math.sin(angle) * reach
+end
+
+-- Draws the sword whose tip lies at the blade ribbon and that points away from the fist of the adventurer.
 function TrailsRibbons:drawSword()
     local x, y, hands = self.blade.x, self.blade.y, TrailsRibbons.hands
     local angle = math.atan(y - hands[2], x - hands[1])

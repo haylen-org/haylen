@@ -202,10 +202,10 @@ function Spatial:drawPond()
     end
     for _, pad in ipairs(kPads) do
         local x, y, size, turn, blossom = pad[1], pad[2], pad[3], pad[4], pad[5]
-        graphics2d.draw(self.pond, x + 5, y + 9, {source = kPad, width = size, height = size, rotation = turn, color = '#50001018', layer = 5})
-        graphics2d.draw(self.pond, x, y, {source = kPad, width = size, height = size, rotation = turn, layer = 6})
+        graphics2d.draw(self.pond, x + 5, y + 9, {source = kPad, width = size, height = size * kPad[4] / kPad[3], rotation = turn, color = '#50001018', layer = 5})
+        graphics2d.draw(self.pond, x, y, {source = kPad, width = size, height = size * kPad[4] / kPad[3], rotation = turn, layer = 6})
         if blossom then
-            graphics2d.draw(self.pond, x - 8, y - 8, {source = kBlossom, width = size * 0.5, height = size * 0.5, layer = 7})
+            graphics2d.draw(self.pond, x - 8, y - 8, {source = kBlossom, width = size * 0.5, height = size * 0.5 * kBlossom[4] / kBlossom[3], layer = 7})
         end
     end
     Art.frame(kArea, 8)

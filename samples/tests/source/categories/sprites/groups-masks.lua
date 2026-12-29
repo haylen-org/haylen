@@ -107,7 +107,9 @@ function GroupsMasks:drawPortrait(rect)
         graphics2d.drawCircle(x, y, radius, '#FFFFFFFF')
     end)
     graphics2d.drawShape({x - 140, y - 140, 280, 280}, {texture = self.sky})
-    graphics2d.draw(self.images.terrain, x, y + 70, {source = {16, 16, 128, 128}, width = 300, height = 150, pivotY = 0})
+    for side = 0, 1 do
+        graphics2d.draw(self.images.terrain, x, y + 70, {source = {16, 16, 128, 128}, width = 150, height = 150, pivotX = side, pivotY = 0})
+    end
     graphics2d.draw(self.hero, x, y + 96, {scaleX = 200 / self.hero.height, scaleY = 200 / self.hero.height, pivotY = 1, layer = 1})
     graphics2d.popMask()
     graphics2d.drawRing(x, y, radius + 4, 8, '#FFFFC93C', {layer = 2})

@@ -416,7 +416,7 @@ Particle emitters from Lua tables, effect files and composite effects: bursts, d
 | `PRT-029` | Sub-emitters | Rain that splashes where it dies, fireworks whose stars crackle when they die, debris that raises dust at every hit and comets that leave dust while they live, with "inheritColor" and "inheritVelocity". |  |
 | `PRT-030` | Composite effects | An explosion of six parts with delays and a campfire of four parts from composite effect files, moved, scaled and turned as one, with the smoke switched off through "emitter". |  |
 | `PRT-031` | Lights and shading | A night clearing lit by a flickering fire "light", embers and fireflies with "particleLights", flames with "emission" and "unshaded" runes, next to the same scene unlit. |  |
-| `PRT-032` | Trails and ribbons | Neon sparks that each draw a "trail", and a blade ribbon of "newTrail" that follows the cursor with its width and lifetime on sliders. |  |
+| `PRT-032` | Trails and ribbons | Neon sparks that each draw a "trail", and a blade ribbon of "newTrail" behind a sword that points at the cursor, with its width and lifetime on sliders. |  |
 | `PRT-033` | Pixel art effects | Pixel leaves, explosions, coins, smoke and flames with "pixelSnap", "rotationStep" and "steps", next to the same effects without them. |  |
 | `PRT-036` | Fire | A torch of flames, embers and smoke from three emitters, each with its switch, that follows the cursor in its own glow. |  |
 | `PRT-037` | Fireworks | Rockets with trails over a sleeping village that burst into balls, rings and golden willows of stars and light it up. |  |

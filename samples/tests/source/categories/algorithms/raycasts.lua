@@ -33,6 +33,8 @@ local kWalls = {{{-500, -400}, {-500, -120}}, {{-300, 100}, {-60, 360}}, {{150, 
 local kFrame = {-780, -420, 1560, 840}
 -- Where the ray aims while the pointer is away from the play area: at the circle, past the rectangle.
 local kAim = {-180, 200}
+-- The boat in its image, whose bow points up.
+local kBoat = {77, 14, 103, 228}
 local kGrid = {columns = 12, rows = 16, cell = 32, x = 380, y = -256}
 -- Every kind of shape has a caption by it, so each cast names what it reads.
 local kCaptions = {
@@ -104,7 +106,9 @@ function Raycasts:enter()
     end
     self.tree = spatial2d.newAabbTree()
     for index = 1, 12 do
-        local box = {-250 + (index % 4) * 110 + self.random:range(-20, 20), -340 + (index // 4) * 40 + self.random:range(-10, 10), self.random:range(30, 70), 24}
+        local x, y = -250 + (index % 4) * 110 + self.random:range(-20, 20), -340 + (index // 4) * 40 + self.random:range(-10, 10)
+        local length = self.random:range(36, 70)
+        local box = {x, y, length, length * kBoat[3] / kBoat[4]}
         self.tree:set({id = index, box = box}, box)
     end
     self.cast = {rays = {}}
@@ -245,7 +249,7 @@ function Raycasts:drawSea()
     -- The boats lie along their boxes, whose bows point up in the image.
     for _, value in ipairs(self.tree:query({-2000, -2000, 4000, 4000})) do
         local box = value.box
-        graphics2d.draw(self.boat, box[1] + box[3] / 2, box[2] + box[4] / 2, {source = {77, 14, 103, 228}, width = box[4], height = box[3], rotation = math.pi / 2, layer = -9})
+        graphics2d.draw(self.boat, box[1] + box[3] / 2, box[2] + box[4] / 2, {source = kBoat, width = box[4], height = box[3], rotation = math.pi / 2, layer = -9})
         graphics2d.drawShape(box, {radius = 3, color = '#00000000', borderWidth = 2, borderColor = '#FFFFD84A', layer = -8})
     end
 end

@@ -23,7 +23,7 @@ print(Hero('Ana'):is(Unit), Dragon:is(Flyer), Hero('Ana') == Hero('Ana'))]]
 -- How each kind of unit draws: its sheet, the cells of its frames in a grid of cells of 256 pixels, how fast they play, how tall it stands and where its feet are in its cells.
 local kLooks = {
     Hero = {sheet = 'sprites/sheets/walker.png', columns = 8, frames = {8, 9, 10, 11, 12, 13, 14, 15}, rate = 12, size = 150, feet = 248 / 256},
-    Bat = {sheet = 'events/bat.png', columns = 2, frames = {0, 1}, rate = 8, size = 110, feet = 0.5},
+    Bat = {sheet = 'events/bat.png', columns = 2, frames = {0, 1}, rate = 8, size = 118, feet = 0.5},
     Dragon = {sheet = 'events/dragon.png', columns = 2, frames = {0, 1}, rate = 4, size = 170, feet = 248 / 256},
 }
 -- The meadow holds this many units, each in a lane of its own, and a new unit past them takes the place of the oldest.
