@@ -335,7 +335,7 @@ TEST_F(NetworkExtensionsTest, SignsThePlayerInWhileTheOwnerLasts) {
     EXPECT_EQ(authenticator.getWaitingCount(), 1U);
     EXPECT_EQ(authenticator.getLastOptions(), core::Variant::fromMap({{"silent", core::Variant::fromBool(true)}}));
 
-    authenticator.answer(AuthenticatorClient::Outcome::SignedIn, "account-7", "Ana", "proof");
+    authenticator.answer("account-7", "Ana", "proof");
     EXPECT_EQ(account, "account-7/Ana");
     EXPECT_EQ(ticket, "proof");
 
@@ -343,7 +343,7 @@ TEST_F(NetworkExtensionsTest, SignsThePlayerInWhileTheOwnerLasts) {
     core::LifetimeSource gone;
     getNet().signIn("test.Account", core::Variant(), gone.getLifetime(), [&account](const AuthenticatorClient::SignIn&) { account = "heard"; });
     gone.end();
-    authenticator.answer(AuthenticatorClient::Outcome::SignedIn, "account-7", "Ana", "");
+    authenticator.answer("account-7", "Ana", "");
     EXPECT_FALSE(account.has_value());
 
     getNet().signOut("test.Account");
@@ -360,7 +360,7 @@ TEST_F(NetworkExtensionsTest, FailsTheSignInOfAnAuthenticatorThatNeverAnswers) {
     std::vector<std::string> failures;
     // clang-format off
     const auto hear = [&failures](const AuthenticatorClient::SignIn& signIn) {
-        ASSERT_EQ(signIn.outcome, AuthenticatorClient::Outcome::Failed);
+        EXPECT_EQ(signIn.code, "failed");
         failures.emplace_back(signIn.message);
     };
     // clang-format on

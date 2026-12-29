@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9e5e62971879c5e60807714dcc8829792ec03c25f9ca4999fb5a0843b070e0ae`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `04c33d68803dbe7e429e758bb1a51ea8873358c311f27817bfffa71cfa747b5a`.
 #pragma once
 
 #include <array>
@@ -60,14 +60,14 @@ class AuthenticatorClientBinding final {
 
     static void pushNetAuthenticatorSignIn(lua_State* L, const haylen::net::AuthenticatorClient::SignIn& value) {
         lua_createtable(L, 0, 5);
-        haylen::lua::Stack::push(L, value.outcome);
-        lua_setfield(L, -2, "outcome");
         haylen::lua::Stack::push(L, value.account);
         lua_setfield(L, -2, "account");
         haylen::lua::Stack::push(L, value.name);
         lua_setfield(L, -2, "name");
         haylen::lua::ContractValues::pushBytes(L, value.ticket);
         lua_setfield(L, -2, "ticket");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
         haylen::lua::Stack::push(L, value.message);
         lua_setfield(L, -2, "message");
     }

@@ -542,7 +542,7 @@ TEST_F(ScriptedPluginTest, ContributesToARegistryOfTheContractUntilItStops) {
     EXPECT_EQ(seen, "absent");
 }
 
-// The authenticator of the plugin `accounts` answers with a promise, so a sign-in waits for it: its value is the account, and its failure is the failure of the sign-in, with the state that its code names or as a plain failure with its sentence.
+// The authenticator of the plugin `accounts` answers with a promise, so a sign-in waits for it: its value is the account, and its failure is the failure of the sign-in, with its code and its sentence.
 TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
     // clang-format off
     test::LuaFixture fixture({
@@ -558,7 +558,7 @@ TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
                     if options.failure then
                         error(options.failure)
                     end
-                    return {outcome = 'signedIn', account = 'account-7', name = 'Ana'}
+                    return {account = 'account-7', name = 'Ana'}
                 end)
             end
 
@@ -581,7 +581,7 @@ TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
     });
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #answers") == "3"; }));
-    EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "account-7 | cancelled: The player turned the sign-in down. | failed: The account server is down.");
+    EXPECT_EQ(fixture.lua("return table.concat(answers, ' | ')"), "account-7 | cancelled: Closed. | offline: The account server is down.");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

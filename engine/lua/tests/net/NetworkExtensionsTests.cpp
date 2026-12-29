@@ -1,11 +1,13 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Variant.hpp"
-#include "haylen/net/AuthenticatorClient.hpp"
 #include "haylen/net/AuthenticatorsClient.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/MatchmakersClient.hpp"
@@ -276,20 +278,26 @@ TEST_F(NetworkExtensionsTest, SignsThePlayerInAndOutFromLua) {
         net = require('haylen.net')
         require('async').spawn(function()
             account = net.signInAsync('test.Account', {parameters = {silent = true}}):await()
-            local _, message, failure = net.signInAsync('test.Account'):await()
-            refused = failure.code .. ': ' .. message
+            failures = {}
+            for index = 1, 4 do
+                local _, message, failure = net.signInAsync('test.Account'):await()
+                failures[index] = failure.code .. ': ' .. message
+            end
         end)
     )");
     // clang-format on
     ASSERT_EQ(authenticator.getWaitingCount(), 1U);
     EXPECT_EQ(authenticator.getLastOptions(), haylen::core::Variant::fromMap({{"silent", haylen::core::Variant::fromBool(true)}}));
-    authenticator.answer(haylen::net::AuthenticatorClient::Outcome::SignedIn, "account-7", "Ana", "proof");
+    authenticator.answer("account-7", "Ana", "proof");
     ASSERT_TRUE(fixture.frameUntil([&] { return authenticator.getWaitingCount() == 1; }));
-    authenticator.answer(haylen::net::AuthenticatorClient::Outcome::Cancelled, "", "", "");
-    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(refused ~= nil)") == "true"; }));
+    for (const auto& [code, message] : std::to_array<std::pair<std::string_view, std::string_view>>({{"cancelled", ""}, {"offline", "The device has no network."}, {"test.banned", "The account is banned."}, {"", "The service is down."}})) {
+        ASSERT_TRUE(fixture.frameUntil([&] { return authenticator.getWaitingCount() == 1; }));
+        authenticator.fail(code, message);
+    }
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #failures") == "4"; }));
 
     EXPECT_EQ(fixture.lua("return account.id .. ' ' .. account.name .. ' ' .. account.ticket"), "account-7 Ana proof");
-    EXPECT_EQ(fixture.lua("return refused"), "cancelled: The player turned the sign-in down.");
+    EXPECT_EQ(fixture.lua("return table.concat(failures, ' ')"), "cancelled: The player turned the sign-in down. offline: The device has no network. test.banned: The account is banned. failed: The service is down.");
     fixture.runLua("net.signOut('test.Account')");
     EXPECT_EQ(authenticator.getSignOutCount(), 1U);
     EXPECT_NE(fixture.lua("net.signInAsync('test.Account', {silent = true})").find(R"(Unknown option "silent".)"), std::string::npos);
@@ -311,8 +319,8 @@ TEST_F(NetworkExtensionsTest, GivesUpASignInWhenTheOwnerOrTheCancellationEndsFir
     // clang-format on
 
     EXPECT_EQ(check.settle(), "");
-    authenticator.answer(haylen::net::AuthenticatorClient::Outcome::SignedIn, "account-7", "Ana", "");
-    authenticator.answer(haylen::net::AuthenticatorClient::Outcome::Failed, "", "", "");
+    authenticator.answer("account-7", "Ana", "");
+    authenticator.fail("failed", "The service is down.");
     fixture.frames(2);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }

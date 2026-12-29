@@ -17,7 +17,7 @@
         {"name": "badData", "documentation": "The other side sent bytes that break the form of its protocol."},
         {"name": "serverFull", "documentation": "The server holds as many players as it takes."},
         {"name": "versionMismatch", "documentation": "The other side runs another version of Haylen, or the players of a lobby another version of the app."},
-        {"name": "sessionExpired", "documentation": "The time to join again as the same player ran out."},
+        {"name": "sessionExpired", "documentation": "The time to join again as the same player ran out, or the saved sign-in of the player did, who then signs in again."},
         {"name": "serverMismatch", "documentation": "The server is not the one that the key of the session names."},
         {"name": "tokenRequired", "documentation": "The server takes only players with a connect token."},
         {"name": "tokenInvalid", "documentation": "The connect token carries another signature or names another server."},
@@ -26,7 +26,11 @@
         {"name": "notFound", "documentation": "No lobby has the ID or the invite code."},
         {"name": "lobbyFull", "documentation": "The lobby holds as many members as it takes."},
         {"name": "lobbyLocked", "documentation": "The owner of the lobby locked it, so nobody joins it."},
-        {"name": "removed", "documentation": "The owner of the lobby removed the player."}
+        {"name": "removed", "documentation": "The owner of the lobby removed the player."},
+        {"name": "cancelled", "documentation": "The player turned the sign-in down."},
+        {"name": "refused", "documentation": "The service of the account does not let the player in, such as a banned account or one that does not own the game."},
+        {"name": "offline", "documentation": "The device has no network, or the service of the account cannot be reached."},
+        {"name": "unsupported", "documentation": "The device or the platform lacks the service of the account."}
       ]
     }
   ],
@@ -1224,37 +1228,12 @@
       "name": "Authenticator",
       "documentation": "A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers.",
       "lua": {"module": "haylen.net"},
-      "enums": [
-        {
-          "name": "Outcome",
-          "documentation": "How a sign-in ended.",
-          "values": [
-            {
-              "name": "signedIn",
-              "documentation": "The player signed in."
-            },
-            {
-              "name": "cancelled",
-              "documentation": "The player turned the sign-in down."
-            },
-            {
-              "name": "failed",
-              "documentation": "The sign-in failed, for the reason of its message."
-            }
-          ]
-        }
-      ],
       "structs": [
         {
           "name": "SignIn",
           "documentation": "How a sign-in ended, with the account, which stays valid while the callback runs.",
-          "failure": {"state": "outcome", "states": ["failed", "cancelled"], "message": "message"},
+          "failure": {"code": "code", "message": "message"},
           "fields": [
-            {
-              "name": "outcome",
-              "type": "enum<Outcome>",
-              "documentation": "How the sign-in ended."
-            },
             {
               "name": "account",
               "type": "string",
@@ -1271,9 +1250,14 @@
               "documentation": "The proof of the account for the backend of the game, which may be empty."
             },
             {
+              "name": "code",
+              "type": "string",
+              "documentation": "The code of the failure that apps compare, which is empty once the player signed in and stands for `failed` when only the message tells the failure: `cancelled` when the player turned the sign-in down, `refused` when the service does not let the account in, `offline` when the service cannot be reached, `sessionExpired` when the saved sign-in ran out, `unsupported` when the device or the platform lacks the service, `failed` for anything else, or a code of the plugin that starts with its ID."
+            },
+            {
               "name": "message",
               "type": "string",
-              "documentation": "The sentence of a sign-in that failed, or an empty text."
+              "documentation": "The sentence of a sign-in that failed, or an empty text. A sign-in that the player turned down needs none."
             }
           ]
         }

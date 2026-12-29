@@ -726,7 +726,7 @@ Signs the player in with the authenticator that a plugin added under the name `a
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end gives the sign-in up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the sign-in up. |
 
-When the player turns the sign-in down, the promise rejects with the code `cancelled` and `The player turned the sign-in down.`, which never reaches the error screen. A sign-in that fails rejects with the code `failed` and the sentence of the authenticator, and one that is given up rejects with the code `cancelled`. An authenticator that leaves the app or lets the sign-in go without an answer fails it with the code `failed` too.
+A sign-in that fails rejects with the sentence of the authenticator and its code: `cancelled` when the player turned the sign-in down, `refused` when the service does not let the account in, `offline` when the service cannot be reached, `sessionExpired` when the saved sign-in ran out, `unsupported` when the device lacks the service, `failed` for anything else or a code of the plugin. The [guide](../network/architecture.md#authenticators-of-plugins) says what to do for each one. A sign-in that is given up rejects with the code `cancelled` too, which never reaches the error screen. An authenticator that leaves the app or lets the sign-in go without an answer fails it with the code `failed` too.
 
 ```lua
 local async = require('async')
@@ -738,6 +738,8 @@ async.spawn(function()
         print('Welcome, ' .. account.name .. '.')
     elseif failure.code == 'cancelled' then
         print('Playing as a guest.')
+    elseif failure.code == 'offline' then
+        print('Signing in once the network is back.')
     else
         print(message)
     end
@@ -2738,17 +2740,19 @@ end
 | `lobbyLocked` | The owner of the lobby locked it, so nobody joins it. |
 | `notFound` | The peer does not reach the player, no lobby has the ID or the invite code, or no plugin added a transport, a matchmaker or an authenticator of the name. |
 | `notOpen` | The socket, the session, the stream, the peer or the lobby is not open, since it still connects or since it ended. |
+| `offline` | The device has no network, or the service of a sign-in cannot be reached. |
+| `refused` | The service of a sign-in does not let the account in, such as a banned one. |
 | `removed` | The owner of the lobby removed the player. |
 | `serverFull` | The server of a UDP session holds as many players as it takes, or a lobby server as many lobbies. |
 | `serverMismatch` | The server of a UDP session is not the one that the key in `serverKey` names, or has no static key. |
-| `sessionExpired` | The server of a UDP session or of a lobby no longer knows the player, since the time to come back ran out. |
+| `sessionExpired` | The server of a UDP session or of a lobby no longer knows the player, since the time to come back ran out, or the saved sign-in of the player ran out. |
 | `timeout` | The other side did not answer in time. |
 | `tokenExpired` | The connect token of a UDP session expired. |
 | `tokenInvalid` | The connect token carries another signature or names another server. |
 | `tokenRequired` | The server takes only players with a connect token. |
 | `tokenUsed` | A player joined with the connect token before. |
 | `tooLarge` | The bytes are more than one message, one datagram, one ping or one close reason carries, or a message of the server passed `maxMessageSize`. |
-| `unsupported` | The platform lacks what the call needs, such as a WebTransport client, WebRTC connections or ping frames. |
+| `unsupported` | The platform lacks what the call needs, such as a WebTransport client, WebRTC connections, ping frames or the service of a sign-in. |
 | `versionMismatch` | The server of a UDP session or of lobbies speaks another version of its protocol, the players of a lobby have another version of the app, or another version of Haylen made the recording of `net.newReplay`. |
 
 A plugin that provides a transport, a matchmaker or an authenticator may add codes of its own, which start with its id, such as `store-network.banned`. An argument of another type, such as a number where a table goes, is a mistake in the code and raises the plain error of Lua, `bad argument #<n> to '<function>'`.

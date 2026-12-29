@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9e2462ed90e5e109890cbfa9ff5dd49604f4615322efabd4666ec1e4b2dc6da3`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d29784d943158283359fec58361e11a336ab67de27baf008c3e1815f76f73da5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -10,7 +10,7 @@ extern "C" {
 // The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets, the TCP connections and the UDP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
 
 // Why a call, a connection or a session of the network failed. The errors of the calls of a peer carry the same names as their code.
-enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13, HAYLEN_NET_FAILURE_CODE_NOT_FOUND = 14, HAYLEN_NET_FAILURE_CODE_LOBBY_FULL = 15, HAYLEN_NET_FAILURE_CODE_LOBBY_LOCKED = 16, HAYLEN_NET_FAILURE_CODE_REMOVED = 17 };
+enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13, HAYLEN_NET_FAILURE_CODE_NOT_FOUND = 14, HAYLEN_NET_FAILURE_CODE_LOBBY_FULL = 15, HAYLEN_NET_FAILURE_CODE_LOBBY_LOCKED = 16, HAYLEN_NET_FAILURE_CODE_REMOVED = 17, HAYLEN_NET_FAILURE_CODE_CANCELLED = 18, HAYLEN_NET_FAILURE_CODE_REFUSED = 19, HAYLEN_NET_FAILURE_CODE_OFFLINE = 20, HAYLEN_NET_FAILURE_CODE_UNSUPPORTED = 21 };
 
 // A secret key with its public key.
 typedef struct HaylenNetKeyPair {
@@ -250,16 +250,13 @@ typedef struct HaylenNetMatchmakerFound {
 // The id of the type of `HaylenNetMatchmakerFound`, the hash of `haylen.net.Matchmaker.Found`.
 static const uint64_t HAYLEN_NET_MATCHMAKER_FOUND_TYPE = 0xE237CE9EFD2D74ACULL;
 
-// How a sign-in ended.
-enum HaylenNetAuthenticatorOutcome { HAYLEN_NET_AUTHENTICATOR_OUTCOME_SIGNED_IN = 0, HAYLEN_NET_AUTHENTICATOR_OUTCOME_CANCELLED = 1, HAYLEN_NET_AUTHENTICATOR_OUTCOME_FAILED = 2 };
-
 // How a sign-in ended, with the account, which stays valid while the callback runs.
 typedef struct HaylenNetAuthenticatorSignIn {
     HaylenStruct header;
-    uint32_t outcome;
     HaylenString account;
     HaylenString name;
     HaylenBytes ticket;
+    HaylenString code;
     HaylenString message;
 } HaylenNetAuthenticatorSignIn;
 

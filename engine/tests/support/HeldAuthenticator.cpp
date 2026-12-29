@@ -11,15 +11,21 @@ void HeldAuthenticator::signIn(const core::Variant& options, HaylenCallback done
     lastOptions = options;
 }
 
-void HeldAuthenticator::answer(net::AuthenticatorClient::Outcome outcome, std::string_view account, std::string_view name, std::string_view ticket) {
+void HeldAuthenticator::answer(std::string_view account, std::string_view name, std::string_view ticket) {
+    settle({.account = account, .name = name, .ticket = std::as_bytes(std::span(ticket))});
+}
+
+void HeldAuthenticator::fail(std::string_view code, std::string_view message) {
+    settle({.code = code, .message = message});
+}
+
+void HeldAuthenticator::settle(const net::AuthenticatorClient::SignIn& signIn) {
     if (pending.empty()) {
         throw std::logic_error("No sign-in waits for an answer.");
     }
 
     const core::ContractCallback done = std::move(pending.front());
     pending.pop_front();
-    const std::string_view message = outcome == net::AuthenticatorClient::Outcome::Failed ? "The service of the account is down." : "";
-    const net::AuthenticatorClient::SignIn signIn{.outcome = outcome, .account = account, .name = name, .ticket = std::as_bytes(std::span(ticket)), .message = message};
     done.invoke(net::AuthenticatorClient::SignIn::toC(signIn).header);
 }
 

@@ -227,7 +227,7 @@ void NetPlugin::signIn(std::string_view authenticator, const core::Variant& opti
     const auto entry = authenticators->resolve(authenticator);
     // clang-format off
     core::ContractAnswer<AuthenticatorClient::SignIn>::ask(*jobs, {.name = std::format("The authenticator \"{}\"", authenticator), .lifetime = entry.lifetime}, std::move(owner), [done = std::move(done)](const core::Result<const AuthenticatorClient::SignIn*>& answer) {
-        done(answer.isOk() ? *answer.getValue() : AuthenticatorClient::SignIn{.outcome = AuthenticatorClient::Outcome::Failed, .message = answer.getFailure().message});
+        done(answer.isOk() ? *answer.getValue() : AuthenticatorClient::SignIn{.code = answer.getFailure().code, .message = answer.getFailure().message});
     }, [&](HaylenCallback signedIn) { entry.client.signIn(options, signedIn); });
     // clang-format on
 }

@@ -46,17 +46,13 @@ int SignInBinding::signOut(lua_State* L) {
     return 0;
 }
 
-// The answer lives only while the callback of the authenticator runs, so the account is copied before the coroutine resumes. A player that turned the sign-in down asked for it, so that rejection never stops the app.
+// The answer lives only while the callback of the authenticator runs, so the account is copied before the coroutine resumes. A player who turned the sign-in down asked for it, so a rejection with the code `cancelled` never stops the app.
 void SignInBinding::settle(const lua::Promise& promise, const haylen::net::AuthenticatorClient::SignIn& signIn) {
-    switch (signIn.outcome) {
-    case haylen::net::AuthenticatorClient::Outcome::Cancelled:
-        promise.rejectHandled(haylen::core::Failure{.code = "cancelled", .message = "The player turned the sign-in down.", .data = {}});
+    if (!signIn.code.empty() || !signIn.message.empty()) {
+        const std::string_view code = signIn.code.empty() ? haylen::core::Failure::kFailed : signIn.code;
+        const bool turnedDown = code == haylen::core::Failure::kCancelled && signIn.message.empty();
+        promise.reject(haylen::core::Failure{.code = std::string(code), .message = std::string(turnedDown ? "The player turned the sign-in down." : signIn.message)});
         return;
-    case haylen::net::AuthenticatorClient::Outcome::Failed:
-        promise.reject(haylen::core::Failure{.code = "failed", .message = std::string(signIn.message), .data = {}});
-        return;
-    case haylen::net::AuthenticatorClient::Outcome::SignedIn:
-        break;
     }
 
     const std::string ticket(reinterpret_cast<const char*>(signIn.ticket.data()), signIn.ticket.size());

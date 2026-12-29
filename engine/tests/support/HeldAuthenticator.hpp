@@ -38,10 +38,15 @@ class HeldAuthenticator final : public net::AuthenticatorProvider {
         pending.clear();
     }
 
-    // Answers the sign-in that waits longest, with the ticket as the bytes of a text.
-    void answer(net::AuthenticatorClient::Outcome outcome, std::string_view account, std::string_view name, std::string_view ticket);
+    // Answers the sign-in that waits longest with the account, whose ticket is the bytes of a text.
+    void answer(std::string_view account, std::string_view name, std::string_view ticket);
+
+    // Fails the sign-in that waits longest.
+    void fail(std::string_view code, std::string_view message);
 
   private:
+    void settle(const net::AuthenticatorClient::SignIn& signIn);
+
     std::deque<core::ContractCallback> pending;
     core::Variant lastOptions;
     std::size_t signOuts = 0;

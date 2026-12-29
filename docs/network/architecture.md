@@ -1180,7 +1180,18 @@ The tests `LobbiesServiceTest` host a lobby this way. The tests `LobbyConnection
 
 ## Authenticators of plugins
 
-An authenticator is the interface `haylen.net.Authenticator`, which signs the player in to a service, such as the account of a store, and which a plugin adds to `haylen.net.Authenticators` by name. A sign-in ends as `signedIn` with the ID of the account, the name that the service shows and a ticket of bytes that a server of the game checks with the service, as `cancelled` when the player turned it down or as `failed` with a sentence. `net.signInAsync` resolves with `{id, name, ticket}` and rejects with the code `cancelled` or `failed`, and `net.signOut` ends the session of the account.
+An authenticator is the interface `haylen.net.Authenticator`, which signs the player in to a service, such as the account of a store, and which a plugin adds to `haylen.net.Authenticators` by name. A sign-in answers the ID of the account, the name that the service shows and a ticket of bytes that a server of the game checks with the service, or a code and a sentence when it failed. `net.signInAsync` resolves with `{id, name, ticket}` and rejects with that code, and `net.signOut` ends the session of the account.
+
+| Code | What happened | What the app does |
+| --- | --- | --- |
+| `cancelled` | The player turned the sign-in down. | It lets the player go on as a guest and asks again only when the player wants it. |
+| `refused` | The service does not let the account in, such as a banned account or one that does not own the game. | It shows the sentence. The same account fails again. |
+| `offline` | The device has no network, or the service cannot be reached. | It tries again later, such as once `networkOnline` arrives. |
+| `sessionExpired` | The saved sign-in ran out. | It signs in again with the screens of the service. |
+| `unsupported` | The device or the platform lacks the service. | It hides the sign-in. |
+| `failed` | Anything else. | It shows the sentence. |
+
+A plugin gives each failure of its service the code that fits, and adds codes of its own, which start with its ID, only for what an app must tell apart from these.
 
 ```lua
 local net = require('haylen.net')
@@ -1190,6 +1201,10 @@ if account then
     print('Signed in as ' .. account.name .. '.')
 elseif failure.code == 'cancelled' then
     print('The player stays a guest.')
+elseif failure.code == 'offline' then
+    print('The game signs in once the network is back.')
+else
+    print(message)
 end
 ```
 

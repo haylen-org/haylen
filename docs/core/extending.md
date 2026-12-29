@@ -2032,7 +2032,7 @@ A script then calls `arc:trace(aim, sea, {depth = 0.5})`. The call takes the nam
 
 ### An authenticator
 
-The function `signIn` returns the account, or a promise of it. A promise that rejects with the code `cancelled` says that the player gave up, and any other error is a failure of the sign-in.
+The function `signIn` returns the account, or a promise of it. A promise that rejects fails the sign-in with the code and the message of its error, and the [codes of a sign-in](../network/architecture.md#authenticators-of-plugins) tell the app what to do. An error without a code is `failed`.
 
 ```lua
 -- plugins/accounts/source/plugin.lua
@@ -2045,11 +2045,13 @@ function Accounts:signIn(options)
     return async.promise(function()
         local response, failure = http.client.post('https://accounts.example.com/guests', {json = {device = 'phone'}}):await()
         if not response then
-            error(failure)
+            error({code = 'offline', message = 'The account server does not answer. ' .. failure.message})
+        elseif response.status == 403 then
+            error({code = 'refused', message = 'This device may not play.'})
         end
 
         local guest = response.json()
-        return {outcome = 'signedIn', account = guest.id, name = guest.name}
+        return {account = guest.id, name = guest.name}
     end)
 end
 

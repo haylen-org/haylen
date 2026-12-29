@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 604 of the contract.
+The engine follows version 605 of the contract.
 
 ## The context ai
 
@@ -10989,7 +10989,7 @@ Why a call, a connection or a session of the network failed. The errors of the c
 | `badData` | The other side sent bytes that break the form of its protocol. |
 | `serverFull` | The server holds as many players as it takes. |
 | `versionMismatch` | The other side runs another version of Haylen, or the players of a lobby another version of the app. |
-| `sessionExpired` | The time to join again as the same player ran out. |
+| `sessionExpired` | The time to join again as the same player ran out, or the saved sign-in of the player did, who then signs in again. |
 | `serverMismatch` | The server is not the one that the key of the session names. |
 | `tokenRequired` | The server takes only players with a connect token. |
 | `tokenInvalid` | The connect token carries another signature or names another server. |
@@ -10999,6 +10999,10 @@ Why a call, a connection or a session of the network failed. The errors of the c
 | `lobbyFull` | The lobby holds as many members as it takes. |
 | `lobbyLocked` | The owner of the lobby locked it, so nobody joins it. |
 | `removed` | The owner of the lobby removed the player. |
+| `cancelled` | The player turned the sign-in down. |
+| `refused` | The service of the account does not let the player in, such as a banned account or one that does not own the game. |
+| `offline` | The device has no network, or the service of the account cannot be reached. |
+| `unsupported` | The device or the platform lacks the service of the account. |
 
 #### The struct `KeyPair` of net
 
@@ -11498,27 +11502,17 @@ In Lua: the module `haylen.net` reaches it.
 | `signIn(options: variant, done: callback<SignIn>)` | Nothing | `frame` | `invalid`, `failed` | Signs the player in, which may show the screens of the service, and calls the callback once on the frame thread with how it ended. |
 | `signOut()` | Nothing | `frame` | `failed` | Signs the player out. |
 
-#### The enum `Authenticator.Outcome` of net
-
-How a sign-in ended.
-
-| Value | Description |
-| --- | --- |
-| `signedIn` | The player signed in. |
-| `cancelled` | The player turned the sign-in down. |
-| `failed` | The sign-in failed, for the reason of its message. |
-
 #### The struct `Authenticator.SignIn` of net
 
 How a sign-in ended, with the account, which stays valid while the callback runs.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `outcome` | `enum<Outcome>` | How the sign-in ended. |
 | `account` | `string` | The ID of the account, which stays the same for the player. |
 | `name` | `string` | The name that the player shows. |
 | `ticket` | `bytes` | The proof of the account for the backend of the game, which may be empty. |
-| `message` | `string` | The sentence of a sign-in that failed, or an empty text. |
+| `code` | `string` | The code of the failure that apps compare, which is empty once the player signed in and stands for `failed` when only the message tells the failure: `cancelled` when the player turned the sign-in down, `refused` when the service does not let the account in, `offline` when the service cannot be reached, `sessionExpired` when the saved sign-in ran out, `unsupported` when the device or the platform lacks the service, `failed` for anything else, or a code of the plugin that starts with its ID. |
+| `message` | `string` | The sentence of a sign-in that failed, or an empty text. A sign-in that the player turned down needs none. |
 
 ### `haylen.net.HttpInterceptor`
 
