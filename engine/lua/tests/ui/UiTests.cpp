@@ -604,7 +604,7 @@ TEST(UiThemeTest, ReadsAndAddsThemes) {
     fixture.runLua("ui = require('haylen.ui')");
     EXPECT_EQ(fixture.lua("return ui.themeColor('accent'):toHex() .. ' ' .. ui.themeMetric('controlHeight') .. ' ' .. ui.themeMetric('caretWidth')"), "#FF4C7DFF 64.0 2.0");
     EXPECT_EQ(fixture.lua("return ui.themeColor('background'):toHex()"), "#FF101418");
-    EXPECT_EQ(fixture.lua("local font = ui.themeFont('title') return font.font .. ' ' .. font.size .. ' ' .. tostring(ui.themeSurface('panel')) .. ' ' .. ui.themeImageFilter()"), "default 48.0 nil nearest");
+    EXPECT_EQ(fixture.lua("local font = ui.themeFont('title') return font.font .. ' ' .. font.size .. ' ' .. tostring(ui.themeSurface('panel')) .. ' ' .. ui.themeImageFilter()"), "default 48.0 nil linear");
     EXPECT_EQ(fixture.lua("return tostring(ui.themeFont('monospace').ligatures) .. ' ' .. tostring(ui.themeFont('body').ligatures)"), "false true");
     EXPECT_NE(fixture.lua("ui.addTheme({name = 'joined', fonts = {body = {ligatures = 'no'}}})").find("The key \"fonts.body.ligatures\" of the table of \"ui.addTheme\" needs true or false, not \"no\"."), std::string::npos);
 

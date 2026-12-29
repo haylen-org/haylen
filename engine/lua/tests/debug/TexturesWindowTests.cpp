@@ -51,7 +51,7 @@ TEST_F(TexturesWindowTest, ShowsTheLayerOfALevelOfEveryKindOfTexture) {
     };
     // clang-format off
     const std::vector<Case> cases{
-        {.texture = "graphics.newTexture(16, 8)", .display = "nil", .info = "16 x 8, \"flat\", \"rgba8\", 512 B"},
+        {.texture = "graphics.newTexture(16, 8)", .display = "nil", .info = "16 x 8, \"flat\", \"rgba8\", 5 mip levels, 684 B"},
         {.texture = "graphics.newTexture(16, 16, {kind = 'array', layers = 3, mipmaps = true})", .display = "{mipLevel = 1, layer = 2, channels = 'red'}", .info = "3 layers", .mipLevel = 1, .layer = 2},
         {.texture = "graphics.newTexture(8, 8, {kind = 'volume', depth = 4})", .display = "{layer = 3, low = 0.25, high = 0.5}", .info = "8 x 8 x 4", .layer = 3},
         {.texture = "graphics.newTexture(8, 8, {kind = 'cubeArray', layers = 12})", .display = "{layer = 9}", .info = "12 layers", .layer = 1},
