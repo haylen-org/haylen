@@ -233,6 +233,29 @@ TEST(CoreTest, TellsWhetherTheFrameDraws) {
     EXPECT_EQ(fixture.lua("return tostring(require('haylen').drawing())"), "true");
 }
 
+// The first scene leaves the screen empty while it loads, and the first frame that shows it is complete.
+TEST(CoreTest, TellsWhetherTheLastFrameShowedTheAppComplete) {
+    // clang-format off
+    test::LuaFixture fixture({{"source/main.lua", R"(
+        local async, haylen, scene = require('async'), require('haylen'), require('haylen.scene')
+        local Level = haylen.class('Level')
+        function Level:load()
+            while not opened do
+                async.sleep(1):await()
+            end
+        end
+        scene.push(Level())
+    )"}});
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen').frameComplete())"), "false");
+    fixture.frames(5);
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen').frameComplete())"), "false");
+
+    fixture.runLua("opened = true");
+    ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().isFrameComplete(); }));
+    EXPECT_EQ(fixture.lua("return tostring(require('haylen').frameComplete())"), "true");
+}
+
 // A list of downloaded apps shows each one by what its package says, read on the I/O pool.
 TEST(CoreTest, ReadsWhatAnAppPackageSaysAboutItself) {
     test::TemporaryDirectory guest;

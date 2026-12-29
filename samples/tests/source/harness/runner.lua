@@ -20,7 +20,7 @@ local runner = {}
 
 runner.seconds = 2
 
--- The longest a test runs while the automatic run still takes it through its steps, and how often the run asks once its seconds passed.
+-- The longest a test runs while the automatic run still takes it through its steps or its view of 3D is still empty, and how often the run asks once its seconds passed.
 runner.longestSeconds = 20
 runner.settleSeconds = 0.25
 
@@ -154,7 +154,7 @@ function runner.start(options)
         runner.failures[#runner.failures + 1] = {test = test, message = message}
         log.error(string.format('[%s] Failed: %s', test.code, message))
     end)
-    -- A test whose scene fails to load fails, and the progress screen stays until the test's time ends.
+    -- A test whose scene fails to load fails, no view of it ever shows, and the progress screen stays until the test's time ends.
     runner.connections[3] = events.on('sceneLoadFailed', function(event)
         if event.scene ~= runner.current then
             return
@@ -162,6 +162,7 @@ function runner.start(options)
         local test = runner.queue[runner.index]
         runner.failures[#runner.failures + 1] = {test = test, message = event.error}
         log.error(string.format('[%s] Failed to load: %s', test.code, event.error))
+        runner.view.waits = false
         runner.show()
     end, {priority = 10})
 
@@ -191,21 +192,32 @@ function runner.next()
     runner.current = require(test.module)(test)
     scene.push(runner.current)
     runner.watched = nil
-    runner.watch = timer.every(0, function() runner.watchStage(test) end, {processMode = 'always', unscaled = true})
+    runner.view = {waits = test.dimension == '3d', drawn = false, empty = 0}
+    runner.watch = timer.every(0, function()
+        runner.watchStage(test)
+        runner.watchView(test)
+    end, {processMode = 'always', unscaled = true})
     -- The run counts real frames whatever a test does to the time scale or the game pause.
     runner.timer = timer.after(runner.seconds, function() runner.settle(test, runner.seconds) end, {processMode = 'always', unscaled = true})
 end
 
--- Ends the test once the automatic run took it through its steps, or fails it once it ran for the longest time that the run gives it.
+-- Ends the test once the automatic run took it through its steps and its view of 3D showed its scene for the seconds of a test, or fails it once it ran for the longest time that the run gives it.
 function runner.settle(test, elapsed)
     runner.timer = nil
     local touring = runner.current and runner.current:isTouring()
-    if touring and elapsed < runner.longestSeconds then
-        runner.timer = timer.after(runner.settleSeconds, function() runner.settle(test, elapsed + runner.settleSeconds) end, {processMode = 'always', unscaled = true})
+    local view = runner.view
+    local rest = (touring or view.waits) and runner.settleSeconds or runner.seconds + view.empty - elapsed
+    if rest > 0 and elapsed < runner.longestSeconds then
+        runner.timer = timer.after(rest, function() runner.settle(test, elapsed + rest) end, {processMode = 'always', unscaled = true})
         return
     end
     if touring then
         local message = string.format('The automatic run did not take the test through its steps within %d seconds.', runner.longestSeconds)
+        runner.failures[#runner.failures + 1] = {test = test, message = message}
+        log.error(string.format('[%s] Failed: %s', test.code, message))
+    end
+    if view.waits then
+        local message = string.format('The view of 3D stayed empty for %.1f seconds, since a part of what it shows never got ready.', view.empty)
         runner.failures[#runner.failures + 1] = {test = test, message = message}
         log.error(string.format('[%s] Failed: %s', test.code, message))
     end
@@ -312,6 +324,21 @@ function runner.watchStage(test)
     end
     runner.failures[#runner.failures + 1] = {test = test, message = message}
     log.error(string.format('[%s] Failed: %s', test.code, message))
+end
+
+-- A view of 3D stays empty while its scene loads and while the programs of its first opening compile, so a test of 3D shows its scene from the first complete frame that drew it, which the engine tells of the frame before this one. The log says how long the view stayed empty.
+function runner.watchView(test)
+    local view = runner.view
+    if not view.waits then
+        return
+    end
+    if view.drawn and haylen.frameComplete() then
+        view.waits = false
+        log.info(string.format('[%s] The view of 3D showed its scene after %.2f seconds.', test.code, view.empty))
+        return
+    end
+    view.empty = view.empty + haylen.unscaledDelta()
+    view.drawn = scene.state(runner.current) == 'active'
 end
 
 function runner.stopWatching()
