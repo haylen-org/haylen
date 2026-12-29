@@ -18,7 +18,7 @@ class AndroidGamepadStatesTest : public ::testing::Test {
   protected:
     using States = std::array<input::GamepadState, input::Input::kMaxGamepads>;
 
-    static States read(const GamepadStates& controllers) {
+    static States read(GamepadStates& controllers) {
         States states{};
         controllers.copyTo(states);
         return states;
@@ -173,6 +173,23 @@ TEST_F(AndroidGamepadStatesTest, PressesTheTriggersThatAreButtonsAllTheWay) {
     controllers.pressTrigger(7, true, false);
     states = read(controllers);
     EXPECT_FLOAT_EQ(axis(states[0], input::GamepadAxis::RightTrigger), 0.0F);
+}
+
+TEST_F(AndroidGamepadStatesTest, ShowsAPullOfATriggerThatEndedBetweenTwoReadings) {
+    GamepadStates controllers;
+    controllers.add(7, {.name = "Digital", .analogTriggers = false});
+    controllers.add(9, {.name = "Analog"});
+    controllers.pressTrigger(7, true, true);
+    controllers.pressTrigger(7, true, false);
+    controllers.move(9, {.leftTrigger = 0.8F});
+    controllers.move(9, {});
+    States states = read(controllers);
+    EXPECT_FLOAT_EQ(axis(states[0], input::GamepadAxis::RightTrigger), 1.0F);
+    EXPECT_FLOAT_EQ(axis(states[1], input::GamepadAxis::LeftTrigger), 0.8F);
+
+    states = read(controllers);
+    EXPECT_FLOAT_EQ(axis(states[0], input::GamepadAxis::RightTrigger), 0.0F);
+    EXPECT_FLOAT_EQ(axis(states[1], input::GamepadAxis::LeftTrigger), 0.0F);
 }
 
 } // namespace haylen::platform::android

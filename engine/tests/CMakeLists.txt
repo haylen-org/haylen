@@ -778,6 +778,7 @@ set(HAYLEN_TEST_SOURCES
   runtime/SurfaceCheckTests.cpp
   runtime/ControllerRouteTests.cpp
   runtime/GamepadPressesTests.cpp
+  runtime/GamepadTriggersTests.cpp
   platform/SystemTests.cpp
   platform/TextCurveTests.cpp
   platform/TakingFramesTests.cpp

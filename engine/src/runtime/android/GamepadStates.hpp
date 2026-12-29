@@ -12,6 +12,7 @@
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "runtime/GamepadPresses.hpp"
+#include "runtime/GamepadTriggers.hpp"
 
 namespace haylen::platform::android {
 
@@ -55,7 +56,8 @@ class GamepadStates final {
     void add(std::int32_t device, Controller controller);
     void remove(std::int32_t device);
 
-    void copyTo(std::span<input::GamepadState> states) const;
+    // Writes every slot for this frame, with the presses and the pulls of the triggers that ended since the last one.
+    void copyTo(std::span<input::GamepadState> states);
 
     // The device of Android in a gamepad slot, or none.
     [[nodiscard]] std::optional<std::int32_t> getDevice(std::size_t slot) const noexcept;
@@ -80,8 +82,8 @@ class GamepadStates final {
     std::array<std::bitset<4>, input::Input::kMaxGamepads> pads{};
     std::array<std::bitset<4>, input::Input::kMaxGamepads> hats{};
 
-    // The trigger keys that are down, the left one first, and the controllers whose triggers are such keys alone.
-    std::array<std::bitset<2>, input::Input::kMaxGamepads> triggers{};
+    // The triggers, and the controllers whose triggers are keys alone.
+    std::array<GamepadTriggers, input::Input::kMaxGamepads> triggers{};
     std::bitset<input::Input::kMaxGamepads> digitalTriggers{};
 };
 

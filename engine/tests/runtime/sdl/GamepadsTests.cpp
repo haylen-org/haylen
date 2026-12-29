@@ -208,6 +208,24 @@ TEST_F(SdlGamepadsTest, CountsTheTapsBetweenTwoReadings) {
     EXPECT_EQ(states[0].presses[kSouth], 2U);
 }
 
+// A game that shoots with a trigger hears a pull that ended before the frame as one press, and only one.
+TEST_F(SdlGamepadsTest, PressesAnActionWithAPullOfATriggerBetweenTwoFrames) {
+    SDL_Joystick* joystick = attach("Controller", 0x045E, 0x0B12);
+    const std::shared_ptr<input::ActionMap> player = makePlayer(0);
+    player->define({.name = "fire", .type = input::ActionMap::Action::Type::Button, .bindings = {input::ActionMap::Binding{.source = input::ActionMap::Binding::Source::GamepadAxis, .gamepadAxis = input::GamepadAxis::RightTrigger, .direction = 1.0F}}});
+    play(2);
+    for (const int value : {SDL_JOYSTICK_AXIS_MAX, SDL_JOYSTICK_AXIS_MIN}) {
+        ASSERT_TRUE(SDL_SetJoystickVirtualAxis(joystick, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, static_cast<Sint16>(value)));
+        SDL_UpdateJoysticks();
+    }
+
+    play();
+    EXPECT_TRUE(player->isPressed("fire"));
+    play();
+    EXPECT_FALSE(player->isDown("fire"));
+    EXPECT_FALSE(player->isPressed("fire"));
+}
+
 TEST_F(SdlGamepadsTest, RumblesTheMotorsOfTheControllerInTheSlot) {
     attach("Controller", 0x045E, 0x0B12, &controllerMotors[0]);
     pump();

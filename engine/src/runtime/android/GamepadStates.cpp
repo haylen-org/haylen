@@ -31,8 +31,9 @@ void GamepadStates::move(std::int32_t device, const Motion& motion) {
 }
 
 void GamepadStates::pressTrigger(std::int32_t device, bool right, bool down) {
-    if (const std::optional<std::size_t> slot = claim(device)) {
-        triggers[*slot].set(right ? 1 : 0, down);
+    const std::optional<std::size_t> slot = claim(device);
+    if (slot && digitalTriggers.test(*slot)) {
+        triggers[*slot].set(right ? GamepadTriggers::Side::Right : GamepadTriggers::Side::Left, down ? 1.0F : 0.0F);
     }
 }
 
@@ -71,14 +72,11 @@ void GamepadStates::remove(std::int32_t device) {
     }
 }
 
-void GamepadStates::copyTo(std::span<input::GamepadState> states) const {
+void GamepadStates::copyTo(std::span<input::GamepadState> states) {
     for (std::size_t index = 0; index < states.size() && index < gamepads.size(); ++index) {
         states[index] = gamepads[index];
         buttons[index].copyTo(states[index]);
-        if (digitalTriggers.test(index)) {
-            states[index].axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)] = triggers[index].test(0) ? 1.0F : 0.0F;
-            states[index].axes[static_cast<std::size_t>(input::GamepadAxis::RightTrigger)] = triggers[index].test(1) ? 1.0F : 0.0F;
-        }
+        triggers[index].take(states[index]);
     }
 }
 
@@ -89,8 +87,11 @@ void GamepadStates::apply(std::size_t slot, const Motion& motion) {
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftY)] = motion.leftY;
     state.axes[static_cast<std::size_t>(input::GamepadAxis::RightX)] = motion.rightX;
     state.axes[static_cast<std::size_t>(input::GamepadAxis::RightY)] = motion.rightY;
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)] = motion.leftTrigger;
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::RightTrigger)] = motion.rightTrigger;
+    if (!digitalTriggers.test(slot)) {
+        triggers[slot].set(GamepadTriggers::Side::Left, motion.leftTrigger);
+        triggers[slot].set(GamepadTriggers::Side::Right, motion.rightTrigger);
+    }
+
     std::bitset<4>& hat = hats[slot];
     hat.set(0, motion.hatX < -0.5F);
     hat.set(1, motion.hatX > 0.5F);

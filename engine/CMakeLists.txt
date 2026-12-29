@@ -2820,6 +2820,7 @@ add_library(haylen-portable-runtime STATIC
   src/runtime/ControllerRoute.cpp
   src/runtime/GamepadPresses.cpp
   src/runtime/GamepadSlots.cpp
+  src/runtime/GamepadTriggers.cpp
   src/runtime/GamepadVendors.cpp
   src/runtime/FrameCallbackGate.cpp
   src/runtime/FrameRateGate.cpp

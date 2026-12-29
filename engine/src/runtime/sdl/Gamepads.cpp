@@ -26,21 +26,28 @@ void Gamepads::handle(const SDL_Event& event) {
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
         press(event.gbutton);
         break;
+    case SDL_EVENT_GAMEPAD_AXIS_MOTION:
+        pull(event.gaxis);
+        break;
     default:
         break;
     }
 }
 
-// The buttons that are already down as the controller opens send no event, so they are read once.
+// The buttons that are already down and the triggers that are already pulled as the controller opens send no event, so they are read once.
 void Gamepads::open(SDL_JoystickID id) {
     SDL_Gamepad* pad = SDL_OpenGamepad(id);
     if (pad == nullptr) {
         return;
     }
 
-    Controller& controller = opened.emplace_back(Controller{.pad = pad, .buttons = {}});
+    Controller& controller = opened.emplace_back(Controller{.pad = pad, .buttons = {}, .triggers = {}});
     for (const auto& [source, button] : kButtons) {
         controller.buttons.set(button, SDL_GetGamepadButton(pad, source));
+    }
+
+    for (const auto& [source, side] : kTriggers) {
+        controller.triggers.set(side, readTrigger(SDL_GetGamepadAxis(pad, source)));
     }
 
     applyMotion(pad);
@@ -65,6 +72,14 @@ void Gamepads::press(const SDL_GamepadButtonEvent& event) {
     }
 }
 
+void Gamepads::pull(const SDL_GamepadAxisEvent& event) {
+    const auto trigger = std::ranges::find(kTriggers, static_cast<SDL_GamepadAxis>(event.axis), &decltype(kTriggers)::value_type::first);
+    const auto controller = std::ranges::find(opened, SDL_GetGamepadFromID(event.which), &Controller::pad);
+    if (trigger != kTriggers.end() && controller != opened.end()) {
+        controller->triggers.set(trigger->second, readTrigger(event.value));
+    }
+}
+
 void Gamepads::poll(std::span<input::GamepadState> states) {
     connected.clear();
     for (const Controller& controller : opened) {
@@ -74,8 +89,8 @@ void Gamepads::poll(std::span<input::GamepadState> states) {
     slots.update(connected);
 
     for (std::size_t index = 0; index < states.size(); ++index) {
-        const Controller* controller = find(slots.getController(index));
-        if (controller == nullptr) {
+        const auto controller = std::ranges::find(opened, slots.getController(index), &Controller::pad);
+        if (controller == opened.end()) {
             states[index] = {};
             continue;
         }
@@ -137,7 +152,7 @@ const Gamepads::Controller* Gamepads::find(const void* identity) const noexcept 
     return found != opened.end() ? &*found : nullptr;
 }
 
-void Gamepads::read(const Controller& controller, input::GamepadState& state) const {
+void Gamepads::read(Controller& controller, input::GamepadState& state) const {
     SDL_Gamepad* pad = controller.pad;
     const char* name = SDL_GetGamepadName(pad);
     state.connected = true;
@@ -150,8 +165,7 @@ void Gamepads::read(const Controller& controller, input::GamepadState& state) co
     state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftY)] = readStick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFTY));
     state.axes[static_cast<std::size_t>(input::GamepadAxis::RightX)] = readStick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTX));
     state.axes[static_cast<std::size_t>(input::GamepadAxis::RightY)] = readStick(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHTY));
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::LeftTrigger)] = readTrigger(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
-    state.axes[static_cast<std::size_t>(input::GamepadAxis::RightTrigger)] = readTrigger(SDL_GetGamepadAxis(pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+    controller.triggers.take(state);
     readMotion(pad, state);
     readTouchpads(pad, state);
 }
