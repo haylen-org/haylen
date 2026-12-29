@@ -771,16 +771,18 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         }
 
         if (element.hasCharacters()) {
-            describeText(element, node);
+            describeText(virtualViewId, element, node);
         }
     }
 
     // The services move through the characters, words and lines of the value, select a part of it where the element takes a selection and set the whole text where it takes a new one.
-    private void describeText(Element element, AccessibilityNodeInfoCompat node) {
+    private void describeText(int virtualViewId, Element element, AccessibilityNodeInfoCompat node) {
         node.setMovementGranularities(GRANULARITIES);
         node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_NEXT_AT_MOVEMENT_GRANULARITY);
         node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_PREVIOUS_AT_MOVEMENT_GRANULARITY);
         if ((element.actions & ACTION_SET_SELECTION) != 0) {
+            // From Android 17 on, a selection keeps the source that the node has at this moment and counts only for a node with the same one, which the helper sets after this description.
+            node.setSource(view, virtualViewId);
             node.setTextSelection(element.toUnits(element.selectionStart), element.toUnits(element.selectionEnd));
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SET_SELECTION);
         }
