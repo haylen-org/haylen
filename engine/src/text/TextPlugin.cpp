@@ -2,6 +2,7 @@
 #include "haylen/core/Owners.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -267,9 +268,17 @@ void TextPlugin::stop(core::Engine& engine) {
 }
 
 void TextPlugin::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (!lookingUp) {
-        lookUpSystemFonts(engine);
+    if (lookingUp) {
+        return;
     }
+
+    if (retryAt && std::chrono::steady_clock::now() >= *retryAt) {
+        library.getSystemFonts()->askAgain(unread);
+        unread.clear();
+        retryAt.reset();
+    }
+
+    lookUpSystemFonts(engine);
 }
 
 // The lookup runs on the I/O pool, one at a time, and skips the faces that arrived or were refused before.
@@ -294,18 +303,22 @@ void TextPlugin::lookUpSystemFonts(core::Engine& engine) {
     // clang-format on
 }
 
-// Each face is read once, so a run of Chinese reads its font once, through the font formats like any font. A face counts only when it reads, the engine draws its glyphs and it holds the character, so the bitmaps of an emoji face that no format of a plugin draws and a face that the platform names for a character it lacks are refused.
+// Each face is read once, so a run of Chinese reads its font once, through the font formats like any font, and one that the system does not hand over fails for every character of the lookup that it draws. A face counts only when it reads, the engine draws its glyphs and it holds the character, so the bitmaps of an emoji face that no format of a plugin draws and a face that the platform names for a character it lacks are refused.
 TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFontsClient& client, std::span<const char32_t> codePoints, std::vector<std::string> known) const {
     SystemLookup lookup;
+    std::vector<std::string> failed;
     for (const char32_t codePoint : codePoints) {
         const platform::SystemFontsClient::Face face = client.find(static_cast<std::uint32_t>(codePoint));
+        if (std::ranges::find(failed, face.name) != failed.end()) {
+            lookup.unread.push_back(codePoint);
+            continue;
+        }
+
         if (face.name.empty() || std::ranges::find(known, face.name) != known.end()) {
             continue;
         }
 
         const std::string name(face.name);
-        known.push_back(name);
-
         std::vector<std::uint8_t> bytes;
         try {
             const std::span<const std::byte> read = client.read(face);
@@ -313,10 +326,12 @@ TextPlugin::SystemLookup TextPlugin::findSystemFaces(const platform::SystemFonts
             std::ranges::transform(read, std::back_inserter(bytes), [](std::byte value) { return std::to_integer<std::uint8_t>(value); });
         } catch (const std::runtime_error& error) {
             lookup.failures.emplace_back(error.what());
-            lookup.refused.push_back(name);
+            lookup.unread.push_back(codePoint);
+            failed.push_back(name);
             continue;
         }
 
+        known.push_back(name);
         if (!library.getFormats().recognizes(bytes)) {
             lookup.refused.push_back(name);
             continue;
@@ -351,7 +366,7 @@ bool TextPlugin::draws(const FontFormat::Decoded& decoded, unsigned int face, ch
     return file && file->isDrawable() && file->findGlyph(codePoint) != 0;
 }
 
-// A face that the system did not hand over logs why, and the characters of the faces that were refused draw the missing glyph of their font.
+// A face that the system did not hand over logs why and is asked for again after a pause, and the characters of the faces that were refused draw the missing glyph of their font.
 void TextPlugin::addSystemFonts(core::Engine& engine, core::Result<SystemLookup> lookup) {
     SystemFonts& systemFonts = *library.getSystemFonts();
     lookingUp = false;
@@ -359,6 +374,7 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::Result<SystemLookup>
     if (!lookup.isOk()) {
         core::Log::warning("The fonts of the system could not be looked up: {}", lookup.getFailure().message);
         systemFonts.finish(requested);
+        retrySystemFonts(requested);
         return;
     }
 
@@ -378,6 +394,17 @@ void TextPlugin::addSystemFonts(core::Engine& engine, core::Result<SystemLookup>
     }
 
     systemFonts.finish(requested);
+    if (!looked.unread.empty()) {
+        retrySystemFonts(looked.unread);
+    } else if (!looked.faces.empty()) {
+        retryPause = kFirstPause;
+    }
+}
+
+void TextPlugin::retrySystemFonts(std::span<const char32_t> codePoints) {
+    unread.insert(unread.end(), codePoints.begin(), codePoints.end());
+    retryAt = std::chrono::steady_clock::now() + retryPause;
+    retryPause = std::min(retryPause * 2, kLongestPause);
 }
 
 // The splash screen covers the frames whose glyphs still show their first pictures, and the first frame that the app shows is sharp.

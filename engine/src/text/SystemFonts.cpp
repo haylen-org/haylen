@@ -24,6 +24,10 @@ void SystemFonts::finish(std::span<const char32_t> codePoints) {
     }
 }
 
+void SystemFonts::askAgain(std::span<const char32_t> codePoints) {
+    requests.insert(requests.end(), codePoints.begin(), codePoints.end());
+}
+
 void SystemFonts::add(Face face) {
     faces.push_back(std::move(face));
     ++revision;

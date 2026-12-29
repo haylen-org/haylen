@@ -108,6 +108,26 @@ TEST_F(SystemFontTest, ReadsTheFaceOfACollection) {
     EXPECT_THROW(TrueTypeFont(device, cut, {.face = 1}), std::runtime_error);
 }
 
+// A face whose file the system does not hand over is tried again after a pause, and the whole word draws with it once it reads.
+TEST_F(SystemFontTest, TriesAFaceAgainThatTheSystemDidNotHandOver) {
+    const test::TemporaryDirectory directory;
+    const std::filesystem::path file = directory.getPath() / "late.ttf";
+    fixture.device().addSystemFont(U"กน", file);
+    const std::shared_ptr<FontFamily> family = defaultFamily();
+    EXPECT_TRUE(family->layout("กน", {.size = 32.0F})->waitingForFonts);
+    settle();
+    EXPECT_TRUE(systemFonts().getFaces().empty());
+
+    std::vector<std::uint8_t> thai = test::FontCollection::read("noto-sans-thai-regular.ttf");
+    test::TestFiles::write(file, thai);
+    ASSERT_TRUE(fixture.frameUntil([this] { return !systemFonts().getFaces().empty(); }));
+    const std::shared_ptr<const Layout> drawn = family->layout("กน", {.size = 32.0F});
+    ASSERT_EQ(drawn->glyphs.size(), 2U);
+    for (const Layout::Glyph& glyph : drawn->glyphs) {
+        EXPECT_EQ(drawn->looks[glyph.look].font, systemFonts().getFaces()[0].font.get());
+    }
+}
+
 // A face whose glyphs are bitmaps, or that lacks the character the platform named it for, is refused and never read again.
 TEST_F(SystemFontTest, RefusesFacesTheEngineCannotDrawAndReadsThemOnce) {
     const test::TemporaryDirectory directory;

@@ -11,7 +11,7 @@
 
 namespace haylen::text {
 
-// The fonts of the system that draw what no font of a family holds, such as Chinese that a person types into an app that ships no Chinese font. A family that uses them asks for the characters it cannot draw, the engine looks for the font of the system that draws each one and loads that face off the frame thread, and the family lays its text out again once the face arrives. It keeps one font for each face of the system, never reads a face it refused again and asks for every character once, so a character that no font of the system draws is never asked for again. It lives on the frame thread.
+// The fonts of the system that draw what no font of a family holds, such as Chinese that a person types into an app that ships no Chinese font. A family that uses them asks for the characters it cannot draw, the engine looks for the font of the system that draws each one and loads that face off the frame thread, and the family lays its text out again once the face arrives. It keeps one font for each face of the system, never reads a face it refused again and asks for every character once, so a character that no font of the system draws is never asked for again, while the engine asks again by itself for one whose face the system could not hand over. It lives on the frame thread.
 class SystemFonts final {
   public:
     // A face of the system with the name that tells it apart from every other face.
@@ -28,6 +28,9 @@ class SystemFonts final {
 
     // Ends the lookup of the code points, whose faces arrived through `add` or that no font of the system draws.
     void finish(std::span<const char32_t> codePoints);
+
+    // Asks again for code points whose lookup failed, without a wait, since their text already drew the missing glyph, so it lays out again only once a face arrives.
+    void askAgain(std::span<const char32_t> codePoints);
 
     // Adds a face that a lookup found and counts a new revision, so families lay their text out again.
     void add(Face face);

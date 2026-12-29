@@ -1,9 +1,11 @@
 #pragma once
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -70,12 +72,16 @@ class TextPlugin final : public core::Plugin {
     [[nodiscard]] std::function<std::shared_ptr<FontFamily>(std::string_view)> makeFontLookup(std::span<const FontName> fonts);
 
   private:
+    // The pause before the first new try for a font of the system that failed, which doubles with each further failure up to the longest one.
+    static constexpr std::chrono::seconds kFirstPause{1};
+    static constexpr std::chrono::seconds kLongestPause{300};
+
     // Whether rich text that the last frame drew moves by itself, through an effect or a reveal that runs.
     [[nodiscard]] bool isMoving() const;
 
     struct DecodedFont;
 
-    // What a lookup of the fonts of the system found on the I/O pool: the faces it read that the engine had not loaded, with their files, the names of the faces it refused and why the faces it could not read failed.
+    // What a lookup of the fonts of the system found on the I/O pool: the faces it read that the engine had not loaded, with their files, the names of the faces it refused, the code points whose faces the system did not hand over and why each failure happened.
     struct SystemLookup {
         struct Found {
             std::string name;
@@ -85,6 +91,7 @@ class TextPlugin final : public core::Plugin {
 
         std::vector<Found> faces;
         std::vector<std::string> refused;
+        std::vector<char32_t> unread;
         std::vector<std::string> failures;
     };
 
@@ -95,6 +102,9 @@ class TextPlugin final : public core::Plugin {
     // Tells whether the engine draws a code point with the face of a font.
     [[nodiscard]] static bool draws(const FontFormat::Decoded& decoded, unsigned int face, char32_t codePoint);
     void addSystemFonts(core::Engine& engine, core::Result<SystemLookup> lookup);
+
+    // Plans the next try for the code points whose lookup failed, which joins those that wait already.
+    void retrySystemFonts(std::span<const char32_t> codePoints);
 
     struct DrawnText {
         std::string markup;
@@ -130,6 +140,11 @@ class TextPlugin final : public core::Plugin {
     std::shared_ptr<RichTextRegistry> registry;
     std::vector<char32_t> requested;
     bool lookingUp = false;
+
+    // The code points whose faces the system did not hand over, such as while memory is short, the time of their next try and the pause before the one after it.
+    std::vector<char32_t> unread;
+    std::optional<std::chrono::steady_clock::time_point> retryAt;
+    std::chrono::seconds retryPause = kFirstPause;
 
     // Lives from the start of the plugin to its stop, so a lookup that ends after the stop changes nothing.
     core::LifetimeSource running;
