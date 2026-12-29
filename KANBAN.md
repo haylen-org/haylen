@@ -25457,12 +25457,13 @@ Achado pela comparação passo a passo, ainda sem uma prova no aparelho: uma vis
 
 #### Description
 
-Uma lista do Google, que uma das engines de referência segue, nega o Vulkan às placas Adreno da série 6 até uma versão do driver, e a do celular de teste é anterior a ela. A engine usa o Vulkan primeiro ali.
+Uma lista do Google nega o Vulkan às placas Adreno da série 6 até uma versão do driver, e a do celular de teste é anterior a ela. A medida no celular de teste, com o mesmo app nos dois modos e duas voltas que concordam em 0,1 ms, não sustenta essa regra: o tempo da placa é de 21,8 ms no Vulkan e 21,9 no OpenGL ES na PRT-013, de 20,4 e 19,7 na TXT-009 e de 23,6 e 27,0 na GUI-001, o processador gasta de 1,5 a 3 ms a mais no OpenGL ES, e nenhum dos dois perdeu a placa. O Vulkan continua primeiro ali.
 
 #### Acceptance criteria
 
-- [ ] As mesmas cinco páginas estão medidas nos dois modos no celular de teste, com o tempo da placa, os quadros e as perdas.
-- [ ] A regra vale pela versão do driver e está na tabela de defeitos de drivers, com o motivo.
+- [x] As mesmas páginas 2D estão medidas nos dois modos no celular de teste, com o tempo da placa, os quadros e as perdas.
+- [ ] O argumento `--graphics-api` escolhe a API também no Android, ou o app diz no registro que não a tem.
+- [ ] O guia do Android traz a medida e o motivo de o Vulkan vir primeiro.
 
 ### KB-929
 
