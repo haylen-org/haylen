@@ -350,6 +350,38 @@ TEST_F(MatchClockTest, ComesBackInStepSoonAfterItsServerStoodStill) {
     EXPECT_GE(player.getSpeed(), 0.95);
 }
 
+// The pings of a pause come back all at once and late, one after the whole pause. A delay that covered them would hold back the input of the player for seconds after a pause that is over, while a network that turned slow keeps raising the delay.
+TEST_F(MatchClockTest, KeepsTheInputDelayOfTheNetworkAfterItsServerStoodStill) {
+    MatchClock clock({.maxSteps = 60, .minInputDelay = 0, .maxInputDelay = 60, .samples = 16});
+    // clang-format off
+    const auto hear = [&clock](double roundTrip) {
+        clock.addSample(clock.getTime() - roundTrip, (clock.getTime() - (roundTrip * 0.5)) * 60.0);
+    };
+    // clang-format on
+
+    static_cast<void>(clock.advance(1.0));
+    for (int answer = 0; answer < 16; ++answer) {
+        static_cast<void>(clock.advance(0.25));
+        hear(0.09);
+    }
+
+    ASSERT_EQ(clock.getInputDelay(), 3U);
+    static_cast<void>(clock.advance(1.0));
+    for (const double roundTrip : {1.09, 0.84, 0.59, 0.34}) {
+        hear(roundTrip);
+    }
+
+    EXPECT_EQ(clock.getInputDelay(), 3U);
+    EXPECT_NEAR(clock.getRoundTrip(), 0.09, 1.0e-6);
+
+    for (int answer = 0; answer < 16; ++answer) {
+        static_cast<void>(clock.advance(0.25));
+        hear(0.39);
+    }
+
+    EXPECT_EQ(clock.getInputDelay(), 12U);
+}
+
 TEST_F(MatchClockTest, NamesTheStepOfTheAuthorityForTheInputAfterAFrameThatDroppedSteps) {
     MatchClock clock({.maxSteps = 8, .minInputDelay = 2, .maxInputDelay = 2, .samples = 1});
     static_cast<void>(clock.advance(1.0));

@@ -1868,7 +1868,7 @@ end
 
 #### clock.roundTrip
 
-Read-only number with the mean of the round trips of the answers, in seconds.
+Read-only number with the mean of the round trips of the answers, in seconds, without those that took far longer than the middle one, such as the answers of a server that stood still.
 
 ```lua
 print(string.format('Ping %.0f ms', clock.roundTrip * 1000))
@@ -1876,7 +1876,7 @@ print(string.format('Ping %.0f ms', clock.roundTrip * 1000))
 
 #### clock.jitter
 
-Read-only number with the mean distance of the round trips from their mean, in seconds.
+Read-only number with the mean distance of those round trips from their mean, in seconds.
 
 ```lua
 print(clock.jitter)

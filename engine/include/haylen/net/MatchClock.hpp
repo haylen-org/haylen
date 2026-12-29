@@ -85,12 +85,12 @@ class MatchClock final {
         return !window.empty();
     }
 
-    // The mean of the round trips of the samples, in seconds.
+    // The mean of the round trips of the samples, in seconds, without those that took far longer than the middle one, such as the answers of an authority that stood still.
     [[nodiscard]] double getRoundTrip() const noexcept {
         return roundTrip;
     }
 
-    // The mean distance of the round trips from their mean, in seconds.
+    // The mean distance of those round trips from their mean, in seconds.
     [[nodiscard]] double getJitter() const noexcept {
         return jitter;
     }
@@ -121,6 +121,10 @@ class MatchClock final {
         double offset = 0.0;
     };
 
+    // A round trip beyond this many times the middle one and this many seconds more is a pause of the authority and no property of the network.
+    static constexpr double kPauseShare = 2.0;
+    static constexpr double kPauseTime = 0.05;
+
     // The shortest time that a raised delay takes to show in the commands that arrive, which holds on a network without latency.
     static constexpr double kShortestAnswer = 0.1;
 
@@ -150,10 +154,14 @@ class MatchClock final {
     void resync() noexcept;
     [[nodiscard]] bool agree(const Sample& first, const Sample& second) const noexcept;
     [[nodiscard]] bool isCurrent(const Sample& sample) const noexcept;
+    [[nodiscard]] double getLongestTrip() noexcept;
     void estimate() noexcept;
 
     Options settings;
     std::vector<Sample> window;
+
+    // The round trips of the window while the clock looks for the middle one, in memory that it keeps.
+    std::vector<double> trips;
     std::size_t nextSample = 0;
     double time = 0.0;
     std::uint64_t step = 0;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <format>
 #include <limits>
 #include <stdexcept>
@@ -13,6 +14,7 @@ MatchClock::MatchClock() : MatchClock(Options{}) {}
 MatchClock::MatchClock(const Options& options) : settings(options) {
     validate(options);
     window.reserve(options.samples);
+    trips.reserve(options.samples);
 }
 
 std::uint32_t MatchClock::advance(double seconds) {
@@ -227,6 +229,18 @@ bool MatchClock::isCurrent(const Sample& sample) const noexcept {
     return false;
 }
 
+// An answer that took far longer than the middle one waited for a machine that stood still, which tells nothing about the network, and the delay of the input would cover that pause until the answer left the window.
+double MatchClock::getLongestTrip() noexcept {
+    trips.clear();
+    for (const Sample& sample : window) {
+        trips.push_back(sample.roundTrip);
+    }
+
+    const auto middle = trips.begin() + static_cast<std::ptrdiff_t>((trips.size() - 1) / 2);
+    std::ranges::nth_element(trips, middle);
+    return (*middle * kPauseShare) + kPauseTime;
+}
+
 // Of the samples that still hold, the one of the shortest round trip waited least in queues, so its offset is the most exact one.
 void MatchClock::estimate() noexcept {
     const Sample* fastest = nullptr;
@@ -238,16 +252,20 @@ void MatchClock::estimate() noexcept {
 
     offset = fastest->offset;
 
+    const double longest = getLongestTrip();
     double total = 0.0;
+    double count = 0.0;
     for (const Sample& sample : window) {
-        total += sample.roundTrip;
+        if (sample.roundTrip <= longest) {
+            total += sample.roundTrip;
+            ++count;
+        }
     }
 
-    const double count = static_cast<double>(window.size());
     roundTrip = total / count;
     double spread = 0.0;
     for (const Sample& sample : window) {
-        spread += std::abs(sample.roundTrip - roundTrip);
+        spread += sample.roundTrip <= longest ? std::abs(sample.roundTrip - roundTrip) : 0.0;
     }
 
     jitter = spread / count;
