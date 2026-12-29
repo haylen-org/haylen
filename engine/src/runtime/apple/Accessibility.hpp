@@ -24,6 +24,11 @@ class Accessibility final {
     void showTree(const std::shared_ptr<const AccessibilityElements>& elements, const AccessibilityElements::Changes& changes);
     void announce(std::string_view text, bool interrupt);
 
+#if !TARGET_OS_OSX
+    // The view of the elements while one of them holds the focus of the GUI, which the root of the window prefers for the focus of UIKit, and nil otherwise.
+    [[nodiscard]] id<UIFocusEnvironment> getPreferredFocus() const noexcept;
+#endif
+
 #if TARGET_OS_OSX
     // Lies over the content of the window of an output with a view of its own, which holds the elements of the GUIs on the output until the window goes, with the native views of that window inside the elements of their nodes, and keeps the view while the output keeps its window.
     void attachOutput(std::uint32_t output, NSWindow* window, HaylenNativeViewsLayer* views);
