@@ -320,7 +320,8 @@ void EnginePlatform::receive(const Event& event) {
         events.emit(core::Engine::AppQuitRequested{});
         break;
     case Event::Type::LowMemory:
-        // The GPU device gives back what it holds for later once the assets and the listeners of the app released what they could.
+        // The assets that only dead values of scripts held leave with the ones that nothing holds, and the GPU device gives back what it holds for later once the assets and the listeners of the app released what they could.
+        events.emit(core::Engine::MemoryReclaim{});
         state.assets->releaseUnused();
         events.emit(core::Engine::AppLowMemory{.level = event.memoryLevel});
         state.graphics->trim();

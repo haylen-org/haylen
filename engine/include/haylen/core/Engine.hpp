@@ -179,6 +179,12 @@ class Engine final {
             type.name("AppBackground").category(TypeDescriptor::Category::Event);
         }
     };
+    // A runtime that collects the memory of its scripts frees now what nothing reaches anymore: once the engine let go of the scenes that unloaded, before the scene that comes loads where the ones that leave unload first, and as the system runs short of memory, before the assets that nothing holds leave.
+    struct MemoryReclaim {
+        static void describe(TypeBuilder<MemoryReclaim>& type) {
+            type.name("MemoryReclaim").category(TypeDescriptor::Category::Event);
+        }
+    };
     struct AppLowMemory {
         platform::Event::MemoryLevel level = platform::Event::MemoryLevel::Warning;
 

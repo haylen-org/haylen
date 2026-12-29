@@ -173,6 +173,7 @@ class SceneManager final {
             type.name("TransitionOutFinished").category(TypeDescriptor::Category::Event).field<&TransitionOutFinished::from>("from").field<&TransitionOutFinished::to>("to");
         }
     };
+    // The scene that left is null in both events of the in half once it unloaded, since the engine lets go of it then.
     struct TransitionInStarted {
         const Scene* from = nullptr;
         const Scene* to = nullptr;
@@ -448,6 +449,8 @@ class SceneManager final {
     // Takes scenes off the stack: they exit and unload at once, or wait in the leaving list for the exit point of an effect that shows both scenes.
     void release(const std::shared_ptr<Scene>& scene, bool exitNow);
     void exitLeaving();
+    void letGoOfUnloaded();
+    static void dropUnloaded(SceneView& view);
     void enterScene(const std::shared_ptr<Scene>& scene);
     void exitScene(const std::shared_ptr<Scene>& scene);
     void unloadScene(const std::shared_ptr<Scene>& scene);
@@ -476,6 +479,9 @@ class SceneManager final {
     bool closed = false;
     std::vector<std::shared_ptr<Scene>> stack;
     std::vector<std::shared_ptr<Scene>> leaving;
+
+    // Whether a scene unloaded that the engine did not let go of yet.
+    bool unloaded = false;
     std::vector<std::shared_ptr<Scene>> outgoing;
     std::vector<std::shared_ptr<Scene>> preloaded;
     std::vector<std::pair<std::shared_ptr<Scene>, Completion>> watchers;

@@ -502,6 +502,7 @@ void SceneManager::update(const FrameClock& clock) {
     const auto delta = static_cast<float>(clock.getUnscaledDelta());
     settleLoads();
     advance(delta);
+    letGoOfUnloaded();
 
     if (isLoadingViewShown()) {
         const std::shared_ptr<Change> change = pending;
@@ -855,6 +856,7 @@ void SceneManager::coverScreen(const std::shared_ptr<Change>& change) {
         if (change->from) {
             stack.pop_back();
             release(change->from, change->options.unloadBeforeLoad);
+            letGoOfUnloaded();
         }
 
         if (pending == change && needsLoad(change->scene.get())) {
@@ -1119,10 +1121,33 @@ void SceneManager::unloadScene(const std::shared_ptr<Scene>& scene) {
     }
 
     scene->state = Scene::State::Unloaded;
+    unloaded = true;
 
     failures.raise();
 
     publish<SceneUnloaded>(*scene);
+}
+
+// The change and the views of the last frame hold a scene only while it lives, so nothing of the engine keeps what it held once it unloaded.
+void SceneManager::letGoOfUnloaded() {
+    if (!std::exchange(unloaded, false)) {
+        return;
+    }
+
+    if (pending && pending->from && pending->from->state == Scene::State::Unloaded) {
+        pending->from.reset();
+    }
+
+    for (SceneView& view : views) {
+        dropUnloaded(view);
+    }
+
+    dropUnloaded(plainView);
+    static_cast<void>(engine->getEvents().emit(Engine::MemoryReclaim{}));
+}
+
+void SceneManager::dropUnloaded(SceneView& view) {
+    std::erase_if(view.scenes, [](const std::shared_ptr<Scene>& scene) { return scene->state == Scene::State::Unloaded; });
 }
 
 // A scene that leaves unloads even when its exit fails, so what it owns always ends, and the first failure is raised again.

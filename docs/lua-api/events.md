@@ -200,6 +200,7 @@ A scene that C++ code pushed arrives as `false` in the fields `scene`, `from` an
 | `appActive` | The app came back to the foreground with the focus. | None. |
 | `appInactive` | The app is still visible but does not have the focus. The window lost the focus, the system interrupted the app, such as with a phone call or another app that took the audio focus on Android, or native UI of a plugin covers the app, as [`haylen.appCovered()`](haylen.md#haylenappcovered) tells. | None. |
 | `appBackground` | The app went to the background. Right after the listeners run, the engine makes the files of `haylen.storage` durable and saves the unsaved changes of `haylen.preferences`. | None. |
+| `memoryReclaim` | The scripts free what nothing reaches anymore: after the scenes that left unloaded, before the next scene loads where they unload first, and before `appLowMemory`. | `{}` |
 | `appLowMemory` | The platform is short of memory. The engine has already dropped the assets that nothing holds. | `{level}`, `'warning'` when the app frees what it can rebuild, or `'critical'` when the system is about to end apps, as the [lifecycle guide](../core/lifecycle.md#memory-quitting-and-device-changes) describes. |
 | `interruptionBegan`, `interruptionEnded` | The system interrupted the app, such as with a phone call or another app that took the audio focus, or the interruption ended. The engine has already made the app inactive, or active again when the window has the focus, and the audio pauses and resumes as [the audio guide](../audio/audio.md) describes. | None. |
 | `appQuitRequested` | The player asked to close the window, or to quit the app through its menu, Command+Q or the Dock on macOS. | None. |
@@ -246,7 +247,7 @@ The [scene lifecycle](../core/lifecycle.md#scene-lifecycle) explains the order o
 | `transitionOutStarted`, `transitionOutFinished` | The out half of a transition started to hide the current scenes, or finished. An effect that covers the screen finishes at full cover, and the next scene then loads. An effect that shows both scenes finishes at its exit point. | `{from, to}`, the top scene before the change and the scene that the change brings on top. |
 | `transitionInStarted`, `transitionInFinished` | The in half of a transition started to show the scenes after the change, or finished, which ends the change. An effect that shows both scenes starts both halves together. | `{from, to}`, where `to` is the top scene after the change. |
 
-The field `from` or `to` is absent when that side has no scene, such as `to` after the last scene left the stack.
+The field `from` or `to` is absent when that side has no scene, such as `to` after the last scene left the stack, or `from` once the scene that left unloaded, since the engine lets go of it there.
 
 ```lua
 local events = require('haylen.events')

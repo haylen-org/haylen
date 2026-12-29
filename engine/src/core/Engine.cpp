@@ -1158,6 +1158,7 @@ void Engine::addEvents(TypeRegistry& types) {
     types.add<AppActive>();
     types.add<AppInactive>();
     types.add<AppBackground>();
+    types.add<MemoryReclaim>();
     types.add<AppLowMemory>();
     types.add<AppQuitRequested>();
     types.add<AppStopping>();

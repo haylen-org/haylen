@@ -254,7 +254,7 @@ TEST(SceneTest, LoadsScenesInCoroutinesBehindALoadingView) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") == "true"; }));
     EXPECT_EQ(fixture.lua("return table.concat(log, ', ')"), "load forest, view enter, loaded, view exit, enter forest, finished");
     EXPECT_EQ(fixture.lua("return tostring(view.lowest < 1) .. ' ' .. scene.loadingViewOpacity()"), "true 0.0");
-    EXPECT_EQ(fixture.lua("return table.concat(phases, ', ')"), "transitionOutStarted menu>level, transitionOutFinished menu>level, transitionInFinished menu>level");
+    EXPECT_EQ(fixture.lua("return table.concat(phases, ', ')"), "transitionOutStarted menu>level, transitionOutFinished menu>level, transitionInFinished none>level");
     EXPECT_EQ(fixture.lua("return scene.state(level) .. ' ' .. scene.loadProgress(level)"), "active 1.0");
     EXPECT_NE(fixture.lua("level.context:progress(1)").find("haylen.SceneLoad\" was already released."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);

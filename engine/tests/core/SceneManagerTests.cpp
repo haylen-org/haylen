@@ -388,7 +388,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
     log.clear();
     game->completeLoad();
     fixture.frames(1, 0.25);
-    EXPECT_EQ(log, (std::vector<std::string>{"sceneLoaded game", "game:enter", "sceneEntered game", "transitionInStarted menu>game"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"sceneLoaded game", "game:enter", "sceneEntered game", "transitionInStarted none>game"}));
     EXPECT_EQ(game->getState(), Scene::State::Entering);
     EXPECT_EQ(game->enterParameters.getString(), "level 3");
     EXPECT_EQ(effect->progresses.back(), 0.5F);
@@ -398,7 +398,7 @@ TEST_F(SceneManagerTest, CoversHoldsWhileTheNextSceneLoadsAndReveals) {
 
     log.clear();
     fixture.frames(1, 0.25);
-    EXPECT_EQ(log, (std::vector<std::string>{"transitionInFinished menu>game", "game:enterTransitionFinished", "sceneEnterTransitionFinished game"}));
+    EXPECT_EQ(log, (std::vector<std::string>{"transitionInFinished none>game", "game:enterTransitionFinished", "sceneEnterTransitionFinished game"}));
     EXPECT_EQ(game->getState(), Scene::State::Active);
     EXPECT_EQ(outcomes, std::vector<scenes::Outcome>{scenes::Outcome::Completed});
     EXPECT_FALSE(scenes.isTransitioning());
@@ -497,7 +497,7 @@ TEST_F(SceneManagerTest, ReportsBothHalvesOfAnEffectThatShowsBothScenes) {
     fixture.frames(2, 0.25);
     EXPECT_EQ(transitions().back(), "transitionOutFinished menu>game");
     fixture.frames(3, 0.25);
-    EXPECT_EQ(transitions(), (std::vector<std::string>{"transitionOutStarted menu>game", "transitionInStarted menu>game", "transitionOutFinished menu>game", "transitionInFinished menu>game"}));
+    EXPECT_EQ(transitions(), (std::vector<std::string>{"transitionOutStarted menu>game", "transitionInStarted menu>game", "transitionOutFinished menu>game", "transitionInFinished none>game"}));
 }
 
 TEST_F(SceneManagerTest, LoadsBeforeSwitchingWithoutATransition) {
