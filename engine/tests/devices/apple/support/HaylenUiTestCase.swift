@@ -522,11 +522,11 @@ class HaylenUiTestCase: XCTestCase {
         }
     }
 
-    // The ways iPadOS shows the windows of apps, as the multitasking settings of the system name them.
+    // The ways iPadOS shows the windows of apps, as the identifiers of the multitasking settings name them in every language.
     enum Multitasking: String, CaseIterable {
-        case fullScreenApps = "Full Screen Apps"
-        case windowedApps = "Windowed Apps"
-        case stageManager = "Stage Manager"
+        case fullScreenApps
+        case windowedApps
+        case stageManager
     }
 
     static let settings = XCUIApplication(bundleIdentifier: "com.apple.Preferences")
@@ -589,13 +589,13 @@ class HaylenUiTestCase: XCTestCase {
     func chooseMultitasking(_ mode: Multitasking) -> Multitasking {
         let settings = Self.settings
         settings.launch()
-        let section = settings.buttons["com.apple.settings.multitaskingAndGestures"]
-        waitFor(section).tap()
-        let options = Multitasking.allCases.map { settings.staticTexts[$0.rawValue] }
+        let section = "com.apple.settings.multitaskingAndGestures"
+        waitFor(settings.buttons[section]).tap()
+        let options = Multitasking.allCases.map { settings.buttons["\(section).\($0.rawValue)"] }
         waitFor(options[0])
-        // The mark of the chosen way sits just before its name.
+        // The mark of the chosen way sits inside its option.
         let mark = settings.images["checkmark.circle.fill"].frame
-        let previous = Multitasking.allCases[options.indices.min { abs(options[$0].frame.minX - mark.maxX) < abs(options[$1].frame.minX - mark.maxX) }!]
+        let previous = Multitasking.allCases[options.indices.min { abs(options[$0].frame.midX - mark.midX) < abs(options[$1].frame.midX - mark.midX) }!]
         options[Multitasking.allCases.firstIndex(of: mode)!].tap()
         settings.terminate()
         bringWindowToFront()
