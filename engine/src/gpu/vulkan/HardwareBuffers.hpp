@@ -42,8 +42,8 @@ class HardwareBuffers final {
     // The extensions of the device that draw into such buffers and hand their fences to the compositor, and that import the buffers and the fences of producers, none where the platform has no such buffers.
     [[nodiscard]] static std::span<const char* const> getExtensions() noexcept;
 
-    // Whether the fences of producers are timelines, the fences of Direct3D on Windows, which the device takes only with the timeline semaphores of Vulkan 1.2.
-    [[nodiscard]] static bool needsTimelines() noexcept;
+    // Whether the GPU waits for the fences of producers. The fences of Direct3D on Windows are timelines, which it waits for only with the timeline semaphores of Vulkan 1.2 and with a driver that imports such fences.
+    [[nodiscard]] static bool importsFences(VkPhysicalDevice gpu, bool timelines) noexcept;
 
     // The kinds and the formats of the frames of producers that the device imports with the extensions, as the bits of `gpu::Device::Capabilities::frameImports` and `frameFormats`, the formats of video only where the device has the conversions of YCbCr.
     [[nodiscard]] static std::uint8_t getFrameImports() noexcept;

@@ -328,9 +328,9 @@ void Context::createDevice(DeviceRequestList& requests) {
         extensions.push_back(VK_EXT_TEXTURE_COMPRESSION_ASTC_HDR_EXTENSION_NAME);
     }
 
-    // The fences of Direct3D wait as the timeline semaphores of Vulkan 1.2.
-    const bool timelines = HardwareBuffers::needsTimelines();
-    hardwareBuffers = bufferExtensionsPresent && (!timelines || (core12 && vulkan12Features.timelineSemaphore == VK_TRUE));
+    // The GPU takes the buffers of the platform only where it also waits for the fences that their producers hand over with them.
+    const bool timelines = core12 && vulkan12Features.timelineSemaphore == VK_TRUE;
+    hardwareBuffers = bufferExtensionsPresent && HardwareBuffers::importsFences(physicalDevice, timelines);
     if (hardwareBuffers) {
         extensions.insert(extensions.end(), bufferExtensions.begin(), bufferExtensions.end());
     }

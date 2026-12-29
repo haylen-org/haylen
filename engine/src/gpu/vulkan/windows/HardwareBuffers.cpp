@@ -15,8 +15,17 @@ std::span<const char* const> HardwareBuffers::getExtensions() noexcept {
     return kExtensions;
 }
 
-bool HardwareBuffers::needsTimelines() noexcept {
-    return true;
+// A driver may offer the extension of the handles of Windows and import only its own semaphores. A fence of Direct3D that such a driver takes anyway never lets the GPU go on, so the driver says first whether it imports one.
+bool HardwareBuffers::importsFences(VkPhysicalDevice gpu, bool timelines) noexcept {
+    if (!timelines) {
+        return false;
+    }
+
+    const VkSemaphoreTypeCreateInfo type{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_TYPE_CREATE_INFO, .pNext = nullptr, .semaphoreType = VK_SEMAPHORE_TYPE_TIMELINE, .initialValue = 0};
+    const VkPhysicalDeviceExternalSemaphoreInfo info{.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO, .pNext = &type, .handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_D3D12_FENCE_BIT};
+    VkExternalSemaphoreProperties properties{.sType = VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES, .pNext = nullptr, .exportFromImportedHandleTypes = 0, .compatibleHandleTypes = 0, .externalSemaphoreFeatures = 0};
+    vkGetPhysicalDeviceExternalSemaphoreProperties(gpu, &info, &properties);
+    return (properties.externalSemaphoreFeatures & VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT) != 0;
 }
 
 std::uint8_t HardwareBuffers::getFrameImports() noexcept {

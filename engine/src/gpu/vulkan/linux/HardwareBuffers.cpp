@@ -20,8 +20,8 @@ std::span<const char* const> HardwareBuffers::getExtensions() noexcept {
     return kExtensions;
 }
 
-bool HardwareBuffers::needsTimelines() noexcept {
-    return false;
+bool HardwareBuffers::importsFences(VkPhysicalDevice, bool) noexcept {
+    return true;
 }
 
 std::uint8_t HardwareBuffers::getFrameImports() noexcept {
