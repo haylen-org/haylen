@@ -1,0 +1,40 @@
+name: Test programs
+description: Hands the programs of the engine tests, and of the GPU tests with "gpu", that the job built to the jobs of the same run that only run them, with the files that CTest and the programs read. A job takes them with the action "sdk" and the same name. The programs find their data and the docs in the checkout and the rest through their paths files, whose paths are those of every hosted runner of one system.
+
+inputs:
+  name:
+    description: The name of the artifact, such as "linux-programs".
+    required: true
+  tree:
+    description: The build tree that holds the programs, such as "linux-debug".
+    required: true
+  gpu:
+    description: Whether the job also built the program of the GPU tests.
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    # CTest reads the lists of the tests that the build discovered. The upload writes the final size of the artifact, compressed, into the log.
+    - name: Hand over the programs
+      uses: ./.github/actions/sdk
+      with:
+        name: ${{ inputs.name }}
+        folder: |
+          build/engine/${{ inputs.tree }}/CTestTestfile.cmake
+          build/engine/${{ inputs.tree }}/engine/CTestTestfile.cmake
+          build/engine/${{ inputs.tree }}/engine/tests/CTestTestfile.cmake
+          build/engine/${{ inputs.tree }}/engine/tests/haylen_tests_*.cmake
+          build/engine/${{ inputs.tree }}/engine/tests/shaders
+          build/engine/${{ inputs.tree }}/engine/lua/tests/CTestTestfile.cmake
+          build/engine/${{ inputs.tree }}/engine/lua/tests/haylen_lua_tests_*.cmake
+          build/engine/${{ inputs.tree }}/bin/haylen-tests${{ runner.os == 'Windows' && '.exe' || '' }}
+          build/engine/${{ inputs.tree }}/bin/haylen-tests-paths.json
+          build/engine/${{ inputs.tree }}/bin/haylen-lua-tests${{ runner.os == 'Windows' && '.exe' || '' }}
+          build/engine/${{ inputs.tree }}/bin/haylen-lua-tests-paths.json
+          build/engine/${{ inputs.tree }}/bin/*native-test.*
+          build/engine/${{ inputs.tree }}/bin/*plugin-test.*
+          build/engine/${{ inputs.tree }}/share/haylen/shaders
+          ${{ inputs.gpu == 'true' && format('build/engine/{0}/bin/haylen-gpu-tests{1}', inputs.tree, runner.os == 'Windows' && '.exe' || '') || '' }}
+          ${{ inputs.gpu == 'true' && format('build/engine/{0}/bin/haylen-gpu-tests-paths.json', inputs.tree) || '' }}
+        upload: "true"

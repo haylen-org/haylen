@@ -3,6 +3,7 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.engine.suite_shard import SuiteShard
 from haylen.toolchains.software_adapter import SoftwareAdapter
 
 
@@ -19,13 +20,13 @@ class DesktopGpuTests:
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
 
-    def run(self, configuration: str, sanitizer: str | None, api: str | None) -> dict[str, object]:
+    def run(self, configuration: str, sanitizer: str | None, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
         tree = EngineTree(self.context, EngineTree.host_name(configuration, sanitizer))
         tree.ensure(tree.command(configuration, *EngineTree.host_options(sanitizer)))
         tree.build([DesktopGpuTests.TARGET], configuration)
-        return self.run_program(tree, api)
+        return self.run_program(tree, api, shard)
 
-    def run_built(self, configuration: str, api: str | None) -> dict[str, object]:
+    def run_built(self, configuration: str, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
         """Runs the program that a build left in the tree, or that another machine built and handed over with its paths file and the shader packages of the tree."""
         tree = EngineTree(self.context, EngineTree.host_name(configuration))
         program = tree.binary(DesktopGpuTests.TARGET)
@@ -33,15 +34,19 @@ class DesktopGpuTests:
             raise BuildError(
                 f'The GPU tests are not in `{Repository.shown(program.parent)}`. Build them with "haylen engine build --cmake-target {DesktopGpuTests.TARGET}", or take them from the machine that built them.'
             )
-        return self.run_program(tree, api)
+        return self.run_program(tree, api, shard)
 
-    def run_program(self, tree: EngineTree, api: str | None) -> dict[str, object]:
+    def run_program(self, tree: EngineTree, api: str | None, shard: SuiteShard | None) -> dict[str, object]:
         env = dict(self.context.environment)
         if api:
             env[DesktopGpuTests.API_VARIABLE] = api
         if Host.system() == "windows" and env.get(DesktopGpuTests.SOFTWARE_VARIABLE) == "1":
             env[DesktopGpuTests.SOFTWARE_LIBRARY_VARIABLE] = str(SoftwareAdapter.path(self.context))
-        self.context.terminal.step(f'Running the GPU tests on "{api}"' if api else "Running the GPU tests on every device of the build")
+        if shard:
+            env |= shard.google_test_variables()
+
+        tests = f'the shard "{shard.describe()}" of the GPU tests' if shard else "the GPU tests"
+        self.context.terminal.step(f'Running {tests} on "{api}"' if api else f"Running {tests} on every device of the build")
         self.context.process.run([tree.binary(DesktopGpuTests.TARGET)], cwd=Repository.ENGINE / "tests", env=env, stream=True)
         self.context.terminal.success("The GPU tests passed.")
-        return {"tree": str(tree.folder), "graphicsApi": api}
+        return {"tree": str(tree.folder), "graphicsApi": api, "shard": shard.describe() if shard else None}

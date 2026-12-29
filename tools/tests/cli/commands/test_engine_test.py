@@ -165,17 +165,19 @@ class EngineTestCommandTest:
         recorded = EngineTestCommandTest.run(tmp_path, *words)
         assert recorded.commands == [[str(program)]]
         assert recorded.options[0]["env"]["HAYLEN_TEST_GRAPHICS_API"] == "vulkan"
+        shard = EngineTestCommandTest.run(tmp_path, *words, "--shard", "2/3").options[0]["env"]
+        assert (shard["GTEST_TOTAL_SHARDS"], shard["GTEST_SHARD_INDEX"]) == ("3", "1")
 
     def test_a_shard_names_a_part_that_exists_of_the_engine_tests_alone(self, tmp_path):
         for text, problem in (("0/4", "names no part"), ("5/4", "names no part"), ("2", "is not a part"), ("two/four", "is not a part")):
             with pytest.raises(InvalidOptionError, match=f'The shard "{text}" {problem} of the tests.'):
                 SuiteShard.parse(text)
         with pytest.raises(UnsupportedTargetError, match='"--shard" splits the engine tests'):
-            EngineTestCommandTest.run(tmp_path, "--gpu", "--shard", "1/2")
+            EngineTestCommandTest.run(tmp_path, "--port", "--shard", "1/2")
         with pytest.raises(UnsupportedTargetError, match='"--shard" splits the engine tests'):
             EngineTestCommandTest.run(tmp_path, "--target", "android", "--shard", "1/2")
         with pytest.raises(UnsupportedTargetError, match='"--shard" splits the engine tests'):
-            EngineTestCommandTest.run(tmp_path, "--graphics-api", "vulkan", "--shard", "1/2")
+            EngineTestCommandTest.run(tmp_path, "--gltf", "--shard", "1/2")
 
     def test_the_check_of_the_dynamic_runtime_runs_alone_on_the_web(self, tmp_path, monkeypatch):
         ran = []

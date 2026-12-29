@@ -30,5 +30,9 @@ class SuiteShard:
         """The arguments with which CTest runs the shard. CTest numbers the tests that the build discovered in one fixed order, from 1, and runs every test in a process of its own."""
         return ["--tests-information", f"{self.index},,{self.count}"]
 
+    def google_test_variables(self) -> dict[str, str]:
+        """The variables with which a program of GoogleTest runs the shard in one process. GoogleTest counts its shards from 0 and deals the tests out one by one, so neighbors that take long land in different shards."""
+        return {"GTEST_TOTAL_SHARDS": str(self.count), "GTEST_SHARD_INDEX": str(self.index - 1)}
+
     def describe(self) -> str:
         return f"{self.index}/{self.count}"

@@ -103,14 +103,12 @@ jobs:
         with:
           platform: web
 
-  # The engine tests and the GPU tests on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, the paravirtual GPU of macOS and WARP on Windows. Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system. On Linux the job of the engine tests builds the program of the GPU tests first and hands it to the jobs `linux-gpu`, so a failed engine test never keeps them from running.
-  linux-tests:
+  # The programs of the engine tests and of the GPU tests take far longer to build than to run, so one job of each system builds them once, with every other target of the tree, and hands them to the jobs that only run them side by side, so a test that fails keeps no other job from running. The job first builds the shaders and saves their stages, and last runs the few tests that read the build tree itself.
+  linux-programs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all'
-    name: Linux Tests
+    name: Linux Programs
     runs-on: ubuntu-latest
     timeout-minutes: 280
-    outputs:
-      gpu-program: ${{ steps.gpu-program.outcome }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -120,10 +118,7 @@ jobs:
           dependencies: tests-Linux
           shaders: linux-debug
           engine-packages: "true"
-          packages: ${{ env.MESA_PACKAGES }} sway
           save-tools: sccache shader-compiler
-      - name: Start a Wayland compositor
-        uses: ./.github/actions/wayland-compositor
       - name: Shaders
         id: shaders
         timeout-minutes: 250
@@ -133,95 +128,194 @@ jobs:
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
-      - name: Program of the GPU tests
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
-      # The program finds the references of its images in the checkout and the rest through its paths file, whose paths are those of every hosted runner.
-      - name: Hand over the program
-        id: gpu-program
-        uses: ./.github/actions/sdk
+      - name: Programs of the tests and every other target
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
+      - name: Hand over the programs
+        uses: ./.github/actions/test-programs
         with:
-          name: linux-gpu-program
-          folder: |
-            build/engine/linux-debug/bin/haylen-gpu-tests
-            build/engine/linux-debug/bin/haylen-gpu-tests-paths.json
-            build/engine/linux-debug/share/haylen/shaders
-          upload: "true"
-      - name: Engine tests
-        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
+          name: linux-programs
+          tree: linux-debug
+          gpu: "true"
+      - name: Tests of the build tree
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The GPU tests of Linux, one job for each graphics API, which build nothing. They run once the job of the engine tests ended, whether its tests passed or not, as long as it handed over their program.
-  linux-gpu:
-    if: ${{ !cancelled() && needs.linux-tests.outputs.gpu-program == 'success' && (github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all') }}
-    name: Linux GPU Tests
-    needs: linux-tests
+  # The engine tests of Linux in shards that together run every test once.
+  linux-tests:
+    name: Linux Tests
+    needs: linux-programs
     strategy:
       fail-fast: false
       matrix:
-        api: [vulkan, openGl]
+        shard: [1/2, 2/2]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
     steps:
       - name: Check out
         uses: actions/checkout@v7
-      # The program loads the libraries of the windows and of the graphics APIs from the packages that the engine builds with.
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+          packages: ${{ env.MESA_PACKAGES }} sway
+      - name: Start a Wayland compositor
+        uses: ./.github/actions/wayland-compositor
+      - name: Take the programs
+        uses: ./.github/actions/sdk
+        with:
+          name: linux-programs
+      - name: Engine tests
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --run-only --shard ${{ matrix.shard }}
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The GPU tests of each system run on every device that a hosted runner starts, with the validation of each API on: Mesa lavapipe and llvmpipe on Linux, WARP on Windows and the paravirtual GPU of macOS. The program loads the libraries of the windows and of the graphics APIs from the packages that the engine builds with.
+  linux-gpu:
+    name: Linux GPU Tests
+    needs: linux-programs
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: vulkan
+            shard: 1/2
+          - api: vulkan
+            shard: 2/2
+          - api: openGl
+            shard: 1/1
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
       - name: Set up the build
         uses: ./.github/actions/build-environment
         with:
           engine-packages: "true"
           packages: ${{ env.MESA_PACKAGES }}
-      - name: Take the program
+      - name: Take the programs
         uses: ./.github/actions/sdk
         with:
-          name: linux-gpu-program
+          name: linux-programs
       - name: GPU tests
-        run: xvfb-run --auto-servernum uv run --locked haylen --verbose engine test --gpu --run-only --graphics-api ${{ matrix.api }}
+        run: xvfb-run --auto-servernum uv run --locked haylen --verbose engine test --gpu --run-only --graphics-api ${{ matrix.api }} --shard ${{ matrix.shard }}
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The shaders of the Debug build of macOS with their Metal libraries, which only the Metal toolchain of Xcode compiles. The job hands the stages to the engine tests of macOS through the bucket.
-  macos-shaders:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
-    name: macOS Shaders
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
-    timeout-minutes: 210
+  # Windows draws on both Direct3D alone, and the null device of the engine tests also takes the language of WebGL2, so the job leaves out those of Vulkan and OpenGL, which the jobs of Linux compile from the same sources with the same compiler.
+  windows-programs:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
+    name: Windows Programs
+    runs-on: windows-latest
+    timeout-minutes: 350
+    env:
+      HAYLEN_SHADER_LANGUAGES: dxil;hlsl5;glsl300es
     steps:
       - name: Check out
         uses: actions/checkout@v7
       - name: Set up the build
         uses: ./.github/actions/build-environment
         with:
-          shaders: macos-debug
+          dependencies: tests-Windows
+          shaders: windows-debug
+          save-tools: sccache shader-compiler
       - name: Shaders
         id: shaders
-        timeout-minutes: 190
+        timeout-minutes: 320
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
-      - name: Print the crash reports
-        uses: ./.github/actions/crash-reports
-        if: failure()
-        timeout-minutes: 5
+      - name: Programs of the tests and every other target
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
+      - name: Hand over the programs
+        uses: ./.github/actions/test-programs
+        with:
+          name: windows-programs
+          tree: windows-debug
+          gpu: "true"
+      - name: Tests of the build tree
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # The job takes the stages of its shaders from `macos-shaders`, whether every shader compiled there or not, and draws the GPU tests on Metal before it builds the rest of the engine tests, so a job that runs out of time has still told how Metal draws. The Macs that a run takes at once are few, so Metal has no job of its own.
-  macos-tests:
-    if: ${{ !cancelled() && (github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all') }}
-    name: macOS Tests
-    needs: macos-shaders
-    runs-on: ${{ github.event_name == 'workflow_dispatch' && vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
+  # The engine tests of Windows start the tooling through the launcher of Windows, which every developer types there, with its arguments and its exit status, as no other step does.
+  windows-tests:
+    name: Windows Tests
+    needs: windows-programs
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/3, 2/3, 3/3]
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Take the programs
+        uses: ./.github/actions/sdk
+        with:
+          name: windows-programs
+      - name: Engine tests
+        run: .\haylen.cmd --verbose --jobs ${{ env.JOBS }} engine test --run-only --shard ${{ matrix.shard }}
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # Windows runners have no Vulkan driver and only the OpenGL 1.1 of the system.
+  windows-gpu:
+    name: Windows GPU Tests
+    needs: windows-programs
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - api: direct3D12
+            shard: 1/2
+          - api: direct3D12
+            shard: 2/2
+          - api: direct3D11
+            shard: 1/2
+          - api: direct3D11
+            shard: 2/2
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      HAYLEN_TEST_GPU_SOFTWARE: "1"
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Install the Direct3D debug layer
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
+          if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
+      - name: Take the programs
+        uses: ./.github/actions/sdk
+        with:
+          name: windows-programs
+      - name: GPU tests
+        run: uv run --locked haylen --verbose engine test --gpu --run-only --graphics-api ${{ matrix.api }} --shard ${{ matrix.shard }}
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # Only the Metal toolchain of Xcode makes the Metal libraries of the shaders, so macOS compiles its shaders on a Mac. The programs find their files by the paths of the machine that built them, which only the machines of the hosted image share, so these jobs never take a Mac of the project.
+  macos-programs:
+    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'macos' || inputs.platform == 'all'
+    name: macOS Programs
+    runs-on: xcode-27
     timeout-minutes: 300
     steps:
       - name: Check out
@@ -234,12 +328,23 @@ jobs:
           save-tools: sccache shader-compiler
       - name: Shaders
         id: shaders
+        timeout-minutes: 190
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
-      - name: GPU tests on Metal
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api metal
-      - name: Engine tests
-        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going
+      - name: Save the stages of the shaders
+        uses: ./.github/actions/shader-stages
+        if: always()
+        with:
+          outcome: ${{ steps.shaders.outcome }}
+      - name: Programs of the tests and every other target
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
+      - name: Hand over the programs
+        uses: ./.github/actions/test-programs
+        with:
+          name: macos-programs
+          tree: macos-debug
+          gpu: "true"
+      - name: Tests of the build tree
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
         if: failure()
@@ -250,59 +355,49 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  windows-tests:
-    if: github.event_name != 'workflow_dispatch' || inputs.platform == 'windows' || inputs.platform == 'all'
-    name: Windows Tests
-    runs-on: windows-latest
-    timeout-minutes: 350
-    env:
-      # The job draws on both Direct3D alone, and the null device of the engine tests also takes the language of WebGL2, so the job leaves out those of Vulkan and OpenGL, which the jobs of Linux compile from the same sources with the same compiler.
-      HAYLEN_SHADER_LANGUAGES: dxil;hlsl5;glsl300es
+  macos-tests:
+    name: macOS Tests
+    needs: macos-programs
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
+    runs-on: xcode-27
+    timeout-minutes: 60
     steps:
       - name: Check out
         uses: actions/checkout@v7
       - name: Set up the build
         uses: ./.github/actions/build-environment
+      - name: Take the programs
+        uses: ./.github/actions/sdk
         with:
-          dependencies: tests-Windows
-          shaders: windows-debug
-          save-tools: sccache shader-compiler
-      - name: Install the Direct3D debug layer
-        shell: pwsh
-        run: |
-          if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { Add-WindowsCapability -Online -Name Tools.Graphics.DirectX~~~~0.0.1.0 }
-          if (-not (Test-Path "$env:SystemRoot\System32\d3d12SDKLayers.dll")) { throw "The Graphics Tools of Windows did not install the debug layer of Direct3D." }
-      - name: Shaders
-        id: shaders
-        timeout-minutes: 320
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-shader-packages
-      - name: Save the stages of the shaders
-        uses: ./.github/actions/shader-stages
-        if: always()
-        with:
-          outcome: ${{ steps.shaders.outcome }}
-      # The one step that starts the tooling through the launcher of Windows, which every developer types there, with its arguments and its exit status.
+          name: macos-programs
       - name: Engine tests
-        run: .\haylen.cmd --verbose --jobs ${{ env.JOBS }} engine test --keep-going
-      - name: Program of the GPU tests
-        id: gpu-program
-        if: ${{ !cancelled() && steps.shaders.outcome == 'success' }}
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-gpu-tests
-      - name: GPU tests on Direct3D 12
-        timeout-minutes: 60
-        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
-        env:
-          HAYLEN_TEST_GPU_SOFTWARE: "1"
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api direct3D12
-      - name: GPU tests on Direct3D 11
-        timeout-minutes: 60
-        if: ${{ !cancelled() && steps.gpu-program.outcome == 'success' }}
-        env:
-          HAYLEN_TEST_GPU_SOFTWARE: "1"
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --graphics-api direct3D11
-      - name: Report the compiler cache
-        uses: ./.github/actions/compiler-cache
-        if: always()
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --run-only --shard ${{ matrix.shard }}
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  macos-gpu:
+    name: macOS GPU Tests
+    needs: macos-programs
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1/2, 2/2]
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+      - name: Take the programs
+        uses: ./.github/actions/sdk
+        with:
+          name: macos-programs
+      - name: GPU tests
+        run: uv run --locked haylen --verbose engine test --gpu --run-only --graphics-api metal --shard ${{ matrix.shard }}
       - name: Save the caches
         uses: ./.github/actions/caches
 
@@ -448,27 +543,11 @@ jobs:
       # The job links the two test programs alone, since every program of the tree with the sanitizers fills the disk of the runner, and only these two run.
       - name: Programs of the engine tests
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --sanitizer ${{ matrix.sanitizer }} --cmake-target haylen-tests --cmake-target haylen-lua-tests
-      # CTest reads the lists of the tests that the build discovered. The programs find their data and the docs in the checkout and the rest through their paths files, whose paths are those of every hosted runner. The upload writes the final size of the artifact, compressed, into the log.
       - name: Hand over the programs
-        uses: ./.github/actions/sdk
+        uses: ./.github/actions/test-programs
         with:
           name: sanitizer-${{ matrix.sanitizer }}-programs
-          folder: |
-            build/engine/linux-debug-${{ matrix.sanitizer }}/CTestTestfile.cmake
-            build/engine/linux-debug-${{ matrix.sanitizer }}/engine/CTestTestfile.cmake
-            build/engine/linux-debug-${{ matrix.sanitizer }}/engine/tests/CTestTestfile.cmake
-            build/engine/linux-debug-${{ matrix.sanitizer }}/engine/tests/haylen_tests_*.cmake
-            build/engine/linux-debug-${{ matrix.sanitizer }}/engine/tests/shaders
-            build/engine/linux-debug-${{ matrix.sanitizer }}/engine/lua/tests/CTestTestfile.cmake
-            build/engine/linux-debug-${{ matrix.sanitizer }}/engine/lua/tests/haylen_lua_tests_*.cmake
-            build/engine/linux-debug-${{ matrix.sanitizer }}/bin/haylen-tests
-            build/engine/linux-debug-${{ matrix.sanitizer }}/bin/haylen-tests-paths.json
-            build/engine/linux-debug-${{ matrix.sanitizer }}/bin/haylen-lua-tests
-            build/engine/linux-debug-${{ matrix.sanitizer }}/bin/haylen-lua-tests-paths.json
-            build/engine/linux-debug-${{ matrix.sanitizer }}/bin/libnative-test.so
-            build/engine/linux-debug-${{ matrix.sanitizer }}/bin/libplugin-test.so
-            build/engine/linux-debug-${{ matrix.sanitizer }}/share/haylen/shaders
-          upload: "true"
+          tree: linux-debug-${{ matrix.sanitizer }}
       - name: Tests of the build tree
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only --sanitizer ${{ matrix.sanitizer }} --cmake-target haylen-tests --cmake-target haylen-lua-tests
       - name: Report the compiler cache

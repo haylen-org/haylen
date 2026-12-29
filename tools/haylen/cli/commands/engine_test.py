@@ -55,7 +55,7 @@ class EngineTestCommand(Command):
             "--shard",
             type=SuiteShard.parse,
             metavar="index/count",
-            help='Run one of the equal parts of the engine tests of this machine, or of the checks of the web with "--target web" and its GPU tests with "--gpu", such as "2/4", so several machines run them side by side and together run each test once.',
+            help='Run one of the equal parts of the engine tests of this machine or of the checks of the web with "--target web", or of the GPU tests of either with "--gpu", such as "2/4", so several machines run them side by side and together run each test once.',
         )
         parser.add_argument(
             "--gpu",
@@ -113,11 +113,11 @@ class EngineTestCommand(Command):
         context = session.context
         target = arguments.target
         gpu = arguments.gpu or arguments.graphics_api is not None
-        # On the web `--graphics-api` names the API of the pages of the checks, and on a desktop it asks for the GPU tests.
-        shardable = target == "web" or (target in EngineTestCommand.DESKTOPS and not gpu)
-        if arguments.shard and (not shardable or arguments.port):
+        # On the web `--graphics-api` names the API of the pages of the checks, and on a desktop it asks for the GPU tests, and both split into shards.
+        shardable = target == "web" or target in EngineTestCommand.DESKTOPS
+        if arguments.shard and (not shardable or arguments.port or arguments.gltf):
             raise UnsupportedTargetError(
-                'The option "--shard" splits the engine tests of this machine, or the checks or the GPU tests of the web, so it takes neither the GPU tests of another target, "--port" nor a "--target" other than a desktop or "web".'
+                'The option "--shard" splits the engine tests or the GPU tests of this machine, or the checks or the GPU tests of the web, so it takes neither "--port", "--gltf" nor a "--target" other than a desktop or "web".'
             )
         # The engine tests of this machine build and run apart too, with the options that name their tree.
         if (arguments.build_only or arguments.run_only) and target == Host.system() and not gpu:
@@ -144,10 +144,10 @@ class EngineTestCommand(Command):
             others = arguments.device or arguments.sanitizer or arguments.port or arguments.gltf or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
             if target not in ("web", Host.system()) or not arguments.gpu or others:
                 raise UnsupportedTargetError(
-                    'The option "--run-only" runs the engine tests of this machine that are built already, or with "--gpu" the GPU tests of this machine or of the web, so with "--gpu" it takes "--config" and "--graphics-api", with "--target web" also "--shard", and no other option.'
+                    'The option "--run-only" runs the engine tests of this machine that are built already, or with "--gpu" the GPU tests of this machine or of the web, so with "--gpu" it takes "--config", "--graphics-api" and "--shard", and no other option.'
                 )
             if target != "web":
-                return DesktopGpuTests(context).run_built(arguments.config, arguments.graphics_api)
+                return DesktopGpuTests(context).run_built(arguments.config, arguments.graphics_api, arguments.shard)
             return WebGpuTests(context).run_built(arguments.config, arguments.graphics_api, arguments.shard)
         if arguments.libraries:
             others = gpu or arguments.port or arguments.sanitizer
@@ -190,7 +190,7 @@ class EngineTestCommand(Command):
         if target != Host.system():
             raise UnsupportedTargetError(f'The tests of "{target}" run on a "{target}" machine, and this one runs "{Host.system()}".')
         if gpu:
-            return DesktopGpuTests(context).run(arguments.config, arguments.sanitizer, arguments.graphics_api)
+            return DesktopGpuTests(context).run(arguments.config, arguments.sanitizer, arguments.graphics_api, arguments.shard)
         return EngineTests(context).run(arguments.config, arguments.sanitizer, arguments.cmake_target or [], arguments.shard)
 
     @staticmethod

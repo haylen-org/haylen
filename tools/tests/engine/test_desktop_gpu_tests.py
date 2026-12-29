@@ -21,6 +21,6 @@ class DesktopGpuTestsTest:
         monkeypatch.setattr(Host, "system", staticmethod(lambda: system))
         monkeypatch.setattr(SoftwareAdapter, "path", staticmethod(lambda context: library))
 
-        DesktopGpuTests(recorded.context).run_program(EngineTree(recorded.context, "tree"), "direct3D12")
+        DesktopGpuTests(recorded.context).run_program(EngineTree(recorded.context, "tree"), "direct3D12", None)
 
         assert recorded.options[0]["env"].get(DesktopGpuTests.SOFTWARE_LIBRARY_VARIABLE) == (str(library) if takes else None)
