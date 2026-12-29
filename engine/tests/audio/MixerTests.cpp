@@ -119,13 +119,13 @@ TEST_F(MixerTest, DeliversEveryDeviceEventWhenAListenerFails) {
 TEST_F(MixerTest, ReleasesVoicesWhenTheyFinish) {
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(0.05F)));
     EXPECT_EQ(mixer.getVoiceCount(), 1U);
-    EXPECT_GT(mixer.getCursor(voice), -1.0F);
+    EXPECT_GT(mixer.getTime(voice), -1.0F);
 
     peak(toFrames(0.1F));
     mixer.update(1.0F / 60.0F);
     EXPECT_EQ(mixer.getVoiceCount(), 0U);
     EXPECT_FALSE(mixer.isActive(voice));
-    EXPECT_EQ(mixer.getCursor(voice), 0.0F);
+    EXPECT_EQ(mixer.getTime(voice), 0.0F);
 
     const Mixer::VoiceId looping = mixer.play(makeTone(toFrames(0.05F)), {.loop = true});
     peak(toFrames(0.2F));
@@ -338,29 +338,29 @@ TEST_F(MixerTest, KeepsTheMusicWhenTheLimitOfTheNextTrackRefusesIt) {
 // A player moves through a track with the cursor of its voice, which stays within the sound, and a music track starts where the app asks.
 TEST_F(MixerTest, MovesTheCursorOfAVoice) {
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(1.0F)));
-    mixer.setCursor(voice, 0.5F);
+    mixer.setTime(voice, 0.5F);
     peak(toFrames(0.1F));
-    EXPECT_NEAR(mixer.getCursor(voice), 0.6F, 0.02F);
-    mixer.setCursor(voice, -2.0F);
+    EXPECT_NEAR(mixer.getTime(voice), 0.6F, 0.02F);
+    mixer.setTime(voice, -2.0F);
     peak(toFrames(0.1F));
-    EXPECT_NEAR(mixer.getCursor(voice), 0.1F, 0.02F);
-    mixer.setCursor(voice, 5.0F);
+    EXPECT_NEAR(mixer.getTime(voice), 0.1F, 0.02F);
+    mixer.setTime(voice, 5.0F);
     peak(toFrames(0.1F));
     mixer.update(1.0F / 60.0F);
     EXPECT_FALSE(mixer.isActive(voice)) << "A cursor past the end ends the sound.";
-    mixer.setCursor(voice, 0.0F);
-    EXPECT_THROW(mixer.setCursor(voice, std::numeric_limits<float>::quiet_NaN()), std::invalid_argument);
+    mixer.setTime(voice, 0.0F);
+    EXPECT_THROW(mixer.setTime(voice, std::numeric_limits<float>::quiet_NaN()), std::invalid_argument);
 
     const Mixer::VoiceId music = mixer.playMusic(makeTone(toFrames(2.0F)), {.fade = 0.0F, .startAt = 1.5F});
     peak(toFrames(0.1F));
-    EXPECT_NEAR(mixer.getCursor(music), 1.6F, 0.02F);
+    EXPECT_NEAR(mixer.getTime(music), 1.6F, 0.02F);
     mixer.setPaused(music, true);
-    mixer.setCursor(music, 0.5F);
+    mixer.setTime(music, 0.5F);
     peak(toFrames(0.1F));
-    EXPECT_NEAR(mixer.getCursor(music), 0.5F, 0.02F);
+    EXPECT_NEAR(mixer.getTime(music), 0.5F, 0.02F);
     mixer.setPaused(music, false);
     peak(toFrames(0.1F));
-    EXPECT_NEAR(mixer.getCursor(music), 0.6F, 0.02F);
+    EXPECT_NEAR(mixer.getTime(music), 0.6F, 0.02F);
 }
 
 TEST_F(MixerTest, ReadsTheCursorOfAVoiceWhileTheMixingThreadMovesIt) {
@@ -378,13 +378,13 @@ TEST_F(MixerTest, ReadsTheCursorOfAVoiceWhileTheMixingThreadMovesIt) {
     double latest = 0.0;
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (!done && std::chrono::steady_clock::now() < deadline) {
-        latest = std::max(latest, mixer.getCursor(voice));
+        latest = std::max(latest, mixer.getTime(voice));
     }
 
     mixing.join();
     EXPECT_TRUE(done) << "The mixing thread did not finish its blocks in time.";
     EXPECT_LE(latest, 0.25);
-    EXPECT_GT(mixer.getCursor(voice), 0.0F);
+    EXPECT_GT(mixer.getTime(voice), 0.0F);
 }
 
 TEST_F(MixerTest, FailedPlaysLeaveEveryVoicePlaying) {

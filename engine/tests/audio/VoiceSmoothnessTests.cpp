@@ -129,7 +129,7 @@ TEST_F(VoiceSmoothnessTest, MovesTheCursorWithoutAClick) {
     float largest = 0.0F;
     for (int seek = 0; seek < 20; ++seek) {
         peak(kBlock + static_cast<std::size_t>(seek) * 13);
-        mixer.setCursor(voice, static_cast<float>(seek % 7) * 0.0123F);
+        mixer.setTime(voice, static_cast<float>(seek % 7) * 0.0123F);
         largest = std::max(largest, findLargestStep(renderLeft(kBlock * 5)));
     }
 

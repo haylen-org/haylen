@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `7cc134eec467d62b2f55b9b36a3daf8f7933ad82f59bea194858819aff6f17bc`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d0fb2fc61f830f1a99471a8f771d5c15384163a9ca146c3fc6f8a5cf320e3b83`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -571,9 +571,9 @@ typedef struct HaylenAudioMixerTable {
     // Returns what the spatializer gave a positional voice when it last placed it, failing with `notFound` for a voice that is not positional.
     HaylenResult (*getSpatialMix)(void* self, HaylenHandle voice, HaylenAudioSpatializerSpatialMix* result, HaylenError* error);
     // Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream.
-    HaylenResult (*setCursor)(void* self, HaylenHandle voice, float seconds, HaylenError* error);
+    HaylenResult (*setTime)(void* self, HaylenHandle voice, float seconds, HaylenError* error);
     // Returns the time in seconds that a voice plays.
-    double (*getCursor)(void* self, HaylenHandle voice);
+    double (*getTime)(void* self, HaylenHandle voice);
     // Adds an effect at the end of the chain of a voice.
     HaylenResult (*addEffect)(void* self, HaylenHandle voice, HaylenObject effect, HaylenError* error);
     // Takes an effect out of the chain of a voice.

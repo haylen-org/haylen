@@ -28,7 +28,7 @@ class EngineServiceTests : HaylenUiTestCase() {
         const val COLOR = 0x2A9D8F
         // The largest difference of a channel, which the conversions of the color to the surface of the display may cause.
         const val TOLERANCE = 6
-        // The time that the cursor of the looping voice needs to move by a clear amount.
+        // The seconds that the time of the looping voice needs to move by a clear amount.
         const val PLAYING_WAIT = 1_000L
     }
 
@@ -71,7 +71,7 @@ class EngineServiceTests : HaylenUiTestCase() {
         return report
     }
 
-    // The output of the app plays: its voice is active and its cursor moves while the engine stays the same. The app writes its report in its frames, which a loaded device may hold back for longer than the wait, so the report after the wait is the first one that the app wrote once the wait ended.
+    // The output of the app plays: its voice is active and its time moves while the engine stays the same. The app writes its report in its frames, which a loaded device may hold back for longer than the wait, so the report after the wait is the first one that the app wrote once the wait ended.
     private fun expectPlaying(client: Client, token: String, attached: Boolean) {
         val before = client.ask().first
         Thread.sleep(PLAYING_WAIT)
@@ -81,7 +81,7 @@ class EngineServiceTests : HaylenUiTestCase() {
         assertEquals("The app has a window that it should not have, or lacks one. The report reads $after.", attached, after.getBoolean("attached"))
         assertEquals("The audio output does not run. The report reads $after.", "running", after.getString("audio"))
         assertTrue("The voice of the app stopped. The report reads $after.", after.getBoolean("playing"))
-        assertTrue("The cursor of the voice did not move from ${before.getDouble("cursor")}. The report reads $after.", before.getDouble("cursor") != after.getDouble("cursor"))
+        assertTrue("The time of the voice did not move from ${before.getDouble("time")}. The report reads $after.", before.getDouble("time") != after.getDouble("time"))
     }
 
     // The middle pixel of the display of the service holds the color that the app draws.

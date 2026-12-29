@@ -158,13 +158,13 @@ TEST_F(RemoteSoundTest, SeeksInsideAndOutsideTheCache) {
     const Mixer::VoiceId voice = mixer.play(sound);
     ASSERT_EQ(listen(voice, kRate / 4).size(), kRate / 4);
 
-    mixer.setCursor(voice, 3.0F);
+    mixer.setTime(voice, 3.0F);
     const std::vector<std::uint64_t> later = listen(voice, kRate / 4 + 2048);
     const auto first = std::ranges::find(later, std::uint64_t{3} * kRate + ReaderSource::kLeaveFrames);
     ASSERT_NE(first, later.end());
     EXPECT_TRUE(isContinuous({first, later.end()}));
 
-    mixer.setCursor(voice, 0.1F);
+    mixer.setTime(voice, 0.1F);
     const std::vector<std::uint64_t> back = listen(voice, kRate / 4 + 2048);
     const auto start = std::ranges::find(back, std::uint64_t{kRate} / 10 + ReaderSource::kLeaveFrames);
     ASSERT_NE(start, back.end());
@@ -182,7 +182,7 @@ TEST_F(RemoteSoundTest, PlaysAndSeeksWhereReadsCannotWait) {
     EXPECT_EQ(positions.front(), 0U);
     EXPECT_TRUE(isContinuous(positions));
 
-    mixer.setCursor(voice, 3.0F);
+    mixer.setTime(voice, 3.0F);
     const std::vector<std::uint64_t> later = listen(voice, kRate / 4 + 2048);
     const auto first = std::ranges::find(later, std::uint64_t{3} * kRate + ReaderSource::kLeaveFrames);
     ASSERT_NE(first, later.end());
@@ -197,7 +197,7 @@ TEST_F(RemoteSoundTest, SeeksACompressedSoundToBytesThatHaveNotArrived) {
     const Sound sound = streamOnPage("notes.ogg");
     const Mixer::VoiceId voice = mixer.play(sound);
     const float length = static_cast<float>(sound.getFrameCount()) / static_cast<float>(sound.getSampleRate());
-    mixer.setCursor(voice, length * 0.8F);
+    mixer.setTime(voice, length * 0.8F);
 
     std::vector<float> block(kListenBlock * 2);
     // clang-format off
@@ -236,7 +236,7 @@ TEST_F(RemoteSoundTest, PlaysALiveSourceWithoutSeeking) {
     EXPECT_THROW(static_cast<void>(mixer.play(sound, {.startAt = 1.0F})), std::invalid_argument);
 
     const Mixer::VoiceId voice = mixer.play(sound);
-    EXPECT_THROW(mixer.setCursor(voice, 1.0F), std::invalid_argument);
+    EXPECT_THROW(mixer.setTime(voice, 1.0F), std::invalid_argument);
     const std::vector<std::uint64_t> positions = listen(voice, kFrames);
     ASSERT_EQ(positions.size(), kFrames);
     EXPECT_EQ(positions.front(), 0U);

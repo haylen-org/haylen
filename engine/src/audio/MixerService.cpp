@@ -229,12 +229,12 @@ SpatializerClient::SpatialMix MixerService::getSpatialMix(HaylenHandle voice) {
     return MixerValues::fromMix(*mix);
 }
 
-void MixerService::setCursor(HaylenHandle voice, float seconds) {
-    refuseInvalid([&] { getMixer().setCursor(voice, seconds); });
+void MixerService::setTime(HaylenHandle voice, float seconds) {
+    refuseInvalid([&] { getMixer().setTime(voice, seconds); });
 }
 
-double MixerService::getCursor(HaylenHandle voice) noexcept {
-    return getMixer().getCursor(voice);
+double MixerService::getTime(HaylenHandle voice) noexcept {
+    return getMixer().getTime(voice);
 }
 
 void MixerService::addEffect(HaylenHandle voice, EffectClient effect) {

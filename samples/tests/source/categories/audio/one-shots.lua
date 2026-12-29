@@ -158,7 +158,7 @@ function OneShots:draw(area)
             break
         end
         local x = self:panX(played.pan)
-        local progress = played.duration > 0 and (played.voice.cursor % played.duration) / played.duration or 0
+        local progress = played.duration > 0 and (played.voice.time % played.duration) / played.duration or 0
         graphics2d.drawRing(x, y, 21, 5, AudioTest.idle, {layer = 2})
         if progress > 0 then
             graphics2d.drawArc(x, y, 21, 5, -math.pi / 2, -math.pi / 2 + progress * math.pi * 2, Test.accent, {layer = 3})

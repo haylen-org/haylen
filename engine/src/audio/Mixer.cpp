@@ -574,7 +574,7 @@ bool Mixer::isActive(VoiceId id) const {
 }
 
 // A live stream plays for days, so the seconds come from its count of frames in 64 bits.
-double Mixer::getCursor(VoiceId id) const {
+double Mixer::getTime(VoiceId id) const {
     const MixerState::Voice* voice = state->findVoice(id);
     if (voice == nullptr) {
         return 0.0;
@@ -586,19 +586,19 @@ double Mixer::getCursor(VoiceId id) const {
     return known && sampleRate > 0 ? static_cast<double>(frames) / static_cast<double>(sampleRate) : 0.0;
 }
 
-void Mixer::setCursor(VoiceId id, float seconds) {
-    requireFinite(seconds, "cursor");
+void Mixer::setTime(VoiceId id, float seconds) {
+    requireFinite(seconds, "time");
     MixerState::Voice* voice = state->findVoice(id);
     if (voice == nullptr) {
         return;
     }
 
     if (voice->stream) {
-        throw std::invalid_argument("The voice of a live audio stream has no cursor to move.");
+        throw std::invalid_argument("The voice of a live audio stream cannot move to another time.");
     }
 
     if (!voice->sound.isSeekable()) {
-        throw std::invalid_argument("The voice of a live sound has no cursor to move, since its source plays only forward.");
+        throw std::invalid_argument("The voice of a live sound cannot move to another time, since its source plays only forward.");
     }
 
     // The length comes from the sound, because asking the decoder of a streamed voice would seek it while the audio thread reads it.

@@ -161,7 +161,7 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
 
     const bool moved = time != heard;
     if (moved) {
-        mixer.setCursor(voice, static_cast<float>(time));
+        mixer.setTime(voice, static_cast<float>(time));
     }
 
     const bool paused = mixer.isPaused(voice);
@@ -179,7 +179,7 @@ void SoundView::followVoice(Context& context, const audio::Sound& file, bool see
     }
 
     if (!started && !moved && !seeking) {
-        const double cursor = mixer.getCursor(voice);
+        const double cursor = mixer.getTime(voice);
         if (cursor != time) {
             time = cursor;
             invalidateHighlight();

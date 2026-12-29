@@ -53,7 +53,7 @@ TEST_F(RemoteSoundTest, OpensALiveSourceThatPlaysOnlyForward) {
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(voice ~= nil)") == "true"; }));
 
     EXPECT_EQ(fixture.lua("return tostring(sound.seekable) .. ' ' .. sound.frameCount .. ' ' .. tostring(voice.active)"), "false 0 true");
-    EXPECT_NE(fixture.lua("voice.cursor = 1").find("The voice of a live sound has no cursor to move, since its source plays only forward."), std::string::npos);
+    EXPECT_NE(fixture.lua("voice.time = 1").find("The voice of a live sound cannot move to another time, since its source plays only forward."), std::string::npos);
     EXPECT_NE(fixture.lua("audio.play(sound, {startAt = 1})").find("A live sound plays from where its source is, so its voice takes no start time and no loop region."), std::string::npos);
 }
 

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 557 of the contract.
+The engine follows version 558 of the contract.
 
 ## The context ai
 
@@ -1979,8 +1979,8 @@ In Lua: the module `haylen.audio` reaches it.
 | `setPanningModel(voice: handle<Voice>, model: enum<PanningModel>)` | Nothing | `frame` | None | Sets how a positional voice sounds from its place. |
 | `getPanningModel(voice: handle<Voice>)` | `enum<PanningModel>` | `frame` | None | Returns how a positional voice sounds from its place. |
 | `getSpatialMix(voice: handle<Voice>)` | `struct<Spatializer.SpatialMix>` | `frame` | `notFound` | Returns what the spatializer gave a positional voice when it last placed it, failing with `notFound` for a voice that is not positional. |
-| `setCursor(voice: handle<Voice>, seconds: f32)` | Nothing | `frame` | `invalid` | Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream. |
-| `getCursor(voice: handle<Voice>)` | `f64` | `frame` | None | Returns the time in seconds that a voice plays. |
+| `setTime(voice: handle<Voice>, seconds: f32)` | Nothing | `frame` | `invalid` | Moves the playback of a voice to a time, kept between 0 and the length of its sound, failing with `invalid` for a voice of a live stream. |
+| `getTime(voice: handle<Voice>)` | `f64` | `frame` | None | Returns the time in seconds that a voice plays. |
 | `addEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `unsupported` | Adds an effect at the end of the chain of a voice. |
 | `removeEffect(voice: handle<Voice>, effect: object<Effect>)` | Nothing | `frame` | `invalid`, `notFound` | Takes an effect out of the chain of a voice. |
 | `listEffects(voice: handle<Voice>, effects: sink<EffectEntry>)` | Nothing | `frame` | `failed` | Writes the effects of the chain of a voice into the sink in the order they process it, none for a voice that ended. |

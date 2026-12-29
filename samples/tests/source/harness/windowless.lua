@@ -67,7 +67,7 @@ function windowless:report()
         detachedEvents = self.detached,
         audio = audio.outputState(),
         playing = self.voice.active,
-        cursor = self.voice.cursor,
+        time = self.voice.time,
         output = output and output.state or 'none',
         color = self.color,
     })

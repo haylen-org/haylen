@@ -17,7 +17,7 @@ audio.setLimit(coin, {voices = 4, cooldown = 0.03})  -- At most four coin sounds
 audio.play(coin, {pitchVariation = 0.1, volume = 0.5})
 audio.play(line, {priority = 255, loop = true})  -- Outlasts voices of lower priority.
 tone:pause()
-tone:resume()  -- Both fade over a few milliseconds, so nothing clicks.]]
+tone:play()  -- Both fade over a few milliseconds, so nothing clicks.]]
 -- The coin of the terrain atlas spins through its four frames.
 local kCoinFrames = {{16, 496, 128, 128}, {176, 496, 128, 128}, {336, 496, 128, 128}, {496, 496, 128, 128}}
 local kGravity = 1400
@@ -103,7 +103,7 @@ function VoiceLimits:update(dt)
         if self.flickerTime >= 0.05 then
             self.flickerTime = 0
             if self.toneVoice.paused then
-                self.toneVoice:resume()
+                self.toneVoice:play()
             else
                 self.toneVoice:pause()
             end

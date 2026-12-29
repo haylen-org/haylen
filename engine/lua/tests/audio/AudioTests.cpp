@@ -65,17 +65,17 @@ TEST_F(AudioTest, PlaysSoundsFromLua) {
     fixture.frames(1);
 
     fixture.runLua("voice = audio.play(hit, {bus = 'ui', volume = 0.5, pitch = 1.5, pan = -0.5, loop = true, fadeIn = 0.1, startAt = 0.01, x = 10, y = 20})");
-    EXPECT_EQ(fixture.lua("return voice.active and audio.voiceCount() == 1 and voice.cursor >= 0"), "true");
+    EXPECT_EQ(fixture.lua("return voice.active and audio.voiceCount() == 1 and voice.time >= 0"), "true");
     EXPECT_EQ(fixture.lua("local at = voice.position return string.format('%.1f %.1f %.1f %s %s', voice.volume, voice.pan, at.x + at.y, math.type(voice.id), tostring(voice == voice))"), "0.5 -0.5 30.0 integer true");
     EXPECT_NE(fixture.lua("voice.position = 1").find("The position of a voice is a \"Vec2\" on the plane of a 2D scene or a \"Vec3\" in the world of a 3D scene."), std::string::npos);
     EXPECT_NE(fixture.lua("voice:stop({fade = 1})").find("Unknown option \"fade\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("local varied = audio.play(hit, {pitch = 1, pitchVariation = 0.2}) local p = varied.pitch varied:stop() return tostring(p >= 0.8 and p <= 1.2) .. ' ' .. voice.pitch"), "true 1.5");
-    fixture.runLua("voice:pause() voice:resume() voice.volume = 1 voice.pitch = 1 voice.pan = 0 voice.position = m.vec2(0, 0)");
+    fixture.runLua("voice:pause() voice:play() voice.volume = 1 voice.pitch = 1 voice.pan = 0 voice.position = m.vec2(0, 0)");
     fixture.runLua("voice:stop() second = audio.play(hit) audio.stopAll({fadeOut = 0.1})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("voice.volume = 0.25 voice:pause() return string.format('%s %.1f %s', tostring(voice.active), voice.volume, tostring(voice.paused))"), "false 0.0 false");
 
-    fixture.runLua("music = audio.playMusic(theme, {volume = 0.8, fade = 0, loop = false, bus = 'music', startAt = 0.01}) music.cursor = 0.02 music:pause()");
+    fixture.runLua("music = audio.playMusic(theme, {volume = 0.8, fade = 0, loop = false, bus = 'music', startAt = 0.01}) music.time = 0.02 music:pause()");
     EXPECT_EQ(fixture.lua("return tostring(audio.music() == theme) .. ' ' .. tostring(music.paused) .. ' ' .. tostring(audio.playMusic(theme) == music)"), "true true true");
     fixture.runLua("audio.stopMusic({fadeOut = 0})");
     fixture.frames(1);
@@ -102,7 +102,7 @@ TEST_F(AudioTest, PlaysSoundsFromLua) {
     EXPECT_NE(fixture.lua("audio.play(hit, {bus = 'missing'})").find("The audio bus \"missing\" does not exist."), std::string::npos);
     EXPECT_NE(fixture.lua("audio.play(hit, {pitch = 0})").find("Audio needs a finite pitch above 0."), std::string::npos);
     EXPECT_NE(fixture.lua("voice.volume = 0 / 0").find("Audio needs a finite volume."), std::string::npos);
-    EXPECT_NE(fixture.lua("voice.cursor = 0 / 0").find("Audio needs a finite cursor."), std::string::npos);
+    EXPECT_NE(fixture.lua("voice.time = 0 / 0").find("Audio needs a finite time."), std::string::npos);
     EXPECT_NE(fixture.lua("return hit.loudness").find("Sound\" has no member \"loudness\""), std::string::npos);
 }
 

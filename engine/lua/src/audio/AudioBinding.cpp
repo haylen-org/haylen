@@ -1242,13 +1242,13 @@ int AudioBinding::setVoiceEmitter(lua_State* L) {
     return 0;
 }
 
-int AudioBinding::getVoiceCursor(lua_State* L) {
-    lua::Stack::push(L, getClient(L).getCursor(checkVoice(L)));
+int AudioBinding::getVoiceTime(lua_State* L) {
+    lua::Stack::push(L, getClient(L).getTime(checkVoice(L)));
     return 1;
 }
 
-int AudioBinding::setVoiceCursor(lua_State* L) {
-    getClient(L).setCursor(checkVoice(L), lua::Stack::read<float>(L, 3));
+int AudioBinding::setVoiceTime(lua_State* L) {
+    getClient(L).setTime(checkVoice(L), lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -1324,7 +1324,7 @@ int AudioBinding::pauseVoice(lua_State* L) {
     return 0;
 }
 
-int AudioBinding::resumeVoice(lua_State* L) {
+int AudioBinding::playVoice(lua_State* L) {
     getClient(L).resume(checkVoice(L));
     return 0;
 }
@@ -1353,7 +1353,7 @@ void AudioBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::audio::Sound>(L).property("duration", &lua::Binding::native<&soundDuration>).property("channels", &lua::Binding::native<&soundChannels>).property("sampleRate", &lua::Binding::native<&soundSampleRate>).property("frameCount", &lua::Binding::native<&soundFrameCount>).property("streamed", &lua::Binding::native<&soundStreamed>).property("seekable", &lua::Binding::native<&soundSeekable>).function("waveformAsync", &lua::Binding::native<&soundWaveformAsync>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::audio::Sound>>).install();
     lua::core::EventsBinding::addPayload<haylen::audio::Mixer::AudioBuffering>(&pushBuffering);
     lua::core::EventsBinding::addPayload<haylen::audio::Mixer::AudioPlaybackFailed>(&pushPlaybackFailed);
-    lua::ClassBuilder<Voice>(L).property("id", &lua::Binding::native<&getVoiceId>).property("volume", &lua::Binding::native<&getVoiceVolume>, &lua::Binding::native<&setVoiceVolume>).property("pitch", &lua::Binding::native<&getVoicePitch>, &lua::Binding::native<&setVoicePitch>).property("pan", &lua::Binding::native<&getVoicePan>, &lua::Binding::native<&setVoicePan>).property("lowFrequencySend", &lua::Binding::native<&getVoiceLowFrequencySend>, &lua::Binding::native<&setVoiceLowFrequencySend>).property("occlusion", &lua::Binding::native<&getVoiceOcclusion>, &lua::Binding::native<&setVoiceOcclusion>).property("bus", &lua::Binding::native<&getVoiceBus>, &lua::Binding::native<&setVoiceBus>).property("panningModel", &lua::Binding::native<&getVoicePanningModel>, &lua::Binding::native<&setVoicePanningModel>).property("position", &lua::Binding::native<&getVoicePosition>, &lua::Binding::native<&setVoicePosition>).property("emitter", &lua::Binding::native<&getVoiceEmitter>, &lua::Binding::native<&setVoiceEmitter>).property("cursor", &lua::Binding::native<&getVoiceCursor>, &lua::Binding::native<&setVoiceCursor>).property("paused", &lua::Binding::native<&isVoicePaused>).property("active", &lua::Binding::native<&isVoiceActive>).property("processMode", &lua::Binding::native<&getVoiceProcessMode>).property("spatialMix", &lua::Binding::native<&getVoiceSpatialMix>).property("effects", &lua::Binding::native<&getVoiceEffects>).function("stop", &lua::Binding::native<&stopVoice>).function("pause", &lua::Binding::native<&pauseVoice>).function("resume", &lua::Binding::native<&resumeVoice>).function("send", &lua::Binding::native<&getVoiceSend>).function("setSend", &lua::Binding::native<&setVoiceSend>).function("addEffect", &lua::Binding::native<&addVoiceEffect>).function("removeEffect", &lua::Binding::native<&removeVoiceEffect>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Voice>>).install();
+    lua::ClassBuilder<Voice>(L).property("id", &lua::Binding::native<&getVoiceId>).property("volume", &lua::Binding::native<&getVoiceVolume>, &lua::Binding::native<&setVoiceVolume>).property("pitch", &lua::Binding::native<&getVoicePitch>, &lua::Binding::native<&setVoicePitch>).property("pan", &lua::Binding::native<&getVoicePan>, &lua::Binding::native<&setVoicePan>).property("lowFrequencySend", &lua::Binding::native<&getVoiceLowFrequencySend>, &lua::Binding::native<&setVoiceLowFrequencySend>).property("occlusion", &lua::Binding::native<&getVoiceOcclusion>, &lua::Binding::native<&setVoiceOcclusion>).property("bus", &lua::Binding::native<&getVoiceBus>, &lua::Binding::native<&setVoiceBus>).property("panningModel", &lua::Binding::native<&getVoicePanningModel>, &lua::Binding::native<&setVoicePanningModel>).property("position", &lua::Binding::native<&getVoicePosition>, &lua::Binding::native<&setVoicePosition>).property("emitter", &lua::Binding::native<&getVoiceEmitter>, &lua::Binding::native<&setVoiceEmitter>).property("time", &lua::Binding::native<&getVoiceTime>, &lua::Binding::native<&setVoiceTime>).property("paused", &lua::Binding::native<&isVoicePaused>).property("active", &lua::Binding::native<&isVoiceActive>).property("processMode", &lua::Binding::native<&getVoiceProcessMode>).property("spatialMix", &lua::Binding::native<&getVoiceSpatialMix>).property("effects", &lua::Binding::native<&getVoiceEffects>).function("stop", &lua::Binding::native<&stopVoice>).function("pause", &lua::Binding::native<&pauseVoice>).function("play", &lua::Binding::native<&playVoice>).function("send", &lua::Binding::native<&getVoiceSend>).function("setSend", &lua::Binding::native<&setVoiceSend>).function("addEffect", &lua::Binding::native<&addVoiceEffect>).function("removeEffect", &lua::Binding::native<&removeVoiceEffect>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Voice>>).install();
     EffectBinding::install(L);
     HrtfSetBinding::install(L);
     TapBinding::install(L);

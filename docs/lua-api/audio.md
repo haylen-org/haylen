@@ -127,7 +127,7 @@ Returns a promise of a streamed [`Sound`](#sound) that plays a file of a server,
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `cacheSize` | integer | `33554432` | The bytes that the cache of the file holds at most, which must hold twice the read-ahead and a block of 64 KiB more. |
-| `readAhead` | number | `10` | The seconds of sound past the cursor of each voice that travel ahead of it, from the bitrate of the file. A live source reads as fast as it sends. |
+| `readAhead` | number | `10` | The seconds of sound past the time of each voice that travel ahead of it, from the bitrate of the file. A live source reads as fast as it sends. |
 | `timeout` | number | `30` | The seconds that the opening waits for the answer of the server, and that a range waits for bytes before it is asked for again, above `0` and up to a day. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
@@ -336,7 +336,7 @@ Music plays one track at a time, on a voice of its own. When every voice is busy
 
 #### audio.playMusic(sound, options)
 
-Starts a music track, crossfades from the track before and returns the [`Voice`](#voice) of the new track, which controls the track like any voice: `music:pause()` and `music:resume()` pause the music alone, its `cursor` moves through the track, and its `volume`, `music:addEffect` and `music:stop` reach the track. The table `options` is optional.
+Starts a music track, crossfades from the track before and returns the [`Voice`](#voice) of the new track, which controls the track like any voice: `music:pause()` and `music:play()` pause the music alone, its `time` moves through the track, and its `volume`, `music:addEffect` and `music:stop` reach the track. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -365,7 +365,7 @@ local music = audio.playMusic(battle, {fade = 2, loopStart = 8, loopEnd = 72})
 
 -- The pause menu holds the music alone, while the interface sounds keep playing.
 music:pause()
-music:resume()
+music:play()
 ```
 
 #### audio.stopMusic(options)
@@ -1272,7 +1272,7 @@ A `Sound`, named `haylen.Sound` in messages, is the audio data of a file. The fu
 | `sampleRate` | integer | The sample rate of the file in hertz. |
 | `frameCount` | integer | The length in frames, one sample for every channel. |
 | `streamed` | boolean | `true` when the sound streams, from the `stream` option of assets or of `audio.newSound`. |
-| `seekable` | boolean | `false` for the sound of a live source of [`audio.openStreamAsync`](#audioopenstreamasyncaddress-options), whose voices take no cursor, no `startAt` and no loop region, and `true` for every other sound. |
+| `seekable` | boolean | `false` for the sound of a live source of [`audio.openStreamAsync`](#audioopenstreamasyncaddress-options), whose voices take no `time`, no `startAt` and no loop region, and `true` for every other sound. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -1318,7 +1318,7 @@ A `Voice`, named `haylen.Voice` in messages, is the handle of one playback that 
 | `occlusion` | table | read and write | What blocks a positional voice. See [`voice.occlusion`](#voiceocclusion). |
 | `bus` | string | read and write | The bus that the voice plays on now, which a zone may have chosen, or `nil` once the voice ended. Writing it moves the voice to the bus and ends its send to that bus. |
 | `emitter` | table | read and write | The whole emitter of a positional voice, or `nil` for a voice that is not positional. See [`voice.emitter`](#voiceemitter). |
-| `cursor` | number | read and write | The place where the voice plays, in seconds from the start of the sound. See [`voice.cursor`](#voicecursor). |
+| `time` | number | read and write | The time that the voice plays at, in seconds from the start of the sound. See [`voice.time`](#voicetime). |
 | `paused` | boolean | read | `true` while the app holds the voice with `voice:pause()`. The game pause, `audio.pauseAll` and interruptions do not count, because they hold the voice for reasons of their own. |
 | `active` | boolean | read | `true` while the voice plays or is paused. It is `false` once the voice ended or was stopped, even while `voice:stop` still fades it out. |
 | `processMode` | string | read | The process mode that the voice was played with, `'inherit'` unless `audio.play` named another. |
@@ -1361,7 +1361,7 @@ motor:stop({fadeOut = 0.5})
 
 ### voice:pause()
 
-Pauses the voice for the app. A paused voice keeps its cursor, the place it plays, and still counts as active.
+Pauses the voice for the app. A paused voice keeps its [`time`](#voicetime) and still counts as active, and [`voice:play()`](#voiceplay) goes on from there.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1371,9 +1371,9 @@ local rain = audio.play(assets.load('sfx/rain.ogg'), {bus = 'ambience', loop = t
 rain:pause()
 ```
 
-### voice:resume()
+### voice:play()
 
-Ends the pause of `voice:pause()`. The voice plays on from where it stopped, unless another reason still holds it, such as the game pause.
+Plays on after `voice:pause()`. The voice goes on from where it stopped, unless another reason still holds it, such as the game pause.
 
 ```lua
 local assets = require('haylen.assets')
@@ -1384,7 +1384,7 @@ radio:pause()
 audio.pauseAll()
 audio.resumeAll()
 print(radio.paused) -- true
-radio:resume()
+radio:play()
 ```
 
 ### voice:addEffect(effect)
@@ -1561,19 +1561,19 @@ local mix = voice.spatialMix
 print(mix.left, mix.right, mix.pitch)
 ```
 
-#### voice.cursor
+#### voice.time
 
-The place where the voice plays, in seconds from the start of the sound. Writing it moves the voice, such as when a player drags the progress bar of a song. The time stays between `0` and the length of the sound. A voice that does not loop ends once its cursor reaches the end. A paused voice keeps the new cursor and plays from it when it resumes.
+The time that the voice plays at, in seconds from the start of the sound. Writing it moves the voice, such as when a player drags the progress bar of a song. The time stays between `0` and the length of the sound. A voice that does not loop ends once it reaches the end. A paused voice keeps the new time and plays from it at `voice:play()`.
 
-A time that is not finite raises `Audio needs a finite cursor.`. The voice of a live audio stream plays its samples as they arrive, so it raises `The voice of a live audio stream has no cursor to move.`.
+A time that is not finite raises `Audio needs a finite time.`. The voice of a live audio stream plays its samples as they arrive, so it raises `The voice of a live audio stream cannot move to another time.`.
 
 ```lua
 local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 
 local track = audio.playMusic(assets.load('music/album-03.ogg', 'sound', {stream = true}), {loop = false})
-track.cursor = 95
-print(track.cursor)
+track.time = 95
+print(track.time)
 ```
 
 ## AudioTap
@@ -2157,14 +2157,14 @@ end)
 | `The options "velocity", "direction", "cone" and "falloff" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction`, `cone` or `falloff` without a place. |
 | `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or the property `emitter` of a voice got a `direction` that is not finite or has no length. |
 | `The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |
-| `Audio needs a finite cursor.` | The property `cursor` of a voice got a time that is not finite. |
+| `Audio needs a finite time.` | The property `time` of a voice got a time that is not finite. |
 | `Audio needs a finite bus volume.` | The function `audio.setBusVolume` got a volume that is not finite. |
 | `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, the `fadeOut` of `voice:stop`, or the fade of `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |
 | `A loop needs 0 <= loopStart < loopEnd <= the length of the sound.` | The function `audio.play` or `audio.playMusic` got loop points outside the sound or in the wrong order. |
 | `A loop needs to span at least one frame of the sound.` | The loop points lie closer than one frame of the sound. |
 | `A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads.` | The function `audio.tapMaster` got `seconds` out of range. |
 | `The audio has as many taps open as it holds. Close a tap before opening another one.` | The function `audio.tapMaster` was called while 8 taps are open. |
-| `The voice of a live sound has no cursor to move, since its source plays only forward.` | The property `cursor` of a voice of a live source of `audio.openStreamAsync` was set. |
+| `The voice of a live sound cannot move to another time, since its source plays only forward.` | The property `time` of a voice of a live source of `audio.openStreamAsync` was set. |
 | `A live sound plays from where its source is, so its voice takes no start time and no loop region.` | The function `audio.play` or `audio.playMusic` got `startAt` or loop points for a live source. |
 | `The "cacheSize" of a remote sound must be a whole number of bytes.` | The function `audio.openStreamAsync` got a `cacheSize` that is not a whole number above `0`. |
 | `The "readAhead" of a remote sound must be a finite number of seconds above 0.` | The function `audio.openStreamAsync` got a `readAhead` of `0` or less, or one that is not finite. |
@@ -2172,7 +2172,7 @@ end)
 | `The cache of a file of the network must hold twice its read-ahead of <n> bytes and a block more, so it needs at least <m> bytes.` | The function `audio.openStreamAsync` got a `cacheSize` too small for the smallest read-ahead. |
 | `The read-ahead of <s> seconds of "<address>" takes <n> bytes, more than half of its cache of <c> bytes. Raise "cacheSize" or lower "readAhead".` | The promise of `audio.openStreamAsync` rejects with it once the bitrate of the file is known. |
 | `The address "<address>" is no "http" or "https" address.` | The function `audio.openStreamAsync` got another address. The call raises it. |
-| `The voice of a live audio stream has no cursor to move.` | The property `cursor` of the voice of an audio stream was set. |
+| `The voice of a live audio stream cannot move to another time.` | The property `time` of the voice of an audio stream was set. |
 | `The "steal" of a sound limit must be "oldest", "quietest" or "none".` | The function `audio.setLimit` got another `steal`. |
 | `The cooldown of a sound must be a finite number of seconds from 0.` | The function `audio.setLimit` got a negative cooldown, or one that is not finite. |
 | `Audio needs a finite spatialization setting.` | The function `audio.setSpatialization` got a value that is not finite. |

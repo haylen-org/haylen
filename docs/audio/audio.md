@@ -50,7 +50,7 @@ For a first game, read [how the pieces fit](#how-the-pieces-fit), the table of [
 Six ideas make up the audio of an app.
 
 - A **sound** is the audio data of a file, such as `jump.wav`. Load it once and play it many times.
-- A **voice** is one playback of a sound. It has its own volume, pitch, pan, place and cursor, the point in the sound where it plays.
+- A **voice** is one playback of a sound. It has its own volume, pitch, pan, place and time, the point in the sound where it plays.
 - A **bus** is a group of voices, such as all the music or all the interface sounds. A volume slider of a settings screen sets the volume of a bus.
 - An **effect** changes the sound of a bus or of a voice, such as a filter, an echo or a room.
 - The **listener** is the point in the world that hears. Positional voices fade and pan by their distance to it.
@@ -97,13 +97,13 @@ A loaded sound is a [`Sound`](../lua-api/audio.md#sound) value, which tells its 
 A streamed sound never holds its whole file. It keeps a reader of the package, which reads the file in ranges. Every voice of the sound decodes the file on its own as it plays, so a track of any length plays in the same small memory.
 
 1. Each voice reads the encoded file through a window of 64 KiB.
-2. The I/O pool, a set of worker threads for slow input and output, decodes that window into a ring of about one second of sound ahead of the cursor.
+2. The I/O pool, a set of worker threads for slow input and output, decodes that window into a ring of about one second of sound ahead of the time.
 3. Once per frame, the mixer asks the I/O pool to fill every ring that has room.
 4. The audio thread only takes sound from the ring. It never reads the package, decrypts or waits.
 
-When a ring runs dry, the voice plays silence until the sound arrives. That happens only when the frame thread stalls for longer than the ring lasts. A voice that seeks fades the old place out over about 5 milliseconds, plays silence until the I/O pool decoded the sound at the new cursor, and fades the new place in as briefly. A voice of a sound in memory crosses from the old place to the new one at once. A looping voice goes from the end of the file to its start without a gap, because the ring already holds the start when the end plays.
+When a ring runs dry, the voice plays silence until the sound arrives. That happens only when the frame thread stalls for longer than the ring lasts. A voice that seeks fades the old place out over about 5 milliseconds, plays silence until the I/O pool decoded the sound at the new time, and fades the new place in as briefly. A voice of a sound in memory crosses from the old place to the new one at once. A looping voice goes from the end of the file to its start without a gap, because the ring already holds the start when the end plays.
 
-Folders, zip archives and protected releases all stream. A protected release decrypts and decompresses only the chunks around the cursor of a voice, one at a time. So a streamed track never exists decrypted as a whole, in memory or on disk. A read that fails, such as a damaged chunk of a release, ends the voice, which the event [`audioPlaybackFailed`](../lua-api/audio.md#events) tells.
+Folders, zip archives and protected releases all stream. A protected release decrypts and decompresses only the chunks around the time of a voice, one at a time. So a streamed track never exists decrypted as a whole, in memory or on disk. A read that fails, such as a damaged chunk of a release, ends the voice, which the event [`audioPlaybackFailed`](../lua-api/audio.md#events) tells.
 
 Every format streams, with two differences in MP3 files:
 
@@ -112,7 +112,7 @@ Every format streams, with two differences in MP3 files:
 
 ### Seeking in streamed sounds
 
-A voice of a streamed sound seeks when the app moves its cursor, when it starts partway with `startAt` and each time it goes back to the start of its loop. WAV files seek straight to the frame, and FLAC files find it through their seek table or by halving the file.
+A voice of a streamed sound seeks when the app moves its time, when it starts partway with `startAt` and each time it goes back to the start of its loop. WAV files seek straight to the frame, and FLAC files find it through their seek table or by halving the file.
 
 An Ogg file, of Vorbis or of Opus, is a chain of pages of a few KiB. The header of each page tells how many frames the file holds up to the end of that page. Each voice keeps an index of these pages, about 16 bytes per page, which is a few KiB for each minute of music.
 
@@ -129,8 +129,8 @@ local audio = require('haylen.audio')
 
 local album = assets.load('music/album-03.ogg', 'sound', {stream = true})
 local track = audio.playMusic(album)
-track.cursor = album.duration - 20
-track.cursor = 30
+track.time = album.duration - 20
+track.time = 30
 ```
 
 ### Remote sounds
@@ -154,21 +154,21 @@ async.spawn(function()
     end
 
     local voice = audio.playMusic(episode)
-    voice.cursor = 600
+    voice.time = 600
 end)
 ```
 
-The bytes travel in blocks of 64 KiB, and each block that arrived waits in a cache file in the storage of the app, which never grows past `cacheSize`. A voice decodes a block only once it arrived, so the workers of the I/O pool never wait for the network. While the bytes that a voice reads next travel, the voice plays silence, and the event `audioBuffering` tells the app that it waits and then that it plays again, so a player shows a spinner. The read-ahead keeps the seconds of `readAhead` past the cursor of every voice on their way, from the bitrate of the file.
+The bytes travel in blocks of 64 KiB, and each block that arrived waits in a cache file in the storage of the app, which never grows past `cacheSize`. A voice decodes a block only once it arrived, so the workers of the I/O pool never wait for the network. While the bytes that a voice reads next travel, the voice plays silence, and the event `audioBuffering` tells the app that it waits and then that it plays again, so a player shows a spinner. The read-ahead keeps the seconds of `readAhead` past the time of every voice on their way, from the bitrate of the file.
 
 How the sound behaves depends on what the server answers:
 
 - A server that answers ranges, as file servers and every common content delivery network do, gives a sound that seeks anywhere. A seek inside the cache plays at once, and a seek outside it asks the server only for the blocks it needs, so a long episode never downloads whole.
 - A server that answers ranges with the whole file still plays, as long as the file fits the cache, since the file then arrives once from its start and seeks inside the cache. A larger file rejects the promise with a sentence that says to raise the cache or to serve ranges.
-- A live source tells no length, such as a radio station. It becomes a sound whose `seekable` is `false`, with a `frameCount` of `0`, whose voices play forward from where the source is and take no cursor, no `startAt` and no loop region. Each voice opens a connection of its own, and a voice that loops opens the source again when it ends.
+- A live source tells no length, such as a radio station. It becomes a sound whose `seekable` is `false`, with a `frameCount` of `0`, whose voices play forward from where the source is and take no `time`, no `startAt` and no loop region. Each voice opens a connection of its own, and a voice that loops opens the source again when it ends.
 
 A range that fails, or whose server sends nothing for `timeout` seconds, is asked for again after a pause that grows from a quarter of a second to four seconds, so a voice waits through a network that drops, such as a phone in a tunnel, and plays on once it returns. A file that changed on its server while it plays, a whole file whose connection ends early and a live source whose connection breaks end the voice that reads them. The event `audioPlaybackFailed` then tells the app which voice ended early and why, so a player opens the address again or goes on with the next track, and the app itself goes on. The files of the network open only from a worker, so a load of an `http` or `https` address on the frame thread fails with a sentence that names the asynchronous function, and `assets.loadAsync` loads any asset, such as a picture, from an address the same way.
 
-A page plays remote sounds the same way. Its blocks arrive through `fetch` with the header `Range`, and its cache lives in the database of the page that keeps the user data of its `storageNamespace`, so two projects of a web editor never share one. A page runs every job on its one thread, so no read there waits for its bytes. A read of bytes that have not arrived stops at once, and the work runs again once they arrived: the opening of a sound, and a voice that seeks to bytes the cache lacks, which opens its stream again and moves to its cursor. An MP3 file without a table of its frames seeks by decoding from its start, so on a page such a seek waits until every byte up to the cursor arrived. A server of another origin than the page must allow the page through CORS and expose the header `Content-Range` with `Access-Control-Expose-Headers`, without which the page cannot read the size of the file. An asynchronous load of an `http` or `https` address, such as `assets.loadAsync` or a preload group, works on a page as well, since it opens the file again until its server answered and reads on from where it stopped once more bytes arrived, while a load that returns the asset at once fails there with a sentence that names `loadAsync`.
+A page plays remote sounds the same way. Its blocks arrive through `fetch` with the header `Range`, and its cache lives in the database of the page that keeps the user data of its `storageNamespace`, so two projects of a web editor never share one. A page runs every job on its one thread, so no read there waits for its bytes. A read of bytes that have not arrived stops at once, and the work runs again once they arrived: the opening of a sound, and a voice that seeks to bytes the cache lacks, which opens its stream again and moves to its time. An MP3 file without a table of its frames seeks by decoding from its start, so on a page such a seek waits until every byte up to the time arrived. A server of another origin than the page must allow the page through CORS and expose the header `Content-Range` with `Access-Control-Expose-Headers`, without which the page cannot read the size of the file. An asynchronous load of an `http` or `https` address, such as `assets.loadAsync` or a preload group, works on a page as well, since it opens the file again until its server answered and reads on from where it stopped once more bytes arrived, while a load that returns the asset at once fails there with a sentence that names `loadAsync`.
 
 Some audio stays with the media player of the platform, which a plugin brings: AAC in MP4 files, streams of HLS and DASH, and media protected by digital rights management, whose keys only the player of the system holds.
 
@@ -424,7 +424,7 @@ crackle:stop({fadeOut = 0.5})
 These rules make voices safe to use from any code:
 
 - A [`Voice`](../lua-api/audio.md#voice) stays safe after the voice ends. Its calls then do nothing, and its `active` reads `false`. So code never has to check a voice before it stops it.
-- A paused voice keeps its cursor and still counts as active. A stopped voice stops counting as active at once, even while it fades out.
+- A paused voice keeps its time and still counts as active. A stopped voice stops counting as active at once, even while it fades out.
 - Volumes, pitches, pans and places must be finite numbers, and pitches must be above `0`. So a stray `0 / 0` raises an error at once, instead of silencing a bus and its effects for good. The samples of a sound must be finite numbers too. A file or raw samples with another sample do not load, a streamed voice ends where it reaches one, and a push into an audio stream raises an error.
 - The engine releases the voices that ended once per frame. Until then, `audio.voiceCount()` still counts them.
 - Every stop, pause and steal fades over at least 5 milliseconds, the constant `Mixer::kDeclickSeconds`. Cutting a sound in the middle of a wave would click. A voice that resumes fades in over the same short ramp. The thread that mixes runs these fades, so a stop that comes while a block is being mixed fades too.
@@ -515,10 +515,10 @@ local music = audio.playMusic(battle, {fade = 2})
 
 -- Only the music pauses, while the effects and the interface sounds keep playing.
 music:pause()
-music:resume()
+music:play()
 ```
 
-- The function `audio.playMusic` returns the `Voice` of the track, which controls it like any voice. So `music:pause()` and `music:resume()` pause the music alone, and its `volume`, `music:addEffect` and `music:stop` reach the track.
+- The function `audio.playMusic` returns the `Voice` of the track, which controls it like any voice. So `music:pause()` and `music:play()` pause the music alone, and its `volume`, `music:addEffect` and `music:stop` reach the track.
 - A call for the track that already plays keeps it going on the same voice, paused or not, and only changes its volume. So a scene can call `playMusic` in its `enter` hook, and the music never restarts when the player comes back to the scene.
 - A paused track that the next one replaces stops without sounding again, and the next track plays.
 - A track that cannot play raises an error and leaves the current track playing.
@@ -540,7 +540,7 @@ audio.playMusic(battle, {loopStart = 8.0, loopEnd = 72.0})
 
 ## Pause and process modes
 
-The game pause of `haylen.setPaused` reaches sounds through process modes, the same modes that scenes, timers and tweens use, as the [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains. A voice plays only while its process mode runs in the current pause state. A voice that the pause stops keeps its cursor and still counts as active. It plays on from where it stopped when the pause ends.
+The game pause of `haylen.setPaused` reaches sounds through process modes, the same modes that scenes, timers and tweens use, as the [lifecycle guide](../core/lifecycle.md#pause-and-process-modes) explains. A voice plays only while its process mode runs in the current pause state. A voice that the pause stops keeps its time and still counts as active. It plays on from where it stopped when the pause ends.
 
 Every bus has a process mode that its voices inherit. A bus in `'inherit'` takes the mode of its parent, and `master` counts `'inherit'` as `'pausable'`. The buses start with the modes most games want: effects and ambience stop with the game, while music and interface sounds keep playing. So a pause menu keeps its music and its clicks.
 
@@ -874,7 +874,7 @@ local Player = {}
 
 -- The play button of the app and the play of the controls of the system both come here.
 function Player.play()
-    Player.voice:resume()
+    Player.voice:play()
 
     async.spawn(function()
         local _, message, failure = audio.endInterruptionAsync({owner = Player}):await()

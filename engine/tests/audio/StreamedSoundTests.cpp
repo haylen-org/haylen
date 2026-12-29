@@ -160,22 +160,22 @@ TEST_F(StreamedSoundTest, PlaysSeeksAndLoopsAFileOfSeveralMegabytesInBoundedMemo
     EXPECT_TRUE(isContinuous(start, kLongFrames));
 
     // A seek plays on from the new cursor, whose first frames fade in.
-    mixer.setCursor(voice, 30.0F);
+    mixer.setTime(voice, 30.0F);
     const std::vector<std::uint64_t> middle = listen(voice, kRate / 2 + 4096);
     const std::span<const std::uint64_t> seeked = from(middle, 30 * kRate + ReaderSource::kLeaveFrames);
     EXPECT_GE(seeked.size(), kRate / 2);
     EXPECT_TRUE(isContinuous(seeked, kLongFrames));
-    EXPECT_NEAR(mixer.getCursor(voice), 30.5F, 0.2F);
+    EXPECT_NEAR(mixer.getTime(voice), 30.5F, 0.2F);
 
     // A looping voice runs from the last frame of the file into the first.
     const float nearEnd = static_cast<float>(kLongFrames - kRate / 4) / static_cast<float>(kRate);
-    mixer.setCursor(voice, nearEnd);
+    mixer.setTime(voice, nearEnd);
     const std::vector<std::uint64_t> end = listen(voice, kRate / 2 + 4096);
     const std::span<const std::uint64_t> looped = from(end, static_cast<std::uint64_t>(nearEnd * static_cast<float>(kRate)) + ReaderSource::kLeaveFrames);
     EXPECT_GE(looped.size(), kRate / 2);
     EXPECT_TRUE(isContinuous(looped, kLongFrames));
     EXPECT_TRUE(std::ranges::find(looped, 0U) != looped.end());
-    EXPECT_LT(mixer.getCursor(voice), 1.0F);
+    EXPECT_LT(mixer.getTime(voice), 1.0F);
 
     EXPECT_LT(tracker.getLargest(), file.size() / 8) << "No allocation comes near the size of the file.";
     EXPECT_LE(package->getLargestRead(), MiniaudioStream::kWindowSize);

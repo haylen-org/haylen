@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `14083d1cf660c8043690fe1469440f84e9077d69f36712f233751e9d1017256b`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a4c35942b273e51d081048abe4b01847bdd95ef86e5704f9b72cf016956cbf4f`.
 #pragma once
 
 #include <array>
@@ -569,14 +569,14 @@ class MixerClient final {
         return SpatializerClient::SpatialMix::fromC(result);
     }
 
-    void setCursor(HaylenHandle voice, float seconds) const {
+    void setTime(HaylenHandle voice, float seconds) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setCursor(self, voice, seconds, failure.getError());
-        failure.check(code, kName, "setCursor");
+        const HaylenResult code = table->setTime(self, voice, seconds, failure.getError());
+        failure.check(code, kName, "setTime");
     }
 
-    [[nodiscard]] double getCursor(HaylenHandle voice) const noexcept {
-        return table->getCursor(self, voice);
+    [[nodiscard]] double getTime(HaylenHandle voice) const noexcept {
+        return table->getTime(self, voice);
     }
 
     void addEffect(HaylenHandle voice, EffectClient effect) const {

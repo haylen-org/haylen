@@ -112,13 +112,13 @@ TEST_F(PulledOutputTest, MovesTheCursorOfStreamedVoicesWhileTheDeviceReadsThem) 
         EXPECT_NEAR(sound.getDuration(), 2.0F, 0.1F) << name;
         const Mixer::VoiceId voice = pulled.play(sound, {.loop = true});
         for (int step = 0; step < 40; ++step) {
-            pulled.setCursor(voice, static_cast<float>(step % 4) * 0.5F);
+            pulled.setTime(voice, static_cast<float>(step % 4) * 0.5F);
             pulled.update(1.0F / 60.0F);
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
 
-        pulled.setCursor(voice, 1000.0F);
-        EXPECT_LE(pulled.getCursor(voice), sound.getDuration() + 0.01F) << name;
+        pulled.setTime(voice, 1000.0F);
+        EXPECT_LE(pulled.getTime(voice), sound.getDuration() + 0.01F) << name;
         pulled.stop(voice);
     }
 }

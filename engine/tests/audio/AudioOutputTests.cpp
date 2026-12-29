@@ -31,7 +31,7 @@ TEST_F(AudioOutputTest, KeepsTimeWithoutSoundWhileTheSystemRefusesTheOutput) {
     const Mixer::VoiceId shot = refused.play(makeTone(toFrames(0.25F)));
     play(refused, 0.2F);
     EXPECT_TRUE(refused.isActive(shot));
-    EXPECT_NEAR(refused.getCursor(shot), 0.2F, 0.01F);
+    EXPECT_NEAR(refused.getTime(shot), 0.2F, 0.01F);
     play(refused, 0.1F);
     EXPECT_FALSE(refused.isActive(shot));
     EXPECT_EQ(refused.getVoiceCount(), 0U);
@@ -46,19 +46,19 @@ TEST_F(AudioOutputTest, KeepsTimeWithoutSoundWhileTheSystemRefusesTheOutput) {
     EXPECT_TRUE(refused.isActive(night));
 
     // No time passes while the app is in the background or an interruption holds the audio, and an interruption that ends while the system still refuses the audio ends all the same.
-    const double cursor = refused.getCursor(night);
+    const double cursor = refused.getTime(night);
     refused.suspendOutput();
     play(refused, 0.5F);
     refused.resumeOutput();
     refused.beginInterruption();
     play(refused, 0.5F);
-    EXPECT_DOUBLE_EQ(refused.getCursor(night), cursor);
+    EXPECT_DOUBLE_EQ(refused.getTime(night), cursor);
     refused.endInterruption();
     EXPECT_FALSE(refused.isInterrupted());
     ASSERT_TRUE(settle(refused));
     EXPECT_FALSE(refused.isOutputAvailable());
     play(refused, 0.5F);
-    EXPECT_NEAR(refused.getCursor(night), cursor + 0.5F, 0.01F);
+    EXPECT_NEAR(refused.getTime(night), cursor + 0.5F, 0.01F);
     EXPECT_EQ(getWarnings().size(), 1U);
 }
 
@@ -80,9 +80,9 @@ TEST_F(AudioOutputTest, FallsSilentWhenTheOutputFailsAfterItOpened) {
     ASSERT_EQ(getWarnings().size(), 1U);
     EXPECT_NE(getWarnings().front().find("The test refused the context after the output opened."), std::string::npos);
     EXPECT_EQ(closedDevices, 1);
-    const double cursor = output.getCursor(shot);
+    const double cursor = output.getTime(shot);
     play(output, 0.3F);
-    EXPECT_NEAR(output.getCursor(shot), cursor + 0.3F, 0.02F);
+    EXPECT_NEAR(output.getTime(shot), cursor + 0.3F, 0.02F);
     EXPECT_EQ(getWarnings().size(), 1U);
 }
 
@@ -133,7 +133,7 @@ TEST_F(AudioOutputTest, OpensTheOutputOnceTheSystemOffersIt) {
     EXPECT_TRUE(recovering.isOutputAvailable());
     play(recovering, 0.5F);
     EXPECT_TRUE(recovering.isActive(voice));
-    EXPECT_NEAR(recovering.getCursor(voice), 0.1F, 0.01F);
+    EXPECT_NEAR(recovering.getTime(voice), 0.1F, 0.01F);
 
     // An output that played and is refused at the end of an interruption warns again, and the voices go on without it.
     recovering.beginInterruption();
@@ -162,7 +162,7 @@ TEST_F(AudioOutputTest, KeepsPlayingWhileTheOutputDoesNotAnswer) {
     play(waiting, Device::kAnswerSeconds - 0.5F);
     EXPECT_TRUE(getWarnings().empty());
     play(waiting, 1.0F);
-    EXPECT_NEAR(waiting.getCursor(voice), Device::kAnswerSeconds + 0.5F, 0.02F);
+    EXPECT_NEAR(waiting.getTime(voice), Device::kAnswerSeconds + 0.5F, 0.02F);
     ASSERT_EQ(getWarnings().size(), 1U);
     EXPECT_NE(getWarnings().front().find("does not answer"), std::string::npos);
 

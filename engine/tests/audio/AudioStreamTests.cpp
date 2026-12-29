@@ -32,8 +32,8 @@ TEST_F(AudioStreamTest, PlaysAsAVoiceResampledAndSilentWhereSamplesAreMissing) {
     EXPECT_EQ(peak(1024), 0.0F);
     mixer.update(1.0F / 60.0F);
     EXPECT_TRUE(mixer.isActive(voice)) << "A stream never ends by itself.";
-    EXPECT_GT(mixer.getCursor(voice), 0.0F);
-    EXPECT_THROW(mixer.setCursor(voice, 0.0F), std::invalid_argument);
+    EXPECT_GT(mixer.getTime(voice), 0.0F);
+    EXPECT_THROW(mixer.setTime(voice, 0.0F), std::invalid_argument);
 
     stream->push(std::vector<float>(toFrames(0.1F) / 2, 0.25F));
     EXPECT_NEAR(settledPeak(1024), 0.25F, 0.01F);

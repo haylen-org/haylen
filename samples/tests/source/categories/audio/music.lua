@@ -17,7 +17,7 @@ local kPaused = '#30FF8A84'
 local kInset = 16
 -- The pieces of the curve where a stop cuts a fade in short and the two fades multiply.
 local kCurveSteps = 8
-local kCode = "local music = audio.playMusic(track, {fade = 2, loop = true, volume = 0.8, startAt = 0, loopStart = 4})\nmusic:pause()\nmusic:resume()\nmusic.cursor = music.cursor + 10\naudio.stopMusic({fadeOut = 2})\naudio.music() == track"
+local kCode = "local music = audio.playMusic(track, {fade = 2, loop = true, volume = 0.8, startAt = 0, loopStart = 4})\nmusic:pause()\nmusic:play()\nmusic.time = music.time + 10\naudio.stopMusic({fadeOut = 2})\naudio.music() == track"
 
 function Music:enter()
     self.fade, self.loop, self.volume, self.startAt, self.loopStart = 2, true, 0.8, 0, 0
@@ -109,7 +109,7 @@ end
 
 function Music:resume()
     if self.pausedAt then
-        self.voice:resume()
+        self.voice:play()
         self:endPause()
     end
 end
@@ -117,7 +117,7 @@ end
 -- Moves the music through its voice, which keeps playing from the new place, or waits there while it is paused.
 function Music:seek(seconds)
     if self:current() then
-        self.voice.cursor = self.voice.cursor + seconds
+        self.voice.time = self.voice.time + seconds
     end
 end
 
@@ -150,7 +150,7 @@ function Music:describe()
         return name .. ' waits at its start, since the browser plays no sound until the first click, tap or key on the page.'
     end
     local duration = sounds.track(current.track.path).duration
-    local place = string.format('%s of %s', AudioTest.clock(self.voice.cursor % duration), AudioTest.clock(duration))
+    local place = string.format('%s of %s', AudioTest.clock(self.voice.time % duration), AudioTest.clock(duration))
     if self.voice.paused then
         return string.format('%s is paused at %s.', name, place)
     end

@@ -162,7 +162,7 @@ function Player.setPlaying(playing)
     Player.playing = playing
     if Player.voice then
         if Player.playing then
-            Player.voice:resume()
+            Player.voice:play()
         else
             Player.voice:pause()
         end
@@ -202,7 +202,7 @@ end
 
 function Player.seek(seconds)
     if Player.voice and Player.voice.active then
-        Player.voice.cursor = seconds
+        Player.voice.time = seconds
         Player.changed()
     else
         Player.load(seconds)
@@ -228,7 +228,7 @@ end
 
 function Player.elapsed()
     if Player.voice and Player.voice.active then
-        return Player.voice.cursor
+        return Player.voice.time
     end
     return Player.position or 0
 end
@@ -319,7 +319,7 @@ function Player:update(dt)
             return
         end
     end
-    if Player.voice and not Player.loops() and (not Player.voice.active or Player.voice.cursor >= track.length - 0.05) then
+    if Player.voice and not Player.loops() and (not Player.voice.active or Player.voice.time >= track.length - 0.05) then
         Player.finish()
     end
 end

@@ -23,7 +23,7 @@ function Speaker:sync(model)
         if self.playing ~= model.playing then
             self.playing = model.playing
             if model.playing then
-                self.voice:resume()
+                self.voice:play()
             else
                 self.voice:pause()
             end
@@ -35,12 +35,12 @@ function Speaker:sync(model)
     end
     if model.seek then
         if self.voice and seek then
-            self.voice.cursor = seek
+            self.voice.time = seek
         end
         model.cursor = model.seek
         model.seek = nil
     elseif self.voice then
-        model.cursor = self.voice.cursor
+        model.cursor = self.voice.time
     end
 end
 

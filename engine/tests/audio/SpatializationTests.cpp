@@ -136,15 +136,15 @@ TEST_F(SpatializationTest, MovingVoicesPlayFasterAsTheyApproach) {
     mixer.setPosition(voice, math::Vec2{480.0F, 0.0F});
     mixer.update(0.1F);
 
-    double start = mixer.getCursor(voice);
+    double start = mixer.getTime(voice);
     peak(toFrames(0.5F));
-    EXPECT_NEAR(mixer.getCursor(voice) - start, 0.625F, 0.02F);
+    EXPECT_NEAR(mixer.getTime(voice) - start, 0.625F, 0.02F);
     EXPECT_EQ(mixer.getPitch(voice), 1.0F);
 
     mixer.update(0.1F);
-    start = mixer.getCursor(voice);
+    start = mixer.getTime(voice);
     peak(toFrames(0.5F));
-    EXPECT_NEAR(mixer.getCursor(voice) - start, 0.5F, 0.02F);
+    EXPECT_NEAR(mixer.getTime(voice) - start, 0.5F, 0.02F);
 }
 
 // The listener hears from where the app places it, and the Doppler effect reads the velocity the app gives it.
@@ -162,9 +162,9 @@ TEST_F(SpatializationTest, TheListenerHearsFromItsPlaceAndMovesAtItsVelocity) {
     const Mixer::VoiceId voice = mixer.play(makeTone(toFrames(4.0F)), {.emitter = Emitter::onPlane({3500.0F, 40.0F})});
     mixer.setListener({.position = {3000.0F, 40.0F, 0.0F}, .velocity = {250.0F, 0.0F, 0.0F}});
     mixer.update(0.1F);
-    const double start = mixer.getCursor(voice);
+    const double start = mixer.getTime(voice);
     peak(toFrames(0.5F));
-    EXPECT_NEAR(mixer.getCursor(voice) - start, 0.625F, 0.02F);
+    EXPECT_NEAR(mixer.getTime(voice) - start, 0.625F, 0.02F);
 }
 
 // A voice of the world to the right of the listener sounds in the right ear only, and one to its left in the left ear, at the gain of its distance.

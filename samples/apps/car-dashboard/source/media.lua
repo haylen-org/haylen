@@ -35,7 +35,7 @@ function Media:toggleMusic()
     if not self.voice or not self.voice.active then
         self:startMusic()
     elseif self.voice.paused then
-        self.voice:resume()
+        self.voice:play()
     else
         self.voice:pause()
     end

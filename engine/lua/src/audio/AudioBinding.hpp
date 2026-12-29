@@ -259,8 +259,8 @@ class AudioBinding final {
     // Whether the value at the index is a table that holds a `z`, by name or third in its list, which places a voice in the world of a 3D scene.
     static int getVoiceEmitter(lua_State* L);
     static int setVoiceEmitter(lua_State* L);
-    static int getVoiceCursor(lua_State* L);
-    static int setVoiceCursor(lua_State* L);
+    static int getVoiceTime(lua_State* L);
+    static int setVoiceTime(lua_State* L);
     static int isVoicePaused(lua_State* L);
     static int isVoiceActive(lua_State* L);
     static int getVoiceProcessMode(lua_State* L);
@@ -268,7 +268,7 @@ class AudioBinding final {
     static int getVoiceEffects(lua_State* L);
     static int stopVoice(lua_State* L);
     static int pauseVoice(lua_State* L);
-    static int resumeVoice(lua_State* L);
+    static int playVoice(lua_State* L);
     static int addVoiceEffect(lua_State* L);
     static int removeVoiceEffect(lua_State* L);
 };

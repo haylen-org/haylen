@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `432a323d90c1467adf839fb540fc4a989186cf9a239e2e4cf75ff0e17a36b733`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e80e423dc56e20c7b226544d02bb3b72114b41d3c3545511b9c8a502d17bf8fe`.
 #pragma once
 
 #include <functional>
@@ -38,8 +38,8 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         std::function<void(HaylenHandle voice, haylen::audio::MixerClient::PanningModel model)> setPanningModel;
         std::function<haylen::audio::MixerClient::PanningModel(HaylenHandle voice)> getPanningModel;
         std::function<haylen::audio::SpatializerClient::SpatialMix(HaylenHandle voice)> getSpatialMix;
-        std::function<void(HaylenHandle voice, float seconds)> setCursor;
-        std::function<double(HaylenHandle voice)> getCursor;
+        std::function<void(HaylenHandle voice, float seconds)> setTime;
+        std::function<double(HaylenHandle voice)> getTime;
         std::function<void(HaylenHandle voice, haylen::audio::EffectClient effect)> addEffect;
         std::function<void(HaylenHandle voice, haylen::audio::EffectClient effect)> removeEffect;
         std::function<void(HaylenHandle voice, HaylenSink effects)> listEffects;
@@ -297,17 +297,17 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         return {};
     }
 
-    void setCursor(HaylenHandle voice, float seconds) override {
-        calls.emplace_back("setCursor");
-        if (answers.setCursor) {
-            answers.setCursor(voice, seconds);
+    void setTime(HaylenHandle voice, float seconds) override {
+        calls.emplace_back("setTime");
+        if (answers.setTime) {
+            answers.setTime(voice, seconds);
         }
     }
 
-    [[nodiscard]] double getCursor(HaylenHandle voice) noexcept override {
-        calls.emplace_back("getCursor");
-        if (answers.getCursor) {
-            return answers.getCursor(voice);
+    [[nodiscard]] double getTime(HaylenHandle voice) noexcept override {
+        calls.emplace_back("getTime");
+        if (answers.getTime) {
+            return answers.getTime(voice);
         }
         return {};
     }
