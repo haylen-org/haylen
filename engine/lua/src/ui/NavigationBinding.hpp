@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -8,6 +9,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/EnumTable.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/ui/Message.hpp"
@@ -16,6 +18,7 @@
 #include "haylen/ui/Presentation.hpp"
 #include "haylen/ui/Region.hpp"
 #include "haylen/ui/Router.hpp"
+#include "runtime/Owners.hpp"
 
 struct lua_State;
 
@@ -47,6 +50,13 @@ namespace haylen::lua::ui {
 // Adds the navigation to `haylen.ui`: the `Screen` base class, the functions that create stacks, tabs, splits and routers, present screens, alerts and action sheets, show messages, the system back, and the classes `NavigationStack`, `NavigationTabs`, `NavigationSplit`, `Presentation`, `Message` and `Router`.
 class NavigationBinding final {
   public:
+    // What the objects of the navigation tell with `object:on`: stacks and tabs of a change, presentations of another detent and routers of a link that no route matches.
+    enum class Event : std::uint8_t {
+        Change,
+        DetentChange,
+        Unmatched,
+    };
+
     static void install(lua_State* L);
 
     // Sets the navigation functions and the `Screen` class on the module table at the index.
@@ -59,12 +69,12 @@ class NavigationBinding final {
   private:
     // The userdata of every navigation object, by its address, with weak values, so an object pushes as the same userdata while Lua holds it.
     static constexpr const char* kObjects = "haylen.navigationObjects";
-    static constexpr std::array<std::string_view, 6> kStackFields{"gui", "id", "root", "edgeBack", "owner", "onChange"};
-    static constexpr std::array<std::string_view, 6> kTabsFields{"gui", "id", "tabs", "selected", "owner", "onChange"};
+    static constexpr std::array<std::string_view, 5> kStackFields{"gui", "id", "root", "edgeBack", "owner"};
+    static constexpr std::array<std::string_view, 5> kTabsFields{"gui", "id", "tabs", "selected", "owner"};
     static constexpr std::array<std::string_view, 2> kTabFields{"id", "root"};
     static constexpr std::array<std::string_view, 6> kSplitFields{"primary", "detail", "root", "placeholder", "collapsed", "owner"};
     static constexpr std::array<std::string_view, 2> kRegionFields{"gui", "id"};
-    static constexpr std::array<std::string_view, 19> kPresentFields{"style", "transition", "dismissible", "modal", "contentDrags", "color", "blur", "opacity", "maxWidth", "maxHeight", "size", "detents", "detent", "grabber", "width", "anchor", "owner", "onDismiss", "onDetentChange"};
+    static constexpr std::array<std::string_view, 18> kPresentFields{"style", "transition", "dismissible", "modal", "contentDrags", "color", "blur", "opacity", "maxWidth", "maxHeight", "size", "detents", "detent", "grabber", "width", "anchor", "owner", "onDismiss"};
     static constexpr std::array<std::string_view, 7> kAlertFields{"style", "title", "message", "actions", "anchor", "owner", "onDismiss"};
     static constexpr std::array<std::string_view, 3> kActionFields{"id", "text", "role"};
     static constexpr std::array<std::string_view, 2> kDismissFields{"result", "transition"};
@@ -72,10 +82,21 @@ class NavigationBinding final {
     static constexpr std::array<std::string_view, 5> kPresentationStyleFields{"transition", "modeless", "anchored", "layout", "adapt"};
     static constexpr std::array<std::string_view, 8> kMessageStyleFields{"position", "duration", "actionDuration", "limit", "replaces", "fill", "corners", "travel"};
     static constexpr std::array<std::string_view, 5> kMessageHandlerFields{"owner", "onShow", "onAction", "onTap", "onDismiss"};
-    static constexpr std::array<std::string_view, 9> kRouterFields{"routes", "tabs", "stack", "schemes", "hosts", "links", "restore", "owner", "onUnmatched"};
+    static constexpr std::array<std::string_view, 8> kRouterFields{"routes", "tabs", "stack", "schemes", "hosts", "links", "restore", "owner"};
     static constexpr std::array<std::string_view, 8> kRouteFields{"name", "path", "query", "tab", "parent", "detail", "present", "screen"};
 
     [[nodiscard]] static haylen::ui::Navigation& getNavigation(lua_State* L);
+
+    // Reads `object:on(event, listener, {owner})` of an object with the one event, which the kind names in messages.
+    [[nodiscard]] static lua::Owners::Listener readListener(lua_State* L, std::string_view kind, Event event);
+
+    // Calls the listener with the table that `push` leaves on the stack, and hands a failure to the error screen.
+    template <typename Push> static void tell(lua_State* L, const lua::Owners::Function& listener, const Push& push);
+    static int stackOn(lua_State* L);
+    static int tabsOn(lua_State* L);
+    static int presentationOn(lua_State* L);
+    static int routerOn(lua_State* L);
+
     template <typename T> static void pushObject(lua_State* L, const std::shared_ptr<T>& object);
 
     // Pushes a list of the userdata of the objects, in their order.
@@ -99,8 +120,8 @@ class NavigationBinding final {
     // Reads the function of an option of the table at the index and leaves it on the stack, returning its index, or returns 0 and pushes nothing when the option is missing.
     [[nodiscard]] static int pushHandler(lua_State* L, int options, const char* name);
 
-    // Ties a presentation that Lua made to its owner, connects its handlers, keeps the promise of its result in its userdata and pushes the userdata.
-    static void finishPresentation(lua_State* L, const std::shared_ptr<haylen::ui::Presentation>& presentation, int owner, int dismissHandler, int detentHandler);
+    // Ties a presentation that Lua made to its owner, connects its handler, keeps the promise of its result in its userdata and pushes the userdata.
+    static void finishPresentation(lua_State* L, const std::shared_ptr<haylen::ui::Presentation>& presentation, int owner, int dismissHandler);
 
     // Reads a route of `ui.newRouter` from the table at the index.
     [[nodiscard]] static haylen::ui::Router::Route readRoute(lua_State* L, int index);
@@ -203,3 +224,11 @@ class NavigationBinding final {
 };
 
 } // namespace haylen::lua::ui
+
+namespace haylen::core {
+
+template <> struct EnumNames<haylen::lua::ui::NavigationBinding::Event> : EnumTable<haylen::lua::ui::NavigationBinding::Event> {
+    static constexpr std::array<Entry, 3> kNames{{{"change", Value::Change}, {"detentChange", Value::DetentChange}, {"unmatched", Value::Unmatched}}};
+};
+
+} // namespace haylen::core

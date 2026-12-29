@@ -5647,7 +5647,6 @@ Creates a stack of screens in the area of the node `id` of the mounted GUI `gui`
 | `root` | screen | none | The first screen, which shows at once. |
 | `edgeBack` | boolean | as the system does | Goes back as a finger drags from the edge where the interface starts, as [the navigation guide](../ui/navigation.md#back-from-the-edge) explains. Without it the stack follows [`ui.setEdgeBack`](#uisetedgebackvalue). |
 | `owner` | table or userdata | the default owner | Closes the stack when it ends, like the [owners of `haylen.events`](events.md#owners). |
-| `onChange` | function | none | Hears every change of the list of screens with the table `{stack, top, size}`. |
 
 A table with another key raises `Unknown option "<key>".`. A missing GUI raises `A navigation stack names the GUI that holds its area with "gui".`, a missing id raises `A navigation stack names the node of its area with "id".`, a GUI that is not mounted raises `The GUI of a region must be mounted.` and an id that the GUI lacks raises `The GUI of the region has no node with the id "<id>".`.
 
@@ -5655,9 +5654,10 @@ A table with another key raises `Unknown option "<key>".`. A missing GUI raises 
 local ui = require('haylen.ui')
 
 local frame = ui.mount(ui.column{gap = 0, ui.row{height = 96, ui.label{id = 'title', text = 'Home'}}, ui.column{id = 'middle', grow = 1}}, {sharedFocus = true})
-local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home(), onChange = function(event)
+local stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home()}
+stack:on('change', function(event)
     frame:set('title', {text = event.top.title})
-end}
+end)
 ```
 
 #### ui.newNavigationTabs(options)
@@ -5671,9 +5671,8 @@ Creates tabs that each keep a stack in the area of the node `id` of the mounted 
 | `tabs` | list | required | The tabs, each a table `{id = 'home', root = function() return Home() end}`, whose function makes the root screen. |
 | `selected` | string | the first tab | The tab that shows first. |
 | `owner` | table or userdata | the default owner | Closes the tabs when it ends. |
-| `onChange` | function | none | Hears every change of the selected tab with the table `{selected, previous}`. |
 
-A list that is missing raises `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.`, and a tab that is not a table raises `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.`. An `onChange` that is not a function raises `The option "onChange" of "navigationTabs" is invalid: function expected, got <type>.`. An empty list raises `Navigation tabs need at least one tab.`, a repeated id raises `The navigation tab "<id>" is given more than once.`, a selected id that no tab has raises `There is no navigation tab with the id "<id>".` a tab without an id raises `Every navigation tab needs an id.`, a root that is not a function raises `The "root" option is a function that returns a screen.` and a root that returns no screen raises `A screen is a table with a "build" method, not <type>.`.
+A list that is missing raises `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.`, and a tab that is not a table raises `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.`. An empty list raises `Navigation tabs need at least one tab.`, a repeated id raises `The navigation tab "<id>" is given more than once.`, a selected id that no tab has raises `There is no navigation tab with the id "<id>".` a tab without an id raises `Every navigation tab needs an id.`, a root that is not a function raises `The "root" option is a function that returns a screen.` and a root that returns no screen raises `A screen is a table with a "build" method, not <type>.`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5741,7 +5740,6 @@ A screen is compact while its safe area is narrower than 824 UI units, or than t
 | `color` | color | the theme color | The color of the surface, such as a dark stage behind pictures. |
 | `owner` | table or userdata | the default owner | Dismisses the presentation at once when it ends. |
 | `onDismiss` | function | none | Hears the table `{presentation, result, reason}` once the presentation left and its screen was removed. The reason is `'dismissed'` when the app dismissed it, `'person'` when the person did, and `'replaced'` when a link of the router replaced what the person was doing. |
-| `onDetentChange` | function | none | Hears the table `{presentation, detent}` when a sheet rests at another detent. |
 
 A drag on the grabber, on a part of the surface that no control takes, or on content that scrolls while `contentDrags` is on, moves a sheet between its detents and glides it to the detent nearest to where it was heading. A sheet dragged well below its lowest detent, a card dragged down, a drawer dragged toward its edge, and each of them flicked that way at 700 points a second or more are dismissed, after the screen agreed through its `back` hook, and otherwise they glide back. On a compact screen, the GUIs behind a modal sheet shrink a little as it nears the top, so the sheet reads as a card over them. While the system asks for reduced motion, a slide and a rise cross fade instead.
 
@@ -5751,9 +5749,10 @@ The backdrop takes the theme `overlay` color. A screen that a stack or another p
 local ui = require('haylen.ui')
 
 -- The queue of a player rests at half the screen and opens to nearly all of it.
-local queue = ui.present(Queue(), {detents = {'medium', 'large'}, onDetentChange = function(event)
+local queue = ui.present(Queue(), {detents = {'medium', 'large'}})
+queue:on('detentChange', function(event)
     print('The queue rests at detent ' .. event.detent .. '.')
-end})
+end)
 
 -- A picker returns what the person picked to whoever presented it.
 local color = ui.present(ColorPicker(), {style = 'popover', anchor = {gui = frame, id = 'color'}}).result:await()
@@ -6019,7 +6018,6 @@ Creates the routes of the app and returns its [`Router`](#router). A route turns
 | `links` | boolean | `true` | Opens every link that [`linkOpened`](../core/lifecycle.md#the-whole-lifecycle) reports, the one that opened the app and those that arrive while it runs. The first router with links opens the last link that arrived before the app created it, in its first frame. |
 | `restore` | boolean | `false` | Keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background. |
 | `owner` | table or userdata | the default owner | Closes the router when it ends. |
-| `onUnmatched` | function | none | Hears the table `{url}` for a link that no route matches, which the router also logs as an error. |
 
 | Route key | Type | Meaning |
 | --- | --- | --- |
@@ -6043,9 +6041,10 @@ local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.ex
     {name = 'artist', path = 'artist/{artist:integer}', tab = 'search', screen = function(parameters) return Artist(parameters.artist) end},
     {name = 'album', path = 'artist/{artist:integer}/album/{id:integer}', parent = 'artist', screen = function(parameters) return Album(parameters.id) end},
     {name = 'player', path = 'player', present = {detents = {'large'}}, screen = function() return Player() end},
-}, onUnmatched = function(event)
+}}
+router:on('unmatched', function(event)
     print('The link ' .. event.url .. ' leads nowhere.')
-end}
+end)
 ```
 
 #### ui.goBack()
@@ -6620,6 +6619,16 @@ Removes every screen at once, from the top down, and the stack takes no changes 
 stack:close()
 ```
 
+### stack:on(event, listener, options)
+
+Listens to the event `'change'`, which tells of every change of the list of screens with the table `{stack, top, size}`, and returns a [`Connection`](signal.md#connection). The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). The listeners end when the stack closes. The root that `ui.newNavigationStack` shows is there before anyone listens, so it tells of no change. Any other event raises `A navigation stack has no event "<event>". Its only event is "change".`.
+
+```lua
+stack:on('change', function(event)
+    frame:set('back', {visible = event.size > 1})
+end, {owner = self})
+```
+
 ### Properties
 
 | Property | Type | Meaning |
@@ -6665,6 +6674,17 @@ Closes the stack of every tab, and the tabs take no changes anymore. A change of
 
 ```lua
 tabs:close()
+```
+
+### tabs:on(event, listener, options)
+
+Listens to the event `'change'`, which tells of another tab that shows with the table `{selected, previous}`, and returns a [`Connection`](signal.md#connection). The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). The listeners end when the tabs close. Any other event raises `A set of navigation tabs has no event "<event>". Its only event is "change".`.
+
+```lua
+tabs:on('change', function(event)
+    frame:set('tab-' .. event.previous, {iconColor = 'textMuted'})
+    frame:set('tab-' .. event.selected, {iconColor = 'accent'})
+end, {owner = self})
 ```
 
 ### Properties
@@ -6734,6 +6754,16 @@ Plays the transition back and removes the screen once the presentation left. The
 function Picker:pick(color)
     self.presentation:dismiss({result = {color = color}})
 end
+```
+
+### presentation:on(event, listener, options)
+
+Listens to the event `'detentChange'`, which tells that a sheet rests at another detent with the table `{presentation, detent}`, and returns a [`Connection`](signal.md#connection). The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). The listeners end once the presentation left, which `result` and `onDismiss` tell. Any other event raises `A presentation has no event "<event>". Its only event is "detentChange".`.
+
+```lua
+queue:on('detentChange', function(event)
+    queue.screen:showMore(event.detent == 2)
+end, {owner = queue.screen})
 ```
 
 ### Properties
@@ -6872,6 +6902,16 @@ Builds again the state that `save` returned. A location that no route matches or
 
 ```lua
 router:restore(state)
+```
+
+### router:on(event, listener, options)
+
+Listens to the event `'unmatched'`, which tells of a link that no route matches with the table `{url}`, while the router also logs it as an error, and returns a [`Connection`](signal.md#connection). The option `owner` ends the listener with its owner, like every listener of [`haylen.events`](events.md#owners). The listeners end when the router closes. A link that opened the app opens in the first frame of the router, so a listener added right after `ui.newRouter` hears it. Any other event raises `A router has no event "<event>". Its only event is "unmatched".`.
+
+```lua
+router:on('unmatched', function(event)
+    ui.showMessage{text = 'This link leads nowhere: ' .. event.url}
+end, {owner = self})
 ```
 
 ### router:dropWaitingLink()
@@ -7858,7 +7898,6 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The GUI of the region has no node with the id "<id>".` | Raised by `ui.newNavigationStack`, as its section explains. |
 | `Navigation tabs list their tabs in "tabs", each a table with an "id" and a "root" function.` | Raised by `ui.newNavigationTabs`, as its section explains. |
 | `The item <n> of "tabs" of "navigationTabs" is invalid: table expected, got <type>.` | Raised by `ui.newNavigationTabs`, as its section explains. |
-| `The option "onChange" of "navigationTabs" is invalid: function expected, got <type>.` | Raised by `ui.newNavigationTabs`, as its section explains. |
 | `Navigation tabs need at least one tab.` | Raised by `ui.newNavigationTabs`, as its section explains. |
 | `The navigation tab "<id>" is given more than once.` | Raised by `ui.newNavigationTabs`, as its section explains. |
 | `There is no navigation tab with the id "<id>".` | Raised by `ui.newNavigationTabs`, as its section explains. |
@@ -7942,6 +7981,10 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The property "bind" of a "<kind>" must map properties of the node to fields of the model of its GUI, such as "{value = 'volume'}".` | Raised by `ui.newModel`, as its section explains. |
 | `The model of a GUI is a model that "ui.newModel" makes, or nil to let the GUI go of its model.` | Raised by [`gui.model`](#guimodel), as its section explains. |
 | `The field "<field>" of a model of the UI takes a boolean, a number, a string or a table of them, not a <type>.` | Raised by [UiModel](#uimodel), as its section explains. |
+| `A navigation stack has no event "<event>". Its only event is "change".` | Raised by [NavigationStack](#navigationstack), as its section explains. |
+| `A set of navigation tabs has no event "<event>". Its only event is "change".` | Raised by [NavigationTabs](#navigationtabs), as its section explains. |
+| `A presentation has no event "<event>". Its only event is "detentChange".` | Raised by [Presentation](#presentation), as its section explains. |
+| `A router has no event "<event>". Its only event is "unmatched".` | Raised by [Router](#router), as its section explains. |
 | `A model of the UI has no event "<event>". Its only event is "change".` | Raised by [UiModel](#uimodel), as its section explains. |
 | `The property "<name>" of a "<kind>" node holds a list or a table. Change it with "gui:set".` | Raised by [UiNode](#uinode), as its section explains. |
 | `A "<kind>" node has no property "<name>".` | Raised by [UiNode](#uinode), as its section explains. |

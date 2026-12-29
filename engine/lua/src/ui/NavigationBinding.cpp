@@ -48,6 +48,7 @@
 #include "haylen/ui/Screen.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "runtime/Owners.hpp"
+#include "toolkit/StackScope.hpp"
 #include "ui/ScriptedNavigationEffect.hpp"
 #include "ui/ScriptedPresentationStyle.hpp"
 #include "ui/ScriptedScreen.hpp"
@@ -149,6 +150,107 @@ haylen::ui::Region NavigationBinding::readRegion(lua_State* L, int index, std::s
     return region;
 }
 
+lua::Owners::Listener NavigationBinding::readListener(lua_State* L, std::string_view kind, Event event) {
+    const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
+    if (haylen::core::EnumNames<Event>::fromName(name) != event) {
+        throw std::invalid_argument(std::format("{} has no event \"{}\". Its only event is \"{}\".", kind, name, haylen::core::EnumNames<Event>::name(event)));
+    }
+
+    return lua::Owners::readListener(L, 3, 4);
+}
+
+template <typename Push> void NavigationBinding::tell(lua_State* L, const lua::Owners::Function& listener, const Push& push) {
+    // clang-format off
+    lua::Runtime::runReporting(L, [&] {
+        const lua::StackScope scope(L);
+        if (listener.push(L)) {
+            push();
+            lua::Runtime::protectedCall(L, 1, 0);
+        }
+    });
+    // clang-format on
+}
+
+// Listens to a stack with `on('change', listener, {owner})`, which hears `{stack, top, size}` for every change of the list of screens, until the stack closes.
+int NavigationBinding::stackOn(lua_State* L) {
+    const std::shared_ptr<haylen::ui::NavigationStack>& stack = lua::Userdata::checkShared<haylen::ui::NavigationStack>(L, 1);
+    const lua::Owners::Listener listener = readListener(L, "A navigation stack", Event::Change);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    haylen::core::Connection connection = stack->changed.connect([function = listener.function, main](haylen::ui::NavigationStack& changed) {
+        tell(main, *function, [&] {
+            lua_createtable(main, 0, 3);
+            pushStack(main, changed.shared_from_this());
+            lua_setfield(main, -2, "stack");
+            ScriptedScreen::push(main, changed.getTop());
+            lua_setfield(main, -2, "top");
+            lua_pushinteger(main, static_cast<lua_Integer>(changed.size()));
+            lua_setfield(main, -2, "size");
+        });
+    }, {.owner = listener.lifetime});
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+// Listens to tabs with `on('change', listener, {owner})`, which hears `{selected, previous}` for every other tab that shows, until the tabs close.
+int NavigationBinding::tabsOn(lua_State* L) {
+    const std::shared_ptr<haylen::ui::NavigationTabs>& tabs = lua::Userdata::checkShared<haylen::ui::NavigationTabs>(L, 1);
+    const lua::Owners::Listener listener = readListener(L, "A set of navigation tabs", Event::Change);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    haylen::core::Connection connection = tabs->selectionChanged.connect([function = listener.function, main](const std::string& current, const std::string& previous) {
+        tell(main, *function, [&] {
+            lua_createtable(main, 0, 2);
+            lua::Stack::push(main, current);
+            lua_setfield(main, -2, "selected");
+            lua::Stack::push(main, previous);
+            lua_setfield(main, -2, "previous");
+        });
+    }, {.owner = listener.lifetime});
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+// Listens to a presentation with `on('detentChange', listener, {owner})`, which hears `{presentation, detent}` as its sheet rests at another detent, until it left.
+int NavigationBinding::presentationOn(lua_State* L) {
+    const std::shared_ptr<haylen::ui::Presentation>& presentation = lua::Userdata::checkShared<haylen::ui::Presentation>(L, 1);
+    const lua::Owners::Listener listener = readListener(L, "A presentation", Event::DetentChange);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    haylen::core::Connection connection = presentation->detentChanged.connect([function = listener.function, main](haylen::ui::Presentation& moved) {
+        tell(main, *function, [&] {
+            lua_createtable(main, 0, 2);
+            pushPresentation(main, moved.shared_from_this());
+            lua_setfield(main, -2, "presentation");
+            lua_pushinteger(main, static_cast<lua_Integer>(moved.getDetent() + 1));
+            lua_setfield(main, -2, "detent");
+        });
+    }, {.owner = listener.lifetime});
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
+// Listens to a router with `on('unmatched', listener, {owner})`, which hears `{url}` for a link that no route matches, until the router closes.
+int NavigationBinding::routerOn(lua_State* L) {
+    const std::shared_ptr<haylen::ui::Router>& router = lua::Userdata::checkShared<haylen::ui::Router>(L, 1);
+    const lua::Owners::Listener listener = readListener(L, "A router", Event::Unmatched);
+    lua_State* main = lua::Runtime::getMainThread(L);
+    // clang-format off
+    haylen::core::Connection connection = router->unmatched.connect([function = listener.function, main](const std::string& url) {
+        tell(main, *function, [&] {
+            lua_createtable(main, 0, 1);
+            lua::Stack::push(main, url);
+            lua_setfield(main, -2, "url");
+        });
+    }, {.owner = listener.lifetime});
+    // clang-format on
+    lua::Owners::pushConnection(L, listener, std::move(connection));
+    return 1;
+}
+
 // A transition is a table with an `effect`, a `duration` and an `ease`, each of which keeps the fallback when it is missing.
 haylen::ui::NavigationTransition NavigationBinding::readTransition(lua_State* L, int index, const haylen::ui::NavigationTransition& fallback) {
     haylen::ui::NavigationTransition transition = fallback;
@@ -200,7 +302,7 @@ int NavigationBinding::pushOwner(lua_State* L, int options) {
     return lua::Owners::pushOwner(L, lua::Options::unchecked(L, options));
 }
 
-// Creates a stack with `ui.newNavigationStack{gui = frame, id = 'middle', root = screen, owner = scene, onChange = function(event) end}`.
+// Creates a stack with `ui.newNavigationStack{gui = frame, id = 'middle', root = screen, owner = scene}`.
 int NavigationBinding::navigationStack(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     lua::Table::checkFields(L, 1, {kStackFields});
@@ -214,48 +316,11 @@ int NavigationBinding::navigationStack(lua_State* L) {
     static_cast<void>(lua_getfield(L, 1, "edgeBack"));
     const std::optional<bool> edgeBack = readEdgeBack(L, -1);
     lua_pop(L, 1);
-    const bool notifies = lua_getfield(L, 1, "onChange") != LUA_TNIL;
-    if (notifies) {
-        lua::Table::requireType(L, "onChange", LUA_TFUNCTION);
-    }
-
-    const int handler = lua_gettop(L);
     const int owner = pushOwner(L, 1);
-    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation(L).createStack(std::move(region));
+    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation(L).createStack(std::move(region), std::move(root));
     stack->setEdgeBack(edgeBack);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::NavigationStack>(stack)));
-    }
-
-    if (notifies) {
-        auto function = std::make_shared<lua::Reference>(L, handler);
-        // clang-format off
-        haylen::core::Connection connection = stack->changed.connect([function](haylen::ui::NavigationStack& changed) {
-            lua_State* main = function->getState();
-            lua::Runtime::runReporting(main, [&] {
-                function->push(main);
-                lua_createtable(main, 0, 3);
-                pushStack(main, changed.shared_from_this());
-                lua_setfield(main, -2, "stack");
-                ScriptedScreen::push(main, changed.getTop());
-                lua_setfield(main, -2, "top");
-                lua_pushinteger(main, static_cast<lua_Integer>(changed.size()));
-                lua_setfield(main, -2, "size");
-                lua::Runtime::protectedCall(main, 1, 0);
-            });
-        });
-        // clang-format on
-        lua::Owners::add(L, owner, connection);
-    }
-
-    // A root that fails leaves no open stack behind, which would keep its handler and take part in the system back.
-    if (root) {
-        try {
-            stack->push(std::move(root), haylen::ui::NavigationTransition::instant());
-        } catch (...) {
-            stack->close();
-            throw;
-        }
     }
 
     pushStack(L, stack);
@@ -263,7 +328,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
     return 1;
 }
 
-// Creates tabs with `ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Home() end}}, selected = 'home', owner = scene, onChange = function(event) end}`.
+// Creates tabs with `ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Home() end}}, selected = 'home', owner = scene}`.
 int NavigationBinding::navigationTabs(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fieldsAt1(L, 1, {kTabsFields});
@@ -289,35 +354,10 @@ int NavigationBinding::navigationTabs(lua_State* L) {
     lua_pop(L, 1);
     std::string selected;
     fieldsAt1.read("selected", selected);
-    const bool notifies = lua_getfield(L, 1, "onChange") != LUA_TNIL;
-    if (notifies) {
-        lua::Table::requireType(L, "onChange", LUA_TFUNCTION);
-    }
-
-    const int handler = lua_gettop(L);
     const int owner = pushOwner(L, 1);
     const std::shared_ptr<haylen::ui::NavigationTabs> tabs = getNavigation(L).createTabs(std::move(region), std::move(list), selected);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::NavigationTabs>(tabs)));
-    }
-
-    if (notifies) {
-        auto function = std::make_shared<lua::Reference>(L, handler);
-        // clang-format off
-        haylen::core::Connection connection = tabs->selectionChanged.connect([function](const std::string& current, const std::string& previous) {
-            lua_State* main = function->getState();
-            lua::Runtime::runReporting(main, [&] {
-                function->push(main);
-                lua_createtable(main, 0, 2);
-                lua::Stack::push(main, current);
-                lua_setfield(main, -2, "selected");
-                lua::Stack::push(main, previous);
-                lua_setfield(main, -2, "previous");
-                lua::Runtime::protectedCall(main, 1, 0);
-            });
-        });
-        // clang-format on
-        lua::Owners::add(L, owner, connection);
     }
 
     pushObject(L, tabs);
@@ -512,7 +552,7 @@ template <typename T> void NavigationBinding::pushResult(lua_State* L, int index
     lua::Userdata::setField(L, self, "result", lua_gettop(L));
 }
 
-void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<haylen::ui::Presentation>& presentation, int owner, int dismissHandler, int detentHandler) {
+void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<haylen::ui::Presentation>& presentation, int owner, int dismissHandler) {
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::Presentation>(presentation)));
     }
@@ -544,25 +584,6 @@ void NavigationBinding::finishPresentation(lua_State* L, const std::shared_ptr<h
         }
     }
 
-    if (detentHandler != 0) {
-        auto function = std::make_shared<lua::Reference>(L, detentHandler);
-        // clang-format off
-        haylen::core::Connection connection = presentation->detentChanged.connect([function](haylen::ui::Presentation& moved) {
-            lua_State* main = function->getState();
-            lua::Runtime::runReporting(main, [&] {
-                function->push(main);
-                lua_createtable(main, 0, 2);
-                pushPresentation(main, moved.shared_from_this());
-                lua_setfield(main, -2, "presentation");
-                lua_pushinteger(main, static_cast<lua_Integer>(moved.getDetent() + 1));
-                lua_setfield(main, -2, "detent");
-                lua::Runtime::protectedCall(main, 1, 0);
-            });
-        });
-        // clang-format on
-        lua::Owners::add(L, owner, connection);
-    }
-
     pushPresentation(L, presentation);
     lua::Owners::hold(L, owner);
     pushResult<haylen::ui::Presentation>(L, -1);
@@ -574,19 +595,17 @@ int NavigationBinding::present(lua_State* L) {
     std::shared_ptr<haylen::ui::Screen> screen = readScreen(L, 1);
     haylen::ui::Presentation::Options options;
     int dismissHandler = 0;
-    int detentHandler = 0;
     int owner = 0;
     if (!lua_isnoneornil(L, 2)) {
         readPresentOptions(L, 2, options);
         dismissHandler = pushHandler(L, 2, "onDismiss");
-        detentHandler = pushHandler(L, 2, "onDetentChange");
         owner = pushOwner(L, 2);
     } else {
         owner = lua::Owners::pushDefault(L);
     }
 
     const std::shared_ptr<haylen::ui::Presentation> presentation = getNavigation(L).present(std::move(screen), std::move(options));
-    finishPresentation(L, presentation, owner, dismissHandler, detentHandler);
+    finishPresentation(L, presentation, owner, dismissHandler);
     return 1;
 }
 
@@ -637,7 +656,7 @@ int NavigationBinding::presentAlert(lua_State* L) {
     const int dismissHandler = pushHandler(L, 1, "onDismiss");
     const int owner = pushOwner(L, 1);
     const std::shared_ptr<haylen::ui::Presentation> presentation = getNavigation(L).presentAlert(std::move(alert));
-    finishPresentation(L, presentation, owner, dismissHandler, 0);
+    finishPresentation(L, presentation, owner, dismissHandler);
     return 1;
 }
 
@@ -826,7 +845,7 @@ haylen::ui::Router::Route NavigationBinding::readRoute(lua_State* L, int index) 
     return route;
 }
 
-// Creates a router with `ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, links = true, restore = true, routes = {...}, owner = scene, onUnmatched = function(event) end}`.
+// Creates a router with `ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.example.com'}, links = true, restore = true, routes = {...}, owner = scene}`.
 int NavigationBinding::router(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kRouterFields});
@@ -857,28 +876,10 @@ int NavigationBinding::router(lua_State* L) {
     }
 
     lua_pop(L, 1);
-    const int handler = pushHandler(L, 1, "onUnmatched");
     const int owner = pushOwner(L, 1);
     const std::shared_ptr<haylen::ui::Router> created = getNavigation(L).createRouter(std::move(options));
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::Router>(created)));
-    }
-
-    if (handler != 0) {
-        auto function = std::make_shared<lua::Reference>(L, handler);
-        // clang-format off
-        haylen::core::Connection connection = created->unmatched.connect([function](const std::string& url) {
-            lua_State* main = function->getState();
-            lua::Runtime::runReporting(main, [&] {
-                function->push(main);
-                lua_createtable(main, 0, 1);
-                lua::Stack::push(main, url);
-                lua_setfield(main, -2, "url");
-                lua::Runtime::protectedCall(main, 1, 0);
-            });
-        });
-        // clang-format on
-        lua::Owners::add(L, owner, connection);
     }
 
     pushObject(L, created);
@@ -1364,6 +1365,7 @@ void NavigationBinding::addTo(lua_State* L, int module) {
 void NavigationBinding::install(lua_State* L) {
     // clang-format off
     lua::ClassBuilder<haylen::ui::NavigationStack>(L)
+        .function("on", &lua::Binding::native<&stackOn>)
         .function("push", &lua::Binding::native<&stackPush>)
         .function("pop", &lua::Binding::native<&stackPop>)
         .function("popTo", &lua::Binding::native<&stackPopTo>)
@@ -1382,6 +1384,7 @@ void NavigationBinding::install(lua_State* L) {
         .install();
 
     lua::ClassBuilder<haylen::ui::NavigationTabs>(L)
+        .function("on", &lua::Binding::native<&tabsOn>)
         .function("select", &lua::Binding::native<&tabsSelect>)
         .function("stack", &lua::Binding::native<&tabsStack>)
         .function("close", &lua::Binding::native<&tabsClose>)
@@ -1402,6 +1405,7 @@ void NavigationBinding::install(lua_State* L) {
         .install();
 
     lua::ClassBuilder<haylen::ui::Presentation>(L)
+        .function("on", &lua::Binding::native<&presentationOn>)
         .function("dismiss", &lua::Binding::native<&presentationDismiss>)
         .property("screen", &lua::Binding::native<&presentationScreen>)
         .property("style", &lua::Binding::native<&presentationStyle>)
@@ -1422,6 +1426,7 @@ void NavigationBinding::install(lua_State* L) {
         .install();
 
     lua::ClassBuilder<haylen::ui::Router>(L)
+        .function("on", &lua::Binding::native<&routerOn>)
         .function("open", &lua::Binding::native<&routerOpen>)
         .function("push", &lua::Binding::native<&routerPush>)
         .function("match", &lua::Binding::native<&routerMatch>)

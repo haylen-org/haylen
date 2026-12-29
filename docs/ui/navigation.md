@@ -112,11 +112,11 @@ local tabs = ui.newNavigationTabs{gui = frame, id = 'middle', selected = 'home',
         {id = 'search', root = function() return Search() end},
         {id = 'messages', root = function() return Messages() end},
     },
-    onChange = function(event)
-        frame:set('tab-' .. event.previous, {iconColor = 'textMuted'})
-        frame:set('tab-' .. event.selected, {iconColor = 'accent'})
-    end,
 }
+tabs:on('change', function(event)
+    frame:set('tab-' .. event.previous, {iconColor = 'textMuted'})
+    frame:set('tab-' .. event.selected, {iconColor = 'accent'})
+end)
 
 tabs:select('search')
 ```
@@ -192,10 +192,10 @@ Content that scrolls passes the finger on, so a list that fills its sheet moves 
 
 ```lua
 -- The queue rests at half the screen, and the person pulls it up to see more.
-local queue
-queue = ui.present(Queue(), {detents = {'medium', 'large'}, onDetentChange = function(event)
+local queue = ui.present(Queue(), {detents = {'medium', 'large'}})
+queue:on('detentChange', function(event)
     queue.screen:showMore(event.detent == 2)
-end})
+end, {owner = queue.screen})
 ```
 
 On a compact screen, the GUIs behind a modal sheet shrink a little as it nears the top, so the sheet reads as a card over the screen it came from. On a wide screen, a form sheet floats as a card in the middle. It rests at no detent, so it shows no grabber, and it keeps one size: the height its screen measures when every detent is `'fit'` or a number, such as a picker, and otherwise the height a form sheet grows to. A page sheet keeps its detents along the bottom with a bounded width, which suits a sheet that the person resizes, such as the details of a ride on a tablet.
@@ -375,7 +375,7 @@ local router = ui.newRouter{tabs = tabs, schemes = {'music'}, hosts = {'music.ex
 
 The link `music://artist/42/album/7` reads as the location `artist/42/album/7`, since the host of a link of a scheme of the app is the first segment of its path. A web link of a host of the app, such as `https://music.example.com/artist/42/album/7`, reads its path the same way. The first route that matches takes the link. A segment that does not read as the type of its parameter makes the route not match, so `artist/42/album/seven` reaches no album.
 
-The router opens every link that [`linkOpened`](../core/lifecycle.md#the-whole-lifecycle) reports, the one that launched the app and those that arrive while it runs, through the same flow that the platform and the plugins use for links. A link that opens the app before it creates its router, such as the link that launched it while its first scene loads, waits for the first router that opens links, which opens the last such link once the app registered it. Opening a link builds the whole state, once every screen that it closes [agreed](#unsaved-work): the modal presentations leave, the tab of the route shows, and its stack holds the root of the tab, the screens of the parents of the route and the screen of the route. A route with `detail` shows its screen as the detail of the split that the screen under it holds, and a route with `present` presents it over them. A link that no route matches leaves the app as it is, and the router logs `No route matches the link "<link>".` and tells `onUnmatched`.
+The router opens every link that [`linkOpened`](../core/lifecycle.md#the-whole-lifecycle) reports, the one that launched the app and those that arrive while it runs, through the same flow that the platform and the plugins use for links. A link that opens the app before it creates its router, such as the link that launched it while its first scene loads, waits for the first router that opens links, which opens the last such link once the app registered it. Opening a link builds the whole state, once every screen that it closes [agreed](#unsaved-work): the modal presentations leave, the tab of the route shows, and its stack holds the root of the tab, the screens of the parents of the route and the screen of the route. A route with `detail` shows its screen as the detail of the split that the screen under it holds, and a route with `present` presents it over them. A link that no route matches leaves the app as it is, and the router logs `No route matches the link "<link>".` and tells the listeners of its event `unmatched`.
 
 Code goes to a route the same way. `router:open(location)` builds the whole state like a link, and `router:push(location)` shows the screen of the location in the flow that shows, such as a button that opens an album from an artist. A screen that a route presented belongs to the router, so it leaves with it once the `owner` of the router ends or `router:close()` closes it, while the screens of the tabs and stacks leave with those.
 

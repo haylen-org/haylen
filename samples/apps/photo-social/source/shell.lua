@@ -48,9 +48,10 @@ function Shell.scene:enter()
             tabs[#tabs + 1] = {id = tab.id, root = function() return require(tab.screen)() end}
         end
     end
-    Shell.navigation = ui.newNavigationTabs{gui = Shell.gui, id = 'middle', tabs = tabs, owner = self, onChange = function(event)
+    Shell.navigation = ui.newNavigationTabs{gui = Shell.gui, id = 'middle', tabs = tabs, owner = self}
+    Shell.navigation:on('change', function(event)
         Shell.select(event.selected, event.previous)
-    end}
+    end, {owner = self})
     Shell.router = require('routes').start(Shell.navigation, self)
     events.on('chatChanged', Shell.showUnread, {owner = self})
     events.on('chatAnswered', Shell.showAnswer, {owner = self})

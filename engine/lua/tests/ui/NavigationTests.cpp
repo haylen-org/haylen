@@ -150,7 +150,7 @@ TEST_F(NavigationTest, KeepsTheSelectionThatTheRootOfATabMakes) {
     EXPECT_EQ(getFixture().lua("return selected .. ', ' .. table.concat(changes, ', ') .. ', ' .. tostring(tabs.closed)"), "login, home to login, true");
 }
 
-// A hook that only hides the stack finishes the change, and the handlers of the stack still hear it.
+// A hook that only hides the stack finishes the change, and the listeners of the stack still hear it.
 TEST_F(NavigationTest, TellsAChangeWhoseHookHidesTheStack) {
     // clang-format off
     getFixture().runLua(R"(
@@ -159,12 +159,13 @@ TEST_F(NavigationTest, TellsAChangeWhoseHookHidesTheStack) {
         changes = {}
         Home = {build = function() return ui.column{ui.label{text = 'Home'}} end, disappear = function() stack.shown = false end}
         Next = {build = function() return ui.column{ui.label{text = 'Next'}} end}
-        stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home, onChange = function(event) changes[#changes + 1] = event.size end}
+        stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Home}
+        stack:on('change', function(event) changes[#changes + 1] = event.size end)
     )");
     // clang-format on
     frames(2);
     getFixture().runLua("stack:push(Next)");
-    EXPECT_EQ(getFixture().lua("return table.concat(changes, ' ') .. ' ' .. tostring(stack.shown) .. ' ' .. tostring(stack.top == Next)"), "1 2 false true");
+    EXPECT_EQ(getFixture().lua("return table.concat(changes, ' ') .. ' ' .. tostring(stack.shown) .. ' ' .. tostring(stack.top == Next)"), "2 false true");
 }
 
 // Screens are tables of classes of `ui.Screen`, whose fields name their GUI and their stack, and the stack, the tabs and the presentation report their changes.
@@ -181,21 +182,23 @@ TEST_F(NavigationTest, NavigatesFromLua) {
         function Page:remove() log[#log + 1] = self.name .. ':remove' end
         frame = ui.mount(ui.column{gap = 0, ui.row{height = 80, ui.label{text = 'Bar'}}, ui.column{id = 'middle', grow = 1}, ui.column{id = 'side', grow = 1}}, {placement = 'screen'})
         changes = 0
-        stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Page('home'), onChange = function(event) changes = changes + 1 lastTop = event.top end}
+        stack = ui.newNavigationStack{gui = frame, id = 'middle', root = Page('home')}
+        stack:on('change', function(event) changes = changes + 1 lastTop = event.top end)
         profile = Page('profile')
         stack:push(profile, {effect = 'fade', duration = 0.2})
     )");
     // clang-format on
     EXPECT_EQ(getFixture().lua("return tostring(profile.stack == stack) .. ui.screenState(profile) .. stack.size"), "trueappearing2");
     frames(20);
-    EXPECT_EQ(getFixture().lua("return ui.screenState(profile) .. tostring(lastTop == profile) .. changes .. tostring(profile.gui.mounted)"), "showntrue2true");
+    EXPECT_EQ(getFixture().lua("return ui.screenState(profile) .. tostring(lastTop == profile) .. changes .. tostring(profile.gui.mounted)"), "showntrue1true");
     EXPECT_EQ(getFixture().lua("return tostring(stack.canGoBack) .. tostring(ui.canGoBack()) .. tostring(ui.goBack())"), "truetruetrue");
     frames(30);
     EXPECT_EQ(getFixture().lua("return ui.screenState(profile) .. tostring(profile.stack) .. table.concat(log, ',')"), "removednilhome:appeared,profile:appeared,home:appeared,profile:remove");
 
     // clang-format off
     getFixture().runLua(R"(
-        tabs = ui.newNavigationTabs{gui = frame, id = 'side', tabs = {{id = 'a', root = function() return Page('a') end}, {id = 'b', root = function() return Page('b') end}}, onChange = function(event) picked = event.selected .. event.previous end}
+        tabs = ui.newNavigationTabs{gui = frame, id = 'side', tabs = {{id = 'a', root = function() return Page('a') end}, {id = 'b', root = function() return Page('b') end}}}
+        tabs:on('change', function(event) picked = event.selected .. event.previous end)
         tabs:select('b')
         sheet = ui.present(Page('compose'), {style = 'dialog', onDismiss = function(event) closed = event.presentation == sheet end})
     )");
@@ -283,7 +286,8 @@ TEST_F(NavigationTest, LetsGoOfTheFactoriesOfWhatCloses) {
             held[token] = true
             held[empty] = true
             held[routed] = true
-            tabs = ui.newNavigationTabs{gui = frame, id = 'side', tabs = {{id = 'home', root = function() return {build = build} end}, {id = 'later', root = function() return later end}}, onChange = function() return token end}
+            tabs = ui.newNavigationTabs{gui = frame, id = 'side', tabs = {{id = 'home', root = function() return {build = build} end}, {id = 'later', root = function() return later end}}}
+            tabs:on('change', function() return token end)
             split = ui.newNavigationSplit{primary = {gui = frame, id = 'list'}, detail = {gui = frame, id = 'detail'}, root = {build = build}, collapsed = true, placeholder = function() return empty end}
             router = ui.newRouter{tabs = tabs, routes = {{name = 'a', path = 'a', screen = function() return routed end}}}
         end
@@ -405,28 +409,6 @@ TEST_F(NavigationTest, TellsADismissalOfTheHookThatShowsTheScreen) {
     EXPECT_EQ(getFixture().lua("return heard"), "only dismissed");
 }
 
-// A stack whose root fails to join closes, so it lets go of its handler.
-TEST_F(NavigationTest, ClosesAStackFromLuaWhoseRootFails) {
-    // clang-format off
-    getFixture().runLua(R"(
-        ui = require('haylen.ui')
-        frame = ui.mount(ui.column{ui.column{id = 'left', grow = 1, align = 'stretch'}, ui.column{id = 'right', grow = 1, align = 'stretch'}}, {placement = 'screen'})
-        shown = {build = function() return ui.column{ui.label{text = 'Shown'}} end}
-        first = ui.newNavigationStack{gui = frame, id = 'left', root = shown}
-        held = setmetatable({}, {__mode = 'k'})
-        do
-            local token = {}
-            held[token] = true
-            created, failure = pcall(ui.newNavigationStack, {gui = frame, id = 'right', root = shown, onChange = function() return token end})
-        end
-    )");
-    // clang-format on
-    EXPECT_EQ(getFixture().lua("return tostring(created)"), "false");
-    EXPECT_NE(getFixture().lua("return failure").find("The screen already shows in another navigation stack or in a presentation."), std::string::npos);
-    getFixture().runLua("collectgarbage() collectgarbage()");
-    EXPECT_EQ(getFixture().lua("return tostring(next(held))"), "nil");
-}
-
 // A sheet reports its detents and changes them from Lua, a presented flow hands its result to the promise of its presentation, and an alert resolves with the action the person chose.
 TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
     // clang-format off
@@ -435,7 +417,8 @@ TEST_F(NavigationTest, PresentsSheetsAlertsAndTheirResultsFromLua) {
         ui = require('haylen.ui')
         Page = {build = function() return ui.column{ui.button{id = 'open', text = 'Open'}} end}
         frame = ui.mount(ui.column{ui.button{id = 'share', text = 'Share'}}, {placement = 'screen'})
-        sheet = ui.present(Page, {detents = {'medium', 'large', 320}, detent = 2, onDetentChange = function(event) moved = event.detent end, onDismiss = function(event) left = event.result.color .. ' ' .. event.reason end})
+        sheet = ui.present(Page, {detents = {'medium', 'large', 320}, detent = 2, onDismiss = function(event) left = event.result.color .. ' ' .. event.reason end})
+        sheet:on('detentChange', function(event) moved = event.detent end)
         async.spawn(function() picked = sheet.result:await().color end)
         alert = ui.presentAlert{title = 'Delete the song?', actions = {{id = 'keep', text = 'Keep', role = 'cancel'}, {id = 'delete', text = 'Delete', role = 'destructive'}}}
         async.spawn(function() answer = alert.result:await() end)

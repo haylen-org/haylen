@@ -52,9 +52,10 @@ function Shell.scene:enter()
     for index, tab in ipairs(Shell.tabs) do
         tabs[index] = {id = tab.id, root = function() return require(tab.screen)() end}
     end
-    Shell.navigation = ui.newNavigationTabs{gui = Shell.gui, id = 'middle', tabs = tabs, owner = self, onChange = function(event)
+    Shell.navigation = ui.newNavigationTabs{gui = Shell.gui, id = 'middle', tabs = tabs, owner = self}
+    Shell.navigation:on('change', function(event)
         Shell.select(event.selected, event.previous)
-    end}
+    end, {owner = self})
     Shell.router = require('routes').start(Shell.navigation, self)
 end
 

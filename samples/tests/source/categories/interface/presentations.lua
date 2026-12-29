@@ -107,8 +107,9 @@ end
 
 function Presentations:present(screen, options)
     options.owner = self
-    options.onDetentChange = function(event) self:report('The sheet rests at detent ' .. event.detent .. '.') end
-    return ui.present(screen, options)
+    local presentation = ui.present(screen, options)
+    presentation:on('detentChange', function(event) self:report('The sheet rests at detent ' .. event.detent .. '.') end, {owner = self})
+    return presentation
 end
 
 function Presentations:columns()

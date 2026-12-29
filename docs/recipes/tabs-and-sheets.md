@@ -145,11 +145,11 @@ function App:enter()
             {id = 'notes', root = function() return List() end},
             {id = 'settings', root = function() return Settings() end},
         },
-        onChange = function(event)
-            self.frame:set('tab-' .. event.previous, {checked = false})
-            self.frame:set('tab-' .. event.selected, {checked = true})
-        end,
     }
+    self.tabs:on('change', function(event)
+        self.frame:set('tab-' .. event.previous, {checked = false})
+        self.frame:set('tab-' .. event.selected, {checked = true})
+    end, {owner = self})
 end
 
 scene.push(App)

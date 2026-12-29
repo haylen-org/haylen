@@ -57,12 +57,13 @@ TEST_F(RouterTest, RoutesLinksFromLuaAndKeepsTheStateAcrossARestart) {
         frame = ui.mount(ui.column{ui.column{id = 'middle', grow = 1, align = 'stretch'}}, {placement = 'screen'})
         tabs = ui.newNavigationTabs{gui = frame, id = 'middle', tabs = {{id = 'home', root = function() return Page('home') end}, {id = 'search', root = function() return Page('search') end}}}
         missed = {}
-        router = ui.newRouter{tabs = tabs, schemes = {'music'}, restore = true, onUnmatched = function(event) missed[#missed + 1] = event.url end, routes = {
+        router = ui.newRouter{tabs = tabs, schemes = {'music'}, restore = true, routes = {
             {name = 'home', path = 'home', tab = 'home'},
             {name = 'artist', path = 'artist/{artist}', tab = 'search', screen = function(p) return Page('artist ' .. p.artist) end},
             {name = 'album', path = 'artist/{artist}/album/{id:integer}', query = {track = 'integer'}, parent = 'artist', screen = function(p) return Page('album ' .. p.id .. ' ' .. tostring(p.track)) end},
             {name = 'player', path = 'player', present = {style = 'fullScreen'}, screen = function() return Page('player') end},
         }}
+        router:on('unmatched', function(event) missed[#missed + 1] = event.url end)
         function names()
             local list = {}
             for index, screen in ipairs(tabs.current.screens) do list[index] = screen.name end

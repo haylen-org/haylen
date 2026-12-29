@@ -82,9 +82,10 @@ function Routes:enter()
         end},
         {name = 'chat', path = 'chat/{person}', tab = 'messages', detail = true, screen = function(p) return Page('Chat with ' .. p.person, 'The detail of the split of messages.') end},
         {name = 'post', path = 'post', present = {detents = {'medium', 'large'}}, screen = function() return Page('New post', 'A sheet that a link presented.') end},
-    }, onUnmatched = function(event)
+    }}
+    self.router:on('unmatched', function(event)
         self:report('No route matches "' .. event.url .. '", so the app stays as it is.')
-    end}
+    end, {owner = self})
     -- A link from outside reaches the router on its own, so the status tells where it went once the router opened it.
     events.on('linkOpened', function(link)
         self:tellOpened(link.url)
