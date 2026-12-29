@@ -1087,9 +1087,8 @@ class HaylenPluginContext {
         this.restoredScreen = this.page.pluginScreens.takeRestored(id);
         // The class of the data views of Varn, which share memory of the heap with the app, so a plugin makes views with `VarnDataView.allocate` once the runtime started.
         this.VarnDataView = this.page.payloads.viewClass;
-        // What the plugin added through the context and has not ended yet, which `close` ends, with its covers in their order.
+        // What the plugin added through the context and has not ended yet, which `close` ends.
         this.held = new HaylenHoldings();
-        this.covers = [];
         this.overlay = { add: (element, placement) => this.held.keep(this.page.overlays.add(id, element, placement), "remove") };
         this.views = { add: (name, factory) => this.held.keep(this.page.nativeViews.add(id, name, factory), "remove") };
         // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as the estimate of the light or the depth.
@@ -1129,13 +1128,10 @@ class HaylenPluginContext {
         return this.page.streams.openAudio(this.id, name, options);
     }
 
+    // Covers the app for native UI of the plugin that shows over it, such as a full screen ad, which halts and mutes the app until every cover ended. The cover ends with its `release` and with the plugin.
     coverApp() {
         this.plugins.coverApp();
-        this.covers.push(this.held.keep(new HaylenConnection(() => this.plugins.uncoverApp()), "disconnect"));
-    }
-
-    uncoverApp() {
-        this.covers.pop()?.disconnect();
+        return this.held.keep(new HaylenCover(() => this.plugins.uncoverApp()), "release");
     }
 
     // Hears an event of the engine by its name in Lua, such as `appErrorRaised`, with the fields of the event as one object, until the connection that it returns disconnects.
@@ -1327,6 +1323,21 @@ class HaylenConnection {
     }
 
     disconnect() {
+        const end = this.end;
+        this.end = null;
+        if (end !== null) {
+            end();
+        }
+    }
+}
+
+// A cover of the app that a plugin made through `coverApp` of its context, which `release` ends once.
+class HaylenCover {
+    constructor(end) {
+        this.end = end;
+    }
+
+    release() {
         const end = this.end;
         this.end = null;
         if (end !== null) {

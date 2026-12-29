@@ -228,15 +228,15 @@ final class NativeDemoDevice: NSObject, CLLocationManagerDelegate {
             guard let view = self.context.window?.contentView else {
                 throw HaylenFailure("The app has no window yet.", code: "noWindow")
             }
-            self.context.coverApp()
-            defer { self.context.uncoverApp() }
+            let cover = self.context.coverApp()
+            defer { cover.release() }
             return Shared(shared: await NativeDemoSharing.share(items, from: view), language: Self.language)
             #else
             guard let presenter = self.context.viewController else {
                 throw HaylenFailure("The app has no window yet.", code: "noWindow")
             }
-            self.context.coverApp()
-            defer { self.context.uncoverApp() }
+            let cover = self.context.coverApp()
+            defer { cover.release() }
             let shared: Bool = await withCheckedContinuation { continuation in
                 let sheet = UIActivityViewController(activityItems: items, applicationActivities: nil)
                 sheet.completionWithItemsHandler = { _, completed, _, _ in

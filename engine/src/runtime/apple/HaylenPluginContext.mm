@@ -15,6 +15,7 @@
 #import "runtime/apple/Bridge.hpp"
 #import "runtime/apple/HaylenAudioStream+Runtime.h"
 #import "runtime/apple/HaylenConnection+Runtime.h"
+#import "runtime/apple/HaylenCover+Runtime.h"
 #import "runtime/apple/HaylenOverlay+Runtime.h"
 #import "runtime/apple/HaylenRequirements+Runtime.h"
 #import "runtime/apple/HaylenVideoStream+Runtime.h"
@@ -46,7 +47,8 @@ using haylen::platform::VideoStream;
 @end
 
 @implementation HaylenPluginContext {
-    NSInteger covers;
+    // The covers of the plugin, each for as long as the plugin keeps it.
+    NSHashTable<HaylenCover*>* covers;
     std::shared_ptr<haylen::platform::apple::Bridge> bridge;
 
 #if !TARGET_OS_OSX
@@ -69,6 +71,7 @@ using haylen::platform::VideoStream;
     self.overlay = [[HaylenOverlay alloc] initWithIdentifier:plugin layer:layer];
     self.requirements = [[HaylenRequirements alloc] initWithOwner:[NSString stringWithFormat:@"The plugin \"%@\"", plugin]];
     self.views = [[HaylenViews alloc] initWithPlugin:plugin];
+    covers = [NSHashTable weakObjectsHashTable];
 #if !TARGET_OS_OSX
     displays = [NSMapTable strongToWeakObjectsMapTable];
 #endif
@@ -189,49 +192,25 @@ using haylen::platform::VideoStream;
     BoundaryGuard::run(__func__, [&] { haylen::platform::apple::Bridge::emit(name, payload, emitted); });
 }
 
-- (void)coverApp {
-    // clang-format off
-    BoundaryGuard::run(__func__, [&] {
-        @synchronized(self) {
-            ++covers;
-        }
+- (HaylenCover*)coverApp {
+    HaylenCover* cover = [[HaylenCover alloc] initCovering];
+    @synchronized(covers) {
+        [covers addObject:cover];
+    }
 
-        Process::getCurrent().getNativeOverlays().coverApp();
-    });
-    // clang-format on
-}
-
-- (void)uncoverApp {
-    // clang-format off
-    BoundaryGuard::run(__func__, [&] {
-        @synchronized(self) {
-            if (covers == 0) {
-                Log::error("The plugin \"{}\" uncovered the app without covering it first.", self.identifier.UTF8String);
-                return;
-            }
-
-            --covers;
-        }
-
-        Process::getCurrent().getNativeOverlays().uncoverApp();
-    });
-    // clang-format on
+    return cover;
 }
 
 - (void)closeCovers {
-    // clang-format off
-    BoundaryGuard::run(__func__, [&] {
-        NSInteger open = 0;
-        @synchronized(self) {
-            open = covers;
-            covers = 0;
-        }
+    NSArray<HaylenCover*>* open = nil;
+    @synchronized(covers) {
+        open = covers.allObjects;
+        [covers removeAllObjects];
+    }
 
-        for (NSInteger index = 0; index < open; ++index) {
-            Process::getCurrent().getNativeOverlays().uncoverApp();
-        }
-    });
-    // clang-format on
+    for (HaylenCover* cover in open) {
+        [cover releaseCover];
+    }
 }
 
 - (NSString*)qualify:(NSString*)name {

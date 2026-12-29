@@ -315,9 +315,9 @@ class NativeDemoPlugin : HaylenPlugin() {
             val title = (params as JSONObject).optString("title", "Native screen")
             val color = bannerColor()
             val started = SystemClock.elapsedRealtime()
-            context.coverApp()
+            val cover = context.coverApp()
             NativeDemoScreen(activity, title, color) {
-                context.uncoverApp()
+                cover.release()
                 reply.success(JSONObject().put("seconds", (SystemClock.elapsedRealtime() - started) / 1000.0))
             }.show()
         }

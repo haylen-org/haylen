@@ -466,15 +466,15 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             guard let window = context.window else {
                 throw HaylenFailure("The app has no window yet.", code: "noWindow")
             }
-            context.coverApp()
-            defer { context.uncoverApp() }
+            let cover = context.coverApp()
+            defer { cover.release() }
             await NativeDemoScreen.show(title: params.title ?? "Native screen", color: color, over: window)
             #else
             guard let presenter = context.viewController else {
                 throw HaylenFailure("The app has no window yet.", code: "noWindow")
             }
-            context.coverApp()
-            defer { context.uncoverApp() }
+            let cover = context.coverApp()
+            defer { cover.release() }
             await NativeDemoScreen.show(title: params.title ?? "Native screen", color: color, over: presenter)
             #endif
             return Closed(seconds: Date().timeIntervalSince(started))
@@ -487,15 +487,15 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
             guard let window = context.window else {
                 throw HaylenFailure("The app has no window yet.", code: "noWindow")
             }
-            context.coverApp()
-            defer { context.uncoverApp() }
+            let cover = context.coverApp()
+            defer { cover.release() }
             return await NativeDemoPicker.pick(over: window).map { Picked(name: $0) }
             #else
             guard let presenter = context.viewController else {
                 throw HaylenFailure("The app has no window yet.", code: "noWindow")
             }
-            context.coverApp()
-            defer { context.uncoverApp() }
+            let cover = context.coverApp()
+            defer { cover.release() }
             return await NativeDemoPicker.pick(over: presenter).map { Picked(name: $0) }
             #endif
         }

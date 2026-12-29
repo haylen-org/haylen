@@ -580,12 +580,12 @@ end)
 
 ### Covering the app
 
-Native UI that covers the app, such as a full screen ad, a consent form, a sign-in sheet or a purchase dialog, calls `coverApp` of its context when it shows and `uncoverApp` when it goes away. Covers are counted, so they nest.
+Native UI that covers the app, such as a full screen ad, a consent form, a sign-in sheet or a purchase dialog, calls `coverApp` of its context when it shows, which returns a cover, and `release` of that cover when it goes away, `releaseCover` in Objective-C. Covers are counted, so they nest, and each one ends itself alone.
 
 - While any cover lasts, the app is `inactive`, halted and muted, whatever its lifecycle options say. The function `haylen.appCovered()` returns `true`, and the app hears the usual events `appInactive` and `appActive`.
 - The engine draws one frame once the cover begins, which stays on screen under the native UI. It draws no more until the cover ends, since a halted app would draw the same frame again.
 - When the last cover ends, the app comes back as it was, as the [lifecycle guide](../core/lifecycle.md#covered-by-native-ui) describes.
-- An `uncoverApp` without a `coverApp` is logged as an error and changes nothing.
+- A cover ends once. A second `release` changes nothing, and a cover that a plugin left open ends with the window of the app.
 
 Engine parts cover the app with `cover` of `haylen.platform.Covers`, whose cover ends with its `release`. A [screen](#plugin-screens) of a plugin covers the app on its own, so a native part never covers the app for its screens.
 
@@ -1311,8 +1311,8 @@ final class ShareSheetPlugin: NSObject, HaylenPlugin {
             }
             let sheet = UIActivityViewController(activityItems: [params.text], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = presenter.view
-            context.coverApp()
-            defer { context.uncoverApp() }
+            let cover = context.coverApp()
+            defer { cover.release() }
             return await withCheckedContinuation { continuation in
                 sheet.completionWithItemsHandler = { _, completed, _, _ in continuation.resume(returning: Shared(completed: completed)) }
                 presenter.present(sheet, animated: true)
@@ -1346,9 +1346,9 @@ The same plugin in Objective-C:
         }
         UIActivityViewController* sheet = [[UIActivityViewController alloc] initWithActivityItems:@[ params[@"text"] ] applicationActivities:nil];
         sheet.popoverPresentationController.sourceView = presenter.view;
-        [self.context coverApp];
+        HaylenCover* cover = [self.context coverApp];
         sheet.completionWithItemsHandler = ^(UIActivityType type, BOOL completed, NSArray* items, NSError* error) {
-            [self.context uncoverApp];
+            [cover releaseCover];
             reply(YES, @{@"completed" : @(completed)});
         };
         [presenter presentViewController:sheet animated:YES completion:nil];
@@ -1375,7 +1375,7 @@ The same plugin in Objective-C:
 | `overlay` | The overlay that places native views of the plugin over the app, as [Apple overlays](#apple-overlays) describes. |
 | `views` | The native views of the plugin, which the `nativeView` nodes of the GUIs show, as [Apple native views](#apple-native-views) describes. |
 | `requirements` | The `HaylenRequirements` of the plugin, as [Apple requirements](#apple-requirements) describes. |
-| `coverApp`, `uncoverApp` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end when the window of the app goes away. An `uncoverApp` without a cover of the plugin is logged as an error. |
+| `coverApp` | Covers the app while native UI of the plugin shows over it, as [covering the app](#covering-the-app) describes. It returns a `HaylenCover` whose `releaseCover`, `release()` in Swift, ends the cover, which it also does once the plugin lets the cover go or the window of the app goes away. |
 | `viewController`, `windowScene` | The topmost view controller that the window of the app presents, or the root view controller while nothing is presented, and the window scene of the app, on iOS, tvOS, visionOS and Mac Catalyst. SDKs that present UI or need a scene take them. Both are `nil` until the scene connects. |
 | `window` | The window of the app, `nil` until the app finished launching on macOS and until the scene connects on iOS, tvOS, visionOS and Mac Catalyst. On visionOS its root view controller holds the ornaments of the plugins, as [ornaments](../xr/visionos.md#ornaments) describes. |
 | `holdEngine:` | Holds the engine of the process for the reason, such as `@"car"`, on iOS, iPadOS, tvOS, visionOS and Mac Catalyst, and starts the app without a window when no scene of its window started it yet, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold` whose `releaseHold`, `release()` in Swift, lets the engine go, which it also does once the plugin lets the hold go, or `nil` with the reason in the log for an empty reason. |
@@ -1829,7 +1829,7 @@ public final class ShareSheetPlugin extends HaylenPlugin {
 | `overlay()` | The overlay that places native views of the plugin over the app, as [Android overlays](#android-overlays) describes. |
 | `views()` | The native views of the plugin, which the `nativeView` nodes of the GUIs show, as [Android native views](#android-native-views) describes. |
 | `requirements()` | The `HaylenRequirements` of the plugin, as [Android requirements](#android-requirements) describes. |
-| `coverApp()`, `uncoverApp()` | Cover the app while native UI of the plugin covers it, and end the cover, as [covering the app](#covering-the-app) describes. The covers of a plugin end with the activity. An `uncoverApp` without a cover of the plugin is logged as an error, and a `coverApp` while no activity exists is logged as a warning and covers nothing. |
+| `coverApp()` | Covers the app while native UI of the plugin shows over it, as [covering the app](#covering-the-app) describes, and returns a `HaylenCover` whose `release()` ends the cover, which also ends with the activity. A cover made while no activity exists is logged as a warning and covers nothing. |
 | `linkIntent()` | An intent for the activity of links and notifications, which the `dev.haylen:haylen-links` library declares, so the plugin sets its action and extras and starts it from a notification, as [links and notifications](#links-and-notifications) describes. |
 | `runOnMainThread(task)` | Runs the task at once on the main thread, and posts it there from any other thread. Use it for callbacks of SDKs that arrive on threads of their own. |
 | `holdEngine(reason)` | Holds the engine of the process for the reason, such as `"car"`, and starts it without an activity when none runs, as [the engine without a window](../core/lifecycle.md#the-engine-without-a-window) describes. It returns a `HaylenEngineHold`, whose `release()` lets the hold go once, and works from any thread. A hold made in `start` begins once every plugin started. It throws an `IllegalArgumentException` for an empty reason. |
@@ -2053,7 +2053,7 @@ The web module of a plugin exports the class of the plugin with `export default 
 | `context.views.add(name, factory)` | Adds the native view `name` of the plugin, which a `nativeView` node of a GUI shows, and returns `{remove()}`, as [web native views](#web-native-views) describes. |
 | `context.xr.addFeatures(names, {required})` | Adds features of WebXR to every session that the page asks for, and returns a connection whose `disconnect()` takes them out, as the [WebXR guide](../xr/webxr.md) describes. |
 | `context.xr.on('frame', listener)` | Calls the listener in every animation frame of a WebXR session, and returns a connection whose `disconnect()` ends it. |
-| `context.coverApp()`, `context.uncoverApp()` | Cover the app while native UI shows, and end the last cover of the plugin. |
+| `context.coverApp()` | Covers the app while native UI shows, and returns a cover whose `release()` ends it. |
 | `context.on(event, handler)` | Calls `handler(fields)` with the fields of every [event of the engine](#events-of-the-engine) of the name, such as `appErrorRaised`, and returns a connection whose `disconnect()` ends it. |
 | `context.require(needs)` | Throws an error with the code `unsupported` and `data.missing` when the page lacks a secure context, an API or a feature of the permissions policy that `needs` names, as [web requirements](#web-requirements) describes. |
 | `context.serviceWorker()` | A promise of the registration of the one service worker of the site once it is active, which fails with the code `unsupported` on a site whose plugins add no script to it or on a page that cannot hold one, as [the site of a plugin](#the-site-of-a-plugin) describes. |
@@ -2091,11 +2091,11 @@ export default class BannerKit {
     }
 
     async showInterstitial() {
-        this.context.coverApp();
+        const cover = this.context.coverApp();
         try {
             await new Promise((resolve) => setTimeout(resolve, 3000));
         } finally {
-            this.context.uncoverApp();
+            cover.release();
         }
         return { completed: true };
     }
@@ -2513,7 +2513,7 @@ The banner is a native view that the overlay of the context places at the top or
 
 ### Native UI that covers the app
 
-The native screen is a `UIViewController` presented full screen on iOS, iPadOS, Mac Catalyst and tvOS, a sheet of the window on macOS, a full screen `Dialog` on Android and a modal `<dialog>` element on the web. Each part calls `coverApp` right before it shows and `uncoverApp` once it closed, with `defer` in Swift and `finally` in JavaScript, and answers the call after the cover ended. The file picker of Apple platforms covers the app the same way. The document picker of Android is an activity of its own, which pauses the app through its lifecycle.
+The native screen is a `UIViewController` presented full screen on iOS, iPadOS, Mac Catalyst and tvOS, a sheet of the window on macOS, a full screen `Dialog` on Android and a modal `<dialog>` element on the web. Each part calls `coverApp` right before it shows and releases the cover once it closed, with `defer` in Swift and `finally` in JavaScript, and answers the call after the cover ended. The file picker of Apple platforms covers the app the same way. The document picker of Android is an activity of its own, which pauses the app through its lifecycle.
 
 ### Screens
 

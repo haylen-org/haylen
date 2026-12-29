@@ -14,6 +14,7 @@
 #import "haylen/platform/apple/HaylenAudioStreamOptions.h"
 #import "haylen/platform/apple/HaylenBackgroundTask.h"
 #import "haylen/platform/apple/HaylenConnection.h"
+#import "haylen/platform/apple/HaylenCover.h"
 #import "haylen/platform/apple/HaylenDisplay.h"
 #import "haylen/platform/apple/HaylenEmitOptions.h"
 #import "haylen/platform/apple/HaylenEngineHold.h"
@@ -81,9 +82,8 @@ NS_SWIFT_SENDABLE
 // Sends the event `<id>.<event>` to the app as the options say. NSData values anywhere inside a payload cross as byte buffers and VarnDataView values as data views.
 - (void)emit:(NSString*)event payload:(nullable id)payload options:(HaylenEmitOptions)options NS_SWIFT_NAME(emit(_:payload:options:));
 
-// Native UI that covers the app, such as a full screen ad or a sign-in sheet, covers it while it shows, which halts and mutes the app. Covers are counted, and the covers of a plugin end when the window of the app goes away.
-- (void)coverApp;
-- (void)uncoverApp;
+// Covers the app for native UI of the plugin that shows over it, such as a full screen ad or a sign-in sheet, which halts and mutes the app until every cover ended. The cover ends with its `releaseCover`, when the plugin lets it go and when the window of the app goes away.
+- (HaylenCover*)coverApp NS_WARN_UNUSED_RESULT;
 
 @end
 

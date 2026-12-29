@@ -2985,6 +2985,7 @@ elseif(APPLE)
     src/platform/apple/HaylenAudioStreamOptions.mm
     src/runtime/apple/HaylenBackgroundTask.mm
     src/runtime/apple/HaylenConnection.mm
+    src/runtime/apple/HaylenCover.mm
     src/runtime/apple/HaylenDisplay.mm
     src/runtime/apple/HaylenDisplaySceneDelegate.mm
     src/runtime/apple/HaylenDisplayView.mm

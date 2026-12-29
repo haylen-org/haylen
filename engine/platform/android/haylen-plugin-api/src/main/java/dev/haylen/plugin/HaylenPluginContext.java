@@ -58,10 +58,8 @@ public interface HaylenPluginContext {
     // What the project of the app holds, which the plugin checks before it calls a system API that needs it.
     HaylenRequirements requirements();
 
-    // Tells the app that native UI of the plugin covers it, such as a full screen ad, which halts and mutes the app until the matching `uncoverApp`. Covers nest, and the ones still open when the activity is destroyed end with it.
-    void coverApp();
-
-    void uncoverApp();
+    // Covers the app for native UI of the plugin that shows over it, such as a full screen ad, which halts and mutes the app until every cover ended. The cover ends with its `release` and when the activity is destroyed, and a cover made while no activity exists covers nothing.
+    HaylenCover coverApp();
 
     // Keeps the engine of the process running for the reason, such as `car`, until the hold is released, also while no activity shows the app, and starts the app without an activity when none runs, such as for a service that a car binds to. A hold that a plugin makes in its start begins once every plugin started. The app reads the reason of the hold that started it with `haylen.launchReason()`. A hold never keeps the process: the plugin keeps it the way Android offers, such as a bound or foreground service. Throws an `IllegalArgumentException` for an empty reason.
     HaylenEngineHold holdEngine(String reason);

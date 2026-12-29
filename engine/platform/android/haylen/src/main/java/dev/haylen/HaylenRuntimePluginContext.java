@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import dev.haylen.plugin.HaylenAudioStream;
 import dev.haylen.plugin.HaylenBackgroundTask;
 import dev.haylen.plugin.HaylenConnection;
+import dev.haylen.plugin.HaylenCover;
 import dev.haylen.plugin.HaylenDisplay;
 import dev.haylen.plugin.HaylenEmitOptions;
 import dev.haylen.plugin.HaylenEngineHold;
@@ -46,7 +47,10 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
 
     // The names of the displays that the plugin added and did not remove.
     private final Set<String> displays = ConcurrentHashMap.newKeySet();
+
+    // The covers that last now, and the number of the activity that they cover.
     private int covers;
+    private int coverRound;
 
     HaylenRuntimePluginContext(String id, Application application, JSONObject parameters) {
         this.id = id;
@@ -143,25 +147,16 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
     }
 
     @Override
-    public synchronized void coverApp() {
+    public synchronized HaylenCover coverApp() {
         if (HaylenBridge.activity() == null) {
             Log.w("haylen", "The plugin \"" + id + "\" covered the app while no activity exists, which covers nothing.");
-            return;
+            return new HaylenRuntimeCover(null);
         }
 
         ++covers;
         nativeCoverApp();
-    }
-
-    @Override
-    public synchronized void uncoverApp() {
-        if (covers == 0) {
-            Log.e("haylen", "The plugin \"" + id + "\" uncovered the app without covering it first.");
-            return;
-        }
-
-        --covers;
-        nativeUncoverApp();
+        int round = coverRound;
+        return new HaylenRuntimeCover(() -> endCover(round));
     }
 
     @Override
@@ -202,7 +197,16 @@ final class HaylenRuntimePluginContext implements HaylenPluginContext {
         }
     }
 
+    // A cover of an activity that is gone ended with it, so its release ends no cover of the next one.
+    private synchronized void endCover(int round) {
+        if (round == coverRound) {
+            --covers;
+            nativeUncoverApp();
+        }
+    }
+
     synchronized void endCovers() {
+        ++coverRound;
         for (; covers > 0; --covers) {
             nativeUncoverApp();
         }

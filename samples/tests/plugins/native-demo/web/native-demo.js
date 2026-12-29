@@ -654,11 +654,11 @@ export class NativeDemo {
     async showModal(params) {
         const color = NativeDemo.bannerColor(this.context.parameters);
         const started = performance.now();
-        this.context.coverApp();
+        const cover = this.context.coverApp();
         try {
             await NativeDemo.showScreen(params.title || "Native screen", color);
         } finally {
-            this.context.uncoverApp();
+            cover.release();
         }
 
         return { seconds: (performance.now() - started) / 1000 };
