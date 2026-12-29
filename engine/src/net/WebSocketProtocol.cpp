@@ -1,8 +1,11 @@
 #include "net/WebSocketProtocol.hpp"
 
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <cctype>
 #include <charconv>
+#include <cstring>
 #include <stdexcept>
 #include <utility>
 
@@ -227,12 +230,30 @@ std::string WebSocketProtocol::makeFrame(Opcode opcode, std::string_view payload
     const std::string mask = varn::crypto::CryptoPrimitives::randomBytes(kMaskSize);
     frame += mask;
     frame += payload;
-    char* bytes = frame.data() + frame.size() - size;
-    for (std::size_t index = 0; index < size; ++index) {
-        bytes[index] = static_cast<char>(bytes[index] ^ mask[index % kMaskSize]);
+    applyMask(std::span(frame).last(size), mask);
+    return frame;
+}
+
+// The mask repeats in blocks of eight bytes, which go over the payload as whole words, since an app sends its messages on the frame thread.
+void WebSocketProtocol::applyMask(std::span<char> payload, std::string_view mask) {
+    std::array<char, sizeof(std::uint64_t)> block{};
+    for (std::size_t index = 0; index < block.size(); ++index) {
+        block[index] = mask[index % kMaskSize];
     }
 
-    return frame;
+    const auto key = std::bit_cast<std::uint64_t>(block);
+    const std::size_t whole = payload.size() - payload.size() % block.size();
+    char* bytes = payload.data();
+    for (std::size_t index = 0; index < whole; index += block.size()) {
+        std::uint64_t word = 0;
+        std::memcpy(&word, bytes + index, sizeof(word));
+        word ^= key;
+        std::memcpy(bytes + index, &word, sizeof(word));
+    }
+
+    for (std::size_t index = whole; index < payload.size(); ++index) {
+        bytes[index] = static_cast<char>(bytes[index] ^ block[index - whole]);
+    }
 }
 
 std::string WebSocketProtocol::makeClose(int code, std::string_view reason) {

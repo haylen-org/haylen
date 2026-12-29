@@ -96,17 +96,19 @@ TEST_F(WebSocketProtocolTest, RefusesAnUpgradeThatTheRequestDidNotAskFor) {
 }
 
 TEST_F(WebSocketProtocolTest, MasksTheFramesOfTheClient) {
-    const std::string frame = WebSocketProtocol::makeFrame(WebSocketProtocol::Opcode::Text, "Hello");
-    ASSERT_EQ(frame.size(), 2U + 4U + 5U);
-    EXPECT_EQ(static_cast<unsigned char>(frame[0]), 0x81U);
-    EXPECT_EQ(static_cast<unsigned char>(frame[1]), 0x80U | 5U);
+    for (const std::string_view message : {"", "Hello", "Eight by", "A message of more than two blocks"}) {
+        const std::string frame = WebSocketProtocol::makeFrame(WebSocketProtocol::Opcode::Text, message);
+        ASSERT_EQ(frame.size(), 2U + 4U + message.size());
+        EXPECT_EQ(static_cast<unsigned char>(frame[0]), 0x81U);
+        EXPECT_EQ(static_cast<unsigned char>(frame[1]), 0x80U | message.size());
 
-    std::string payload;
-    for (std::size_t index = 0; index < 5; ++index) {
-        payload.push_back(static_cast<char>(frame[6 + index] ^ frame[2 + (index % 4)]));
+        std::string payload;
+        for (std::size_t index = 0; index < message.size(); ++index) {
+            payload.push_back(static_cast<char>(frame[6 + index] ^ frame[2 + (index % 4)]));
+        }
+
+        EXPECT_EQ(payload, message);
     }
-
-    EXPECT_EQ(payload, "Hello");
 }
 
 TEST_F(WebSocketProtocolTest, WaitsForTheWholeFrameBeforeItReadsIt) {

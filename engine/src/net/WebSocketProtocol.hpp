@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -81,6 +82,7 @@ class WebSocketProtocol final {
     static constexpr std::size_t kKeySize = 16;
     static constexpr std::size_t kMaskSize = 4;
 
+    static void applyMask(std::span<char> payload, std::string_view mask);
     [[nodiscard]] static int parsePort(std::string_view text, std::string_view url);
     [[nodiscard]] static std::optional<std::string_view> findHeader(std::string_view head, std::string_view name);
     [[nodiscard]] static bool hasToken(std::string_view list, std::string_view token);
