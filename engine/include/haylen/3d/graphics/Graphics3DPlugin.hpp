@@ -345,7 +345,7 @@ class Graphics3DPlugin final : public core::Plugin {
 
     // The `text3d` component type, null in an app that leaves out the plugin `haylen.text`, and drawing a component of it in a family made in code, which saving leaves out. Throws `std::invalid_argument` for a component of another type or no family, and as `nodes::Component` does once its node is gone.
     [[nodiscard]] std::shared_ptr<const nodes::ComponentType> getTextType() const noexcept;
-    void setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const;
+    void setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const;
 
     // Makes a panel of the world that shows GUIs, whose surface ends with the owner, and which shows once `RenderWorld3D::addPart` adds it to a render world. Throws as the constructor of `GuiPanel3D` does, and `std::logic_error` when the app leaves out the plugin `haylen.ui`.
     [[nodiscard]] std::shared_ptr<GuiPanel3D> createGuiPanel(const GuiPanel3D::Options& options, core::Lifetime owner = {}) const;

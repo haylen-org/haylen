@@ -51,12 +51,12 @@ class FontLibrary final {
     [[nodiscard]] std::shared_ptr<Font> getDefaultFont();
     [[nodiscard]] std::shared_ptr<Font> getMonospaceFont();
 
-    // The regular face of the family `engine`.
-    [[nodiscard]] std::shared_ptr<Font> getEngineFont();
-
     // The family `default`. The one of the engine draws mono text with the regular face of the family `monospace`.
     [[nodiscard]] std::shared_ptr<FontFamily> getDefaultFamily();
     [[nodiscard]] std::shared_ptr<FontFamily> getMonospaceFamily();
+
+    // The family `engine`, which no family, shaper or language segmenter of the app or of a plugin changes, for what the engine draws itself.
+    [[nodiscard]] std::shared_ptr<FontFamily> getEngineFamily();
     [[nodiscard]] const std::shared_ptr<SystemFonts>& getSystemFonts() const noexcept {
         return systemFonts;
     }

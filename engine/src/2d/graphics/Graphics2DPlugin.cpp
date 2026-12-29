@@ -36,7 +36,7 @@
 #include "haylen/nodes/ScreenPointers.hpp"
 #include "haylen/platform/Accessibility.hpp"
 #include "haylen/platform/Window.hpp"
-#include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::graphics2d {
@@ -193,12 +193,12 @@ void Graphics2DPlugin::setTexture(const nodes::Component& component, const graph
     FrameComponent2D::setTexture(component, texture);
 }
 
-void Graphics2DPlugin::setFont(const nodes::Component& component, std::shared_ptr<text::Font> font) const {
+void Graphics2DPlugin::setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const {
     if (!texts || component.getType() != texts) {
         throw std::invalid_argument("This call needs a component of the type \"text2d\".");
     }
 
-    TextComponent2D::setFont(component, std::move(font));
+    TextComponent2D::setFont(component, std::move(family));
 }
 
 const Sprite2D& Graphics2DPlugin::getSprite(const nodes::Component& component) const {

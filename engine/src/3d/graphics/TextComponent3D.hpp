@@ -35,7 +35,7 @@ class BillboardKit3D;
 // The `text3d` component type of 3D nodes: a `Text3D` in the render world of the world of its tree at the world transform of its node.
 class TextComponent3D final : public nodes::ComponentType {
   public:
-    // The values of a text, with the words and the meanings of `text::Style`, `Text3D::Options` and `Billboard3D`. The font loads by its package path, and an empty path takes the default font of the engine.
+    // The values of a text, with the words and the meanings of `text::Style`, `Text3D::Options` and `Billboard3D`. The font loads by its package path, and an empty path takes the family `default`.
     struct Settings {
         std::string font{};
         std::string text{};
@@ -84,7 +84,7 @@ class TextComponent3D final : public nodes::ComponentType {
     TextComponent3D(core::TypeRegistry& types, std::shared_ptr<const MeshComponent3D> meshType, std::shared_ptr<BillboardKit3D> sharedKit, assets::Manager& manager, text::FontLibrary& library);
 
     // Draws a component of this type in a family made in code, which saving leaves out. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no family.
-    static void setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family);
+    static void setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> family);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "text3d";

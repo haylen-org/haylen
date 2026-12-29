@@ -26,7 +26,7 @@ class DebugDraw2DTest : public ::testing::Test {
         return test::FrameRenderer::renderOnce(fixture, [&order](core::Engine& engine) {
             auto& renderer = engine.getService<Renderer2D>();
             renderer.beginWorld(Camera2D{});
-            DebugDraw2D drawing(renderer, *engine.getService<text::FontLibrary>().getDefaultFont(), order);
+            DebugDraw2D drawing(renderer, *engine.getService<text::FontLibrary>().getDefaultFamily(), order);
             const debug::DebugDrawClient target = drawing.getClient();
             target.drawLine({0.0F, 0.0F, 0.0F}, {10.0F, 0.0F, 0.0F}, 1.0F, math::Color::white());
             target.drawText({0.0F, 0.0F, 0.0F}, "Hit", 16.0F, math::Color::white());
@@ -37,7 +37,7 @@ class DebugDraw2DTest : public ::testing::Test {
 
 TEST_F(DebugDraw2DTest, NeedsAnOpenCanvas) {
     core::Engine& engine = fixture.engine();
-    EXPECT_THROW(DebugDraw2D(engine.getService<Renderer2D>(), *engine.getService<text::FontLibrary>().getDefaultFont(), {}), std::logic_error);
+    EXPECT_THROW(DebugDraw2D(engine.getService<Renderer2D>(), *engine.getService<text::FontLibrary>().getDefaultFamily(), {}), std::logic_error);
 }
 
 TEST_F(DebugDraw2DTest, LeavesOutWhatTheRendererRefuses) {

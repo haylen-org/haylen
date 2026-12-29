@@ -9,7 +9,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::text {
-class Font;
+class FontFamily;
 struct Style;
 } // namespace haylen::text
 
@@ -54,8 +54,8 @@ class ScreenCanvas {
     // Draws a progress bar as a pill over its track, whose fill starts as a dot as wide as the track is tall, so both keep round ends, and stops at the end of the track. Nothing fills at a fraction of 0.
     void drawProgress(const math::Rect2D& track, float fraction, math::Color trackColor, math::Color fillColor);
 
-    // Draws text with the font in the style, with its anchor at the position.
-    virtual void drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style) = 0;
+    // Draws text with the family in the style, with its anchor at the position.
+    virtual void drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style) = 0;
 
     // Draws the whole texture stretched over the area with the blend, multiplied by the color, such as an image of the frame that a capture holds faded by its alpha.
     virtual void drawImage(const Texture& texture, const math::Rect2D& area, BlendMode::Type blend, math::Color color) = 0;

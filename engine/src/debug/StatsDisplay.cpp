@@ -20,6 +20,7 @@
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::debug {
@@ -142,16 +143,16 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
     }
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
+    text::FontFamily& family = *engine.getService<text::FontLibrary>().getEngineFamily();
     const float unit = engine.getWindow().getPixelDensity() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
     const text::Style style{.size = kTextSize * unit, .color = math::Color::fromHex(0xFFE8F0FFU)};
     float width = 0.0F;
     for (std::size_t index = 0; index < lineCount; ++index) {
-        width = std::max(width, font.measure(lines[index], style).x);
+        width = std::max(width, family.measure(lines[index], style).x);
     }
 
     const float padding = kPadding * unit;
-    const float lineHeight = font.getLineHeight(style.size);
+    const float lineHeight = family.getFaces().regular->getLineHeight(style.size);
     const math::Rect2D safe = engine.getService<graphics::Viewport>().getSafeRect();
     const math::Vec2 size{width + padding * 2.0F, lineHeight * static_cast<float>(lineCount) + padding * 2.0F};
     const math::Rect2D panel{safe.x + kMargin * unit, safe.getBottom() - kMargin * unit - size.y, size.x, size.y};
@@ -161,7 +162,7 @@ void StatsDisplay::drawCompact(core::Engine& engine, const Counters& rendering) 
     canvas.drawRect(panel, math::Color::fromHex(0xC00B0F18U));
 
     for (std::size_t index = 0; index < lineCount; ++index) {
-        canvas.drawText(font, lines[index], {panel.x + padding, panel.y + padding + lineHeight * static_cast<float>(index)}, style);
+        canvas.drawText(family, lines[index], {panel.x + padding, panel.y + padding + lineHeight * static_cast<float>(index)}, style);
     }
 }
 

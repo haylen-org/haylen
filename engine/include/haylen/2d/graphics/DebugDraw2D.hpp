@@ -14,18 +14,18 @@
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::text {
-class Font;
+class FontFamily;
 }
 
 namespace haylen::graphics2d {
 
 class Renderer2D;
 
-// The debug drawing of the open canvas of the 2D renderer, which draws the primitives at `x` and `y` with the draw order it holds, and its labels in the font it holds. A draw that the renderer refuses, such as for a value of the draw order, is logged as an engine error, and the drawing leaves out what comes after it.
+// The debug drawing of the open canvas of the 2D renderer, which draws the primitives at `x` and `y` with the draw order it holds, and its labels in the family it holds. A draw that the renderer refuses, such as for a value of the draw order, is logged as an engine error, and the drawing leaves out what comes after it.
 class DebugDraw2D final : public debug::DebugDrawProvider {
   public:
     // Throws `std::logic_error` when no canvas is open.
-    DebugDraw2D(Renderer2D& drawing, text::Font& labels, const DrawOrder2D& drawOrder);
+    DebugDraw2D(Renderer2D& drawing, text::FontFamily& labels, const DrawOrder2D& drawOrder);
 
     [[nodiscard]] debug::DrawingDestination getDestination() noexcept override {
         return destination;
@@ -48,7 +48,7 @@ class DebugDraw2D final : public debug::DebugDrawProvider {
 
   private:
     Renderer2D& renderer;
-    text::Font& font;
+    text::FontFamily& family;
     DrawOrder2D order;
     debug::DrawingDestination destination;
     float unitSize;

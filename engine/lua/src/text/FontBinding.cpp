@@ -35,12 +35,32 @@
 namespace haylen::lua::text {
 
 std::shared_ptr<haylen::text::FontFamily> FontBinding::readFamily(lua_State* L, int index) {
+    return read(L, index, "family", getSystemFonts(L));
+}
+
+std::shared_ptr<haylen::text::FontFamily> FontBinding::readFont(lua_State* L, int index) {
+    return read(L, index, "alone", nullptr);
+}
+
+std::shared_ptr<const haylen::text::Layout> FontBinding::layOut(lua_State* L, int index, std::string_view content, const haylen::text::Style& style) {
+    if (lua_isnoneornil(L, index)) {
+        return lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFamily()->layout(content, style);
+    }
+
+    if (haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, index)) {
+        return family->layout(content, style);
+    }
+
+    return lua::Userdata::check<haylen::text::Font>(L, index).layout(content, style);
+}
+
+std::shared_ptr<haylen::text::FontFamily> FontBinding::read(lua_State* L, int index, const char* field, std::shared_ptr<haylen::text::SystemFonts> systemFonts) {
     if (lua::Userdata::test<haylen::text::FontFamily>(L, index) != nullptr) {
         return lua::Userdata::checkShared<haylen::text::FontFamily>(L, index);
     }
 
     if (lua::Userdata::test<haylen::text::Font>(L, index) != nullptr) {
-        return wrapFont(L, index);
+        return wrapFont(L, index, field, std::move(systemFonts));
     }
 
     lua::ValueCheck::fail(L, index, "expected a FontFamily or a Font");
@@ -48,9 +68,9 @@ std::shared_ptr<haylen::text::FontFamily> FontBinding::readFamily(lua_State* L, 
 }
 
 // A font that stands for a family keeps the family it made in its user value, so every draw with the font finds the same family with the layouts it keeps.
-std::shared_ptr<haylen::text::FontFamily> FontBinding::wrapFont(lua_State* L, int index) {
+std::shared_ptr<haylen::text::FontFamily> FontBinding::wrapFont(lua_State* L, int index, const char* field, std::shared_ptr<haylen::text::SystemFonts> systemFonts) {
     const int font = lua_absindex(L, index);
-    lua::Userdata::pushField(L, font, "family");
+    lua::Userdata::pushField(L, font, field);
     if (lua::Userdata::test<haylen::text::FontFamily>(L, -1) != nullptr) {
         std::shared_ptr<haylen::text::FontFamily> kept = lua::Userdata::checkShared<haylen::text::FontFamily>(L, -1);
         lua_pop(L, 1);
@@ -58,9 +78,9 @@ std::shared_ptr<haylen::text::FontFamily> FontBinding::wrapFont(lua_State* L, in
     }
 
     lua_pop(L, 1);
-    auto family = std::make_shared<haylen::text::FontFamily>(haylen::text::FontFamily::Faces{.regular = lua::Userdata::checkShared<haylen::text::Font>(L, font), .systemFonts = getSystemFonts(L)});
+    auto family = std::make_shared<haylen::text::FontFamily>(haylen::text::FontFamily::Faces{.regular = lua::Userdata::checkShared<haylen::text::Font>(L, font), .systemFonts = std::move(systemFonts)});
     lua::Stack::push(L, family);
-    lua::Userdata::setField(L, font, "family", -1);
+    lua::Userdata::setField(L, font, field, -1);
     lua_pop(L, 1);
     return family;
 }

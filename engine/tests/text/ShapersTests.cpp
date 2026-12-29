@@ -13,8 +13,13 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/Image.hpp"
+#include "haylen/graphics/Texture.hpp"
 #include "haylen/test/FakeTextShaper.hpp"
+#include "haylen/text/BitmapFont.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/RichText.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
@@ -149,12 +154,24 @@ TEST_F(ShapersTest, LetsGoOfAFontThatReadsAnotherFileOrEnds) {
     EXPECT_EQ(shaper->released, (std::vector<std::uint64_t>{first, second}));
 }
 
+// A family whose regular face shares no typesetter with the font library, such as a bitmap font made in code, still shapes its fallbacks through the shapers of plugins.
+TEST_F(ShapersTest, ShapesTheFallbacksOfAFamilyOfABitmapFont) {
+    const graphics::Texture digits = fixture.engine().getGraphics().createTexture(graphics::Image(80, 8));
+    const auto bitmap = std::make_shared<BitmapFont>(BitmapFont::describeGrid({.characters = "0123456789", .cellWidth = 8.0F, .cellHeight = 8.0F}, digits.getSize()), std::vector<graphics::Texture>{digits});
+    FontFamily family({.regular = bitmap, .fallbacks = {library().getDefaultFont()}});
+    static_cast<void>(shapers().add(std::make_shared<MonotoneShaper>(7), {}));
+    const std::shared_ptr<const Layout> laid = family.layout("1a", {.size = 8.0F});
+    ASSERT_EQ(laid->glyphs.size(), 2U);
+    EXPECT_EQ(laid->looks[laid->glyphs[1].look].font, library().getDefaultFont().get());
+    EXPECT_EQ(laid->glyphs[1].index, 7U);
+}
+
 // The fonts of the engine alone keep the shaper of the engine, so what must always show never depends on a plugin.
 TEST_F(ShapersTest, KeepsTheTextOfTheEngineItsOwn) {
     const float width = widthOf("ab");
     static_cast<void>(shapers().add(std::make_shared<MonotoneShaper>(7, 5), {}));
     EXPECT_THROW(static_cast<void>(widthOf("ab")), std::runtime_error);
-    EXPECT_FLOAT_EQ(library().getEngineFont()->layout("ab", {.size = 10.0F})->size.x, width);
+    EXPECT_FLOAT_EQ(library().getEngineFamily()->layout("ab", {.size = 10.0F})->size.x, width);
 }
 
 TEST_F(ShapersTest, ShapesThroughAShaperOfAPluginOfAnyLanguageWhileItsOwnerLasts) {

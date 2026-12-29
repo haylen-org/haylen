@@ -14,6 +14,7 @@
 
 #include "content/HttpTransportPlugin.hpp"
 #include "content/UpdateTexts.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/assets/Handle.hpp"
 #include "haylen/assets/LoadError.hpp"
 #include "haylen/assets/LoadState.hpp"
@@ -49,6 +50,12 @@
 #include "haylen/io/MountsClient.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Shaper.hpp"
+#include "haylen/text/Shapers.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "support/ContentAppFixture.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
@@ -142,6 +149,37 @@ class ContentManagerTest : public test::ContentAppFixture {
         HaylenObject screensObject{};
     };
 
+    // Counts the runs that it hears of and leaves them to the shaper of the engine.
+    class CountingShaper final : public text::Shaper {
+      public:
+        [[nodiscard]] bool shape(const Source&, const text::Font::Run&, std::vector<Glyph>&) override {
+            ++runs;
+            return false;
+        }
+        void releaseFont(std::uint64_t) noexcept override {}
+
+        int runs = 0;
+    };
+
+    // Adds a family under `default` and a shaper as the engine starts, as a plugin that brings the look of an app does.
+    class DefaultFamilyPlugin final : public core::Plugin {
+      public:
+        explicit DefaultFamilyPlugin(std::shared_ptr<CountingShaper> heard) : shaper(std::move(heard)) {}
+
+        void define(core::PluginDefinition& definition) override {
+            definition.setId("tests.default-family");
+        }
+
+        void start(core::Engine& running) override {
+            text::FontLibrary& fonts = running.getService<text::FontLibrary>();
+            static_cast<void>(fonts.getTypesetter()->getShapers().add(shaper, getLifetime()));
+            static_cast<void>(fonts.addFamily("default", std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = fonts.getMonospaceFont()}), getLifetime()));
+        }
+
+      private:
+        std::shared_ptr<CountingShaper> shaper;
+    };
+
     // Runs a release with a map that downloads on demand, whose tileset names an image that the decoder of the map reads, and brings the map alone.
     void runForest() {
         for (auto& [path, bytes] : getForest()) {
@@ -222,6 +260,25 @@ TEST_F(ContentManagerTest, ShowsTheWaitOnTheUpdateScreenOfAPlugin) {
     screen->getScreens().perform(UpdateScreensClient::Action::Retry);
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     EXPECT_FALSE(screen->showing);
+}
+
+// The update screen of the engine draws with the font of the engine alone, whatever family an app or a plugin adds under `default` and whatever shapes its text.
+TEST_F(ContentManagerTest, DrawsTheUpdateScreenWithTheFontOfTheEngine) {
+    const auto shaper = std::make_shared<CountingShaper>();
+    // clang-format off
+    configurePlugins = [&shaper](core::PluginSet& plugins) {
+        plugins.add(std::make_unique<DefaultFamilyPlugin>(shaper));
+    };
+    // clang-format on
+    setPacksStatus(503);
+    run(shipWithoutContent());
+    ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == ContentManager::Status::Failed; }));
+    engine->frame(1.0 / 60.0);
+    EXPECT_GT(engine->getService<graphics2d::Renderer2D>().getStats().sprites, 0U);
+    EXPECT_EQ(shaper->runs, 0);
+
+    static_cast<void>(engine->getService<text::FontLibrary>().getDefaultFamily()->layout("Retry", {.size = 10.0F}));
+    EXPECT_EQ(shaper->runs, 1);
 }
 
 TEST_F(ContentManagerTest, ShowsWhyTheRequiredContentCannotDownloadAndTriesAgain) {

@@ -25,19 +25,12 @@ namespace haylen::lua::text {
 int LayoutBinding::layout(lua_State* L) {
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 3);
-    std::shared_ptr<const haylen::text::Layout> laid;
     if (lua_isnil(L, 1)) {
-        const std::shared_ptr<haylen::text::Font> font = lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont();
-        laid = font->layout(content, style);
-        lua::Stack::push(L, font);
+        lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFamily());
         lua_replace(L, 1);
-    } else if (lua::Userdata::test<haylen::text::FontFamily>(L, 1) != nullptr) {
-        laid = lua::Userdata::check<haylen::text::FontFamily>(L, 1).layout(content, style);
-    } else {
-        laid = lua::Userdata::check<haylen::text::Font>(L, 1).layout(content, style);
     }
 
-    lua::Userdata::emplace<const haylen::text::Layout>(L, std::move(laid));
+    lua::Userdata::emplace<const haylen::text::Layout>(L, FontBinding::layOut(L, 1, content, style));
     lua::Userdata::setField(L, -1, "font", 1);
     return 1;
 }

@@ -21,7 +21,7 @@ namespace haylen::lua::graphics2d {
 
 int TileMapRenderer2DBinding::create(lua_State* L) {
     const std::shared_ptr<haylen::tiled::Map2D>& map = lua::Userdata::checkShared<haylen::tiled::Map2D>(L, 1);
-    lua::Userdata::emplace<haylen::graphics2d::TileMapRenderer2D>(L, std::make_shared<haylen::graphics2d::TileMapRenderer2D>(map, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont()));
+    lua::Userdata::emplace<haylen::graphics2d::TileMapRenderer2D>(L, std::make_shared<haylen::graphics2d::TileMapRenderer2D>(map, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFamily()));
     return 1;
 }
 
@@ -31,7 +31,7 @@ haylen::graphics2d::TileMapRenderer2D& TileMapRenderer2DBinding::check(lua_State
 
 haylen::graphics2d::TileMapRenderer2D& TileMapRenderer2DBinding::checkDrawn(lua_State* L) {
     haylen::graphics2d::TileMapRenderer2D& renderer = check(L);
-    renderer.setFont(lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont());
+    renderer.setFont(lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFamily());
     return renderer;
 }
 

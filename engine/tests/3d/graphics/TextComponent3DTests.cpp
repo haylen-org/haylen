@@ -51,12 +51,12 @@ TEST_F(TextComponent3DTest, ShowsItsTextAtItsNode) {
 
     const auto family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = app.engine().getService<text::FontLibrary>().getMonospaceFont()});
     const float width = world->getInstances().meshes[0].getBox().max.x;
-    graphics().setFamily(text, family);
+    graphics().setFont(text, family);
     play();
     EXPECT_NE(world->getInstances().meshes[0].getBox().max.x, width);
 
-    EXPECT_THROW(graphics().setFamily(text, nullptr), std::invalid_argument);
-    EXPECT_THROW(graphics().setFamily(node.addComponent(graphics().getMeshType()), family), std::invalid_argument);
+    EXPECT_THROW(graphics().setFont(text, nullptr), std::invalid_argument);
+    EXPECT_THROW(graphics().setFont(node.addComponent(graphics().getMeshType()), family), std::invalid_argument);
 
     node.destroy();
     play();

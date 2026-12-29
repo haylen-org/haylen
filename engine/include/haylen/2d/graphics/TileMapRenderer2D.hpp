@@ -24,7 +24,7 @@
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::text {
-class Font;
+class FontFamily;
 }
 
 namespace haylen::graphics2d {
@@ -50,16 +50,16 @@ class TileMapRenderer2D final {
         bool ySort = false;
     };
 
-    // The font draws the text objects of the map.
-    explicit TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::Font> textFont = nullptr);
+    // The family draws the text objects of the map.
+    explicit TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::FontFamily> textFamily = nullptr);
 
     [[nodiscard]] const tiled::Map2D& getMap() const noexcept {
         return *map;
     }
 
-    // Draws the text objects of the map with another font from the next draw on.
-    void setFont(std::shared_ptr<text::Font> value) noexcept {
-        font = std::move(value);
+    // Draws the text objects of the map with another family from the next draw on.
+    void setFont(std::shared_ptr<text::FontFamily> value) noexcept {
+        family = std::move(value);
     }
 
     // Advances the animated tiles. Throws `std::invalid_argument` for a time that is negative or not finite.
@@ -188,7 +188,7 @@ class TileMapRenderer2D final {
     [[nodiscard]] std::uint32_t animatedTileId(const tiled::Tile2D& tile) const noexcept;
 
     std::shared_ptr<const tiled::Map2D> map;
-    std::shared_ptr<text::Font> font;
+    std::shared_ptr<text::FontFamily> family;
     std::uint64_t revision = 0;
     float tileReach = 0.0F;
     std::uint64_t draws = 0;

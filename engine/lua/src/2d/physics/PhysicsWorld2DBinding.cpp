@@ -493,7 +493,7 @@ int PhysicsWorld2DBinding::stateHash(lua_State* L) {
 
 int PhysicsWorld2DBinding::debugDraw(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFamily(), lua::TypeConverter2D::readDrawOrder(L, 2));
     check(L).debugDraw(drawing.getClient());
     return 0;
 }

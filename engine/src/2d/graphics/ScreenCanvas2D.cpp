@@ -31,8 +31,8 @@ void ScreenCanvas2D::drawPanel(const Panel& panel) {
     renderer.drawShape({.bounds = panel.bounds, .radii = {panel.radius, panel.radius, panel.radius, panel.radius}, .color = panel.color, .borderWidth = panel.borderWidth, .borderColor = panel.borderColor});
 }
 
-void ScreenCanvas2D::drawText(text::Font& font, std::string_view content, math::Vec2 position, const text::Style& style) {
-    renderer.drawText(font, content, position, style);
+void ScreenCanvas2D::drawText(text::FontFamily& family, std::string_view content, math::Vec2 position, const text::Style& style) {
+    renderer.drawText(family, content, position, style);
 }
 
 void ScreenCanvas2D::drawImage(const graphics::Texture& texture, const math::Rect2D& area, graphics::BlendMode::Type blend, math::Color color) {

@@ -11,7 +11,9 @@
 #include "haylen/nodes/ComponentStore.hpp"
 #include "haylen/nodes/NodeTree.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Layout.hpp"
 
 namespace haylen::graphics2d {
 
@@ -42,9 +44,9 @@ void TextComponent2D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::layer>("layer", {.flags = saved});
 }
 
-void TextComponent2D::setFont(const nodes::Component& component, std::shared_ptr<text::Font> value) {
+void TextComponent2D::setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> value) {
     if (!value) {
-        throw std::invalid_argument("A text component needs a font.");
+        throw std::invalid_argument("A text component needs a font family.");
     }
 
     const nodes::Node& node = component.getNode();
@@ -70,13 +72,13 @@ void TextComponent2D::Pool::remove(std::size_t index) {
     entries.pop_back();
 }
 
-// A font made in code stays while the path of the font stays empty.
+// A family made in code stays while the path of the font stays empty.
 void TextComponent2D::Pool::apply(std::size_t index) {
     Entry& entry = entries[index];
     const Settings& settings = entry.settings;
-    if (!entry.font || settings.font != entry.fontPath) {
+    if (!entry.family || settings.font != entry.fontPath) {
         entry.followsDefault = settings.font.empty();
-        entry.font = entry.followsDefault ? engine.getService<text::FontLibrary>().getDefaultFont() : engine.getAssets().load<std::shared_ptr<text::Font>>("font", settings.font);
+        entry.family = entry.followsDefault ? engine.getService<text::FontLibrary>().getDefaultFamily() : load(settings.font);
         entry.fontPath = settings.font;
     }
 
@@ -99,20 +101,34 @@ void TextComponent2D::Pool::apply(std::size_t index) {
     measure(entry);
 }
 
+std::shared_ptr<text::FontFamily> TextComponent2D::Pool::load(const std::string& path) {
+    std::shared_ptr<text::Font> font = engine.getAssets().load<std::shared_ptr<text::Font>>("font", path);
+    std::weak_ptr<text::FontFamily>& kept = families[path];
+    std::shared_ptr<text::FontFamily> family = kept.lock();
+    if (!family || family->getFaces().regular != font) {
+        family = std::make_shared<text::FontFamily>(text::FontFamily::Faces{.regular = std::move(font), .systemFonts = engine.getService<text::FontLibrary>().getSystemFonts()});
+        kept = family;
+    }
+
+    return family;
+}
+
 void TextComponent2D::Pool::measure(Entry& entry) {
-    entry.fontRevision = entry.font->getRevision();
-    const math::Vec2 block = entry.font->measure(entry.settings.text, entry.style);
+    entry.familyRevision = entry.family->getRevision();
+    const std::shared_ptr<const text::Layout> laid = entry.family->layout(entry.settings.text, entry.style);
+    entry.waiting = laid->waitingForFonts;
+    const math::Vec2 block = laid->size;
     const math::Vec2 anchor = entry.style.anchor;
     entry.bounds = {-anchor.x * block.x, -anchor.y * block.y, block.x, block.y};
 }
 
 void TextComponent2D::Pool::refresh(Entry& entry) {
-    std::shared_ptr<text::Font> current = entry.followsDefault ? engine.getService<text::FontLibrary>().getDefaultFont() : entry.font;
-    if (current == entry.font && current->getRevision() == entry.fontRevision) {
+    std::shared_ptr<text::FontFamily> current = entry.followsDefault ? engine.getService<text::FontLibrary>().getDefaultFamily() : entry.family;
+    if (current == entry.family && !entry.waiting && current->getRevision() == entry.familyRevision) {
         return;
     }
 
-    entry.font = std::move(current);
+    entry.family = std::move(current);
     measure(entry);
 }
 
@@ -123,9 +139,9 @@ void TextComponent2D::Pool::copy(std::size_t index, const nodes::Node&) {
 
 void TextComponent2D::Pool::run(nodes::Phase, const Batch&) {}
 
-void TextComponent2D::Pool::setFont(std::size_t index, std::shared_ptr<text::Font> value) {
+void TextComponent2D::Pool::setFont(std::size_t index, std::shared_ptr<text::FontFamily> value) {
     Entry& entry = entries[index];
-    entry.font = std::move(value);
+    entry.family = std::move(value);
     entry.followsDefault = false;
     entry.fontPath.clear();
     entry.settings.font.clear();
@@ -166,7 +182,7 @@ void TextComponent2D::Pool::draw(Renderer2D& renderer, std::size_t index, const 
     style.color = style.color * world.color;
     style.outlineColor = style.outlineColor.withAlpha(style.outlineColor.a * world.color.a);
     style.shadowColor = style.shadowColor.withAlpha(style.shadowColor.a * world.color.a);
-    renderer.drawText(*entry.font, entry.settings.text, placement.position, style, {.layer = entry.settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset});
+    renderer.drawText(*entry.family, entry.settings.text, placement.position, style, {.layer = entry.settings.layer + world.layer, .depth = world.depth, .sortOffset = world.sortOffset});
 }
 
 } // namespace haylen::graphics2d

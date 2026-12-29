@@ -36,7 +36,7 @@ int Text3DBinding::addText(lua_State* L) {
     Text3D::Options options;
     fields.read("text", options.text);
     if (fields.push("font")) {
-        options.family = lua::text::FontBinding::readFamily(L, -1);
+        options.family = lua::text::FontBinding::readFont(L, -1);
         lua_pop(L, 1);
     }
 
@@ -93,7 +93,7 @@ int Text3DBinding::getFont(lua_State* L) {
 int Text3DBinding::setFont(lua_State* L) {
     Text3D& text = lua::Userdata::check<Text3D>(L, 1);
     Text3D::Options options = text.getOptions();
-    options.family = lua_isnil(L, 3) ? nullptr : lua::text::FontBinding::readFamily(L, 3);
+    options.family = lua_isnil(L, 3) ? nullptr : lua::text::FontBinding::readFont(L, 3);
     text.setOptions(std::move(options));
     return 0;
 }
@@ -151,7 +151,7 @@ int Text3DBinding::setStyle(lua_State* L) {
 
 int Text3DBinding::setComponentFont(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setFamily(component, lua::text::FontBinding::readFamily(L, 2));
+    lua::Runtime::getEngine(L).getService<haylen::graphics3d::Graphics3DPlugin>().setFont(component, lua::text::FontBinding::readFont(L, 2));
     return 0;
 }
 

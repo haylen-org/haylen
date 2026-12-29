@@ -313,7 +313,7 @@ The table `graphics3d.primitives` holds the generators of meshes, which each ret
 | `primitives.parametric(fn, options)` | The surface through the points that the function `fn` places. It runs once with two [`FloatBuffer`](collections.md#floatbuffer) values: the `u` and `v` of every point of the grid, from 0 to 1, row after row, and three numbers for each point, which it fills with the position of the point. | The options of `surface`. |
 | `primitives.shape(outlines, options)` | A flat shape on the ground facing `+y` from a list of outlines, each a list of `Vec2` points whose `x` and `y` lie along `x` and `-z`, filled by the nonzero rule, so an outline wound against the outline around it cuts a hole. | Only `tangents`. |
 | `primitives.extrude(outlines, options)` | The shape of outlines on the plane of `x` and `y` pushed along `+z` over `depth` in `steps`, with a bevel of `bevelThickness` along `z` and `bevelSize` into the shape at both ends, rounded through `bevelSegments`, and closed at its ends unless `capped` is `false`. | `depth`, `1`, `steps`, `1`, `bevelThickness` and `bevelSize`, `0`, `bevelSegments`, `3`, `capped`, `true`, and `smoothingAngle`, `math.pi / 6`. |
-| `primitives.text(font, text, options)` | The letters of a text raised along `+z` and standing upright on the plane of `x` and `y`, from a [`Font`](text.md#font) or a [`FontFamily`](text.md#fontfamily). Glyphs that draw in their own colors, such as emoji, leave no letter. | `size`, `1`, the meters that the `size` of the style takes, `style`, the table of [`font:layout`](text.md#fontlayouttext-style), `anchor`, a `Vec2` of `(0.5, 0.5)`, the place of the block that sits at the origin from `(0, 0)` at its top left to `(1, 1)` at its bottom right, `tolerance`, how far the curves stray from the font in meters, a two hundredth of the size of the letters by default, and the options of `extrude`, with a `depth` of `0.1`. |
+| `primitives.text(font, text, options)` | The letters of a text raised along `+z` and standing upright on the plane of `x` and `y`, from a [`Font`](text.md#font), which draws only what it holds, or a [`FontFamily`](text.md#fontfamily). Glyphs that draw in their own colors, such as emoji, leave no letter. | `size`, `1`, the meters that the `size` of the style takes, `style`, the table of [`font:layout`](text.md#fontlayouttext-style), `anchor`, a `Vec2` of `(0.5, 0.5)`, the place of the block that sits at the origin from `(0, 0)` at its top left to `(1, 1)` at its bottom right, `tolerance`, how far the curves stray from the font in meters, a two hundredth of the size of the letters by default, and the options of `extrude`, with a `depth` of `0.1`. |
 | `primitives.vectorImage(image, options)` | The fills and strokes of a [`VectorImage`](graphics.md#vectorimage) of an SVG document raised along `+z` in the same way. It returns the data, whose submeshes take one material slot for each color, and the list of the colors of the slots. | `scale`, `0.01`, the meters of one unit of the document, `anchor`, a `Vec2` of `(0.5, 0.5)`, `tolerance`, how far the curves stray from the document in meters, a thousandth of its longer side by default, and the options of `extrude`, with a `depth` of `0.1`. |
 | `primitives.lathe(points, options)` | A solid of revolution: the outline of `Vec2` points on the plane of `x` and `y`, each with an `x` of 0 or more, in the order that runs up the side seen from outside, turned around `y` over `phiLength` radians from `phiStart`, with discs that close the ends away from the axis when `capped` is `true`. | `segments`, `32`, `phiStart`, `0`, `phiLength`, `2 * math.pi`, `capped`, `false`, and `smoothingAngle`, `math.pi / 6`. |
 | `primitives.tube(curve, options)` | A tube of the radius along a [`Spline3D`](math.md#spline3d), whose frames follow the curve without twisting. | `tubularSegments`, `64`, `radius`, `0.1`, `radialSegments`, `12`, and `capped`, `false`. |
@@ -804,7 +804,7 @@ text:set('text', 'Ada, level 2')
 
 #### graphics3d.setFont(component, font)
 
-Draws a [`Component`](nodes.md#component) of the type `text3d` in `font`, a `Font` or a `FontFamily` that the app made itself, which saving the node leaves out. A component of another type raises `A font of a node needs a component of the type "text3d".`.
+Draws a [`Component`](nodes.md#component) of the type `text3d` in `font`, a `Font` or a `FontFamily` that the app made itself, which saving the node leaves out. A `Font` draws only what it holds, with no letter from the [fonts of the system](../graphics/text.md#fonts-of-the-system), and a family also draws with its fallbacks. A component of another type raises `A font of a node needs a component of the type "text3d".`.
 
 #### Text component properties
 
@@ -812,7 +812,7 @@ The properties of the `text3d` component, which `node:addComponent('text3d', opt
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `font` | string | `''` | The package path of the font, or `''` for the default font. |
+| `font` | string | `''` | The package path of the font, which draws what it lacks with the fonts of the system, or `''` for the family `default`. |
 | `text` | string | `''` | The text. |
 | `size` | number | `32` | The size of the font in pixels. |
 | `color` | Color | white | The color of the text. |
@@ -5416,7 +5416,7 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `text` | string | `''` | The text. |
-| `font` | `Font`, `FontFamily` or `nil` | `nil` | What draws the text, and the default font of the engine for `nil`. It reads as a `FontFamily`. |
+| `font` | `Font`, `FontFamily` or `nil` | `nil` | What draws the text, and the family `default` for `nil`. A `Font` draws only what it holds, with no letter from the fonts of the system. It reads as a `FontFamily`. |
 | `richText` | [`RichText`](text.md#richtext) or `nil` | `nil` | A rich text that shows in place of the text, its font and its style. |
 | `path` | [`TextPath3D`](#textpath3d) or `nil` | `nil` | The curve that the text follows, in the space of its transform. The text takes a copy, and a read returns a copy. |
 | `anchor` | `Vec2` | `(0.5, 0.5)` | The point of the block of the text that lies at the origin of the transform, from the top left at 0 to the bottom right at 1. A text along a path has no use for it. |

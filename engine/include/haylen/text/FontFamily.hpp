@@ -17,7 +17,7 @@ namespace haylen::text {
 
 class LayoutCache;
 
-// The faces of one typeface: regular, bold, italic, bold italic and mono, plus fallback fonts for the code points a face lacks, such as an Arabic, Devanagari, CJK or symbol font, and the fonts of the system for what none of them holds. A style the family has no face for is synthesized from a face it has, which only fonts with a distance field do well.
+// The faces of one typeface: regular, bold, italic, bold italic and mono, plus fallback fonts for the code points a face lacks, such as an Arabic, Devanagari, CJK or symbol font, and the fonts of the system for what none of them holds. The shapers of plugins shape its text in every font, unless the family turns them off, as the families of the engine do. A style the family has no face for is synthesized from a face it has, which only fonts with a distance field do well.
 class FontFamily final {
   public:
     struct Faces {
@@ -28,6 +28,7 @@ class FontFamily final {
         std::shared_ptr<Font> mono{};
         std::vector<std::shared_ptr<Font>> fallbacks{};
         std::shared_ptr<SystemFonts> systemFonts{};
+        bool pluginShapers = true;
     };
 
     // The face that draws a style, the styles it must synthesize because the family lacks the real face, and whether a font of the system that draws the character is still to come.

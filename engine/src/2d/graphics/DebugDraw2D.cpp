@@ -6,7 +6,7 @@
 
 namespace haylen::graphics2d {
 
-DebugDraw2D::DebugDraw2D(Renderer2D& drawing, text::Font& labels, const DrawOrder2D& drawOrder) : renderer(drawing), font(labels), order(drawOrder), destination(findDestination(drawing)), unitSize(drawing.getCanvasUnitSize()) {}
+DebugDraw2D::DebugDraw2D(Renderer2D& drawing, text::FontFamily& labels, const DrawOrder2D& drawOrder) : renderer(drawing), family(labels), order(drawOrder), destination(findDestination(drawing)), unitSize(drawing.getCanvasUnitSize()) {}
 
 debug::DrawingDestination DebugDraw2D::findDestination(const Renderer2D& renderer) {
     switch (renderer.getCanvasKind()) {
@@ -69,7 +69,7 @@ void DebugDraw2D::drawArc(math::Vec3 center, float radius, float thickness, floa
 }
 
 void DebugDraw2D::drawText(math::Vec3 position, std::string_view text, float size, math::Color color) noexcept {
-    run(__func__, [&] { renderer.drawText(font, text, {position.x, position.y}, {.size = size, .color = color, .anchor = {0.5F, 1.0F}}, order); });
+    run(__func__, [&] { renderer.drawText(family, text, {position.x, position.y}, {.size = size, .color = color, .anchor = {0.5F, 1.0F}}, order); });
 }
 
 } // namespace haylen::graphics2d

@@ -25,7 +25,7 @@ class TileMapRenderer2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Creates a renderer of a map with `graphics2d.newTileMapRenderer(map)`, which draws the text objects of the map with the default font.
+    // Creates a renderer of a map with `graphics2d.newTileMapRenderer(map)`, which draws the text objects of the map with the family `default`.
     static int create(lua_State* L);
 
   private:
@@ -33,7 +33,7 @@ class TileMapRenderer2DBinding final {
 
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D& check(lua_State* L);
 
-    // Returns the renderer with the default font of the font library, which the app may have replaced since the last draw.
+    // Returns the renderer with the family `default` of the font library, which the app may have replaced since the last draw.
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D& checkDrawn(lua_State* L);
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D::View readView(lua_State* L, int index);
     [[nodiscard]] static haylen::graphics2d::TileMapRenderer2D::DrawOptions readDrawOptions(lua_State* L, int index);

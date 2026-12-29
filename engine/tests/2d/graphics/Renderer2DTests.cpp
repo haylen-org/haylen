@@ -228,7 +228,7 @@ TEST(Renderer2DTest, DrawsTheScreenCanvasOfTheEngine) {
         canvas.drawPanel({.bounds = {0.0F, 0.0F, 40.0F, 20.0F}, .radius = 4.0F, .color = math::Color::white(), .borderWidth = 1.0F, .borderColor = math::Color::black()});
         canvas.pushClip(canvas.getBounds());
         canvas.drawImage(texture, {10.0F, 10.0F, 8.0F, 8.0F}, graphics::BlendMode::Type::Premultiplied, math::Color::white());
-        canvas.drawText(*current.getService<text::FontLibrary>().getDefaultFont(), "Error", {4.0F, 4.0F}, {.size = 16.0F});
+        canvas.drawText(*current.getService<text::FontLibrary>().getEngineFamily(), "Error", {4.0F, 4.0F}, {.size = 16.0F});
         canvas.popClip();
     });
     // clang-format on

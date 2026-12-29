@@ -396,8 +396,8 @@ class Renderer2D final : public graphics::FrameSource {
     void fillPath(const Path2D& path, const Path2D::Fill& fill = {}, const PathDraw& draw = kDefaultPath);
     void strokePath(const Path2D& path, const Stroke2D& stroke, const PathDraw& draw = kDefaultPath);
 
-    // Outlines every textured quad and text block the open canvas holds so far, in the color, and names each sprite after the path of its texture with the font, at a size in units of the destination: sprites, batches, nine-slice pieces, baked batches and glyphs drawn together.
-    void drawBounds(text::Font& font, math::Color color, float labelSize);
+    // Outlines every textured quad and text block the open canvas holds so far, in the color, and names each sprite after the path of its texture with the family, at a size in units of the destination: sprites, batches, nine-slice pieces, baked batches and glyphs drawn together.
+    void drawBounds(text::FontFamily& family, math::Color color, float labelSize);
 
     // Calls the visitor with every textured quad and text block the open canvas holds so far, in canvas coordinates, the way `drawBounds` outlines them. The visitor may draw, and what it draws is not visited.
     void visitDrawn(const DrawnVisitor& visitor) const;

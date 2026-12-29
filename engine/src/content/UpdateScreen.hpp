@@ -21,7 +21,7 @@ class ScreenCanvas;
 }
 
 namespace haylen::text {
-class Font;
+class FontFamily;
 }
 
 namespace haylen::content {
@@ -75,8 +75,8 @@ class UpdateScreen final {
     void run(Action action);
     void press(math::Vec2 point);
     void moveFocus();
-    [[nodiscard]] static float getButtonWidth(text::Font& font, std::string_view label, float unit);
-    void drawButton(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, std::string_view label, Action action, float unit) const;
+    [[nodiscard]] static float getButtonWidth(text::FontFamily& family, std::string_view label, float unit);
+    void drawButton(graphics::ScreenCanvas& canvas, text::FontFamily& family, const math::Rect2D& button, std::string_view label, Action action, float unit) const;
 
     core::Engine& engine;
     ContentManager& content;

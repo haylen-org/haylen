@@ -24,7 +24,7 @@ class ScreenCanvasTest : public ::testing::Test {
         void drawPanel(const Panel& panel) override {
             panels.push_back(panel);
         }
-        void drawText(text::Font&, std::string_view, math::Vec2, const text::Style&) override {}
+        void drawText(text::FontFamily&, std::string_view, math::Vec2, const text::Style&) override {}
         void drawImage(const Texture&, const math::Rect2D&, BlendMode::Type, math::Color) override {}
         void pushClip(const math::Rect2D&) override {}
         void popClip() override {}

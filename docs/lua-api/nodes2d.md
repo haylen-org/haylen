@@ -70,7 +70,7 @@ A block of text in a font at its node, whose world color multiplies the colors o
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `font` | string | `''` | The package path of the font, the default font of the engine when it is empty. |
+| `font` | string | `''` | The package path of the font, which draws what it lacks with the fonts of the system, or `''` for the family `default`. |
 | `text` | string | `''` | The text. |
 | `size` | number | `32` | The size of the font. |
 | `color`, `outlineColor`, `shadowColor` | color | white, black, transparent | The colors of the text, its outline and its shadow. |

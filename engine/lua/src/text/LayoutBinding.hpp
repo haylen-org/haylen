@@ -23,7 +23,7 @@ class LayoutBinding final {
   public:
     static void install(lua_State* L);
 
-    // Lays text out with `layout(font, text, style)`, where the font is a `Font`, a `FontFamily` or `nil` for the default font, and keeps the font alive as long as the layout.
+    // Lays text out with `layout(font, text, style)`, where the font is a `Font`, a `FontFamily` or `nil` for the family `default`, and keeps the font alive as long as the layout.
     static int layout(lua_State* L);
 
   private:

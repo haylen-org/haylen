@@ -312,7 +312,7 @@ void Primitives3DBinding::readExtrude(const lua::Options& fields, Primitives3D::
 
 // Raises a text with `text(font or family, text, {size = 1, style, anchor, tolerance} and the options of extrude)`, whose size is the meters that the size of the style takes.
 int Primitives3DBinding::text(lua_State* L) {
-    const std::shared_ptr<haylen::text::FontFamily> family = text::FontBinding::readFamily(L, 1);
+    const std::shared_ptr<haylen::text::FontFamily> family = text::FontBinding::readFont(L, 1);
     Primitives3D::TextOptions options;
     haylen::text::Style style;
     float size = 1.0F;

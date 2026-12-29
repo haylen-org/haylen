@@ -54,7 +54,7 @@ void TextComponent3D::Settings::describe(core::TypeBuilder<Settings>& type) {
     type.field<&Settings::followsContrast>("followsContrast", {.flags = saved});
 }
 
-void TextComponent3D::setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) {
+void TextComponent3D::setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) {
     if (!family) {
         throw std::invalid_argument("A text component needs a font.");
     }

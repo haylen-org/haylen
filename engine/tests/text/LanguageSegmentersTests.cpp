@@ -17,6 +17,7 @@
 #include "haylen/core/Names.hpp"
 #include "haylen/test/FakeTextLanguageSegmenter.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/LanguageSegmenter.hpp"
 #include "haylen/text/LanguageSegmenterClient.hpp"
@@ -80,6 +81,7 @@ TEST_F(LanguageSegmentersTest, BreaksLinesByTheRulesOfASegmenterWhileItsOwnerLiv
     core::LifetimeSource plugin;
     library().getTypesetter()->getSegmenters().add(std::make_shared<CrossSegmenter>(), plugin.getLifetime());
     EXPECT_EQ(linesOf("axb xc"), 3U);
+    EXPECT_EQ(library().getEngineFamily()->layout("axb xc", {.size = 10.0F, .maxWidth = 1000.0F})->lineCount, 1U);
 
     plugin.end();
     EXPECT_EQ(linesOf("axb xc"), 1U);

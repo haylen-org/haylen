@@ -204,7 +204,7 @@ bool TrueTypeFont::shapeByPlugins(const Run& run, std::vector<ShapedGlyph>& shap
 
 // HarfBuzz keeps the context around the run for the joining of its ends, and its default cluster level keeps every mark in the cluster of its letter. Without a language it applies no language-specific forms.
 void TrueTypeFont::shape(const Run& run, std::vector<ShapedGlyph>& shaped) {
-    if (shapeByPlugins(run, shaped)) {
+    if (run.pluginShapers && shapeByPlugins(run, shaped)) {
         return;
     }
 

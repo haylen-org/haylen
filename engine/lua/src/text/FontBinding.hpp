@@ -41,8 +41,16 @@ class FontBinding final {
     // Reads a `FontFamily`, or a `Font`, which becomes the regular face of a family of its own that draws what the font lacks with the fonts of the system.
     [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> readFamily(lua_State* L, int index);
 
+    // Reads the font of a draw, a `FontFamily`, or a `Font`, which draws only what it holds, with no letter from the fonts of the system.
+    [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> readFont(lua_State* L, int index);
+
+    // Lays the text of a draw out with the argument at index, a `FontFamily`, a `Font`, or `nil` for the family `default`, whose layouts each of them keeps.
+    [[nodiscard]] static std::shared_ptr<const haylen::text::Layout> layOut(lua_State* L, int index, std::string_view content, const haylen::text::Style& style);
+
   private:
-    [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> wrapFont(lua_State* L, int index);
+    // Returns the family of a font that a call takes in place of one, with the fonts of the system or without them, which the font keeps under the name of a field.
+    [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> wrapFont(lua_State* L, int index, const char* field, std::shared_ptr<haylen::text::SystemFonts> systemFonts);
+    [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> read(lua_State* L, int index, const char* field, std::shared_ptr<haylen::text::SystemFonts> systemFonts);
 
     // Pushes the owner of the options at index, or the default owner, and returns its index, or 0 when the family belongs to no owner.
     static int pushOwner(lua_State* L, int index);

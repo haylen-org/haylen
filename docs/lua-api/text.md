@@ -42,7 +42,7 @@ A layout is a text shaped and placed once with a font and a style: its glyphs, i
 
 #### text.layout(font, text, style)
 
-Lays the UTF-8 `text` out with `font`, a [`Font`](#font) or a [`FontFamily`](#fontfamily), or with the default font of the engine when `font` is `nil`, and returns a `TextLayout`. The table `style` is optional and takes the [text style](graphics2d.md#text-style), whose size, wrap, alignment, direction and other keys of layout shape the text. The layout keeps its font alive for as long as Lua holds it. A key that no text style has raises `Unknown option "<key>".`.
+Lays the UTF-8 `text` out with `font`, a [`Font`](#font) or a [`FontFamily`](#fontfamily), or with the [family `default`](../graphics/text.md#default-fonts) when `font` is `nil`, and returns a `TextLayout`. A `Font` draws only what it holds, with no letter from the [fonts of the system](../graphics/text.md#fonts-of-the-system). The table `style` is optional and takes the [text style](graphics2d.md#text-style), whose size, wrap, alignment, direction and other keys of layout shape the text. The layout keeps its font alive for as long as Lua holds it. A key that no text style has raises `Unknown option "<key>".`.
 
 ```lua
 local text = require('haylen.text')
@@ -55,7 +55,7 @@ print(message.lineCount, message.width, message.height)
 
 #### text.measure(font, text, style)
 
-Returns the width and height of the text block that `graphics2d.drawText` would draw with the same arguments. The argument `font` can be a `Font`, a `FontFamily` or `nil` for the default font. Only the layout keys of `style` and its `scale` change the result, and its draw order keys change nothing.
+Returns the width and height of the text block that `graphics2d.drawText` would draw with the same arguments. The argument `font` can be a `Font`, a `FontFamily` or `nil` for the family `default`. Only the layout keys of `style` and its `scale` change the result, and its draw order keys change nothing.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -141,7 +141,7 @@ print(line) -- [b][lb]gg[rb] Ana[/b] joined.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `family` | FontFamily or Font | the default font | The family of text without a `[font]` tag. A `Font` becomes the regular face of a family of its own. |
+| `family` | FontFamily or Font | the family `default` | The family of text without a `[font]` tag. A `Font` becomes the regular face of a family of its own, which draws what it lacks with the fonts of the system. |
 | `size` | number | `32` | The size of text without a `[size]` tag, in canvas units: the height of the em square of the font. |
 | `bold` | boolean | `false` | Styles all the text bold, as if inside `[b]`. |
 | `italic` | boolean | `false` | Styles all the text italic, as if inside `[i]`. |
@@ -864,7 +864,7 @@ A `RichText` is BBCode markup laid out with a font family. It caches its layout 
 | `maxWidth` | number | read and write | The width the paragraphs wrap at, 0 for none. |
 | `balance` | string | read and write | How the wrapped lines of every paragraph share its words. |
 | `scale` | number | read and write | Multiplies every size of the text. A scale that is not positive raises `Rich text needs a positive scale.`. |
-| `family` | FontFamily | read and write | The family of text without a `[font]` tag. Setting a `Font` makes it the regular face of a family of its own. |
+| `family` | FontFamily | read and write | The family of text without a `[font]` tag. Setting a `Font` makes it the regular face of a family of its own, which draws what it lacks with the fonts of the system. |
 | `bold`, `italic` | boolean | read and write | Whether all the text is bold or italic, as if inside `[b]` or `[i]`. |
 | `color` | Color | read and write | The color of text without a `[color]` tag. |
 | `align` | string | read and write | The alignment of paragraphs without their own, like the `align` option. |

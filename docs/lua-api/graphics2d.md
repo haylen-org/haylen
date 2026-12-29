@@ -1301,7 +1301,7 @@ Plain text draws with a font or a font family, shaped in every script and ordere
 
 #### graphics2d.drawText(font, text, x, y, style)
 
-Draws the UTF-8 `text` with `font`, a `Font` or a `FontFamily`, or with the default font of the engine when `font` is `nil`. The anchor point of the text block sits at `x`, `y`, and the rotation turns the block around that point. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order).
+Draws the UTF-8 `text` with `font`, a `Font` or a `FontFamily`, or with the [family `default`](../graphics/text.md#default-fonts) when `font` is `nil`. A `Font` draws only what it holds, with no letter from the [fonts of the system](../graphics/text.md#fonts-of-the-system). The anchor point of the text block sits at `x`, `y`, and the rotation turns the block around that point. The table `style` is optional and takes the [text style](#text-style) and the keys of the [draw order](#draw-order).
 
 - A family draws every character its regular face lacks with the first fallback that has it, which is how one string mixes Latin, Arabic, Devanagari or CJK text.
 - A TrueType font is shaped by HarfBuzz and drawn from a signed distance field, so it stays sharp at any size, with the ligatures, joining forms, conjuncts and marks of every script. A bitmap font draws its own images, pixel for pixel at its native size.
@@ -1695,7 +1695,7 @@ Shows a texture in a `sprite2d` or a `frame2d` component, or shapes the light of
 
 #### graphics2d.setFont(component, font)
 
-Draws the text of a `text2d` component in a font. No font raises `A text component needs a font.`.
+Draws the text of a [`Component`](nodes.md#component) of the type `text2d` in `font`, a `Font` or a `FontFamily` that the app made itself, which saving the node leaves out. A `Font` draws only what it holds, with no letter from the [fonts of the system](../graphics/text.md#fonts-of-the-system), and a family also draws with its fallbacks. Another value raises an error that expects `a FontFamily or a Font`, and a component of another type raises `This call needs a component of the type "text2d".`.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -3978,7 +3978,7 @@ A `TileMapRenderer2D`, named `haylen.TileMapRenderer2D` in messages, draws a map
 
 ### graphics2d.newTileMapRenderer(map)
 
-Returns a new `TileMapRenderer2D` of a [`Map2D`](tiled.md#map2d) of `haylen.tiled`, which draws the text objects of the map with the default font of the engine. A loaded map asset is no map, so make one with [`tiled.newMap`](tiled.md#tilednewmapasset) first. Several renderers of one map draw it independently, such as a minimap and the main view.
+Returns a new `TileMapRenderer2D` of a [`Map2D`](tiled.md#map2d) of `haylen.tiled`, which draws the text objects of the map with the [family `default`](../graphics/text.md#default-fonts). A loaded map asset is no map, so make one with [`tiled.newMap`](tiled.md#tilednewmapasset) first. Several renderers of one map draw it independently, such as a minimap and the main view.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4009,7 +4009,7 @@ The methods `renderer:draw` and `renderer:drawLayer` follow these rules:
 
 - **Tile layers** bake into static batches, in blocks of 32 by 32 cells, each block the first time it comes into view. When a camera is given, only the blocks inside [the area that the draw may show](#graphics2ddrawbounds) are drawn. That is the visible area around the camera on a world canvas, and the size of the target around it on a render target canvas, through the clips and transforms pushed around the draw. An edit of the map, such as `map:setTile`, bakes only the regions of the cells it changed again, on the next draw, and a layer that joins or leaves the map joins or leaves the drawing. Animated tiles are drawn every frame, with the frame that matches the time of the renderer.
 - **Object layers** draw their visible tile objects and text objects. Other shapes are data for the app and for collision. Objects sort by their y position, unless the draw order of the layer is `index`. Tile objects are placed by the object alignment of their tileset, which is bottom-left by default, or bottom-center on isometric maps.
-- **Text objects** use the default font of the engine, with their size, color, wrapping, alignment, rotation, opacity, bold, italic, underline and strikeout. Their font family names a font that the renderer does not hold, and their kerning stays on.
+- **Text objects** use the family `default`, with their size, color, wrapping, alignment, rotation, opacity, bold, italic, underline and strikeout. Their font family names a font that the renderer does not hold, and their kerning stays on.
 - **Image layers** draw their image at the offset of the layer. A layer that repeats on an axis covers the visible area of the camera, so it needs a camera. Without one, drawing raises `Repeated image layers need the visible area of the view.`. Images so small in the view that more than 65536 copies would fill it raise `The image layer "<name>" would draw more than 65536 copies to fill the view. Give it a larger image or show a smaller part of the map.`.
 - **Parallax**: A layer with a parallax factor other than 1 shifts by the distance between the camera position and the parallax origin of the map, times one minus the factor. On a map drawn with an offset, the parallax origin moves with the map.
 - **Order and blends**: Every layer draws with the draw order given to `renderer:draw` or `renderer:drawLayer`, with the blend replaced by the blend mode of the layer. Later map layers cover earlier ones, because they draw later. A layer whose blend mode mixes with the colors below it draws into a [group](#graphics2dbegingroupoptions), which works only in a canvas without ambient light. In a lit canvas, such a layer raises `A group that blends with what lies below draws in a canvas without ambient light.`.

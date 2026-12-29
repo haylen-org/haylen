@@ -160,7 +160,7 @@ TEST_F(Senses2DTest, DrawsTheConeAndTheLinesToTheBodiesInView) {
     fixture.engine().getService<core::SceneManager>().push(std::make_shared<test::DrawingScene>([&sight](haylen::core::Engine& engine) {
         graphics2d::Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
         renderer.beginWorld(haylen::graphics2d::Camera2D{});
-        graphics2d::DebugDraw2D drawing(renderer, *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), {.layer = 10});
+        graphics2d::DebugDraw2D drawing(renderer, *engine.getService<haylen::text::FontLibrary>().getDefaultFamily(), {.layer = 10});
         sight.debugDraw(drawing.getClient());
     }));
     // clang-format on

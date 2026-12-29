@@ -113,7 +113,7 @@ TEST_F(FontLibraryTest, ReplacesTheDefaultFamiliesWhileTheirOwnerLives) {
     library().addFamily("default", text, plugin.getLifetime());
     EXPECT_EQ(library().getDefaultFamily(), text);
     EXPECT_EQ(library().getDefaultFont(), text->getFaces().regular);
-    EXPECT_NE(library().getEngineFont(), text->getFaces().regular);
+    EXPECT_NE(library().getEngineFamily()->getFaces().regular, text->getFaces().regular);
     EXPECT_NE(library().findFamily("engineMonospace")->getFaces().regular, code->getFaces().regular);
     EXPECT_THROW(library().addFamily("engine", text, plugin.getLifetime()), std::invalid_argument);
     EXPECT_THROW(library().addFamily("engineMonospace", text, plugin.getLifetime()), std::invalid_argument);

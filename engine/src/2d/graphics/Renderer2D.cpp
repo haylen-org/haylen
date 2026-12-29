@@ -1648,7 +1648,7 @@ void Renderer2D::runOverlays() {
     closeGroups(0);
 }
 
-void Renderer2D::drawBounds(text::Font& font, math::Color color, float labelSize) {
+void Renderer2D::drawBounds(text::FontFamily& family, math::Color color, float labelSize) {
     const float unit = getCanvasUnitSize();
     const DrawOrder2D order{.layer = std::numeric_limits<int>::max() / 2, .unshaded = true};
     // clang-format off
@@ -1661,7 +1661,7 @@ void Renderer2D::drawBounds(text::Font& font, math::Color color, float labelSize
         drawPolyline(drawn.corners, unit, color, true, order);
 
         if (!drawn.label.empty()) {
-            drawText(font, drawn.label, drawn.corners[0], {.size = labelSize * unit, .color = color, .shadowOffset = {unit, unit}, .shadowColor = math::Color::black()}, order);
+            drawText(family, drawn.label, drawn.corners[0], {.size = labelSize * unit, .color = color, .shadowOffset = {unit, unit}, .shadowColor = math::Color::black()}, order);
         }
     });
     // clang-format on

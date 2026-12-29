@@ -12,6 +12,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::content {
@@ -38,7 +39,7 @@ math::Color UpdateScreen::getTextColor() const {
 
 void UpdateScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getService<text::FontLibrary>().getDefaultFont();
+    text::FontFamily& family = *engine.getService<text::FontLibrary>().getEngineFamily();
     const float unit = getUnit();
     const math::Rect2D safe = engine.getService<graphics::Viewport>().getSafeRect();
     const math::Color textColor = getTextColor();
@@ -49,8 +50,8 @@ void UpdateScreen::render() {
 
     float y = center.y - (kTitleSize + kGap * 2.0F) * unit;
     const text::Style title{.size = kTitleSize * unit, .color = textColor, .align = text::Alignment::Center};
-    canvas.drawText(font, engine.getConfig().name, {center.x, y}, title);
-    y += font.getLineHeight(title.size) + kGap * unit;
+    canvas.drawText(family, engine.getConfig().name, {center.x, y}, title);
+    y += family.getFaces().regular->getLineHeight(title.size) + kGap * unit;
 
     const float barWidth = std::min(kBarWidth * unit, safe.width - kMargin * 2.0F * unit);
     const math::Rect2D bar{center.x - barWidth * 0.5F, y, barWidth, kBarHeight * unit};
@@ -64,8 +65,8 @@ void UpdateScreen::render() {
 
     const text::Style status{.size = kBodySize * unit, .color = hasFailed() ? kErrorColor : textColor, .align = text::Alignment::Center, .maxWidth = safe.width - kMargin * 2.0F * unit};
     const std::string statusText = getStatus();
-    canvas.drawText(font, statusText, {center.x, y}, status);
-    y += font.measure(statusText, status).y + kGap * 1.5F * unit;
+    canvas.drawText(family, statusText, {center.x, y}, status);
+    y += family.measure(statusText, status).y + kGap * 1.5F * unit;
 
     retryButton = {};
     quitButton = {};
@@ -76,31 +77,31 @@ void UpdateScreen::render() {
 
     // The buttons stand side by side around the center, each as wide as its label in the language of the app needs.
     const std::string retryLabel = texts.get(UpdateTexts::Id::TryAgain);
-    const float retryWidth = getButtonWidth(font, retryLabel, unit);
+    const float retryWidth = getButtonWidth(family, retryLabel, unit);
     const float height = kButtonHeight * unit;
     if (!canQuit()) {
         retryButton = {center.x - retryWidth * 0.5F, y, retryWidth, height};
-        drawButton(canvas, font, retryButton, retryLabel, Action::Retry, unit);
+        drawButton(canvas, family, retryButton, retryLabel, Action::Retry, unit);
         return;
     }
 
     const std::string quitLabel = texts.get(UpdateTexts::Id::Quit);
-    const float quitWidth = getButtonWidth(font, quitLabel, unit);
+    const float quitWidth = getButtonWidth(family, quitLabel, unit);
     retryButton = {center.x - (retryWidth + kGap * unit + quitWidth) * 0.5F, y, retryWidth, height};
     quitButton = {retryButton.getRight() + kGap * unit, y, quitWidth, height};
-    drawButton(canvas, font, retryButton, retryLabel, Action::Retry, unit);
-    drawButton(canvas, font, quitButton, quitLabel, Action::Quit, unit);
+    drawButton(canvas, family, retryButton, retryLabel, Action::Retry, unit);
+    drawButton(canvas, family, quitButton, quitLabel, Action::Quit, unit);
 }
 
-float UpdateScreen::getButtonWidth(text::Font& font, std::string_view label, float unit) {
-    return std::max(font.measure(label, {.size = kBodySize * unit}).x + kGap * 2.0F * unit, kButtonWidth * unit);
+float UpdateScreen::getButtonWidth(text::FontFamily& family, std::string_view label, float unit) {
+    return std::max(family.measure(label, {.size = kBodySize * unit}).x + kGap * 2.0F * unit, kButtonWidth * unit);
 }
 
-void UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, std::string_view label, Action action, float unit) const {
+void UpdateScreen::drawButton(graphics::ScreenCanvas& canvas, text::FontFamily& family, const math::Rect2D& button, std::string_view label, Action action, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = math::Color::fromHex(0xFFF2F4F8U)};
-    const math::Vec2 size = font.measure(label, style);
+    const math::Vec2 size = family.measure(label, style);
     canvas.drawPanel({.bounds = button, .radius = kButtonRadius * unit, .color = kButtonColor, .borderWidth = action == focused ? std::max(2.0F, 2.0F * unit) : 0.0F, .borderColor = kBarColor});
-    canvas.drawText(font, label, {button.x + (button.width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);
+    canvas.drawText(family, label, {button.x + (button.width - size.x) * 0.5F, button.y + (button.height - size.y) * 0.5F}, style);
 }
 
 void UpdateScreen::run(Action action) {

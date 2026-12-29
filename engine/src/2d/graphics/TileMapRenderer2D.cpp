@@ -15,13 +15,13 @@
 #include "haylen/2d/tiled/MapQuery2D.hpp"
 #include "haylen/2d/tiled/Object2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
-#include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 
 namespace haylen::graphics2d {
 
 const TileMapRenderer2D::DrawOptions& TileMapRenderer2D::kDefaultOptions = *new const DrawOptions();
 
-TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::Font> textFont) : map(std::move(source)), font(std::move(textFont)), revision(map->getRevision()), tileReach(computeTileReach()) {}
+TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::FontFamily> textFamily) : map(std::move(source)), family(std::move(textFamily)), revision(map->getRevision()), tileReach(computeTileReach()) {}
 
 SpriteFlip2D TileMapRenderer2D::flipsOf(std::uint32_t gid, bool diagonal) noexcept {
     return {.horizontal = (gid & tiled::Map2D::kFlipHorizontal) != 0, .vertical = (gid & tiled::Map2D::kFlipVertical) != 0, .diagonal = diagonal && (gid & tiled::Map2D::kFlipDiagonal) != 0};
@@ -485,7 +485,7 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer2D& 
         const tiled::Object2D* object = &layer.objects[index];
         const math::Vec2 position = map->objectToWorld(object->position) + shift;
         if (object->shape == tiled::Object2D::Shape::Text) {
-            if (font == nullptr) {
+            if (family == nullptr) {
                 throw std::logic_error("Drawing Tiled text objects needs a font.");
             }
 
@@ -493,13 +493,13 @@ void TileMapRenderer2D::drawObjects(Renderer2D& renderer, const tiled::Layer2D& 
             using HorizontalAlign = tiled::Object2D::HorizontalAlign;
             using VerticalAlign = tiled::Object2D::VerticalAlign;
             const text::Alignment align = text.horizontalAlign == HorizontalAlign::Center ? text::Alignment::Center : (text.horizontalAlign == HorizontalAlign::Right ? text::Alignment::Right : (text.horizontalAlign == HorizontalAlign::Justify ? text::Alignment::Fill : text::Alignment::Left));
-            const float height = font->measure(text.text, {.size = text.pixelSize, .maxWidth = text.wrap ? object->size.x : 0.0F, .bold = text.bold, .italic = text.italic}).y;
+            const float height = family->measure(text.text, {.size = text.pixelSize, .maxWidth = text.wrap ? object->size.x : 0.0F, .bold = text.bold, .italic = text.italic}).y;
             const float slack = object->size.y - height;
             const float down = text.verticalAlign == VerticalAlign::Center ? slack * 0.5F : (text.verticalAlign == VerticalAlign::Bottom ? slack : 0.0F);
             const float across = align == text::Alignment::Center ? object->size.x * 0.5F : (align == text::Alignment::Right ? object->size.x : 0.0F);
             const math::Vec2 origin = tiled::MapQuery2D::rotateAround(position + math::Vec2{across, down}, position, object->rotation);
             const DrawOrder2D order = options.ySort ? groundOrder(options.order, position.y + object->size.y, origin.y) : options.order;
-            renderer.drawText(*font, text.text, origin, {.size = text.pixelSize, .color = fade(state.tint * text.color, object->opacity), .align = align, .maxWidth = text.wrap ? object->size.x : 0.0F, .anchor = {align == text::Alignment::Center ? 0.5F : (align == text::Alignment::Right ? 1.0F : 0.0F), 0.0F}, .rotation = object->rotation, .bold = text.bold, .italic = text.italic, .underline = text.underline, .strike = text.strikeout}, order);
+            renderer.drawText(*family, text.text, origin, {.size = text.pixelSize, .color = fade(state.tint * text.color, object->opacity), .align = align, .maxWidth = text.wrap ? object->size.x : 0.0F, .anchor = {align == text::Alignment::Center ? 0.5F : (align == text::Alignment::Right ? 1.0F : 0.0F), 0.0F}, .rotation = object->rotation, .bold = text.bold, .italic = text.italic, .underline = text.underline, .strike = text.strikeout}, order);
             continue;
         }
 

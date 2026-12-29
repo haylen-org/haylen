@@ -48,7 +48,7 @@ class Font {
         math::Vec2 offset{};
     };
 
-    // A run of text to shape in one script, language and direction. The text around the run gives the letters at its ends their joining forms, the script is an ISO 15924 tag such as `Arab` or `Deva`, and a run without ligatures keeps a glyph for every letter.
+    // A run of text to shape in one script, language and direction. The text around the run gives the letters at its ends their joining forms, the script is an ISO 15924 tag such as `Arab` or `Deva`, a run without ligatures keeps a glyph for every letter, and a run without plugin shapers passes by those that apps and plugins add, whatever the typesetter of the font holds.
     struct Run {
         std::u32string_view text;
         std::size_t begin = 0;
@@ -57,6 +57,7 @@ class Font {
         std::string_view language{};
         bool rightToLeft = false;
         bool ligatures = true;
+        bool pluginShapers = true;
     };
 
     virtual ~Font();

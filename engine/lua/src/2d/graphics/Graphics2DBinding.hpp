@@ -27,10 +27,6 @@ namespace haylen::core {
 class FloatBuffer;
 } // namespace haylen::core
 
-namespace haylen::text {
-class Font;
-}
-
 namespace haylen::math {
 struct Rect2D;
 }
@@ -78,9 +74,6 @@ class Graphics2DBinding final {
     inline static std::vector<haylen::graphics2d::SpriteData2D> batchData;
     inline static std::vector<haylen::text::ColorRun> colorRuns;
     inline static haylen::lighting2d::Occluder2D occluderScratch;
-
-    // Returns the font at the index, or the default font of the engine where the argument is nil.
-    [[nodiscard]] static haylen::text::Font& fontArgument(lua_State* L, int index);
 
     // Assigns every field of the options table at index to the userdata on top of the stack through its properties, so each one is validated like a later assignment.
     static void assignFields(lua_State* L, int options);

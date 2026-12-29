@@ -40,7 +40,7 @@ class RichTextBinding final {
     static int addIcon(lua_State* L);
     static int effectNames(lua_State* L);
 
-    // Reads the options of rich text, where a missing family takes the default font and `fonts` maps the names of `[font]` tags to families or fonts, which also land in `fontNames` in order of name when it is given.
+    // Reads the options of rich text, where a missing family takes the family `default` and `fonts` maps the names of `[font]` tags to families or fonts, which also land in `fontNames` in order of name when it is given.
     [[nodiscard]] static haylen::text::RichTextOptions readOptions(lua_State* L, int index, std::initializer_list<lua::Table::FieldNames> extraFields = {}, std::vector<haylen::text::TextPlugin::FontName>* fontNames = nullptr);
     [[nodiscard]] static const std::shared_ptr<haylen::text::RichTextRegistry>& getRegistry(lua_State* L);
 

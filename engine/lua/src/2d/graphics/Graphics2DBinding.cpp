@@ -61,9 +61,7 @@
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
-#include "haylen/text/Font.hpp"
-#include "haylen/text/FontFamily.hpp"
-#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Layout.hpp"
 #include "math/Polygon2DBinding.hpp"
 #include "nodes/ComponentBinding.hpp"
 #include "text/ColorRunReader.hpp"
@@ -75,10 +73,6 @@ namespace haylen::lua::graphics2d {
 
 haylen::graphics2d::Renderer2D& Graphics2DBinding::getRenderer(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>();
-}
-
-haylen::text::Font& Graphics2DBinding::fontArgument(lua_State* L, int index) {
-    return lua_isnoneornil(L, index) ? *lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont() : lua::Userdata::check<haylen::text::Font>(L, index);
 }
 
 haylen::graphics2d::Renderer2D::CanvasOptions Graphics2DBinding::readCanvasOptions(lua_State* L, int index) {
@@ -674,7 +668,7 @@ int Graphics2DBinding::drawMesh(lua_State* L) {
     return 0;
 }
 
-// Draws text with `drawText(font, text, x, y, style)`, where the font is a `Font`, a `FontFamily` or `nil` for the default font, and the style also takes the keys of the draw order and the `colors` of ranges of the text. A family draws what its faces lack from its fallbacks. A `TextLayout` of `haylen.text` draws with `drawText(layout, x, y, style)`, whose style gives the paint of the text, its colors and the draw order.
+// Draws text with `drawText(font, text, x, y, style)`, where the font is a `Font`, a `FontFamily` or `nil` for the family `default`, and the style also takes the keys of the draw order and the `colors` of ranges of the text. A family draws what its faces lack from its fallbacks. A `TextLayout` of `haylen.text` draws with `drawText(layout, x, y, style)`, whose style gives the paint of the text, its colors and the draw order.
 int Graphics2DBinding::drawText(lua_State* L) {
     if (const haylen::text::Layout* layout = lua::Userdata::test<const haylen::text::Layout>(L, 1)) {
         const haylen::math::Vec2 at{lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3)};
@@ -690,8 +684,7 @@ int Graphics2DBinding::drawText(lua_State* L) {
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 5, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
     const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 5, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
     lua::text::ColorRunReader::read(L, 5, colorRuns);
-    haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
-    const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
+    const std::shared_ptr<const haylen::text::Layout> laid = lua::text::FontBinding::layOut(L, 1, content, style);
     getRenderer(L).drawText(*laid, position, style, colorRuns, order);
     return 0;
 }
@@ -712,8 +705,7 @@ int Graphics2DBinding::drawTextOnPath(lua_State* L) {
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 4, {lua::TypeConverter2D::kDrawOrderFields, lua::text::ColorRunReader::kFields});
     const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 4, {lua::TypeConverter::kTextStyleFields, lua::text::ColorRunReader::kFields});
     lua::text::ColorRunReader::read(L, 4, colorRuns);
-    haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
-    const std::shared_ptr<const haylen::text::Layout> laid = family != nullptr ? family->layout(content, style) : fontArgument(L, 1).layout(content, style);
+    const std::shared_ptr<const haylen::text::Layout> laid = lua::text::FontBinding::layOut(L, 1, content, style);
     getRenderer(L).drawTextOnPath(*laid, path, style, colorRuns, order);
     return 0;
 }
@@ -722,8 +714,7 @@ int Graphics2DBinding::drawTextOnPath(lua_State* L) {
 int Graphics2DBinding::measureText(lua_State* L) {
     const std::string_view content = lua::Stack::read<std::string_view>(L, 2);
     const haylen::text::Style style = lua::TypeConverter::readTextStyle(L, 3, {lua::TypeConverter2D::kDrawOrderFields});
-    haylen::text::FontFamily* family = lua::Userdata::test<haylen::text::FontFamily>(L, 1);
-    const haylen::math::Vec2 size = family != nullptr ? family->measure(content, style) : fontArgument(L, 1).measure(content, style);
+    const haylen::math::Vec2 size = lua::text::FontBinding::layOut(L, 1, content, style)->size * style.scale;
     lua::Stack::push(L, size.x);
     lua::Stack::push(L, size.y);
     return 2;
@@ -1105,7 +1096,7 @@ int Graphics2DBinding::setComponentTexture(lua_State* L) {
 
 int Graphics2DBinding::setComponentFont(lua_State* L) {
     const haylen::nodes::Component& component = lua::Userdata::check<haylen::nodes::Component>(L, 1);
-    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().setFont(component, lua::Userdata::checkShared<haylen::text::Font>(L, 2));
+    lua::Runtime::getEngine(L).getService<haylen::graphics2d::Graphics2DPlugin>().setFont(component, lua::text::FontBinding::readFont(L, 2));
     return 0;
 }
 

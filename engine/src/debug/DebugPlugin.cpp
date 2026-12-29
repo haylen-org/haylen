@@ -53,6 +53,7 @@
 #include "haylen/platform/Window.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "haylen/text/Style.hpp"
 #include "haylen/ui/Ui.hpp"
@@ -252,10 +253,10 @@ void DebugPlugin::drawOverlay(core::Engine& engine, graphics2d::Renderer2D& rend
     }
 
     // The debug drawings draw over everything else the canvas holds and take no light.
-    graphics2d::DebugDraw2D target(renderer, *engine.getService<text::FontLibrary>().getEngineFont(), {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
+    graphics2d::DebugDraw2D target(renderer, *engine.getService<text::FontLibrary>().getEngineFamily(), {.layer = std::numeric_limits<int>::max() / 2, .unshaded = true});
     draw(target.getClient());
     if (drawings.contains(kBoundsDrawing)) {
-        renderer.drawBounds(*engine.getService<text::FontLibrary>().getEngineFont(), kBoundsColor, kBoundsLabelSize);
+        renderer.drawBounds(*engine.getService<text::FontLibrary>().getEngineFamily(), kBoundsColor, kBoundsLabelSize);
     }
 }
 
@@ -1051,18 +1052,18 @@ void DebugPlugin::drawLabels(core::Engine& engine) {
     }
 
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
+    text::FontFamily& family = *engine.getService<text::FontLibrary>().getEngineFamily();
     const float unit = engine.getWindow().getPixelDensity() / engine.getService<graphics::Viewport>().getPixelsPerUnit().y;
     const float padding = kLabelPadding * unit;
     canvas.begin({.order = std::numeric_limits<int>::max()});
     for (const Label& label : labels) {
         const std::string_view content(labelText.data() + label.first, label.length);
         const text::Style style{.size = label.size * unit, .color = label.color};
-        const float width = font.measure(content, style).x;
-        const float height = font.getLineHeight(style.size);
+        const float width = family.measure(content, style).x;
+        const float height = family.getFaces().regular->getLineHeight(style.size);
         const math::Rect2D panel{label.position.x - width * 0.5F - padding, label.position.y - kLabelLift * unit - height - padding * 2.0F, width + padding * 2.0F, height + padding * 2.0F};
         canvas.drawRect(panel, kLabelBackground);
-        canvas.drawText(font, content, {panel.x + padding, panel.y + padding}, style);
+        canvas.drawText(family, content, {panel.x + padding, panel.y + padding}, style);
     }
 
     labels.clear();

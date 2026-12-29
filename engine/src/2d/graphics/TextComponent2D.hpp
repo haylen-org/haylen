@@ -2,11 +2,13 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "haylen/2d/graphics/DrawablePool2D.hpp"
@@ -26,7 +28,7 @@ class Engine;
 }
 
 namespace haylen::text {
-class Font;
+class FontFamily;
 }
 
 namespace haylen::graphics2d {
@@ -34,7 +36,7 @@ namespace haylen::graphics2d {
 // The `text2d` component type of 2D nodes: a block of text in a font, placed at its node like a sprite, whose world color multiplies the colors of the text, its outline and its shadow.
 class TextComponent2D final : public nodes::ComponentType {
   public:
-    // The values of a block of text, with the meanings of `text::Style`. The font loads by its package path, and an empty path takes the default font of the engine.
+    // The values of a block of text, with the meanings of `text::Style`. The font loads by its package path as the regular face of a family with the fonts of the system, and an empty path takes the family `default`.
     struct Settings {
         std::string font{};
         std::string text{};
@@ -58,13 +60,14 @@ class TextComponent2D final : public nodes::ComponentType {
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One block of text: its settings, the font that draws it, the path that font loaded from, empty for the default font and for a font made in code, whether it follows the default font of the font library, the revision of the font that measured it, its style and the area that the block covers around its node.
+    // One block of text: its settings, the family that draws it, the path that its font loaded from, empty for the family `default` and for a family made in code, whether it follows the family `default` of the font library, the revision of the family that measured it, whether a font of the system was still to come then, its style and the area that the block covers around its node.
     struct Entry {
         Settings settings{};
-        std::shared_ptr<text::Font> font{};
+        std::shared_ptr<text::FontFamily> family{};
         std::string fontPath{};
         bool followsDefault = false;
-        std::uint64_t fontRevision = 0;
+        std::uint64_t familyRevision = 0;
+        bool waiting = false;
         text::Style style{};
         math::Rect2D bounds{};
     };
@@ -93,24 +96,28 @@ class TextComponent2D final : public nodes::ComponentType {
         [[nodiscard]] Standing getStanding(std::size_t index, const nodes2d::WorldState2D& world) const override;
         void draw(Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) override;
 
-        // Draws the text in a font made in code, which saving leaves out.
-        void setFont(std::size_t index, std::shared_ptr<text::Font> value);
+        // Draws the text in a family made in code, which saving leaves out.
+        void setFont(std::size_t index, std::shared_ptr<text::FontFamily> value);
 
       private:
         void measure(Entry& entry);
 
-        // Takes the default font that another family replaced, and measures again a text whose font changed.
+        // Takes the default family that another one replaced, and measures again a text whose family changed or waits for a font of the system.
         void refresh(Entry& entry);
+
+        // Returns the family of a font of the package, which the blocks of the pool that name the font share with the layouts it keeps.
+        [[nodiscard]] std::shared_ptr<text::FontFamily> load(const std::string& path);
 
         core::Engine& engine;
         std::vector<Entry> entries;
+        std::unordered_map<std::string, std::weak_ptr<text::FontFamily>> families;
     };
 
     // Registers the values of a block of text in the types of the engine, and loads fonts through the engine.
     TextComponent2D(core::TypeRegistry& types, core::Engine& owner);
 
-    // Draws a component of this type in a font made in code, as the pool does. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no font.
-    static void setFont(const nodes::Component& component, std::shared_ptr<text::Font> value);
+    // Draws a component of this type in a family made in code, as the pool does. Throws as `nodes::ComponentStore::locate` does, and `std::invalid_argument` for no family.
+    static void setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> value);
 
     [[nodiscard]] std::string_view getName() const noexcept override {
         return "text2d";

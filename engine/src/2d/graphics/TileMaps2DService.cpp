@@ -33,9 +33,9 @@ void TileMaps2DService::draw(HaylenHandle drawing, const TileMaps2DClient::Draw&
         throw core::ContractError(HAYLEN_RESULT_NOT_FOUND, std::format("The map has no layer named \"{}\".", options.mapLayer));
     }
 
-    // The texts of the map draw with the default font that the app has now, and a map without texts needs none.
+    // The texts of the map draw with the family `default` that the app has now, and a map without texts needs none.
     if (text::FontLibrary* fonts = engine->findService<text::FontLibrary>()) {
-        map.setFont(fonts->getDefaultFont());
+        map.setFont(fonts->getDefaultFamily());
     }
 
     const TileMapRenderer2D::DrawOptions placed{.order = {.layer = options.layer, .depth = options.depth}, .offset = options.position, .ySort = options.ySort};

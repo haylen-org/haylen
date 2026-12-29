@@ -1395,12 +1395,12 @@ std::shared_ptr<const nodes::ComponentType> Graphics3DPlugin::getTextType() cons
     return texts;
 }
 
-void Graphics3DPlugin::setFamily(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const {
+void Graphics3DPlugin::setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const {
     if (!texts || component.getType() != texts) {
         throw std::invalid_argument("A font of a node needs a component of the type \"text3d\".");
     }
 
-    TextComponent3D::setFamily(component, std::move(family));
+    TextComponent3D::setFont(component, std::move(family));
 }
 
 std::optional<nodes3d::Node3D> Graphics3DPlugin::findNode(const RenderWorld3D& world, MeshInstance3D instance) const {

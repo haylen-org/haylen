@@ -553,7 +553,7 @@ int PhysicsWorldQuery2DBinding::setDebuggingRays(lua_State* L) {
 int PhysicsWorldQuery2DBinding::debugDrawRays(lua_State* L) {
     static_cast<void>(PhysicsWorld2DBinding::check(L));
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 2));
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFamily(), lua::TypeConverter2D::readDrawOrder(L, 2));
     lua_getiuservalue(L, 1, 1);
     if (lua_getfield(L, -1, "rayDebug") == LUA_TUSERDATA) {
         lua::Userdata::check<haylen::physics2d::RayDebugDraw2D>(L, -1).draw(drawing.getClient());
@@ -662,7 +662,7 @@ int PhysicsWorldQuery2DBinding::drawRay(lua_State* L) {
     }
 
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFont(), lua::TypeConverter2D::readDrawOrder(L, 4));
+    haylen::graphics2d::DebugDraw2D drawing(engine.getService<haylen::graphics2d::Renderer2D>(), *engine.getService<haylen::text::FontLibrary>().getDefaultFamily(), lua::TypeConverter2D::readDrawOrder(L, 4));
     haylen::physics2d::RayDebugDraw2D::drawRay(drawing.getClient(), from, to, hit);
     return 0;
 }

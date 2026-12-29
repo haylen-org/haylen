@@ -25,7 +25,7 @@ class ScreenCanvas;
 }
 
 namespace haylen::text {
-class Font;
+class FontFamily;
 struct Style;
 } // namespace haylen::text
 
@@ -191,14 +191,14 @@ class ErrorScreen final {
     void describe(std::size_t index, std::uint64_t id, const math::Rect2D& bounds, platform::AccessibilityElement::Role role, std::string_view label, std::string_view value);
     [[nodiscard]] math::Rect2D toFramebuffer(const math::Rect2D& bounds) const;
 
-    float drawLine(graphics::ScreenCanvas& canvas, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const;
-    [[nodiscard]] float drawContent(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit);
-    [[nodiscard]] float drawExcerpt(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit) const;
-    [[nodiscard]] float drawStack(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float unit) const;
-    [[nodiscard]] float drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& area, float unit);
-    void drawAction(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, Action action, std::string_view key, std::string_view label, float unit) const;
-    [[nodiscard]] float getKeyWidth(text::Font& font, std::string_view key, float unit) const;
-    [[nodiscard]] float getActionWidth(text::Font& font, std::string_view key, std::string_view label, float unit) const;
+    float drawLine(graphics::ScreenCanvas& canvas, text::FontFamily& family, std::string_view text, math::Vec2 position, const text::Style& style) const;
+    [[nodiscard]] float drawContent(graphics::ScreenCanvas& canvas, text::FontFamily& family, math::Vec2 origin, float width, float unit);
+    [[nodiscard]] float drawExcerpt(graphics::ScreenCanvas& canvas, text::FontFamily& family, math::Vec2 origin, float width, float unit) const;
+    [[nodiscard]] float drawStack(graphics::ScreenCanvas& canvas, text::FontFamily& family, math::Vec2 origin, float unit) const;
+    [[nodiscard]] float drawFooter(graphics::ScreenCanvas& canvas, text::FontFamily& family, const math::Rect2D& area, float unit);
+    void drawAction(graphics::ScreenCanvas& canvas, text::FontFamily& family, const math::Rect2D& button, Action action, std::string_view key, std::string_view label, float unit) const;
+    [[nodiscard]] float getKeyWidth(text::FontFamily& family, std::string_view key, float unit) const;
+    [[nodiscard]] float getActionWidth(text::FontFamily& family, std::string_view key, std::string_view label, float unit) const;
 
     Engine& engine;
     core::AppError error;

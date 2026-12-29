@@ -264,7 +264,10 @@ void LayoutBuilder::shapeRun(const Source& source, std::size_t begin, std::size_
     std::vector<Font::ShapedGlyph>& shapedGlyphs = workspace.shapedGlyphs;
     shapedGlyphs.clear();
     const bool ligatures = options.ligatures && !isCode(style);
-    drawing.shape({.text = source.text, .begin = begin, .end = end, .script = script, .language = options.language, .rightToLeft = level % 2 != 0, .ligatures = ligatures}, shapedGlyphs);
+
+    // The families of the engine share the faces of the system with those of the app, whose shapers of plugins those faces hold.
+    const bool pluginShapers = font.family == nullptr || font.family->getFaces().pluginShapers;
+    drawing.shape({.text = source.text, .begin = begin, .end = end, .script = script, .language = options.language, .rightToLeft = level % 2 != 0, .ligatures = ligatures, .pluginShapers = pluginShapers}, shapedGlyphs);
 
     // The glyphs of a cluster keep their visual order, which sorting by cluster and then by place keeps without the buffer a stable sort takes.
     std::vector<std::size_t>& byCluster = workspace.clusterOrder;

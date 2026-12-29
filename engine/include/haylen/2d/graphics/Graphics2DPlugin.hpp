@@ -20,7 +20,7 @@
 #include "haylen/ui/input/PointerEvent.hpp"
 
 namespace haylen::text {
-class Font;
+class FontFamily;
 }
 
 namespace haylen::graphics2d {
@@ -68,8 +68,8 @@ class Graphics2DPlugin final : public core::Plugin {
     // Shows a texture in a `sprite2d` or `frame2d` component, or shines a `light2d` component through it, which saving names by the package path it loaded from, and throws `std::invalid_argument` for a component of another type.
     void setTexture(const nodes::Component& component, const graphics::Texture& texture) const;
 
-    // Draws a `text2d` component in a font made in code, which saving leaves out, and throws `std::invalid_argument` for a component of another type or no font.
-    void setFont(const nodes::Component& component, std::shared_ptr<text::Font> font) const;
+    // Draws a `text2d` component in a family made in code, which saving leaves out, and throws `std::invalid_argument` for a component of another type or no family.
+    void setFont(const nodes::Component& component, std::shared_ptr<text::FontFamily> family) const;
 
     // The type of the `sprite2d` component.
     [[nodiscard]] const std::shared_ptr<const nodes::ComponentType>& getSpriteType() const noexcept {

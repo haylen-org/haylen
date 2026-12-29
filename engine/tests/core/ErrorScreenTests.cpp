@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/ErrorScreen.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/core/AppError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Log.hpp"
@@ -22,10 +23,19 @@
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
+#include "haylen/text/FontLibrary.hpp"
+#include "haylen/text/Layout.hpp"
+#include "haylen/text/Shaper.hpp"
+#include "haylen/text/Shapers.hpp"
+#include "haylen/text/SystemFonts.hpp"
+#include "haylen/text/Typesetter.hpp"
 #include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/LogListener.hpp"
 #include "support/TestFiles.hpp"
+#include "support/TestPaths.hpp"
 
 namespace haylen::core {
 
@@ -59,6 +69,24 @@ class ErrorScreenTest : public ::testing::Test {
       private:
         std::shared_ptr<const io::Package> inner;
         std::string unreadable;
+    };
+
+    // Sets every letter of the Han script as one glyph, as the shaper of a plugin that brings its own rules does, and counts the runs that it hears of.
+    class HanShaper final : public text::Shaper {
+      public:
+        [[nodiscard]] bool shape(const Source& font, const text::Font::Run& run, std::vector<Glyph>& glyphs) override {
+            ++runs;
+            for (std::size_t index = run.begin; index < run.end; ++index) {
+                glyphs.push_back({.index = kGlyph, .cluster = index, .advance = static_cast<float>(font.unitsPerEm)});
+            }
+
+            return run.script == kHan;
+        }
+        void releaseFont(std::uint64_t) noexcept override {}
+
+        static constexpr std::uint32_t kGlyph = 7;
+        static constexpr std::uint32_t kHan = 0x48616E69U;
+        int runs = 0;
     };
 
     static constexpr std::string_view kBattle = "local function strike(enemy)\n\treturn enemy.health\nend\n\nreturn function()\n\tlocal damage = strike(nil)\n\treturn damage\nend\n";
@@ -248,6 +276,62 @@ TEST_F(ErrorScreenTest, KeepsEveryButtonOnANarrowScreen) {
     }
 
     EXPECT_FALSE(screen.getCopyButton().intersects(screen.getBackButton()));
+}
+
+// The error of an app that writes in another script shows at once in the font of the engine, and its letters arrive from the fonts of the system, while a system that hands over no font leaves the screen as it is.
+TEST_F(ErrorScreenTest, ShowsAMessageInAScriptThatTheFontOfTheEngineLacks) {
+    for (const bool readable : {true, false}) {
+        test::EngineFixture fixture;
+        fixture.device().addSystemFont(U"世", (test::TestPaths::getData() / "fonts" / (readable ? "mplus-1p-regular.ttf" : "missing.ttf")).string());
+        fixture.engine().getService<SceneManager>().push(std::make_shared<test::DrawingScene>([](Engine&) { throw std::runtime_error("世"); }));
+        ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.engine().getError() != nullptr; }));
+        fixture.frames(1);
+        EXPECT_GT(fixture.engine().getService<graphics2d::Renderer2D>().getStats().sprites, 0U);
+
+        const text::SystemFonts& fonts = *fixture.engine().getService<text::FontLibrary>().getSystemFonts();
+        ASSERT_TRUE(fixture.frameUntil([&fixture] { return fixture.device().getSystemFontLookups() > 0; }));
+        ASSERT_TRUE(fixture.frameUntil([&fonts] { return !fonts.isWaiting(); }));
+        EXPECT_EQ(fonts.getFaces().size(), readable ? 1U : 0U);
+        fixture.frames(1);
+        EXPECT_GT(fixture.engine().getService<graphics2d::Renderer2D>().getStats().sprites, 0U);
+    }
+}
+
+// The app and the error screen draw the same letters with the same font of the system, which the shaper of a plugin shapes for the app and never for the error screen, whichever drew them first.
+TEST_F(ErrorScreenTest, KeepsTheShapersOfPluginsAwayInTheFontsOfTheSystem) {
+    for (const bool appFirst : {true, false}) {
+        test::EngineFixture fixture;
+        fixture.device().addSystemFont(U"世", (test::TestPaths::getData() / "fonts" / "mplus-1p-regular.ttf").string());
+        text::FontLibrary& fonts = fixture.engine().getService<text::FontLibrary>();
+        static_cast<void>(fonts.getEngineFamily()->layout("世", {.size = 10.0F}));
+        ASSERT_TRUE(fixture.frameUntil([&fonts] { return !fonts.getSystemFonts()->getFaces().empty(); }));
+
+        const auto shaper = std::make_shared<HanShaper>();
+        static_cast<void>(fonts.getTypesetter()->getShapers().add(shaper, {}));
+        ErrorScreen screen(fixture.engine(), AppError("世"), true);
+        const text::Font* const face = fonts.getSystemFonts()->getFaces()[0].font.get();
+        // clang-format off
+        const auto showApp = [&fonts, face] {
+            const std::shared_ptr<const text::Layout> drawn = fonts.getDefaultFamily()->layout("世", {.size = 10.0F});
+            ASSERT_EQ(drawn->glyphs.size(), 1U);
+            EXPECT_EQ(drawn->looks[drawn->glyphs[0].look].font, face);
+            EXPECT_EQ(drawn->glyphs[0].index, HanShaper::kGlyph);
+        };
+        // clang-format on
+        if (appFirst) {
+            showApp();
+        }
+
+        const int heard = shaper->runs;
+        fixture.engine().getService<SceneManager>().push(std::make_shared<test::DrawingScene>([&screen](Engine&) { screen.render(); }));
+        fixture.frames(2);
+        EXPECT_EQ(shaper->runs, heard);
+        const std::shared_ptr<const text::Layout> drawn = fonts.getEngineFamily()->layout("世", {.size = 10.0F});
+        ASSERT_EQ(drawn->glyphs.size(), 1U);
+        EXPECT_EQ(drawn->looks[drawn->glyphs[0].look].font, face);
+        EXPECT_NE(drawn->glyphs[0].index, HanShaper::kGlyph);
+        showApp();
+    }
 }
 
 TEST_F(ErrorScreenTest, ScrollsContentTallerThanTheScreen) {

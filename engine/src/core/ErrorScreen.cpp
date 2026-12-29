@@ -21,6 +21,7 @@
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/Window.hpp"
 #include "haylen/text/Font.hpp"
+#include "haylen/text/FontFamily.hpp"
 #include "haylen/text/FontLibrary.hpp"
 
 namespace haylen::core {
@@ -492,14 +493,14 @@ void ErrorScreen::handleEvent(const platform::Event& event) {
     }
 }
 
-float ErrorScreen::drawLine(graphics::ScreenCanvas& canvas, text::Font& font, std::string_view text, math::Vec2 position, const text::Style& style) const {
-    canvas.drawText(font, text, position, style);
-    return font.measure(text, style).y;
+float ErrorScreen::drawLine(graphics::ScreenCanvas& canvas, text::FontFamily& family, std::string_view text, math::Vec2 position, const text::Style& style) const {
+    canvas.drawText(family, text, position, style);
+    return family.measure(text, style).y;
 }
 
 void ErrorScreen::render() {
     graphics::ScreenCanvas& canvas = engine.getScreenCanvas();
-    text::Font& font = *engine.getService<text::FontLibrary>().getEngineFont();
+    text::FontFamily& family = *engine.getService<text::FontLibrary>().getEngineFamily();
     const float unit = getUnit();
     const math::Rect2D safe = engine.getService<graphics::Viewport>().getSafeRect().inset(math::Insets::uniform(kMargin * unit));
 
@@ -507,51 +508,51 @@ void ErrorScreen::render() {
     canvas.drawRect(canvas.getBounds(), kBackgroundColor);
 
     // The footer keeps its place at the bottom, and the content scrolls in the area above it.
-    const float footerTop = drawFooter(canvas, font, safe, unit);
+    const float footerTop = drawFooter(canvas, family, safe, unit);
     const math::Rect2D content = math::Rect2D::fromMinMax(safe.getMin(), {safe.getRight(), std::max(safe.y, footerTop - kGap * unit)});
     page = content.height;
     scroll = std::clamp(scroll, 0.0F, maxScroll);
 
     canvas.pushClip(content);
-    const float height = drawContent(canvas, font, {content.x, content.y - scroll}, content.width, unit);
+    const float height = drawContent(canvas, family, {content.x, content.y - scroll}, content.width, unit);
     canvas.popClip();
     maxScroll = std::max(0.0F, height - content.height);
     publishAccessibility(content);
 }
 
 // Each text records where it showed, which its element covers for screen readers.
-float ErrorScreen::drawContent(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit) {
+float ErrorScreen::drawContent(graphics::ScreenCanvas& canvas, text::FontFamily& family, math::Vec2 origin, float width, float unit) {
     const float gap = kGap * unit;
     float y = origin.y;
     partBounds.fill({});
 
     const auto part = [this](Part which) -> math::Rect2D& { return partBounds[static_cast<std::size_t>(which)]; };
-    float drawn = drawLine(canvas, font, kTitle, {origin.x, y}, {.size = kTitleSize * unit, .color = kTitleColor});
+    float drawn = drawLine(canvas, family, kTitle, {origin.x, y}, {.size = kTitleSize * unit, .color = kTitleColor});
     part(Part::Title) = {origin.x, y, width, drawn};
     y += drawn + gap * 0.3F;
 
-    drawn = drawLine(canvas, font, getDetails(), {origin.x, y}, {.size = kSmallSize * unit, .color = kMutedColor});
+    drawn = drawLine(canvas, family, getDetails(), {origin.x, y}, {.size = kSmallSize * unit, .color = kMutedColor});
     part(Part::Details) = {origin.x, y, width, drawn};
     y += drawn + gap;
 
-    drawn = drawLine(canvas, font, expandTabs(error.getMessage()), {origin.x, y}, {.size = kMessageSize * unit, .color = kTextColor, .maxWidth = width});
+    drawn = drawLine(canvas, family, expandTabs(error.getMessage()), {origin.x, y}, {.size = kMessageSize * unit, .color = kTextColor, .maxWidth = width});
     part(Part::Message) = {origin.x, y, width, drawn};
     y += drawn + gap * 0.5F;
 
     if (!error.getFile().empty()) {
-        drawn = drawLine(canvas, font, getLocation(), {origin.x, y}, {.size = kBodySize * unit, .color = kAccentColor});
+        drawn = drawLine(canvas, family, getLocation(), {origin.x, y}, {.size = kBodySize * unit, .color = kAccentColor});
         part(Part::Location) = {origin.x, y, width, drawn};
         y += drawn + gap;
     }
 
     if (!excerpt.empty()) {
-        drawn = drawExcerpt(canvas, font, {origin.x, y}, width, unit);
+        drawn = drawExcerpt(canvas, family, {origin.x, y}, width, unit);
         part(Part::Excerpt) = {origin.x, y, width, drawn};
         y += drawn + gap;
     }
 
     if (!error.getFrames().empty()) {
-        drawn = drawStack(canvas, font, {origin.x, y}, unit);
+        drawn = drawStack(canvas, family, {origin.x, y}, unit);
         part(Part::Stack) = {origin.x, y, width, drawn};
         y += drawn;
     }
@@ -643,11 +644,11 @@ void ErrorScreen::publishAccessibility(const math::Rect2D& content) {
 }
 
 // Line numbers sit right-aligned in a column of their own, so the code starts at the same place on every line, and the error line is highlighted.
-float ErrorScreen::drawExcerpt(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float width, float unit) const {
+float ErrorScreen::drawExcerpt(graphics::ScreenCanvas& canvas, text::FontFamily& family, math::Vec2 origin, float width, float unit) const {
     const text::Style code{.size = kBodySize * unit, .color = kCodeColor};
     const float padding = kPadding * unit;
-    const float lineHeight = font.getLineHeight(code.size) * code.lineSpacing;
-    const float numberWidth = font.measure(std::to_string(excerpt.back().number), code).x;
+    const float lineHeight = family.getFaces().regular->getLineHeight(code.size) * code.lineSpacing;
+    const float numberWidth = family.measure(std::to_string(excerpt.back().number), code).x;
     const float codeX = origin.x + padding * 2.5F + numberWidth;
     const float height = lineHeight * static_cast<float>(excerpt.size()) + padding * 2.0F;
     canvas.drawRect({origin.x, origin.y, width, height}, kPanelColor);
@@ -662,9 +663,9 @@ float ErrorScreen::drawExcerpt(graphics::ScreenCanvas& canvas, text::Font& font,
         text::Style numberStyle = code;
         numberStyle.color = failing ? kTitleColor : kMutedColor;
         const std::string number = std::to_string(line.number);
-        const float numberX = origin.x + padding + numberWidth - font.measure(number, numberStyle).x;
-        canvas.drawText(font, number, {numberX, y}, numberStyle);
-        canvas.drawText(font, line.text, {codeX, y}, code);
+        const float numberX = origin.x + padding + numberWidth - family.measure(number, numberStyle).x;
+        canvas.drawText(family, number, {numberX, y}, numberStyle);
+        canvas.drawText(family, line.text, {codeX, y}, code);
         y += lineHeight;
     }
 
@@ -672,22 +673,22 @@ float ErrorScreen::drawExcerpt(graphics::ScreenCanvas& canvas, text::Font& font,
 }
 
 // The stack shows the location of every frame in one column and the function in the next, innermost first.
-float ErrorScreen::drawStack(graphics::ScreenCanvas& canvas, text::Font& font, math::Vec2 origin, float unit) const {
+float ErrorScreen::drawStack(graphics::ScreenCanvas& canvas, text::FontFamily& family, math::Vec2 origin, float unit) const {
     const text::Style heading{.size = kSmallSize * unit, .color = kMutedColor};
     const text::Style location{.size = kBodySize * unit, .color = kTextColor};
     const text::Style function{.size = kBodySize * unit, .color = kMutedColor};
-    const float lineHeight = font.getLineHeight(location.size) * location.lineSpacing;
+    const float lineHeight = family.getFaces().regular->getLineHeight(location.size) * location.lineSpacing;
 
-    float y = origin.y + drawLine(canvas, font, "Stack", origin, heading) + kGap * unit * 0.4F;
+    float y = origin.y + drawLine(canvas, family, "Stack", origin, heading) + kGap * unit * 0.4F;
     float columnWidth = 0.0F;
     for (const core::AppError::Frame& frame : error.getFrames()) {
-        columnWidth = std::max(columnWidth, font.measure(frame.getLocation(), location).x);
+        columnWidth = std::max(columnWidth, family.measure(frame.getLocation(), location).x);
     }
 
     const float functionX = origin.x + columnWidth + kGap * unit;
     for (const core::AppError::Frame& frame : error.getFrames()) {
-        canvas.drawText(font, frame.getLocation(), {origin.x, y}, location);
-        canvas.drawText(font, frame.function, {functionX, y}, function);
+        canvas.drawText(family, frame.getLocation(), {origin.x, y}, location);
+        canvas.drawText(family, frame.function, {functionX, y}, function);
         y += lineHeight;
     }
 
@@ -695,10 +696,10 @@ float ErrorScreen::drawStack(graphics::ScreenCanvas& canvas, text::Font& font, m
 }
 
 // Keyboards see the key of each action in front of its label, touch devices get plain buttons, and gamepads see the focused button outlined. Every button answers to a click or a tap.
-void ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& button, Action action, std::string_view key, std::string_view label, float unit) const {
+void ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::FontFamily& family, const math::Rect2D& button, Action action, std::string_view key, std::string_view label, float unit) const {
     const text::Style style{.size = kBodySize * unit, .color = kTextColor};
     const float padding = kPadding * unit;
-    const float keyWidth = getKeyWidth(font, key, unit);
+    const float keyWidth = getKeyWidth(family, key, unit);
     canvas.drawRect(button, kButtonColor);
 
     if (isGamepadDriven() && action == focused) {
@@ -706,28 +707,28 @@ void ErrorScreen::drawAction(graphics::ScreenCanvas& canvas, text::Font& font, c
     }
 
     float x = button.x + padding;
-    const float textY = button.y + (button.height - font.measure(label, style).y) * 0.5F;
+    const float textY = button.y + (button.height - family.measure(label, style).y) * 0.5F;
     if (keyWidth > 0.0F) {
         const float keySize = button.height - padding;
         canvas.drawRect({x - padding * 0.4F, button.y + padding * 0.5F, keyWidth - padding * 0.4F, keySize}, kKeyColor);
-        canvas.drawText(font, key, {x + padding * 0.2F, textY}, style);
+        canvas.drawText(family, key, {x + padding * 0.2F, textY}, style);
         x += keyWidth;
     }
 
-    canvas.drawText(font, label, {x, textY}, style);
+    canvas.drawText(family, label, {x, textY}, style);
 }
 
 // Only keyboards see the key of an action.
-float ErrorScreen::getKeyWidth(text::Font& font, std::string_view key, float unit) const {
+float ErrorScreen::getKeyWidth(text::FontFamily& family, std::string_view key, float unit) const {
     const bool keyboard = !isGamepadDriven() && !isTouchDevice();
-    return keyboard ? font.measure(key, {.size = kBodySize * unit, .color = kTextColor}).x + kPadding * unit * 1.6F : 0.0F;
+    return keyboard ? family.measure(key, {.size = kBodySize * unit, .color = kTextColor}).x + kPadding * unit * 1.6F : 0.0F;
 }
 
-float ErrorScreen::getActionWidth(text::Font& font, std::string_view key, std::string_view label, float unit) const {
-    return getKeyWidth(font, key, unit) + font.measure(label, {.size = kBodySize * unit, .color = kTextColor}).x + kPadding * unit * 2.0F;
+float ErrorScreen::getActionWidth(text::FontFamily& family, std::string_view key, std::string_view label, float unit) const {
+    return getKeyWidth(family, key, unit) + family.measure(label, {.size = kBodySize * unit, .color = kTextColor}).x + kPadding * unit * 2.0F;
 }
 
-float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, const math::Rect2D& area, float unit) {
+float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::FontFamily& family, const math::Rect2D& area, float unit) {
     struct Button {
         Action action;
         std::string_view key;
@@ -747,7 +748,7 @@ float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, 
     // The buttons wrap into rows on a screen too narrow for all of them, such as a phone held upright, and the last row stands on the bottom of the area.
     math::Vec2 place;
     for (const Button& button : buttons) {
-        const float width = isShown(button.action) ? getActionWidth(font, button.key, button.label, unit) : 0.0F;
+        const float width = isShown(button.action) ? getActionWidth(family, button.key, button.label, unit) : 0.0F;
         if (width > 0.0F && place.x > 0.0F && place.x + width > area.width) {
             place = {0.0F, place.y + rowHeight};
         }
@@ -761,23 +762,23 @@ float ErrorScreen::drawFooter(graphics::ScreenCanvas& canvas, text::Font& font, 
         if (isShown(button.action)) {
             button.bounds->x += area.x;
             button.bounds->y += buttonsTop;
-            drawAction(canvas, font, *button.bounds, button.action, button.key, button.label, unit);
+            drawAction(canvas, family, *button.bounds, button.action, button.key, button.label, unit);
         }
     }
 
     float top = buttonsTop - gap;
     if (!copy->reason.empty()) {
         const text::Style reason{.size = kSmallSize * unit, .color = kMutedColor, .maxWidth = area.width};
-        top -= font.measure(copy->reason, reason).y;
-        canvas.drawText(font, copy->reason, {area.x, top}, reason);
+        top -= family.measure(copy->reason, reason).y;
+        canvas.drawText(family, copy->reason, {area.x, top}, reason);
         top -= gap * 0.6F;
     }
 
     if (isInDevelopment()) {
         const text::Style hint{.size = kSmallSize * unit, .color = kMutedColor};
         const std::string_view text = canResume ? "Save a fix to resume the app." : "Saving a file of the app restarts it.";
-        top -= font.measure(text, hint).y;
-        canvas.drawText(font, text, {area.x, top}, hint);
+        top -= family.measure(text, hint).y;
+        canvas.drawText(family, text, {area.x, top}, hint);
         top -= gap * 0.6F;
     }
 

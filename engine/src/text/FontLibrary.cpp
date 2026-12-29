@@ -38,16 +38,16 @@ std::shared_ptr<Font> FontLibrary::getMonospaceFont() {
     return getRegular(getMonospaceFamily());
 }
 
-std::shared_ptr<Font> FontLibrary::getEngineFont() {
-    return getRegular(findFamily(kEngineName));
-}
-
 std::shared_ptr<FontFamily> FontLibrary::getDefaultFamily() {
     return findFamily(kDefaultName);
 }
 
 std::shared_ptr<FontFamily> FontLibrary::getMonospaceFamily() {
     return findFamily(kMonospaceName);
+}
+
+std::shared_ptr<FontFamily> FontLibrary::getEngineFamily() {
+    return findFamily(kEngineName);
 }
 
 std::shared_ptr<FontFamily> FontLibrary::findBuiltInDefault() {
@@ -69,8 +69,8 @@ void FontLibrary::makeEngineFamilies() {
     }
 
     const std::shared_ptr<Font> monospace = makeBuiltIn(BuiltIn::Monospace, nullptr);
-    engineMonospaceFamily = std::make_shared<FontFamily>(FontFamily::Faces{.regular = monospace, .systemFonts = systemFonts});
-    engineFamily = std::make_shared<FontFamily>(FontFamily::Faces{.regular = makeBuiltIn(BuiltIn::Regular, nullptr), .mono = monospace, .systemFonts = systemFonts});
+    engineMonospaceFamily = std::make_shared<FontFamily>(FontFamily::Faces{.regular = monospace, .systemFonts = systemFonts, .pluginShapers = false});
+    engineFamily = std::make_shared<FontFamily>(FontFamily::Faces{.regular = makeBuiltIn(BuiltIn::Regular, nullptr), .mono = monospace, .systemFonts = systemFonts, .pluginShapers = false});
 }
 
 core::Connection FontLibrary::addFamily(std::string name, std::shared_ptr<FontFamily> family, core::Lifetime owner) {
