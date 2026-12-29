@@ -51,9 +51,10 @@ function Bridge:enter()
     self.rightGrass = Scenery.newGrass({{570, 0}, {1700, 0}})
     self.cliffs = {Look.newShape(Bridge.left, Bridge.rock), Look.newShape(Bridge.right, Bridge.rock)}
     self.rail = {}
-    self.gorge = {vertices = {}, indices = {}, outline = {{Bridge.gorge[#Bridge.gorge][1], 420}, {Bridge.gorge[1][1], 420}}}
+    self.gorge = {vertices = {}, indices = {}}
+    local outline = {{Bridge.gorge[#Bridge.gorge][1], 420}, {Bridge.gorge[1][1], 420}}
     for index, point in ipairs(Bridge.gorge) do
-        table.insert(self.gorge.outline, index, point)
+        table.insert(outline, index, point)
         self.gorge.vertices[#self.gorge.vertices + 1] = {x = point[1], y = point[2], color = Bridge.gorgeTop}
         self.gorge.vertices[#self.gorge.vertices + 1] = {x = point[1], y = 420, color = Bridge.gorgeBottom}
         if index > 1 then
@@ -63,6 +64,7 @@ function Bridge:enter()
             end
         end
     end
+    self.gorge.rock = Scenery.newSurface(outline, 'rock', Bridge.gorgeRock)
     self:build()
 end
 
@@ -133,7 +135,7 @@ end
 
 function Bridge:draw(area)
     Scenery.sky(self.camera, 30)
-    Scenery.drawSurface(self.gorge.outline, 'rock', Bridge.gorgeRock, -15)
+    self.gorge.rock:draw(0, 0, {layer = -15})
     graphics2d.drawMesh(nil, self.gorge.vertices, self.gorge.indices, {layer = -14})
     Scenery.water(-900, 900, Bridge.river, {layer = -12})
     for _, cliff in ipairs(self.cliffs) do

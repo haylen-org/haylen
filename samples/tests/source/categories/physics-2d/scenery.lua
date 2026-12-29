@@ -166,14 +166,14 @@ function Scenery.drawGrass(grass, layer)
     graphics2d.drawStroke(grass.surface, grass.stroke)
 end
 
--- Returns a mesh that fills a polygon, a list of `{x, y}`, with a painted surface of `Scenery.surfaces`, which repeats in world space so neighboring shapes meet without a seam.
-function Scenery.newSurface(points, name)
+-- Returns a mesh that fills a polygon, a list of `{x, y}`, with a painted surface of `Scenery.surfaces` tinted by `color`, which repeats in world space so neighboring shapes meet without a seam.
+function Scenery.newSurface(points, name, color)
     local surface = Scenery.surfaces[name]
     local image = Scenery.texture(name, surface.path, 'repeat')
     local units = image.width * surface.scale
     local vertices = {}
     for index, point in ipairs(points) do
-        vertices[index] = {x = point[1], y = point[2], u = point[1] / units, v = point[2] / units}
+        vertices[index] = {x = point[1], y = point[2], u = point[1] / units, v = point[2] / units, color = color}
     end
     return graphics2d.newMesh(image, vertices, m.triangulate(points))
 end

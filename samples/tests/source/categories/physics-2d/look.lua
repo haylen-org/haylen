@@ -740,12 +740,12 @@ function Look.drawShape(shape, layer)
     end
     local ow = Look.outlineWidth(part.size)
     local k = ow + 3 * Look.pixel
-    if not part.inset or part.insetWidth ~= k then
-        part.inset, part.insetWidth = Look.insetPoints(part.points, k), k
+    if part.surfaceRim ~= k then
+        part.surface, part.surfaceRim = Scenery.newSurface(Look.insetPoints(part.points, k), material.surface, material.surfaceColor), k
     end
     order.layer = layer
     graphics2d.drawPolygon(part.points, material.shade, order)
-    Scenery.drawSurface(part.inset, material.surface, material.surfaceColor, layer)
+    part.surface:draw(0, 0, order)
     local flat = part.flat
     for index, p in ipairs(part.points) do
         flat[index * 2 - 1], flat[index * 2] = p[1], p[2]
