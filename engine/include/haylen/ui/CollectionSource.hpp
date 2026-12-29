@@ -40,6 +40,13 @@ class CollectionSource {
         std::span<const std::size_t> previous{};
     };
 
+    // The items that a request could not bring, such as a page whose server did not answer, with the reason.
+    struct Failure {
+        std::size_t index = 0;
+        std::size_t count = 0;
+        std::string_view message;
+    };
+
     CollectionSource() = default;
     virtual ~CollectionSource() = default;
 
@@ -62,6 +69,9 @@ class CollectionSource {
     virtual void request(std::size_t, std::size_t) {}
 
     core::Signal<const Change&> changed;
+
+    // Tells that a request failed. The items keep their empty ids, and the source brings them by itself once it can.
+    core::Signal<const Failure&> failed;
 
   protected:
     // Copies `from` into `value` through the string that `value` holds when both are strings, which allocates nothing while that string has room.

@@ -11,6 +11,7 @@
 #include <lua.hpp>
 
 #include "haylen/core/Json.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/ui/CollectionSource.hpp"
 
 namespace haylen::ui {
@@ -22,7 +23,7 @@ class Gui;
 }
 
 namespace haylen::lua::ui {
-// A number of items that a Lua loader gives in pages, for `collection:setPages`. The loader runs once per page the collection asks for, before the GUIs draw, and returns the list of the page or a promise of it. The GUI keeps the loader and the lists of the pages, at most `maxPages` of them, which drops the pages farthest from the view, and an item of a page that has not arrived has no id, so the collection shows its placeholder type.
+// A number of items that a Lua loader gives in pages, for `collection:setPages`. The loader runs once per page the collection asks for, before the GUIs draw, and returns the list of the page or a promise of it. A page whose promise rejects reports the failure and loads again after a pause that doubles with each failure in a row, while the view still needs it. The GUI keeps the loader and the lists of the pages, at most `maxPages` of them, which drops the pages farthest from the view, and an item of a page that has not arrived has no id, so the collection shows its placeholder type.
 class ScriptedPageSource final : public haylen::ui::CollectionSource, public std::enable_shared_from_this<ScriptedPageSource> {
   public:
     // The most items that the pages of a collection count, since the collection keeps the type and the selection of each.
@@ -59,7 +60,15 @@ class ScriptedPageSource final : public haylen::ui::CollectionSource, public std
         std::vector<std::string> types;
         std::uint64_t ticket = 0;
         bool loaded = false;
+
+        // How many loads failed in a row, and whether the pause after the last one is over.
+        int failures = 0;
+        bool due = false;
     };
+
+    // The seconds before a page that failed loads again, first and at most.
+    static constexpr double kFirstPause = 1.0;
+    static constexpr double kLongestPause = 30.0;
 
     static constexpr const char* kRequestType = "haylen.UiPageRequest";
 
@@ -82,6 +91,7 @@ class ScriptedPageSource final : public haylen::ui::CollectionSource, public std
     [[nodiscard]] const Page* findLoaded(std::size_t index) const;
     void load(std::size_t page);
     void dropPending(std::size_t page, std::uint64_t ticket);
+    void fail(std::size_t page, std::uint64_t ticket, std::string_view message);
     void dropFarthest();
     void drop(std::size_t page);
 
@@ -91,6 +101,7 @@ class ScriptedPageSource final : public haylen::ui::CollectionSource, public std
     Options options;
     std::map<std::size_t, Page> pages;
     std::uint64_t nextTicket = 1;
+    haylen::core::LifetimeSource lifetime;
 
     // The pages the view asked for last, which stay while the farthest ones go.
     std::size_t neededFirst = 0;

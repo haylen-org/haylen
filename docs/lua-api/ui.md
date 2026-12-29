@@ -1923,6 +1923,7 @@ Indices count from 1 in every event.
 | `scrollEnd` | `offset`, `item` | Scrolling by the player or a `scrollTo` came to rest, with the first item in view whole. |
 | `endReached`, `startReached` | `count` | The items in view came within `endThreshold` items of the end or the start. It reports once per item count, so an app appends a page at a time. |
 | `refresh` | none | The finger let go of a pull past the theme `refreshDistance`. |
+| `loadFailed` | `first`, `count`, `message` | The promise of a page of [`collection:setPages`](#collectionsetpagesoptions) rejected, with the items it left out and the reason. The page loads again by itself. |
 | `dragStart` | `item`, `index` | The player lifted an item of a reorderable collection with the pointer, or picked it up with accept. |
 | `reorder` | `item`, `from`, `to` | The player dropped the item that was at `from` on the place `to` of a reorderable collection. The call `collection:move(event.from, event.to)` makes the move. |
 | the event of a part | its values, `part`, `cell` | A part of a cell reported it, such as `click` of a button or `change` of a toggle. The value `part` is the name of the part, and `cell` is a table with the `item`, `index` and `type` of the item it shows. |
@@ -5870,11 +5871,10 @@ Shows a list too long to build at once, which a loader gives a page at a time. T
 
 An unknown option raises `Unknown option "<key>".`. A missing count raises `The option "count" is required.`, and a count out of range `The option "count" must be from 0 to 16777216.`. A page size or a page limit below 1 raises `The option "pageSize" must be at least 1.`, or the same for `maxPages`. A `load` that is not a function raises `The option "load" must be a function.`.
 
-A loader that fails stops the app, like an error inside a binder:
+A page whose promise rejects, such as one whose server did not answer, leaves its items on the `placeholder` type, sends the event `loadFailed` and loads again while the view needs it: after `1` second, and after a pause twice as long for each failure in a row, up to `30` seconds. A loader that raises an error or answers with something else stops the app, like an error inside a binder:
 
 - `The page loader of the collection "<id>" must return a list of items or a promise of one.`
 - `The page loader of the collection "<id>" returned <count> items for a page of <length>.`
-- `The page loader of the collection "<id>" failed.`, followed by the reason of a rejected promise.
 
 ```lua
 local ui = require('haylen.ui')

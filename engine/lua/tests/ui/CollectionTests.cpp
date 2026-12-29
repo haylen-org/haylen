@@ -389,6 +389,40 @@ TEST_F(CollectionTest, ShowsPlaceholdersUntilAPromiseResolves) {
     EXPECT_EQ(getEngine().getError(), nullptr);
 }
 
+// The server of a feed does not answer once, so the page shows its placeholders, the app hears why and goes on, and the page comes after the pause.
+TEST_F(CollectionTest, LoadsAPageThatFailedAgain) {
+    // clang-format off
+    fixture.runLua(R"(
+        ui = require('haylen.ui')
+        jobs = require('haylen.jobs')
+        loads, failures = 0, {}
+        gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, placeholder = 'wait', onLoadFailed = function(event) failures[#failures + 1] = event end, types = {
+            entry = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}},
+            wait = {template = ui.label{part = 'state', text = 'Loading', height = 60}},
+        }}})
+        pages = gui:collection('pages')
+        pages:setPages({count = 10, pageSize = 10, load = function(first, count)
+            loads = loads + 1
+            local attempt = loads
+            return jobs.spawn(function()
+                if attempt == 1 then error('The server did not answer.', 0) end
+                local page = {}
+                for i = 1, count do page[i] = {id = 'e' .. i, type = 'entry', title = 'Entry'} end
+                return page
+            end).promise
+        end})
+    )");
+    // clang-format on
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return #failures") == "1"; }));
+    EXPECT_EQ(fixture.lua("return failures[1].first .. ' ' .. failures[1].count .. ' ' .. tostring(failures[1].message:find('The server did not answer.', 1, true) ~= nil)"), "1 10 true");
+    EXPECT_EQ(fixture.lua("return pages:cellOf(1).type .. ' ' .. loads"), "wait 1");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+
+    ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("local cell = pages:cellOf(1) return cell and cell.type") == "entry"; }));
+    EXPECT_EQ(fixture.lua("return loads .. ' ' .. #failures"), "2 1");
+    EXPECT_EQ(getEngine().getError(), nullptr);
+}
+
 // A page that arrives after its GUI was unmounted leaves nothing behind, so the values the GUI kept in Lua never come back for it.
 TEST_F(CollectionTest, DropsPagesThatArriveAfterTheGuiWasUnmounted) {
     // clang-format off

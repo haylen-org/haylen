@@ -314,6 +314,8 @@ void Collection::showItems(std::shared_ptr<CollectionSource> value) {
 
     const std::shared_ptr<CollectionSource> previous = std::exchange(source, std::move(value));
     connection = core::ScopedConnection(source->changed.connect([this](const CollectionSource::Change& change) { applyChange(change); }));
+    failureConnection = core::ScopedConnection(source->failed.connect([this](const CollectionSource::Failure& failure) { failures.push_back({.first = failure.index + 1, .count = failure.count, .message = std::string(failure.message)}); }));
+    failures.clear();
     applyChange({.kind = CollectionSource::Change::Kind::Replaced, .index = 0, .count = source->getCount(), .target = 0, .previous = result.previous});
 }
 
@@ -2411,6 +2413,10 @@ void Collection::report(Context& context) {
     if (range && range->first <= static_cast<std::size_t>(endThreshold) && startReported != count) {
         startReported = count;
         context.emit(*this, StartReached{.count = count});
+    }
+
+    for (const LoadFailed& failure : std::exchange(failures, {})) {
+        context.emit(*this, failure);
     }
 
     const bool scrolling = dragging || !scroller->isResting();

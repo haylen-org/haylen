@@ -183,6 +183,19 @@ class Collection : public Component {
         }
     };
 
+    // The source could not bring the items from `first`, from one, which it asks for again after a pause.
+    struct LoadFailed {
+        static constexpr std::string_view kName = "loadFailed";
+
+        std::size_t first = 0;
+        std::size_t count = 0;
+        std::string message;
+
+        static void describe(core::TypeBuilder<LoadFailed>& type) {
+            type.name("CollectionLoadFailed").category(core::TypeDescriptor::Category::Event).field<&LoadFailed::first>("first").field<&LoadFailed::count>("count").field<&LoadFailed::message>("message");
+        }
+    };
+
     // The scroll came to rest, at its offset and with the first item in view.
     struct ScrollEnded {
         static constexpr std::string_view kName = "scrollEnd";
@@ -206,7 +219,7 @@ class Collection : public Component {
     // Describes the events of a collection and the properties of its scrolling, selection, focus, refresh and changes, for a kind that builds on it.
     template <typename Kind> static void describeBehavior(KindBuilder<Kind>& builder) {
         const core::TypeDescriptor::Flags inspected{.inspect = true};
-        builder.template event<Selected>().template event<ItemFocused>().template event<Reordered>().template event<DragStarted>().template event<Refreshed>().template event<VisibleChanged>().template event<EndReached>().template event<StartReached>().template event<ScrollEnded>();
+        builder.template event<Selected>().template event<ItemFocused>().template event<Reordered>().template event<DragStarted>().template event<Refreshed>().template event<LoadFailed>().template event<VisibleChanged>().template event<EndReached>().template event<StartReached>().template event<ScrollEnded>();
         builder.template property<&Collection::padding>("padding", {.invalidation = Invalidation::kLayout});
         builder.template property<&Collection::stickToEnd>("stickToEnd", {.flags = inspected});
         builder.template choice<&Collection::snap>("snap", {.flags = inspected});
@@ -624,6 +637,10 @@ class Collection : public Component {
     std::vector<Binder> binders;
     std::shared_ptr<CollectionSource> source;
     core::ScopedConnection connection;
+    core::ScopedConnection failureConnection;
+
+    // The failures of the source that the next report hands the app.
+    std::vector<LoadFailed> failures;
     std::unique_ptr<SizeCache> sizes;
     std::unique_ptr<CollectionPlacement> placement;
     std::optional<Arrangement> builtLayout;

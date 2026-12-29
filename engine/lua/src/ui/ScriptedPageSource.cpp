@@ -1,6 +1,7 @@
 #include "ui/ScriptedPageSource.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <new>
 #include <stdexcept>
@@ -8,6 +9,10 @@
 #include <tuple>
 #include <utility>
 
+#include "haylen/core/Engine.hpp"
+#include "haylen/core/Log.hpp"
+#include "haylen/core/ProcessMode.hpp"
+#include "haylen/core/TimerScheduler.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -87,7 +92,8 @@ void ScriptedPageSource::request(std::size_t first, std::size_t count) {
     neededFirst = first / options.pageSize;
     neededLast = (std::min(first + count, options.count) - 1) / options.pageSize;
     for (std::size_t page = neededFirst; page <= neededLast; ++page) {
-        if (!pages.contains(page)) {
+        const auto found = pages.find(page);
+        if (found == pages.end() || found->second.due) {
             load(page);
         }
     }
@@ -98,7 +104,7 @@ void ScriptedPageSource::request(std::size_t first, std::size_t count) {
 // The loader returns the list of the page, which stores at once, or a promise of it, which a task awaits before it stores the list.
 void ScriptedPageSource::load(std::size_t page) {
     const std::uint64_t ticket = nextTicket++;
-    pages[page] = Page{.ids = {}, .types = {}, .ticket = ticket, .loaded = false};
+    pages[page] = Page{.ids = {}, .types = {}, .ticket = ticket, .failures = pages[page].failures};
 
     lua_State* L = state;
     const lua::StackScope scope(L);
@@ -150,7 +156,7 @@ int ScriptedPageSource::awaitPage(lua_State* L) {
     return finishPage(L, LUA_OK, 0);
 }
 
-// The promise answers with the list, or with nothing and the reason it failed, which stops the app with that reason.
+// The promise answers with the list, or with nothing and the reason it failed. A server that does not answer is no mistake of the app, so the app goes on, while a list that does not fit its page stops it.
 int ScriptedPageSource::finishPage(lua_State* L, int, lua_KContext) {
     // clang-format off
     return lua::Binding::guarded(L, [L] {
@@ -160,11 +166,12 @@ int ScriptedPageSource::finishPage(lua_State* L, int, lua_KContext) {
             return 0;
         }
 
-        try {
-            if (!lua_isnil(L, -1)) {
-                throw std::runtime_error("The page loader of the collection \"" + source->collection.getId() + "\" failed. " + luaL_tolstring(L, -1, nullptr));
-            }
+        if (!lua_isnil(L, -1)) {
+            source->fail(request.page, request.ticket, luaL_tolstring(L, -1, nullptr));
+            return 0;
+        }
 
+        try {
             source->store(L, request.page, request.ticket, -2);
         } catch (...) {
             source->dropPending(request.page, request.ticket);
@@ -176,7 +183,29 @@ int ScriptedPageSource::finishPage(lua_State* L, int, lua_KContext) {
     // clang-format on
 }
 
-// A page that failed to load leaves the pages it keeps, so the next request of its items loads it again.
+void ScriptedPageSource::fail(std::size_t page, std::uint64_t ticket, std::string_view message) {
+    const auto found = pages.find(page);
+    if (found == pages.end() || found->second.ticket != ticket || found->second.loaded) {
+        return;
+    }
+
+    const std::size_t first = page * options.pageSize;
+    const std::size_t length = getPageLength(page);
+    haylen::core::Log::warning("The collection \"{}\" could not load its items {} to {}, and asks for them again while they are in view. {}", collection.getId(), first + 1, first + length, message);
+    failed.emit({.index = first, .count = length, .message = message});
+
+    const double pause = std::min(kFirstPause * std::exp2(found->second.failures++), kLongestPause);
+    // clang-format off
+    lua::Runtime::getEngine(state).getService<haylen::core::TimerScheduler>().after(pause, [this, page, ticket] {
+        const auto waiting = pages.find(page);
+        if (waiting != pages.end() && waiting->second.ticket == ticket) {
+            waiting->second.due = true;
+        }
+    }, {.processMode = haylen::core::ProcessMode::Always, .unscaled = true, .owner = lifetime.getLifetime()});
+    // clang-format on
+}
+
+// A page whose loader raised an error leaves the pages it keeps, so the next request of its items loads it again.
 void ScriptedPageSource::dropPending(std::size_t page, std::uint64_t ticket) {
     const auto found = pages.find(page);
     if (found != pages.end() && found->second.ticket == ticket && !found->second.loaded) {
