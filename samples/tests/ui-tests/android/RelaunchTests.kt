@@ -114,10 +114,5 @@ class RelaunchTests : HaylenUiTestCase() {
 
     private fun countRelaunchesSince(time: Long): Int = countSince(time) { RELAUNCH.containsMatchIn(it) && it.contains(identifier) }
 
-    // The entries of the events log since the time, in milliseconds of the clock of the device, which the log reads as seconds since the epoch.
-    private fun countSince(time: Long, picks: (String) -> Boolean): Int {
-        val since = "%d.%03d".format(time / 1_000, time % 1_000)
-        val events = device.executeShellCommand("logcat -d -b events -T $since")
-        return events.lines().count(picks)
-    }
+    private fun countSince(time: Long, picks: (String) -> Boolean): Int = logSince(time, "events").count(picks)
 }

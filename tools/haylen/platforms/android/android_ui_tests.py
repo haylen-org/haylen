@@ -42,7 +42,7 @@ class AndroidUiTests:
     PACKAGE = "com.haylen.app.uitests"
     # The folder of the screenshots in the files of the runner on the device.
     DEVICE_OUTPUT = "ui-tests"
-    # The files that the tests save in that folder: the screenshots and the reports of the state of the keyboard that a failed test keeps.
+    # The files that the tests save in that folder: the screenshots, and the log of the system and the reports of the state of the keyboard that a failed test keeps.
     RESULT_SUFFIXES = (".png", ".txt")
     # The file of the log of the device after a failed run, next to the screenshots of the run.
     DEVICE_LOG = "logcat.txt"

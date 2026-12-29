@@ -104,14 +104,16 @@ abstract class HaylenUiTestCase {
 
     private var simulatedLocation: Thread? = null
 
-    // Every test ends the app, and a test that fails first keeps a picture of the window of the app as the failure left it, named after the test, so a run that nobody watched shows what the screen held.
+    // Every test ends the app, and a test that fails first keeps a picture of the window of the app as the failure left it, named after the test, so a run that nobody watched shows what the screen held, and the log of the system since the test started, which the device drops as the tests after it write theirs.
     @get:Rule
     val ending = TestRule { base, description ->
         object : Statement() {
             override fun evaluate() {
+                val started = System.currentTimeMillis()
                 try {
                     base.evaluate()
                 } catch (failure: Throwable) {
+                    saveReport("failed-${description.methodName}-log", logSince(started, "main,system,crash,events"))
                     val window = device.findObject(By.pkg(identifier).depth(0))
                     if (window != null) {
                         saveWindow(window, "failed-${description.methodName}")
@@ -515,6 +517,12 @@ abstract class HaylenUiTestCase {
     // Saves a picture of the window of the app, never the whole screen, as a PNG named after the text in the folder "ui-tests" of the files of the runner, which the run copies back.
     fun saveScreenshot(name: String) {
         saveWindow(waitFor(By.pkg(identifier).depth(0), "the window of the app"), name)
+    }
+
+    // The lines of the buffers of the log of the device, such as "main,events", since the time, in milliseconds of the clock of the device, which the log reads as seconds since the epoch.
+    fun logSince(time: Long, buffers: String): List<String> {
+        val since = "%d.%03d".format(time / 1_000, time % 1_000)
+        return device.executeShellCommand("logcat -d -v threadtime -b $buffers -T $since").lines()
     }
 
     // Saves what each part of the system holds about the keyboard as the failure left it, next to the picture of the window, since a keyboard that every service believes shown can still be missing from the screen: the layers of the keyboard and of the app that SurfaceFlinger composes with their alpha and the reason they show or not, how the window of the app sees the keyboard, and the insets provider of the keyboard in the window manager. The report of the window manager comes last, since dumping it makes the window manager send the app the controls of its insets again.
