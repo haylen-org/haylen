@@ -20,7 +20,9 @@
 #include "graphics/ShaderResource.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/SerialQueue.hpp"
+#include "haylen/gpu/GlContext.hpp"
 #include "haylen/gpu/PipelineFile.hpp"
+#include "haylen/gpu/Surface.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "support/EventLoop.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -32,6 +34,14 @@ class GpuPipelineCacheTest : public test::GpuFixture {
   protected:
     static constexpr int kSize = 8;
     static constexpr math::Color kColor{0.2F, 0.4F, 0.6F, 1.0F};
+
+    // A device of OpenGL that ends takes the context of the thread with its surface, so the device of the fixture gets its own context back.
+    void takeContextBack() {
+        const std::optional<Surface>& own = offscreen().getSurface();
+        if (own && own->gl != nullptr) {
+            own->gl->makeCurrent();
+        }
+    }
 
     // A run of an app whose device keeps its pipelines in the folder: it draws the plane with a new device, reads what it drew, keeps the pipelines and ends.
     struct Run {
@@ -159,6 +169,7 @@ TEST_P(GpuPipelineCacheTest, EndsWhileItsPipelinesWaitToCompile) {
         collect(*ending, *released);
     }
 
+    takeContextBack();
     leave.set_value();
     EXPECT_FALSE(queue.drain());
 }
@@ -171,6 +182,7 @@ TEST_P(GpuPipelineCacheTest, TakesThePipelinesThatAnEarlierRunKept) {
 
     const test::TemporaryDirectory folder;
     const Run first = play(folder.getPath());
+    takeContextBack();
     EXPECT_TRUE(isNear(first.drawn, kColor));
     EXPECT_GT(first.counts.compiled, 0U);
     if (std::filesystem::is_empty(folder.getPath())) {
@@ -187,6 +199,7 @@ TEST_P(GpuPipelineCacheTest, TakesThePipelinesThatAnEarlierRunKept) {
     }
 
     const Run damaged = play(folder.getPath());
+    takeContextBack();
     EXPECT_TRUE(isNear(damaged.drawn, kColor));
     EXPECT_EQ(damaged.counts, first.counts);
 }
