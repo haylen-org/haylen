@@ -22,14 +22,5 @@ class FocusTests: TestProjectCase {
         waitForFocus("N6")
         try saveScreenshot("focus-moved")
     }
-
-    // Waits until the element with the label holds the focus of UIKit, and names the element that holds it instead when it never does.
-    func waitForFocus(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
-        let target = app.descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR identifier == %@) AND hasFocus == true", label, label)).firstMatch
-        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
-        waitUntil("The element \"\(label)\" does not hold the focus of UIKit, while \"\(focused.exists ? focused.label : "nothing")\" does.", file: file, line: line) {
-            target.exists
-        }
-    }
 }
 #endif

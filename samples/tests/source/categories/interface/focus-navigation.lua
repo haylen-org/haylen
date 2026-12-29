@@ -31,6 +31,8 @@ FocusNavigation.devices = {keyboardMouse = 'the keyboard and mouse', gamepad = '
 function FocusNavigation:init(entry)
     FocusNavigation.super.init(self, entry)
     self.last = ''
+    self.moves = 0
+    self.presses = 0
 end
 
 function FocusNavigation:enter()
@@ -46,7 +48,8 @@ function FocusNavigation:enter()
 end
 
 function FocusNavigation:pressed(event)
-    self.last = ' You pressed ' .. event.id:upper() .. '.'
+    self.presses = self.presses + 1
+    self.last = string.format(' Press %d was on %s.', self.presses, event.id:upper())
 end
 
 -- A grid of buttons, where each direction moves to the next button that way.
@@ -110,13 +113,17 @@ function FocusNavigation:wrap()
     })
 end
 
--- Shows where the focus is, whether its ring shows and which device the player used last.
+-- Shows where the focus is, how many times it moved, whether its ring shows and which device the player used last.
 function FocusNavigation:update(dt)
     FocusNavigation.super.update(self, dt)
     local focus = ui.focused()
     local device = window.hasPointerDevice() and FocusNavigation.devices[input.lastDevice()] or 'a remote'
     local place = focus and focus.id and focus.id:upper() or 'nothing'
-    self:status(string.format('The focus is on %s, its ring %s, and the last device is %s.%s', place, ui.focusRingVisible() and 'shows' or 'shows once you navigate', device or 'unknown', self.last))
+    if focus and self.place ~= place then
+        self.moves = self.moves + (self.place and 1 or 0)
+        self.place = place
+    end
+    self:status(string.format('The focus is on %s after %d %s, its ring %s, and the last device is %s.%s', place, self.moves, self.moves == 1 and 'move' or 'moves', ui.focusRingVisible() and 'shows' or 'shows once you navigate', device or 'unknown', self.last))
 end
 
 return FocusNavigation

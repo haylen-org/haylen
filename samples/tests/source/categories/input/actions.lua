@@ -31,6 +31,7 @@ local kFlash = 0.3
 function Actions:enter()
     self:loadActions(controls.actions())
     self.rows = {}
+    self.presses = {move = 0, jump = 0, dash = 0}
     for _, action in ipairs(controls.defaults().actions) do
         local name = action.name
         local definition = input.actionDefinition(name)
@@ -90,9 +91,12 @@ function Actions:update(dt)
     for _, row in ipairs(self.rows) do
         row.pressed = input.pressed(row.name) and kFlash or math.max(0, row.pressed - dt)
         row.released = input.released(row.name) and kFlash or math.max(0, row.released - dt)
+        if self.presses[row.name] and input.pressed(row.name) then
+            self.presses[row.name] = self.presses[row.name] + 1
+        end
     end
     local x, y = input.vector('move')
-    self:status(string.format('The last input came from %s. Move reads %+.2f, %+.2f, %s and the throttle reads %+.2f.', prompts.lastDevice(), x, y, prompts.held({'jump', 'dash'}), input.value('throttle')))
+    self:status(string.format('The last input came from %s. Move reads %+.2f, %+.2f, %s and the throttle reads %+.2f. Presses: move %d, jump %d, dash %d.', prompts.lastDevice(), x, y, prompts.held({'jump', 'dash'}), input.value('throttle'), self.presses.move, self.presses.jump, self.presses.dash))
 end
 
 function Actions:drawRow(row, rect)
