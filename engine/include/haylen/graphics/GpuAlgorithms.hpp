@@ -23,6 +23,9 @@ class FrameComposer;
 // The algorithms that compute programs run over the 32-bit numbers of storage buffers: sorts, sums of prefixes, reductions, compactions and histograms. `FrameComposer::getAlgorithms` hands out the one of the frames. Every call queues its dispatches in the frame, in the order of the calls and of `FrameComposer::dispatch`, so a dispatch before it writes the numbers that it works on and a dispatch or a draw after it reads the result, and no number travels to the CPU. A buffer that a call writes has the update `Dynamic`. Every call throws `std::runtime_error` with the refusal of the device, `std::invalid_argument` with a sentence that names the buffer or the option for what it cannot take, and `std::logic_error` once the frame renders.
 class GpuAlgorithms final {
   public:
+    // The most numbers that a bitonic sort takes in one dispatch, where a radix sort takes many whatever the count.
+    static constexpr std::size_t kSortBlock = 256;
+
     // What the 32 bits of each number hold.
     enum class Type : std::uint8_t {
         Uint,
@@ -128,7 +131,6 @@ class GpuAlgorithms final {
   private:
     // The numbers that a dispatch of 1024 numbers, or of 256 for the blocks of a bitonic sort, takes in each workgroup.
     static constexpr std::size_t kBlock = 1024;
-    static constexpr std::size_t kSortBlock = 256;
     static constexpr std::size_t kDigits = 16;
     static constexpr int kDigitBits = 4;
     static constexpr int kInvocations = 128;

@@ -497,6 +497,9 @@ class Material3D final {
     // Grows with every change of the options, of a value or of a texture of the surface shader.
     [[nodiscard]] std::uint32_t getVersion() const noexcept;
 
+    // Grows as `getVersion` does, but for a change of what an opaque caster shows only in the light, its color, metalness, roughness, emission and draw order, so a shadow map keeps the shadow of a surface that glows or changes its color.
+    [[nodiscard]] std::uint32_t getCasterVersion() const noexcept;
+
     // Throws `std::invalid_argument` for the options of a material that cannot close a cut. A cap is a flat face among the opaque surfaces, so its material is opaque and tone mapped, writes its depth and has no transmission, overlay, stencil, shells, displacement or other material as a cap of its own.
     static void checkClipCap(const Options& options);
 
@@ -642,7 +645,11 @@ class Material3D final {
     static void checkWireframe(const Options& options);
     void followWireframe() const;
     void takeOptions(const Options& value);
-    void noteChange() noexcept;
+    // Notes a change of the options or the values, which casts another shadow unless `casts` is false.
+    void noteChange(bool casts = true) noexcept;
+
+    // Whether options cast another shadow than the ones that the material holds.
+    [[nodiscard]] bool castsOtherwise(const Options& value) const;
     [[nodiscard]] static bool isRawShader(const graphics::Shader& shader);
     [[nodiscard]] static bool declares(const graphics::Shader& shader, std::string_view feature);
 

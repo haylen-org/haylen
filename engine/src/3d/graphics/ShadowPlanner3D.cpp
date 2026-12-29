@@ -612,14 +612,16 @@ void ShadowPlanner3D::sortCasters(std::vector<Caster>& casters) {
     // clang-format on
 }
 
-// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material, the pixels of the textures that it reads, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, the copies of its batch, which count by the revision of the batch, the clip groups around it that cut its shadow, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
+// A caster casts differently when its instance, its world matrix, its mesh or the contents of the mesh, its material or the settings of the material that its shadow shows, the pixels of the textures that it reads, its level of detail, the alpha of its tint, which a masked caster reads, the color of its tint, which a transparent caster reads, the copies of its batch, which count by the revision of the batch, the clip groups around it that cut its shadow, or the joint palette and the morph weights that bend it change. The palette and the weights count by their values, so an animation that sets the same pose again keeps the tile.
 std::uint64_t ShadowPlanner3D::digestCaster(const RenderWorld3D::Instances& instances, std::uint32_t place, std::uint32_t submesh, std::uint32_t level, std::uint64_t key, bool transparent) const noexcept {
     const Mesh3D& mesh = instances.meshes[place];
     const std::vector<Material3D>& materials = instances.materials[place];
     const Material3D& material = materials[std::min<std::size_t>(mesh.getSubmeshes(level)[submesh].material, materials.size() - 1)];
     const std::uint32_t slot = instances.slots[place];
     std::uint64_t digest = mix(key ^ (static_cast<std::uint64_t>(slot) << 32U | instances.generations[slot]));
-    digest = mix(digest ^ (static_cast<std::uint64_t>(mesh.getVersion()) << 32U | material.getVersion()));
+    // The light that passes through a transparent caster takes its color, and a surface shader may cut or move its caster by any value.
+    const bool colored = transparent || material.hasShader();
+    digest = mix(digest ^ (static_cast<std::uint64_t>(mesh.getVersion()) << 32U | (colored ? material.getVersion() : material.getCasterVersion())));
     digest = mix(digest ^ (static_cast<std::uint64_t>(submesh) << 32U | level));
     digest = mix(digest ^ (static_cast<std::uint64_t>(instances.batches[place].revision) << 32U | std::bit_cast<std::uint32_t>(instances.tints[place].a)));
     const ClipGroup3D clipGroup = instances.clipGroups[place];

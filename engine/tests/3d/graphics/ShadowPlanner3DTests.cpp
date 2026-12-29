@@ -174,6 +174,41 @@ TEST_F(ShadowPlanner3DTest, DrawsATileAgainWhenTheTintOfATransparentCasterChange
     EXPECT_NE(prepare(planner, tile, slot), first);
 }
 
+// An opaque caster that glows or changes its color keeps its shadow, while what its shadow shows, such as the faces that cast and the cut of its alpha, draws the tile again, and so does any change of a transparent caster.
+TEST_F(ShadowPlanner3DTest, KeepsATileWhileAnOpaqueCasterChangesOnlyItsLight) {
+    static_cast<void>(addAt(opaque, -1.0F));
+    ShadowPlanner3D::Tile tile;
+    ShadowPlanner3D::Slot slot;
+    std::uint64_t last = prepare(planner, tile, slot);
+
+    Material3D::Options options = opaque.getOptions();
+    options.baseColor = {0.9F, 0.1F, 0.1F, 1.0F};
+    options.emissiveColor = math::Color::white();
+    options.emissiveStrength = 4.0F;
+    options.roughness = 0.1F;
+    options.renderOrder = 3;
+    opaque.setOptions(options);
+    EXPECT_EQ(prepare(planner, tile, slot), last);
+
+    options.shadowFaces = Material3D::ShadowFaces::Back;
+    opaque.setOptions(options);
+    EXPECT_NE(prepare(planner, tile, slot), last);
+    last = prepare(planner, tile, slot);
+
+    options.alphaMode = Material3D::AlphaMode::Mask;
+    options.baseColor.a = 0.4F;
+    opaque.setOptions(options);
+    EXPECT_NE(prepare(planner, tile, slot), last);
+    last = prepare(planner, tile, slot);
+
+    static_cast<void>(addAt(glass, 0.0F));
+    last = prepare(planner, tile, slot);
+    Material3D::Options tinted = glass.getOptions();
+    tinted.baseColor.r = 0.2F;
+    glass.setOptions(tinted);
+    EXPECT_NE(prepare(planner, tile, slot), last);
+}
+
 // The copies of a batch cast the shadow of their instance, so new copies change the digest of its tile, and a batch whose copies are all hidden casts nothing.
 TEST_F(ShadowPlanner3DTest, DrawsATileAgainWhenTheCopiesOfABatchChange) {
     const MeshInstance3D crowd = addAt(opaque, 0.0F);

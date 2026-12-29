@@ -14,6 +14,7 @@
 #include "3d/particles/EmitterSimulation3D.hpp"
 #include "3d/particles/GpuSimulation3D.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Copies3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/RenderWorld3D.hpp"
@@ -114,6 +115,20 @@ TEST_F(GpuSimulation3DTest, DispatchesTheStepsOfAnEmitterAndNothingOnceItRests) 
     static_cast<void>(show(*world));
     emitter->update(kStep);
     EXPECT_EQ(show(*world), 0);
+}
+
+// An emitter that orders its particles from the farthest one sorts a few of them in one dispatch, between the one that measures them and the one that gathers them.
+TEST_F(GpuSimulation3DTest, SortsTheParticlesOfASmallEmitterInOneDispatch) {
+    start();
+    const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+    const std::shared_ptr<ParticleEmitter3D> emitter = plugin().makeEmitter({.rate = 100.0F, .maxParticles = 64, .simulation = Simulation::Gpu, .lifetime = {0.2F, 0.2F}});
+    world->addPart(emitter);
+    EXPECT_EQ(show(*world), 0);
+
+    const graphics3d::Camera3D camera;
+    world->seeParts({.world = world, .camera = camera, .pixels = {64.0F, 64.0F}, .viewer = {0.0F, 0.0F, 5.0F}});
+    emitter->update(kStep);
+    EXPECT_EQ(show(*world), 10);
 }
 
 // The ribbons of the trails draw as many segments as their particles may have, in a box that holds the way of the particles, and none of them shows before the first points or after a clear.

@@ -859,7 +859,10 @@ void GpuEmitter3D::sort(const Resource& block, std::size_t drawn, int groups) {
     const Resource live = bound(particles[current]);
     const Resource stateBound = bound(state);
     dispatch(Program::Keys, {{"particles3d_params", block}, {"particles3d_particles", live}, {"particles3d_state", stateBound}, {"particles3d_keys", bound(keys)}, {"particles3d_order", bound(order)}}, groups);
-    programs.getComposer().getAlgorithms().sort(keys, {.values = order, .count = drawn, .type = graphics::GpuAlgorithms::Type::Float, .descending = true});
+
+    // A small emitter sorts in one dispatch, since a scene may hold many of them.
+    const auto method = drawn <= graphics::GpuAlgorithms::kSortBlock ? graphics::GpuAlgorithms::SortMethod::Bitonic : graphics::GpuAlgorithms::SortMethod::Radix;
+    programs.getComposer().getAlgorithms().sort(keys, {.values = order, .count = drawn, .method = method, .type = graphics::GpuAlgorithms::Type::Float, .descending = true});
     dispatch(Program::Gather, {{"particles3d_params", block}, {"particles3d_from", live}, {"particles3d_state", stateBound}, {"particles3d_order", bound(order)}, {"particles3d_to", bound(particles[1 - current])}}, groups);
 }
 

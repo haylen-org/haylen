@@ -30,6 +30,7 @@ struct Material3D::State {
     Options options;
     std::uint32_t id = 0;
     std::uint32_t version = 1;
+    std::uint32_t casterVersion = 1;
     std::uint32_t optionsVersion = 1;
 
     // The material whose options this one took last, with the version that they had, so one that follows another in every frame copies them only once they change.
@@ -327,16 +328,31 @@ void Material3D::takeOptions(const Options& value) {
         State::contourChanges.fetch_add(1, std::memory_order_relaxed);
     }
 
+    const bool casts = castsOtherwise(value);
     state->options = value;
     ++state->optionsVersion;
     state->followedId = 0;
-    noteChange();
+    noteChange(casts);
     state->traits.store(0, std::memory_order_relaxed);
     followWireframe();
 }
 
-void Material3D::noteChange() noexcept {
+// Every option counts unless it is named here, so an option that joins later draws the shadow once too often and never leaves an old one. The alpha of the color cuts a masked caster, so only its light may change.
+bool Material3D::castsOtherwise(const Options& value) const {
+    Options shown = value;
+    const Options& held = state->options;
+    shown.baseColor = {held.baseColor.r, held.baseColor.g, held.baseColor.b, value.baseColor.a};
+    shown.metallic = held.metallic;
+    shown.roughness = held.roughness;
+    shown.emissiveColor = held.emissiveColor;
+    shown.emissiveStrength = held.emissiveStrength;
+    shown.renderOrder = held.renderOrder;
+    return shown != held;
+}
+
+void Material3D::noteChange(bool casts) noexcept {
     ++state->version;
+    state->casterVersion += casts ? 1U : 0U;
     State::changes.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -375,6 +391,10 @@ std::uint32_t Material3D::getId() const noexcept {
 
 std::uint32_t Material3D::getVersion() const noexcept {
     return state->version;
+}
+
+std::uint32_t Material3D::getCasterVersion() const noexcept {
+    return state->casterVersion;
 }
 
 std::uint32_t Material3D::getOptionsVersion() const noexcept {
