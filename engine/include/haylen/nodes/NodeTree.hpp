@@ -257,6 +257,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Computes the world state of the dimension for the nodes of the order from `begin` to `end`, a whole subtree or the root of one, whose parents are up to date.
     virtual void updateRange(std::size_t begin, std::size_t end) noexcept = 0;
 
+    // Computes the world state of the node from its local state and the world state of its parent.
+    virtual void updateNode(std::uint32_t index) noexcept = 0;
+
     // The keys of a description of a node, as `NodeSerializer` reads and writes it, that hold the local state of the dimension.
     [[nodiscard]] virtual std::span<const std::string_view> getLocalKeys() const noexcept = 0;
 
@@ -336,6 +339,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Brings the world state of the changed subtrees up to date, on the job system when there is one and the subtrees are large.
     void refresh(core::JobSystem* jobs);
+
+    // Brings the world state of one node up to date through the changed nodes above it alone, so code that adds nodes and reads each one at once never walks the whole tree for each. Once such reads computed as many nodes as the tree holds, the next one brings the whole tree up to date.
+    void refreshNode(std::uint32_t index);
 
     // Adds a node under the parent, or at the root for `kNone`, after the children the parent has, and returns its index, whose state of the dimension the caller then sets. Throws `std::length_error` past `kMaxNodes` nodes.
     std::uint32_t insert(std::int32_t parent, const CommonProperties& properties);
@@ -584,6 +590,10 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     std::vector<Range> pieces;
     std::vector<Range> chunks;
     std::size_t updated = 0;
+
+    // The nodes from a node that is read up to its root, and how many nodes such reads computed since the whole tree was up to date.
+    std::vector<std::uint32_t> chain;
+    std::size_t chained = 0;
     std::vector<std::uint32_t> moved;
     bool trackingMoves = false;
     std::int32_t firstRoot = kNone;

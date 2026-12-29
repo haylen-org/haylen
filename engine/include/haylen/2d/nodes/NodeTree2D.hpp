@@ -135,7 +135,7 @@ class NodeTree2D final : public nodes::NodeTree {
 
     // Refuses the properties of a new node that no node can hold, as `requireFinite` does.
     void requireProperties(const Subject& subject, const NodeProperties2D& properties) const;
-    void updateNode(std::uint32_t index) noexcept;
+    void updateNode(std::uint32_t index) noexcept override;
 
     // The local placement of the node, and where it draws in the space of its parent.
     [[nodiscard]] NodePlacement2D getPlacement(std::uint32_t index) const noexcept;

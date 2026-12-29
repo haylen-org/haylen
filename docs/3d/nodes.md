@@ -25,7 +25,7 @@ A tree places nodes and nothing else. It draws nothing by itself and holds no ph
 
 ## World state that is always current
 
-A node reads its world state through `worldMatrix`, `worldPosition`, `worldRotation`, `worldScale`, `worldVisible` and `worldEnabled`. These values are always current. When you change a node and then read a world value, the tree first computes the world state of what changed, so the read sees the change at once.
+A node reads its world state through `worldMatrix`, `worldPosition`, `worldRotation`, `worldScale`, `worldVisible` and `worldEnabled`. These values are always current. When you change a node and then read a world value, the tree first computes the world state of that node through the changed nodes above it, so the read sees the change at once, and a loop that adds nodes and reads each one costs only those nodes.
 
 A node takes finite numbers alone. A division by zero or an endless number raises an error where it is written, with the path of the node and the name of the property, whether a script, a tween, an animation or a physics body writes it, so the mistake never travels to a later part of the frame. A scale of zero is a value like any other: the node and what hangs from it show nothing until it grows again.
 

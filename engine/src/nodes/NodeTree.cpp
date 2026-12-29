@@ -711,6 +711,7 @@ void NodeTree::refresh(core::JobSystem* jobs) {
 
     checkThread();
     updateOrder();
+    chained = 0;
     if (dirty.empty()) {
         return;
     }
@@ -745,6 +746,33 @@ void NodeTree::refresh(core::JobSystem* jobs) {
         }
     });
     // clang-format on
+}
+
+// The nodes stay marked as changed, so the update of the tree still computes their subtrees and tells who follows the moves.
+void NodeTree::refreshNode(std::uint32_t index) {
+    if (dirty.empty()) {
+        return;
+    }
+
+    if (chained >= links.size()) {
+        refresh(nullptr);
+        return;
+    }
+
+    checkThread();
+    chain.clear();
+    std::size_t stale = 0;
+    for (auto node = static_cast<std::int32_t>(index); node != kNone; node = parents[static_cast<std::size_t>(node)]) {
+        chain.push_back(static_cast<std::uint32_t>(node));
+        if (changed[static_cast<std::size_t>(node)] != 0) {
+            stale = chain.size();
+        }
+    }
+
+    chained += chain.size();
+    while (stale > 0) {
+        updateNode(chain[--stale]);
+    }
 }
 
 // A few changes among many nodes sort their places, and many changes scan the order, which finds the same subtrees.

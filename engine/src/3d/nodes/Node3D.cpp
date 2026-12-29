@@ -229,7 +229,7 @@ Node3D Node3D::find(std::string_view path) const {
 
 math::Mat4 Node3D::getWorldMatrix() const {
     const std::shared_ptr<NodeTree3D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].world;
 }
 
@@ -239,31 +239,31 @@ math::Vec3 Node3D::getWorldPosition() const {
 
 void Node3D::setWorldPosition(math::Vec3 value) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     owner->setWorldPosition(index, value);
 }
 
 math::Quat Node3D::getWorldRotation() const {
     const std::shared_ptr<NodeTree3D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].worldRotation;
 }
 
 void Node3D::setWorldRotation(math::Quat value) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     owner->setWorldRotation(index, value);
 }
 
 math::Vec3 Node3D::getWorldScale() const {
     const std::shared_ptr<NodeTree3D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].worldScale;
 }
 
 bool Node3D::isWorldVisible() const {
     const std::shared_ptr<NodeTree3D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].worldVisible;
 }
 
@@ -282,7 +282,7 @@ math::Vec3 Node3D::toLocal(math::Vec3 point) const {
 
 void Node3D::lookAt(math::Vec3 target, math::Vec3 up) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
 
     // A world position carries the rounding of the matrices of the chain, so a target counts as the place of the node within the tolerance of `Vec3::approximately`, the same on every machine.
     const math::Vec3 position = owner->slots[index].world.getTranslation();

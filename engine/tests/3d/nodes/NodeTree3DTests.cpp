@@ -261,6 +261,44 @@ TEST_F(NodeTree3DTest, RecomputesOnlyTheSubtreeOfADeepChange) {
     expectNear(links[3 * 9 + 8].getWorldPosition(), {35.0F, 11.0F, 0.0F});
 }
 
+// A gun adds each bullet and reads where it starts in a world of many nodes, which brings the bullet up to date and leaves the rest of the tree to its update.
+TEST_F(NodeTree3DTest, ReadsANewNodeWithoutUpdatingTheWholeTree) {
+    const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
+    for (int index = 0; index < 1000; ++index) {
+        static_cast<void>(tree->add({.position = {static_cast<float>(index), 0.0F, 0.0F}}));
+    }
+
+    Node3D ship = tree->add({.position = {0.0F, 5.0F, 0.0F}});
+    Node3D gun = ship.add({.position = {0.0F, 0.0F, 2.0F}});
+    tree->update();
+    ASSERT_EQ(tree->getUpdatedCount(), 1002U);
+
+    ship.setX(3.0F);
+    std::vector<Node3D> bullets;
+    for (int index = 0; index < 10; ++index) {
+        bullets.push_back(gun.add({.position = {0.0F, 0.0F, static_cast<float>(index)}}));
+        expectNear(bullets.back().getWorldPosition(), {3.0F, 5.0F, 2.0F + static_cast<float>(index)});
+        bullets.back().setWorldPosition({0.0F, 1.0F, 0.0F});
+        expectNear(bullets.back().getWorldPosition(), {0.0F, 1.0F, 0.0F});
+    }
+
+    // No read brought the tree up to date, so the count is still the one of the first update.
+    EXPECT_EQ(tree->getUpdatedCount(), 1002U);
+    tree->update();
+    EXPECT_EQ(tree->getUpdatedCount(), 12U);
+    expectNear(gun.getWorldPosition(), {3.0F, 5.0F, 2.0F});
+
+    // Reads that computed as many nodes as the tree holds bring all of it up to date, so a loop over the whole tree costs one update.
+    ship.setX(4.0F);
+    for (int round = 0; round < 1000; ++round) {
+        expectNear(gun.getWorldPosition(), {4.0F, 5.0F, 2.0F});
+    }
+
+    EXPECT_EQ(tree->getUpdatedCount(), 12U);
+    ship.setX(5.0F);
+    expectNear(gun.getWorldPosition(), {5.0F, 5.0F, 2.0F});
+}
+
 TEST_F(NodeTree3DTest, UpdatesTenThousandNodesWithoutAllocating) {
     const std::shared_ptr<NodeTree3D> tree = NodeTree3D::create();
     const std::vector<Node3D> roots = grow(*tree, 1000, 9);

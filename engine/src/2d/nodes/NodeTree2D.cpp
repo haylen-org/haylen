@@ -275,7 +275,11 @@ void NodeTree2D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
         return;
     }
 
-    refresh(nullptr);
+    refreshNode(index);
+    if (parent != kNone) {
+        refreshNode(static_cast<std::uint32_t>(parent));
+    }
+
     if (parent != kNone && !slots[static_cast<std::size_t>(parent)].world.transform.isInvertible()) {
         throw std::invalid_argument("A node cannot keep its place in the world under a parent scaled to nothing.");
     }

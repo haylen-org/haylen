@@ -417,7 +417,10 @@ void NodeTree3D::copySlot(std::uint32_t source, std::uint32_t copy) {
 // A node that keeps its place in the world reads its world state and the state of the new parent before it moves, and throws then when the parent cannot hold that place.
 void NodeTree3D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWorld) {
     if (keepWorld) {
-        refresh(nullptr);
+        refreshNode(index);
+        if (parent != kNone) {
+            refreshNode(static_cast<std::uint32_t>(parent));
+        }
     }
 
     const Slot& moving = slots[index];

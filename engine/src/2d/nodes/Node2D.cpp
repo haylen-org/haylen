@@ -229,7 +229,7 @@ Node2D Node2D::clone() const {
 
 math::Transform2D Node2D::getWorldTransform() const {
     const std::shared_ptr<NodeTree2D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].world.transform;
 }
 
@@ -239,7 +239,7 @@ math::Vec2 Node2D::getWorldPosition() const {
 
 void Node2D::setWorldPosition(math::Vec2 value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     owner->setWorldPosition(index, value);
 }
 
@@ -249,7 +249,7 @@ float Node2D::getWorldRotation() const {
 
 void Node2D::setWorldRotation(float value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     owner->setWorldRotation(index, value);
 }
 
@@ -259,19 +259,19 @@ math::Vec2 Node2D::getWorldScale() const {
 
 math::Color Node2D::getWorldColor() const {
     const std::shared_ptr<NodeTree2D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].world.color;
 }
 
 int Node2D::getWorldLayer() const {
     const std::shared_ptr<NodeTree2D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].world.layer;
 }
 
 bool Node2D::isWorldVisible() const {
     const std::shared_ptr<NodeTree2D> owner = lockTree();
-    owner->refresh(nullptr);
+    owner->refreshNode(index);
     return owner->slots[index].world.visible;
 }
 
