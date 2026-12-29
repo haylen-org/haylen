@@ -38,6 +38,7 @@
 #include "support/LogListener.hpp"
 #include "support/LuaFixture.hpp"
 #include "support/TemporaryDirectory.hpp"
+#include "toolkit/MemoryRefusal.hpp"
 #include "toolkit/Probe.hpp"
 #include "toolkit/ProbeLua.hpp"
 #include "toolkit/WeakReference.hpp"
@@ -642,6 +643,52 @@ TEST(ErrorTest, NamesTheTypeOfErrorValuesWithoutText) {
         } catch (const haylen::core::AppError& error) {
             EXPECT_STREQ(error.what(), "(error object is a table value)") << function;
         }
+    }
+}
+
+// The guard turns only the exceptions of C++ into errors, so the error value of a script that a native function called reaches the protected call around it as the same value.
+TEST(ErrorTest, PassesTheErrorsOfLuaThroughTheGuardUntouched) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    // clang-format off
+    lua_pushcfunction(L, &Binding::native<+[](lua_State* state) -> int {
+        lua_call(state, 0, 0);
+        return 0;
+    }>);
+    // clang-format on
+    lua_setglobal(L, "callNative");
+    EXPECT_EQ(fixture.lua("local raised = {} local ok, value = pcall(callNative, function() error(raised) end) return tostring(ok) .. ' ' .. tostring(value == raised)"), "false true");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(callNative, function() error('No boat left.', 0) end))"), "No boat left.");
+}
+
+// A failure whose message finds no memory in Lua raises the memory error of Lua instead, and the state goes on once memory is back.
+TEST(ErrorTest, RaisesTheMemoryErrorOfLuaWhereAFailureFindsNoRoom) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    // clang-format off
+    lua_pushcfunction(L, &Binding::native<+[](lua_State* state) -> int {
+        MemoryRefusal::begin(state);
+        throw std::runtime_error("The boat " + std::string(200, 'x') + " sank.");
+    }>);
+    lua_setglobal(L, "failPlain");
+    lua_pushcfunction(L, &Binding::native<+[](lua_State* state) -> int {
+        MemoryRefusal::begin(state);
+        throw CodedError("sunk", "The boat " + std::string(200, 'x') + " sank.");
+    }>);
+    lua_setglobal(L, "failCoded");
+    // clang-format on
+
+    MemoryRefusal memory(L);
+    for (const char* function : {"failPlain", "failCoded"}) {
+        SCOPED_TRACE(function);
+        const int top = lua_gettop(L);
+        lua_getglobal(L, function);
+        const int status = lua_pcall(L, 0, 0, 0);
+        EXPECT_GT(memory.end(), 0U);
+        EXPECT_EQ(status, LUA_ERRMEM);
+        EXPECT_STREQ(lua_tostring(L, -1), "not enough memory");
+        lua_settop(L, top);
+        EXPECT_EQ(fixture.lua("local made = {} for index = 1, 1000 do made[index] = 'boat ' .. index end collectgarbage() return made[1000]"), "boat 1000");
     }
 }
 
