@@ -151,6 +151,9 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     listeners.add(bus.on<core::Engine::KeyboardHidden>([this](const core::Engine::KeyboardHidden&, core::EventBus::Event&) { backend->setKeyboardArea({}); }, first));
     listeners.add(bus.on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { reloadChangedFiles(changed.paths); }, first));
 
+    // The app lets go of its screens as the warning reaches it, and the UI then of the pictures that they showed.
+    listeners.add(bus.on<core::Engine::AppLowMemory>([this](const core::Engine::AppLowMemory&, core::EventBus::Event&) { images->releaseUnshown(); }, {.priority = core::EventBus::kAfterApp}));
+
     // The UI takes the back before the app hears it, while a popup is open or the navigation can go back.
     // clang-format off
     listeners.add(bus.on<core::Engine::BackRequested>([this](const core::Engine::BackRequested&, core::EventBus::Event& event) {

@@ -2,13 +2,18 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/graphics/TextureResource.hpp"
+#include "haylen/platform/Event.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ImageLibrary.hpp"
@@ -180,26 +185,56 @@ TEST_F(ImageLibraryTest, ReportsSvgDocumentsThatFailToLoad) {
     EXPECT_NE(std::string_view(getEngine().getError()->what()).find("The UI image \"icons/broken.svg\" could not be loaded."), std::string::npos);
 }
 
-TEST_F(ImageLibraryTest, ReleasesTheRastersNoFrameDrewOnceTheyPassTheBudget) {
+TEST_F(ImageLibraryTest, ReleasesThePicturesThatNothingShowsPastTheBudget) {
+    static constexpr std::size_t kSmall = std::size_t{100} * 100U * 4U;
+    static constexpr std::size_t kLarge = std::size_t{200} * 200U * 4U;
     ImageLibrary library(getEngine().getAssets(), getEngine().getGraphics(), getEngine().getJobs(), 64U * 1024U);
     const auto raster = [&](float scale) { return library.getTexture("icons/square.svg", graphics::Texture::Filter::Linear, scale); };
+    const auto look = [&] {
+        for (std::uint64_t frame = 0; frame < ImageLibrary::kReleaseFrames; ++frame) {
+            library.beginFrame();
+        }
+    };
+
+    // A picture that nothing shows stays for the next screen while it fits the budget.
     ASSERT_TRUE(getFixture().frameUntil([&] { return raster(1.0F).isValid(); }));
-    const std::size_t first = library.getRasterBytes();
-    EXPECT_EQ(first, std::size_t{100} * 100U * 4U);
+    look();
+    EXPECT_EQ(library.getBytes(), kSmall);
 
     // The larger raster starts while the first one stands in, and arrives frames later.
-    library.beginFrame();
-    library.beginFrame();
     static_cast<void>(raster(2.0F));
-    library.beginFrame();
-    library.beginFrame();
-    ASSERT_TRUE(getFixture().frameUntil([&] { return library.getRasterBytes() > first; }));
-    EXPECT_EQ(library.getRasterBytes(), first + std::size_t{200} * 200U * 4U);
+    ASSERT_TRUE(getFixture().frameUntil([&] { return library.getBytes() > kSmall; }));
+    std::optional<graphics::Texture> shown = raster(2.0F);
+    look();
+    EXPECT_EQ(library.getBytes(), kSmall + kLarge);
 
-    // The raster no frame drew lately goes, and the one drawn now stays even past the budget.
-    library.beginFrame();
-    EXPECT_EQ(library.getRasterBytes(), std::size_t{200} * 200U * 4U);
-    EXPECT_EQ(raster(1.0F).getSize().x, 200.0F);
+    // A low memory warning takes what nothing shows, and what shows stays until it goes too.
+    library.releaseUnshown();
+    EXPECT_EQ(library.getBytes(), kLarge);
+    shown.reset();
+    look();
+    EXPECT_EQ(library.getBytes(), 0U);
+
+    // A picture that left comes back once a screen shows it again.
+    EXPECT_TRUE(getFixture().frameUntil([&] { return raster(1.0F).isValid(); }));
+}
+
+// An app that goes from screen to screen shows pictures of its own on each one, and a low memory warning leaves only those of the screen that shows.
+TEST_F(ImageLibraryTest, KeepsOnlyThePicturesThatShowAfterALowMemoryWarning) {
+    for (const std::string_view path : {"icons/badge.svg", "icons/square.svg", "@ocean-kit/icons/buoy.svg"}) {
+        const auto gui = mount(std::format(R"({{"kind": "column", "children": [{{"kind": "image", "id": "picture", "image": "{}"}}]}})", path));
+        ASSERT_TRUE(getFixture().frameUntil([&] { return !inspect(getUi()).images.empty(); }));
+        getEngine().handleEvent({.type = platform::Event::Type::LowMemory, .memoryLevel = platform::Event::MemoryLevel::Warning});
+        getFixture().frames(1);
+        EXPECT_FALSE(inspect(getUi()).images.empty());
+        EXPECT_EQ(getUi().getImages().getBytes(), getContext().getImage(path, getBounds(*gui, "picture").getSize()).getResource()->getBytes());
+        getUi().unmount(*gui);
+    }
+
+    getFixture().frames(1);
+    getEngine().handleEvent({.type = platform::Event::Type::LowMemory, .memoryLevel = platform::Event::MemoryLevel::Warning});
+    getFixture().frames(1);
+    EXPECT_EQ(getUi().getImages().getBytes(), 0U);
 }
 
 } // namespace haylen::ui

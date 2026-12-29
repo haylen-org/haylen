@@ -14,11 +14,12 @@
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/graphics/TextureAssetOptions.hpp"
+#include "haylen/graphics/TextureResource.hpp"
 #include "haylen/graphics/VectorImage.hpp"
 
 namespace haylen::ui {
 
-ImageLibrary::ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget) : assets(assetManager), device(graphicsDevice), jobs(jobSystem), rasterBudget(budget) {}
+ImageLibrary::ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget) : assets(assetManager), device(graphicsDevice), jobs(jobSystem), spareBudget(budget) {}
 
 // What the UI drew once answers without asking the asset types, so a frame that draws it again allocates nothing.
 bool ImageLibrary::isVector(std::string_view path) const {
@@ -81,10 +82,6 @@ void ImageLibrary::remove(std::string_view name) {
     }
 
     if (const auto found = vectors.find(name); found != vectors.end()) {
-        for (const auto& [step, raster] : found->second.rasters) {
-            rasterBytes -= raster.bytes;
-        }
-
         vectors.erase(found);
     }
 }
@@ -172,9 +169,13 @@ void ImageLibrary::markWaiting() noexcept {
 void ImageLibrary::beginFrame() {
     ++frame;
 
-    if (rasterBytes > rasterBudget) {
-        release();
+    if (frame % kReleaseFrames == 0) {
+        release(spareBudget);
     }
+}
+
+void ImageLibrary::releaseUnshown() {
+    release(0);
 }
 
 // Image files load in the background with a filter, and each filter keeps its own textures, so a theme with another image filter loads the pictures again with it.
@@ -185,10 +186,11 @@ ImageLibrary::File& ImageLibrary::requestFile(std::string_view path, graphics::T
             throw std::runtime_error("The UI image \"" + std::string(path) + "\" could not be loaded. " + found->second.error);
         }
 
+        found->second.frame = frame;
         return found->second;
     }
 
-    File& file = loaded.emplace(std::string(path), File{}).first->second;
+    File& file = loaded.emplace(std::string(path), File{.texture = {}, .error = {}, .frame = frame}).first->second;
     file.load = assets.loadAsync<graphics::Texture>("texture", path, {.options = graphics::TextureAssetOptions::write({.filter = filter})});
 
     // clang-format off
@@ -262,10 +264,7 @@ void ImageLibrary::requestRaster(const std::string& path, Vector& vector, int st
 
         // A raster draws at the scale it was made for, so it needs no smaller copies.
         const graphics::Texture::Options options{.filter = graphics::Texture::Filter::Linear, .mipmaps = false};
-        const graphics::Image& pixels = result.getValue();
-        Raster raster{.texture = device.createTexture(pixels, options), .bytes = pixels.getPixels().size(), .frame = frame};
-        rasterBytes += raster.bytes;
-        entry.rasters.insert_or_assign(step, std::move(raster));
+        entry.rasters.insert_or_assign(step, Raster{.texture = device.createTexture(result.getValue(), options), .frame = frame});
     }, {.owner = lifetime.getLifetime()});
     // clang-format on
 }
@@ -278,26 +277,70 @@ int ImageLibrary::clampStep(const graphics::VectorImage& image, int step) const 
     return std::min(step, largestStep);
 }
 
-// The rasters drawn longest ago go first.
-void ImageLibrary::release() {
-    std::vector<Candidate> candidates;
-    for (auto& [path, vector] : vectors) {
+std::size_t ImageLibrary::getBytes() const noexcept {
+    std::size_t bytes = 0;
+    for (const auto& loaded : files) {
+        for (const auto& [path, file] : loaded) {
+            bytes += file.texture.isValid() ? file.texture.getResource()->getBytes() : 0;
+        }
+    }
+
+    for (const auto& [path, vector] : vectors) {
         for (const auto& [step, raster] : vector.rasters) {
-            if (raster.frame + 1 < frame) {
-                candidates.push_back({raster.frame, &vector, step});
+            bytes += raster.texture.getResource()->getBytes();
+        }
+    }
+
+    return bytes;
+}
+
+bool ImageLibrary::isSpare(const graphics::Texture& texture) noexcept {
+    return texture.isValid() && texture.getResource().use_count() == 1;
+}
+
+// The textures asked for longest ago go first. A picture that left loads again the next time a GUI shows it, and a document keeps its shapes, which take little beside its rasters.
+void ImageLibrary::release(std::size_t budget) {
+    std::size_t bytes = 0;
+    spares.clear();
+    for (auto& loaded : files) {
+        for (auto& [path, file] : loaded) {
+            if (isSpare(file.texture)) {
+                spares.push_back({.frame = file.frame, .bytes = file.texture.getResource()->getBytes(), .texture = &file.texture});
+                bytes += spares.back().bytes;
             }
         }
     }
 
-    std::ranges::sort(candidates, {}, &Candidate::frame);
-    for (const Candidate& candidate : candidates) {
-        if (rasterBytes <= rasterBudget) {
-            return;
+    for (auto& [path, vector] : vectors) {
+        for (auto& [step, raster] : vector.rasters) {
+            if (isSpare(raster.texture)) {
+                spares.push_back({.frame = raster.frame, .bytes = raster.texture.getResource()->getBytes(), .texture = &raster.texture});
+                bytes += spares.back().bytes;
+            }
+        }
+    }
+
+    if (bytes <= budget) {
+        return;
+    }
+
+    std::ranges::sort(spares, {}, &Spare::frame);
+    for (const Spare& spare : spares) {
+        if (bytes <= budget) {
+            break;
         }
 
-        const auto raster = candidate.vector->rasters.find(candidate.step);
-        rasterBytes -= raster->second.bytes;
-        candidate.vector->rasters.erase(raster);
+        *spare.texture = {};
+        bytes -= spare.bytes;
+    }
+
+    // What lost its texture leaves the library, so the next request loads it again.
+    for (auto& loaded : files) {
+        std::erase_if(loaded, [](const auto& entry) { return !entry.second.texture.isValid() && entry.second.error.empty() && !entry.second.load; });
+    }
+
+    for (auto& [path, vector] : vectors) {
+        std::erase_if(vector.rasters, [](const auto& entry) { return !entry.second.texture.isValid(); });
     }
 }
 

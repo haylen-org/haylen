@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "haylen/assets/Handle.hpp"
 #include "haylen/core/LifetimeSource.hpp"
@@ -30,13 +31,15 @@ class Device;
 
 namespace haylen::ui {
 
-// Loads the pictures of the UI in the background. Image files become textures with the filter a theme asks for, and SVG documents become rasters of the size they draw at, made on the job system in steps a quarter of an octave apart, so a picture stays sharp at any size and density. Rasters that no frame drew lately go once the rasters pass their memory budget.
+// Loads the pictures of the UI in the background. Image files become textures with the filter a theme asks for, and SVG documents become rasters of the size they draw at, made on the job system in steps a quarter of an octave apart, so a picture stays sharp at any size and density. A texture that nothing outside the library holds, such as one of a screen that closed, stays for the next screen that shows it while those textures fit a budget, and the ones asked for longest ago go first.
 class ImageLibrary final {
   public:
     static constexpr int kStepsPerOctave = 4;
-    static constexpr std::size_t kRasterBudget = std::size_t{64} * 1024U * 1024U;
+    // The most memory of the textures that nothing shows, and the frames between two looks for them.
+    static constexpr std::size_t kSpareBudget = std::size_t{64} * 1024U * 1024U;
+    static constexpr std::uint64_t kReleaseFrames = 60;
 
-    ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget = kRasterBudget);
+    ImageLibrary(assets::Manager& assetManager, graphics::Device& graphicsDevice, core::JobSystem& jobSystem, std::size_t budget = kSpareBudget);
 
     ImageLibrary(const ImageLibrary&) = delete;
     ImageLibrary& operator=(const ImageLibrary&) = delete;
@@ -67,8 +70,11 @@ class ImageLibrary final {
         return arrivals;
     }
 
-    // Counts the frames that tell which rasters were drawn lately, and releases the rasters drawn longest ago while the rasters pass the budget, keeping those of this frame and the one before.
+    // Counts the frames that tell which textures were asked for last, and once in `kReleaseFrames` releases those that nothing shows beyond the budget.
     void beginFrame();
+
+    // Releases every texture that nothing shows, as a low memory warning of the system asks.
+    void releaseUnshown();
 
     // Gives an image made at run time a name that every image value of the UI takes, such as the texture of a render target that a minimap renders into or a vector image built in code, in place of the image of that name. Names start with `@` and hold no `/`, which every path of the content of a plugin does. Throws `std::invalid_argument` for another name or an empty source.
     void setTexture(std::string_view name, graphics::Texture texture);
@@ -81,9 +87,8 @@ class ImageLibrary final {
     [[nodiscard]] static int getStep(float scale) noexcept;
     [[nodiscard]] static float getStepScale(int step) noexcept;
 
-    [[nodiscard]] std::size_t getRasterBytes() const noexcept {
-        return rasterBytes;
-    }
+    // The bytes of the textures of the pictures that the library holds, those of names aside.
+    [[nodiscard]] std::size_t getBytes() const noexcept;
 
   private:
     // Marks this frame as one that asked for a picture with nothing to draw yet.
@@ -93,12 +98,12 @@ class ImageLibrary final {
     struct File {
         graphics::Texture texture;
         std::string error;
+        std::uint64_t frame = 0;
         std::optional<assets::Handle<graphics::Texture>> load{};
     };
 
     struct Raster {
         graphics::Texture texture;
-        std::size_t bytes = 0;
         std::uint64_t frame = 0;
     };
 
@@ -110,11 +115,11 @@ class ImageLibrary final {
         std::set<int> pending{};
     };
 
-    // A raster that `release` may drop, with the frame that drew it last.
-    struct Candidate {
+    // A texture that nothing shows, with the frame that asked for it last.
+    struct Spare {
         std::uint64_t frame = 0;
-        Vector* vector = nullptr;
-        int step = 0;
+        std::size_t bytes = 0;
+        graphics::Texture* texture = nullptr;
     };
 
     [[nodiscard]] File& requestFile(std::string_view path, graphics::Texture::Filter filter);
@@ -123,7 +128,9 @@ class ImageLibrary final {
     [[nodiscard]] Vector& requestVector(std::string_view path);
     void requestRaster(const std::string& path, Vector& vector, int step);
     [[nodiscard]] int clampStep(const graphics::VectorImage& image, int step) const noexcept;
-    void release();
+    // Whether the library alone holds the texture, so no draw, recording or script shows it.
+    [[nodiscard]] static bool isSpare(const graphics::Texture& texture) noexcept;
+    void release(std::size_t budget);
 
     assets::Manager& assets;
     graphics::Device& device;
@@ -132,8 +139,8 @@ class ImageLibrary final {
     std::map<std::string, Vector, std::less<>> vectors;
     std::map<std::string, graphics::Texture, std::less<>> named;
     core::LifetimeSource lifetime;
-    std::size_t rasterBudget;
-    std::size_t rasterBytes = 0;
+    std::size_t spareBudget;
+    std::vector<Spare> spares;
     std::uint64_t frame = 1;
     std::uint64_t waitedFrame = 0;
     std::uint64_t waits = 0;
