@@ -49,12 +49,25 @@ haylen::localization::CatalogsClient LocalizationBinding::getCatalogs(lua_State*
     return lua::Runtime::getEngine(L).findClient<haylen::localization::CatalogsClient>();
 }
 
-int LocalizationBinding::add(lua_State* L) {
+// Adds the texts of a language with `addTexts(language, texts[, {owner}])`, and returns the connection that removes them.
+int LocalizationBinding::addTexts(lua_State* L) {
     const auto language = lua::Stack::read<std::string_view>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const haylen::core::Variant texts = lua::VariantConverter::read(L, 2, haylen::core::Variant::Kind::Map);
-    getCatalogs(L).add(language, texts);
-    return 0;
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kOwnerOptions});
+    HaylenOwner owner = 0;
+    const int holder = lua::Owners::pushOwner(L, fields);
+    haylen::core::Connection connection = lua::ContractValues::makeOwner(L, holder, owner);
+    try {
+        getCatalogs(L).addTexts(language, texts, owner);
+    } catch (...) {
+        connection.disconnect();
+        throw;
+    }
+
+    lua::Userdata::emplace<haylen::core::Connection>(L, std::move(connection));
+    lua::Owners::hold(L, holder);
+    return 1;
 }
 
 int LocalizationBinding::loadFolder(lua_State* L) {
@@ -387,7 +400,7 @@ int LocalizationBinding::addPluralRules(lua_State* L) {
         }
     }
 
-    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kRuleOptions});
+    const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kOwnerOptions});
     HaylenOwner owner = 0;
     const int holder = lua::Owners::pushOwner(L, fields);
     haylen::core::Connection connection = lua::ContractValues::makeOwner(L, holder, owner);
@@ -417,7 +430,7 @@ int LocalizationBinding::assetPath(lua_State* L) {
 
 int LocalizationBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"add", &lua::Binding::native<&add>}, {"loadFolder", &lua::Binding::native<&loadFolder>}, {"loadFolderAsync", &lua::Binding::native<&loadFolderAsync>}, {"setLanguage", &lua::Binding::native<&setLanguage>}, {"language", &lua::Binding::native<&language>}, {"followSystem", &lua::Binding::native<&followSystem>}, {"followingSystem", &lua::Binding::native<&followingSystem>}, {"setFallback", &lua::Binding::native<&setFallback>}, {"fallback", &lua::Binding::native<&fallback>}, {"setPseudo", &lua::Binding::native<&setPseudo>}, {"pseudo", &lua::Binding::native<&pseudo>}, {"languages", &lua::Binding::native<&languages>}, {"has", &lua::Binding::native<&has>}, {"text", &lua::Binding::native<&text>}, {"format", &lua::Binding::native<&format>}, {"findBestMatch", &lua::Binding::native<&findBestMatch>}, {"normalizeTag", &lua::Binding::native<&normalizeTag>}, {"direction", &lua::Binding::native<&direction>}, {"formatNumber", &lua::Binding::native<&formatNumber>}, {"formatDate", &lua::Binding::native<&formatDate>}, {"formatList", &lua::Binding::native<&formatList>}, {"pluralCategory", &lua::Binding::native<&pluralCategory>}, {"addPluralRules", &lua::Binding::native<&addPluralRules>}, {"firstDay", &lua::Binding::native<&firstDay>}, {"dayNames", &lua::Binding::native<&dayNames>}, {"monthNames", &lua::Binding::native<&monthNames>}, {"hourCycle", &lua::Binding::native<&hourCycle>}, {"assetPath", &lua::Binding::native<&assetPath>}, {nullptr, nullptr},
+        {"addTexts", &lua::Binding::native<&addTexts>}, {"loadFolder", &lua::Binding::native<&loadFolder>}, {"loadFolderAsync", &lua::Binding::native<&loadFolderAsync>}, {"setLanguage", &lua::Binding::native<&setLanguage>}, {"language", &lua::Binding::native<&language>}, {"followSystem", &lua::Binding::native<&followSystem>}, {"followingSystem", &lua::Binding::native<&followingSystem>}, {"setFallback", &lua::Binding::native<&setFallback>}, {"fallback", &lua::Binding::native<&fallback>}, {"setPseudo", &lua::Binding::native<&setPseudo>}, {"pseudo", &lua::Binding::native<&pseudo>}, {"languages", &lua::Binding::native<&languages>}, {"has", &lua::Binding::native<&has>}, {"text", &lua::Binding::native<&text>}, {"format", &lua::Binding::native<&format>}, {"findBestMatch", &lua::Binding::native<&findBestMatch>}, {"normalizeTag", &lua::Binding::native<&normalizeTag>}, {"direction", &lua::Binding::native<&direction>}, {"formatNumber", &lua::Binding::native<&formatNumber>}, {"formatDate", &lua::Binding::native<&formatDate>}, {"formatList", &lua::Binding::native<&formatList>}, {"pluralCategory", &lua::Binding::native<&pluralCategory>}, {"addPluralRules", &lua::Binding::native<&addPluralRules>}, {"firstDay", &lua::Binding::native<&firstDay>}, {"dayNames", &lua::Binding::native<&dayNames>}, {"monthNames", &lua::Binding::native<&monthNames>}, {"hourCycle", &lua::Binding::native<&hourCycle>}, {"assetPath", &lua::Binding::native<&assetPath>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;

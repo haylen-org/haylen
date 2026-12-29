@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `c70f453d407b21fff688f8d88edc1e70c3ec677879ba0a1254e899efb827e96d`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `bfe3e9e8c8e809d59c944ca513cd5fc7fba155db3c62c54f8ca4771cac57dfc7`.
 #pragma once
 
 #include <array>
@@ -140,10 +140,18 @@ class CatalogsClient final {
         failure.check(code, kName, "setFallback");
     }
 
-    void add(std::string_view language, const haylen::core::Variant& texts) const {
+    HaylenHandle addTexts(std::string_view language, const haylen::core::Variant& texts, HaylenOwner owner) const {
+        HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->add(self, haylen::core::ContractValues::toC(language), haylen::core::ContractValues::toC(texts), failure.getError());
-        failure.check(code, kName, "add");
+        const HaylenResult code = table->addTexts(self, haylen::core::ContractValues::toC(language), haylen::core::ContractValues::toC(texts), owner, &result, failure.getError());
+        failure.check(code, kName, "addTexts");
+        return result;
+    }
+
+    void removeTexts(HaylenHandle texts) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeTexts(self, texts, failure.getError());
+        failure.check(code, kName, "removeTexts");
     }
 
     [[nodiscard]] std::uint32_t getLanguageCount() const noexcept {

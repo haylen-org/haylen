@@ -104,8 +104,8 @@ TEST_F(CommandPaletteTest, RanksTheCommandsThatMatchTheQueryBestFirst) {
 // A query matches the translations of the texts, so a change of the language ranks the list again.
 TEST_F(CommandPaletteTest, RanksTheCommandsAgainWhenTheLanguageChanges) {
     localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
-    catalog.add("en", core::JsonReader(core::Json::parse(R"({"stop": "Stop", "open": "Open project"})"), "locale/texts.json"));
-    catalog.add("pt", core::JsonReader(core::Json::parse(R"({"stop": "Parar", "open": "Abrir projeto"})"), "locale/texts.json"));
+    catalog.addTexts("en", core::JsonReader(core::Json::parse(R"({"stop": "Stop", "open": "Open project"})"), "locale/texts.json"));
+    catalog.addTexts("pt", core::JsonReader(core::Json::parse(R"({"stop": "Parar", "open": "Abrir projeto"})"), "locale/texts.json"));
     catalog.setLanguage("en");
     auto gui = mountPalette(R"({"kind": "commandPalette", "id": "palette", "width": 400, "query": "pa", "commands": [{"id": "stop", "text": {"key": "stop"}}, {"id": "open", "text": {"key": "open"}}]})");
     EXPECT_TRUE(getRows().empty());

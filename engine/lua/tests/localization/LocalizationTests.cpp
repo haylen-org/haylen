@@ -25,19 +25,20 @@ TEST(LocalizationTest, LoadsLanguageFoldersFromThePackage) {
     EXPECT_EQ(fixture.lua("return localization.language() .. ' ' .. localization.fallback() .. ' ' .. #localization.languages()"), "en en 2");
     EXPECT_EQ(fixture.lua("return localization.text('hud.day', {day = 3}) .. ' / ' .. localization.text('hud.wood', {count = 1})"), "Day 3 / 1 log");
     EXPECT_EQ(fixture.lua("localization.setLanguage(localization.findBestMatch('pt_BR')) return localization.text('hud.day', {day = 4}) .. ' / ' .. localization.text('hud.wood', {count = 7})"), "Dia 4 / 7 logs");
-    EXPECT_EQ(fixture.lua("localization.add('fr', {hud = {day = 'Jour {day}'}}) localization.setFallback('fr') return localization.fallback() .. ' ' .. tostring(localization.has('hud.wood'))"), "fr false");
+    EXPECT_EQ(fixture.lua("localization.addTexts('fr', {hud = {day = 'Jour {day}'}}) localization.setFallback('fr') return localization.fallback() .. ' ' .. tostring(localization.has('hud.wood'))"), "fr false");
     EXPECT_EQ(fixture.lua("return tostring(localization.findBestMatch('de')) .. ' ' .. localization.text('nothing.here')"), "nil nothing.here");
     EXPECT_EQ(fixture.lua("return localization.format('Day {day} of {days}', {day = 2, days = 7}) .. ' / ' .. localization.format('No {day}')"), "Day 2 of 7 / No {day}");
     EXPECT_EQ(fixture.lua("localization.setPseudo(true) local text = localization.text('hud.day', {day = 5}) localization.setPseudo(false) return text .. ' ' .. tostring(localization.pseudo())"), "« Díá 5 . » false");
 
-    EXPECT_EQ(fixture.lua("localization.add('ar', {['@direction'] = 'rightToLeft', hud = {day = 'اليوم {day}'}}) return localization.direction('ar') .. ' ' .. localization.direction()"), "rightToLeft leftToRight");
+    EXPECT_EQ(fixture.lua("localization.addTexts('ar', {['@direction'] = 'rightToLeft', hud = {day = 'اليوم {day}'}}) return localization.direction('ar') .. ' ' .. localization.direction()"), "rightToLeft leftToRight");
+    EXPECT_EQ(fixture.lua("local patch = localization.addTexts('en', {hud = {day = 'Dawn {day}'}}) local shown = localization.format(localization.text('hud.day'), {day = 1}) patch:disconnect() return shown .. ' ' .. tostring(localization.text('hud.day') ~= 'Dawn {day}')"), "Dawn 1 true");
     EXPECT_NE(fixture.lua("localization.loadFolder('broken')").find("The file \"broken/en.json\" is not valid JSON. Check line 2, column 10."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.loadFolder('partial')").find("The key \"hud.day\" of \"partial/ja.json\" needs"), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(localization.findBestMatch('it'))"), "nil");
     EXPECT_NE(fixture.lua("localization.setLanguage('pt BR')").find("The language tag \"pt BR\" is not valid."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.setFallback('xx')").find("No localization table was added for \"xx\""), std::string::npos);
     EXPECT_EQ(fixture.lua("return localization.normalizeTag('zh_hant_tw')"), "zh-Hant-TW");
-    EXPECT_NE(fixture.lua("localization.add('de', {menu = {count = 3}})").find("menu.count"), std::string::npos);
+    EXPECT_NE(fixture.lua("localization.addTexts('de', {menu = {count = 3}})").find("menu.count"), std::string::npos);
 }
 
 TEST(LocalizationTest, RefusesFilesNotNamedAfterALanguage) {

@@ -1,9 +1,13 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
+#include "core/ConnectionHandles.hpp"
+#include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Owners.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/localization/CatalogsProvider.hpp"
@@ -17,13 +21,19 @@ class CatalogsService final : public CatalogsProvider {
   public:
     CatalogsService(const LocalizationPlugin& owner, Catalog& texts) noexcept : plugin(owner), catalog(texts) {}
 
+    // Takes the owners of the kernel, which turn the owners of the contract into the owners of the texts, once the engine starts the plugin.
+    void start(const core::Owners& value) noexcept {
+        owners = value;
+    }
+
     [[nodiscard]] std::string_view getLanguage() noexcept override;
     [[nodiscard]] std::string_view getFallback() noexcept override;
     void setLanguage(std::string_view language) override;
     void followSystem() noexcept override;
     [[nodiscard]] bool isFollowingSystem() noexcept override;
     void setFallback(std::string_view language) override;
-    void add(std::string_view language, const core::Variant& texts) override;
+    HaylenHandle addTexts(std::string_view language, const core::Variant& texts, HaylenOwner owner) override;
+    void removeTexts(HaylenHandle texts) override;
     [[nodiscard]] std::uint32_t getLanguageCount() noexcept override;
     [[nodiscard]] std::string_view getLanguageAt(std::uint32_t index) override;
     [[nodiscard]] std::string_view findBestMatch(std::string_view tag) override;
@@ -43,6 +53,8 @@ class CatalogsService final : public CatalogsProvider {
 
     const LocalizationPlugin& plugin;
     Catalog& catalog;
+    std::optional<core::Owners> owners;
+    core::ConnectionHandles added;
 
     // The text of the last call of `getText`, `getAssetPath` or `findBestMatch`, which the caller reads until its next call.
     std::string text;

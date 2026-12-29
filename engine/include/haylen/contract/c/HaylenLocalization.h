@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `cd7e004e892d721082a99ebeceb6e2c6d060a476530898a345d748e77e2b2a42`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `c5786b5bd8c39ae992ced1ffed41955a27b393fb49ddcc3a6e1e79e06a2eab61`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -120,8 +120,10 @@ typedef struct HaylenLocalizationCatalogsTable {
     bool (*isFollowingSystem)(void* self);
     // Picks the fallback language, whose texts fill the keys that the current language lacks, among the added languages.
     HaylenResult (*setFallback)(void* self, HaylenString language, HaylenError* error);
-    // Adds the texts of a language or merges them into the texts it has. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another.
-    HaylenResult (*add)(void* self, HaylenString language, HaylenVariant texts, HaylenError* error);
+    // Adds the texts of a language, which lie over the texts that it already has, key by key, until the owner ends or they are removed, when the texts under them show again. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another, and a language leaves the catalog with the last of its texts.
+    HaylenResult (*addTexts)(void* self, HaylenString language, HaylenVariant texts, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    // Removes the texts that `addTexts` added.
+    HaylenResult (*removeTexts)(void* self, HaylenHandle texts, HaylenError* error);
     // Counts the added languages.
     uint32_t (*getLanguageCount)(void* self);
     // Returns an added language by its place in the order the languages were first added.

@@ -13,6 +13,7 @@
 #include "haylen/core/Variant.hpp"
 #include "haylen/localization/Catalog.hpp"
 #include "haylen/localization/PluralRuleClient.hpp"
+#include "haylen/text/Direction.hpp"
 
 namespace haylen::localization {
 
@@ -30,7 +31,7 @@ class CatalogTest : public ::testing::Test {
     // Returns the sentence that refuses the table, or an empty text when the catalog adds it.
     [[nodiscard]] static std::string refusal(Catalog& catalog, const haylen::core::Json& table) {
         try {
-            catalog.add("en", texts(table));
+            catalog.addTexts("en", texts(table));
         } catch (const std::invalid_argument& error) {
             return error.what();
         }
@@ -38,22 +39,21 @@ class CatalogTest : public ::testing::Test {
         return {};
     }
 
-    [[nodiscard]] static Catalog makeEnglish() {
-        Catalog catalog;
+    static void addEnglish(Catalog& catalog) {
         // clang-format off
-        catalog.add("en", texts(haylen::core::Json::parse(R"({
+        catalog.addTexts("en", texts(haylen::core::Json::parse(R"({
             "menu": {"play": "Play", "quit": "Quit"},
             "greeting": "Hello, {name}!",
             "coins": {"zero": "No coins", "one": "{count} coin", "other": "{count} coins"},
             "trees": {"other": "{count} trees"}
         })")));
         // clang-format on
-        return catalog;
     }
 };
 
 TEST_F(CatalogTest, TranslatesFormatsAndPluralizes) {
-    const Catalog catalog = makeEnglish();
+    Catalog catalog;
+    addEnglish(catalog);
     EXPECT_EQ(catalog.getLanguage(), "en");
     EXPECT_EQ(catalog.getFallback(), "en");
     EXPECT_EQ(catalog.getText("menu.play"), "Play");
@@ -72,8 +72,9 @@ TEST_F(CatalogTest, TranslatesFormatsAndPluralizes) {
 }
 
 TEST_F(CatalogTest, TranslatesIntoAPseudoLanguageThatShowsOverflowAndGaps) {
-    Catalog catalog = makeEnglish();
-    catalog.add("en", texts(haylen::core::Json::parse(R"({"story": "[b]Once[/b] upon {{a}} time"})")));
+    Catalog catalog;
+    addEnglish(catalog);
+    catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"story": "[b]Once[/b] upon {{a}} time"})")));
     catalog.setPseudo(true);
     EXPECT_TRUE(catalog.isPseudo());
     EXPECT_EQ(catalog.getText("menu.play"), "« Pláý .. »");
@@ -93,9 +94,10 @@ TEST_F(CatalogTest, ShowsKeysUnchangedBeforeAnyLanguageIsAdded) {
 }
 
 TEST_F(CatalogTest, FallsBackAndMergesLanguages) {
-    Catalog catalog = makeEnglish();
-    catalog.add("pt-BR", texts(haylen::core::Json::parse(R"({"menu": {"play": "Jogar"}})")));
-    catalog.add("en", texts(haylen::core::Json::parse(R"({"menu": {"settings": "Settings"}})")));
+    Catalog catalog;
+    addEnglish(catalog);
+    catalog.addTexts("pt-BR", texts(haylen::core::Json::parse(R"({"menu": {"play": "Jogar"}})")));
+    catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"menu": {"settings": "Settings"}})")));
     EXPECT_EQ(catalog.getLanguages(), (std::vector<std::string>{"en", "pt-BR"}));
     EXPECT_EQ(catalog.getLanguage(), "en");
 
@@ -110,10 +112,44 @@ TEST_F(CatalogTest, FallsBackAndMergesLanguages) {
     EXPECT_THROW(catalog.setFallback("fr"), std::invalid_argument);
 }
 
-// A layer lies over the tables that "add" merged key by key, a higher layer over a lower one, in the current and then the fallback language, and its texts of another language wait until that language shows.
+// Added texts lie over the ones before them until their owner ends or their connection goes, in any order, and a language leaves with the last of its texts.
+TEST_F(CatalogTest, ShowsTheTextsUnderTheOnesThatLeave) {
+    Catalog catalog;
+    addEnglish(catalog);
+    haylen::core::LifetimeSource mod;
+    haylen::core::Connection patch = catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"@direction": "rightToLeft", "menu": {"play": "Start", "mods": "Mods"}})")), mod.getLifetime());
+    haylen::core::Connection top = catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"menu": {"play": "Go"}})")));
+    EXPECT_EQ(catalog.getText("menu.play"), "Go");
+    EXPECT_EQ(catalog.getDirection("en"), haylen::text::Direction::RightToLeft);
+
+    top.setBlocked(true);
+    EXPECT_EQ(catalog.getText("menu.play"), "Start");
+    top.setBlocked(false);
+
+    const std::uint64_t before = catalog.getRevision();
+    mod.end();
+    EXPECT_FALSE(patch.isConnected());
+    EXPECT_GT(catalog.getRevision(), before);
+    EXPECT_EQ(catalog.getText("menu.play"), "Go");
+    EXPECT_FALSE(catalog.has("menu.mods"));
+    EXPECT_EQ(catalog.getDirection("en"), haylen::text::Direction::LeftToRight);
+    top.disconnect();
+    EXPECT_EQ(catalog.getText("menu.play"), "Play");
+
+    haylen::core::Connection only = catalog.addTexts("pt", texts(haylen::core::Json::parse(R"({"menu": {"play": "Jogar"}})")));
+    catalog.setFallback("pt");
+    catalog.setLanguage("pt");
+    only.disconnect();
+    EXPECT_EQ(catalog.getLanguages(), std::vector<std::string>{"en"});
+    EXPECT_EQ(catalog.getLanguage(), "en");
+    EXPECT_EQ(catalog.getFallback(), "en");
+}
+
+// A layer lies over the added texts key by key, a higher layer over a lower one, in the current and then the fallback language, and its texts of another language wait until that language shows.
 TEST_F(CatalogTest, LaysLayersOverTheAddedTables) {
-    Catalog catalog = makeEnglish();
-    catalog.add("pt", texts(haylen::core::Json::parse(R"({"menu": {"play": "Jogar"}})")));
+    Catalog catalog;
+    addEnglish(catalog);
+    catalog.addTexts("pt", texts(haylen::core::Json::parse(R"({"menu": {"play": "Jogar"}})")));
     catalog.setLayer(2, "en", texts(haylen::core::Json::parse(R"({"menu": {"play": "Start"}})")));
     catalog.setLayer(1, "en", texts(haylen::core::Json::parse(R"({"menu": {"play": "Go", "quit": "Leave"}})")));
     catalog.setLayer(1, "pt_br", texts(haylen::core::Json::parse(R"({"menu": {"quit": "Sair"}})")));
@@ -136,19 +172,20 @@ TEST_F(CatalogTest, LaysLayersOverTheAddedTables) {
 
 TEST_F(CatalogTest, HandlesBracesAndGroupsThatLookLikePlurals) {
     Catalog catalog;
-    catalog.add("en", texts(haylen::core::Json::parse(R"({"note": "{{literal}} {missing} {flag} {n} {oops", "odd": {"several": "a", "other": "b"}})")));
+    catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"note": "{{literal}} {missing} {flag} {n} {oops", "odd": {"several": "a", "other": "b"}})")));
     EXPECT_EQ(catalog.getText("note", arguments({{"flag", true}, {"n", 3}})), "{literal} {missing} true 3 {oops");
     EXPECT_EQ(catalog.getText("odd.several"), "a");
     EXPECT_EQ(catalog.getText("odd.other"), "b");
     EXPECT_FALSE(catalog.has("odd"));
 
-    EXPECT_THROW(catalog.add("", texts(haylen::core::Json::object())), std::invalid_argument);
+    EXPECT_THROW(catalog.addTexts("", texts(haylen::core::Json::object())), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(catalog.getText("note", arguments(haylen::core::Json::array()))), std::invalid_argument);
 }
 
 // A wrong entry names the file of its language and the key of the entry.
 TEST_F(CatalogTest, NamesTheFileAndTheKeyOfAWrongEntry) {
-    Catalog catalog = makeEnglish();
+    Catalog catalog;
+    addEnglish(catalog);
     EXPECT_EQ(refusal(catalog, haylen::core::Json::parse(R"({"menu": {"count": 3}})")), "The key \"menu.count\" of \"locale/texts.json\" needs a text, a plural form or a group of entries, not 3.");
     EXPECT_EQ(refusal(catalog, haylen::core::Json::parse(R"({"@direction": "up"})")), "The key \"@direction\" of \"locale/texts.json\" needs \"leftToRight\" or \"rightToLeft\", not \"up\".");
     EXPECT_EQ(refusal(catalog, haylen::core::Json::array()), "The file \"locale/texts.json\" needs an object, not [].");
@@ -164,9 +201,10 @@ TEST_F(CatalogTest, RefusesTablesThatNestWithoutEnd) {
     text += R"("deep")";
     text.append(kLevels, '}');
 
-    Catalog catalog = makeEnglish();
+    Catalog catalog;
+    addEnglish(catalog);
     try {
-        catalog.add("en", texts(haylen::core::Json::parse(text)));
+        catalog.addTexts("en", texts(haylen::core::Json::parse(text)));
         ADD_FAILURE() << "A table that nests without end must be refused.";
     } catch (const std::invalid_argument& error) {
         EXPECT_TRUE(std::string(error.what()).ends_with("\" nests deeper than 32 levels.")) << error.what();
@@ -200,7 +238,7 @@ TEST_F(CatalogTest, NormalizesLanguageTags) {
 TEST_F(CatalogTest, MatchesLanguageTagsInOrder) {
     Catalog catalog;
     for (const char* language : {"en", "pt", "pt-PT", "es-MX", "es-AR", "zh-Hans", "zh-Hant-TW"}) {
-        catalog.add(language, texts(haylen::core::Json::object()));
+        catalog.addTexts(language, texts(haylen::core::Json::object()));
     }
 
     EXPECT_EQ(catalog.findBestMatch("PT_pt"), "pt-PT");
@@ -223,7 +261,7 @@ TEST_F(CatalogTest, MatchesLanguageTagsInOrder) {
 TEST_F(CatalogTest, MatchesTheScriptThatARegionImplies) {
     Catalog catalog;
     for (const char* language : {"zh-CN", "zh-TW"}) {
-        catalog.add(language, texts(haylen::core::Json::object()));
+        catalog.addTexts(language, texts(haylen::core::Json::object()));
     }
 
     EXPECT_EQ(catalog.findBestMatch("zh-Hant-HK"), "zh-TW");
@@ -235,9 +273,9 @@ TEST_F(CatalogTest, MatchesTheScriptThatARegionImplies) {
 // Without a choice of the app, the first language of the system with a close language wins, then the fallback, which is the first language added until the app names another.
 TEST_F(CatalogTest, FollowsTheLanguagesOfTheSystem) {
     Catalog catalog;
-    catalog.add("ja", texts(haylen::core::Json::object()));
-    catalog.add("en", texts(haylen::core::Json::object()));
-    catalog.add("pt_BR", texts(haylen::core::Json::object()));
+    catalog.addTexts("ja", texts(haylen::core::Json::object()));
+    catalog.addTexts("en", texts(haylen::core::Json::object()));
+    catalog.addTexts("pt_BR", texts(haylen::core::Json::object()));
     EXPECT_TRUE(catalog.isFollowingSystem());
     EXPECT_EQ(catalog.getLanguage(), "ja");
     EXPECT_EQ(catalog.getLanguages(), (std::vector<std::string>{"ja", "en", "pt-BR"}));
@@ -250,7 +288,7 @@ TEST_F(CatalogTest, FollowsTheLanguagesOfTheSystem) {
     EXPECT_EQ(catalog.getLanguage(), "en");
 
     // A language added later that is closer to the system takes over.
-    catalog.add("de-DE", texts(haylen::core::Json::object()));
+    catalog.addTexts("de-DE", texts(haylen::core::Json::object()));
     EXPECT_EQ(catalog.getLanguage(), "de-DE");
     EXPECT_THROW(catalog.setSystemLanguages(std::vector<std::string>{"not a tag"}), std::invalid_argument);
 }
@@ -261,9 +299,9 @@ TEST_F(CatalogTest, KeepsTheChoiceOfTheAppUntilItFollowsTheSystemAgain) {
     catalog.setLanguage("PT_br");
     EXPECT_FALSE(catalog.isFollowingSystem());
     EXPECT_EQ(catalog.getLanguage(), "");
-    catalog.add("en", texts(haylen::core::Json::object()));
+    catalog.addTexts("en", texts(haylen::core::Json::object()));
     EXPECT_EQ(catalog.getLanguage(), "en");
-    catalog.add("pt-BR", texts(haylen::core::Json::object()));
+    catalog.addTexts("pt-BR", texts(haylen::core::Json::object()));
     EXPECT_EQ(catalog.getLanguage(), "pt-BR");
 
     catalog.setSystemLanguages(std::vector<std::string>{"en-GB"});
@@ -278,9 +316,10 @@ TEST_F(CatalogTest, KeepsTheChoiceOfTheAppUntilItFollowsTheSystemAgain) {
 
 // A table declares the direction of its language, which is left to right until a table says otherwise.
 TEST_F(CatalogTest, DeclaresTheDirectionOfALanguage) {
-    Catalog catalog = makeEnglish();
-    catalog.add("ar", texts(haylen::core::Json::parse(R"({"@direction": "rightToLeft", "menu": {"play": "العب"}})")));
-    catalog.add("ar", texts(haylen::core::Json::parse(R"({"menu": {"quit": "خروج"}})")));
+    Catalog catalog;
+    addEnglish(catalog);
+    catalog.addTexts("ar", texts(haylen::core::Json::parse(R"({"@direction": "rightToLeft", "menu": {"play": "العب"}})")));
+    catalog.addTexts("ar", texts(haylen::core::Json::parse(R"({"menu": {"quit": "خروج"}})")));
     EXPECT_EQ(catalog.getDirection("en"), haylen::text::Direction::LeftToRight);
     EXPECT_EQ(catalog.getDirection("ar"), haylen::text::Direction::RightToLeft);
     catalog.setLanguage("ar");
@@ -290,8 +329,9 @@ TEST_F(CatalogTest, DeclaresTheDirectionOfALanguage) {
 }
 
 TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds) {
-    Catalog catalog = makeEnglish();
-    catalog.add("pt-BR", texts(haylen::core::Json::parse(R"({"coins": {"one": "{count} moeda", "many": "{count} moedas", "other": "{count} moedonas"}})")));
+    Catalog catalog;
+    addEnglish(catalog);
+    catalog.addTexts("pt-BR", texts(haylen::core::Json::parse(R"({"coins": {"one": "{count} moeda", "many": "{count} moedas", "other": "{count} moedonas"}})")));
     catalog.setLanguage("pt-BR");
     EXPECT_EQ(catalog.getText("coins", arguments({{"count", 7}})), "7 moedonas");
 
@@ -314,15 +354,16 @@ TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds)
 
 // A rule counts while a text is written, so a text keeps the rule and the forms that it began with, whatever the rule does to the catalog.
 TEST_F(CatalogTest, WritesATextWhoseRuleReplacesItselfAndAddsTexts) {
-    Catalog catalog = makeEnglish();
-    catalog.add("en", texts(haylen::core::Json::parse(R"({"pears": {"one": "one pear", "other": "many pears"}})")));
+    Catalog catalog;
+    addEnglish(catalog);
+    catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"pears": {"one": "one pear", "other": "many pears"}})")));
     haylen::core::Connection own;
     const Catalog::PluralRule later{.select = [](double) { return PluralRuleClient::Category::Other; }, .selectOrdinal = {}};
     // clang-format off
     const auto select = [&](double) {
         own.disconnect();
         own = catalog.addPluralRule("en", later, {});
-        catalog.add("en", texts(haylen::core::Json::parse(R"({"plums": "plums"})")));
+        catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"plums": "plums"})")));
         return PluralRuleClient::Category::One;
     };
     // clang-format on

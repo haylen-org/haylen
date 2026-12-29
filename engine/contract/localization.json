@@ -128,13 +128,25 @@
           ]
         },
         {
-          "name": "add",
-          "documentation": "Adds the texts of a language or merges them into the texts it has. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another.",
+          "name": "addTexts",
+          "documentation": "Adds the texts of a language, which lie over the texts that it already has, key by key, until the owner ends or they are removed, when the texts under them show again. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another, and a language leaves the catalog with the last of its texts.",
+          "registration": "service",
           "thread": "frame",
-          "errors": ["invalid"],
+          "errors": ["invalid", "stale"],
           "parameters": [
             {"name": "language", "type": "string", "documentation": "The language tag, written with `-` or `_` in any case."},
-            {"name": "texts", "type": "variant", "documentation": "The map of the texts by their keys."}
+            {"name": "texts", "type": "variant", "documentation": "The map of the texts by their keys."},
+            {"name": "owner", "type": "owner", "documentation": "The owner of the texts."}
+          ],
+          "returns": {"type": "handle<Texts>", "documentation": "The handle of the texts, which `removeTexts` takes."}
+        },
+        {
+          "name": "removeTexts",
+          "documentation": "Removes the texts that `addTexts` added.",
+          "thread": "frame",
+          "errors": ["stale"],
+          "parameters": [
+            {"name": "texts", "type": "handle<Texts>", "documentation": "The handle of the texts."}
           ]
         },
         {

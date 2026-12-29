@@ -91,8 +91,8 @@ TEST_F(LocalizationFormatTest, FormatsAndPicksPluralFormsFromLua) {
     // clang-format off
     fixture.runLua(R"(
         localization = require('haylen.localization')
-        localization.add('en', {place = {one = '{count}st', two = '{count}nd', few = '{count}rd', other = '{count}th'}})
-        localization.add('ru', {apples = {one = '{count} яблоко', few = '{count} яблока', many = '{count} яблок', other = '{count} яблока'}})
+        localization.addTexts('en', {place = {one = '{count}st', two = '{count}nd', few = '{count}rd', other = '{count}th'}})
+        localization.addTexts('ru', {apples = {one = '{count} яблоко', few = '{count} яблока', many = '{count} яблок', other = '{count} яблока'}})
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return localization.text('place', {count = 22, ordinal = true}) .. ' ' .. localization.text('place', {count = 13, ordinal = true})"), "22nd 13th");
@@ -134,7 +134,7 @@ TEST_F(LocalizationFormatTest, PicksPluralFormsByTheRulesThatAScriptAdds) {
     // clang-format off
     fixture.runLua(R"(
         localization = require('haylen.localization')
-        localization.add('tlh', {stars = {one = '{count} star', few = '{count} stars of a cluster', other = '{count} stars'}})
+        localization.addTexts('tlh', {stars = {one = '{count} star', few = '{count} stars of a cluster', other = '{count} stars'}})
         localization.setLanguage('tlh')
         rules = {
             select = function(self, count) return count % 3 == 0 and 'few' or 'other' end,
@@ -165,7 +165,7 @@ TEST_F(LocalizationFormatTest, FormatsThroughTheFormatterOfAPlugin) {
     fixture.runLua("localization = require('haylen.localization')");
     EXPECT_EQ(fixture.lua("return localization.formatNumber(5) .. ', ' .. localization.formatDate(0) .. ', ' .. localization.formatList({'a', 'b'})"), "a number, a moment, a list");
     EXPECT_EQ(fixture.lua("return localization.firstDay() .. ' ' .. localization.hourCycle() .. ' ' .. localization.monthNames()[1]"), "wednesday h23 a month in en");
-    EXPECT_EQ(fixture.lua("localization.add('de', {}) return localization.monthNames()[1]"), "a month in de");
+    EXPECT_EQ(fixture.lua("localization.addTexts('de', {}) return localization.monthNames()[1]"), "a month in de");
 }
 
 } // namespace haylen::lua::localization

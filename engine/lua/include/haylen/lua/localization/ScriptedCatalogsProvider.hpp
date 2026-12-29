@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `43fff407af1df77a1d919d5ee9f6754be9379191ba2e6c24f35e434663168745`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8a950a5ecc7da662e908e53cbdc97eedbd474f63dde88bb4927ba7ad62511f4d`.
 #pragma once
 
 #include <exception>
@@ -32,7 +32,7 @@ class ScriptedCatalogsProvider final : public haylen::localization::CatalogsProv
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"getLanguage", "getFallback", "setLanguage", "followSystem", "isFollowingSystem", "setFallback", "add", "getLanguageCount", "getLanguageAt", "findBestMatch", "isRightToLeft", "selectPlural", "selectOrdinal", "setPseudo", "isPseudo", "getRevision", "has", "getText", "getAssetPath"});
+        return nameMissing(L, index, {"getLanguage", "getFallback", "setLanguage", "followSystem", "isFollowingSystem", "setFallback", "addTexts", "removeTexts", "getLanguageCount", "getLanguageAt", "findBestMatch", "isRightToLeft", "selectPlural", "selectOrdinal", "setPseudo", "isPseudo", "getRevision", "has", "getText", "getAssetPath"});
     }
 
     [[nodiscard]] std::string_view getLanguage() noexcept override {
@@ -112,12 +112,25 @@ class ScriptedCatalogsProvider final : public haylen::localization::CatalogsProv
         // clang-format on
     }
 
-    void add(std::string_view language, const haylen::core::Variant& texts) override {
+    HaylenHandle addTexts(std::string_view language, const haylen::core::Variant& texts, HaylenOwner owner) override {
+        HaylenHandle result{};
         // clang-format off
-        runMethod("add", [&](lua_State* L) {
+        runMethod("addTexts", [&](lua_State* L) {
             haylen::lua::Stack::push(L, language);
             haylen::lua::VariantConverter::push(L, texts);
-            callMethod(L, 2, 0);
+            haylen::lua::ContractValues::pushOwner(L, owner);
+            callMethod(L, 3, 1);
+            result = haylen::lua::Stack::read<HaylenHandle>(L, -1);
+        });
+        // clang-format on
+        return result;
+    }
+
+    void removeTexts(HaylenHandle texts) override {
+        // clang-format off
+        runMethod("removeTexts", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, texts);
+            callMethod(L, 1, 0);
         });
         // clang-format on
     }

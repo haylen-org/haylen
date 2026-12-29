@@ -140,7 +140,7 @@ class StageRunnerTest : public ::testing::Test {
             }
 
             localization::Catalog& catalog = engine.getService<localization::Catalog>();
-            catalog.add("pt", JsonReader(Json{{"hello", "Olá"}}, "locale/texts.json"));
+            catalog.addTexts("pt", JsonReader(Json{{"hello", "Olá"}}, "locale/texts.json"));
             catalog.setLanguage("pt");
         }
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `54abfdd2c36adf135949ed178a9c5f2fbf087a73d8ba6e680ceecf4d5b8af540`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4fe86edc5a18ee793f4956e4e737dbe9a1f9c837ad16b5a3e2a7dd819a93f685`.
 #pragma once
 
 #include <array>
@@ -20,8 +20,8 @@ class CatalogsClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 20> methods{{
-            {"getLanguage", &getLanguage}, {"getFallback", &getFallback}, {"setLanguage", &setLanguage}, {"followSystem", &followSystem}, {"isFollowingSystem", &isFollowingSystem}, {"setFallback", &setFallback}, {"add", &add}, {"getLanguageCount", &getLanguageCount}, {"getLanguageAt", &getLanguageAt}, {"findBestMatch", &findBestMatch}, {"isRightToLeft", &isRightToLeft}, {"selectPlural", &selectPlural}, {"selectOrdinal", &selectOrdinal}, {"setPseudo", &setPseudo}, {"isPseudo", &isPseudo}, {"getRevision", &getRevision}, {"has", &has}, {"getText", &getText}, {"getAssetPath", &getAssetPath}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 21> methods{{
+            {"getLanguage", &getLanguage}, {"getFallback", &getFallback}, {"setLanguage", &setLanguage}, {"followSystem", &followSystem}, {"isFollowingSystem", &isFollowingSystem}, {"setFallback", &setFallback}, {"addTexts", &addTexts}, {"removeTexts", &removeTexts}, {"getLanguageCount", &getLanguageCount}, {"getLanguageAt", &getLanguageAt}, {"findBestMatch", &findBestMatch}, {"isRightToLeft", &isRightToLeft}, {"selectPlural", &selectPlural}, {"selectOrdinal", &selectOrdinal}, {"setPseudo", &setPseudo}, {"isPseudo", &isPseudo}, {"getRevision", &getRevision}, {"has", &has}, {"getText", &getText}, {"getAssetPath", &getAssetPath}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -94,14 +94,27 @@ class CatalogsClientBinding final {
         // clang-format on
     }
 
-    static int add(lua_State* L) {
+    static int addTexts(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto language = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto texts = haylen::lua::VariantConverter::read(L, 3);
-            client.add(language, texts);
+            const auto owner = haylen::lua::ContractValues::readOwner(L, 4);
+            const auto result = client.addTexts(language, texts, owner);
+            haylen::lua::Stack::push(L, result);
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int removeTexts(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::localization::CatalogsClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto texts = haylen::lua::Stack::read<HaylenHandle>(L, 2);
+            client.removeTexts(texts);
             return 0;
         });
         // clang-format on

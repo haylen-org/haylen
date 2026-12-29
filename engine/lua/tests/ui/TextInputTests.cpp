@@ -762,7 +762,7 @@ TEST_F(TextInputTest, WritesTheTextsOfTheUiInTheLanguageOfTheApp) {
     // clang-format off
     fixture.runLua(R"(
         local localization = require('haylen.localization')
-        localization.add('pt-BR', {haylen = {ui = {selectAll = 'Selecionar tudo', remove = 'Remover', controls = {key = {leftShift = 'Shift esquerdo'}}}}})
+        localization.addTexts('pt-BR', {haylen = {ui = {selectAll = 'Selecionar tudo', remove = 'Remover', controls = {key = {leftShift = 'Shift esquerdo'}}}}})
         localization.setLanguage('pt-BR')
     )");
     // clang-format on

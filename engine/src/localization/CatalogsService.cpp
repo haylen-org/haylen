@@ -48,13 +48,18 @@ void CatalogsService::setFallback(std::string_view language) {
     }
 }
 
-void CatalogsService::add(std::string_view language, const core::Variant& texts) {
+HaylenHandle CatalogsService::addTexts(std::string_view language, const core::Variant& texts, HaylenOwner owner) {
+    const core::Lifetime lifetime = owners->toLifetime(owner);
     try {
         const core::Json table = core::VariantJson::toJson(texts);
-        catalog.add(std::string(language), core::JsonReader::fromTable(table, "localization.add"));
+        return added.add(catalog.addTexts(std::string(language), core::JsonReader::fromTable(table, "localization.addTexts"), lifetime));
     } catch (const std::invalid_argument& error) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, error.what());
     }
+}
+
+void CatalogsService::removeTexts(HaylenHandle texts) {
+    added.remove(texts, std::format("The texts {} of the catalog", texts));
 }
 
 std::uint32_t CatalogsService::getLanguageCount() noexcept {

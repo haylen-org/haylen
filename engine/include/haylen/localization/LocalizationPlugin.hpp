@@ -79,6 +79,9 @@ class LocalizationPlugin final : public core::Plugin {
     void loadNewFiles(std::span<const std::string> paths);
     void addConfiguredLanguages();
 
+    // Puts the texts of a language file in the place of the ones that the file gave before.
+    void showFile(const std::string& path, const LanguageFile& file);
+
     // Loads the texts of the configured languages whose files came to the device since the last call.
     void loadArrivedLanguages();
 
@@ -89,6 +92,9 @@ class LocalizationPlugin final : public core::Plugin {
     std::unique_ptr<PluralRulesService> pluralRules;
     std::set<std::string, std::less<>> folders;
     std::map<std::string, File, std::less<>> loadedFiles;
+
+    // The texts of the loaded files in the catalog, by the paths of the files.
+    std::map<std::string, core::Connection, std::less<>> fileTexts;
 
     // The files of the configured languages that are still on their way to the device.
     std::vector<std::string> awaited;

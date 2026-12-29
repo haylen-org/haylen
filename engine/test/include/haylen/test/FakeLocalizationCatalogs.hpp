@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `9c12d7048e795772d871e05cc272bacd968aa962dd628a2dcdebb6f405dd3b68`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `a90c75ac6b6faac6a99abb81ef656a90199f4e62cac9f9fff29f267bc2cecc5a`.
 #pragma once
 
 #include <functional>
@@ -19,7 +19,8 @@ class FakeLocalizationCatalogs final : public haylen::localization::CatalogsProv
         std::function<void()> followSystem;
         std::function<bool()> isFollowingSystem;
         std::function<void(std::string_view language)> setFallback;
-        std::function<void(std::string_view language, const haylen::core::Variant& texts)> add;
+        std::function<HaylenHandle(std::string_view language, const haylen::core::Variant& texts, HaylenOwner owner)> addTexts;
+        std::function<void(HaylenHandle texts)> removeTexts;
         std::function<std::uint32_t()> getLanguageCount;
         std::function<std::string_view(std::uint32_t index)> getLanguageAt;
         std::function<std::string_view(std::string_view tag)> findBestMatch;
@@ -82,10 +83,18 @@ class FakeLocalizationCatalogs final : public haylen::localization::CatalogsProv
         }
     }
 
-    void add(std::string_view language, const haylen::core::Variant& texts) override {
-        calls.emplace_back("add");
-        if (answers.add) {
-            answers.add(language, texts);
+    HaylenHandle addTexts(std::string_view language, const haylen::core::Variant& texts, HaylenOwner owner) override {
+        calls.emplace_back("addTexts");
+        if (answers.addTexts) {
+            return answers.addTexts(language, texts, owner);
+        }
+        return {};
+    }
+
+    void removeTexts(HaylenHandle texts) override {
+        calls.emplace_back("removeTexts");
+        if (answers.removeTexts) {
+            answers.removeTexts(texts);
         }
     }
 

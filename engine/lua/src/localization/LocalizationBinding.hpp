@@ -25,7 +25,7 @@ class LocalizationBinding final {
     static constexpr std::array<std::string_view, 2> kPluralOptions{"ordinal", "language"};
     static constexpr std::array<std::string_view, 2> kNameOptions{"width", "language"};
     static constexpr std::array<std::string_view, 1> kLanguageOptions{"language"};
-    static constexpr std::array<std::string_view, 1> kRuleOptions{"owner"};
+    static constexpr std::array<std::string_view, 1> kOwnerOptions{"owner"};
     static constexpr std::array<const char*, 2> kRuleMethods{"select", "selectOrdinal"};
 
     // The catalog that the engine chose, whose client answers `unsupported` with its sentence where no plugin provides one.
@@ -43,7 +43,7 @@ class LocalizationBinding final {
     // Reads the `width` of names from the option table at the index, which also takes `language`, the long names by default.
     [[nodiscard]] static haylen::localization::FormatterClient::Width readWidth(const std::optional<lua::Options>& fields);
 
-    static int add(lua_State* L);
+    static int addTexts(lua_State* L);
     static int loadFolder(lua_State* L);
     static int loadFolderAsync(lua_State* L);
     static int setLanguage(lua_State* L);

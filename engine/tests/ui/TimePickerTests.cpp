@@ -23,8 +23,8 @@ class TimePickerTest : public ::testing::Test, public test::UiFixture {
     void SetUp() override {
         getFixture().device().setAccessibilityTreeWanted(true);
         localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
-        catalog.add("en", core::JsonReader(core::Json::object(), "locale/texts.json"));
-        catalog.add("de", core::JsonReader(core::Json::object(), "locale/texts.json"));
+        catalog.addTexts("en", core::JsonReader(core::Json::object(), "locale/texts.json"));
+        catalog.addTexts("de", core::JsonReader(core::Json::object(), "locale/texts.json"));
         catalog.setLanguage("en");
     }
 

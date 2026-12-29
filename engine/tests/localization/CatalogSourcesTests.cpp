@@ -169,7 +169,7 @@ TEST_F(CatalogSourcesTest, RefusesTextsThatALanguageFileCouldNotHold) {
 // A plugin reaches every part of the catalog that the app reaches, so a plugin that provides the service in its place replaces all of it.
 TEST_F(CatalogSourcesTest, AddsLanguagesAndChangesWhatTheTextsShow) {
     const std::uint64_t first = catalogs.getRevision();
-    catalogs.add("ar_eg", core::Variant::fromMap({{"@direction", core::Variant::fromString("rightToLeft")}, {"menu", core::Variant::fromMap({{"play", core::Variant::fromString("العب")}})}}));
+    catalogs.addTexts("ar_eg", core::Variant::fromMap({{"@direction", core::Variant::fromString("rightToLeft")}, {"menu", core::Variant::fromMap({{"play", core::Variant::fromString("العب")}})}}), test::Owners::make(fixture.engine()));
     EXPECT_GT(catalogs.getRevision(), first);
 
     std::vector<std::string> languages;
@@ -201,7 +201,7 @@ TEST_F(CatalogSourcesTest, AddsLanguagesAndChangesWhatTheTextsShow) {
     catalogs.setPseudo(false);
     catalogs.followSystem();
     EXPECT_TRUE(catalogs.isFollowingSystem());
-    EXPECT_EQ(refusalOf([&] { catalogs.add("de", core::Variant::fromList({})); }), "The table of \"localization.add\" needs an object, not [].");
+    EXPECT_EQ(refusalOf([&] { catalogs.addTexts("de", core::Variant::fromList({}), test::Owners::make(fixture.engine())); }), "The table of \"localization.addTexts\" needs an object, not [].");
 }
 
 // A picture or a voiced line has a file of its own in the languages that need one, and the common file serves the others.

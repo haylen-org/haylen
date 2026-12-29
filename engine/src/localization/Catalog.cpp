@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -216,33 +217,84 @@ std::optional<text::Direction> Catalog::read(const core::JsonReader& table, Tabl
     return direction;
 }
 
-void Catalog::add(const std::string& name, const core::JsonReader& table) {
+Catalog::~Catalog() {
+    for (const std::shared_ptr<Addition>& addition : additions) {
+        addition->ending.disconnect();
+        addition->catalog = nullptr;
+    }
+}
+
+core::Connection Catalog::addTexts(const std::string& name, const core::JsonReader& table, core::Lifetime owner) {
     if (name.empty()) {
         throw std::invalid_argument("A localization table needs a language.");
     }
 
-    const std::string tag = LanguageTag::normalize(name);
+    auto addition = std::make_shared<Addition>();
+    addition->language = LanguageTag::normalize(name);
     Table entries;
-    const std::optional<text::Direction> direction = read(table, entries);
+    addition->direction = read(table, entries);
 
-    Table& known = tables[tag];
+    Texts& kept = texts[addition->language];
     for (auto& [key, value] : entries) {
-        known.insert_or_assign(key, std::move(value));
+        kept[key].push_back({.source = addition.get(), .value = std::move(value)});
     }
 
-    if (direction) {
-        directions.insert_or_assign(tag, *direction);
-    }
-
-    if (std::ranges::find(languages, tag) == languages.end()) {
-        languages.push_back(tag);
+    if (std::ranges::find(languages, addition->language) == languages.end()) {
+        languages.push_back(addition->language);
     }
 
     if (fallback.empty()) {
-        fallback = tag;
+        fallback = addition->language;
+    }
+
+    addition->catalog = this;
+    additions.push_back(addition);
+
+    // clang-format off
+    addition->ending = owner.onEnd([weak = std::weak_ptr<Addition>(addition)] {
+        if (const std::shared_ptr<Addition> ended = weak.lock()) {
+            ended->disconnect();
+        }
+    });
+    // clang-format on
+
+    resolveLanguage();
+    return core::Connection(addition);
+}
+
+void Catalog::remove(const Addition& addition) {
+    const std::string tag = addition.language;
+    Texts& kept = texts.find(tag)->second;
+    for (auto entry = kept.begin(); entry != kept.end();) {
+        std::erase_if(entry->second, [&addition](const Text& text) { return text.source == &addition; });
+        entry = entry->second.empty() ? kept.erase(entry) : std::next(entry);
+    }
+
+    std::erase_if(additions, [&addition](const std::shared_ptr<Addition>& candidate) { return candidate.get() == &addition; });
+    if (std::ranges::none_of(additions, [&tag](const std::shared_ptr<Addition>& candidate) { return candidate->language == tag; })) {
+        texts.erase(tag);
+        std::erase(languages, tag);
+        if (fallback == tag) {
+            fallback = languages.empty() ? std::string() : languages.front();
+        }
     }
 
     resolveLanguage();
+}
+
+// The catalog lets go of the link that it calls from, which the caller holds.
+void Catalog::Addition::disconnect() {
+    if (Catalog* owner = std::exchange(catalog, nullptr)) {
+        ending.disconnect();
+        owner->remove(*this);
+    }
+}
+
+void Catalog::Addition::setBlocked(bool value) {
+    if (value != blocked && catalog != nullptr) {
+        blocked = value;
+        ++catalog->revision;
+    }
 }
 
 void Catalog::setLayer(std::uint64_t layer, const std::string& name, const core::JsonReader& table) {
@@ -256,12 +308,12 @@ void Catalog::setLayer(std::uint64_t layer, const std::string& name, const core:
 
     auto place = std::ranges::lower_bound(layers, layer, {}, &Layer::number);
     if (place == layers.end() || place->number != layer) {
-        place = layers.insert(place, Layer{.number = layer, .tables = {}});
+        place = layers.insert(place, Layer{.number = layer, .tables = {}, .directions = {}});
     }
 
     place->tables.insert_or_assign(tag, std::move(entries));
     if (direction) {
-        directions.insert_or_assign(tag, *direction);
+        place->directions.insert_or_assign(tag, *direction);
     }
 
     ++revision;
@@ -273,7 +325,7 @@ void Catalog::removeLayer(std::uint64_t layer) {
 }
 
 void Catalog::requireLanguage(std::string_view name) const {
-    if (!tables.contains(name)) {
+    if (!texts.contains(name)) {
         throw std::invalid_argument("No localization table was added for \"" + std::string(name) + "\".");
     }
 }
@@ -323,8 +375,19 @@ void Catalog::setFallback(std::string_view value) {
 text::Direction Catalog::getDirection(std::string_view name) const {
     const std::string tag = LanguageTag::normalize(name);
     requireLanguage(tag);
-    const auto found = directions.find(tag);
-    return found != directions.end() ? found->second : text::Direction::LeftToRight;
+    for (const Layer& layer : std::views::reverse(layers)) {
+        if (const auto found = layer.directions.find(tag); found != layer.directions.end()) {
+            return found->second;
+        }
+    }
+
+    for (const std::shared_ptr<Addition>& addition : std::views::reverse(additions)) {
+        if (addition->language == tag && addition->direction && !addition->blocked) {
+            return *addition->direction;
+        }
+    }
+
+    return text::Direction::LeftToRight;
 }
 
 core::Connection Catalog::addPluralRule(std::string_view name, PluralRule rule, core::Lifetime owner) {
@@ -408,7 +471,7 @@ void Catalog::AddedRule::setBlocked(bool value) {
     }
 }
 
-// The layers lie over the tables that `add` merged, the highest first, in the current language and then in the fallback language.
+// The layers lie over the added texts, the highest first, in the current language and then in the fallback language.
 std::pair<const core::Json*, const std::string*> Catalog::find(std::string_view key) const {
     for (const std::string* candidate : {&language, &fallback}) {
         for (const Layer& layer : std::views::reverse(layers)) {
@@ -417,12 +480,27 @@ std::pair<const core::Json*, const std::string*> Catalog::find(std::string_view 
             }
         }
 
-        if (const core::Json* entry = findEntry(tables, *candidate, key)) {
+        if (const core::Json* entry = findText(*candidate, key)) {
             return {entry, candidate};
         }
     }
 
     return {nullptr, nullptr};
+}
+
+const core::Json* Catalog::findText(std::string_view tag, std::string_view key) const {
+    const auto kept = texts.find(tag);
+    if (kept == texts.end()) {
+        return nullptr;
+    }
+
+    const auto entry = kept->second.find(key);
+    if (entry == kept->second.end()) {
+        return nullptr;
+    }
+
+    const auto shown = std::ranges::find_if(entry->second.rbegin(), entry->second.rend(), [](const Text& text) { return !text.source->blocked; });
+    return shown != entry->second.rend() ? &shown->value : nullptr;
 }
 
 const core::Json* Catalog::findEntry(const Tables& source, std::string_view tag, std::string_view key) {

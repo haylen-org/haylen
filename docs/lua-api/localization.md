@@ -34,9 +34,9 @@ A language table maps keys to texts. Nested tables become dotted keys, so the ta
 }
 ```
 
-A table is a plural form, such as `hud.wood` above, when its keys are only plural categories and its values are all texts. The categories are `zero`, `one`, `two`, `few`, `many` and `other`, and `other` must be there. Any other table is a group of entries. Any value that is not a text, a plural form or a group, such as a number, a boolean or a list, raises `The key "<key>" of the table of "localization.add" needs a text, a plural form or a group of entries, not <value>.`, and a file names itself instead, such as `The key "<key>" of "locale/en.json" needs ...`.
+A table is a plural form, such as `hud.wood` above, when its keys are only plural categories and its values are all texts. The categories are `zero`, `one`, `two`, `few`, `many` and `other`, and `other` must be there. Any other table is a group of entries. Any value that is not a text, a plural form or a group, such as a number, a boolean or a list, raises `The key "<key>" of the table of "localization.addTexts" needs a text, a plural form or a group of entries, not <value>.`, and a file names itself instead, such as `The key "<key>" of "locale/en.json" needs ...`.
 
-A language that reads right to left declares it with `"@direction": "rightToLeft"` at the top of its table. The default is `"leftToRight"`. This key holds no text. The function [`localization.direction`](#localizationdirectionlanguage) returns it, and a UI that follows the language with [`ui.setDirection('auto')`](ui.md#uisetdirectiondirection) mirrors its layout when the language becomes current. Any other value raises `The key "@direction" of the table of "localization.add" needs "leftToRight" or "rightToLeft", not <value>.`.
+A language that reads right to left declares it with `"@direction": "rightToLeft"` at the top of its table. The default is `"leftToRight"`. This key holds no text. The function [`localization.direction`](#localizationdirectionlanguage) returns it, and a UI that follows the language with [`ui.setDirection('auto')`](ui.md#uisetdirectiondirection) mirrors its layout when the language becomes current. Any other value raises `The key "@direction" of the table of "localization.addTexts" needs "leftToRight" or "rightToLeft", not <value>.`.
 
 ```json
 {
@@ -59,9 +59,9 @@ The usual layout keeps one JSON file per language in a folder of the content, na
 
 Adds every `.json` file under `folder` of the content, subfolders included, as the language that its file is named after. So `locale/pt-BR.json` and `locale/pt_BR.json` both add the language `pt-BR`. Returns the list of languages in their canonical form, in the order of the sorted file paths. Other files are ignored. Each file loads as an asset of the type [`catalog`](assets.md#asset-types), so a changed file reloads its texts in development.
 
-A synchronous load never waits for a download. So a file of the folder that is not on the device yet raises `The localization file "<path>" is not on the device yet, since it downloads when the app asks for it. Load its folder with "localization.loadFolderAsync", which brings it first.`, before any file of the folder is added. A file that is not valid JSON raises `The file "<path>" is not valid JSON.` with the line and the column of the mistake. A file whose name is no language tag raises `The localization file "<path>" is not named after a language tag. Name it after its language, such as "en.json", "pt-BR.json" or "pt_BR.json".`. A table with a wrong entry raises the errors of [`localization.add`](#localizationaddlanguage-table), and no file of the folder joins the catalog.
+A synchronous load never waits for a download. So a file of the folder that is not on the device yet raises `The localization file "<path>" is not on the device yet, since it downloads when the app asks for it. Load its folder with "localization.loadFolderAsync", which brings it first.`, before any file of the folder is added. A file that is not valid JSON raises `The file "<path>" is not valid JSON.` with the line and the column of the mistake. A file whose name is no language tag raises `The localization file "<path>" is not named after a language tag. Name it after its language, such as "en.json", "pt-BR.json" or "pt_BR.json".`. A table with a wrong entry raises the errors of [`localization.addTexts`](#localizationaddtextslanguage-texts-options), and no file of the folder joins the catalog.
 
-In development, a saved change to a file of a loaded folder adds the file again, so `localization.text` returns its new texts at once. The folder of `haylen.json` counts as loaded. A text that the file no longer has stays until the app restarts. A file that fails while an editor still writes it waits for the next save, with a warning in the log. The [Lua guide](../core/lua.md#hot-reload) explains hot reload.
+In development, a saved change to a file of a loaded folder adds the file again, so `localization.text` returns its new texts at once. The folder of `haylen.json` counts as loaded. A text that the file no longer has goes too. A file that fails while an editor still writes it waits for the next save, with a warning in the log. The [Lua guide](../core/lua.md#hot-reload) explains hot reload.
 
 ```lua
 local localization = require('haylen.localization')
@@ -96,21 +96,25 @@ async.spawn(function()
 end)
 ```
 
-#### localization.add(language, table)
+#### localization.addTexts(language, texts, options)
 
-Adds a language table for `language`, a language tag in any form. When the language already exists, the table merges into it: its keys replace the same keys and add the new ones. A later table without `@direction` keeps the direction that the language already declared. A table with a wrong entry changes nothing. A language that is closer to the wanted one than the current language becomes current at once.
+Adds the table `texts` for `language`, a language tag in any form, and returns a [`Connection`](events.md) whose `disconnect` removes them. When the language already has texts, the new ones lie over them, key by key, and the ones under them show again once the new ones leave, so a mod or an expansion takes its texts back whole. A later table without `@direction` keeps the direction that the language already declared. A table with a wrong entry changes nothing. A language that is closer to the wanted one than the current language becomes current at once, and a language leaves the catalog with the last of its texts.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the owner of the code that runs | The owner whose end removes the texts. |
 
 - An empty language raises `A localization table needs a language.`.
 - A language that is no language tag raises the error of [`localization.normalizeTag`](#localizationnormalizetagtag).
 - A table whose keys are not all strings, such as a list, raises `A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.`.
-- A table whose groups nest more than 32 levels deep, counting the keys of the table itself as the first level, raises `The key "<key>" of the table of "localization.add" nests deeper than 32 levels.`.
+- A table whose groups nest more than 32 levels deep, counting the keys of the table itself as the first level, raises `The key "<key>" of the table of "localization.addTexts" nests deeper than 32 levels.`.
 
 ```lua
 local localization = require('haylen.localization')
 
-localization.add('en', {menu = {play = 'Play', quit = 'Quit'}})
-localization.add('fr', {menu = {play = 'Jouer', quit = 'Quitter'}})
-localization.add('en', {menu = {settings = 'Settings'}})
+localization.addTexts('en', {menu = {play = 'Play', quit = 'Quit'}})
+localization.addTexts('fr', {menu = {play = 'Jouer', quit = 'Quitter'}})
+localization.addTexts('en', {menu = {settings = 'Settings'}})
 ```
 
 #### localization.languages()
@@ -134,8 +138,8 @@ The letters of a text decide the direction of the text itself. The direction of 
 ```lua
 local localization = require('haylen.localization')
 
-localization.add('en', {hello = 'Hello'})
-localization.add('ar', {['@direction'] = 'rightToLeft', hello = 'مرحبا'})
+localization.addTexts('en', {hello = 'Hello'})
+localization.addTexts('ar', {['@direction'] = 'rightToLeft', hello = 'مرحبا'})
 print(localization.direction(), localization.direction('ar')) -- leftToRight rightToLeft
 ```
 
@@ -203,8 +207,8 @@ Makes `language` the fallback language, which gives the keys that the current la
 ```lua
 local localization = require('haylen.localization')
 
-localization.add('en', {menu = {play = 'Play'}})
-localization.add('pt-BR', {menu = {play = 'Jogar'}})
+localization.addTexts('en', {menu = {play = 'Play'}})
+localization.addTexts('pt-BR', {menu = {play = 'Jogar'}})
 localization.setFallback('en')
 ```
 
@@ -225,8 +229,8 @@ Returns the added language closest to `tag` by the three steps of [choosing the 
 ```lua
 local localization = require('haylen.localization')
 
-localization.add('en', {})
-localization.add('pt-BR', {})
+localization.addTexts('en', {})
+localization.addTexts('pt-BR', {})
 print(localization.findBestMatch('pt_PT'), localization.findBestMatch('de')) -- pt-BR nil
 ```
 
@@ -270,7 +274,7 @@ local graphics2d = require('haylen.graphics2d')
 local localization = require('haylen.localization')
 local scene = require('haylen.scene')
 
-localization.add('en', {
+localization.addTexts('en', {
     hud = {day = 'Day {day}', wood = {zero = 'No wood', one = '{count} log', other = '{count} logs'}},
     place = {one = '{count}st', two = '{count}nd', few = '{count}rd', other = '{count}th'},
     hint = 'Use {{ and }} for braces.',
@@ -299,7 +303,7 @@ Returns `true` when the current or the fallback language has a text or a plural 
 ```lua
 local localization = require('haylen.localization')
 
-localization.add('en', {tutorial = {jump = 'Press {button} to jump.'}})
+localization.addTexts('en', {tutorial = {jump = 'Press {button} to jump.'}})
 if localization.has('tutorial.jump') then
     print(localization.text('tutorial.jump', {button = 'Space'}))
 end
@@ -328,7 +332,7 @@ So a label that cuts its text, a button that grows past its space and a font tha
 ```lua
 local localization = require('haylen.localization')
 
-localization.add('en', {menu = {play = 'Play'}})
+localization.addTexts('en', {menu = {play = 'Play'}})
 localization.setPseudo(true)
 print(localization.text('menu.play')) -- « Pláý .. »
 ```
@@ -398,7 +402,7 @@ Adds the plural rules of a language and returns a [`Connection`](events.md) whos
 local localization = require('haylen.localization')
 
 -- The invented language of a game world, whose words for three, six and nine things take their own form.
-localization.add('tlh', {stars = {few = '{count} stars of a cluster', other = '{count} stars'}})
+localization.addTexts('tlh', {stars = {few = '{count} stars of a cluster', other = '{count} stars'}})
 localization.addPluralRules('tlh', {
     select = function(self, count)
         return count % 3 == 0 and 'few' or 'other'
@@ -539,13 +543,13 @@ end)
 
 | Message | Cause |
 | --- | --- |
-| `A localization table needs a language.` | The function `localization.add` received an empty language. |
+| `A localization table needs a language.` | The function `localization.addTexts` received an empty language. |
 | `The language tag "<tag>" is not valid. Write a language such as "en", with a script or a region where it needs one, such as "zh-Hans", "pt-BR" or "pt_BR".` | A function received a text that is no language tag. |
 | `The localization file "<path>" is not named after a language tag. Name it after its language, such as "en.json", "pt-BR.json" or "pt_BR.json".` | The function `localization.loadFolder` found a file whose name is no language tag. |
-| `A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.` | The function `localization.add` received a list instead of a table with string keys, or a language table or the arguments hold a table with keys that are no strings. |
-| `The key "<key>" of the table of "localization.add" needs a text, a plural form or a group of entries, not <value>.` | A language table holds a number, a boolean or a list. A language file names itself in place of the table, as `of "locale/en.json"`. |
-| `The key "<key>" of the table of "localization.add" nests deeper than 32 levels.` | A language table nests its groups more than 32 levels deep. |
-| `The key "@direction" of the table of "localization.add" needs "leftToRight" or "rightToLeft", not <value>.` | A language table declares another direction. |
+| `A table that a value holds is a list with the keys 1 to its length or a map with string keys, not a mix of both.` | The function `localization.addTexts` received a list instead of a table with string keys, or a language table or the arguments hold a table with keys that are no strings. |
+| `The key "<key>" of the table of "localization.addTexts" needs a text, a plural form or a group of entries, not <value>.` | A language table holds a number, a boolean or a list. A language file names itself in place of the table, as `of "locale/en.json"`. |
+| `The key "<key>" of the table of "localization.addTexts" nests deeper than 32 levels.` | A language table nests its groups more than 32 levels deep. |
+| `The key "@direction" of the table of "localization.addTexts" needs "leftToRight" or "rightToLeft", not <value>.` | A language table declares another direction. |
 | `The file "<path>" is not valid JSON. Check line <line>, column <column>.` | The function `localization.loadFolder` found a broken file. |
 | `No localization table was added for "<language>".` | The function `localization.setFallback` or `localization.direction` named a language that was never added. |
 | `The arguments of a text are a table of their names, such as {name = 'Ana'}, or nothing.` | The function `localization.text` or `localization.format` received a list as arguments. |

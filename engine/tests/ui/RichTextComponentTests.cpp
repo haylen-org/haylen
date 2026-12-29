@@ -212,8 +212,8 @@ TEST_F(RichTextComponentTest, SkipsItsRevealAndRevealsTheSameLineAgain) {
 // A message of the catalog that comes in another language shows the same share of its words, while another message starts over.
 TEST_F(RichTextComponentTest, KeepsTheShareOfAMessageInAnotherLanguage) {
     localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
-    catalog.add("en", core::JsonReader(core::Json{{"hello", "abcd"}, {"bye", "abcdefgh"}}, "locale/texts.json"));
-    catalog.add("pt", core::JsonReader(core::Json{{"hello", "abcdefgh"}, {"bye", "abcd"}}, "locale/texts.json"));
+    catalog.addTexts("en", core::JsonReader(core::Json{{"hello", "abcd"}, {"bye", "abcdefgh"}}, "locale/texts.json"));
+    catalog.addTexts("pt", core::JsonReader(core::Json{{"hello", "abcdefgh"}, {"bye", "abcd"}}, "locale/texts.json"));
     catalog.setLanguage("en");
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "richText", "id": "line", "text": {"key": "hello"}, "revealSpeed": 0.1}]})");
     gui->set("line", core::Json{{"visibleCharacters", 2}});

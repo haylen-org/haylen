@@ -25,6 +25,13 @@ namespace haylen::localization {
 // Translated text by key in the languages the app adds. The current language follows the languages the person prefers on the system, most preferred first, until the app chooses one, and either way it is the added language closest to what is wanted, then the fallback language. Keys missing from the current language come from the fallback language, and keys missing from both come back unchanged so the gap shows on screen. Every language tag may be written with `-` or `_` and in any case, and the catalog keeps it in the canonical form of BCP 47, such as `pt-BR`.
 class Catalog final {
   public:
+    Catalog() = default;
+    ~Catalog();
+
+    // The connections of the added texts name their catalog, so a catalog stays where it is.
+    Catalog(const Catalog&) = delete;
+    Catalog& operator=(const Catalog&) = delete;
+
     static constexpr std::string_view kService = "haylen.localization.Catalog";
 
     // The entry of a language table that declares the direction its language writes in, `leftToRight` or `rightToLeft`.
@@ -36,10 +43,10 @@ class Catalog final {
         std::function<PluralRuleClient::Category(double count)> selectOrdinal;
     };
 
-    // Adds or merges a language table. Nested objects become dotted keys, and an object whose keys are only plural categories, `zero`, `one`, `two`, `few`, `many` and `other`, with always `other`, is a plural form. The `@direction` entry declares the direction of the language, which is left to right until a table declares otherwise. The first language added is the fallback language until the app names another.
-    void add(const std::string& name, const core::JsonReader& table);
+    // Adds the texts of a language table, which lie over the texts that the language already has, key by key, until the owner ends or the connection is disconnected, when the texts under them show again. Nested objects become dotted keys, and an object whose keys are only plural categories, `zero`, `one`, `two`, `few`, `many` and `other`, with always `other`, is a plural form. The `@direction` entry declares the direction of the language, which is left to right until a table declares otherwise. The first language added is the fallback language until the app names another, and a language leaves the catalog with the last of its tables. Throws `std::invalid_argument` for an empty name and for a wrong table, which adds nothing.
+    core::Connection addTexts(const std::string& name, const core::JsonReader& table, core::Lifetime owner = {});
 
-    // Replaces the texts of a language in a layer, such as the layer of a source of texts that a plugin added, which lies over the tables that `add` merged, key by key, while a layer of a higher number lies over one of a lower number. The table is read as `add` reads it, and it adds no language, so its texts show only while its language is the current or the fallback language.
+    // Replaces the texts of a language in a layer, such as the layer of a source of texts that a plugin added, which lies over the texts that `addTexts` added, key by key, while a layer of a higher number lies over one of a lower number. The table is read as `addTexts` reads it, and it adds no language, so its texts show only while its language is the current or the fallback language.
     void setLayer(std::uint64_t layer, const std::string& name, const core::JsonReader& table);
 
     // Removes every text of a layer, so the texts under it show again.
@@ -119,6 +126,31 @@ class Catalog final {
   private:
     using Table = std::map<std::string, core::Json, std::less<>>;
 
+    // The texts of one language table that was added, which leave the catalog with their connection.
+    struct Addition final : core::Connection::Link {
+        Catalog* catalog = nullptr;
+        std::string language;
+        std::optional<text::Direction> direction;
+        core::Connection ending;
+        bool blocked = false;
+
+        void disconnect() override;
+        [[nodiscard]] bool isConnected() const noexcept override {
+            return catalog != nullptr;
+        }
+        void setBlocked(bool value) override;
+        [[nodiscard]] bool isBlocked() const noexcept override {
+            return blocked;
+        }
+    };
+
+    // A text with the table that brought it, whose place under a key follows the order of the tables.
+    struct Text {
+        const Addition* source = nullptr;
+        core::Json value;
+    };
+    using Texts = std::map<std::string, std::vector<Text>, std::less<>>;
+
     // Plural rules that were added, which count every change of their own in `changes`, so the revision grows when they leave with their owner.
     struct AddedRule final : core::Connection::Link {
         std::string language;
@@ -143,6 +175,7 @@ class Catalog final {
     struct Layer {
         std::uint64_t number = 0;
         Tables tables;
+        std::map<std::string, text::Direction, std::less<>> directions;
     };
 
     static constexpr std::size_t kMaxDepth = 32;
@@ -173,6 +206,12 @@ class Catalog final {
     // Returns the rules added last for the language or the closest language above it that are connected and not blocked.
     [[nodiscard]] std::shared_ptr<const AddedRule> findPluralRule(std::string_view name) const;
 
+    // Returns the text that shows under a key of the added tables of a language, the one added last.
+    [[nodiscard]] const core::Json* findText(std::string_view tag, std::string_view key) const;
+
+    // Takes the texts of a table out, with its language once no other table of it is left.
+    void remove(const Addition& addition);
+
     // Returns the entry and the language that holds it.
     [[nodiscard]] std::pair<const core::Json*, const std::string*> find(std::string_view key) const;
     void requireLanguage(std::string_view name) const;
@@ -180,11 +219,13 @@ class Catalog final {
     // Makes the current language the added language closest to the choice of the app, or to the first language of the system that has one, and the fallback language otherwise.
     void resolveLanguage();
 
-    Tables tables;
+    std::map<std::string, Texts, std::less<>> texts;
+
+    // The added tables in the order they were added.
+    std::vector<std::shared_ptr<Addition>> additions;
 
     // The layers in ascending order of their numbers.
     std::vector<Layer> layers;
-    std::map<std::string, text::Direction, std::less<>> directions;
     std::vector<std::string> languages;
     std::vector<std::string> systemLanguages;
     std::string choice;

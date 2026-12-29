@@ -62,6 +62,7 @@ void LocalizationPlugin::start(core::Engine& engine) {
     addCatalogType(engine);
     sources->start(core::Owners(engine.getKernel()), [&engine] { engine.requestRedraw(); });
     pluralRules->start(core::Owners(engine.getKernel()));
+    catalogs->start(core::Owners(engine.getKernel()));
     engine.getEvents().on<core::Engine::PackageChanged>([this](const core::Engine::PackageChanged& changed, core::EventBus::Event&) { loadNewFiles(changed.paths); }, {.channel = {}, .priority = core::EventBus::kBeforeApp, .once = false, .owner = getLifetime(), .filter = {}});
     addConfiguredLanguages();
     loadArrivedLanguages();
@@ -70,7 +71,7 @@ void LocalizationPlugin::start(core::Engine& engine) {
     }
 }
 
-// A language file reloads in place, and a file of a loaded folder joins the catalog again at once, so its new texts show in the next frame. A text the file no longer has stays until the app restarts.
+// A language file reloads in place, and a file of a loaded folder joins the catalog again at once, so its new texts show in the next frame and the ones that it no longer has go.
 void LocalizationPlugin::addCatalogType(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<localization::LanguageFile>, localization::LanguageFile, localization::LanguageFile>({
@@ -83,7 +84,7 @@ void LocalizationPlugin::addCatalogType(core::Engine& engine) {
         .reload = [this](const File& file, assets::Manager::Request& request) {
             LanguageFile fresh = LanguageFile::read(request.path, std::string_view(reinterpret_cast<const char*>(request.bytes.data()), request.bytes.size()));
             if (loadedFiles.contains(request.path)) {
-                catalog.add(fresh.language, core::JsonReader(fresh.texts, request.path));
+                showFile(request.path, fresh);
             }
 
             *file = std::move(fresh);
@@ -103,7 +104,7 @@ void LocalizationPlugin::addConfiguredLanguages() {
 
         const core::Json noTexts = core::Json::object();
         for (const std::string& path : awaited) {
-            catalog.add(LanguageFile::getLanguage(path), core::JsonReader(noTexts, path));
+            catalog.addTexts(LanguageFile::getLanguage(path), core::JsonReader(noTexts, path));
         }
     }
 
@@ -146,6 +147,7 @@ void LocalizationPlugin::stop(core::Engine&) {
     sources->clear();
     folderLoads.clear();
     loadedFiles.clear();
+    fileTexts.clear();
     awaited.clear();
 }
 
@@ -252,16 +254,22 @@ void LocalizationPlugin::finishFolder(const std::shared_ptr<FolderLoad>& load) {
     load->callback(std::move(languages));
 }
 
+// The new texts join before the old ones leave, so the language of the file never leaves the catalog between them.
+void LocalizationPlugin::showFile(const std::string& path, const LanguageFile& file) {
+    core::Connection fresh = catalog.addTexts(file.language, core::JsonReader(file.texts, path));
+    std::exchange(fileTexts[path], fresh).disconnect();
+}
+
 std::vector<std::string> LocalizationPlugin::addFiles(std::string_view folder, std::span<const std::string> paths, std::span<const File> loaded) {
     // A catalog of its own takes every file first, so a wrong entry in one of them keeps the whole folder out.
     Catalog trial;
     for (std::size_t index = 0; index < loaded.size(); ++index) {
-        trial.add(loaded[index]->language, core::JsonReader(loaded[index]->texts, paths[index]));
+        trial.addTexts(loaded[index]->language, core::JsonReader(loaded[index]->texts, paths[index]));
     }
 
     std::vector<std::string> languages;
     for (std::size_t index = 0; index < loaded.size(); ++index) {
-        catalog.add(loaded[index]->language, core::JsonReader(loaded[index]->texts, paths[index]));
+        showFile(paths[index], *loaded[index]);
         loadedFiles.insert_or_assign(paths[index], loaded[index]);
         languages.push_back(loaded[index]->language);
     }

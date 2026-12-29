@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 596 of the contract.
+The engine follows version 597 of the contract.
 
 ## The context ai
 
@@ -9673,7 +9673,8 @@ In Lua: the module `haylen.localization` reaches it.
 | `followSystem()` | Nothing | `frame` | None | Lets the current language follow the languages that the person prefers on the system again. |
 | `isFollowingSystem()` | `bool` | `frame` | None | Returns whether the current language follows the languages of the system, which it does until the app picks one. |
 | `setFallback(language: string)` | Nothing | `frame` | `invalid` | Picks the fallback language, whose texts fill the keys that the current language lacks, among the added languages. |
-| `add(language: string, texts: variant)` | Nothing | `frame` | `invalid` | Adds the texts of a language or merges them into the texts it has. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another. |
+| `addTexts(language: string, texts: variant, owner: owner)` | `handle<Texts>` | `frame` | `invalid`, `stale` | Adds the texts of a language, which lie over the texts that it already has, key by key, until the owner ends or they are removed, when the texts under them show again. Nested maps become dotted keys, a map whose keys are only plural categories, always with `other`, is a plural form, and the entry `@direction` declares the direction of the language, `leftToRight` or `rightToLeft`. The first language added is the fallback language until the app picks another, and a language leaves the catalog with the last of its texts. |
+| `removeTexts(texts: handle<Texts>)` | Nothing | `frame` | `stale` | Removes the texts that `addTexts` added. |
 | `getLanguageCount()` | `u32` | `frame` | None | Counts the added languages. |
 | `getLanguageAt(index: u32)` | `string` | `frame` | `invalid` | Returns an added language by its place in the order the languages were first added. |
 | `findBestMatch(tag: string)` | `string` | `frame` | `invalid` | Returns the added language closest to a language tag: the tag itself, then the tag without its last subtag, again and again, then the first added language of the same language whose script agrees. |

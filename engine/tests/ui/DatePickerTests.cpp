@@ -24,8 +24,8 @@ class DatePickerTest : public ::testing::Test, public test::UiFixture {
     void SetUp() override {
         getFixture().device().setAccessibilityTreeWanted(true);
         localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
-        catalog.add("en", core::JsonReader(core::Json::object(), "locale/texts.json"));
-        catalog.add("de", core::JsonReader(core::Json::object(), "locale/texts.json"));
+        catalog.addTexts("en", core::JsonReader(core::Json::object(), "locale/texts.json"));
+        catalog.addTexts("de", core::JsonReader(core::Json::object(), "locale/texts.json"));
         catalog.setLanguage("en");
     }
 
@@ -130,7 +130,7 @@ TEST_F(DatePickerTest, PicksADayAndStepsThroughTheMonths) {
 // The title writes the month and the year in the order of the language.
 TEST_F(DatePickerTest, WritesTheTitleInTheOrderOfTheLanguage) {
     localization::Catalog& catalog = getEngine().getService<localization::Catalog>();
-    catalog.add("ja", core::JsonReader(core::Json::object(), "locale/texts.json"));
+    catalog.addTexts("ja", core::JsonReader(core::Json::object(), "locale/texts.json"));
     catalog.setLanguage("ja");
     auto gui = mountPicker(R"("value": "2026-12-21")");
     openCalendar(*gui);
