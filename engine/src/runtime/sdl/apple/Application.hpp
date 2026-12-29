@@ -8,10 +8,10 @@
 #include "haylen/core/AppConfig.hpp"
 #include "haylen/core/EmbeddingClient.hpp"
 #import "runtime/apple/Accessibility.hpp"
+#import "runtime/apple/HaylenMetalLayerView.h"
 #import "runtime/apple/NativeViews.hpp"
 #import "runtime/apple/Plugins.hpp"
 #include "runtime/sdl/Runtime.hpp"
-#import "runtime/apple/HaylenMetalLayerView.h"
 #import "runtime/sdl/apple/HaylenFramePacer.h"
 
 #if TARGET_OS_OSX
