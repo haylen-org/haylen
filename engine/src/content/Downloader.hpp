@@ -97,7 +97,7 @@ class Downloader final {
     // Brings chunks that the device lacked when `findMissing` looked, and returns the ID of the request. Chunks that the store received since are skipped. A record that a foreground request also waits for downloads in the foreground.
     std::uint64_t fetch(std::shared_ptr<const ShardSet> shards, std::span<const Catalog::Chunk> chunks, const Locator& locate, Callbacks callbacks, Priority priority = Priority::Foreground, Use use = Use::Keep);
 
-    // Ends a request with `NetworkCancelled`. Downloads that other requests still need go on.
+    // Ends a request with `Cancelled`. Downloads that other requests still need go on.
     void cancel(std::uint64_t request);
 
     // Reports the progress of the requests that received bytes since the last call, once per frame, and starts the transfers that waited for the store to write what it held.

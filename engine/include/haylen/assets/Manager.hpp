@@ -337,7 +337,7 @@ class Manager final {
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const;
     [[nodiscard]] bool exists(std::string_view path) const;
 
-    // Returns the normalized path of an asset that a path or a reference `id:<id>` names, which every function of the manager that takes a path reads it through. Throws `LoadError` with `LoadError::Problem::Missing` for an id that no asset has.
+    // Returns the normalized path of an asset that a path or a reference `id:<id>` names, which every function of the manager that takes a path reads it through. Throws `LoadError` with `LoadError::Problem::NotFound` for an id that no asset has.
     [[nodiscard]] std::string locate(std::string_view path) const;
 
     // The ids of the assets of the package, which the manager reads as it starts.

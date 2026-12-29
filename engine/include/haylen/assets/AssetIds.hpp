@@ -25,7 +25,7 @@ class AssetIds final {
     [[nodiscard]] static bool isReference(std::string_view text) noexcept;
     [[nodiscard]] static bool isValid(std::string_view id) noexcept;
 
-    // Returns the asset path that a reference names: the asset of an id for `id:<id>`, and any other text as it is. Throws `LoadError` with `LoadError::Problem::Missing` for an id that no asset of the package has.
+    // Returns the asset path that a reference names: the asset of an id for `id:<id>`, and any other text as it is. Throws `LoadError` with `LoadError::Problem::NotFound` for an id that no asset of the package has.
     [[nodiscard]] std::string_view resolve(std::string_view reference) const;
 
     // Returns the reference that saved files keep for an asset path: `id:<id>` for an asset with an id, and the path otherwise.

@@ -123,7 +123,7 @@ TEST(UserStorageTest, FailedWritesLeaveNoTemporaryFileAndSayWhy) {
     storage.writeText("notes.txt", "kept");
 
     // A folder with files cannot be replaced by a file, and a file cannot hold a folder.
-    const std::vector<std::pair<std::string, WriteError::Reason>> refused{{"slot", WriteError::Reason::Failed}, {"notes.txt/deeper", WriteError::Reason::FolderMissing}};
+    const std::vector<std::pair<std::string, WriteError::Reason>> refused{{"slot", WriteError::Reason::Failed}, {"notes.txt/deeper", WriteError::Reason::FolderNotFound}};
     for (const auto& [path, reason] : refused) {
         for (const UserStorage::Durability durability : {UserStorage::Durability::Atomic, UserStorage::Durability::Durable}) {
             try {

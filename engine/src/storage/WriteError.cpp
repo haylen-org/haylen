@@ -13,7 +13,7 @@ std::string_view WriteError::explain(Reason cause) noexcept {
         return ", because the device is full. Free some space on it and write the file again.";
     case Reason::PermissionDenied:
         return ", because the system does not let the app write there. Check the rights of its folder and that no other program holds the file open.";
-    case Reason::FolderMissing:
+    case Reason::FolderNotFound:
         return ", because its folder is gone or its path leads through a file. Check the path and that the drive of the folder is still there.";
     case Reason::Failed:
         break;

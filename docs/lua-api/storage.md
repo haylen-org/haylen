@@ -86,7 +86,7 @@ A write that the system refuses for a reason that the app may act on raises a ta
 | --- | --- |
 | `diskFull` | The device has no room for the file, or the person has used up their share of it. |
 | `permissionDenied` | The system does not let the app write there, such as in a folder without the right to it. On Windows it is also a file that another program holds open. |
-| `folderMissing` | The folder of the file is gone, or the path leads through a file. |
+| `folderNotFound` | The folder of the file is gone, or the path leads through a file. |
 | `unavailable` | The app cannot use its user data, such as in a [tab without its user data](#a-tab-without-its-user-data). |
 
 Every other failure, such as a write over a folder, raises the sentence `The storage file "<path>" could not be written.`, and rejects with the code `failed`. A page of the web learns nothing of a full browser storage from a write, since the browser copies the files after the call, and the console of the browser shows that failure.
@@ -136,7 +136,7 @@ end)
 
 #### storage.readText(path)
 
-Returns the whole content of a file as a string. Lua strings hold any bytes, so binary files work too. A missing file raises `The storage file "<path>" was not found.`, and a file that cannot be read raises `The storage file "<path>" could not be read.`.
+Returns the whole content of a file as a string. Lua strings hold any bytes, so binary files work too. A missing file raises a table `{code, message}` with the code `notFound` and the message `The storage file "<path>" was not found.`, and a file that cannot be read raises `The storage file "<path>" could not be read.`.
 
 ```lua
 local storage = require('haylen.storage')
@@ -314,7 +314,7 @@ These functions do what the functions of [Files](#files) do, on the I/O pool, as
 
 #### storage.readTextAsync(path, options)
 
-Returns a promise of what `storage.readText` returns. A missing file rejects it with the same message. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Returns a promise of what `storage.readText` returns. A missing file rejects it with the same failure. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -328,7 +328,7 @@ end)
 
 #### storage.readJsonAsync(path, options)
 
-Returns a promise of what `storage.readJson` returns. The file is read and parsed on the I/O pool. A missing file or invalid JSON rejects the promise with the same message that `storage.readJson` raises. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Returns a promise of what `storage.readJson` returns. The file is read and parsed on the I/O pool. A missing file or invalid JSON rejects the promise with the same failure that `storage.readJson` raises. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -1133,11 +1133,11 @@ These messages come from the files and their paths.
 | `The path "<path>" must stay inside its root folder.` | A `..` segment leaves the storage folder. |
 | `A storage path cannot be empty.` | The path is empty, or names the storage folder itself, such as `'.'`. |
 | `The storage path "<path>" ends with ".tmp", which the storage keeps for the temporary files of its writes.` | The path has the `.tmp` extension. |
-| `The storage file "<path>" was not found.` | The file to read does not exist. |
+| `The storage file "<path>" was not found.` | The file to read does not exist. The failure has the code `notFound`. |
 | `The storage file "<path>" could not be read.` | The system refused to read the file. |
 | `The storage file "<path>" could not be written, because the device is full. Free some space on it and write the file again.` | The write failed with the code `diskFull`. |
 | `The storage file "<path>" could not be written, because the system does not let the app write there. Check the rights of its folder and that no other program holds the file open.` | The write failed with the code `permissionDenied`. |
-| `The storage file "<path>" could not be written, because its folder is gone or its path leads through a file. Check the path and that the drive of the folder is still there.` | The write failed with the code `folderMissing`. |
+| `The storage file "<path>" could not be written, because its folder is gone or its path leads through a file. Check the path and that the drive of the folder is still there.` | The write failed with the code `folderNotFound`. |
 | `The storage file "<path>" could not be written.` | The write failed for another reason, such as over a folder. |
 | `The storage file "<path>" could not be removed.` | The system keeps the file, such as one that another program holds open on Windows. |
 | `The storage folder "<directory>" could not be listed, and the file system reported "<reason>".` | A folder below `directory` cannot be read. |

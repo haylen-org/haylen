@@ -274,7 +274,7 @@ Promises come from the `async` module of Varn. Call `:await()` on a promise insi
 
 | Code | Reason |
 | --- | --- |
-| `missing` | The package has no file at the path. |
+| `notFound` | The package has no file at the path. |
 | `download` | The asset, or a file that it names, did not come down to the device. The message names the file. |
 | `unreadable` | The file is there, but it could not be read or decoded. |
 | `creation` | The asset decoded, but its type could not build it, or it needs itself through the files that it names. |
@@ -370,7 +370,7 @@ end
 
 #### assets.bytesAsync(path, offset, count, options)
 
-Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it, and a file whose source sends its bytes later, such as an `http` or `https` address on a page, is read on in later frames as they arrive. The promise rejects with a code of [`assets.loadAsync`](#assetsloadasyncpath-type-options): with `missing` and the message of `assets.bytes` for a file that does not exist, with `download` and the message of `content.prefetchAsync` for a download that fails, and with `unreadable` for every other failure, with `The bytes of the asset "<path>" did not arrive in 30 seconds.` for bytes that stop arriving, and for more than one gibibyte with `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` or `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.`.
+Reads a file, or the range of `count` bytes at `offset`, like [`assets.bytes`](#assetsbytespath-offset-count), but on the I/O pool, so a large read never holds a frame up. It returns a promise that resolves to the bytes as a Lua string. A file that downloads on demand in a protected release comes down first, as `assets.loadAsync` brings it, and a file whose source sends its bytes later, such as an `http` or `https` address on a page, is read on in later frames as they arrive. The promise rejects with a code of [`assets.loadAsync`](#assetsloadasyncpath-type-options): with `notFound` and the message of `assets.bytes` for a file that does not exist, with `download` and the message of `content.prefetchAsync` for a download that fails, and with `unreadable` for every other failure, with `The bytes of the asset "<path>" did not arrive in 30 seconds.` for bytes that stop arriving, and for more than one gibibyte with `The asset "<path>" holds <size> bytes, more than a whole read allows. Read it in ranges instead.` or `The range of <count> bytes of the asset "<path>" is more than one read allows. Read it in smaller ranges instead.`.
 
 The table `options` is optional, and it takes the place of `offset` for a read of the whole file, as in `assets.bytesAsync(path, {owner = self})`. A read that the call gave up still runs to its end on the I/O pool, its bytes never reach the app, and the promise rejects with the message `The call "assets.bytesAsync" was cancelled.`. An unknown option raises `Unknown option "<key>".`.
 

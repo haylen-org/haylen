@@ -918,8 +918,8 @@ local haylen = require('haylen')
 local storage = require('haylen.storage')
 
 local ok, failure = pcall(storage.readJson, 'levels/custom.json')
-if not ok and storage.exists('levels/custom.json') then
-    haylen.reportError('The custom level is corrupted: ' .. failure)
+if not ok and not (type(failure) == 'table' and failure.code == 'notFound') then
+    haylen.reportError('The custom level is corrupted: ' .. tostring(failure))
 end
 ```
 

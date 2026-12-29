@@ -38,19 +38,17 @@ class Error final : public std::runtime_error, public core::FailureSource {
         MissingShard,
         MissingManifest,
         ModuleBytecodeIncompatible,
-        NetworkOffline,
-        NetworkTimeout,
-        NetworkCancelled,
+        Offline,
+        Timeout,
+        Cancelled,
         NetworkFailed,
         TlsFailed,
         RangeUnsupported,
         UnexpectedHttpStatus,
         UpdateInterrupted,
         DiskFull,
-        QuotaExceeded,
         PermissionDenied,
         CacheCorrupt,
-        InsufficientStorage,
         StoreAssetUnavailable,
     };
 
@@ -67,6 +65,9 @@ class Error final : public std::runtime_error, public core::FailureSource {
         std::string storedId{};
         std::string keyId{};
         std::string platform{};
+
+        // Whether the share of storage that the system or the browser gives the app ran out instead of the room of the device.
+        bool overQuota = false;
     };
 
     Error(Code errorCode, const std::string& message);
@@ -90,7 +91,7 @@ class Error final : public std::runtime_error, public core::FailureSource {
     // The failure with the name of the code, whose data holds `retryable` and every detail that is known under its name, such as `httpStatus`.
     [[nodiscard]] core::Failure getFailure() const override;
 
-    // The name of a code as Lua and events read it, such as `networkOffline`.
+    // The name of a code as Lua and events read it, such as `offline`.
     [[nodiscard]] static std::string_view getCodeName(Code value) noexcept;
 
   private:
@@ -103,8 +104,8 @@ class Error final : public std::runtime_error, public core::FailureSource {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::content::Error::Code> : EnumTable<haylen::content::Error::Code> {
-    static constexpr std::array<Entry, 34> kNames{{
-        {"unsupportedFormat", Value::UnsupportedFormat}, {"unsupportedVersion", Value::UnsupportedVersion}, {"corruptHeader", Value::CorruptHeader}, {"corruptIndex", Value::CorruptIndex}, {"corruptChunk", Value::CorruptChunk}, {"corruptCatalog", Value::CorruptCatalog}, {"corruptManifest", Value::CorruptManifest}, {"invalidOffset", Value::InvalidOffset}, {"chunkAuthenticationFailed", Value::ChunkAuthenticationFailed}, {"chunkHashMismatch", Value::ChunkHashMismatch}, {"catalogAuthenticationFailed", Value::CatalogAuthenticationFailed}, {"manifestSignatureInvalid", Value::ManifestSignatureInvalid}, {"manifestIncompatible", Value::ManifestIncompatible}, {"manifestRollbackRejected", Value::ManifestRollbackRejected}, {"unknownKeyId", Value::UnknownKeyId}, {"keyUnavailable", Value::KeyUnavailable}, {"missingChunk", Value::MissingChunk}, {"missingShard", Value::MissingShard}, {"missingManifest", Value::MissingManifest}, {"moduleBytecodeIncompatible", Value::ModuleBytecodeIncompatible}, {"networkOffline", Value::NetworkOffline}, {"networkTimeout", Value::NetworkTimeout}, {"networkCancelled", Value::NetworkCancelled}, {"networkFailed", Value::NetworkFailed}, {"tlsFailed", Value::TlsFailed}, {"rangeUnsupported", Value::RangeUnsupported}, {"unexpectedHttpStatus", Value::UnexpectedHttpStatus}, {"updateInterrupted", Value::UpdateInterrupted}, {"diskFull", Value::DiskFull}, {"quotaExceeded", Value::QuotaExceeded}, {"permissionDenied", Value::PermissionDenied}, {"cacheCorrupt", Value::CacheCorrupt}, {"insufficientStorage", Value::InsufficientStorage}, {"storeAssetUnavailable", Value::StoreAssetUnavailable},
+    static constexpr std::array<Entry, 32> kNames{{
+        {"unsupportedFormat", Value::UnsupportedFormat}, {"unsupportedVersion", Value::UnsupportedVersion}, {"corruptHeader", Value::CorruptHeader}, {"corruptIndex", Value::CorruptIndex}, {"corruptChunk", Value::CorruptChunk}, {"corruptCatalog", Value::CorruptCatalog}, {"corruptManifest", Value::CorruptManifest}, {"invalidOffset", Value::InvalidOffset}, {"chunkAuthenticationFailed", Value::ChunkAuthenticationFailed}, {"chunkHashMismatch", Value::ChunkHashMismatch}, {"catalogAuthenticationFailed", Value::CatalogAuthenticationFailed}, {"manifestSignatureInvalid", Value::ManifestSignatureInvalid}, {"manifestIncompatible", Value::ManifestIncompatible}, {"manifestRollbackRejected", Value::ManifestRollbackRejected}, {"unknownKeyId", Value::UnknownKeyId}, {"keyUnavailable", Value::KeyUnavailable}, {"missingChunk", Value::MissingChunk}, {"missingShard", Value::MissingShard}, {"missingManifest", Value::MissingManifest}, {"moduleBytecodeIncompatible", Value::ModuleBytecodeIncompatible}, {"offline", Value::Offline}, {"timeout", Value::Timeout}, {"cancelled", Value::Cancelled}, {"networkFailed", Value::NetworkFailed}, {"tlsFailed", Value::TlsFailed}, {"rangeUnsupported", Value::RangeUnsupported}, {"unexpectedHttpStatus", Value::UnexpectedHttpStatus}, {"updateInterrupted", Value::UpdateInterrupted}, {"diskFull", Value::DiskFull}, {"permissionDenied", Value::PermissionDenied}, {"cacheCorrupt", Value::CacheCorrupt}, {"storeAssetUnavailable", Value::StoreAssetUnavailable},
     }};
 };
 

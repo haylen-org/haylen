@@ -139,7 +139,7 @@ TEST(SpriteAtlas2DTest, LoadsThroughAssetsAndSharesItsTexture) {
     const haylen::assets::Handle<std::shared_ptr<SpriteAtlas2D>> missing = assets.loadAsync<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/missing.json");
     ASSERT_TRUE(fixture.frameUntil([&missing] { return missing.getState() != haylen::assets::LoadState::Loading; }));
     ASSERT_NE(missing.getError(), nullptr);
-    EXPECT_EQ(missing.getError()->getProblem(), haylen::assets::LoadError::Problem::Missing);
+    EXPECT_EQ(missing.getError()->getProblem(), haylen::assets::LoadError::Problem::NotFound);
     EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<SpriteAtlas2D>>("spriteAtlas2d", "ui/hero.json", {{"scale", 2}})), haylen::assets::LoadError);
 }
 

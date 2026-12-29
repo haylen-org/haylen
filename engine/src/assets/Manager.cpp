@@ -1385,7 +1385,7 @@ void Manager::readArrived(Request& request, bool streamed) const {
 // A file system that knows whether a file exists only once it opens, such as one of the network, answers no question of it, so its failures read as a file that did not read.
 LoadError::Problem Manager::findReadProblem(std::string_view path) const {
     try {
-        return package.assetExists(path) ? LoadError::Problem::Unreadable : LoadError::Problem::Missing;
+        return package.assetExists(path) ? LoadError::Problem::Unreadable : LoadError::Problem::NotFound;
     } catch (const std::exception&) {
         return LoadError::Problem::Unreadable;
     }

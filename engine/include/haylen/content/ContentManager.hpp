@@ -205,7 +205,7 @@ class ContentManager final {
     // Starts the app again on the installed update, which a check and a download made ready. Throws `std::logic_error` when no update is ready.
     void apply();
 
-    // Stops the check or the download that runs, which fail with `NetworkCancelled`, and tries the required files again after a failure while the app waits for them.
+    // Stops the check or the download that runs, which fail with `Cancelled`, and tries the required files again after a failure while the app waits for them.
     void cancel();
     void retry();
 

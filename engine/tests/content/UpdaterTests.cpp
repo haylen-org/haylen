@@ -609,7 +609,7 @@ TEST_F(UpdaterTest, KeepsTheContentWhenTheDeviceLacksRoom) {
     const Outcome outcome = install(*client, requireOffer(*client));
 
     ASSERT_FALSE(outcome.isOk());
-    EXPECT_EQ(outcome.getFailure().getCode(), Error::Code::InsufficientStorage);
+    EXPECT_EQ(outcome.getFailure().getCode(), Error::Code::DiskFull);
     EXPECT_TRUE(outcome.getFailure().isRetryable());
     EXPECT_GT(outcome.getFailure().getDetails().requiredBytes, outcome.getFailure().getDetails().availableBytes);
     EXPECT_EQ(outcome.getFailure().getDetails().availableBytes, 10 * kMegabyte);
@@ -626,8 +626,8 @@ TEST_F(UpdaterTest, KeepsTheContentWhenTheBrowserRunsOutOfQuota) {
     const Outcome outcome = install(*client, requireOffer(*client));
 
     ASSERT_FALSE(outcome.isOk());
-    EXPECT_EQ(outcome.getFailure().getCode(), Error::Code::QuotaExceeded);
-    EXPECT_EQ(Error::getCodeName(outcome.getFailure().getCode()), "quotaExceeded");
+    EXPECT_EQ(outcome.getFailure().getCode(), Error::Code::DiskFull);
+    EXPECT_EQ(outcome.getFailure().getFailure().data.value("overQuota", false), true);
     EXPECT_TRUE(outcome.getFailure().isRetryable());
     EXPECT_TRUE(client->package->getStore()->getState().active.isZero());
 }
@@ -909,7 +909,7 @@ TEST_F(UpdaterTest, CancelsAnInstallBeforeItsDownloadStarts) {
     client->updater->cancel();
     ASSERT_TRUE(pumpUntil([&result] { return result.has_value(); }));
     ASSERT_FALSE(result->isOk());
-    EXPECT_EQ(result->getFailure().getCode(), Error::Code::NetworkCancelled);
+    EXPECT_EQ(result->getFailure().getCode(), Error::Code::Cancelled);
     EXPECT_EQ(server.getSentBytes(), 0U);
 
     EXPECT_TRUE(install(*client, offer).isOk()) << "The next install starts afresh.";
@@ -930,7 +930,7 @@ TEST_F(UpdaterTest, SharesOneDownloadAmongRequestsAndKeepsItForTheOnesThatStay) 
     ASSERT_TRUE(pumpUntil([&first, &second] { return first.has_value() && second.has_value(); }));
 
     ASSERT_FALSE(first->isOk());
-    EXPECT_EQ(first->getFailure().getCode(), Error::Code::NetworkCancelled);
+    EXPECT_EQ(first->getFailure().getCode(), Error::Code::Cancelled);
     EXPECT_TRUE(second->isOk()) << second->getFailure().what();
     EXPECT_LE(server.getSentBytes(), offer.downloadBytes + 64 * 1024) << "Both requests share every download.";
 }

@@ -22,7 +22,7 @@ class LoadError final : public std::runtime_error, public core::FailureSource {
         // The options do not fit the type.
         Options,
         // The package has no file at the path.
-        Missing,
+        NotFound,
         // The file downloads when the app asks for it, which a synchronous load never waits for.
         NotLocal,
         // The file could not come down to the device.
@@ -55,7 +55,7 @@ class LoadError final : public std::runtime_error, public core::FailureSource {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::assets::LoadError::Problem> : EnumTable<haylen::assets::LoadError::Problem> {
-    static constexpr std::array<Entry, 10> kNames{{{"unknownType", Value::UnknownType}, {"otherKind", Value::OtherKind}, {"options", Value::Options}, {"missing", Value::Missing}, {"notLocal", Value::NotLocal}, {"download", Value::Download}, {"unreadable", Value::Unreadable}, {"creation", Value::Creation}, {"typeRemoved", Value::TypeRemoved}, {"cancelled", Value::Cancelled}}};
+    static constexpr std::array<Entry, 10> kNames{{{"unknownType", Value::UnknownType}, {"otherKind", Value::OtherKind}, {"options", Value::Options}, {"notFound", Value::NotFound}, {"notLocal", Value::NotLocal}, {"download", Value::Download}, {"unreadable", Value::Unreadable}, {"creation", Value::Creation}, {"typeRemoved", Value::TypeRemoved}, {"cancelled", Value::Cancelled}}};
 };
 
 } // namespace haylen::core

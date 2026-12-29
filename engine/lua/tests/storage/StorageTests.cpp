@@ -39,6 +39,7 @@ TEST(StorageTest, ReadsAndWritesUserFiles) {
     fixture.runLua("storage.flush()");
     EXPECT_EQ(fixture.device().getPersistCount(), before + 1);
     EXPECT_NE(fixture.lua("return storage.readText('missing.txt')").find("The storage file \"missing.txt\" was not found."), std::string::npos);
+    EXPECT_EQ(fixture.lua("return select(2, pcall(storage.readText, 'missing.txt')).code"), "notFound");
     EXPECT_NE(fixture.lua("storage.writeText('../escape.txt', 'x')").find("error: "), std::string::npos);
     EXPECT_NE(fixture.lua("storage.writeJson('bad.json', {callback = print})").find("cannot be converted to JSON"), std::string::npos);
 }
@@ -65,7 +66,7 @@ TEST(StorageTest, TellsWhyAWriteFailedByItsCode) {
     )");
     // clang-format on
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(done)") == "true"; }));
-    EXPECT_EQ(fixture.lua("return table.concat(codes, ' ')"), "folderMissing folderMissing folderMissing folderMissing");
+    EXPECT_EQ(fixture.lua("return table.concat(codes, ' ')"), "folderNotFound folderNotFound folderNotFound folderNotFound");
 }
 
 TEST(StorageTest, ReadsAndWritesTheFilesOfAnAppGroup) {

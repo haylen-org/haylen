@@ -152,11 +152,12 @@ TEST_F(AsyncStorageTest, RefusesWhatItCannotWriteAtOnceAndAnswersFailuresWithThe
     // clang-format off
     std::ignore = storage.readTextAsync("missing.txt", [&failure, &answered](const core::Result<std::string>& result) {
         ASSERT_FALSE(result.isOk());
-        failure = result.getFailure().message;
+        failure = result.getFailure().code + ": " + result.getFailure().message;
         answered = true;
     });
     // clang-format on
     pollUntil(answered);
+    EXPECT_TRUE(failure.starts_with("notFound: ")) << failure;
     EXPECT_NE(failure.find("missing.txt"), std::string::npos) << failure;
 }
 

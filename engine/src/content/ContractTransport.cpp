@@ -69,7 +69,7 @@ void ContractTransport::update() {
     const std::vector<std::shared_ptr<Download>> running = downloads;
     for (const std::shared_ptr<Download>& download : running) {
         if (!download->completed && !download->failure && !download->whole && now > download->deadline && download->transfer.isPresent()) {
-            download->failure = Error(Error::Code::NetworkTimeout, "The download of \"" + download->url + "\" took too long.");
+            download->failure = Error(Error::Code::Timeout, "The download of \"" + download->url + "\" took too long.");
             download->transfer.cancel();
         }
     }
@@ -165,11 +165,11 @@ Error ContractTransport::describe(const TransportClient::Event& event) {
     const std::string message(event.message);
     switch (event.reason) {
     case TransportClient::FailureReason::Offline:
-        return {Error::Code::NetworkOffline, message};
+        return {Error::Code::Offline, message};
     case TransportClient::FailureReason::Timeout:
-        return {Error::Code::NetworkTimeout, message};
+        return {Error::Code::Timeout, message};
     case TransportClient::FailureReason::Cancelled:
-        return {Error::Code::NetworkCancelled, message};
+        return {Error::Code::Cancelled, message};
     case TransportClient::FailureReason::Tls:
         return {Error::Code::TlsFailed, message};
     case TransportClient::FailureReason::RangeUnsupported:

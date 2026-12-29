@@ -20,7 +20,7 @@ class WriteError final : public std::runtime_error, public core::FailureSource {
         // The system keeps the app from writing there, such as in a folder without the right to it or over a file that another program holds open.
         PermissionDenied,
         // The folder of the file is gone, or the path leads through a file.
-        FolderMissing,
+        FolderNotFound,
         // Every other failure of the system.
         Failed,
     };
@@ -45,7 +45,7 @@ class WriteError final : public std::runtime_error, public core::FailureSource {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::storage::WriteError::Reason> : EnumTable<haylen::storage::WriteError::Reason> {
-    static constexpr std::array<Entry, 4> kNames{{{"diskFull", Value::DiskFull}, {"permissionDenied", Value::PermissionDenied}, {"folderMissing", Value::FolderMissing}, {"failed", Value::Failed}}};
+    static constexpr std::array<Entry, 4> kNames{{{"diskFull", Value::DiskFull}, {"permissionDenied", Value::PermissionDenied}, {"folderNotFound", Value::FolderNotFound}, {"failed", Value::Failed}}};
 };
 
 } // namespace haylen::core

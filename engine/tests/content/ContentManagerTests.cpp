@@ -249,7 +249,7 @@ TEST_F(ContentManagerTest, RefusesToDownloadTheRequiredContentWithoutRoomForIt) 
     ASSERT_TRUE(frameUntil([this] { return engine->getContent().getStatus() == ContentManager::Status::Failed; }));
     const std::optional<Error>& error = engine->getContent().getError();
     ASSERT_TRUE(error);
-    EXPECT_EQ(error->getCode(), Error::Code::InsufficientStorage) << error->what();
+    EXPECT_EQ(error->getCode(), Error::Code::DiskFull) << error->what();
     ASSERT_TRUE(error->getDetails().requiredBytes);
 
     const UpdateTexts texts(*engine);

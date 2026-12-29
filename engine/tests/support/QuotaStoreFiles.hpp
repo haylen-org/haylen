@@ -22,7 +22,7 @@ class QuotaStoreFiles final : public content::StoreFiles {
     }
     std::uint64_t append(const std::string& name, std::span<const std::uint8_t> bytes) override {
         if (appended + bytes.size() > quota) {
-            throw content::Error(content::Error::Code::QuotaExceeded, "The browser ran out of storage for this site.");
+            throw content::Error(content::Error::Code::DiskFull, "The browser ran out of storage for this site.", {.overQuota = true});
         }
 
         appended += bytes.size();

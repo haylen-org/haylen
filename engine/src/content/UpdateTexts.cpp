@@ -80,16 +80,16 @@ std::string UpdateTexts::getSize(std::uint64_t bytes) const {
 // The reasons that a person can act on have a sentence of their own, and the log of the app names every other one.
 std::string UpdateTexts::getFailure(const Error& error) const {
     switch (error.getCode()) {
-    case Error::Code::NetworkOffline:
-    case Error::Code::NetworkTimeout:
+    case Error::Code::Offline:
+    case Error::Code::Timeout:
     case Error::Code::UpdateInterrupted:
         return get(Id::Offline);
-    case Error::Code::InsufficientStorage:
-        return get(Id::RoomNeeded, core::Variant::fromMap({{"size", core::Variant::of(getSize(error.getDetails().requiredBytes.value()))}}));
     case Error::Code::DiskFull:
-        return get(Id::DeviceFull);
-    case Error::Code::QuotaExceeded:
-        return get(Id::BrowserFull);
+        if (const std::optional<std::uint64_t> required = error.getDetails().requiredBytes) {
+            return get(Id::RoomNeeded, core::Variant::fromMap({{"size", core::Variant::of(getSize(*required))}}));
+        }
+
+        return get(error.getDetails().overQuota ? Id::BrowserFull : Id::DeviceFull);
     case Error::Code::StoreAssetUnavailable:
         return get(Id::Missing);
     default:

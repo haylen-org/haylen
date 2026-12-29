@@ -193,7 +193,7 @@ TEST_F(AssetsManagerTest, NamesTheReasonOfEveryLoadThatFails) {
     EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.getTypeForPath("images/readme.txt")); }), Problem::UnknownType);
     EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<graphics::Shader>("texture", "images/red.png")); }), Problem::OtherKind);
     EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<graphics::Texture>("texture", "images/red.png", {{"filter", "blurry"}})); }), Problem::Options);
-    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<graphics::Texture>("texture", "images/missing.png")); }), Problem::Missing);
+    EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<graphics::Texture>("texture", "images/missing.png")); }), Problem::NotFound);
     EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<graphics::Texture>("texture", "pictures/broken.png")); }), Problem::Unreadable);
     EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<std::shared_ptr<const core::Json>>("json", "data/broken.json")); }), Problem::Unreadable);
     EXPECT_EQ(problemOf([&assets] { static_cast<void>(assets.load<graphics::Texture>("texture", "images/red.png")); }), std::nullopt);
@@ -325,7 +325,7 @@ TEST_F(AssetsManagerTest, LoadsAsynchronouslyOnWorkers) {
     missingLoad.onDone([&](const Handle<graphics::Texture>& done) {
         ASSERT_NE(done.getError(), nullptr);
         missingError = done.getError()->what();
-        EXPECT_EQ(done.getError()->getProblem(), LoadError::Problem::Missing);
+        EXPECT_EQ(done.getError()->getProblem(), LoadError::Problem::NotFound);
         ++callbacks;
     }, {});
     // clang-format on

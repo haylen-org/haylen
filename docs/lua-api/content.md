@@ -84,7 +84,7 @@ Returns the last failure as a table of the shape of every failure of Haylen, or 
 
 | Field | Meaning |
 | --- | --- |
-| `code` | The kind of failure, such as `'networkOffline'`, `'networkTimeout'`, `'insufficientStorage'`, `'quotaExceeded'`, `'rangeUnsupported'`, `'manifestIncompatible'` or `'manifestRollbackRejected'`. The [content guide](../content/content.md#errors) lists every code, with a capital first letter in C++. |
+| `code` | The kind of failure, such as `'offline'`, `'timeout'`, `'diskFull'`, `'cancelled'`, `'rangeUnsupported'`, `'manifestIncompatible'` or `'manifestRollbackRejected'`. The [content guide](../content/content.md#errors) lists every code, with a capital first letter in C++. |
 | `message` | The sentence that explains it. |
 | `data` | What the failure knows besides, as the table below. |
 
@@ -95,6 +95,7 @@ The table `data` always holds `retryable`, and every other field only when the f
 | `retryable` | Whether trying again may succeed without a new build of the app, such as once the network comes back or room is freed. |
 | `httpStatus` | The status that the server answered, when the failure was one. |
 | `requiredBytes`, `availableBytes` | The room that an update needs and the room that is free, when the device lacked it. |
+| `overQuota` | `true` when the share of storage that the browser gives the site ran out, instead of the room of the device. |
 | `path` | The file of the package that the app read, such as `content/levels/forest.json`, when a read failed. |
 | `manifestId`, `packId`, `contentId`, `storedId`, `keyId` | The hexadecimal IDs of the manifest, the pack, the plain content, the stored record and the content key involved, when the failure knows them, such as the key of an update that no key provider of the app gives. |
 | `platform` | The content profile of the app, when a manifest was made for another one. |
@@ -107,7 +108,7 @@ local async = require('async')
 local content = require('haylen.content')
 
 local failure = content.error()
-if failure and failure.code == 'insufficientStorage' then
+if failure and failure.code == 'diskFull' and failure.data.requiredBytes then
     print('Free ' .. (failure.data.requiredBytes - failure.data.availableBytes) .. ' bytes to update.')
 end
 
@@ -308,7 +309,7 @@ end)
 
 Installs the update that the last check found, checking first when none was found, and returns a promise. The promise resolves to `true` once the update is on the device, and it plays from the next start. When the channel offers nothing newer, the promise also resolves to `true` and nothing is installed, so `content.status()` reads `'ready'` only when an update waits. A call for an update that installs already, such as one that the engine started by itself, waits for that install, so the event `contentUpdateReady` arrives once for each update.
 
-The device must first have room for the download and a margin, or the promise rejects with `insufficientStorage`. The `progress` function and the `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-progress-options), and a call that its owner or its cancellation gives up rejects with the message `The call "content.downloadAsync" was cancelled.` while the download goes on, since [`content.cancel`](#contentcancel) is what stops it. A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
+The device must first have room for the download and a margin, or the promise rejects with `diskFull`. The `progress` function and the `options` work as in [`content.prefetchAsync`](#contentprefetchasyncgrouporpaths-progress-options), and a call that its owner or its cancellation gives up rejects with the message `The call "content.downloadAsync" was cancelled.` while the download goes on, since [`content.cancel`](#contentcancel) is what stops it. A download that stops resumes where it stopped the next time, and the content that plays never changes until the whole update is verified. Without a content server, or in development, it raises the errors of `content.checkAsync`.
 
 ```lua
 local async = require('async')
@@ -347,7 +348,7 @@ end)
 
 #### content.cancel()
 
-Stops the check or the download that runs, and its promise rejects with `networkCancelled`. The bytes that arrived stay for the next attempt. One that the engine started by itself stays stopped too, until the app calls `content.checkAsync` or `content.downloadAsync` or starts again. A stopped check or download counts as a failure like any other, so `content.status()` reads `'failed'` and the event `contentUpdateFailed` arrives with the code `networkCancelled`. A check that waits for the content key of a key provider ends once the provider answered.
+Stops the check or the download that runs, and its promise rejects with `cancelled`. The bytes that arrived stay for the next attempt. One that the engine started by itself stays stopped too, until the app calls `content.checkAsync` or `content.downloadAsync` or starts again. A stopped check or download counts as a failure like any other, so `content.status()` reads `'failed'` and the event `contentUpdateFailed` arrives with the code `cancelled`. A check that waits for the content key of a key provider ends once the provider answered.
 
 ```lua
 local content = require('haylen.content')

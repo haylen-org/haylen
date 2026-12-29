@@ -23,7 +23,7 @@ HaylenHandle Maps2DService::load(std::string_view path, HaylenOwner owner) {
     try {
         map = engine->getAssets().load<std::shared_ptr<Map2D>>("tiled", path);
     } catch (const assets::LoadError& error) {
-        const bool absent = error.getProblem() == assets::LoadError::Problem::Missing || error.getProblem() == assets::LoadError::Problem::NotLocal;
+        const bool absent = error.getProblem() == assets::LoadError::Problem::NotFound || error.getProblem() == assets::LoadError::Problem::NotLocal;
         throw core::ContractError(absent ? HAYLEN_RESULT_NOT_FOUND : HAYLEN_RESULT_FAILED, error.what());
     }
 

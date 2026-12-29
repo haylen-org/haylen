@@ -87,11 +87,11 @@ Transport::Request HttpTransportPlugin::HttpTransfer::toRequest(const TransportC
 
 TransportClient::FailureReason HttpTransportPlugin::HttpTransfer::toReason(Error::Code code) noexcept {
     switch (code) {
-    case Error::Code::NetworkOffline:
+    case Error::Code::Offline:
         return TransportClient::FailureReason::Offline;
-    case Error::Code::NetworkTimeout:
+    case Error::Code::Timeout:
         return TransportClient::FailureReason::Timeout;
-    case Error::Code::NetworkCancelled:
+    case Error::Code::Cancelled:
         return TransportClient::FailureReason::Cancelled;
     case Error::Code::TlsFailed:
         return TransportClient::FailureReason::Tls;

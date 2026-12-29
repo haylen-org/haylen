@@ -131,7 +131,7 @@ void HttpTransport::send(const std::shared_ptr<Download::State>& state) {
 
     std::scoped_lock lock(state->mutex);
     if (state->cancelled) {
-        state->failure = Error(Error::Code::NetworkCancelled, "The download of \"" + request.url + "\" was cancelled.");
+        state->failure = Error(Error::Code::Cancelled, "The download of \"" + request.url + "\" was cancelled.");
     }
 
     state->handle = client->send(std::move(http), std::move(callbacks));
@@ -227,11 +227,11 @@ Error HttpTransport::describeFailure(const Download::State& state, int code, con
             return {Error::Code::UpdateInterrupted, "The connection to the server ended during the download of \"" + url + "\": " + message, details};
         }
 
-        return {Error::Code::NetworkOffline, "The server of \"" + url + "\" could not be reached: " + message, details};
+        return {Error::Code::Offline, "The server of \"" + url + "\" could not be reached: " + message, details};
     case client::ErrorCode::Timeout:
-        return {Error::Code::NetworkTimeout, "The download of \"" + url + "\" took too long: " + message, details};
+        return {Error::Code::Timeout, "The download of \"" + url + "\" took too long: " + message, details};
     case client::ErrorCode::Cancelled:
-        return {Error::Code::NetworkCancelled, "The download of \"" + url + "\" was cancelled.", details};
+        return {Error::Code::Cancelled, "The download of \"" + url + "\" was cancelled.", details};
     case client::ErrorCode::Tls:
         return {Error::Code::TlsFailed, "The secure connection to the server of \"" + url + "\" failed: " + message, details};
     default:

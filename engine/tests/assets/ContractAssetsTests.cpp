@@ -157,7 +157,7 @@ TEST_F(ContractAssetsTest, APreloadCallsBackWithTheAssetOrTheFailure) {
     EXPECT_EQ(note->code + note->message, "");
     EXPECT_EQ(getLines(service.getValue(note->asset)), 2);
     EXPECT_EQ(missing->asset, 0U);
-    EXPECT_EQ(missing->code, "missing");
+    EXPECT_EQ(missing->code, "notFound");
     EXPECT_NE(missing->message.find("notes/missing.note"), std::string::npos);
 }
 

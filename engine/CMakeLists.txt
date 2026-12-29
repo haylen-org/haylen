@@ -1143,6 +1143,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/storage/Preferences.cpp
   src/storage/JsonSettingsSection.cpp
   src/storage/FilesService.cpp
+  src/storage/NotFoundError.cpp
   src/storage/PreferencesService.cpp
   src/storage/ResumeState.cpp
   src/storage/ResumeStoreService.cpp

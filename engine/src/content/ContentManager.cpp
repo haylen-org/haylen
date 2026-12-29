@@ -151,7 +151,7 @@ void ContentManager::fail(const Error& failure) {
 }
 
 bool ContentManager::planRetry(const Error& failure) {
-    if (!hasServer() || !failure.isRetryable() || failure.getCode() == Error::Code::NetworkCancelled) {
+    if (!hasServer() || !failure.isRetryable() || failure.getCode() == Error::Code::Cancelled) {
         return false;
     }
 
@@ -333,7 +333,7 @@ std::optional<Error> ContentManager::checkRoom(std::uint64_t downloadBytes, std:
         return std::nullopt;
     }
 
-    return Error(Error::Code::InsufficientStorage, std::format("The content needs {} bytes of room on the device and {} are free. Free some room and try again.", required, available), {.requiredBytes = required, .availableBytes = available});
+    return Error(Error::Code::DiskFull, std::format("The content needs {} bytes of room on the device and {} are free. Free some room and try again.", required, available), {.requiredBytes = required, .availableBytes = available});
 }
 
 void ContentManager::bringBeforeStart(std::vector<std::string> paths, std::function<void()> ready, core::Lifetime owner) {
@@ -593,7 +593,7 @@ void ContentManager::prefetchRules() {
                 prefetching = false;
                 prefetchRequest = 0;
 
-                if (!result.isOk() && result.getFailure().getCode() == Error::Code::NetworkCancelled) {
+                if (!result.isOk() && result.getFailure().getCode() == Error::Code::Cancelled) {
                     if (!inBackground) {
                         prefetchRules();
                     }

@@ -95,7 +95,7 @@ std::vector<std::uint8_t> UserStorage::read(std::string_view path) const {
     const std::filesystem::path file = resolve(path);
     std::error_code error;
     if (!std::filesystem::is_regular_file(file, error)) {
-        throw std::runtime_error("The storage file \"" + std::string(path) + "\" was not found.");
+        throw NotFoundError(path);
     }
 
     const std::shared_lock lock(mutex);
@@ -142,7 +142,7 @@ std::unique_ptr<io::PackageReader> UserStorage::openReader(std::string_view path
     const std::filesystem::path file = resolve(path);
     std::error_code error;
     if (!std::filesystem::is_regular_file(file, error)) {
-        throw std::runtime_error("The storage file \"" + std::string(path) + "\" was not found.");
+        throw NotFoundError(path);
     }
 
     return std::make_unique<StorageFileReader>(file, std::string(path));
@@ -178,7 +178,7 @@ WriteError::Reason UserStorage::reasonOf(const std::error_code& error) {
     }
 
     if (error == std::errc::no_such_file_or_directory || error == std::errc::not_a_directory || error == std::errc::file_exists) {
-        return WriteError::Reason::FolderMissing;
+        return WriteError::Reason::FolderNotFound;
     }
 
     return WriteError::Reason::Failed;

@@ -25,6 +25,7 @@
 #include "haylen/core/SerialQueue.hpp"
 #include "haylen/core/TaskHandle.hpp"
 #include "haylen/storage/FileCodecClient.hpp"
+#include "haylen/storage/NotFoundError.hpp"
 #include "haylen/storage/WriteError.hpp"
 
 namespace haylen::io {
@@ -67,6 +68,8 @@ class UserStorage final {
     // The folder of the files, where Lua writes through the `fs` module of Varn too, so a storage without the user data refuses to name it.
     [[nodiscard]] const std::filesystem::path& getRoot() const;
     [[nodiscard]] bool exists(std::string_view path) const;
+
+    // The reads throw `NotFoundError` for a file that does not exist.
     [[nodiscard]] std::vector<std::uint8_t> read(std::string_view path) const;
     [[nodiscard]] std::string readText(std::string_view path) const;
 

@@ -56,10 +56,10 @@ class Updater final {
     // Asks the channel for newer content and calls back with what it offers, with nothing when the app plays the newest content, or with the error.
     void check(Found done);
 
-    // Installs an offer as the content of the next start, and calls back with no error once the new state is durable. Throws nothing: a shortage of room fails with `InsufficientStorage`, which names the bytes needed and available.
+    // Installs an offer as the content of the next start, and calls back with no error once the new state is durable. Throws nothing: a shortage of room fails with `DiskFull`, which names the bytes needed and available.
     void install(const UpdateOffer& offer, std::function<void(const Downloader::Progress&)> progress, Installed done);
 
-    // Ends the check or install that runs with `NetworkCancelled`.
+    // Ends the check or install that runs with `Cancelled`.
     void cancel();
 
     // Removes from the store what neither the content that ships with the app, the active content, the previous one nor the one an install is bringing uses. A collection that runs when the updater goes away stops and leaves the store as it was.

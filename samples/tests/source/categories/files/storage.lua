@@ -134,13 +134,13 @@ end
 
 function Storage:missing()
     local ok, failure = pcall(storage.readText, 'notes/missing.txt')
-    self.activity:add('The call "storage.readText(\'notes/missing.txt\')" raised', ok and 'Nothing' or failure)
+    self.activity:add('The call "storage.readText(\'notes/missing.txt\')" raised', ok and 'Nothing' or string.format('The code "%s": %s', failure.code, failure.message))
 end
 
 -- Paths cannot leave the folder of the app, so the files of other apps stay out of reach.
 function Storage:outside()
     local ok, failure = pcall(storage.writeText, '../other-app/secret.txt', 'hello')
-    self.activity:add('The call "storage.writeText(\'../other-app/secret.txt\', text)" raised', ok and 'Nothing' or failure)
+    self.activity:add('The call "storage.writeText(\'../other-app/secret.txt\', text)" raised', ok and 'Nothing' or string.format('The code "%s": %s', failure.code, failure.message))
 end
 
 function Storage:remove()

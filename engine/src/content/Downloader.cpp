@@ -901,7 +901,7 @@ void Downloader::fail(std::uint64_t id, const Digest& storedId, const Error& err
 
 void Downloader::cancel(std::uint64_t request) {
     if (requests.contains(request)) {
-        complete(request, Error(Error::Code::NetworkCancelled, "The download was cancelled."));
+        complete(request, Error(Error::Code::Cancelled, "The download was cancelled."));
         dropUnwanted();
         pump();
     }

@@ -9,7 +9,7 @@
 
 namespace haylen::content {
 
-// The files of a local content store by their names, which use `/` between folders. Native platforms keep them in a folder of the device, and the web in the private file system of the origin. Reads of ranges may run on several threads at once, and the store makes every other call from one thread at a time. Every call throws `content::Error` when the device refuses it: `DiskFull`, `QuotaExceeded`, `PermissionDenied` or `CacheCorrupt`.
+// The files of a local content store by their names, which use `/` between folders. Native platforms keep them in a folder of the device, and the web in the private file system of the origin. Reads of ranges may run on several threads at once, and the store makes every other call from one thread at a time. Every call throws `content::Error` when the device refuses it: `DiskFull`, `DiskFull`, `PermissionDenied` or `CacheCorrupt`.
 class StoreFiles {
   public:
     struct Range {

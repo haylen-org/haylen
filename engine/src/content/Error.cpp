@@ -14,15 +14,13 @@ Error::Error(Code errorCode, const std::string& message, Details errorDetails) :
 
 bool Error::isRetryable() const noexcept {
     switch (code) {
-    case Code::NetworkOffline:
-    case Code::NetworkTimeout:
-    case Code::NetworkCancelled:
+    case Code::Offline:
+    case Code::Timeout:
+    case Code::Cancelled:
     case Code::NetworkFailed:
     case Code::UpdateInterrupted:
     case Code::DiskFull:
-    case Code::QuotaExceeded:
     case Code::CacheCorrupt:
-    case Code::InsufficientStorage:
     case Code::StoreAssetUnavailable:
         return true;
     case Code::UnexpectedHttpStatus:
@@ -45,6 +43,10 @@ core::Failure Error::getFailure() const {
 
     if (details.availableBytes) {
         data["availableBytes"] = *details.availableBytes;
+    }
+
+    if (details.overQuota) {
+        data["overQuota"] = true;
     }
 
     for (const auto& [name, value] : {std::pair{"path", &details.path}, {"manifestId", &details.manifestId}, {"packId", &details.packId}, {"contentId", &details.contentId}, {"storedId", &details.storedId}, {"keyId", &details.keyId}, {"platform", &details.platform}, {"platformMessage", &details.platformMessage}}) {

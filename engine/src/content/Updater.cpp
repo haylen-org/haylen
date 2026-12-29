@@ -168,7 +168,7 @@ void Updater::readOffer(std::uint64_t generation, const Digest& manifest, std::v
             }
 
             if (cancels != started) {
-                done(Error(Error::Code::NetworkCancelled, "The check for an update was cancelled."));
+                done(Error(Error::Code::Cancelled, "The check for an update was cancelled."));
                 return;
             }
 
@@ -197,7 +197,7 @@ void Updater::requestKey(std::uint64_t generation, const Digest& manifest, std::
             }
 
             if (cancels != started) {
-                done(Error(Error::Code::NetworkCancelled, "The check for an update was cancelled."));
+                done(Error(Error::Code::Cancelled, "The check for an update was cancelled."));
                 return;
             }
 
@@ -241,7 +241,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
         const std::uint64_t required = getRequiredSpace(offer);
         auto prepared = core::Result<void, Error>::attempt([&] {
             if (required > available) {
-                throw Error(Error::Code::InsufficientStorage, std::format("The update needs {} bytes of room on the device and {} are free. Free some room and try again.", required, available), {.requiredBytes = required, .availableBytes = available});
+                throw Error(Error::Code::DiskFull, std::format("The update needs {} bytes of room on the device and {} are free. Free some room and try again.", required, available), {.requiredBytes = required, .availableBytes = available});
             }
 
             markPending(*store, offer);
@@ -253,7 +253,7 @@ void Updater::install(const UpdateOffer& offer, std::function<void(const Downloa
             }
 
             if (cancels != started) {
-                done(Error(Error::Code::NetworkCancelled, "The download was cancelled."));
+                done(Error(Error::Code::Cancelled, "The download was cancelled."));
                 return;
             }
 

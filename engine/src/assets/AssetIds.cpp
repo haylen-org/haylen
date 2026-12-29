@@ -65,7 +65,7 @@ std::string_view AssetIds::resolve(std::string_view reference) const {
         return *path;
     }
 
-    throw LoadError(LoadError::Problem::Missing, "No asset of the app has the id \"" + std::string(id) + "\". Give the asset that id in a file \"<asset>.id\" beside it, and run the app with \"haylen app run\".");
+    throw LoadError(LoadError::Problem::NotFound, "No asset of the app has the id \"" + std::string(id) + "\". Give the asset that id in a file \"<asset>.id\" beside it, and run the app with \"haylen app run\".");
 }
 
 std::string AssetIds::refer(std::string_view path) const {

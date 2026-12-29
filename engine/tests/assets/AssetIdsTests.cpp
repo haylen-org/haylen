@@ -56,7 +56,7 @@ TEST_F(AssetIdsTest, ReadsAssetsByTheirIdsWhereverAPathGoes) {
         static_cast<void>(getAssets().text("id:truck"));
         FAIL() << "An id that no asset has was read.";
     } catch (const LoadError& error) {
-        EXPECT_EQ(error.getProblem(), LoadError::Problem::Missing);
+        EXPECT_EQ(error.getProblem(), LoadError::Problem::NotFound);
         EXPECT_STREQ(error.what(), "No asset of the app has the id \"truck\". Give the asset that id in a file \"<asset>.id\" beside it, and run the app with \"haylen app run\".");
     }
 }

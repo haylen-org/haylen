@@ -202,7 +202,7 @@ TEST_F(HttpTransportTest, ReportsAServerThatCannotBeReached) {
     const Outcome outcome = run({.url = closed, .offset = 0, .size = 10});
 
     ASSERT_FALSE(outcome.result->isOk());
-    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::NetworkOffline);
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::Offline);
     EXPECT_TRUE(outcome.result->getFailure().isRetryable());
 }
 
@@ -211,7 +211,7 @@ TEST_F(HttpTransportTest, EndsARequestThatTakesTooLong) {
     const Outcome outcome = run({.url = url(), .offset = 0, .size = 10, .timeout = std::chrono::milliseconds(200)});
 
     ASSERT_FALSE(outcome.result->isOk());
-    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::NetworkTimeout);
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::Timeout);
 }
 
 TEST_F(HttpTransportTest, LetsGoOfARequestThatNeverCompletesWhenItEnds) {
@@ -236,7 +236,7 @@ TEST_F(HttpTransportTest, CancelsFromAnotherThread) {
 
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(scheduler, [&outcome] { return outcome.result.has_value(); }));
     ASSERT_FALSE(outcome.result->isOk());
-    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::NetworkCancelled);
+    EXPECT_EQ(outcome.result->getFailure().getCode(), Error::Code::Cancelled);
     EXPECT_FALSE(transfer->isActive());
 }
 

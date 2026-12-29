@@ -243,9 +243,9 @@ void StoreFiles::refuse(bool quota, std::string message) {
         return;
     }
 
-    const content::Error::Code code = quota ? content::Error::Code::QuotaExceeded : content::Error::Code::PermissionDenied;
+    const content::Error::Code code = quota ? content::Error::Code::DiskFull : content::Error::Code::PermissionDenied;
     const std::string reason = quota ? "The browser ran out of storage for this site, so the downloaded content stays as it was before the last change." : "The browser refused a change of the downloaded content, which stays as it was before that change.";
-    active->refused.emplace(code, reason, content::Error::Details{.platformMessage = std::move(message)});
+    active->refused.emplace(code, reason, content::Error::Details{.platformMessage = std::move(message), .overQuota = quota});
 }
 
 void StoreFiles::finishRequest(std::uint32_t request, std::span<const std::uint8_t> bytes, bool ok) {

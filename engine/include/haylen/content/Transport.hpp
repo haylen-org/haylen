@@ -50,7 +50,7 @@ class Transport {
         std::function<void(core::Result<void, Error> result)> onComplete;
     };
 
-    // A download that runs. Cancelling it ends it with `NetworkCancelled`.
+    // A download that runs. Cancelling it ends it with `Cancelled`.
     class Transfer {
       public:
         virtual ~Transfer() = default;
