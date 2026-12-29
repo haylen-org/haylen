@@ -1,5 +1,6 @@
 // The programs that keep the tiles of the shadow atlas of 3D: `shadowtiles3d_clear` sets a tile to the farthest depth before its casters draw into it, since the atlas keeps the tiles that did not change from frame to frame, `shadowtiles3d_white` sets the part of a tile in the transmittance map to white and the farthest depth before its transparent casters draw into it, `shadowtiles3d_blur` blurs the moments of the depths of a tile of a variance filter along one direction, and `shadowtiles3d_depths`, `shadowtiles3d_blocks` and `shadowtiles3d_pyramid` build the pyramid of the depths of a tile of the percentage-closer soft shadows. A block of the pyramid keeps the nearest and the farthest distance of its texels from the light, as shares of the farthest distance of the tile that a cascade counts back from its far end, and the mean and the mean square of the distances between them. The first level has `n` blocks on a side, and beside it the later ones stand under each other, each half as large as the one before.
 @include haylen/screen.glsl
+@include haylen/3d/halves3d.glsl
 @vs shadowtiles3d_clear_vs
 // The depth that the clear writes, the farthest of clip space, in its first number.
 layout(binding=0) uniform shadowtiles3d_clear_params {
@@ -28,6 +29,8 @@ void main() {
 @end
 
 @fs shadowtiles3d_blur_fs
+@include_block haylen_halves3d
+
 // The blur of the moments of a tile along one direction: the step between two lookups in texels, the radius of the blur in texels in the third number and 1 in the fourth for the moments of the variance filter, which keep each moment in two parts, and the first pixel of the tile in the image it writes, in the rows of the device, in the settings.
 layout(binding=0) uniform shadowtiles3d_blur_params {
     vec4 blur_settings;
@@ -70,12 +73,14 @@ void main() {
 
     // The parts of each moment add up, and the sum splits again into the half float nearest to it and what that half float misses.
     vec2 moments = blurred.xy + blurred.zw;
-    vec2 nearest = unpackHalf2x16(packHalf2x16(moments));
+    vec2 nearest = haylen_nearest_halves(moments);
     frag_moments = vec4(nearest, moments - nearest);
 }
 @end
 
 @fs shadowtiles3d_depths_fs
+@include_block haylen_halves3d
+
 // The first level of the pyramid from the depths of the tile: the first texel of the tile in the atlas and the texels on a side of a block, the first pixel of the level, and the two numbers that turn a depth into a share of the farthest distance, with 1 for the perspective of a spot or point light and 0 for a cascade.
 layout(binding=0) uniform shadowtiles3d_depths_params {
     vec4 depths_source;
@@ -117,7 +122,7 @@ void main() {
     }
 
     // The mean and the mean square run between the ends as the half floats of the block keep them.
-    vec2 ends = unpackHalf2x16(packHalf2x16(vec2(nearest, farthest)));
+    vec2 ends = haylen_nearest_halves(vec2(nearest, farthest));
     float spread = ends.y - ends.x;
     if (spread <= 0.0) {
         frag_block = vec4(ends, 1.0, 1.0);

@@ -1,4 +1,5 @@
 // The blocks that every program that draws the meshes of 3D views shares, the surface contract of `haylen/3d/surface3d.glsl` and the raw shaders of `haylen/3d/raw3d.glsl` alike, which a program pastes in with `@include_block`: the block of the view and the data of each instance in its vertex stage, and the block of the draw and the header of the lights of the view in its fragment stage, at the slots where the 3D renderer binds them.
+@include haylen/3d/halves3d.glsl
 @block haylen_view_block3d
 @requires multiview feature=stereo
 #ifdef HAYLEN_STEREO
@@ -271,6 +272,8 @@ float haylen_draw_past(vec3 world_position, float mesh_depth) {
 const float kHaylenMomentsExponent = 5.54;
 
 #if defined(HAYLEN_CASTER) && defined(HAYLEN_DEPTH_MOMENTS)
+@include_block haylen_halves3d
+
 // The light of the moments of a caster of a variance filter: the position of a spot or point light with 1 over its range, whose casters write their distance from it over its range, or 0 in its fourth number for a cascade of the sun, whose casters write their depth from 0 at its near plane to 1 at its far one, and 1 in the first number of the settings for the exponential variance filter and in the second when depth is reversed.
 layout(binding=3) uniform haylen_surface_moments {
     vec4 haylen_moments_light;
@@ -292,7 +295,7 @@ vec4 haylen_caster_moments(vec3 world_position, float depth_written) {
     float across = dFdx(depth);
     float down = dFdy(depth);
     vec2 moments = vec2(depth, depth * depth + 0.25 * (across * across + down * down));
-    vec2 nearest = unpackHalf2x16(packHalf2x16(moments));
+    vec2 nearest = haylen_nearest_halves(moments);
     return vec4(nearest, moments - nearest);
 }
 #endif
