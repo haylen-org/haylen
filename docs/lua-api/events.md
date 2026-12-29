@@ -10,7 +10,7 @@ local events = require('haylen.events')
 
 ### events.on(name, fn, options)
 
-Subscribes the function `fn` to the events named `name` and returns a [`Connection`](signal.md#connection). Call `connection:disconnect()` to stop listening. The table `options` is optional and takes these keys.
+Subscribes the function `fn` to the events named `name` and returns a [`Connection`](signal.md#connection). Call `connection:disconnect()` to stop listening. A name that no engine event has is an event of the app. The table `options` is optional and takes these keys.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
