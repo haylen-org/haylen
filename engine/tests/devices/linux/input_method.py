@@ -4,6 +4,10 @@ import signal
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
+from pathlib import Path
+
+from x_display import XDisplay
 
 
 class InputMethod:
@@ -12,30 +16,63 @@ class InputMethod:
     DAEMON = "ibus-daemon"
     # The program that shows the composition and its candidates in a window of its own, by the name that it has on the accessibility bus.
     PANEL = "ibus-ui-gtk3"
-    # The value of the variable `XMODIFIERS` of an app of X11 that types through IBus.
-    MODIFIERS = "@im=ibus"
+    # The name of IBus among the input methods of X11 and the value of the variable `XMODIFIERS` of an app that types through it.
+    SERVER = "ibus"
+    MODIFIERS = f"@im={SERVER}"
     TIMEOUT_SECONDS = 30
     POLL_SECONDS = 0.25
 
-    def __init__(self, engine: str) -> None:
+    def __init__(self, engine: str, display: XDisplay) -> None:
         assert shutil.which(InputMethod.DAEMON), 'The test types through an input method of IBus. Install IBus with it, such as with "sudo apt install ibus-mozc".'
+        self.engine = engine
+        self.display = display
         self.folder = tempfile.TemporaryDirectory(prefix="haylen-input-method-")
         home = self.folder.name
-        self.environment = {**os.environ, "HOME": home, "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache", "GSETTINGS_BACKEND": "memory"}
-        self.daemon = subprocess.Popen([InputMethod.DAEMON, "--xim"], env=self.environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        self.environment = {**os.environ, "HOME": home, "XDG_CONFIG_HOME": f"{home}/config", "XDG_CACHE_HOME": f"{home}/cache", "GSETTINGS_BACKEND": "keyfile"}
+        self.write_settings(Path(home) / "config" / "glib-2.0" / "settings" / "keyfile")
+        self.start()
         try:
-            self.use(engine)
+            self.wait_for_keys()
         except BaseException:
             self.close()
             raise
 
-    def use(self, engine: str) -> None:
-        """Picks the engine by its name. IBus refuses it while the daemon starts and tells no failure that its command reports otherwise, so the name of the engine in use answers."""
+    def write_settings(self, file: Path) -> None:
+        """Names the engine as the one input method of the settings of IBus, as a person does on a desktop. The panel then picks it as it starts and knows its language, without which it ends at the first text that an engine composes."""
+        file.parent.mkdir(parents=True)
+        file.write_text(f"[desktop/ibus/general]\npreload-engines=['{self.engine}']\n", encoding="utf-8")
+
+    def start(self) -> None:
+        self.daemon = subprocess.Popen([InputMethod.DAEMON, "--xim"], env=self.environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+    def stop(self) -> None:
+        """Ends the daemon with the programs that it started, such as the server of Mozc, which outlives it otherwise."""
+        os.killpg(self.daemon.pid, signal.SIGTERM)
+        self.daemon.wait(InputMethod.TIMEOUT_SECONDS)
+
+    def wait_for_keys(self) -> None:
+        """Waits until IBus is ready for the keys of an app. The daemon starts its panel, which picks the engine, and its server of XIM side by side, and a key that comes before the server reaches the app as a plain letter."""
+        self.wait_until(f'IBus does not take the engine "{self.engine}". Its command "ibus list-engine" lists the ones of the machine.', self.uses_engine)
+        self.wait_until("IBus takes no keys of the apps of the display.", self.takes_keys)
+
+    def restart(self) -> None:
+        """Ends IBus and starts it again once its old server of XIM left the display, so the wait for the keys never takes the old one for the new one."""
+        self.stop()
+        self.wait_until("The input method does not end.", lambda: not self.takes_keys())
+        self.start()
+        self.wait_for_keys()
+
+    def uses_engine(self) -> bool:
+        assert self.daemon.poll() is None, f"The daemon of IBus ended with the status {self.daemon.returncode}."
+        return self.ask("engine") == self.engine
+
+    def takes_keys(self) -> bool:
+        return self.display.has_input_method(InputMethod.SERVER)
+
+    def wait_until(self, message: str, condition: Callable[[], bool]) -> None:
         deadline = time.monotonic() + InputMethod.TIMEOUT_SECONDS
-        while self.ask("engine") != engine:
-            assert self.daemon.poll() is None, f"The daemon of IBus ended with the status {self.daemon.returncode}."
-            assert time.monotonic() < deadline, f'IBus does not take the engine "{engine}". Its command "ibus list-engine" lists the ones of the machine.'
-            self.ask("engine", engine)
+        while not condition():
+            assert time.monotonic() < deadline, message
             time.sleep(InputMethod.POLL_SECONDS)
 
     def ask(self, *arguments: str) -> str:
@@ -43,7 +80,5 @@ class InputMethod:
         return subprocess.run(["ibus", *arguments], env=self.environment, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=InputMethod.TIMEOUT_SECONDS).stdout.strip()
 
     def close(self) -> None:
-        """Ends the daemon with the programs that it started, such as the server of Mozc, which outlives it otherwise."""
-        os.killpg(self.daemon.pid, signal.SIGTERM)
-        self.daemon.wait(InputMethod.TIMEOUT_SECONDS)
+        self.stop()
         self.folder.cleanup()

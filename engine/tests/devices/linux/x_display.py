@@ -55,6 +55,10 @@ class XDisplay:
         x11.XGetImage.argtypes = (ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong, ctypes.c_int)
         x11.XGetImage.restype = ctypes.POINTER(XDisplay.Image)
         x11.XDestroyImage.argtypes = (ctypes.POINTER(XDisplay.Image),)
+        x11.XInternAtom.argtypes = (ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int)
+        x11.XInternAtom.restype = ctypes.c_ulong
+        x11.XGetSelectionOwner.argtypes = (ctypes.c_void_p, ctypes.c_ulong)
+        x11.XGetSelectionOwner.restype = ctypes.c_ulong
         xtst.XTestFakeMotionEvent.argtypes = (ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong)
         xtst.XTestFakeButtonEvent.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong)
         xtst.XTestFakeKeyEvent.argtypes = (ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong)
@@ -75,6 +79,11 @@ class XDisplay:
         previous = self.display
         self.display = self.open()
         self.x11.XCloseDisplay(previous)
+
+    def has_input_method(self, name: str) -> bool:
+        """Whether an input method with the name takes the keys of the apps of the display, which it tells by owning the selection of XIM with that name."""
+        selection = self.x11.XInternAtom(self.display, f"@server={name}".encode("ascii"), 0)
+        return self.x11.XGetSelectionOwner(self.display, selection) != 0
 
     def move(self, x: int, y: int) -> None:
         """Moves the mouse to a point of the screen."""

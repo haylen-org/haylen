@@ -14,7 +14,7 @@ class HaylenUiTestCase(DesktopUiTestCase):
     def connect(self) -> None:
         self.display = XDisplay()
         self.tree = AccessibleTree()
-        self.composer = InputMethod(self.input_method) if self.input_method else None
+        self.composer = InputMethod(self.input_method, self.display) if self.input_method else None
 
     def environment(self) -> dict[str, str]:
         return {**super().environment(), "XMODIFIERS": InputMethod.MODIFIERS} if self.composer else super().environment()
@@ -75,6 +75,10 @@ class HaylenUiTestCase(DesktopUiTestCase):
             self.wait_for(name, timeout)
         finally:
             self.display.key(key, False)
+
+    def restart_input_method(self) -> None:
+        """Starts the input method again while the app runs, as an update of it or the settings of a desktop do, and waits until it takes keys."""
+        self.composer.restart()
 
     def wait_for_composition(self, text: str) -> None:
         """Waits until the window of the input method shows the text that it composes, which reaches no field before the person commits it."""

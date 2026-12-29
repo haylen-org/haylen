@@ -2,7 +2,7 @@ from haylen_ui_test_case import HaylenUiTestCase
 
 
 class InputMethodTests(HaylenUiTestCase):
-    """The first field of the test "Text fields" takes Japanese text from Mozc, the input method of IBus: the kana of the Latin letters show in the window of the input method while it composes them, Return commits them to the field, and Escape drops them."""
+    """The first field of the test "Text fields" takes Japanese text from Mozc, the input method of IBus: the kana of the Latin letters show in the window of the input method while it composes them, Return commits them to the field, Escape drops them, and the field takes them also after the input method started again."""
 
     launch_arguments = ("--test", "GUI-005")
     input_method = "mozc-jp"
@@ -40,3 +40,11 @@ class InputMethodTests(HaylenUiTestCase):
         self.press("Return")
         self.wait_for(InputMethodTests.REPORT, 10)
         self.save_screenshot("linux-composition-dropped")
+
+    # The input method of a person starts again with an update or a change of its settings, and the apps that run keep typing through it.
+    def test_an_input_method_that_starts_again_composes_in_the_app_that_runs(self) -> None:
+        self.restart_input_method()
+        self.press("Hiragana")
+        self.compose_japan()
+        self.press("Return")
+        self.wait_for(InputMethodTests.REPORT, 10)
