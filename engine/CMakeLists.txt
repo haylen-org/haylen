@@ -3037,7 +3037,7 @@ if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   endif()
   # Plugins see the messages of the queue of the window of Windows through the message hook of SDL.
   if(HAYLEN_PLATFORM STREQUAL "windows")
-    list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/windows/Messages.cpp)
+    list(APPEND HAYLEN_RUNTIME_SOURCES src/runtime/sdl/windows/Messages.cpp src/runtime/sdl/windows/SessionEnd.cpp)
   endif()
   # Linux picks the desktop of X11 or of Wayland as SDL chose the window system, reads the displays of a Wayland session through SDL and paces the frames of its window by the frame callbacks of its surface, through the library of Wayland that SDL loads.
   if(HAYLEN_PLATFORM STREQUAL "linux")

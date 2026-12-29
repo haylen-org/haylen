@@ -439,7 +439,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appActive`, `appInactive` | The window gaining and losing the keyboard focus. |
 | `appBackground` | The window minimized into the taskbar. The app comes back when the window is restored. |
 | `appLowMemory` | The memory resource notification of the system, once each time the available memory falls below its low threshold, as `'warning'`, since Windows tells no critical level. |
-| `appQuitRequested` | The close button of the window and Alt+F4. |
+| `appQuitRequested` | The close button of the window, Alt+F4, and the end of the session as the person signs out, shuts Windows down or starts it again. |
 | `fileOpened` | The files of the types that the installer or `run` registers, whose path a new process of the app hands to the one that runs, as it hands a link. |
 | `filesDragged` | Where those files are while the person drags them over the window, and that they left it. |
 | `filesDropped` | The files and folders that a person drags from the Explorer or another app and drops on the window of the app. |
