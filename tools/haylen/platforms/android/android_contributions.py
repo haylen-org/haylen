@@ -237,6 +237,11 @@ class AndroidContributions:
                 "description": "Permissions that the app adds, each a name or an object with its name and the newest API level that it applies to, maxSdkVersion.",
             },
             "removedPermissions": names,
+            "profileable": {
+                "type": "boolean",
+                "default": True,
+                "description": "Whether the profilers of a connected computer read the app in every build, true by default. They see its call stacks and times and never its memory.",
+            },
         }
         properties = {
             "manifest": AndroidContributions.object_schema(manifest, ()),

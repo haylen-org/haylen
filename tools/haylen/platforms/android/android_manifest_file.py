@@ -297,6 +297,13 @@ class AndroidManifestFile:
         return "\n".join(lines)
 
     @staticmethod
+    def profileable() -> str:
+        return (
+            "        <!-- The profilers of a connected computer, such as Perfetto and `simpleperf`, read the app on Android 10 and later, also the release that people get. They see its call stacks and times and never its memory. -->\n"
+            '        <profileable android:shell="true" tools:targetApi="29" />'
+        )
+
+    @staticmethod
     def render(product: ResolvedProduct, library: str) -> str:
         app = product.app
         manifest = AndroidManifestFile.manifest_section(product)
@@ -343,6 +350,7 @@ class AndroidManifestFile:
             "PERMISSIONS": "\n".join(lines),
             "FEATURES": "\n".join(f'    <uses-feature android:name="{AndroidTemplate.xml(name)}" android:required="{str(required).lower()}" />' for name, required in features.items()),
             "APPLICATION_ATTRIBUTES": "\n".join(f'        android:{name}="{value}"' for name, value in attributes.items()),
+            "PROFILEABLE": AndroidManifestFile.profileable() if manifest.get("profileable", True) else "",
             "ACTIVITY_ATTRIBUTES": "\n".join(f'            android:{name}="{value}"' for name, value in AndroidManifestFile.activity_attributes(product, manifest).items()),
             "QUERIES": AndroidManifestFile.open_xr_queries() if open_xr else "",
             "XR_APPLICATION": AndroidManifestFile.xr_application(start) if open_xr else "",

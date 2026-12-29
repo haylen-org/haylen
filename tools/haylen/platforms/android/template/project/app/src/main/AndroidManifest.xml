@@ -11,6 +11,7 @@
     <!-- Back reaches `HaylenActivity` through its `OnBackPressedCallback`, which Android 13 and later call through the back callbacks of the window that `enableOnBackInvokedCallback` turns on, so the system plays its predictive back animation when back leaves the app. -->
     <application
 {{APPLICATION_ATTRIBUTES}}>
+{{PROFILEABLE}}
         <!-- The engine loads the native library that this names when a plugin starts the app without an activity, such as a service that a car binds to. -->
         <meta-data
             android:name="dev.haylen.library"

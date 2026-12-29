@@ -110,6 +110,16 @@ class AndroidProjectTest:
         assert 'android:icon="@mipmap/own"' in text
         assert 'android:largeHeap="true"' in text
 
+    def test_the_profilers_of_a_connected_computer_read_the_app_unless_it_says_no(self, tmp_path):
+        fixture = AndroidFixture(tmp_path)
+        manifests = {}
+        for name, section in {"default": {}, "closed": {"profileable": False}}.items():
+            project = fixture.prepare(fixture.resolve(fixture.app({"platforms": {"android": {"manifest": section}}}, name)), name).project
+            manifests[name] = (project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+
+        assert '<profileable android:shell="true"' in manifests["default"]
+        assert "<profileable" not in manifests["closed"]
+
     def test_the_manifest_declares_what_the_loader_of_openxr_needs_only_when_the_app_reaches_openxr(self, tmp_path):
         fixture = AndroidFixture(tmp_path)
         plain = (fixture.prepare(fixture.resolve(fixture.app({}, "plain")), "plain").project / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
