@@ -107,6 +107,12 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND "vulkan" IN_LIST HAYLEN_GRAPHICS_A
 else()
   target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/PlatformBuffer.cpp")
 endif()
+# The tests of Windows load the software adapter of Direct3D that the tooling pins, and no other system has one to load.
+if(WIN32)
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/windows/SoftwareAdapter.cpp")
+else()
+  target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/SoftwareAdapter.cpp")
+endif()
 # The surfaces whose presented images the tests read back are the window of an image reader on Android and a `CAMetalLayer` that keeps its drawables on Apple platforms.
 if(APPLE)
   target_sources(haylen-gpu-tests PRIVATE "${haylen_tests_dir}/gpu/support/apple/ReadableSurface.mm")

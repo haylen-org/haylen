@@ -2,6 +2,7 @@ import hashlib
 import io
 import os
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -40,3 +41,13 @@ class DownloadTest:
         with pytest.raises(MissingToolchainError, match="does not match its pinned SHA-256"):
             Download.archive(archive.as_uri(), "0" * 64, folder, folder / "tool", "tool-1.0", RecordedCommands(tmp_path).context.terminal)
         assert list(folder.parent.iterdir()) == []
+
+    def test_a_package_of_nuget_unpacks_as_the_zip_that_it_is(self, tmp_path):
+        archive = tmp_path / "library.nupkg"
+        with zipfile.ZipFile(archive, "w") as package:
+            package.writestr("bin/library.dll", b"library")
+        folder = tmp_path / "tools" / "library"
+
+        Download.archive(archive.as_uri(), hashlib.sha256(archive.read_bytes()).hexdigest(), folder, folder / "bin" / "library.dll", "", RecordedCommands(tmp_path).context.terminal, runnable=False)
+
+        assert (folder / "bin" / "library.dll").read_bytes() == b"library"

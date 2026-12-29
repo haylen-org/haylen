@@ -60,7 +60,7 @@ class Download:
 
     @staticmethod
     def unpack(archive: Path, folder: Path) -> None:
-        if archive.suffix == ".zip":
+        if zipfile.is_zipfile(archive):
             with zipfile.ZipFile(archive) as package:
                 package.extractall(folder)
             return

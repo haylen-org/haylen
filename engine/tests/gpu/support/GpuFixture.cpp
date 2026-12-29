@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "core/EmbeddedFiles.hpp"
+#include "gpu/support/SoftwareAdapter.hpp"
 #include "graphics/DeviceObjects.hpp"
 #include "haylen/gpu/Devices.hpp"
 #include "support/Environment.hpp"
@@ -48,6 +49,7 @@ gpu::DeviceOptions GpuFixture::getDeviceOptions() {
     }
 
     if (software) {
+        SoftwareAdapter::load();
         return {.validation = true, .adapter = gpu::DeviceOptions::Adapter::Software};
     }
 

@@ -19,6 +19,7 @@ Two variables change which GPU a device takes:
 | Variable | Effect |
 | --- | --- |
 | `HAYLEN_TEST_GPU_SOFTWARE=1` | The devices take the software rasterizer of their API, such as WARP on Direct3D. |
+| `HAYLEN_TEST_GPU_SOFTWARE_LIBRARY=<path>` | On Windows, the full path of the `d3d10warp.dll` that the tests draw on in place of the one of the system, which `haylen engine test --gpu` sets to [the pinned one](testing.md#the-gpu-tests). |
 | `HAYLEN_TEST_GPU_LOW_POWER=1` | The devices take the GPU that uses the least power, such as the integrated GPU of a laptop with two GPUs. |
 
 ## Local

@@ -1,7 +1,9 @@
 from haylen.cmake.engine_tree import EngineTree
 from haylen.core.errors.build_error import BuildError
+from haylen.core.host import Host
 from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
+from haylen.toolchains.software_adapter import SoftwareAdapter
 
 
 class DesktopGpuTests:
@@ -10,6 +12,9 @@ class DesktopGpuTests:
     TARGET = "haylen-gpu-tests"
     # The variable through which the GPU tests take the one device to run on.
     API_VARIABLE = "HAYLEN_TEST_GRAPHICS_API"
+    # The variables that ask the tests for the software adapter and name the library of the pinned one to them.
+    SOFTWARE_VARIABLE = "HAYLEN_TEST_GPU_SOFTWARE"
+    SOFTWARE_LIBRARY_VARIABLE = "HAYLEN_TEST_GPU_SOFTWARE_LIBRARY"
 
     def __init__(self, context: ToolingContext) -> None:
         self.context = context
@@ -34,6 +39,8 @@ class DesktopGpuTests:
         env = dict(self.context.environment)
         if api:
             env[DesktopGpuTests.API_VARIABLE] = api
+        if Host.system() == "windows" and env.get(DesktopGpuTests.SOFTWARE_VARIABLE) == "1":
+            env[DesktopGpuTests.SOFTWARE_LIBRARY_VARIABLE] = str(SoftwareAdapter.path(self.context))
         self.context.terminal.step(f'Running the GPU tests on "{api}"' if api else "Running the GPU tests on every device of the build")
         self.context.process.run([tree.binary(DesktopGpuTests.TARGET)], cwd=Repository.ENGINE / "tests", env=env, stream=True)
         self.context.terminal.success("The GPU tests passed.")
