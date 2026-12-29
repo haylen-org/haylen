@@ -81,11 +81,11 @@ lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>* PhysicsWor
     return &getStepHooks(L, worldIndex);
 }
 
-// Adds a hook with `addStepHook(phase, function[, {owner}])`, which receives the time of each step, and returns its connection.
+// Adds a hook with `addStepHook(phase, function[, {owner}])`, which receives the time of each step, and returns its connection, which ends with the owner, the default owner or the world.
 int PhysicsWorld2DBinding::addStepHook(lua_State* L) {
     static_cast<void>(check(L));
     const auto phase = lua::Stack::read<haylen::physics2d::PhysicsWorld2D::StepPhase>(L, 2);
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     lua::Owners::pushConnection(L, listener, getStepHooks(L, 1).add(phase, listener.function, listener.lifetime));
     return 1;
 }
@@ -149,10 +149,10 @@ lua::ObjectEvents& PhysicsWorld2DBinding::getEvents(lua_State* L, int worldIndex
     return events;
 }
 
-// Listens with `on(event, listener[, {owner}])` and returns the connection, which ends with the owner or the default owner.
+// Listens with `on(event, listener[, {owner}])` and returns the connection, which ends with the owner, the default owner or the world.
 int PhysicsWorld2DBinding::on(lua_State* L) {
     static_cast<void>(check(L));
-    getEvents(L, 1).connect(L, 2);
+    getEvents(L, 1).connect(L, 2, 1);
     return 1;
 }
 

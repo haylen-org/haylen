@@ -247,13 +247,13 @@ int AiBinding::machineElapsed(lua_State* L) {
     return 1;
 }
 
-// Listens with `on(event, listener[, {owner}])` and returns the connection, which ends with the owner or the default owner.
+// Listens with `on(event, listener[, {owner}])` and returns the connection, which ends with the owner, the default owner or the machine.
 int AiBinding::machineOn(lua_State* L) {
     static_cast<void>(lua::Userdata::check<Scripted>(L, 1));
     lua::Userdata::pushField(L, 1, "events");
     lua::ObjectEvents& events = lua::Userdata::check<lua::ObjectEvents>(L, -1);
     lua_pop(L, 1);
-    events.connect(L, 2);
+    events.connect(L, 2, 1);
     return 1;
 }
 

@@ -10,7 +10,7 @@
 
 namespace haylen::lua {
 
-void ObjectEvents::connect(lua_State* L, int index) {
+void ObjectEvents::connect(lua_State* L, int index, int fallback) {
     const std::string_view name = lua::Stack::read<std::string_view>(L, index);
     const auto entry = std::ranges::find(events, name, &Entry::name);
     if (entry == events.end()) {
@@ -18,7 +18,7 @@ void ObjectEvents::connect(lua_State* L, int index) {
         throw std::runtime_error(message);
     }
 
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, index + 1, index + 2);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, index + 1, index + 2, fallback);
 
     // clang-format off
     haylen::core::Connection connection = entry->signal->connect([function = listener.function](lua_State* state, int first, int count) {

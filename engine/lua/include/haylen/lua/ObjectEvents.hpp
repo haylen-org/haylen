@@ -30,8 +30,8 @@ class ObjectEvents final {
     ObjectEvents(const ObjectEvents&) = delete;
     ObjectEvents& operator=(const ObjectEvents&) = delete;
 
-    // Connects the listener of `on(event, listener, options)`, whose event name is at `index`, its function after it and its options after that, and pushes its connection. Raises `The <object> has no event "<name>". Its events are "<a>" and "<b>".` for a name the object lacks.
-    void connect(lua_State* L, int index);
+    // Connects the listener of `on(event, listener, options)`, whose event name is at `index`, its function after it and its options after that, and pushes its connection. Without an owner the listener belongs to the default owner, or without one to the object at `fallback`, which the call names when the Lua value of the object holds these events, so a listener that refers to the object never keeps it alive. Raises `The <object> has no event "<name>". Its events are "<a>" and "<b>".` for a name the object lacks.
+    void connect(lua_State* L, int index, int fallback = 0);
 
     // Whether a listener of the event may run, so a binding makes the values of an event only when something hears it.
     template <typename Event> [[nodiscard]] bool isHeard(Event event) const {

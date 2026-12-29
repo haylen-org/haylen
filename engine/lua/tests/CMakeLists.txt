@@ -154,6 +154,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/MessagePackTests.cpp
   core/RedrawTests.cpp
   core/SceneTests.cpp
+  core/SceneVisitsTests.cpp
   core/SimulationDeterminismTests.cpp
   core/SnapshotsTests.cpp
   core/StagesTests.cpp

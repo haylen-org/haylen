@@ -394,7 +394,7 @@ Connects the function `listener` to an event of the world and returns its `Conne
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `owner` | table or userdata | the [default owner](events.md#owners) | The owner that ends the listener when it ends. |
+| `owner` | table or userdata | the [default owner](events.md#owners), or the world without one | The owner that ends the listener when it ends. A listener of the world that refers to it never keeps it alive. |
 
 A name that the world lacks raises `The 3D physics world has no event "<name>". Its events are "contactBegin", "contactPersist", "contactEnd", "hit", "sensorBegin", "sensorEnd", "bodyWake", "bodySleep", "jointBreak" and "destroyed".`, and an unknown option raises `Unknown option "<key>".`.
 

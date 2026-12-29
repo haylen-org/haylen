@@ -647,7 +647,7 @@ print(turret.current) -- firing
 
 ### machine:on(event, listener, options)
 
-Calls `listener` on every change as `listener(from, to)` and returns the connection. The event `'change'` is the only event of a machine. It comes after the `exit` of the old state and before the `enter` of the new one, and `from` is `nil` on the first change. The listener ends with the `owner` of `options`, or the default owner without one, or when you call `disconnect` on the connection. A name the machine lacks raises `The state machine has no event "<name>". Its only event is "change".`.
+Calls `listener` on every change as `listener(from, to)` and returns the connection. The event `'change'` is the only event of a machine. It comes after the `exit` of the old state and before the `enter` of the new one, and `from` is `nil` on the first change. The listener ends with the `owner` of `options`, or the default owner without one, or with the machine without that one either, or when you call `disconnect` on the connection. A name the machine lacks raises `The state machine has no event "<name>". Its only event is "change".`.
 
 ```lua
 local ai = require('haylen.ai')
@@ -1009,7 +1009,7 @@ Every record of a perception is a table with these fields:
 
 ### perception:on(event, listener, options)
 
-Calls `listener` with a [record](#records) for each event of the perception, in the order they happened, and returns the connection. The event `'perceived'` comes when a target is new, comes back into view or makes a sound or a touch, `'lost'` when sight stops seeing a target, which stays remembered where it was last seen, and `'forgotten'` when a target is forgotten. The listener ends with the `owner` of `options`, or the default owner without one. A name the perception lacks raises `The perception has no event "<name>". Its events are "perceived", "lost" and "forgotten".`.
+Calls `listener` with a [record](#records) for each event of the perception, in the order they happened, and returns the connection. The event `'perceived'` comes when a target is new, comes back into view or makes a sound or a touch, `'lost'` when sight stops seeing a target, which stays remembered where it was last seen, and `'forgotten'` when a target is forgotten. The listener ends with the `owner` of `options`, or the default owner without one, or with the perception without that one either. A name the perception lacks raises `The perception has no event "<name>". Its events are "perceived", "lost" and "forgotten".`.
 
 ```lua
 local ai = require('haylen.ai')
