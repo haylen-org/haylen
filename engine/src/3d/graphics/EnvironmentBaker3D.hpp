@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "3d/graphics/AirTables3D.hpp"
@@ -17,15 +18,16 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/ShaderPipeline.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
 
 namespace haylen::graphics3d {
 
-// The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. The cubes and the harmonics hold the sky without its rotation, which the views apply as they read them, so turning a sky bakes nothing. An environment bakes again when its sky or its ambient light changes, and one that no view drew for `kKeptFrames` frames lets its cubes go. A sky of an atmosphere that moves to another one, as with a sun that rises, bakes in the steps of `kFollowSteps` frames beside the cube that the views read, which its new cube replaces once it is whole, while its brightness follows at once. Clouds that drift ask for such a bake only once they passed by far enough, and the reflections of a sky with clouds then blend from one cube to the next over a few frames. One that jumps, as at a cut, bakes whole in one frame. The sky of a shader bakes whole once its program compiled, follows its values, its textures, the sun and the moon in the same steps, and follows the time of the world only as often as its environment asks for it.
+// The bakes of the environments that the views of the renderer draw, on the GPU: the sky of each environment drawn into a cube of half floats with its mip levels, the reflection cube that filters it by the reflection of GGX at a roughness for each of its levels, and the irradiance of its ambient light as nine spherical harmonics. An ambient light of one color or of two halves of a sky has harmonics that the baker works out itself, and the harmonics of any other sky come back from the GPU through a read a few frames later, while the frame stays incomplete. The cubes and the harmonics hold the sky without its rotation, which the views apply as they read them, so turning a sky bakes nothing. An environment bakes again when its sky or its ambient light changes, and one that no view drew for `kKeptFrames` frames lets its cubes go. A sky of an atmosphere that moves to another one, as with a sun that rises, bakes in the steps of `kFollowSteps` frames beside the cube that the views read, which its new cube replaces once it is whole, while its brightness follows at once. Clouds that drift ask for such a bake only once they passed by far enough, and the reflections of a sky with clouds then blend from one cube to the next over a few frames. One that jumps, as at a cut, bakes whole in one frame. A sky bakes once every program that draws it compiled in the background, so its first bake holds no frame, and an environment keeps the bake that it has until then. The sky of a shader follows its values, its textures, the sun and the moon in the same steps, and follows the time of the world only as often as its environment asks for it.
 class EnvironmentBaker3D final {
   public:
-    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, the light that takes what the cube holds to the light of the sky, its reflection intensity times that light, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0, and the mean of that light over every direction, as radiance, before its ambient intensity. The revision counts the times that the cube took a sky, which tells a view that holds still that the environment changed. A bake is complete once its cube shows the whole of its sky, and follows while its cube or its ambient light are on their way to a sky that moved. The number tells one bake from another, and the steady revision leaves out the changes that the time alone made. A bake is pending while it shows the sky from before the shader that still compiles, and changes while its ambient light or its cube are still those from before a change of its sky, for `kMaxChangingFrames` frames at most.
+    // What the lit surfaces of a view read of a baked environment: its reflection cube with the count of its mip levels, the light that takes what the cube holds to the light of the sky, its reflection intensity times that light, whether it gives ambient light, and the nine spherical harmonics of the illuminance of its ambient light in linear light times its ambient intensity, whose fourth numbers are 0, and the mean of that light over every direction, as radiance, before its ambient intensity. The revision counts the times that the cube took a sky, which tells a view that holds still that the environment changed. A bake is complete once its cube shows the whole of its sky, and follows while its cube or its ambient light are on their way to a sky that moved. The number tells one bake from another, and the steady revision leaves out the changes that the time alone made. A bake is pending while it shows the sky from before the programs that still compile, and changes while its ambient light or its cube are still those from before a change of its sky, for `kMaxChangingFrames` frames at most.
     struct Bake {
         gpu::Device::Image cube{};
         int levels = 0;
@@ -62,7 +64,7 @@ class EnvironmentBaker3D final {
     // Whether the device bakes environments, which needs `kFormat`.
     [[nodiscard]] static bool canBake(const gpu::Device::Capabilities& capabilities) noexcept;
 
-    // Returns the bake of an environment for a view of the frame, which sees the sky of an atmosphere from its sight, while every other sky looks the same from everywhere, the clouds around the eye of the first view of the frame, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it. A device that cannot bake returns nothing.
+    // Returns the bake of an environment for a view of the frame, which sees the sky of an atmosphere from its sight, while every other sky looks the same from everywhere, the clouds around the eye of the first view of the frame, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it once its programs are ready. An environment without a bake whose programs still compile returns nothing, as does a device that cannot bake.
     [[nodiscard]] std::optional<Bake> request(const lighting3d::Environment3D& environment, const SkySight3D& sight, std::uint64_t frame);
 
     // Takes back a request of the frame whose sky nobody waits for, since its view goes on with the one that it had.
@@ -112,7 +114,7 @@ class EnvironmentBaker3D final {
     // The nine harmonics of an ambient light.
     using Harmonics = std::array<std::array<float, 4>, 9>;
 
-    // An environment with what its cubes and harmonics hold: its number, which tells the entry of a read, what its atmosphere is seen from, the options that its last bake takes, the frame that last asked for it, the sides and levels of its cubes, what the next `bake` draws again, the count of the changes of its ambient light, which tells a read that a later one replaced, its harmonics of illuminance without its ambient intensity, the count of the bakes of its sky, the mip levels that the textures of its sky still lack, whether those textures wait for their pixels, the light that takes what its cubes hold to the light of its sky, whether its sky moved since the last bake that follows it began, the step that this bake is at, or 0 between two of them, the cube that it filters into, whether a read of its harmonics waits, whether its harmonics are shares of the light of its sky, the harmonics that its ambient light moves between with the frames that are left, the last frame in which its light changed after the views took it, the time of the world and the clouds around the eye that its last bake saw, and the frames that are left for its reflections to blend into the cube beside them. The sky of a shader adds the version of the shader that its cube took with the textures that it read, whether the shader still compiles, whether the time that passed asks for a bake, whether the bake on its way follows the time alone, the count of the changes that did, the last frame that asked for it with the views of that frame that wait for its first light, and the frames in a row that its light was on its way to a sky that changed.
+    // An environment with what its cubes and harmonics hold: its number, which tells the entry of a read, what its atmosphere is seen from, the options that its last bake takes, the frame that last asked for it, the sides and levels of its cubes, whether they hold a bake, what the next `bake` draws again, the count of the changes of its ambient light, which tells a read that a later one replaced, its harmonics of illuminance without its ambient intensity, the count of the bakes of its sky, the mip levels that the textures of its sky still lack, whether those textures wait for their pixels, the light that takes what its cubes hold to the light of its sky, whether its sky moved since the last bake that follows it began, the step that this bake is at, or 0 between two of them, the cube that it filters into, whether a read of its harmonics waits, whether its harmonics are shares of the light of its sky, the harmonics that its ambient light moves between with the frames that are left, the last frame in which its light changed after the views took it, the time of the world and the clouds around the eye that its last bake saw, and the frames that are left for its reflections to blend into the cube beside them. The sky of a shader adds the version of the shader that its cube took with the textures that it read, whether the programs of its sky still compile, whether the time that passed asks for a bake, whether the bake on its way follows the time alone, the count of the changes that did, the last frame that asked for it with the views of that frame that wait for its first light, and the frames in a row that its light was on its way to a sky that changed.
     struct Entry {
         lighting3d::Environment3D environment;
         std::uint32_t number = 0;
@@ -123,6 +125,7 @@ class EnvironmentBaker3D final {
         int resolution = 0;
         int sourceLevels = 0;
         int levels = 0;
+        bool drawn = false;
         bool bakesSky = false;
         bool bakesHarmonics = false;
         bool harmonicsKnown = false;
@@ -149,7 +152,7 @@ class EnvironmentBaker3D final {
         int cubeBlend = 0;
         std::uint32_t shaderVersion = 0;
         std::vector<graphics::Texture> shaderTextures{};
-        bool awaitsShader = false;
+        bool awaitsPrograms = false;
         bool timePassed = false;
         bool followsTime = false;
         std::uint32_t timedRevisions = 0;
@@ -237,8 +240,33 @@ class EnvironmentBaker3D final {
     // The sight that a sky depends on, which is empty for a sky that looks the same from everywhere.
     [[nodiscard]] static SkySight3D getPlace(const lighting3d::Environment3D::Options& options, const SkySight3D& sight);
 
-    // Starts to compile the shader of a sky and returns whether the bake takes the newest options of the entry, which a shader that compiled lets it do. An entry with a bake keeps it as long as its shader compiles, and for good when the shader fails.
+    // The programs of the package that the bakes run, in the order of `kPrograms`.
+    enum class Program : std::uint8_t {
+        Analytic,
+        Panorama,
+        Cube,
+        Filter,
+        Harmonics,
+        Faces,
+        Atmosphere,
+        AtmosphereClouds,
+        Blend,
+    };
+
+    static constexpr std::array<std::string_view, 9> kPrograms{"environment3d_analytic", "environment3d_panorama", "environment3d_cube", "environment3d_filter", "environment3d_harmonics", "environment3d_faces", "environment3d_atmosphere", "environment3d_atmosphere_clouds", "environment3d_cube"};
+
+    // Starts to compile what draws a sky, its shader or the programs of the package with the tables of its air and its clouds, and returns whether the bake takes the newest options of the entry, which programs that compiled let it do. An entry with a bake keeps it as long as they compile, and for good when a shader fails.
+    [[nodiscard]] bool takePrograms(Entry& entry, const lighting3d::Environment3D::Options& options);
     [[nodiscard]] bool takeShader(Entry& entry, const lighting3d::Environment3D::Options& options);
+
+    // Whether every program that a bake of the options runs compiled, each of which the first call starts.
+    [[nodiscard]] bool areProgramsReady(const lighting3d::Environment3D::Options& options);
+
+    // The program that draws the sky of the options into its cube, which a sky of a shader has none of.
+    [[nodiscard]] static Program getSourceProgram(const lighting3d::Environment3D::Options& options) noexcept;
+
+    // Whether a sharp reflection of the sky shows a picture, whose cubes blend from one to the next on a device that can.
+    [[nodiscard]] bool blendsCubes(const lighting3d::Environment3D::Options& options) const noexcept;
     void takeShaderTextures(Entry& entry);
 
     // Counts a view that a bake keeps waiting in the frame.
@@ -289,8 +317,8 @@ class EnvironmentBaker3D final {
     // Reads the harmonics back, which the ambient light takes at once or, for a bake that follows its sky, moves to over the frames.
     void readHarmonics(Entry& entry, bool blends);
     void applyAnalyticBindings(const lighting3d::Environment3D::Options& options) const;
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(std::string_view program, std::uint64_t key, bool blends = false);
-    [[nodiscard]] gpu::Device::Pipeline getSourcePipeline(lighting3d::Environment3D::Sky sky);
+    [[nodiscard]] graphics::ShaderPipeline& getProgram(Program program);
+    [[nodiscard]] gpu::Device::Pipeline getPipeline(Program program);
     void beginPass(gpu::Device::Image image, int level, int face, int side, gpu::Device::Load load);
     void beginFace(gpu::Device::Image image, int level, int face, int side, gpu::Device::Pipeline pipeline, gpu::Device::Load load = gpu::Device::Load::DontCare);
     [[nodiscard]] static FaceBlock makeFaceBlock(int face, int side) noexcept;
@@ -305,7 +333,8 @@ class EnvironmentBaker3D final {
     graphics::Device& device;
     graphics::FrameComposer& composer;
     const Shaders3D& shaders;
-    const graphics::Shader* shader = nullptr;
+    // The pipeline of each program in the order of `kPrograms`, made as the first environment asks for one.
+    std::vector<graphics::ShaderPipeline> pipelines;
     std::vector<Entry> entries;
     std::uint64_t bakedFrame = 0;
     std::uint32_t lastNumber = 0;

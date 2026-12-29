@@ -146,7 +146,7 @@ void SkyLights3D::takeEnvironment(ViewState3D& view) {
         dimLights(view);
     }
 
-    if (view.environment && view.camera.clear == Camera3D::Clear::Environment && options.background.blur == 0.0F) {
+    if (view.environment && !view.environment->pending && view.camera.clear == Camera3D::Clear::Environment && options.background.blur == 0.0F) {
         view.sky = environments.requestSky(options.atmosphere, view.sight, shared.frame);
         view.marchesClouds = shared.deviceSupport.marchesClouds() && shared.asksForCloudVolume(view);
     }
@@ -156,8 +156,9 @@ void SkyLights3D::takeEnvironment(ViewState3D& view) {
     }
 }
 
-// A light throws one picture, so one with a cookie or over the caustics of a water takes the clouds evenly.
+// A light throws one picture, so one with a cookie or over the caustics of a water takes the clouds evenly, as every light does until the programs that draw the picture compiled.
 void SkyLights3D::shadeLights(ViewState3D& view) {
+    const bool drawn = environments.getClouds().isReady();
     const std::array<const SkyBodies3D::Body*, 2> bodies{&view.sight.bodies.sun, &view.sight.bodies.moon};
     for (std::size_t index = 0; index < bodies.size(); ++index) {
         if (!bodies[index]->shines()) {
@@ -165,7 +166,7 @@ void SkyLights3D::shadeLights(ViewState3D& view) {
         }
 
         const lighting3d::Light3D& light = view.world->getLights()[bodies[index]->place];
-        const bool throwsPicture = light.cookie.isValid() || findCaustics(*view.world, light) != nullptr;
+        const bool throwsPicture = !drawn || light.cookie.isValid() || findCaustics(*view.world, light) != nullptr;
         view.cloudShadows[index] = environments.getClouds().findShadow(*ViewState3D::getEnvironment(view), view.sight, *bodies[index], throwsPicture);
         view.arriving[index] = view.arriving[index] * view.cloudShadows[index].light;
     }

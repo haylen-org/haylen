@@ -143,16 +143,21 @@ void WorldLight3D::takeBakeSky() {
         static_cast<void>(SkyDrawer3D::dimBodies(sight, arriving, bakeLights));
     }
 
-    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, sight, shared.frame);
-    if (!bake) {
+    if (!EnvironmentBaker3D::canBake(shared.device.getGpu().getCapabilities())) {
         lightmapBakes.fail(core::Failure{.code = "unsupported", .message = std::string(shared.deviceSupport.getReason(Degradation3D::Kind::Environment))});
+        return;
+    }
+
+    // The programs of a sky compile in the background, and the paths start once its cube is there.
+    const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*environment, sight, shared.frame);
+    bakeSkyWaits = !bake || (!bake->complete && !bake->follows);
+    if (!bake) {
         return;
     }
 
     const bool holdsAir = options.sky == lighting3d::Environment3D::Sky::Atmosphere;
     const math::Quat turn = holdsAir ? math::Quat::identity() : (world.getEnvironmentRotation() * options.rotation).getNormalized();
     bakeSky = LightmapBakes3D::Sky{.cube = bake->cube, .turn = ViewState3D::getSkyTurn(turn), .light = options.ambientIntensity * bake->light, .revision = bake->revision};
-    bakeSkyWaits = !bake->complete && !bake->follows;
 }
 
 // The sky that the paths read draws first, whether a view of the frame asked for it or not. A bake keeps every sample that it takes, so the passes of what its paths read compile inside the frame.

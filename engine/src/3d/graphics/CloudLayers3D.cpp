@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <span>
+#include <string>
 #include <utility>
 
 #include "3d/graphics/AirOptics3D.hpp"
@@ -198,8 +200,25 @@ CloudLayers3D::WayBack CloudLayers3D::getWayBack(const lighting3d::Environment3D
     return back;
 }
 
+// Every program is asked, so they compile side by side.
+bool CloudLayers3D::isReady() {
+    if (pipelines.empty()) {
+        const graphics::Shader& shader = shaders.get("clouds3d");
+        for (const std::string_view program : kPrograms) {
+            pipelines.emplace_back(shader, std::string(program), "clouds/", gpu::Device::ColorTarget{.format = kFormat});
+        }
+    }
+
+    bool ready = true;
+    for (graphics::ShaderPipeline& pipeline : pipelines) {
+        ready = pipeline.advance(device) && ready;
+    }
+
+    return ready;
+}
+
 void CloudLayers3D::draw() {
-    if (fields.empty()) {
+    if (fields.empty() || !isReady()) {
         return;
     }
 
@@ -288,7 +307,7 @@ void CloudLayers3D::drawShadow(Field& field) {
 // Begins the pass of a picture with the pipeline that draws it, which the turn of its vertex stage follows, since a block reaches only the pipeline before it.
 void CloudLayers3D::beginPicture(gpu::Device::Image image, int texels, Picture picture) {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = getPipeline(picture);
+    const gpu::Device::Pipeline pipeline = pipelines[static_cast<std::size_t>(picture)].get(device);
     const gpu::Device::ColorAttachment color{.image = image, .load = gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-clouds3d-pass"});
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(texels), static_cast<float>(texels)};
@@ -302,21 +321,6 @@ void CloudLayers3D::beginPicture(gpu::Device::Image image, int texels, Picture p
 void CloudLayers3D::endPicture() {
     device.getGpu().draw(0, 3, 1);
     composer.endPass();
-}
-
-gpu::Device::Pipeline CloudLayers3D::getPipeline(Picture picture) {
-    if (shader == nullptr) {
-        shader = &shaders.get("clouds3d");
-    }
-
-    const auto key = static_cast<std::uint64_t>(picture);
-    if (const gpu::Device::Pipeline found = shader->findPipeline(key); found.isValid()) {
-        return found;
-    }
-
-    const gpu::Device::ColorTarget color{.format = kFormat};
-    const graphics::Shader::Program& made = shader->getProgram(device, kPrograms[static_cast<std::size_t>(picture)]);
-    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-clouds3d"}));
 }
 
 } // namespace haylen::graphics3d

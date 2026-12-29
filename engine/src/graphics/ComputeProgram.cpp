@@ -7,9 +7,9 @@
 #include <utility>
 
 #include "gpu/ImageInfo.hpp"
-#include "graphics/ShaderPipeline.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/graphics/Device.hpp"
+#include "haylen/graphics/ShaderPipeline.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {

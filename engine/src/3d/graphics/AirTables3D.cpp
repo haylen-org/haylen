@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <span>
+#include <string>
 #include <utility>
 
 #include "haylen/math/Rect2D.hpp"
@@ -18,7 +20,29 @@ AirTables3D::Sky AirTables3D::request(const lighting3d::Environment3D::Atmospher
     return {.table = view.table.get(), .scale = view.scale, .horizon = static_cast<float>(optics.getHorizon(view.sight.height)), .rows = static_cast<float>(kSkyRows), .through = air.through.get(), .scattered = air.scattered.get()};
 }
 
+// Every program is asked, so they compile side by side.
+bool AirTables3D::isReady() {
+    if (pipelines.empty()) {
+        const graphics::Shader& shader = shaders.get("atmosphere3d");
+        for (const std::string_view program : kPrograms) {
+            pipelines.emplace_back(shader, std::string(program), "atmosphere/", gpu::Device::ColorTarget{.format = kFormat});
+        }
+    }
+
+    bool ready = true;
+    for (graphics::ShaderPipeline& pipeline : pipelines) {
+        ready = pipeline.advance(device) && ready;
+    }
+
+    return ready;
+}
+
 void AirTables3D::draw(std::uint64_t frame) {
+    const bool waits = std::ranges::any_of(airs, [frame](const Air& air) { return air.waits && air.usedFrame == frame; }) || std::ranges::any_of(views, [frame](const View& view) { return view.waits && view.usedFrame == frame; });
+    if (!waits || !isReady()) {
+        return;
+    }
+
     for (Air& air : airs) {
         if (air.waits && air.usedFrame == frame) {
             drawAir(air);
@@ -147,7 +171,7 @@ void AirTables3D::drawView(View& view, const Air& air) {
 // Begins the pass of a table with the pipeline that draws it, which the turn of its vertex stage follows, since a block reaches only the pipeline before it.
 void AirTables3D::beginTable(gpu::Device::Image image, int width, int rows, Table table) {
     gpu::Device& gpu = device.getGpu();
-    const gpu::Device::Pipeline pipeline = getPipeline(table);
+    const gpu::Device::Pipeline pipeline = pipelines[static_cast<std::size_t>(table)].get(device);
     const gpu::Device::ColorAttachment color{.image = image, .load = gpu::Device::Load::DontCare, .store = gpu::Device::Store::Store};
     composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-atmosphere3d-pass"});
     const math::Rect2D pixels{0.0F, 0.0F, static_cast<float>(width), static_cast<float>(rows)};
@@ -161,22 +185,6 @@ void AirTables3D::beginTable(gpu::Device::Image image, int width, int rows, Tabl
 void AirTables3D::endTable() {
     device.getGpu().draw(0, 3, 1);
     composer.endPass();
-}
-
-gpu::Device::Pipeline AirTables3D::getPipeline(Table table) {
-    if (shader == nullptr) {
-        shader = &shaders.get("atmosphere3d");
-        shader->prepare(device);
-    }
-
-    const auto key = static_cast<std::uint64_t>(table);
-    if (const gpu::Device::Pipeline found = shader->findPipeline(key); found.isValid()) {
-        return found;
-    }
-
-    const gpu::Device::ColorTarget color{.format = kFormat};
-    const graphics::Shader::Program& made = shader->getProgram(device, kPrograms[static_cast<std::size_t>(table)]);
-    return shader->keepPipeline(key, device.makePipeline({.program = made.program.get(), .colors = std::span(&color, 1), .label = "haylen-atmosphere3d"}));
 }
 
 } // namespace haylen::graphics3d

@@ -20,15 +20,15 @@ class Device;
 // The pipeline of one program of a shader, which compiles in the background or on the spot and stays with the shader until it takes new contents. A program that does not compile keeps why, so every call throws the same sentence until then.
 class ShaderPipeline final {
   public:
-    // The pipeline of a compute program, or with a format the one of a program that draws one image of it without a depth. The prefix keeps it apart from the other pipelines of the shader.
-    ShaderPipeline(Shader source, std::string program, std::string_view prefix, std::optional<gpu::Device::PixelFormat> target = std::nullopt);
+    // The pipeline of a compute program, or with a target the one of a program that draws one image of it without a depth. The prefix keeps it apart from the other pipelines of the shader.
+    ShaderPipeline(Shader source, std::string program, std::string_view prefix, std::optional<gpu::Device::ColorTarget> target = std::nullopt);
 
     [[nodiscard]] const std::string& getProgram() const noexcept {
         return name;
     }
 
     [[nodiscard]] std::optional<gpu::Device::PixelFormat> getFormat() const noexcept {
-        return format;
+        return color ? std::optional(color->format) : std::nullopt;
     }
 
     // Takes the compile one step further, which the first call starts in the background, and tells whether the pipeline is ready.
@@ -44,7 +44,7 @@ class ShaderPipeline final {
 
     Shader shader;
     std::string name;
-    std::optional<gpu::Device::PixelFormat> format;
+    std::optional<gpu::Device::ColorTarget> color;
     std::uint64_t key = 0;
     std::exception_ptr failure;
     std::uint32_t failedVersion = 0;

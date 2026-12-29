@@ -12,6 +12,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/ShaderPipeline.hpp"
 
 namespace haylen::graphics3d {
 
@@ -39,7 +40,10 @@ class AirTables3D final {
     // Returns the sky that a sight sees through an atmosphere, whose table `draw` fills before anything of the frame reads it. Eyes of one world at about the same height share a table.
     [[nodiscard]] Sky request(const lighting3d::Environment3D::Atmosphere& atmosphere, const SkySight3D& sight, std::uint64_t frame);
 
-    // Draws the tables that the frame asked for and that hold another air or another sky.
+    // Whether the programs of the tables compiled, which the first call starts in the background.
+    [[nodiscard]] bool isReady();
+
+    // Draws the tables that the frame asked for and that hold another air or another sky, once their programs are ready.
     void draw(std::uint64_t frame);
 
     // Lets go of the tables that no frame asked for in the last `kKeptFrames` frames.
@@ -104,12 +108,12 @@ class AirTables3D final {
     void drawView(View& view, const Air& air);
     void beginTable(gpu::Device::Image image, int width, int rows, Table table);
     void endTable();
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(Table table);
 
     graphics::Device& device;
     graphics::FrameComposer& composer;
     const Shaders3D& shaders;
-    const graphics::Shader* shader = nullptr;
+    // The pipeline of each program in the order of `kPrograms`, made as the first sky of an atmosphere asks for them.
+    std::vector<graphics::ShaderPipeline> pipelines;
     std::vector<Air> airs;
     std::vector<View> views;
 };

@@ -12,11 +12,11 @@
 
 #include "gpu/ImageInfo.hpp"
 #include "graphics/DeviceState.hpp"
-#include "graphics/ShaderPipeline.hpp"
 #include "graphics/ShaderResource.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
+#include "haylen/graphics/ShaderPipeline.hpp"
 #include "haylen/graphics/TextureResource.hpp"
 
 namespace haylen::graphics {
@@ -258,7 +258,7 @@ ShaderPipeline& TextureSimulation::getPipeline(const std::string& program, gpu::
         return pipeline.getFormat() == format && pipeline.getProgram() == program;
     });
     // clang-format on
-    return found != data->pipelines.end() ? *found : data->pipelines.emplace_back(data->options.shader, program, "simulation/", format);
+    return found != data->pipelines.end() ? *found : data->pipelines.emplace_back(data->options.shader, program, "simulation/", gpu::Device::ColorTarget{.format = format});
 }
 
 bool TextureSimulation::compile(Device& device, std::span<const std::string_view, kMaxStates> programs) const {

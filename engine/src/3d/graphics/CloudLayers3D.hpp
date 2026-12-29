@@ -16,6 +16,7 @@
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
+#include "haylen/graphics/ShaderPipeline.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Mat4.hpp"
@@ -116,7 +117,10 @@ class CloudLayers3D final {
     // The way back of the clouds of an environment with a visible layer. A pixel holds one motion, so where two layers show it is that of the one closest to the eye, which passes by faster.
     [[nodiscard]] static WayBack getWayBack(const lighting3d::Environment3D::Options& options, const Places& now, const Places& before) noexcept;
 
-    // Draws the tile and the shadows that wait, before anything of the frame reads them.
+    // Whether the programs of the pictures compiled, which the first call starts in the background. Until then no light throws a picture and no sky shows the clouds.
+    [[nodiscard]] bool isReady();
+
+    // Draws the tile and the shadows that wait, before anything of the frame reads them, once their programs are ready.
     void draw();
 
     // Lets go of what no frame asked for in the last `kKeptFrames` frames.
@@ -178,12 +182,12 @@ class CloudLayers3D final {
     void drawShadow(Field& field);
     void beginPicture(gpu::Device::Image image, int side, Picture picture);
     void endPicture();
-    [[nodiscard]] gpu::Device::Pipeline getPipeline(Picture picture);
 
     graphics::Device& device;
     graphics::FrameComposer& composer;
     const Shaders3D& shaders;
-    const graphics::Shader* shader = nullptr;
+    // The pipeline of each program in the order of `kPrograms`, made as the first sky with clouds asks for them.
+    std::vector<graphics::ShaderPipeline> pipelines;
     int side;
     graphics::GpuObject<gpu::Device::Image> tile{};
     bool tileWaits = false;
