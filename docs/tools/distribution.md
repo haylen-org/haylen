@@ -345,6 +345,53 @@ The other platforms take no category from the app. The `Info.plist` of iPhones, 
 
 An app without a category gets no `LSApplicationCategoryType`, no `android:appCategory`, no `Categories` in its desktop entry, which the desktop entry specification leaves optional, and no `categories` in its metainfo, so desktops list it with the apps of no category. Its `.deb` package takes the section `misc`, which Debian keeps for packages that fit no other section. The one package that needs a category is the AppImage of the Linux `installer` format, since the AppImage tool refuses a desktop entry without `Categories`, so `haylen app package --format installer` on Linux stops an app whose desktop entry lists none and says to add `category` to `haylen.json`. The Mac App Store also requires `LSApplicationCategoryType` in every app it receives, so an app for it names its category.
 
+## The icon of the app
+
+The key `icon` of `haylen.json` gives the app one picture, and every build draws the icons of its platform from it. The picture is a square of at least 1024 pixels on a side, a PNG, WebP or JPEG image, or an SVG document, which stays sharp at every size. Its path counts from the app folder, outside `content/`, so the picture never ships in the package:
+
+```json
+{
+    "icon": "icon.svg"
+}
+```
+
+Let the picture fill its whole square, without rounded corners and without a margin, since each platform gives it its own shape. An icon with layers looks better where a platform moves or colors them, so the key also takes an object:
+
+```json
+{
+    "icon": {
+        "image": "art/icon.png",
+        "foreground": "art/icon-front.png",
+        "background": "#07112F",
+        "monochrome": "art/icon-shape.svg"
+    }
+}
+```
+
+| Key | Value |
+| --- | --- |
+| `image` | The whole icon. |
+| `foreground` | The icon without its background, on a transparent square of the same size. |
+| `background` | A color, or the path of a square picture. The background of the splash, or else the clear color of the app, when the key is missing. |
+| `monochrome` | The silhouette that Android colors in the theme of the person, on a transparent square. The shape of `foreground` when the key is missing. |
+
+| Platform | What the tooling draws |
+| --- | --- |
+| iOS, iPadOS, Mac Catalyst | One opaque picture of 1024 pixels, `image` over `background`, which the system cuts. |
+| macOS | `image` with rounded corners on the grid of Apple, from 16 to 1024 pixels. |
+| tvOS | `background` as the back layer and `foreground`, or else `image`, as the front one, for the home screen and the App Store, and the four top shelf pictures with `image` in their middle. |
+| visionOS | The same two layers, with the front one inside the circle of the system. |
+| Android | The adaptive icon of `background` and `foreground`, or else `image`, in the middle that every launcher shows, its monochrome layer when the app gives `foreground` or `monochrome`, and the banner of Android TV. The Wear OS app of a [companion](#companion-apps) shows the same icon. |
+| Windows | `app.ico` of the executable and the installer, from 16 to 256 pixels, and the three logos of the MSIX package, with rounded corners. |
+| Linux | The icons of the desktop entry from 16 to 512 pixels, with rounded corners, and the document itself as the scalable icon when `image` is an SVG document. |
+| Web | The icon of the tab, `apple-touch-icon.png`, and the icons of the web app manifest, one of them maskable, with which a browser offers to install the site. |
+
+The model tool `haylen-model` of the desktop SDK draws them. It averages the light of the picture instead of its stored numbers, so a small icon keeps the brightness and the edges of the large one. The pictures lie in `icons/` of the build folder of the app, and only a changed icon draws again.
+
+A set that you draw by hand replaces the one of its platform. Name it in the `files` of the section of that platform, such as `"files": {"Assets.xcassets/app-icon.appiconset": "art/ios"}` in `platforms.ios` for an icon with a dark and a tinted variant, or `"files": {"resources/app.ico": "art/app.ico"}` in `platforms.windows`. A file that `files` names always wins over the drawn one.
+
+An app without the key shows the icon of Haylen, and a Release build of such an app warns, as it does for an app that still shows the picture that `haylen app new` gave it.
+
 ## The Apple project
 
 The Apple backend serves macOS, Mac Catalyst, iOS and iPadOS, tvOS and visionOS, on their devices and simulators, for Lua and C++ apps alike. It generates an XcodeGen spec with one app target, `App`, into `project/` of the product, and XcodeGen writes `App.xcodeproj` into `build/` of the product whenever the spec changed or the project is missing. Then `xcodebuild` builds the scheme `App` for the destination of the target, with its derived data in `build/derived/`.
@@ -394,7 +441,7 @@ The `Info.plist` of each platform in the template is complete. It holds `$(HAYLE
 
 The join follows the rule of [how values merge](#how-values-merge): a key that the template, the engine, a plugin and the app give with different values stops the preparation with every origin, so an app that words a key in its own way puts it in its own `Info.plist` through `files` and leaves it out of the plugins, or gives the plugin the words through its parameters. The verification reads the built bundle: its architectures, the frameworks it links, the classes of the plugins, the `Info.plist` keys, the entitlements it is signed with, the privacy declarations and the resources of the plugins.
 
-The asset catalogs of the template carry the Haylen icons, the gradient symbol on the navy `#07112F` of the brand. The iOS icon is an opaque full square that the system masks. The macOS icons put the symbol on a navy rounded plate with a soft drop shadow, on the grid of macOS icons, with every size drawn on its own. The layered tvOS icons have an opaque navy back layer and the symbol on a transparent front layer. The top shelf images show the horizontal logo with its white wordmark on navy.
+The asset catalogs of the template carry the Haylen icons, which an app with [an icon of its own](#the-icon-of-the-app) replaces, the gradient symbol on the navy `#07112F` of the brand. The iOS icon is an opaque full square that the system masks. The macOS icons put the symbol on a navy rounded plate with a soft drop shadow, on the grid of macOS icons, with every size drawn on its own. The layered tvOS icons have an opaque navy back layer and the symbol on a transparent front layer. The top shelf images show the horizontal logo with its white wordmark on navy.
 
 ### iOS devices
 
@@ -521,7 +568,7 @@ A key of `features` that makes the hardware of the build optional stops the prep
 
 The command `haylen devices` lists the emulators of watches and cars that the Device Manager of Android Studio made on this machine while they are off, and the desktop head unit of Android Auto when the Android SDK holds it, so their names are at hand. A run plays on an emulator once it runs, and on the head unit through the phone that it connects to, as the error of `--device` says for each. The checks of the car apps of the repository run on the emulator of Android Automotive OS. The projection of Android Auto from a phone, which the head unit shows, needs a phone with Android 11 or later, and no check of the repository proves it.
 
-The resources are vector drawables of the Haylen brand. The adaptive launcher icon has the gradient symbol inside the safe zone of its foreground, over `ic_launcher_background`, the navy `#07112F` of the brand. Its monochrome layer has the silhouette of the symbol, which launchers tint for themed icons. The Android TV banner shows the horizontal logo with its white wordmark on the same navy.
+The resources are vector drawables of the Haylen brand, which an app with [an icon of its own](#the-icon-of-the-app) replaces with its pictures. The adaptive launcher icon has the gradient symbol inside the safe zone of its foreground, over `ic_launcher_background`, the navy `#07112F` of the brand. Its monochrome layer has the silhouette of the symbol, which launchers tint for themed icons. The Android TV banner shows the horizontal logo with its white wordmark on the same navy.
 
 ### Companion apps
 
@@ -1216,7 +1263,7 @@ The runtime ends the launch screen once the app drew its first complete frame an
 - The theme `Theme.Haylen.Splash` that the generated Android manifest names, which a resource file of the app replaces through the `files` of the `android` section.
 - The page and `loader.css` of the web site, through the `files` of the `web` section.
 
-The app icons live in the asset catalog `Assets.xcassets` of the Apple apps, which an asset catalog of the app replaces through the same `files`, and in the launcher resources of the Android project.
+The [icon of the app](#the-icon-of-the-app) comes from the key `icon` of `haylen.json` on every platform.
 
 | Platform | Launch screen |
 | --- | --- |
@@ -1294,7 +1341,7 @@ The file `loader.js` runs when the page loads:
 
 1. It creates `Module` with the canvas. The class `HaylenLoader` holds every step, and the splash is the `HaylenSplash` of the engine, which the page loads before the loader.
 2. It reads `config.json`, which the web backend writes and which `index.html` preloads next to the style and the loader, together with `haylen-plugins.json` for the page side of the runtime. It holds the app name and identifier, whether `window.transparent` is set, the splash logo and backgrounds, the files of the protected release that download before the app starts, or `app.zip` in development, the WebAssembly encoding, the size of every download and, in a release, the [address of every file](#addresses-that-change-with-the-content). The element of the loader names it in `data-config`, so the page alone decides which build it opens.
-3. It sets the title and the background of the splash, picks the light or the dark look of the splash, and downloads and decodes `splash.<ext>`, the logo of the app or the Haylen symbol, once for both the logo of the splash and the icon of the page. Only then does the content of the splash show, so its first paint already holds the logo, and only then do the runtime and the package start to download. For a transparent app the page itself has no background, so whatever holds the page, such as the page of an editor that embeds it in a frame, shows through the transparent pixels of the canvas. Only the splash keeps the splash background.
+3. It sets the title and the background of the splash, picks the light or the dark look of the splash, and downloads and decodes `splash.<ext>`, the logo of the app or the Haylen symbol, once for both the logo of the splash and the icon of the page of an app without an [`icon`](#the-icon-of-the-app). Only then does the content of the splash show, so its first paint already holds the logo, and only then do the runtime and the package start to download. For a transparent app the page itself has no background, so whatever holds the page, such as the page of an editor that embeds it in a frame, shows through the transparent pixels of the canvas. Only the splash keeps the splash background.
 4. It checks for WebAssembly and for WebGPU or WebGL2, and a browser with neither sees a message instead of a blank page. The runtime draws through WebGPU, or through WebGL2 where WebGPU does not start. Add `?graphicsApi=webGpu` or `?graphicsApi=webGl2` to the address to try one of them first, which the loader passes on as `Module.haylen.graphicsApi`. Add `?hosting=worker` to run the app in the [Worker mode](build.md#hosting-the-runtime), a dedicated worker that keeps the page answering whatever the scripts of the app do, which the loader passes on as `Module.haylen.hosting`. Those are the names that `graphics.apiName()` gives the two APIs. Any other name fails the app, and the page shows why.
 5. It downloads the WebAssembly file with the manifests and the app domain of the protected release, or with `app.zip` in development, behind one progress bar with its percentage. Each download counts the bytes it streams against its `Content-Length`, or against the size in `config.json` when the length is missing or describes HTTP-encoded bytes. The loader decompresses the module when `wasmEncoding` is `"gzip"`.
 6. It hands the WebAssembly bytes to the runtime through `Module.instantiateWasm`, which compiles them instead of downloading `haylen.wasm` again, or through `Module.wasmBinary` to the worker of the Worker mode. It hands the release as `Module.haylen.release`, or the package as `Module.haylen.packageData` in development, names `haylen-plugins.json` as `Module.haylen.pluginList`, then loads `haylen.js`, or `haylen-page.js` in the Worker mode. The runtime opens the [content store](../content/content.md#the-web) of the app before it starts, and the content of the release streams from `app/` as the app needs it. Every file of the page downloads once.
@@ -1320,7 +1367,7 @@ The splash lives once in the engine, in `engine/platform/web/haylen-splash.css` 
 
 The splash is the element `#splash` of `index.html`: the logo, a thin progress bar, the loading text with the percentage under it and, when the app cannot start, the message of the failure. It stays centered in the page in every browser, since it covers the page and centers its content with a flexible box.
 
-The logo is optional. A page whose `index.html` has no `#splash-logo` shows the bar, the loading text and the percentage alone, centered with no empty room above them, and the loader still gives the icon of the page the logo of `config.json`. For example, this splash has no logo:
+The logo is optional. A page whose `index.html` has no `#splash-logo` shows the bar, the loading text and the percentage alone, centered with no empty room above them, and the loader still gives the page of an app without an `icon` the logo of `config.json` as its icon. For example, this splash has no logo:
 
 ```html
 <div id="splash" class="starting">

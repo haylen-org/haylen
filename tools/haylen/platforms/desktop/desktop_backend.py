@@ -40,6 +40,7 @@ from haylen.pipeline.preparation import Preparation
 from haylen.pipeline.product_files import ProductFiles
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_contributions import DesktopContributions
+from haylen.platforms.desktop.desktop_icon import DesktopIcon
 from haylen.platforms.desktop.desktop_installer import DesktopInstaller
 from haylen.platforms.desktop.desktop_launcher import DesktopLauncher
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
@@ -140,7 +141,7 @@ class DesktopBackend(PlatformBackend):
         ProductFiles.place(product, DesktopProject.names(product), native, files, beside=platform == "windows")
         tree = GeneratedTree(folders.project)
         signed = any(self.context.environment.get(name) for name in (DesktopMsix.CERTIFICATE, DesktopMsix.THUMBPRINT))
-        for warning in DesktopProject(product, content, native, files, bootstrap, signed).write(tree):
+        for warning in DesktopProject(product, content, native, files, bootstrap, signed, DesktopIcon.files(self.context, product)).write(tree):
             self.context.terminal.warning(warning)
         return preparation.finish(tree, folders.project)
 

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from xml.etree import ElementTree
@@ -72,8 +73,8 @@ class AndroidCompanion:
     def folder(self) -> str:
         return f"{AndroidCompanion.FOLDER}/{self.name}"
 
-    def files(self, overrides: dict[str, Path]) -> dict[str, bytes | Path]:
-        """The files of the module in the project, with the identity of the app at the end of its build script, the name of the app and its launcher icon in its manifest and the resources of that icon, those of the template under the files of the app that `overrides` places in the app module."""
+    def files(self, icon: Mapping[str, bytes | Path], overrides: dict[str, Path]) -> dict[str, bytes | Path]:
+        """The files of the module in the project, with the identity of the app at the end of its build script, the name of the app and its launcher icon in its manifest and the resources of that icon, those of `icon` or else of the template, under the files of the app that `overrides` places in the app module."""
         files: dict[str, bytes | Path] = {}
         for path in sorted(ProductInputs.folder("", self.module).values()):
             relative = path.relative_to(self.module).as_posix()
@@ -87,16 +88,18 @@ class AndroidCompanion:
         script = (self.module / AndroidCompanion.BUILD_SCRIPT).read_text(encoding="utf-8")
         files[f"{self.folder}/{AndroidCompanion.BUILD_SCRIPT}"] = (script.rstrip("\n") + "\n\n" + self.identity).encode()
         files[f"{self.folder}/{AndroidCompanion.MANIFEST}"] = self.manifest().encode()
-        for relative, path in AndroidCompanion.icon(overrides).items():
+        for relative, path in AndroidCompanion.icon(icon, overrides).items():
             files[f"{self.folder}/{AndroidCompanion.RESOURCES}/{relative}"] = path
         return files
 
     @staticmethod
-    def icon(overrides: dict[str, Path]) -> dict[str, Path]:
-        """The resources of the launcher icon of the app module by their paths in the resources, those of the template and the ones of the app that replace or add to them."""
+    def icon(drawn: Mapping[str, bytes | Path], overrides: dict[str, Path]) -> dict[str, bytes | Path]:
+        """The resources of the launcher icon of the app module by their paths in the resources, those drawn from the icon of the app or else of the template, and the ones of the app that replace or add to them."""
         resources = AndroidTemplate.PROJECT / AndroidCompanion.APP_RESOURCES
-        icon = {path.relative_to(resources).as_posix(): path for path in resources.rglob(f"{AndroidCompanion.ICON}*") if path.is_file()}
-        for destination, path in overrides.items():
+        icon: dict[str, bytes | Path] = {}
+        if not drawn:
+            icon |= {path.relative_to(resources).as_posix(): path for path in resources.rglob(f"{AndroidCompanion.ICON}*") if path.is_file()}
+        for destination, path in (*drawn.items(), *overrides.items()):
             relative = destination.removeprefix(f"{AndroidCompanion.APP_RESOURCES}/")
             if relative != destination and Path(relative).name.startswith(AndroidCompanion.ICON):
                 icon[relative] = path

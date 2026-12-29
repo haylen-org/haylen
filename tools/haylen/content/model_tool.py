@@ -11,11 +11,13 @@ from haylen.sdk.host_tools import HostTools
 
 
 class ModelTool:
-    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it encodes images into KTX2 textures, prepares glTF files and bakes the convex hulls of the colliders, the pieces of the breakable nodes and the lightmaps of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
+    """The model tool `haylen-model`, a host tool of the desktop SDK that prepares the models and textures of apps with the format library of the engine: it encodes images into KTX2 textures, draws the pictures of icons, prepares glTF files and bakes the convex hulls of the colliders, the pieces of the breakable nodes and the lightmaps of glTF files. The tooling finds it in an installed SDK of this machine that was built from the engine sources of this checkout, which the app commands that build build first through the engine port whose SDK carries it when no installed SDK holds it."""
 
     TOOL = HostTools.Tool(name="haylen-model", title="model tool", purpose="which prepares the models and textures of apps")
     # The bound of the encoding of one image, which reads, halves and encodes an image of up to 16384 pixels on a side.
     TEXTURE_SECONDS = 1800
+    # The bound of one picture of an icon.
+    ICON_SECONDS = 300
     # The start of the lines that tell how far a command came, and the bound of its end once it wrote its last line.
     PROGRESS = "Progress: "
     END_SECONDS = 30
@@ -77,6 +79,10 @@ class ModelTool:
         """Encodes an image into a KTX2 texture in the first of the formats that holds it, with the options of a texture profile of `haylen.json`, or fails with the sentence of the tool, which names the image and what to change."""
         arguments = ["--formats", ",".join(formats), *ModelTool.values(ModelTool.TEXTURE_VALUES, profile), *ModelTool.flags(ModelTool.TEXTURE_FLAGS, profile)]
         self.write(["texture", "--input", image.resolve(), "--output", texture.resolve(), *arguments], image, ModelTool.TEXTURE_SECONDS)
+
+    def icon(self, output: Path, arguments: Sequence[object], icon: Path) -> None:
+        """Draws a picture of the icon of an app with the options of the command `icon`, or fails with the sentence of the tool, which names the picture and what to change."""
+        self.write(["icon", "--output", output, *arguments], icon, ModelTool.ICON_SECONDS)
 
     def prepare(self, app: Path, model: str, output: Path, profile: Mapping[str, object]) -> None:
         """Prepares a glTF file of the content of an app folder, by its asset path, with the options of a model profile of `haylen.json`, whose `textures` holds the options of the texture profile that it names, and shows what the tool kept as it was with the reason and warns of what it left out. It fails with the sentence of the tool, which names the model and what to change."""

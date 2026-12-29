@@ -13,6 +13,23 @@
         "category": {"enum": ["game", "entertainment", "education", "productivity", "utility", "graphics", "music", "video", "social", "developer"], "description": "The category that the stores and the app menus of every platform show the app in, which an app without one leaves out of every generated project: \"game\", \"entertainment\", \"education\", \"productivity\", \"utility\", \"graphics\", \"music\", \"video\", \"social\" or \"developer\"."},
         "kind": {"type": "string", "pattern": "^[a-z][a-z0-9]*$", "description": "Whether the app runs its Lua modules in the player of the engine, as \"lua\" does, compiles the C++ sources of its \"cpp\" section against the engine SDK, as \"cpp\" does, or runs in the language runtime of a plugin of the app that declares the kind, such as \"csharp\"."},
         "description": {"type": "string"},
+        "icon": {
+            "description": "The icon of the app, from which the tooling draws the icons of every platform: the path of a square picture of at least 1024 pixels on a side, a PNG, WebP or JPEG image or an SVG document, relative to the app folder, or an object with the layers of the icon.",
+            "anyOf": [
+                {"type": "string", "minLength": 1},
+                {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["image"],
+                    "properties": {
+                        "image": {"type": "string", "minLength": 1, "description": "The whole icon."},
+                        "foreground": {"type": "string", "minLength": 1, "description": "The icon without its background, for the platforms whose icons have layers."},
+                        "background": {"type": "string", "minLength": 1, "description": "The background, a color such as \"#07112F\" or the path of a square picture, by default the background of the splash."},
+                        "monochrome": {"type": "string", "minLength": 1, "description": "The silhouette that Android colors in the theme of the person, by default the shape of the foreground."}
+                    }
+                }
+            ]
+        },
         "company": {"type": "string"},
         "copyright": {"type": "string"},
         "website": {"type": "string"},

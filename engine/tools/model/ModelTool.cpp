@@ -11,6 +11,7 @@
 #include "model/BooleanBaker.hpp"
 #include "model/CollisionBaker.hpp"
 #include "model/FractureBaker.hpp"
+#include "model/IconDrawer.hpp"
 #include "model/ImagePreparer.hpp"
 #include "model/ImpostorBaker.hpp"
 #include "model/LightmapBaker.hpp"
@@ -18,6 +19,7 @@
 #include "model/LightmapPages.hpp"
 #include "model/ModelPreparer.hpp"
 #include "model/NavMeshBaker.hpp"
+#include "model/OutputFile.hpp"
 #include "model/TextureEncoder.hpp"
 #include "model/VertexAnimationBaker.hpp"
 
@@ -31,7 +33,7 @@ int ModelTool::run(std::span<const std::string> arguments) {
 
 void ModelTool::dispatch(std::span<const std::string> arguments) {
     if (arguments.empty()) {
-        throw std::invalid_argument("Name a command: \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"navmesh\", \"prepare\", \"texture\" or \"vertex-animation\".");
+        throw std::invalid_argument("Name a command: \"boolean\", \"collision\", \"fracture\", \"icon\", \"impostors\", \"lightmaps\", \"navmesh\", \"prepare\", \"texture\" or \"vertex-animation\".");
     }
 
     const std::string& command = arguments.front();
@@ -42,6 +44,8 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
         runCollision(rest);
     } else if (command == "fracture") {
         runFracture(rest);
+    } else if (command == "icon") {
+        runIcon(rest);
     } else if (command == "impostors") {
         runImpostors(rest);
     } else if (command == "lightmaps") {
@@ -55,7 +59,7 @@ void ModelTool::dispatch(std::span<const std::string> arguments) {
     } else if (command == "vertex-animation") {
         runVertexAnimation(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"boolean\", \"collision\", \"fracture\", \"impostors\", \"lightmaps\", \"navmesh\", \"prepare\", \"texture\" and \"vertex-animation\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"boolean\", \"collision\", \"fracture\", \"icon\", \"impostors\", \"lightmaps\", \"navmesh\", \"prepare\", \"texture\" and \"vertex-animation\".");
     }
 }
 
@@ -102,6 +106,23 @@ void ModelTool::runFracture(common::CommandLine& arguments) {
     output << std::format("Wrote the pieces into \"{}\".\n", target);
 }
 
+void ModelTool::runIcon(common::CommandLine& arguments) {
+    const std::filesystem::path target = arguments.takeOption("output");
+    IconDrawer::Request request;
+    request.cover = arguments.takeOptional("cover").value_or("");
+    request.icon = arguments.takeOptional("icon").value_or("");
+    if (const std::optional<std::string> color = arguments.takeOptional("color")) {
+        request.color = takeColor("color", *color);
+    }
+
+    request.options = arguments.takeOptions<IconDrawer::Options>();
+    arguments.finish();
+
+    const graphics::Image picture = IconDrawer::draw(request);
+    OutputFile::write(target, picture.encodePng());
+    output << std::format("Drew the icon of {} by {} pixels into \"{}\".\n", picture.getWidth(), picture.getHeight(), target.generic_string());
+}
+
 void ModelTool::runImpostors(common::CommandLine& arguments) {
     ImpostorBaker::Request request;
     request.app = arguments.takeOption("app");
@@ -124,10 +145,7 @@ void ModelTool::runLightmaps(common::CommandLine& arguments) {
     request.output = arguments.takeOption("output");
     request.sky = arguments.takeOptional("sky").value_or("");
     if (const std::optional<std::string> color = arguments.takeOptional("sky-color")) {
-        request.skyColor = math::Color::parse(*color);
-        if (!request.skyColor) {
-            throw std::invalid_argument(std::format("The option \"--sky-color\" takes a color such as \"#87B5E0\", not \"{}\".", *color));
-        }
+        request.skyColor = takeColor("sky-color", *color);
     }
 
     request.moving = arguments.takeList("moving");
@@ -350,6 +368,15 @@ void ModelTool::runVertexAnimation(common::CommandLine& arguments) {
     }
 
     output << std::format("Wrote the animation of {} vertices into \"{}\" in {} bytes.\n", result.vertices, request.output, result.bytes);
+}
+
+math::Color ModelTool::takeColor(std::string_view name, const std::string& text) {
+    const std::optional<math::Color> color = math::Color::parse(text);
+    if (!color) {
+        throw std::invalid_argument(std::format("The option \"--{}\" takes a color such as \"#87B5E0\", not \"{}\".", name, text));
+    }
+
+    return *color;
 }
 
 } // namespace haylen::tools::model

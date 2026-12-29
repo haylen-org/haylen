@@ -4,17 +4,19 @@
 #include <ostream>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "common/CommandLine.hpp"
 #include "haylen/math/Box3D.hpp"
+#include "haylen/math/Color.hpp"
 #include "model/ClipPreparer.hpp"
 #include "model/NavMeshBaker.hpp"
 #include "model/ProbeRooms.hpp"
 
 namespace haylen::tools::model {
 
-// The command line of `haylen-model`, the host tool that the tooling runs from the desktop SDK to prepare the models and textures of apps with the format library of the engine: it prepares their glTF files for the devices that draw them, encodes their images into KTX2 textures, combines the meshes of their nodes, bakes the convex hulls of their colliders, the pieces of their breakable nodes and the impostors of their models, bakes the light of the scenes that they show into lightmaps and probes, bakes the ground of those scenes into navigation meshes and bakes their clips into vertex animations for crowds. Every command writes the same bytes for the same inputs and options.
+// The command line of `haylen-model`, the host tool that the tooling runs from the desktop SDK to prepare the models, the textures and the icons of apps with the format library of the engine: it prepares their glTF files for the devices that draw them, encodes their images into KTX2 textures, draws the pictures of their icons, combines the meshes of their nodes, bakes the convex hulls of their colliders, the pieces of their breakable nodes and the impostors of their models, bakes the light of the scenes that they show into lightmaps and probes, bakes the ground of those scenes into navigation meshes and bakes their clips into vertex animations for crowds. Every command writes the same bytes for the same inputs and options.
 class ModelTool final {
   public:
     ModelTool(std::ostream& output, std::ostream& errors);
@@ -27,6 +29,7 @@ class ModelTool final {
     void runBoolean(common::CommandLine& arguments);
     void runCollision(common::CommandLine& arguments);
     void runFracture(common::CommandLine& arguments);
+    void runIcon(common::CommandLine& arguments);
     void runImpostors(common::CommandLine& arguments);
     void runLightmaps(common::CommandLine& arguments);
 
@@ -42,6 +45,8 @@ class ModelTool final {
     void runPrepare(common::CommandLine& arguments);
     void runTexture(common::CommandLine& arguments);
     void runVertexAnimation(common::CommandLine& arguments);
+    // Reads the color of an option, such as `#87B5E0`.
+    [[nodiscard]] static math::Color takeColor(std::string_view name, const std::string& text);
     void reportDropped(std::span<const std::string> extensions);
     // Reads the clips of `--clips`, each a name, a start and an end in seconds apart by colons, such as `walk:0:1.2`.
     [[nodiscard]] static std::vector<ClipPreparer::Cut> takeClips(common::CommandLine& arguments);

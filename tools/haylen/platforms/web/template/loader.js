@@ -127,9 +127,9 @@ class HaylenLoader {
         console.debug(sentence);
     }
 
-    // The logo of the splash is optional: a page without `#splash-logo` shows the bar, the percentage and the loading text alone. A page with it downloads and decodes the logo before anything else, so the splash shows it from its first paint, and the icon of the page takes the same download.
+    // The logo of the splash is optional: a page without `#splash-logo` shows the bar, the percentage and the loading text alone. A page with it downloads and decodes the logo before anything else, so the splash shows it from its first paint, and an empty icon of the page takes the same download, while a page with an icon of its own keeps it.
     async showLogo() {
-        const icon = document.querySelector("link[rel=icon]");
+        const icon = document.querySelector("link[rel=icon][href='data:,']") ?? document.createElement("link");
         const logo = this.splash.logo;
         const address = this.addressOf(this.config.splash.logo);
         if (logo === null) {

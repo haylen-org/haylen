@@ -6,7 +6,7 @@
     <title>{{NAME}}</title>
     <!-- The tooling puts the policy of the site, its web app manifest and the import map of the web modules of the plugins here, before any script. -->
     {{HEAD}}
-    <!-- The page has no icon of its own, so the browser downloads none before the loader shows the splash logo there. -->
+    <!-- An app without an icon of its own shows the splash logo here, which the loader puts into this empty one, so the browser downloads no other. -->
     <link rel="icon" href="data:,">
     <!-- The configuration and the list of plugins download next to the style and the loader, so the splash knows its background and its logo one round trip sooner. -->
     <link rel="preload" href="config.json" as="fetch" crossorigin="anonymous">

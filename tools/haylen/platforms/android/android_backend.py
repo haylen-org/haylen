@@ -41,6 +41,7 @@ from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
 from haylen.platforms.android.android_gradle_build import AndroidGradleBuild
+from haylen.platforms.android.android_icon import AndroidIcon
 from haylen.platforms.android.android_launcher import AndroidLauncher
 from haylen.platforms.android.android_platform import AndroidPlatform
 from haylen.platforms.android.android_prebuild import AndroidPrebuild
@@ -129,7 +130,7 @@ class AndroidBackend(PlatformBackend):
 
         self.context.terminal.step(f"Generating the Android project `{Repository.shown(folders.project)}`")
         tree = GeneratedTree(folders.project)
-        packs = AndroidProject(product, folders, sdk, cmake).write(tree, release)
+        packs = AndroidProject(product, folders, sdk, cmake, AndroidIcon.files(self.context, product)).write(tree, release)
         extra = {AndroidGradleBuild.INSTALL_PACKS: ",".join(packs.install_time), AndroidGradleBuild.DELIVERED_PACKS: ",".join(packs.delivered)}
         preparation.state = dataclasses.replace(preparation.state, extra=MappingProxyType(extra))
         return preparation.finish(tree, folders.project)

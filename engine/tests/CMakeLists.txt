@@ -637,6 +637,7 @@ set(HAYLEN_TEST_SOURCES
   model/CollisionBakerTests.cpp
   model/ExrConverterTests.cpp
   model/FractureBakerTests.cpp
+  model/IconDrawerTests.cpp
   model/ImpostorBakerTests.cpp
   model/LightmapBakerTests.cpp
   model/ModelPreparerTests.cpp

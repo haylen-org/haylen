@@ -30,6 +30,7 @@ from haylen.pipeline.preparation import Preparation
 from haylen.platforms.web.web_addresses import WebAddresses
 from haylen.platforms.web.web_app_check import WebAppCheck
 from haylen.platforms.web.web_contributions import WebContributions
+from haylen.platforms.web.web_icon import WebIcon
 from haylen.platforms.web.web_launcher import WebLauncher
 from haylen.platforms.web.web_platform import WebPlatform
 from haylen.platforms.web.web_prebuild import WebPrebuild
@@ -98,7 +99,7 @@ class WebBackend(PlatformBackend):
             content = product.package.stage(folders.package)
 
         tree = GeneratedTree(folders.project)
-        WebProject(product, content, bootstrap).write(tree)
+        WebProject(product, content, bootstrap, WebIcon.files(self.context, product)).write(tree)
         return preparation.finish(tree, folders.project)
 
     def build(self, prepared: PreparedProject) -> BuildProduct:

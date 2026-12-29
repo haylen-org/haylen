@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import ClassVar
 
+from haylen.content.icon_set import IconSet
 from haylen.content.release_package import ReleasePackage
 from haylen.content.release_tool import ReleaseTool
 from haylen.core.errors.invalid_contribution_error import InvalidContributionError
@@ -28,6 +29,7 @@ from haylen.platforms.apple.app_clip import AppClip
 from haylen.platforms.apple.app_extension import AppExtension
 from haylen.platforms.apple.apple_build_settings import AppleBuildSettings
 from haylen.platforms.apple.apple_contributions import AppleContributions
+from haylen.platforms.apple.apple_icon import AppleIcon
 from haylen.platforms.apple.apple_native_libraries import AppleNativeLibraries
 from haylen.platforms.apple.apple_product_files import AppleProductFiles
 from haylen.platforms.apple.apple_scenes import AppleScenes
@@ -138,12 +140,13 @@ class AppleProject:
             self.context.process.run(command, cwd=self.folders.project)
 
     def template_files(self) -> dict[str, Path]:
-        """The files of the template of the platform by their path in the project, with the `files` of the sections of `haylen.json` in place of the template files and folders they name."""
+        """The files of the template of the platform by their path in the project, with the icon of the app in place of the one of the template and the `files` of the sections of `haylen.json` in place of the template files and folders they name."""
         files = {name: AppleProject.TEMPLATE / name for name in AppleProject.ROOT_FILES}
         platform = AppleProject.TEMPLATE / self.target.folder
         files |= {path.relative_to(platform).as_posix(): path for path in sorted(platform.rglob("*")) if path.is_file() and path.name != ".DS_Store"}
         if not self.target.launch_screen:
             files = {name: path for name, path in files.items() if name != "LaunchScreen.storyboard"}
+        files |= IconSet(self.context, self.product).draw(AppleIcon.pictures(self.target.folder))
 
         replaced: dict[str, str] = {}
         for section, settings in self.project.settings.items():

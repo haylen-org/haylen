@@ -161,6 +161,8 @@ TEST_F(AppConfigTest, KeepsEverySectionForAReaderThatRunsNoPlugin) {
 // The sections that only the tooling reads hold objects, which the engine keeps out of its configuration.
 TEST_F(AppConfigTest, ChecksOnlyTheTypesOfTheSectionsOfTheTooling) {
     EXPECT_NO_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(R"({"textures": {"profiles": {}}, "models": {"rules": []}, "xr": {"modes": ["immersiveVr"]}})"))));
+    EXPECT_NO_THROW(static_cast<void>(AppConfig::fromJson(Json::parse(R"({"icon": "icon.svg"})"))));
+    EXPECT_EQ(refusal(R"({"icon": 4})"), "The key \"icon\" of \"haylen.json\" needs an object, not 4.");
     EXPECT_EQ(refusal(R"({"textures": []})"), "The key \"textures\" of \"haylen.json\" needs an object, not [].");
     EXPECT_EQ(refusal(R"({"xr": "immersiveVr"})"), "The key \"xr\" of \"haylen.json\" needs an object, not \"immersiveVr\".");
 }

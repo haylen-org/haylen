@@ -317,7 +317,7 @@ struct AppConfig {
         Every,
     };
 
-    static const std::array<std::string_view, 35> kKeys;
+    static const std::array<std::string_view, 36> kKeys;
 
     // Reads a key that holds a number above 0, or a whole number of at least 1, into the target, which keeps its value without the key.
     template <typename Value> static void readPositive(const JsonReader& section, std::string_view key, Value& target);

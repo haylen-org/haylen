@@ -4,8 +4,10 @@ import html
 import json
 import re
 import tempfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from types import MappingProxyType
 
 from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.release_tool import ReleaseTool
@@ -25,6 +27,7 @@ from haylen.native.linked_library_list import LinkedLibraryList
 from haylen.pipeline.generated_tree import GeneratedTree
 from haylen.pipeline.project_files import ProjectFiles
 from haylen.platforms.web.web_contributions import WebContributions
+from haylen.platforms.web.web_icon import WebIcon
 from haylen.platforms.web.web_platform import WebPlatform
 from haylen.platforms.web.web_policy import WebPolicy
 from haylen.platforms.web.web_splash import WebSplash
@@ -42,6 +45,8 @@ class WebProject:
     PLUGIN_SCRIPTS = "plugin-scripts"
     WELL_KNOWN = ".well-known"
     PLACEHOLDER = "{{SCRIPTS}}"
+    # The icon of the page of an app without one, which the links to the icons of the app replace.
+    EMPTY_ICON = b'<link rel="icon" href="data:,">'
     # The token in the head of "index.html" where the tooling puts the policy, the manifest and the import map of the page.
     HEAD = "{{HEAD}}"
     # A screen of a plugin opens a popup, which cross-origin isolation cuts off from the page that opened it, and a module adds its screens by name.
@@ -62,6 +67,7 @@ class WebProject:
     product: ResolvedProduct
     content: Path | None
     bootstrap: bytes | None
+    icon: Mapping[str, Path] = MappingProxyType({})
 
     def language(self) -> str:
         """The language of the page, the fallback language of the `localization` of `haylen.json` in the form of BCP 47 that the engine reads it in, such as `pt-BR` for `pt_br`, which screen readers and the translation of browsers read, or English for an app without one."""
@@ -83,6 +89,7 @@ class WebProject:
 
     def write(self, tree: GeneratedTree) -> None:
         files = ProjectFiles.of(WebProject.TEMPLATE, "")
+        files |= {name: (path.read_bytes(), None) for name, path in self.icon.items()}
         section = self.product.primary.settings.get("web", {})
         for destination, source in Frozen.thaw(section.get("files", {})).items():
             files |= ProjectFiles.of(self.product.app.folder / source, destination)
@@ -138,10 +145,14 @@ class WebProject:
                 )
 
         head = [f'<meta http-equiv="Content-Security-Policy" content="{html.escape(policy.content_security_policy(header=False))}">', f'<link rel="manifest" href="{WebSiteFiles.MANIFEST}">']
+        if self.icon:
+            head += WebIcon.links()
         if import_map is not None:
             head.append(f'<script type="importmap">{import_map}</script>')
         tags = f'<script src="{WebProject.SPLASH_SCRIPT}"></script>\n    <script src="{WebProject.LOADER}" data-config="{WebSiteFiles.CONFIG}"></script>'
         page = index[0].replace(WebProject.HEAD.encode(), "\n    ".join(head).encode()).replace(WebProject.PLACEHOLDER.encode(), tags.encode())
+        if self.icon:
+            page = page.replace(WebProject.EMPTY_ICON, b"")
         named = page.replace(WebProject.NAME.encode(), html.escape(self.product.app.name).encode())
         return named.replace(WebProject.LANGUAGE.encode(), html.escape(self.language()).encode()), index[1]
 
@@ -235,7 +246,7 @@ class WebProject:
         return f"// The one service worker of the site, which imports the scripts that the plugins of the app add to it.\nimportScripts({imported});\n"
 
     def manifest(self) -> dict[str, object]:
-        """The web app manifest of the site: the name, the language and the background of `haylen.json`, a page that opens on its own as an app, the file handlers of the `fileType` contributions, which a browser that installed the site opens their files with, and the keys of the `web.manifest` contributions of the plugins and the app, which replace the others but never those that `haylen.json` and the file types own."""
+        """The web app manifest of the site: the name, the language, the icon and the background of `haylen.json`, a page that opens on its own as an app, the file handlers of the `fileType` contributions, which a browser that installed the site opens their files with, and the keys of the `web.manifest` contributions of the plugins and the app, which replace the others but never those that `haylen.json` and the file types own."""
         splash = WebSplash.of(self.product)
         manifest: dict[str, object] = {
             "name": self.product.app.name,
@@ -246,6 +257,8 @@ class WebProject:
             "display": "standalone",
             "background_color": splash.background,
         }
+        if self.icon:
+            manifest["icons"] = WebIcon.manifest()
         file_types = FileType.of(self.product.primary)
         fixed = WebProject.MANIFEST_FIXED
         if file_types:

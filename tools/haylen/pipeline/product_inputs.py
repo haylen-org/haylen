@@ -4,12 +4,13 @@ from pathlib import Path
 
 from haylen.core.frozen import Frozen
 from haylen.extensions.tool_extension import ToolExtension
+from haylen.model.app_icon import AppIcon
 from haylen.model.package_layout import PackageLayout
 from haylen.model.resolved_product import ResolvedProduct
 
 
 class ProductInputs:
-    """Hashes everything a preparation reads from the app and its plugins: the resolved product, the secret parameters that reach the engine parts of the plugins, which the description of the product leaves out, the files of the app that the parameters of the plugins name, the files of the package, the folders of the plugins, the C++ sources of the app, its native libraries and the files and the `afterPrepare` scripts that the sections of `platforms` name. Two preparations with the same digest, the same tooling, backend, template and SDK write the same project."""
+    """Hashes everything a preparation reads from the app and its plugins: the resolved product, the secret parameters that reach the engine parts of the plugins, which the description of the product leaves out, the files of the app that the parameters of the plugins name, the pictures of its icon, the files of the package, the folders of the plugins, the C++ sources of the app, its native libraries and the files and the `afterPrepare` scripts that the sections of `platforms` name. Two preparations with the same digest, the same tooling, backend, template and SDK write the same project."""
 
     IGNORED = frozenset({".DS_Store", ".git", "build", ".gradle", ".cxx", ".kotlin"})
     # The folders of a plugin that a development run reloads or runs itself: its Lua API, its content and its tool extensions.
@@ -26,6 +27,9 @@ class ProductInputs:
         for plugin in product.plugins:
             files |= ProductInputs.folder(f"plugin:{plugin.id}", plugin.folder)
         files |= ProductInputs.native(product)
+        icon = AppIcon.of(product.app)
+        if icon is not None:
+            files |= {f"icon:{name}": path for name, path in icon.files.items()}
         for section in product.primary.settings.values():
             for destination, source in Frozen.thaw(section.get("files", {})).items():
                 files |= ProductInputs.folder(f"files:{destination}", product.app.folder / source)

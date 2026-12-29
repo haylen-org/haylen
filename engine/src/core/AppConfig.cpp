@@ -25,7 +25,7 @@
 
 namespace haylen::core {
 
-const std::array<std::string_view, 35> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "accessibility", "debug", "content", "localization", "native", "engine", "plugins", "category", "kind", "cpp", "platforms", "profiles", "textures", "models", "xr"};
+const std::array<std::string_view, 36> AppConfig::kKeys{"name", "identifier", "version", "build", "description", "company", "copyright", "website", "window", "design", "orientation", "fixedRate", "maxFrameTime", "maxFixedSteps", "clearColor", "splash", "lifecycle", "audio", "input", "ui", "accessibility", "debug", "content", "localization", "native", "engine", "plugins", "category", "kind", "cpp", "platforms", "profiles", "textures", "models", "xr", "icon"};
 
 content::Delivery AppConfig::Content::getDelivery(std::string_view path) const noexcept {
     for (const Rule& rule : delivery) {
@@ -378,7 +378,7 @@ AppConfig::Plugin AppConfig::readPlugin(const JsonReader& entry, const std::stri
     return plugin;
 }
 
-// The tooling builds the app from `category`, `kind`, `cpp`, `platforms`, `profiles`, `textures` and `models`, so the engine checks only their values and types.
+// The tooling builds the app from `category`, `icon`, `kind`, `cpp`, `platforms`, `profiles`, `textures` and `models`, so the engine checks only their values and types.
 void AppConfig::requireToolingSections(const JsonReader& file) {
     if (const std::optional<JsonReader> category = file.find("category")) {
         static_cast<void>(category->readName<Category>());
@@ -386,6 +386,10 @@ void AppConfig::requireToolingSections(const JsonReader& file) {
 
     if (const std::optional<JsonReader> kind = file.find("kind")) {
         static_cast<void>(readKind(*kind));
+    }
+
+    if (const std::optional<JsonReader> icon = file.find("icon"); icon && !icon->getValue().is_string()) {
+        icon->requireObject();
     }
 
     for (const std::string_view key : {"cpp", "textures", "models"}) {

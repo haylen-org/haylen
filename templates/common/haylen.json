@@ -3,6 +3,7 @@
     "version": "1.0.0",
     "build": 1,
     "description": "An app made with Haylen.",
+    "icon": "icon.svg",
     "orientation": "landscape",
     "window": {
         "title": "Haylen App",

@@ -1,7 +1,9 @@
 import json
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.content.protected_release import ProtectedRelease
@@ -27,6 +29,7 @@ from haylen.platforms.android.android_automotive_app import AndroidAutomotiveApp
 from haylen.platforms.android.android_companion import AndroidCompanion
 from haylen.platforms.android.android_contributions import AndroidContributions
 from haylen.platforms.android.android_form_factor import AndroidFormFactor
+from haylen.platforms.android.android_icon import AndroidIcon
 from haylen.platforms.android.android_manifest_file import AndroidManifestFile
 from haylen.platforms.android.android_native_build import AndroidNativeBuild
 from haylen.platforms.android.android_platform import AndroidPlatform
@@ -58,11 +61,12 @@ class AndroidProject:
         bootstrap: bytes
         kept: tuple[str, ...]
 
-    def __init__(self, product: ResolvedProduct, folders: ProductFolders, sdk: Path, cmake: Path) -> None:
+    def __init__(self, product: ResolvedProduct, folders: ProductFolders, sdk: Path, cmake: Path, icon: Mapping[str, bytes | Path] = MappingProxyType({})) -> None:
         self.product = product
         self.folders = folders
         self.sdk = sdk
         self.cmake = cmake
+        self.icon = icon
         self.native = AndroidNativeBuild.of(product)
         self.plugins = AndroidPluginParts.of(product)
         self.companion = AndroidCompanion.of(product)
@@ -101,6 +105,8 @@ class AndroidProject:
             files[relative] = self.render(relative, packs).encode()
         files[AndroidProject.LOCAL_PROPERTIES] = self.local_properties().encode()
         files |= AndroidSplash.files(self.product.app)
+        if self.icon:
+            files = {relative: content for relative, content in files.items() if relative not in AndroidIcon.REPLACED} | self.icon
         files |= AndroidAutomotiveApp.files(self.product)
         files[AndroidNativeBuild.CMAKE_LISTS] = self.native.cmake_lists(release is not None, PrefixMaps.of(self.product, self.folders)).encode()
         files[AndroidNativeBuild.PLUGINS] = EnginePartList.source(self.product.primary.engine_parts, self.product.primary.built_in_plugins, self.product.app).encode()
@@ -111,7 +117,7 @@ class AndroidProject:
             if destination in files:
                 raise InvalidManifestError(f'A plugin places "{destination}" in the Android project, which a native library of the app or another plugin places too. Give one of them another name.')
             files[destination] = source
-        companion = self.companion.files(self.overrides()) if self.companion is not None else {}
+        companion = self.companion.files(self.icon, self.overrides()) if self.companion is not None else {}
         for destination, source in (self.plugins.files() | companion).items():
             if destination in files:
                 raise InvalidContributionError(f'A plugin places "{destination}" in the Android project, which the project generates itself. Place the file at another path.')

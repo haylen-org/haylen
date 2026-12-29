@@ -436,7 +436,7 @@ The desktop SDK of this machine holds six things, which one build tree of the en
 - The headless player `haylen-headless`, which runs an app without a window, a GPU or an audio device, such as in an automatic test.
 - The dedicated server `haylen-server`, which plays the server side of an app, as the [guide of the dedicated server](../network/dedicated-server.md) describes.
 - The content tool `haylen-content`, which builds the protected releases of apps, as the [content guide](../content/content.md#the-content-tool) describes.
-- The model tool `haylen-model`, which prepares the [models](../3d/models.md#preparing-a-model) and the [textures](../graphics/rendering.md#encoding-textures) of apps.
+- The model tool `haylen-model`, which prepares the [models](../3d/models.md#preparing-a-model) and the [textures](../graphics/rendering.md#encoding-textures) of apps and draws their [icons](distribution.md#the-icon-of-the-app).
 - The CMake package of the engine, which the Windows and Linux projects of apps and the native libraries of the desktop link.
 
 ### The size of 3D physics

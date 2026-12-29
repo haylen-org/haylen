@@ -1,6 +1,8 @@
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 from haylen.cmake.cmake_app import CMakeApp
 from haylen.content.release_tool import ReleaseTool
@@ -39,6 +41,7 @@ class DesktopProject:
     plugin_files: Path
     bootstrap: bytes | None
     signed: bool
+    icon: Mapping[str, bytes | None] = MappingProxyType({})
 
     @staticmethod
     def prebuilt_kind(platform: str) -> PrebuiltEnginePart.Kind:
@@ -97,9 +100,13 @@ class DesktopProject:
         return warnings
 
     def files(self, platform: str) -> dict[str, tuple[bytes, int | None]]:
-        """The files of the template of a platform, with the files of the app that the key `files` of its section puts in their place or adds."""
+        """The files of the template of a platform, with the icon of the app and the files of the app that the key `files` of its section puts in their place or adds."""
         template = DesktopProject.template(platform)
         files = ProjectFiles.of(template, "")
+        for path, content in self.icon.items():
+            files.pop(path, None)
+            if content is not None:
+                files[path] = (content, None)
         section = self.product.primary.settings.get(platform, {})
         for destination, source in Frozen.thaw(section.get("files", {})).items():
             files |= ProjectFiles.of(self.product.app.folder / source, destination)

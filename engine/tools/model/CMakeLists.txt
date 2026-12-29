@@ -69,6 +69,7 @@ add_library(haylen-model-tool STATIC
   FractureBaker.cpp
   GltfFileWriter.cpp
   GltfRepacker.cpp
+  IconDrawer.cpp
   ImagePreparer.cpp
   ImpostorBaker.cpp
   ImpostorFile.cpp
