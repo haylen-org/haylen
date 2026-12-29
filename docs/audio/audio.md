@@ -64,7 +64,7 @@ local audio = require('haylen.audio')
 local hit = assets.load('sfx/hit.wav')
 audio.play(hit)
 audio.play(hit, {volume = 0.5, pitch = 1.3})
-audio.addBusEffect('sfx', audio.newEffect('reverb', {roomSize = 0.4, wet = 0.2}))
+audio.addBusEffect('sfx', audio.newEffect('reverb', {size = 0.4, wet = 0.2}))
 ```
 
 ## Sounds
@@ -635,7 +635,7 @@ local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 
 -- A cave, where every sound effect rings.
-audio.addBusEffect('sfx', audio.newEffect('reverb', {roomSize = 0.85, damping = 0.3, wet = 0.4}))
+audio.addBusEffect('sfx', audio.newEffect('reverb', {size = 0.85, damping = 0.3, wet = 0.4}))
 
 -- One shout with an echo of its own.
 local echo = audio.newEffect('delay', {time = 0.35, feedback = 0.45, wet = 0.6})
@@ -693,7 +693,7 @@ Haylen writes its effects as nodes of its own in the node graph of miniaudio. Th
 
 ## Loudness and latency
 
-Many loud sounds at once add up past full scale and crackle. So the engine puts a [limiter](../lua-api/audio.md#limiter) on the `master` bus of every app. It keeps every sample under `0.9` and recovers over `0.1` seconds after a peak. Set the key `audio.limiter` of `haylen.json` to `false` to leave it out. The function `audio.newEffect('limiter', options)` makes more limiters for any bus or voice.
+Many loud sounds at once add up past full scale and crackle. So the engine puts a [limiter](../lua-api/audio.md#limiter) on the `master` bus of every app. It keeps every sample 1 decibel under full scale and recovers over `0.1` seconds after a peak. Set the key `audio.limiter` of `haylen.json` to `false` to leave it out. The function `audio.newEffect('limiter', options)` makes more limiters for any bus or voice.
 
 Latency is the time from a tap to its sound. The key `audio.latency` of `haylen.json` trades it for power with `'low'`, `'balanced'` or `'powerSaving'`, and `audio.outputLatency()` tells the seconds that the device buffers.
 

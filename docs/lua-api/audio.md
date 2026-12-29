@@ -584,7 +584,7 @@ Makes an effect of `kind`. The table `options` is optional, and it sets the prop
 | `'lowpass'`, `'highpass'`, `'bandpass'`, `'notch'`, `'allpass'` | [`FilterEffect`](#filtereffect) | `cutoff` and `q`. |
 | `'peak'`, `'lowShelf'`, `'highShelf'` | [`FilterEffect`](#filtereffect) | `cutoff`, `q` and `gain`. |
 | `'delay'` | [`Delay`](#delay) | `time`, `maxTime`, `feedback`, `wet` and `dry`. |
-| `'reverb'` | [`Reverb`](#reverb) | `roomSize`, `damping`, `width`, `wet` and `dry`. |
+| `'reverb'` | [`Reverb`](#reverb) | `size`, `damping`, `width`, `wet` and `dry`. |
 | `'earlyReflections'` | [`EarlyReflections`](#earlyreflections) | `roomSize`, `damping`, `wet` and `dry`. |
 | `'limiter'` | [`Limiter`](#limiter) | `threshold` and `release`. |
 | `'analyzer'` | [`Analyzer`](#analyzer) | `size`, `smoothing`, `minDecibels` and `maxDecibels`. |
@@ -604,8 +604,8 @@ local audio = require('haylen.audio')
 local muffle = audio.newEffect('lowpass', {cutoff = 800})
 local bass = audio.newEffect('lowShelf', {cutoff = 200, gain = 6})
 local canyon = audio.newEffect('delay', {time = 0.4, maxTime = 2, feedback = 0.5, wet = 0.5})
-local hall = audio.newEffect('reverb', {roomSize = 0.8, damping = 0.2, wet = 0.3})
-print(muffle.kind, bass.gain, canyon.time, hall.roomSize)
+local hall = audio.newEffect('reverb', {size = 0.8, damping = 0.2, wet = 0.3})
+print(muffle.kind, bass.gain, canyon.time, hall.size)
 ```
 
 #### audio.newEffects(list)
@@ -641,7 +641,7 @@ Adds `effect` at the end of the chain of a bus. It processes everything the bus 
 ```lua
 local audio = require('haylen.audio')
 
-audio.addBusEffect('sfx', audio.newEffect('reverb', {roomSize = 0.85, wet = 0.4}))
+audio.addBusEffect('sfx', audio.newEffect('reverb', {size = 0.85, wet = 0.4}))
 audio.addBusEffect('master', audio.newEffect('highShelf', {cutoff = 6000, gain = -3}))
 ```
 
@@ -1808,7 +1808,7 @@ A `Reverb`, named `haylen.Reverb`, places sound in a room. The function `audio.n
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `roomSize` | number | `0.5` | The size of the room, which sets how long the reverb lasts. |
+| `size` | number | `0.5` | The size of the room, which sets how long the reverb lasts. |
 | `damping` | number | `0.5` | How much the reverb softens its high frequencies. |
 | `width` | number | `1` | The stereo width of the reverb, from mono at `0` to fully spread at `1`. |
 | `wet` | number | `0.33` | The level of the reverb. |
@@ -1820,11 +1820,11 @@ A `Reverb`, named `haylen.Reverb`, places sound in a room. The function `audio.n
 local audio = require('haylen.audio')
 local tween = require('haylen.tween')
 
-local room = audio.newEffect('reverb', {roomSize = 0.3, wet = 0.2})
+local room = audio.newEffect('reverb', {size = 0.3, wet = 0.2})
 audio.addBusEffect('sfx', room)
 
 -- The player walks from a corridor into a hall.
-tween.to(room, 1.5, {roomSize = 0.9, wet = 0.45, damping = 0.2, width = 1, dry = 0.9})
+tween.to(room, 1.5, {size = 0.9, wet = 0.45, damping = 0.2, width = 1, dry = 0.9})
 print(room.tail)
 ```
 
@@ -1851,24 +1851,24 @@ print(room.tail)
 
 ## Limiter
 
-A `Limiter`, named `haylen.Limiter`, keeps every sample under its `threshold`, so thirty explosions at once never clip and crackle. Its gain drops at once to fit a peak, then comes back toward `1` over `release` seconds. The function `audio.newEffect('limiter')` makes one. The engine also puts one with the defaults on the `master` bus of every app, unless the key `audio.limiter` of `haylen.json` is `false`, and `audio.busEffects('master')[1]` returns it.
+A `Limiter`, named `haylen.Limiter`, keeps every sample under its `threshold`, so thirty explosions at once never clip and crackle. Its gain drops at once to fit a peak, then comes back over `release` seconds. The function `audio.newEffect('limiter')` makes one. The engine also puts one with the defaults on the `master` bus of every app, unless the key `audio.limiter` of `haylen.json` is `false`, and `audio.busEffects('master')[1]` returns it.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `threshold` | number | `0.9` | The highest level of a sample, above `0` and at most `1`. |
+| `threshold` | number | `-1` | The highest level of a sample in decibels, from `-60` to `0`, where `0` is full scale. |
 | `release` | number | `0.1` | The seconds in which the gain recovers after a peak, from `0` to `10`. |
-| `reduction` | number | `0` | How far the gain dropped in the last block, from `0` to `1`, for meters. Read-only. |
+| `reduction` | number | `0` | The decibels the gain took away at the end of the last block, for meters. Read-only. |
 | `attached` | boolean | `false` | Whether it processes a bus or a voice now. Read-only. |
 | `tail` | number | `0` | Always `0`, since a limiter keeps nothing sounding. Read-only. |
 
-A threshold out of range raises `A limiter threshold must be above 0 and at most 1.`. A release out of range raises `A limiter release must be from 0 to 10 seconds.`.
+A threshold out of range raises `A limiter threshold must be from -60 to 0 decibels.`. A release out of range raises `A limiter release must be from 0 to 10 seconds.`.
 
 ```lua
 local audio = require('haylen.audio')
 
 local master = audio.busEffects('master')[1]
-master.threshold = 0.8
-local sfxLimiter = audio.newEffect('limiter', {threshold = 0.7, release = 0.05})
+master.threshold = -2
+local sfxLimiter = audio.newEffect('limiter', {threshold = -3, release = 0.05})
 audio.addBusEffect('sfx', sfxLimiter)
 print(sfxLimiter.reduction, sfxLimiter.attached, sfxLimiter.tail)
 ```
@@ -2195,7 +2195,7 @@ end)
 | `A delay dry level must be 0 or more.` | A delay got a negative `dry`. |
 | `A delay needs a largest time above 0 and up to 10 seconds.` | The function `audio.newEffect` got a bad `maxTime`. |
 | `A reverb <parameter> must be between 0 and 1.` | A reverb got a parameter out of range. |
-| `A limiter threshold must be above 0 and at most 1.` | A limiter got a threshold out of range. |
+| `A limiter threshold must be from -60 to 0 decibels.` | A limiter got a threshold out of range. |
 | `A limiter release must be from 0 to 10 seconds.` | A limiter got a release out of range. |
 | `The size of an audio analyzer must be a power of two from 32 to 32768.` | An analyzer got a size that is not a power of two in its range. |
 | `The smoothing of an audio analyzer must be from 0 to 1.` | An analyzer got a smoothing out of range. |

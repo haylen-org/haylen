@@ -121,7 +121,7 @@ std::shared_ptr<Effect> EffectFactory::createReverb(Options& options) {
     options.require(kReverbOptions);
 
     Reverb::Settings settings;
-    options.read("roomSize", settings.roomSize);
+    options.read("size", settings.size);
     options.read("damping", settings.damping);
     options.read("width", settings.width);
     options.read("wet", settings.wet);

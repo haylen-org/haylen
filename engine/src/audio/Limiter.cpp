@@ -2,15 +2,15 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
 
+#include "audio/EffectRules.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 
 namespace haylen::audio {
 
-Limiter::Limiter(const Settings& settings) : threshold(settings.threshold), release(settings.release) {
-    requireThreshold(settings.threshold);
-    requireRelease(settings.release);
+Limiter::Limiter(const Settings& settings) {
+    setThreshold(settings.threshold);
+    setRelease(settings.release);
 }
 
 void Limiter::describe(core::TypeBuilder<Limiter>& type) {
@@ -21,37 +21,25 @@ void Limiter::describe(core::TypeBuilder<Limiter>& type) {
 }
 
 void Limiter::setThreshold(float value) {
-    requireThreshold(value);
+    EffectRules::requireRange(value, -60.0F, 0.0F, "A limiter threshold must be from -60 to 0 decibels.");
     threshold.store(value, std::memory_order_relaxed);
 }
 
 void Limiter::setRelease(float value) {
-    requireRelease(value);
+    EffectRules::requireRange(value, 0.0F, 10.0F, "A limiter release must be from 0 to 10 seconds.");
     release.store(value, std::memory_order_relaxed);
-}
-
-void Limiter::requireThreshold(float value) {
-    if (!(value > 0.0F && value <= 1.0F)) {
-        throw std::invalid_argument("A limiter threshold must be above 0 and at most 1.");
-    }
-}
-
-void Limiter::requireRelease(float value) {
-    if (!(value >= 0.0F && value <= 10.0F)) {
-        throw std::invalid_argument("A limiter release must be from 0 to 10 seconds.");
-    }
 }
 
 void Limiter::prepare(std::uint32_t rate, std::uint32_t count) {
     sampleRate = static_cast<float>(rate);
     channels = count;
     gain = 1.0F;
-    gainOut.store(1.0F, std::memory_order_relaxed);
+    reductionOut.store(0.0F, std::memory_order_relaxed);
 }
 
 // The gain of a frame never lets its loudest channel pass the threshold, so the output stays under it whatever the input, and between peaks it recovers by a share of the way to 1 on every frame.
 void Limiter::process(const float* input, float* output, std::uint32_t frames) noexcept {
-    const float level = getThreshold();
+    const float level = std::pow(10.0F, getThreshold() / 20.0F);
     const float seconds = getRelease();
     const float recovery = seconds > 0.0F ? 1.0F - std::exp(-1.0F / (seconds * sampleRate)) : 1.0F;
     for (std::uint32_t frame = 0; frame < frames; ++frame) {
@@ -72,7 +60,7 @@ void Limiter::process(const float* input, float* output, std::uint32_t frames) n
         }
     }
 
-    gainOut.store(gain, std::memory_order_relaxed);
+    reductionOut.store(gain < 1.0F ? -20.0F * std::log10(gain) : 0.0F, std::memory_order_relaxed);
 }
 
 } // namespace haylen::audio

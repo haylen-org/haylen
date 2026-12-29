@@ -15,8 +15,8 @@ local Output = haylen.class('Output', AudioTest)
 local kExplosions = 30
 local kCode = [[
 local limiter = audio.busEffects('master')[1]
-limiter.threshold = 0.9
-print(limiter.reduction)  -- The share of the gain it takes away now.
+limiter.threshold = -1
+print(limiter.reduction)  -- The decibels it takes away now.
 print(audio.outputState(), audio.outputLatency())
 events.on('audioUnlocked', function() print('The browser lets the sound play.') end, {owner = self})]]
 -- The graph keeps this many seconds of the gain taken away, and its scale goes down to this many decibels.
@@ -32,9 +32,9 @@ Output.stateLines = {
 
 function Output:enter()
     self.limiter = audio.busEffects('master')[1]
-    self.threshold = self.limiter and self.limiter.threshold or 0.9
+    self.threshold = self.limiter and self.limiter.threshold or -1
     self.limited = self.limiter ~= nil
-    self.reduction, self.unlocks = 0, 0
+    self.unlocks = 0
     self.history, self.sampleTime = {}, 0
     for index = 1, kSamples do
         self.history[index] = 0
@@ -48,7 +48,7 @@ function Output:enter()
         controls = {
             ui.button{id = 'boom', text = 'Thirty explosions at once', variant = 'primary', onClick = function() self:explode() end},
             ui.toggle{id = 'limited', text = 'Limiter on the master bus', checked = self.limited, onChange = function(event) self:setLimited(event.checked) end},
-            ui.formField{label = 'Threshold', ui.slider{id = 'threshold', min = 0.3, max = 1, step = 0.05, value = self.threshold, showValue = true, onChange = function(event)
+            ui.formField{label = 'Threshold', ui.slider{id = 'threshold', min = -12, max = 0, step = 0.5, value = self.threshold, showValue = true, onChange = function(event)
                 self.threshold = event.value
                 if self.limiter then
                     self.limiter.threshold = event.value
@@ -62,7 +62,7 @@ function Output:exit()
     Output.super.exit(self)
     self:setLimited(true)
     if self.limiter then
-        self.limiter.threshold = 0.9
+        self.limiter.threshold = -1
     end
 end
 
@@ -88,7 +88,6 @@ end
 function Output:update(dt)
     Output.super.update(self, dt)
     local reduction = self.limiter and self.limiter.attached and self.limiter.reduction or 0
-    self.reduction = math.max(reduction, self.reduction - dt)
     self.sampleTime = self.sampleTime + dt
     while self.sampleTime >= kHistory / kSamples do
         self.sampleTime = self.sampleTime - kHistory / kSamples
@@ -101,11 +100,6 @@ function Output:update(dt)
     else
         self:status(string.format('The output is "%s" and plays %.1f ms behind the mix, with %s.', audio.outputState(), audio.outputLatency() * 1000, voices))
     end
-end
-
--- The gain a reduction leaves, in decibels, within the floor of the scale.
-function Output.decibels(reduction)
-    return math.max(kFloor, 20 * math.log(math.max(1 - reduction, 1e-4), 10))
 end
 
 function Output:draw(area)
@@ -123,11 +117,11 @@ function Output:draw(area)
     local quiet = true
     for index, reduction in ipairs(self.history) do
         points[#points + 1] = left + width * (index - 1) / (kSamples - 1)
-        points[#points + 1] = top + height * Output.decibels(reduction) / kFloor
+        points[#points + 1] = top + height * math.min(reduction / -kFloor, 1)
         quiet = quiet and reduction == 0
     end
     graphics2d.drawStroke(points, {width = 4, color = Test.red, join = 'round', cap = 'round', layer = 2})
-    Test.caption(self.limited and string.format('Limiter on, threshold %.2f', self.threshold) or 'Limiter off, the sum may clip', left, top + height + 14, {size = 20, color = self.limited and Test.green or Test.red})
+    Test.caption(self.limited and string.format('Limiter on, threshold %.1f dB', self.threshold) or 'Limiter off, the sum may clip', left, top + height + 14, {size = 20, color = self.limited and Test.green or Test.red})
     -- While the limiter takes nothing away, the graph says why and what makes it work.
     if quiet then
         local reason = AudioTest.locked() and 'The limiter takes nothing away while the browser keeps the sound locked.' or not self.limited and 'The limiter is off, so it takes nothing away.' or 'Nothing loud plays now, so the limiter takes nothing away.'

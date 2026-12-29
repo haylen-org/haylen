@@ -8,8 +8,8 @@
 
 namespace haylen::audio {
 
-Reverb::Reverb(const Settings& settings) : roomSize(settings.roomSize), damping(settings.damping), width(settings.width), wet(settings.wet), dry(settings.dry) {
-    requireUnit(settings.roomSize, "room size");
+Reverb::Reverb(const Settings& settings) : size(settings.size), damping(settings.damping), width(settings.width), wet(settings.wet), dry(settings.dry) {
+    requireUnit(settings.size, "size");
     requireUnit(settings.damping, "damping");
     requireUnit(settings.width, "width");
     requireUnit(settings.wet, "wet level");
@@ -20,16 +20,16 @@ Reverb::~Reverb() = default;
 
 void Reverb::describe(core::TypeBuilder<Reverb>& type) {
     type.name("Reverb").base<Effect>();
-    type.property<&Reverb::getRoomSize, &Reverb::setRoomSize>("roomSize", {.flags = {.animate = true}});
+    type.property<&Reverb::getSize, &Reverb::setSize>("size", {.flags = {.animate = true}});
     type.property<&Reverb::getDamping, &Reverb::setDamping>("damping", {.flags = {.animate = true}});
     type.property<&Reverb::getWidth, &Reverb::setWidth>("width", {.flags = {.animate = true}});
     type.property<&Reverb::getWet, &Reverb::setWet>("wet", {.flags = {.animate = true}});
     type.property<&Reverb::getDry, &Reverb::setDry>("dry", {.flags = {.animate = true}});
 }
 
-void Reverb::setRoomSize(float value) {
-    requireUnit(value, "room size");
-    roomSize.store(value, std::memory_order_relaxed);
+void Reverb::setSize(float value) {
+    requireUnit(value, "size");
+    size.store(value, std::memory_order_relaxed);
     changed();
 }
 
@@ -58,7 +58,7 @@ void Reverb::setDry(float value) {
 }
 
 float Reverb::getTail() const noexcept {
-    return Freeverb::getDecayTime(getRoomSize());
+    return Freeverb::getDecayTime(getSize());
 }
 
 void Reverb::requireUnit(float value, const char* name) {
@@ -81,7 +81,7 @@ void Reverb::process(const float* input, float* output, std::uint32_t frames) no
     const std::uint32_t current = version.load(std::memory_order_acquire);
     if (current != appliedVersion) {
         appliedVersion = current;
-        model->setRoomSize(getRoomSize());
+        model->setRoomSize(getSize());
         model->setDamping(getDamping());
         model->setMix(getWet(), getDry(), getWidth());
     }

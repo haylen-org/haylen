@@ -85,15 +85,15 @@ TEST_F(MixerTest, CreatesAndWiresEffects) {
         lowpass = audio.newEffect('lowpass', {cutoff = 800, q = 1})
         shelf = audio.newEffect('lowShelf', {cutoff = 200, gain = -6})
         echo = audio.newEffect('delay', {time = 0.3, maxTime = 2, feedback = 0.5, wet = 0.4, dry = 0.9})
-        hall = audio.newEffect('reverb', {roomSize = 0.7, damping = 0.3, width = 0.8, wet = 0.2, dry = 1})
+        hall = audio.newEffect('reverb', {size = 0.7, damping = 0.3, width = 0.8, wet = 0.2, dry = 1})
         plain = audio.newEffect('notch')
     )");
     // clang-format on
     EXPECT_EQ(fixture->lua("return lowpass.kind .. ' ' .. lowpass.cutoff .. ' ' .. lowpass.q .. ' ' .. lowpass.gain .. ' ' .. shelf.gain .. ' ' .. plain.kind"), "lowpass 800.0 1.0 0.0 -6.0 notch");
     EXPECT_EQ(fixture->lua("return echo.time > 0.29 and echo.maxTime == 2 and echo.feedback == 0.5 and echo.wet > 0.39 and echo.dry > 0.89 and echo.tail > 3"), "true");
-    EXPECT_EQ(fixture->lua("return hall.roomSize > 0.69 and hall.damping > 0.29 and hall.width > 0.79 and hall.wet > 0.19 and hall.dry == 1 and hall.tail > 1"), "true");
+    EXPECT_EQ(fixture->lua("return hall.size > 0.69 and hall.damping > 0.29 and hall.width > 0.79 and hall.wet > 0.19 and hall.dry == 1 and hall.tail > 1"), "true");
 
-    fixture->runLua("audio.addBusEffect('music', lowpass) audio.addBusEffect('music', hall) lowpass.cutoff = 400 echo.feedback = 0.25 hall.roomSize = 0.2");
+    fixture->runLua("audio.addBusEffect('music', lowpass) audio.addBusEffect('music', hall) lowpass.cutoff = 400 echo.feedback = 0.25 hall.size = 0.2");
     EXPECT_EQ(fixture->lua("local list = audio.busEffects('music') return #list .. ' ' .. tostring(list[1] == lowpass) .. ' ' .. tostring(list[2] == hall) .. ' ' .. tostring(list[1] == hall) .. ' ' .. lowpass.cutoff .. ' ' .. tostring(lowpass.attached)"), "2 true true false 400.0 true");
     fixture->runLua("audio.removeBusEffect('music', lowpass)");
     EXPECT_EQ(fixture->lua("return #audio.busEffects('music') .. ' ' .. tostring(lowpass.attached)"), "1 false");
@@ -274,9 +274,9 @@ TEST_F(MixerTest, FadesAVoiceByAFalloffOfItsOwn) {
 TEST(MixerOutputTest, GuardsTheMasterBusWithALimiterUnlessHaylenJsonTurnsItOff) {
     {
         test::LuaFixture fixture;
-        EXPECT_EQ(fixture.lua("local audio = require('haylen.audio') local limiter = audio.busEffects('master')[1] return string.format('%.2f %.2f %.2f ', limiter.threshold, limiter.release, limiter.reduction) .. audio.outputState() .. ' ' .. audio.outputLatency()"), "0.90 0.10 0.00 unavailable 0.0");
-        EXPECT_EQ(fixture.lua("local limiter = require('haylen.audio').newEffect('limiter', {threshold = 0.5, release = 0.2}) limiter.threshold = 0.7 return limiter.threshold > 0.69"), "true");
-        EXPECT_NE(fixture.lua("require('haylen.audio').newEffect('limiter', {threshold = 2})").find("A limiter threshold must be above 0 and at most 1."), std::string::npos);
+        EXPECT_EQ(fixture.lua("local audio = require('haylen.audio') local limiter = audio.busEffects('master')[1] return string.format('%.2f %.2f %.2f ', limiter.threshold, limiter.release, limiter.reduction) .. audio.outputState() .. ' ' .. audio.outputLatency()"), "-1.00 0.10 0.00 unavailable 0.0");
+        EXPECT_EQ(fixture.lua("local limiter = require('haylen.audio').newEffect('limiter', {threshold = -6, release = 0.2}) limiter.threshold = -3 return limiter.threshold == -3"), "true");
+        EXPECT_NE(fixture.lua("require('haylen.audio').newEffect('limiter', {threshold = 2})").find("A limiter threshold must be from -60 to 0 decibels."), std::string::npos);
         EXPECT_NE(fixture.lua("require('haylen.audio').newEffect('limiter', {knee = 2})").find("Unknown option \"knee\"."), std::string::npos);
     }
     test::LuaFixture plain({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "audio": {"limiter": false, "latency": "low"}})"}});

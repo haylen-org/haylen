@@ -101,7 +101,7 @@ end
 function Occlusion:buildSound()
     audio.addBus(Occlusion.hallBus, {owner = self})
     self.reflections = audio.newEffect('earlyReflections', {roomSize = 8, damping = 0.4, wet = 0.6})
-    self.room = audio.newEffect('reverb', {roomSize = 0.7, damping = 0.4, wet = 0.35})
+    self.room = audio.newEffect('reverb', {size = 0.7, damping = 0.4, wet = 0.35})
     audio.addBusEffect(Occlusion.hallBus, self.reflections)
     audio.addBusEffect(Occlusion.hallBus, self.room)
 

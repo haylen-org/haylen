@@ -18,7 +18,7 @@ class Freeverb;
 class Reverb final : public Effect {
   public:
     struct Settings {
-        float roomSize = 0.5F;
+        float size = 0.5F;
         float damping = 0.5F;
         float width = 1.0F;
         float wet = 0.33F;
@@ -31,10 +31,10 @@ class Reverb final : public Effect {
     // Describes the effect to the type registry, with its settings as properties.
     static void describe(core::TypeBuilder<Reverb>& type);
 
-    [[nodiscard]] float getRoomSize() const noexcept {
-        return roomSize.load(std::memory_order_relaxed);
+    [[nodiscard]] float getSize() const noexcept {
+        return size.load(std::memory_order_relaxed);
     }
-    void setRoomSize(float value);
+    void setSize(float value);
     [[nodiscard]] float getDamping() const noexcept {
         return damping.load(std::memory_order_relaxed);
     }
@@ -61,7 +61,7 @@ class Reverb final : public Effect {
     void process(const float* input, float* output, std::uint32_t frames) noexcept override;
     void changed() noexcept;
 
-    std::atomic<float> roomSize;
+    std::atomic<float> size;
     std::atomic<float> damping;
     std::atomic<float> width;
     std::atomic<float> wet;

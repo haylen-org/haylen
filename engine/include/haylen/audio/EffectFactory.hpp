@@ -69,7 +69,7 @@ class EffectFactory final {
     static constexpr std::array<std::string_view, 2> kFilterOptions{"cutoff", "q"};
     static constexpr std::array<std::string_view, 3> kGainFilterOptions{"cutoff", "q", "gain"};
     static constexpr std::array<std::string_view, 5> kDelayOptions{"time", "maxTime", "feedback", "wet", "dry"};
-    static constexpr std::array<std::string_view, 5> kReverbOptions{"roomSize", "damping", "width", "wet", "dry"};
+    static constexpr std::array<std::string_view, 5> kReverbOptions{"size", "damping", "width", "wet", "dry"};
     static constexpr std::array<std::string_view, 4> kEarlyReflectionsOptions{"roomSize", "damping", "wet", "dry"};
     static constexpr std::array<std::string_view, 2> kLimiterOptions{"threshold", "release"};
     static constexpr std::array<std::string_view, 4> kAnalyzerOptions{"size", "smoothing", "minDecibels", "maxDecibels"};

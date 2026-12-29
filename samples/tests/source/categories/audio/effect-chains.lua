@@ -23,7 +23,7 @@ EffectChains.chains = {
     {id = 'monster', text = 'Monster', sweep = {'pitch', 'semitones', -12, -3}, effects = {
         {kind = 'pitchShift', name = 'pitch', semitones = -7},
         {kind = 'distortion', drive = 6, wet = 0.3, dry = 0.7},
-        {kind = 'reverb', roomSize = 0.7, wet = 0.25},
+        {kind = 'reverb', size = 0.7, wet = 0.25},
     }},
     {id = 'jet', text = 'Jet', sweep = {'sweep', 'rate', 0.05, 1}, effects = {
         {kind = 'flanger', name = 'sweep', rate = 0.2, feedback = 0.8, depth = 0.004},
@@ -38,7 +38,7 @@ EffectChains.chains = {
 }
 
 -- The value that each box of the chain shows under its kind.
-EffectChains.shown = {highpass = 'cutoff', lowpass = 'cutoff', compressor = 'reduction', distortion = 'drive', pitchShift = 'semitones', reverb = 'roomSize', flanger = 'rate', chorus = 'rate', gain = 'volume', bitcrusher = 'bits'}
+EffectChains.shown = {highpass = 'cutoff', lowpass = 'cutoff', compressor = 'reduction', distortion = 'drive', pitchShift = 'semitones', reverb = 'size', flanger = 'rate', chorus = 'rate', gain = 'volume', bitcrusher = 'bits'}
 
 EffectChains.code = [[
 local radio = audio.newEffects({

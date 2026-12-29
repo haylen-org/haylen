@@ -228,7 +228,7 @@ local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 
 audio.addBus('hall')
-audio.addBusEffect('hall', audio.newEffect('reverb', {roomSize = 0.8, wet = 1, dry = 0}))
+audio.addBusEffect('hall', audio.newEffect('reverb', {size = 0.8, wet = 1, dry = 0}))
 
 local steps = audio.play(assets.load('sfx/steps.ogg'), {loop = true, position = {0, 0, -2}})
 steps:setSend('hall', 0.4)
@@ -242,7 +242,7 @@ A zone is an area of a space, a box or a sphere, that changes the positional voi
 local audio = require('haylen.audio')
 
 audio.addBus('cave')
-audio.addBusEffect('cave', audio.newEffect('reverb', {roomSize = 0.9, wet = 1, dry = 0}))
+audio.addBusEffect('cave', audio.newEffect('reverb', {size = 0.9, wet = 1, dry = 0}))
 audio.addBusEffect('cave', audio.newEffect('earlyReflections', {roomSize = 12, wet = 1, dry = 0}))
 
 -- The voices in the cave send their sound to its reverb, fading in over the first two meters.

@@ -217,13 +217,15 @@ TEST_F(AudioEffectTest, LimiterKeepsPeaksUnderTheThreshold) {
         mixer.play(makeTone(toFrames(1.0F), 0.9F), {.loop = true});
     }
 
-    EXPECT_GT(settledPeak(1024), 1.5F);
+    const float open = settledPeak(1024);
+    EXPECT_GT(open, 1.5F);
 
-    const auto limiter = std::make_shared<Limiter>(Limiter::Settings{.threshold = 0.8F, .release = 0.05F});
+    const auto limiter = std::make_shared<Limiter>(Limiter::Settings{.threshold = -6.0F, .release = 0.05F});
     mixer.addBusEffect(Mixer::kMaster, limiter);
-    EXPECT_LE(settledPeak(toFrames(0.2F)), 0.8F + 1e-5F);
-    EXPECT_GT(limiter->getReduction(), 0.5F);
-    EXPECT_THROW(Limiter({.threshold = 0.0F}), std::invalid_argument);
+    const float ceiling = std::pow(10.0F, -6.0F / 20.0F);
+    EXPECT_LE(settledPeak(toFrames(0.2F)), ceiling + 1e-5F);
+    EXPECT_NEAR(limiter->getReduction(), 20.0F * std::log10(open / ceiling), 0.5F);
+    EXPECT_THROW(Limiter({.threshold = 0.5F}), std::invalid_argument);
     EXPECT_THROW(limiter->setRelease(-1.0F), std::invalid_argument);
 }
 
@@ -253,26 +255,26 @@ TEST_F(AudioEffectTest, VoiceEffectsRingOutAfterTheVoiceEnds) {
 }
 
 TEST_F(AudioEffectTest, ReverbRingsOnABus) {
-    const auto hall = std::make_shared<Reverb>(Reverb::Settings{.roomSize = 0.8F, .wet = 1.0F, .dry = 0.0F});
+    const auto hall = std::make_shared<Reverb>(Reverb::Settings{.size = 0.8F, .wet = 1.0F, .dry = 0.0F});
     mixer.addBusEffect(Mixer::kAmbience, hall);
     mixer.play(makeImpulse(64, 0.8F), {.bus = Mixer::kAmbience});
     const std::vector<float> left = renderLeft(toFrames(0.3F));
     EXPECT_GT(firstLoud(left, 1e-4F), 1200U);
     EXPECT_LT(firstLoud(left, 1e-4F), left.size());
 
-    hall->setRoomSize(0.2F);
+    hall->setSize(0.2F);
     hall->setDamping(0.9F);
     hall->setWidth(0.5F);
     hall->setWet(0.5F);
     hall->setDry(0.5F);
-    EXPECT_EQ(hall->getRoomSize(), 0.2F);
+    EXPECT_EQ(hall->getSize(), 0.2F);
     EXPECT_EQ(hall->getDamping(), 0.9F);
     EXPECT_EQ(hall->getWidth(), 0.5F);
     EXPECT_EQ(hall->getWet(), 0.5F);
     EXPECT_EQ(hall->getDry(), 0.5F);
     EXPECT_NEAR(hall->getTail(), Freeverb::getDecayTime(0.2F), 1e-6F);
     EXPECT_GT(peak(toFrames(0.05F)), 0.0F);
-    EXPECT_THROW(hall->setRoomSize(1.5F), std::invalid_argument);
+    EXPECT_THROW(hall->setSize(1.5F), std::invalid_argument);
     EXPECT_THROW(Reverb({.wet = -1.0F}), std::invalid_argument);
 
     // A reverb that moves to another bus keeps its settings and starts without its old tail.

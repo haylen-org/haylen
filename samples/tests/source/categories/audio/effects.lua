@@ -21,7 +21,7 @@ local kKinds = {
     {id = 'lowShelf', text = 'Low shelf', params = {'cutoff', 'q', 'gain'}, sweep = {'gain', -18, 18}},
     {id = 'highShelf', text = 'High shelf', params = {'cutoff', 'q', 'gain'}, sweep = {'gain', -18, 18}},
     {id = 'delay', text = 'Delay', params = {'time', 'feedback', 'wet', 'dry'}, sweep = {'time', 0.12, 0.6}},
-    {id = 'reverb', text = 'Reverb', params = {'roomSize', 'damping', 'width', 'wet', 'dry'}, sweep = {'roomSize', 0.2, 0.95}},
+    {id = 'reverb', text = 'Reverb', params = {'size', 'damping', 'width', 'wet', 'dry'}, sweep = {'size', 0.2, 0.95}},
 }
 -- Every slider shows its value in a label of one width after its track, so the tracks of the panel line up whatever the unit of their value.
 local kParams = {
@@ -32,7 +32,7 @@ local kParams = {
     feedback = {label = 'Feedback', min = 0, max = 0.95, step = 0.05},
     wet = {label = 'Wet', min = 0, max = 1, step = 0.05},
     dry = {label = 'Dry', min = 0, max = 1, step = 0.05},
-    roomSize = {label = 'Room size', min = 0, max = 1, step = 0.05},
+    size = {label = 'Room size', min = 0, max = 1, step = 0.05},
     damping = {label = 'Damping', min = 0, max = 1, step = 0.05},
     width = {label = 'Width', min = 0, max = 1, step = 0.05},
 }
