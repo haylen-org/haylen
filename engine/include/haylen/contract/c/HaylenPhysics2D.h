@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `c9684cafe975f12ffe00027d6c9e7827da484214b9030c056153372e4107ac79`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `debd3240f1169b0cb71609472b8a8bca9db97f9e7d106c43c3c0007a9a5be8fb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1420,7 +1420,7 @@ typedef struct HaylenPhysics2DCharacters2DTable {
     HaylenResult (*findOfBody)(void* self, HaylenHandle world, HaylenHandle body, HaylenHandle* result, HaylenError* error);
     // Tells whether a character is a rigid one, which the steps of its world move.
     HaylenResult (*isRigid)(void* self, HaylenHandle character, bool* result, HaylenError* error);
-    // Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.
+    // Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by the way that it goes in the coming step, so both arrive together once the world stepped.
     HaylenResult (*move)(void* self, HaylenHandle character, HaylenVec2 delta, HaylenVec2* result, HaylenError* error);
     // Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling.
     HaylenResult (*clip)(void* self, HaylenHandle character, HaylenVec2 velocity, HaylenVec2* result, HaylenError* error);

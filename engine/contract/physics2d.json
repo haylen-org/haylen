@@ -4865,7 +4865,7 @@
         },
         {
           "name": "move",
-          "documentation": "Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move.",
+          "documentation": "Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by the way that it goes in the coming step, so both arrive together once the world stepped.",
           "thread": "frame",
           "errors": [
             "invalid",

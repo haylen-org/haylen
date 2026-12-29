@@ -23,7 +23,8 @@ b2Capsule CharacterMotion2D::makeCapsule(math::Vec2 center) const noexcept {
 }
 
 bool CharacterMotion2D::ignores(b2ShapeId shape) const noexcept {
-    return b2Shape_IsSensor(shape) || b2StoreBodyId(b2Shape_GetBody(shape)) == id;
+    const std::uint64_t body = b2StoreBodyId(b2Shape_GetBody(shape));
+    return b2Shape_IsSensor(shape) || body == id || body == carrier;
 }
 
 bool CharacterMotion2D::passesOneWay(b2ShapeId shape, math::Vec2 normal, bool holding) const {
@@ -40,10 +41,12 @@ bool CharacterMotion2D::passesOneWay(b2ShapeId shape, math::Vec2 normal, bool ho
 bool CharacterMotion2D::addPlane(b2ShapeId shape, const b2PlaneResult* result, void* context) {
     // clang-format off
     return platform::BoundaryGuard::run(__func__, false, [&]() -> bool {
-        auto& motion = *static_cast<CharacterMotion2D*>(context);
+        auto& gathering = *static_cast<Gathering*>(context);
+        const CharacterMotion2D& motion = *gathering.motion;
+        Contacts& found = gathering.contacts;
         const math::Vec2 normal{result->plane.normal.x, result->plane.normal.y};
-        if (motion.planeCount < kPlaneCapacity && !motion.ignores(shape) && !motion.passesOneWay(shape, normal, result->plane.offset <= Simulation2D::kOneWayDepth)) {
-            motion.planes[motion.planeCount++] = {.normal = normal, .offset = result->plane.offset, .shape = b2StoreShapeId(shape)};
+        if (found.count < kPlaneCapacity && !motion.ignores(shape) && !motion.passesOneWay(shape, normal, result->plane.offset <= Simulation2D::kOneWayDepth)) {
+            found.planes[found.count++] = {.normal = normal, .offset = result->plane.offset, .shape = b2StoreShapeId(shape)};
         }
 
         return true;
@@ -77,20 +80,20 @@ bool CharacterMotion2D::isWalkable(math::Vec2 normal) const noexcept {
     return -normal.y >= math::Math::cos(options.maxSlopeAngle) - 1e-4F;
 }
 
-void CharacterMotion2D::gatherPlanes(bool flattenSteep) {
-    planeCount = 0;
+CharacterMotion2D::Contacts CharacterMotion2D::gatherContacts(bool flattenSteep) const {
+    Gathering gathering{.motion = this};
     const b2Capsule mover = makeCapsule(position);
-    b2World_CollideMover(simulation.getWorld(), b2Pos_zero, &mover, Converter2D::toQueryFilter(options.filter), &addPlane, this);
+    b2World_CollideMover(simulation.getWorld(), b2Pos_zero, &mover, Converter2D::toQueryFilter(options.filter), &addPlane, &gathering);
 
-    if (!flattenSteep) {
-        return;
-    }
-
-    for (Plane& plane : std::span(planes.data(), planeCount)) {
-        if (!isWalkable(plane.normal) && plane.normal.y < 0.0F && plane.normal.x != 0.0F) {
-            plane.normal = {std::copysign(1.0F, plane.normal.x), 0.0F};
+    if (flattenSteep) {
+        for (Plane& plane : gathering.contacts.view()) {
+            if (!isWalkable(plane.normal) && plane.normal.y < 0.0F && plane.normal.x != 0.0F) {
+                plane.normal = {std::copysign(1.0F, plane.normal.x), 0.0F};
+            }
         }
     }
+
+    return gathering.contacts;
 }
 
 CharacterMotion2D::Probe CharacterMotion2D::cast(math::Vec2 from, math::Vec2 translation) const {
@@ -115,13 +118,13 @@ math::Vec2 CharacterMotion2D::slide(math::Vec2 delta, bool flattenSteep) {
     const math::Vec2 start = position;
     const math::Vec2 target = position + delta;
     for (int iteration = 0; iteration < kIterations; ++iteration) {
-        gatherPlanes(flattenSteep);
+        const Contacts met = gatherContacts(flattenSteep);
         std::array<b2CollisionPlane, kPlaneCapacity> solverPlanes{};
-        for (std::size_t index = 0; index < planeCount; ++index) {
-            solverPlanes[index] = {.plane = {toVector(planes[index].normal), planes[index].offset}, .pushLimit = FLT_MAX, .push = 0.0F, .clipVelocity = true};
+        for (std::size_t index = 0; index < met.count; ++index) {
+            solverPlanes[index] = {.plane = {toVector(met.planes[index].normal), met.planes[index].offset}, .pushLimit = FLT_MAX, .push = 0.0F, .clipVelocity = true};
         }
 
-        const b2PlaneSolverResult solved = b2SolvePlanes(Converter2D::toMeters(target - position, scale), solverPlanes.data(), static_cast<int>(planeCount));
+        const b2PlaneSolverResult solved = b2SolvePlanes(Converter2D::toMeters(target - position, scale), solverPlanes.data(), static_cast<int>(met.count));
         const math::Vec2 translation = Converter2D::toPixels(solved.delta, scale);
         const math::Vec2 step = translation * cast(position, translation).fraction;
         position += step;
@@ -134,42 +137,60 @@ math::Vec2 CharacterMotion2D::slide(math::Vec2 delta, bool flattenSteep) {
     return position - start;
 }
 
-// The ray finds ground from inside the bottom of the capsule down to the feet, or past them by the snap distance, and the character stands on what it finds, with its round bottom touching a slope and its feet on flat ground, rising onto steps without going through a ceiling.
+// The round bottom of the capsule comes down on what lies beside its center, such as the edge of a platform or both sides of a gap that the ray falls through. The sweep starts one radius higher, so it also finds an edge that the bottom already touches.
+CharacterMotion2D::Probe CharacterMotion2D::castEdge(float reach) const {
+    return cast(position - math::Vec2{0.0F, capsule.radius}, {0.0F, capsule.radius + options.stepHeight + reach});
+}
+
+// The ray finds ground from inside the bottom of the capsule down to the feet, or past them by the snap distance, and the character stands on what it finds, with its round bottom touching a slope and its feet on flat ground, rising onto steps without going through a ceiling. Where the ray finds nothing to stand on, the round bottom of the feet rests on the edge that they reach.
 void CharacterMotion2D::stand(bool snap) {
     const float reach = (snap ? options.floorDistance : 0.0F) + kSkin * 2.0F * scale;
-    const Probe ground = castGround(reach);
-    touching = ground.hit;
+    Probe ground = castGround(reach);
     grounded = ground.hit && isWalkable(ground.normal);
+    float rise = grounded ? capsule.radius / -ground.normal.y : 0.0F;
+    if (!grounded) {
+        const Probe edge = castEdge(reach);
+        if (edge.hit && isWalkable(edge.normal)) {
+            const float aside = edge.point.x * scale - position.x;
+            ground = edge;
+            grounded = true;
+            rise = std::sqrt(std::max(0.0F, capsule.radius * capsule.radius - aside * aside));
+        }
+    }
+
+    touching = ground.hit;
     groundNormal = ground.hit ? ground.normal : math::Vec2{0.0F, -1.0F};
     groundShape = ground.shape;
     groundPoint = ground.point;
+    if (!touching) {
+        return;
+    }
+
+    const b2Vec2 anchor = b2Body_GetLocalPoint(b2Shape_GetBody(b2LoadShapeId(groundShape)), toVector(groundPoint));
+    groundAnchor = {anchor.x, anchor.y};
     if (grounded) {
         const float bottom = position.y + capsule.second.y - options.stepHeight;
-        const float clearance = options.stepHeight + capsule.radius / -ground.normal.y + kSkin * scale;
+        const float clearance = options.stepHeight + rise + kSkin * scale;
         float lift = ground.point.y * scale - clearance - bottom;
         if (lift < 0.0F) {
             lift *= cast(position, {0.0F, lift}).fraction;
         }
 
         position.y += lift;
-        const b2Vec2 anchor = b2Body_GetLocalPoint(b2Shape_GetBody(b2LoadShapeId(groundShape)), toVector(groundPoint));
-        groundAnchor = {anchor.x, anchor.y};
     }
-
-    readSides();
 }
 
 void CharacterMotion2D::readSides() {
-    gatherPlanes(false);
+    touched = gatherContacts(false);
     onWall = false;
     onCeiling = false;
-    for (const Plane& plane : std::span(planes.data(), planeCount)) {
+    for (const Plane& plane : touched.view()) {
         onCeiling = onCeiling || plane.normal.y > 0.5F;
         onWall = onWall || (!isWalkable(plane.normal) && std::abs(plane.normal.x) >= 0.5F);
     }
 }
 
-// The point under the feet moves with the ground body, and the character follows it.
+// The way that the point under the feet went since the last move beyond the way that the character already took with it, such as the one of a ground that a teleport moved or that changed its speed.
 math::Vec2 CharacterMotion2D::followGround() const {
     if (!grounded || !b2Shape_IsValid(b2LoadShapeId(groundShape))) {
         return {};
@@ -179,8 +200,30 @@ math::Vec2 CharacterMotion2D::followGround() const {
     return math::Vec2{moved.x - groundPoint.x, moved.y - groundPoint.y} * scale;
 }
 
+// The way that the point under the feet goes in the coming step, which lasts as long as the last one.
+math::Vec2 CharacterMotion2D::getGroundWay() const {
+    if (!grounded || !b2Shape_IsValid(b2LoadShapeId(groundShape))) {
+        return {};
+    }
+
+    const b2Vec2 velocity = b2Body_GetLocalPointVelocity(b2Shape_GetBody(b2LoadShapeId(groundShape)), toVector(groundAnchor));
+    return Converter2D::toPixels(velocity, scale) * simulation.getLastStep();
+}
+
+// The ground moves away under the character in the same step, so only what else stands in the way stops it.
+void CharacterMotion2D::ride() {
+    const math::Vec2 way = getGroundWay();
+    if (way == math::Vec2{}) {
+        return;
+    }
+
+    carrier = b2StoreBodyId(b2Shape_GetBody(b2LoadShapeId(groundShape)));
+    groundPoint += slide(way, true) / scale;
+    carrier = 0;
+}
+
 // Pushes the dynamic bodies the delta runs into toward the speed the character asks for, with at most the push force.
-void CharacterMotion2D::push(math::Vec2 delta) {
+void CharacterMotion2D::push(const Contacts& met, math::Vec2 delta) {
     const float seconds = simulation.getLastStep();
     if (options.strength <= 0.0F || seconds <= 0.0F) {
         return;
@@ -188,7 +231,7 @@ void CharacterMotion2D::push(math::Vec2 delta) {
 
     const b2Vec2 wanted = Converter2D::toMeters(delta, scale);
     const b2Vec2 middle = Converter2D::toMeters(position + (capsule.first + capsule.second) * 0.5F, scale);
-    for (const Plane& plane : std::span(planes.data(), planeCount)) {
+    for (const Plane& plane : met.view()) {
         const b2BodyId pushed = b2Shape_GetBody(b2LoadShapeId(plane.shape));
         const float into = -(wanted.x * plane.normal.x + wanted.y * plane.normal.y);
         if (into <= 0.0F || b2Body_GetType(pushed) != b2_dynamicBody) {
@@ -210,23 +253,21 @@ void CharacterMotion2D::push(math::Vec2 delta) {
 CharacterMotion2D::State CharacterMotion2D::move(math::Vec2 delta) {
     const bool wasGrounded = grounded;
     const bool rising = delta.y < 0.0F;
-    math::Vec2 wanted = delta + followGround();
-    if (wasGrounded && !rising) {
-        wanted = math::Vec2{-groundNormal.y, groundNormal.x} * delta.x + followGround();
-    }
-
-    gatherPlanes(wasGrounded);
-    push(wanted);
+    const math::Vec2 walked = wasGrounded && !rising ? math::Vec2{-groundNormal.y, groundNormal.x} * delta.x : delta;
+    const math::Vec2 wanted = walked + followGround();
+    push(gatherContacts(wasGrounded), rising ? wanted : wanted + getGroundWay());
     slide(wanted, wasGrounded);
 
     if (rising) {
         grounded = false;
         touching = false;
         groundNormal = {0.0F, -1.0F};
-        readSides();
     } else {
         stand(wasGrounded);
     }
+
+    readSides();
+    ride();
 
     moveBody();
     return getState();
@@ -236,6 +277,7 @@ CharacterMotion2D::State CharacterMotion2D::setPosition(math::Vec2 value) {
     position = value;
     simulation.setBodyTransform(id, {.position = position, .rotation = 0.0F});
     stand(false);
+    readSides();
     return getState();
 }
 
@@ -272,7 +314,7 @@ bool CharacterMotion2D::findBlock(b2ShapeId shape, void* context) {
 }
 
 math::Vec2 CharacterMotion2D::clip(math::Vec2 velocity) const {
-    for (const Plane& plane : std::span(planes.data(), planeCount)) {
+    for (const Plane& plane : touched.view()) {
         // Dynamic bodies give way to the pushes of the character, so the speed toward them stays.
         const b2ShapeId shape = b2LoadShapeId(plane.shape);
         if (b2Shape_IsValid(shape) && b2Body_GetType(b2Shape_GetBody(shape)) == b2_dynamicBody) {
@@ -308,7 +350,7 @@ CharacterMotion2D::Ground CharacterMotion2D::getGround() const {
     if (b2Shape_IsValid(shape)) {
         const b2BodyId standing = b2Shape_GetBody(shape);
         ground.body = b2StoreBodyId(standing);
-        ground.velocity = Converter2D::toPixels(b2Body_GetWorldPointVelocity(standing, toVector(groundPoint)), scale);
+        ground.velocity = Converter2D::toPixels(b2Body_GetLocalPointVelocity(standing, toVector(groundAnchor)), scale);
     }
 
     return ground;
@@ -322,8 +364,8 @@ void CharacterMotion2D::configure(float maxSlopeAngle, float floorDistance) {
 // The surfaces of the last move stay, since `clip` takes the speed of the character along them until the next move.
 void CharacterMotion2D::saveState(std::vector<std::byte>& bytes) const {
     physics::StateBytes::write(bytes, position);
-    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(planeCount));
-    for (const Plane& plane : std::span(planes.data(), planeCount)) {
+    physics::StateBytes::write(bytes, static_cast<std::uint64_t>(touched.count));
+    for (const Plane& plane : touched.view()) {
         physics::StateBytes::write(bytes, plane.normal);
         physics::StateBytes::write(bytes, plane.offset);
         physics::StateBytes::write(bytes, Simulation2D::toLocalId(plane.shape));
@@ -341,12 +383,12 @@ void CharacterMotion2D::saveState(std::vector<std::byte>& bytes) const {
 
 bool CharacterMotion2D::restoreState(std::span<const std::byte>& bytes) {
     std::uint64_t count = 0;
-    if (!physics::StateBytes::read(bytes, position) || !physics::StateBytes::read(bytes, count) || count > planes.size()) {
+    if (!physics::StateBytes::read(bytes, position) || !physics::StateBytes::read(bytes, count) || count > touched.planes.size()) {
         return false;
     }
 
-    planeCount = static_cast<std::size_t>(count);
-    for (Plane& plane : std::span(planes.data(), planeCount)) {
+    touched.count = static_cast<std::size_t>(count);
+    for (Plane& plane : touched.view()) {
         std::uint64_t shape = 0;
         if (!physics::StateBytes::read(bytes, plane.normal) || !physics::StateBytes::read(bytes, plane.offset) || !physics::StateBytes::read(bytes, shape)) {
             return false;
@@ -366,8 +408,8 @@ void CharacterMotion2D::hashState(core::Fnv1a<std::uint64_t>& hash) const {
     physics::StateBytes::mix(hash, {position.x, position.y, groundNormal.x, groundNormal.y, groundPoint.x, groundPoint.y, groundAnchor.x, groundAnchor.y});
     hash.mix((grounded ? 1U : 0U) | (touching ? 2U : 0U) | (onWall ? 4U : 0U) | (onCeiling ? 8U : 0U));
     hash.mix(Simulation2D::toLocalId(groundShape));
-    hash.mix(static_cast<std::uint64_t>(planeCount));
-    for (const Plane& plane : std::span(planes.data(), planeCount)) {
+    hash.mix(static_cast<std::uint64_t>(touched.count));
+    for (const Plane& plane : touched.view()) {
         physics::StateBytes::mix(hash, {plane.normal.x, plane.normal.y, plane.offset});
         hash.mix(Simulation2D::toLocalId(plane.shape));
     }

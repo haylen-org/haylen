@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 522 of the contract.
+The engine follows version 523 of the contract.
 
 ## The context ai
 
@@ -13453,7 +13453,7 @@ In Lua: Scripts make their characters with `world:addCharacter` and `world:addRi
 | `listCharacters(world: handle<Worlds2D.World>, characters: sink<CharacterEntry>)` | Nothing | `frame` | `invalid`, `stale` | Writes every character of a world into the sink, whoever made it, in the order they were made. A character has one handle for as long as it lives. |
 | `findOfBody(world: handle<Worlds2D.World>, body: handle<Simulation2D.Body>)` | `handle<Character>` | `frame` | `invalid`, `stale` | Returns the character that a body moves with, such as the body that a ray hit. |
 | `isRigid(character: handle<Character>)` | `bool` | `frame` | `invalid`, `stale` | Tells whether a character is a rigid one, which the steps of its world move. |
-| `move(character: handle<Character>, delta: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by how far it moved since the last move. |
+| `move(character: handle<Character>, delta: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Moves a character that walks by a displacement, sliding along what it hits, normally once in each step with its velocity times the length of the step, gravity included. The ground carries the character by the way that it goes in the coming step, so both arrive together once the world stepped. |
 | `clip(character: handle<Character>, velocity: vec2)` | `vec2` | `frame` | `invalid`, `stale` | Takes out of a velocity what pushes into the ground, the walls and the ceilings of the last move, which stops a fall on landing and a jump at a ceiling. |
 | `dropThrough(character: handle<Character>, seconds: f32)` | Nothing | `frame` | `invalid`, `stale` | Lets a character fall through every one-way platform for a time, and through a platform that it is still inside after that until it leaves it. |
 | `getVelocity(character: handle<Character>)` | `vec2` | `frame` | `invalid`, `stale` | Returns the velocity of a rigid character, which gravity and the bodies that it met changed. |

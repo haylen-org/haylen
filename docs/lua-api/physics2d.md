@@ -2897,7 +2897,7 @@ Creates a `Character2D`: an upright capsule or a circle that moves by the distan
 - It passes [one-way platforms](#one-way-platforms) from their closed side and lands on their open side, like bodies do.
 - It pushes the dynamic bodies it walks into with its `strength`.
 
-The part that collides covers the character above its step height. A ray under it finds the ground, so steps rise under it smoothly. A kinematic body of that part follows the character, so other bodies collide with it too. The character passes through sensors. The table `options` needs `shape`, and an unknown key raises `Unknown option "<key>".`. Without a shape it raises `A 2D character needs the option "shape", such as "physics2d.newCapsule({0, -12}, {0, 12}, 12)".`.
+The part that collides covers the character above its step height. A ray under its middle finds the ground, so steps rise under it smoothly. Once its middle passed the edge of a platform, its round bottom rests on the edge until the edge is steeper under it than `maxSlopeAngle`. A kinematic body of that part follows the character, so other bodies collide with it too. The character passes through sensors. The table `options` needs `shape`, and an unknown key raises `Unknown option "<key>".`. Without a shape it raises `A 2D character needs the option "shape", such as "physics2d.newCapsule({0, -12}, {0, 12}, 12)".`.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2966,7 +2966,7 @@ scene.push({
 
 ### character:move(delta)
 
-Moves the character by the distance `delta`, a `Vec2` or `{x, y}` in world units, sliding along what it hits, and returns how far it went as a `Vec2`. On walkable ground, a downward part of the distance, such as gravity, holds the character on the ground instead of sliding it down. The sideways part follows the ground at its full length, and an upward part leaves the ground. The ground the character stands on carries it by how far the ground moved since the last move. A distance that is not finite raises `A character moves by a vector of two finite numbers.`.
+Moves the character by the distance `delta`, a `Vec2` or `{x, y}` in world units, sliding along what it hits, and returns how far it went as a `Vec2`. On walkable ground, a downward part of the distance, such as gravity, holds the character on the ground instead of sliding it down. The sideways part follows the ground at its full length, and an upward part leaves the ground. The ground the character stands on carries it by the way that the ground goes in the coming step, so the character and a lift arrive together once the world stepped. A distance that is not finite raises `A character moves by a vector of two finite numbers.`.
 
 ```lua
 local nodes = require('haylen.nodes')

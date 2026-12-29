@@ -138,16 +138,77 @@ TEST_F(Character2DTest, TellsTheWallAtItsSideWhileItRises) {
     EXPECT_TRUE(character.isOnWall());
 }
 
-TEST_F(Character2DTest, RidesMovingPlatforms) {
-    // A character standing on a kinematic platform keeps its place on it while the platform moves.
-    const Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}, .linearVelocity = {100.0F, -40.0F}});
-    Character2D character(world, {.shape = capsule, .position = {0.0F, 60.0F}});
+TEST_F(Character2DTest, StandsOnTheEdgeOfAPlatformWithAPartOfItsFeet) {
+    // The top of the platform lies at 90 and its edge at 100, so the round bottom of a character whose middle stands 6 units past the edge rests on the corner.
+    floor({0.0F, 100.0F}, {200.0F, 20.0F});
+    Character2D character(world, {.shape = capsule, .position = {106.0F, 60.0F}, .stepHeight = 16.0F});
+    const float resting = 90.0F - 12.0F - std::sqrt(12.0F * 12.0F - 6.0F * 6.0F);
+    walk(character, 0.0F, 0.5F);
+    for (int step = 0; step < 60; ++step) {
+        walk(character, 0.0F, 1.0F / 60.0F);
+        ASSERT_TRUE(character.isOnGround()) << "Step " << step;
+        ASSERT_NEAR(character.getPosition().y, resting, 1.0F) << "Step " << step;
+    }
+
+    EXPECT_NEAR(character.getPosition().x, 106.0F, 0.1F);
+    velocity = {0.0F, -400.0F};
     walk(character, 0.0F, 0.2F);
-    const math::Vec2 offset = character.getPosition() - platform.getPosition();
-    walk(character, 0.0F, 2.0F);
-    EXPECT_LT(math::Vec2::distance(character.getPosition() - platform.getPosition(), offset), 2.0F);
-    EXPECT_TRUE(character.getGround().body.has_value());
-    EXPECT_NEAR(character.getGround().velocity.x, 100.0F, 1.0F);
+    EXPECT_LT(character.getPosition().y, resting - 30.0F);
+    walk(character, 0.0F, 1.5F);
+    EXPECT_TRUE(character.isOnGround());
+
+    // The corner is too steep to stand on once most of the feet hang over the edge.
+    character.setPosition({111.0F, 60.0F});
+    velocity = {};
+    walk(character, 0.0F, 1.0F);
+    EXPECT_FALSE(character.isOnGround());
+    EXPECT_GT(character.getPosition().y, 200.0F);
+}
+
+TEST_F(Character2DTest, WalksOverGapsThinnerThanItsFeet) {
+    for (int plank = -4; plank < 5; ++plank) {
+        floor({static_cast<float>(plank) * 70.0F, 100.0F}, {60.0F, 20.0F});
+    }
+
+    Character2D character(world, {.shape = capsule, .position = {-250.0F, 60.0F}, .stepHeight = 16.0F});
+    walk(character, 0.0F, 0.5F);
+    int airborne = 0;
+    while (character.getPosition().x < 250.0F && airborne == 0) {
+        walk(character, 60.0F, 1.0F / 60.0F);
+        airborne += character.isOnGround() ? 0 : 1;
+    }
+
+    EXPECT_EQ(airborne, 0) << "At " << character.getPosition().x;
+}
+
+TEST_F(Character2DTest, RidesMovingPlatforms) {
+    // A character that stands on a kinematic platform ends every step at the same place on it, in every direction of the platform.
+    for (const math::Vec2 speed : {math::Vec2{0.0F, -300.0F}, math::Vec2{0.0F, 300.0F}, math::Vec2{300.0F, 0.0F}, math::Vec2{-200.0F, -100.0F}}) {
+        Body2D platform = world.addBody({.type = Body2D::Type::Kinematic, .shape = CollisionShape2D::make(CollisionShape2D::Box{{300.0F, 20.0F}}), .position = {0.0F, 100.0F}});
+        Character2D character(world, {.shape = capsule, .position = {0.0F, 60.0F}});
+        velocity = {};
+        walk(character, 0.0F, 0.2F);
+        const math::Vec2 place = character.getPosition() - platform.getPosition();
+        platform.setLinearVelocity(speed);
+        for (int step = 0; step < 60; ++step) {
+            walk(character, 0.0F, 1.0F / 60.0F);
+            ASSERT_TRUE(character.isOnGround()) << "Step " << step;
+            ASSERT_LT(math::Vec2::distance(character.getPosition() - platform.getPosition(), place), 0.1F) << "Step " << step << " at " << speed.x << ", " << speed.y;
+        }
+
+        ASSERT_TRUE(character.getGround().body.has_value());
+        EXPECT_NEAR(character.getGround().velocity.x, speed.x, 1.0F);
+
+        // A wall stops the character and lets the platform go on under it.
+        const float side = std::copysign(1.0F, speed.x);
+        Body2D wall = floor(character.getPosition() + math::Vec2{side * 40.0F, -300.0F}, {20.0F, 700.0F});
+        walk(character, 0.0F, 0.3F);
+        EXPECT_LT((character.getPosition().x - wall.getPosition().x) * side, -21.0F);
+        EXPECT_NEAR(character.getPosition().y - platform.getPosition().y, place.y, 0.1F);
+        character.destroy();
+        platform.destroy();
+        wall.destroy();
+    }
 }
 
 TEST_F(Character2DTest, PushesCratesAndStopsAtCeilings) {

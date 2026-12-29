@@ -18,7 +18,7 @@ namespace haylen::physics2d::box2d {
 
 class Simulation2D;
 
-// The motion of a character through the mover queries of Box2D: the capsule gathers the planes it touches, the plane solver of Box2D slides it through them and a sweep stops it at what it hits, while a ray under it finds the ground.
+// The motion of a character through the mover queries of Box2D: the capsule gathers the planes it touches, the plane solver of Box2D slides it through them and a sweep stops it at what it hits, while a ray under its middle finds the ground and a sweep of its round bottom the edges beside it.
 class CharacterMotion2D final : public physics2d::CharacterMotion2D {
   public:
     CharacterMotion2D(Simulation2D& owner, std::uint64_t body, const Character2D::Options& settings);
@@ -60,6 +60,24 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     static constexpr std::size_t kPlaneCapacity = 16;
     static constexpr int kIterations = 5;
 
+    // The surfaces that the capsule touches where it stands.
+    struct Contacts {
+        std::array<Plane, kPlaneCapacity> planes{};
+        std::size_t count = 0;
+
+        [[nodiscard]] std::span<Plane> view() noexcept {
+            return std::span(planes).first(count);
+        }
+        [[nodiscard]] std::span<const Plane> view() const noexcept {
+            return std::span(planes).first(count);
+        }
+    };
+
+    struct Gathering {
+        const CharacterMotion2D* motion = nullptr;
+        Contacts contacts{};
+    };
+
     // Moves shorter than this many meters end the sliding, and the character stands this many meters above the ground it finds.
     static constexpr float kTolerance = 0.01F;
     static constexpr float kSkin = 0.005F;
@@ -76,7 +94,7 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     // The capsule that collides runs from the top of the character down to the step height above its feet.
     [[nodiscard]] b2Capsule makeCapsule(math::Vec2 center) const noexcept;
 
-    // The character passes through sensors and its own body.
+    // The character passes through sensors, its own body and the ground that carries it while it rides.
     [[nodiscard]] bool ignores(b2ShapeId shape) const noexcept;
 
     // A one-way platform holds the character only on its open side: a surface whose normal leans toward that side, which the character moves into or touches without being inside the platform. A character that drops through platforms passes them all.
@@ -92,7 +110,7 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     [[nodiscard]] bool isWalkable(math::Vec2 normal) const noexcept;
 
     // Gathers the surfaces the capsule touches. On the ground, surfaces too steep to stand on act as walls, so walking never climbs them.
-    void gatherPlanes(bool flattenSteep);
+    [[nodiscard]] Contacts gatherContacts(bool flattenSteep) const;
 
     // Slides through the planes toward the delta and returns how far it went.
     math::Vec2 slide(math::Vec2 delta, bool flattenSteep);
@@ -101,13 +119,20 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     // Casts the ground ray from inside the bottom of the capsule down to `reach` world units below the feet.
     [[nodiscard]] Probe castGround(float reach) const;
 
+    // Sweeps the capsule down to `reach` world units below the feet for an edge that holds the round bottom of the feet beside the ray.
+    [[nodiscard]] Probe castEdge(float reach) const;
+
     // Finds the ground under the character and stands on it when it lies within the step height above the feet or, when snapping, the floor distance below them.
     void stand(bool snap);
 
     // Finds the walls and the ceilings that the capsule touches where it stands now.
     void readSides();
     [[nodiscard]] math::Vec2 followGround() const;
-    void push(math::Vec2 delta);
+    [[nodiscard]] math::Vec2 getGroundWay() const;
+
+    // Goes ahead with the ground over the coming step, so both arrive together at its end.
+    void ride();
+    void push(const Contacts& met, math::Vec2 delta);
     void moveBody();
     [[nodiscard]] State getState() const noexcept;
 
@@ -119,8 +144,9 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     CollisionShape2D::Capsule capsule;
     float scale;
     math::Vec2 position{};
-    std::array<Plane, kPlaneCapacity> planes{};
-    std::size_t planeCount = 0;
+
+    // What the character touched as the last move ended, before the ground carried it on.
+    Contacts touched{};
     bool grounded = false;
     bool touching = false;
     bool onWall = false;
@@ -128,9 +154,12 @@ class CharacterMotion2D final : public physics2d::CharacterMotion2D {
     math::Vec2 groundNormal{0.0F, -1.0F};
     std::uint64_t groundShape = 0;
 
-    // The point under the feet in meters, in the world and in the space of the ground body.
+    // The point under the feet in meters, in the world where the coming step takes it, and in the space of the ground body.
     math::Vec2 groundPoint{};
     math::Vec2 groundAnchor{};
+
+    // The body that the character passes through while it rides it, or 0.
+    std::uint64_t carrier = 0;
 };
 
 } // namespace haylen::physics2d::box2d
