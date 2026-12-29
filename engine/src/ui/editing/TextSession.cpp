@@ -28,9 +28,9 @@ void TextSession::receiveEdit(platform::TextInput::Edit edit) {
         return;
     }
 
-    // An edit holds the whole text, so it takes the place of the one before it on the same revision.
+    // Every change of the text stays an edit of its own, so the steps of undo are the same however many come within a frame. The platforms report the caret and the composition of a change apart from its text, so an edit with the same text completes the one before it.
     platform::TextInput::Edit* last = incoming.empty() ? nullptr : std::get_if<platform::TextInput::Edit>(&incoming.back());
-    if (last != nullptr && last->revision == edit.revision) {
+    if (last != nullptr && last->revision == edit.revision && last->text == edit.text) {
         *last = std::move(edit);
         return;
     }

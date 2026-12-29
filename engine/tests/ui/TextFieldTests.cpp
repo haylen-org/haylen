@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -126,6 +128,46 @@ class TextFieldTest : public ::testing::Test {
     std::vector<std::string> events;
     core::Connection connection;
 };
+
+// A device that draws few frames a second hands the UI several edits at once, whose steps of undo stay the ones that the person made.
+TEST_F(TextFieldTest, KeepsTheStepsOfUndoOfEditsWithinOneFrame) {
+    struct State {
+        std::string_view text;
+        int caret;
+    };
+    struct Case {
+        std::string_view description;
+        std::vector<State> states;
+        std::string_view typed;
+        std::string_view undone;
+    };
+    // clang-format off
+    const std::array cases = {
+        Case{"a deletion after letters", {{"o", 1}, {"oi", 2}, {"o", 1}}, "o", "oi"},
+        Case{"a correction of the keyboard, which joins the word that it follows", {{"teh", 3}, {"the ", 4}}, "the ", ""},
+        Case{"letters whose caret arrives after their text", {{"o", 0}, {"o", 1}, {"oi", 1}, {"oi", 2}}, "oi", ""},
+    };
+    // clang-format on
+
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(entry.description);
+        auto gui = mount(R"({"kind": "textField", "id": "name"})");
+        focus(*gui, "name");
+
+        const TextInput::Field field = getPublished();
+        for (const State& state : entry.states) {
+            getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = field.id, .revision = field.revision, .text = std::string(state.text), .selectionStart = state.caret, .selectionEnd = state.caret}});
+        }
+
+        fixture.frames(2);
+        act(TextInput::Action::Undo);
+        EXPECT_EQ(getPublished().text, entry.undone);
+        act(TextInput::Action::Redo);
+        EXPECT_EQ(getPublished().text, entry.typed);
+        EXPECT_EQ(getPublished().selectionEnd, entry.states.back().caret);
+        getUi().unmount(*gui);
+    }
+}
 
 TEST_F(TextFieldTest, TakesTheKeyboardFromTheFieldOfTheAppAndGivesItBack) {
     auto gui = mount(R"({"kind": "textField", "id": "name", "value": "Ana"})");
