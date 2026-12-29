@@ -52,15 +52,17 @@ The system holds the packets that arrive while the server stands still. A server
 
 The app picks its tick rate with `window.frameRate` in its `haylen.json`, and `--tick-rate` changes it for one server. The default of 60 ticks is the step rate of [`net.newMatchClock`](../lua-api/net.md#netnewmatchclockoptions), so each tick runs one step of the match, and a command waits at most 17 milliseconds for it. Keep the two rates equal in a match that moves.
 
-A server with 30 ticks runs two steps of the match in each one, so it saves only a part of the processor time, and every command waits longer. This table shows both rates on the arena of the sample `samples/games/sky-arena`:
+A server with 30 ticks runs two steps of the match in each one, so it saves only a part of the processor time, and every command waits longer. This table shows both rates on the arena of the sample `samples/games/sky-arena`, on a lobby server and on a small app that sends every message back:
 
 | Measure | 30 ticks | 60 ticks |
 | --- | --- | --- |
-| Processor time of a match with 48 players, of one core | 22 % | 29 % |
-| Processor time of a lobby server without a player, of one core | 1.4 % | 2.1 to 2.4 % |
-| Round trip that the clock of a player measures | 58 ms | 33 ms |
+| Processor time of a match with 48 players, of one core | 10 to 11 % | 13 to 15 % |
+| Processor time of a lobby server without a player, of one core | 0.3 to 0.4 % | 0.5 to 0.9 % |
+| Memory of a match with 48 players | 126 MB | 126 MB |
+| Memory of a lobby server without a player | 77 MB | 72 to 77 MB |
+| Time from a small message to its answer, in the frames of a player at 60 hertz | 25 ms | 17 ms |
 
-The numbers come from a rented Linux machine with 32 virtual processors of an AMD EPYC 7543, whose load was between 40 and 74 since other work ran on it, with the players on the same machine. Measure your own app on your own machine before you choose.
+The numbers come from Release builds on a rented Linux machine with 32 virtual processors of an AMD EPYC 7543 that did nothing else, with the players on the same machine, so no network adds its own time. Measure your own app on your own machine before you choose.
 
 A turn-based game or another app that only answers messages can ask for 30 ticks, or for 10 and fewer, which costs less processor time, and an answer then waits up to one tick, a tenth of a second at 10 ticks. A lobby server carries the messages of the matches whose players reach each other in no other way, so it keeps the rate of a match.
 
