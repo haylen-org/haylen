@@ -134,7 +134,7 @@ TEST_F(PhysicsQuery3DTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWo
         giveUp('world:raycastBatchAsync', 'cancel', world:raycastBatchAsync(aimed(), {cancel = cancellation}))
         giveUp('world:raycastBatchAsync', 'destroyed', doomed:raycastBatchAsync(aimed()))
         expected['world:raycastBatchAsync destroyed'] = 'The call "world:raycastBatchAsync" was cancelled because its world was destroyed. cancelled'
-        doomed:remove()
+        doomed:destroy()
         owner = nil
         collectgarbage()
         cancellation:cancel()

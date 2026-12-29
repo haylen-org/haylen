@@ -112,7 +112,7 @@ TEST_F(AcousticsTest, BodiesOfA3DWorldOccludeTheVoicesTheyHide) {
 
     fixture->runLua("occlusion:addVoice(voice) occlusion:remove()");
     EXPECT_EQ(fixture->lua("return voice.occlusion.direct .. ' ' .. tostring(occlusion.valid)"), "0.0 false");
-    EXPECT_NE(fixture->lua("flat = audio.play(hit, {loop = true}) other = world:addSoundOcclusion() other:add(flat)").find("A 3D sound occlusion follows only a voice that plays in the world of a 3D scene."), std::string::npos);
+    EXPECT_NE(fixture->lua("flat = audio.play(hit, {loop = true}) other = world:addSoundOcclusion() other:addVoice(flat)").find("A 3D sound occlusion follows only a voice that plays in the world of a 3D scene."), std::string::npos);
     EXPECT_NE(fixture->lua("world:addSoundOcclusion({direct = 2})").find("A 3D sound occlusion needs a \"direct\" and a \"reverb\" from 0 to 1."), std::string::npos);
 }
 

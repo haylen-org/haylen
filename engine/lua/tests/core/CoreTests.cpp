@@ -601,7 +601,7 @@ TEST(CoreTest, RunsLuaScenesThroughTheSceneManager) {
         scene = require('haylen.scene')
         calls = {}
         local function record(name) return function(self, value) calls[#calls + 1] = name .. (type(value) == 'table' and (':' .. value.type) or '') end end
-        menu = {enter = record('menu.enter'), exit = record('menu.exit'), pause = record('menu.pause'), resume = record('menu.resume'), update = record('menu.update'), lateUpdate = record('menu.lateUpdate'), render = record('menu.render'), ui = record('menu.ui'), event = record('menu.event')}
+        menu = {enter = record('menu.enter'), exit = record('menu.exit'), covered = record('menu.covered'), uncovered = record('menu.uncovered'), update = record('menu.update'), lateUpdate = record('menu.lateUpdate'), render = record('menu.render'), ui = record('menu.ui'), event = record('menu.event')}
         overlay = {transparent = true, enter = record('overlay.enter'), exit = record('overlay.exit'), fixedUpdate = record('overlay.fixed'), render = record('overlay.render')}
         scene.push(menu)
     )");
@@ -613,11 +613,11 @@ TEST(CoreTest, RunsLuaScenesThroughTheSceneManager) {
     fixture.frames(1);
     haylen::platform::Event key{.type = haylen::platform::Event::Type::KeyDown, .key = haylen::input::Key::Space};
     fixture.engine().handleEvent(key);
-    EXPECT_EQ(fixture.lua("return table.concat(calls, ',')"), "menu.pause,overlay.enter,menu.render,overlay.render,menu.ui");
+    EXPECT_EQ(fixture.lua("return table.concat(calls, ',')"), "menu.covered,overlay.enter,menu.render,overlay.render,menu.ui");
 
     fixture.runLua("calls = {} scene.pop()");
     fixture.frames(1);
-    EXPECT_EQ(fixture.lua("return table.concat(calls, ',')"), "overlay.fixed,overlay.exit,menu.resume,menu.update,menu.lateUpdate,menu.render,menu.ui");
+    EXPECT_EQ(fixture.lua("return table.concat(calls, ',')"), "overlay.fixed,overlay.exit,menu.uncovered,menu.update,menu.lateUpdate,menu.render,menu.ui");
 
     fixture.runLua("calls = {} scene.replace(overlay, {duration = 0.2, color = '#000000'})");
     EXPECT_EQ(fixture.lua("return scene.transitioning()"), "true");

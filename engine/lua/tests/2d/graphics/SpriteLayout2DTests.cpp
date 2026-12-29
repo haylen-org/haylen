@@ -63,7 +63,7 @@ TEST(SpriteLayout2DTest, CopiesBodyTransformsAndParticlePositionsInBulk) {
     EXPECT_NE(fixture.lua("bodies:add(physics2d.world(require('haylen.nodes').newWorld()):addBody())").find("This 2D body belongs to another 2D physics world."), std::string::npos);
     EXPECT_NE(fixture.lua("physics2d.world(require('haylen.nodes').newWorld()):readTransforms(bodies, buffer)").find("This list of bodies belongs to another 2D physics world."), std::string::npos);
     EXPECT_NE(fixture.lua("local gone = world:addBody() local held = world:newBodyList({gone}) gone:remove() world:readTransforms(held, buffer)").find("live bodies of this world"), std::string::npos);
-    EXPECT_NE(fixture.lua("local gone = world:addBody() gone:remove() world:newBodyList({gone})").find("The 2D physics body was destroyed."), std::string::npos);
+    EXPECT_NE(fixture.lua("local gone = world:addBody() gone:remove() world:newBodyList({gone})").find("The 2D physics body was removed."), std::string::npos);
     EXPECT_NE(fixture.lua("world:readTransforms(bodies, buffer, 9)").find("outside the buffer"), std::string::npos);
 
     // clang-format off

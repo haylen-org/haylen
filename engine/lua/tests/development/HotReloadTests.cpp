@@ -39,7 +39,7 @@ TEST_F(HotReloadPluginTest, ReloadsFontsAndSoundsInPlace) {
     test::LuaFixture fixture({{"source/main.lua", ""}}, nullptr, {.development = true});
     fixture.package().setFile("content/fonts/title.ttf", test::FontCollection::read("lilita-one-regular.ttf"));
     fixture.package().setFile("content/sounds/beep.wav", test::TestFiles::wav(22050, 1, std::vector<float>(2205, 0.5F)));
-    fixture.runLua("require('haylen.graphics').addFontFamily('title', require('haylen.assets').font('fonts/title.ttf')) beep = require('haylen.assets').load('sounds/beep.wav')");
+    fixture.runLua("require('haylen.text').addFontFamily('title', require('haylen.assets').font('fonts/title.ttf')) beep = require('haylen.assets').load('sounds/beep.wav')");
     fixture.frames(1);
     haylen::core::Engine& engine = fixture.engine();
     const std::shared_ptr<haylen::text::Font> font = engine.getAssets().load<std::shared_ptr<haylen::text::Font>>("font", "fonts/title.ttf");

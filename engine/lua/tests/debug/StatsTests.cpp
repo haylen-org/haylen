@@ -96,7 +96,7 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
         const haylen::graphics::Texture texture = device.createTexture(haylen::graphics::Image(8, 4, haylen::math::Color::white()));
         const haylen::graphics::RenderTarget target = device.createRenderTarget(16, 16);
         EXPECT_EQ(counted("Texture").alive, textures.alive + 1);
-        EXPECT_EQ(counted("Texture").bytes, textures.bytes + 8 * 4 * 4);
+        EXPECT_EQ(counted("Texture").bytes, textures.bytes + (8 * 4 + 4 * 2 + 2 * 1 + 1) * 4) << "The texture and its three smaller copies.";
         EXPECT_EQ(counted("RenderTarget").alive, targets.alive + 1);
         EXPECT_EQ(counted("RenderTarget").bytes, targets.bytes + 16 * 16 * 4);
         EXPECT_EQ(pool(device, "images").used, images.used + 2);

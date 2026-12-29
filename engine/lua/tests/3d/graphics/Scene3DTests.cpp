@@ -93,7 +93,7 @@ TEST_F(Scene3DTest, LoadsItsModelsBehindALoadingViewAndEndsWithItsWorld) {
 
     fixture.runLua("scene.pop()");
     fixture.frames(2);
-    EXPECT_EQ(fixture.lua("return tostring(level.world.destroyed) .. ' ' .. tostring(level.root.valid) .. ' ' .. table.concat(level.hooks, ' ')"), "true false enter pause resume exit unload");
+    EXPECT_EQ(fixture.lua("return tostring(level.world.destroyed) .. ' ' .. tostring(level.root.valid) .. ' ' .. table.concat(level.hooks, ' ')"), "true false enter covered uncovered exit unload");
     EXPECT_FALSE(drawsView());
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
 }
