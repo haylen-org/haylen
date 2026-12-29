@@ -339,7 +339,7 @@ Makes a WebSocket server for a session of players and returns a [`WebSocketServe
 | `certificateFile` | string | none | The path of the certificate in a PEM file, so clients connect with `wss://` addresses. It goes with `keyFile`. |
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
 | `keepAlive` | number | `10` | The seconds after which the server asks each client for a sign of life, over and over. A client that gave none by the next time leaves, such as a player whose laptop closed, and one that has nothing to say stays. It is below `30`, and `0` never asks. |
-| `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. |
+| `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. The server holds as many places as `maxConnections` beside its connections, and beyond that the one that waits longest goes. |
 
 ```lua
 local net = require('haylen.net')
@@ -381,7 +381,7 @@ Makes a WebTransport server for a session of players and returns a [`WebTranspor
 | `certificateFile` | string | none | The path of the certificate chain in a PEM file. It goes with `keyFile`. |
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
 | `keepAlive` | number | `10` | The seconds of silence after which the server asks a client for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. It also keeps the sessions of browsers, which offer no such setting. |
-| `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. |
+| `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. The server holds as many places as `maxConnections` beside its connections, and beyond that the one that waits longest goes. |
 
 ```lua
 local net = require('haylen.net')
@@ -403,7 +403,7 @@ Makes a session of players over UDP for native apps and dedicated servers, and r
 | `maxMessageSize` | integer | `262144` | The largest message in bytes of the reliable channels, from `1` to `563200`, which the server tells its clients. The largest unreliable message is this size or `4400` bytes, whichever is smaller. |
 | `maxConnections` | integer | `64` | The most clients connected at once, at least `1`. The server refuses new clients beyond them with the code `serverFull`. |
 | `timeout` | number | `10` | The seconds without a packet of the other side after which a connection ends, above `0`. Both sides send a sign of life four times in a second by themselves, so a player who has nothing to say stays, and the session needs no `keepAlive`. |
-| `resumeWindow` | number | `60` | The seconds after a connection ended in which its client joins again as the same player, `0` or more, where `0` lets no player resume. |
+| `resumeWindow` | number | `60` | The seconds after a connection ended in which its client joins again as the same player, `0` or more, where `0` lets no player resume. The server holds as many places as `maxConnections` beside its connections, and beyond that the one that waits longest goes. |
 | `secretKey` | string | none | The secret static key of a server, 32 bytes from [`net.sessionKeys`](#netsessionkeys), which lets its clients check that they reach this server. Only a server takes it. |
 | `serverKey` | string | none | The public static key of the server, 32 bytes, with which a client reaches that server alone. Only a client takes it. |
 | `tokenKey` | string | none | The public key of the backend of the game, 32 bytes from [`net.tokenKeys`](#nettokenkeys), with which a server takes only the clients that bring a connect token that the backend signed. Only a server takes it, and it needs `serverName`. |

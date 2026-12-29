@@ -439,6 +439,34 @@ TEST_F(WebSocketServerTest, HoldsThePlaceOfAPlayerOnlyWhileItMayComeBack) {
     }
 }
 
+// The place of a player that was lost turns no new player away, and beyond as many places as connections the one that waits longest goes.
+TEST_F(WebSocketServerTest, HoldsAsManyPlacesAsConnectionsAndTurnsNobodyAwayForThem) {
+    Harness small({.host = "127.0.0.1", .maxMessageSize = 4096, .maxConnections = 1});
+    const Peer server = small.getServer().addPeer();
+    std::vector<SessionGreeting::Welcome> welcomes;
+    for (const std::uint32_t player : {2U, 3U}) {
+        Client client(small, "{}");
+        welcomes.push_back(client.readWelcome());
+        client.confirm();
+        expectEvent(small, server, Peer::EventKind::Joined, player);
+        client.lose();
+        expectEvent(small, server, Peer::EventKind::Left, player);
+    }
+
+    Client second(small, greetAs(welcomes[1]));
+    EXPECT_TRUE(second.readWelcome().returned);
+    second.confirm();
+    expectEvent(small, server, Peer::EventKind::Joined, 3);
+    second.lose();
+    expectEvent(small, server, Peer::EventKind::Left, 3);
+
+    // The place of the player that left first made room for the other one.
+    Client first(small, greetAs(welcomes[0]));
+    const SessionGreeting::Welcome refused = first.readWelcome();
+    EXPECT_EQ(refused.player, 4U);
+    EXPECT_FALSE(refused.returned);
+}
+
 // A stranger who reads nothing leaves once too much waits for it, and no send of the server fails before that or touches the client that left.
 TEST_F(WebSocketServerTest, LetsAClientGoThatNeverReads) {
     const Peer server = harness.getServer().addPeer();

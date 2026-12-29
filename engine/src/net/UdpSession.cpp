@@ -761,10 +761,13 @@ void UdpSession::sendDisconnect(std::uint64_t id, Remote& remote) {
     }
 }
 
-// The server holds the place of a player whose connection fell silent, which may join again with its key.
+// The server holds the place of a player whose connection fell silent, which may join again with its key. Beyond as many places as connections, the one that ends first goes.
 void UdpSession::park(std::uint64_t id) {
     Remote& remote = remotes.at(id);
     parked[id] = Parked{.player = remote.player, .until = now + options.resumeWindow, .resumeKey = remote.resumeKey, .tokenData = std::move(remote.tokenData)};
+    if (parked.size() > options.maxConnections) {
+        parked.erase(std::ranges::min_element(parked, {}, [](const auto& entry) { return entry.second.until; }));
+    }
 }
 
 void UdpSession::leave(std::uint64_t id, bool mayReturn) {

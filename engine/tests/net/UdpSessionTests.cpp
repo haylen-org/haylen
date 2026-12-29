@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -49,15 +51,15 @@ class UdpSessionTest : public ::testing::Test {
         }
 
         void step() override {
-            stepExcept(nullptr);
+            stepExcept({});
         }
 
-        // Steps every session but the skipped one, whose app holds its frames, such as an app in the background.
-        void stepExcept(const UdpSession* skipped) {
+        // Steps every session but the skipped ones, whose apps hold their frames, such as apps in the background.
+        void stepExcept(std::initializer_list<const UdpSession*> skipped) {
             std::ignore = jobs.poll(kPollBudget);
             const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
             for (const std::shared_ptr<UdpSession>& session : sessions) {
-                if (session.get() != skipped) {
+                if (std::ranges::find(skipped, session.get()) == skipped.end()) {
                     session->update(now);
                 }
             }
@@ -235,7 +237,7 @@ TEST_F(UdpSessionTest, ResumesAPlayerThatFellSilent) {
 
     std::vector<PeerHarness::Received> serverEvents;
     for (int index = 0; index < PeerHarness::kMaxSteps && serverEvents.empty(); ++index) {
-        harness.stepExcept(&harness.getSession(1));
+        harness.stepExcept({&harness.getSession(1)});
         PeerHarness::take(server, serverEvents);
     }
 
@@ -246,6 +248,36 @@ TEST_F(UdpSessionTest, ResumesAPlayerThatFellSilent) {
 
     client.send(UdpSession::kServerPlayer, Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("Back."));
     EXPECT_EQ(describe(harness.waitFor(server, 1)), (std::vector<std::string>{"received 2 Back."}));
+}
+
+// The place of a player that fell silent turns no new player away, and beyond as many places as connections the one that waits longest goes.
+TEST_F(UdpSessionTest, HoldsAsManyPlacesAsConnectionsAndTurnsNobodyAwayForThem) {
+    const Peer server = harness.addServer({.maxConnections = 1, .timeout = 0.2, .resumeWindow = 5.0});
+    std::vector<PeerHarness::Received> events;
+    std::vector<Peer> clients;
+    // clang-format off
+    const auto hear = [&](std::initializer_list<const UdpSession*> silent) {
+        events.clear();
+        for (int index = 0; index < PeerHarness::kMaxSteps && events.empty(); ++index) {
+            harness.stepExcept(silent);
+            PeerHarness::take(server, events);
+        }
+        return describe(events);
+    };
+    // clang-format on
+
+    clients.push_back(harness.addClient({.timeout = 0.2, .resumeWindow = 5.0}));
+    UdpSession& first = harness.getSession(1);
+    EXPECT_EQ(hear({}), (std::vector<std::string>{"joined 2"}));
+    EXPECT_EQ(hear({&first}), (std::vector<std::string>{"left 2"}));
+
+    clients.push_back(harness.addClient({.timeout = 0.2, .resumeWindow = 5.0}));
+    UdpSession& second = harness.getSession(2);
+    EXPECT_EQ(hear({&first}), (std::vector<std::string>{"joined 3"}));
+    EXPECT_EQ(hear({&first, &second}), (std::vector<std::string>{"left 3"}));
+
+    EXPECT_EQ(hear({&first}), (std::vector<std::string>{"joined 3"}));
+    EXPECT_EQ(waitForNotices(first), (std::vector<std::string>{"failed sessionExpired " + describeServer() + " no longer knows the player 2, whose time to join again ran out."}));
 }
 
 // A client keeps its connection when its packets start to come from another address, and the server answers it there.

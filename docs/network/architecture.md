@@ -125,7 +125,7 @@ After the greeting, each message of a channel is one binary message in the form 
 
 ### A player that comes back
 
-A connection that ends without a close was lost, such as the one of a phone in a lift. The server then holds the place of its player for `resumeWindow` seconds, `60` by default, as the UDP session and the lobby server do, and a socket with `reconnect` brings its peer back in that time as the same player.
+A connection that ends without a close was lost, such as the one of a phone in a lift. The server then holds the place of its player for `resumeWindow` seconds, `60` by default, as the UDP session and the lobby server do, and a socket with `reconnect` brings its peer back in that time as the same player. A held place is a few hundred bytes and no connection, so it never turns a new player away. A server of WebSocket, WebTransport or UDP holds at most as many of them as its `maxConnections`, and beyond that the place that waits longest goes, whose player then joins as a new one.
 
 - The peer of the server hears `left` with `mayReturn` as soon as it notices the loss, and `joined` with `returned` once the player is back. The peer of the client hears the same of the server. What was on its way when the connection ended is lost, so the app sends its state again when a player joins.
 - The client often notices the loss first. Its new connection then takes the place of the old one, and the server hears `left` and `joined` one after the other.
