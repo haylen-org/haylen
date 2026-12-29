@@ -1365,11 +1365,14 @@ class HaylenShaderFiles {
 }
 
 // User data lives in IndexedDB under `/persistent`, loaded before the app starts so saves are there on the first frame. A page that names `Module.haylen.storageNamespace`, such as an editor that plays many projects, keeps the user data of each namespace in a database of its own, named after its folder `/persistent/<namespace>`, so projects never see each other's data and a page loads only the namespace it plays.
-// The user data of a database belongs to the one tab of the site that holds the lock of the Web Locks API named after its folder, so two tabs never write over each other's data. A page whose database another tab holds keeps no user data: the storage of its apps refuses every call with `refusal`, which `hello` reports too. The lock lasts until the runtime ends or the page goes away.
+// The user data of a database belongs to the one tab of the site that holds the lock of the Web Locks API named after its folder, so two tabs never write over each other's data. A page whose database another tab holds keeps no user data: the storage of its apps holds no file and refuses every write with `refusal`, which `hello` reports too. The lock lasts until the runtime ends or the page goes away.
 // Each app group that `Module.haylen.appGroups` lists, which the web backend takes from `storage.appGroups` of `haylen.json`, is a database of its own in the folder `/groups/<group>`, which every app of the site that lists the group shares, loaded before the app starts under a lock of its own, since IndexedDB answers only asynchronously.
+// Each database loads and saves on its own, so a failure of one leaves the others as they are.
 class HaylenUserData {
     static kNamespace = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/;
     static kGroup = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+    // A browser may lose the connection of a page to its databases, such as Safari while the page is in the background, and every call over that connection then fails, so a database that failed gets one more try over a new one.
+    static kTries = 2;
 
     constructor(runtime, storageNamespace, appGroups) {
         if (storageNamespace !== undefined && (typeof storageNamespace !== "string" || !HaylenUserData.kNamespace.test(storageNamespace))) {
@@ -1386,7 +1389,9 @@ class HaylenUserData {
         this.nextSave = null;
         this.lock = "haylen-user-data:" + this.root;
         this.held = this.describeHeld();
-        this.subject = "the user data of this page, so it keeps none";
+        this.subject = "the user data of this page";
+        this.loss = "so it keeps none";
+        this.mount = null;
         this.unlock = null;
         this.refusal = "";
         this.groups = new Map((appGroups ?? []).map((group) => [group, HaylenUserData.describeGroup(group)]));
@@ -1400,7 +1405,7 @@ class HaylenUserData {
     static describeGroup(group) {
         const root = "/groups/" + group;
         const held = "Another tab of this site uses the app group \"" + group + "\", so this page shares no files through it. Close the other tab and load this page again.";
-        return { root, lock: "haylen-user-data:" + root, held, subject: "the app group \"" + group + "\", so this page shares no files through it", unlock: null, refusal: "" };
+        return { root, lock: "haylen-user-data:" + root, held, subject: "the app group \"" + group + "\"", loss: "so this page shares no files through it", mount: null, unlock: null, refusal: "" };
     }
 
     // Takes the lock of a database, or keeps the sentence of why the page cannot, in its `refusal`.
@@ -1421,17 +1426,50 @@ class HaylenUserData {
                 return new Promise((release) => (database.unlock = release));
             };
             navigator.locks.request(database.lock, { ifAvailable: true }, granted).catch((error) => {
-                database.refusal = "The browser refused the lock of " + database.subject + ": " + error.message;
+                database.refusal = "The browser refused the lock of " + database.subject + ", " + database.loss + ": " + error.message;
                 resolve();
             });
         });
     }
 
-    // A save writes a folder over its database and removes from it every file that the folder lacks, so a database that did not load leaves its folder, and the storage refuses the app instead of writing over data that it never saw.
-    static leaveUnloaded(database, error) {
-        database.refusal = "The browser could not load " + database.subject + ": " + (error.message || error);
-        console.error(database.refusal);
-        FS.unmount(database.root);
+    // Copies the files of a database into its folder, or those of the folder into the database. What a try that failed had copied stays, and the next one copies the rest.
+    static async sync(database, populate) {
+        for (let tries = 1; ; ++tries) {
+            try {
+                return await new Promise((resolve, reject) => IDBFS.syncfs(database.mount, populate, (error) => (error ? reject(error) : resolve())));
+            } catch (error) {
+                HaylenUserData.disconnect(database);
+                if (tries === HaylenUserData.kTries) {
+                    throw error;
+                }
+            }
+        }
+    }
+
+    // The file system of Emscripten keeps the connection of each database under its folder and never opens another one by itself.
+    static disconnect(database) {
+        const connection = IDBFS.dbs[database.root];
+        delete IDBFS.dbs[database.root];
+        connection?.close();
+    }
+
+    // A save writes a folder over its database and removes from it every file that the folder lacks, so a database that did not load leaves its folder, and the storage refuses the writes of the app instead of writing over data that it never saw.
+    static async loadDatabase(database) {
+        await HaylenUserData.take(database);
+        if (database.refusal !== "") {
+            console.warn(database.refusal);
+            return;
+        }
+
+        database.mount = FS.mount(IDBFS, {}, database.root).mount;
+        try {
+            await HaylenUserData.sync(database, true);
+        } catch (error) {
+            database.refusal = "The browser could not load " + database.subject + ", " + database.loss + ": " + (error.message || error);
+            console.error(database.refusal);
+            FS.unmount(database.root);
+            database.mount = null;
+        }
     }
 
     // Takes the locks of the user data and of the app groups, then mounts and loads the databases whose locks this tab holds before the app starts.
@@ -1440,34 +1478,16 @@ class HaylenUserData {
             console.warn("This browser offers no Web Locks API, which browsers give only to secure pages, so the page cannot tell whether another tab of the site writes the same user data.");
         }
 
-        const databases = [this, ...this.groups.values()];
+        const databases = this.databases();
         for (const database of databases) {
             FS.mkdirTree(database.root);
         }
         this.runtime.holdStart("haylen-user-data", "the user data");
-        Promise.all(databases.map((database) => HaylenUserData.take(database))).then(() => {
-            const loaded = databases.filter((database) => database.refusal === "");
-            for (const database of databases) {
-                if (database.refusal !== "") {
-                    console.warn(database.refusal);
-                }
-            }
-            if (loaded.length === 0) {
-                this.runtime.releaseStart("haylen-user-data", "the user data");
-                return;
-            }
+        Promise.all(databases.map((database) => HaylenUserData.loadDatabase(database))).then(() => this.runtime.releaseStart("haylen-user-data", "the user data"));
+    }
 
-            for (const database of loaded) {
-                FS.mount(IDBFS, {}, database.root);
-            }
-            FS.syncfs(true, (error) => {
-                if (error) {
-                    loaded.forEach((database) => HaylenUserData.leaveUnloaded(database, error));
-                }
-
-                this.runtime.releaseStart("haylen-user-data", "the user data");
-            });
-        });
+    databases() {
+        return [this, ...this.groups.values()];
     }
 
     // Answers why the page keeps an app group from the app, or an empty text for a group whose database it loaded.
@@ -1490,7 +1510,7 @@ class HaylenUserData {
         if (this.nextSave === null) {
             this.nextSave = this.lastSave.then(() => {
                 this.nextSave = null;
-                const save = HaylenUserData.write();
+                const save = this.write();
                 // Whoever asked for this save hears its failure, and the next one only waits for its end.
                 this.lastSave = save.catch(() => undefined);
                 return save;
@@ -1500,13 +1520,19 @@ class HaylenUserData {
         return this.nextSave;
     }
 
-    static write() {
-        return new Promise((resolve, reject) => FS.syncfs(false, (error) => (error ? reject(HaylenEngineCalls.failure("failed", "The browser did not save the user data of this page, so the next visit finds it as it was before: " + (error.message || error))) : resolve())));
+    // Saves every database that loaded and fails once all of them ended, with each one that the browser did not save.
+    async write() {
+        const databases = this.databases().filter((database) => database.mount !== null);
+        const saves = await Promise.allSettled(databases.map((database) => HaylenUserData.sync(database, false)));
+        const failures = saves.flatMap((save, index) => (save.status === "rejected" ? ["The browser did not save " + databases[index].subject + ", so the next visit finds it as it was before: " + (save.reason.message || save.reason)] : []));
+        if (failures.length > 0) {
+            throw HaylenEngineCalls.failure("failed", failures.join("\n"));
+        }
     }
 
     // The runtime that ends lets the next one, in this tab or another, take the user data.
     release() {
-        for (const database of [this, ...this.groups.values()]) {
+        for (const database of this.databases()) {
             if (database.unlock !== null) {
                 database.unlock();
                 database.unlock = null;
