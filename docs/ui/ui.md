@@ -1876,7 +1876,7 @@ The Haylen Island screens use a small part of the catalog. The menu is the logo 
 
 An app can also draw a GUI of its own from Lua, every frame or retained, on the same APIs that the built-in UI uses:
 
-- Drawing takes rectangles, circles, lines, polygons, meshes, nine-slices, textures and text from [`haylen.graphics2d`](../lua-api/graphics2d.md). Use `measureText` to lay text out, `pushClip` to keep a list inside its box, and render targets and shaders for masks and effects.
+- Drawing takes rectangles, circles, lines, polygons, meshes, nine-slices, textures and text from [`haylen.graphics2d`](../lua-api/graphics2d.md). Use `text.measure` of [`haylen.text`](../lua-api/text.md) to measure text, `pushClip` to keep a list inside its box, and render targets and shaders for masks and effects.
 - Input takes the mouse, the fingers, the keys, typed characters and gamepads from [`haylen.input`](../lua-api/input.md). The function [`input.editText`](../lua-api/input.md#text-fields-of-the-app) edits a field through the native text input, with the on-screen keyboard and input method composition.
 - The cursor comes from `window.setCursor`, the safe area from `viewport.safeRect` and the scale from `ui.scale`.
 

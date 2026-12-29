@@ -1,4 +1,4 @@
--- Measuring text: `measureText` sizes a block, `font:layout` returns the quad of every glyph, `ascent` and `lineHeight` place baselines, `font:glyph` gives the metrics of single characters, `font:shape` the advances kerning shortens, and rich text measures its block and lays out its lines, links and images.
+-- Measuring text: `text.measure` sizes a block, `font:layout` returns the quad of every glyph, `ascent` and `lineHeight` place baselines, `font:glyph` gives the metrics of single characters, `font:shape` the advances kerning shortens, and rich text measures its block and lays out its lines, links and images.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local text = require('haylen.text')
@@ -95,7 +95,7 @@ function Measuring:measuredLine(x, y)
     local shown = self.picked or math.floor(haylen.elapsed() / Measuring.turn) % #layout.quads + 1
     local quad = layout.quads[shown]
     graphics2d.drawRectOutline({x + quad.position.x, y + quad.position.y, quad.size.x, quad.size.y}, self.picked and 4 or 2, self.picked and '#FFFFE070' or Measuring.green, {layer = 1})
-    TextTest.label(string.format('Measured %.0f by %.0f with "measureText", in %d quads on %d line', width, height, #layout.quads, layout.lineCount), x, y + height + margin + 14, {size = 24})
+    TextTest.label(string.format('Measured %.0f by %.0f with "text.measure", in %d quads on %d line', width, height, #layout.quads, layout.lineCount), x, y + height + margin + 14, {size = 24})
     TextTest.label(string.format('Ascent %.1f and line height %.1f at size %d', font:ascent(size), font:lineHeight(size), size), x, y + height + margin + 46, {size = 24})
 end
 
@@ -149,7 +149,7 @@ function Measuring:richBlock(x, y)
     for _, image in ipairs(laid.images) do
         graphics2d.drawRectOutline({x + image.rect.x, y + image.rect.y, image.rect.width, image.rect.height}, 2, Measuring.green, {layer = 1})
     end
-    TextTest.label(string.format('The block from "measureRichText" is %.0f by %.0f, as wide as its maximum width, while the shaded boxes of its %d lines end with their text. It holds %d glyphs, %d link and %d image.', width, height, laid.lineCount, #laid.glyphs, #laid.links, #laid.images), x, y + height + margin + 14, {size = 24, maxWidth = Measuring.rightWidth})
+    TextTest.label(string.format('The block from "text.measureRichText" is %.0f by %.0f, as wide as its maximum width, while the shaded boxes of its %d lines end with their text. It holds %d glyphs, %d link and %d image.', width, height, laid.lineCount, #laid.glyphs, #laid.links, #laid.images), x, y + height + margin + 14, {size = 24, maxWidth = Measuring.rightWidth})
 end
 
 function Measuring:draw(area)
