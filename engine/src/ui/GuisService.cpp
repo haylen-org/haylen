@@ -44,11 +44,7 @@ HaylenHandle GuisService::mount(const core::Variant& tree, const GuisClient::Mou
     std::shared_ptr<Gui> gui;
     try {
         gui = ui.createGui(definition, options.placement);
-        if (options.surface == 0) {
-            ui.mount(gui, options.layer, nullptr, lifetime);
-        } else {
-            ui.mount(gui, surfaces.get(options.surface), options.layer, lifetime);
-        }
+        ui.mount(gui, {.layer = options.layer, .surface = options.surface != 0 ? &surfaces.get(options.surface) : nullptr, .owner = lifetime});
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }

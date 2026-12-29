@@ -317,7 +317,7 @@ int NavigationBinding::navigationStack(lua_State* L) {
     const std::optional<bool> edgeBack = readEdgeBack(L, -1);
     lua_pop(L, 1);
     const int owner = pushOwner(L, 1);
-    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation(L).createStack(std::move(region), std::move(root));
+    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation(L).createStack({.region = std::move(region), .root = std::move(root)});
     stack->setEdgeBack(edgeBack);
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::NavigationStack>(stack)));
@@ -355,7 +355,7 @@ int NavigationBinding::navigationTabs(lua_State* L) {
     std::string selected;
     fieldsAt1.read("selected", selected);
     const int owner = pushOwner(L, 1);
-    const std::shared_ptr<haylen::ui::NavigationTabs> tabs = getNavigation(L).createTabs(std::move(region), std::move(list), selected);
+    const std::shared_ptr<haylen::ui::NavigationTabs> tabs = getNavigation(L).createTabs({.region = std::move(region), .tabs = std::move(list), .selected = selected});
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::NavigationTabs>(tabs)));
     }
@@ -395,7 +395,7 @@ int NavigationBinding::navigationSplit(lua_State* L) {
     bool collapsed = false;
     fieldsAt1.read("collapsed", collapsed);
     const int owner = pushOwner(L, 1);
-    const std::shared_ptr<haylen::ui::NavigationSplit> split = getNavigation(L).createSplit(std::move(primary), std::move(detail), std::move(root), std::move(placeholder), collapsed);
+    const std::shared_ptr<haylen::ui::NavigationSplit> split = getNavigation(L).createSplit({.primary = std::move(primary), .detail = std::move(detail), .root = std::move(root), .placeholder = std::move(placeholder), .collapsed = collapsed});
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::NavigationLink>(std::weak_ptr<haylen::ui::NavigationSplit>(split)));
     }

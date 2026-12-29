@@ -95,10 +95,10 @@ class NavigationResumeTest : public ::testing::Test {
         frame = ui.createGui(core::Json::parse(R"({"kind": "column", "children": [{"kind": "column", "id": "middle", "grow": 1, "align": "stretch"}]})"));
         ui.mount(frame);
         // clang-format off
-        tabs = ui.getNavigation().createTabs({.gui = frame, .node = "middle"}, {
+        tabs = ui.getNavigation().createTabs({.region = {.gui = frame, .node = "middle"}, .tabs = {
             {.id = "home", .root = [this] { return make("home"); }},
             {.id = "search", .root = [this] { return make("search"); }},
-        }, "home");
+        }, .selected = "home"});
         const Router::Factory artist = [this](const core::Json& parameters) { return make("artist " + parameters.at("artist").get<std::string>()); };
         // clang-format on
         router = ui.getNavigation().createRouter({.routes = {{.name = "home", .path = "home", .tab = "home"}, {.name = "artist", .path = "artist/{artist}", .tab = "search", .screen = artist}}, .tabs = tabs, .restores = true});

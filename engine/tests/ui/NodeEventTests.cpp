@@ -30,7 +30,7 @@ class NodeEventTest : public ::testing::Test, public test::UiFixture {
             }
         }
 
-        getUi().mount(gui, 0);
+        getUi().mount(gui);
         frames(2);
         return gui;
     }
@@ -117,7 +117,7 @@ TEST_F(NodeEventTest, ReportsWhenNodesJoinShowHideAndLeave) {
     // A GUI mounted again reports joining again.
     clearEvents();
     gui->listen("last", Notice::Mount, true);
-    getUi().mount(gui, 0);
+    getUi().mount(gui);
     frames(2);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"last:mount"}));
 }

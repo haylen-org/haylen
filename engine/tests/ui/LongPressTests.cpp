@@ -36,7 +36,7 @@ class LongPressTest : public ::testing::Test, public test::UiFixture {
             }
         }
 
-        getUi().mount(gui, 0);
+        getUi().mount(gui);
         frames(2);
         return gui;
     }

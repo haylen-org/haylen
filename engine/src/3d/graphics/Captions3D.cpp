@@ -255,7 +255,7 @@ Captions3D::Captions3D(std::shared_ptr<GuiPanels3D> sharedPanels, const Options&
     state = std::make_unique<State>(std::move(sharedPanels), value, owner);
     ui::Ui& ui = state->panels->getUi();
     state->gui = ui.createGui({{"kind", "column"}, {"id", "captions"}, {"justify", "end"}, {"alignItems", "center"}});
-    ui.mount(state->gui, *state->panel.getSurface(), 0, std::move(owner));
+    ui.mount(state->gui, {.surface = state->panel.getSurface().get(), .owner = std::move(owner)});
 }
 
 Captions3D::~Captions3D() = default;

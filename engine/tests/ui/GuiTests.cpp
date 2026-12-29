@@ -371,7 +371,7 @@ TEST(UiTest, UnmountsAGuiWhoseOwnerEndedAtTheNextUpdate) {
     core::LifetimeSource owner;
     const std::shared_ptr<Gui> owned = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Owned"})"));
     const std::shared_ptr<Gui> kept = plugin.createGui(core::Json::parse(R"({"kind": "label", "text": "Kept"})"));
-    plugin.mount(owned, 0, nullptr, owner.getLifetime());
+    plugin.mount(owned, {.owner = owner.getLifetime()});
     plugin.mount(kept);
     fixture.frames(1);
     EXPECT_TRUE(plugin.isMounted(*owned));

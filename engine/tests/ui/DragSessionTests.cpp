@@ -247,7 +247,7 @@ TEST_F(DragSessionTest, EndsWhatLeftASourceThatTheAppRemoves) {
 // The pointer of the screen alone moves what it drags, whatever the pointers of a surface that shows beside it do.
 TEST_F(DragSessionTest, DropsOnTheScreenWhileASurfaceShows) {
     const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 300, .height = 200});
-    getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Panel"})"), Placement::Screen), *surface);
+    getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Panel"})"), Placement::Screen), {.surface = surface.get()});
     frames(2);
 
     carryToBasket();

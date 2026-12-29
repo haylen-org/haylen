@@ -888,14 +888,24 @@ std::shared_ptr<ui::Gui> Ui::createGui(const core::Json& tree, ui::Placement pla
     return gui;
 }
 
-void Ui::mount(std::shared_ptr<ui::Gui> gui, int layer, const std::shared_ptr<const core::Scene>& scene, core::Lifetime lifetime) {
+void Ui::mount(std::shared_ptr<ui::Gui> gui) {
+    mount(std::move(gui), MountOptions());
+}
+
+void Ui::mount(std::shared_ptr<ui::Gui> gui, MountOptions options) {
     if (gui && gui->getPlacement() == ui::Placement::Region) {
         throw std::invalid_argument("Only the navigation mounts a GUI of the region placement, as the GUI of a screen.");
     }
 
+    if (options.surface != nullptr && options.scene) {
+        throw std::invalid_argument("A GUI on a surface draws whenever its surface draws, so it belongs to no scene. Give the GUI a surface or a scene.");
+    }
+
     checkMountable(gui);
-    context->getHandover().give(*context, *gui);
-    host->add({.gui = gui, .lifetime = std::move(lifetime), .scene = scene, .scened = scene != nullptr, .layer = layer});
+    ui::Context& target = options.surface != nullptr ? findRunner(*options.surface).getContext() : *context;
+    target.getHandover().give(target, *gui);
+    const bool scened = options.scene != nullptr;
+    host->add({.gui = gui, .lifetime = std::move(options.owner), .scene = options.scene, .scened = scened, .layer = options.layer, .surface = options.surface});
     attach(gui);
 }
 
@@ -933,18 +943,6 @@ ui::SurfaceRunner& Ui::findRunner(const ui::Surface& surface) const {
     }
 
     throw std::invalid_argument("The surface is not open in the UI. Make it with \"ui.newSurface\" and mount before it closes.");
-}
-
-void Ui::mount(std::shared_ptr<ui::Gui> gui, ui::Surface& surface, int layer, core::Lifetime lifetime) {
-    if (gui && gui->getPlacement() == ui::Placement::Region) {
-        throw std::invalid_argument("Only the navigation mounts a GUI of the region placement, as the GUI of a screen.");
-    }
-
-    checkMountable(gui);
-    ui::SurfaceRunner& runner = findRunner(surface);
-    runner.getContext().getHandover().give(runner.getContext(), *gui);
-    host->add({.gui = gui, .lifetime = std::move(lifetime), .layer = layer, .surface = &surface});
-    attach(gui);
 }
 
 bool Ui::pointer(const ui::Surface& surface, const ui::PointerEvent& event) {

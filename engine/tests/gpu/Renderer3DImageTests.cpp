@@ -11234,7 +11234,7 @@ TEST_P(GpuRenderer3DTest, ShowsAGuiOnAPanel) {
     // clang-format on
     const std::shared_ptr<graphics3d::GuiPanel3D> panel = fixture->engine().getService<graphics3d::Graphics3DPlugin>().createGuiPanel({.size = {2.0F, 2.0F}, .unitsPerMeter = 100.0F});
     world->addPart(panel);
-    ui.mount(gui, *panel->getSurface());
+    ui.mount(gui, {.surface = panel->getSurface().get()});
 
     constexpr std::array<std::uint32_t, 4> kQuarters{0xFFFF0000U, 0xFF00FF00U, 0xFF0000FFU, 0xFFFFFF00U};
     for (const auto& [curveRadius, brightness] : {std::pair{0.0F, 1.0F}, std::pair{1.5F, 1.0F}, std::pair{-1.5F, 0.5F}}) {

@@ -438,7 +438,7 @@ TEST_F(GuiLayerTest, CutsAScreenToWhatAScrollShowsOfItsArea) {
     // clang-format on
     std::vector<std::string> log;
     const auto screen = std::make_shared<test::RecordingScreen>(getUi(), "inside", log, R"({"kind": "button", "id": "inside", "text": "Inside", "height": 400, "align": "stretch"})");
-    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.gui = gui, .node = "area"}, screen);
+    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.region = {.gui = gui, .node = "area"}, .root = screen});
     frames(3);
 
     const math::Rect2D page = getBounds(*gui, "page");

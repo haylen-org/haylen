@@ -34,10 +34,10 @@ class RouterTest : public ::testing::Test, public test::LuaUiFixture {
     // Tabs for the home and the search, whose roots are screens of their names.
     std::shared_ptr<haylen::ui::NavigationTabs> createTabs() {
         // clang-format off
-        return getNavigation().createTabs({.gui = frame, .node = "middle"}, {
+        return getNavigation().createTabs({.region = {.gui = frame, .node = "middle"}, .tabs = {
             {.id = "home", .root = [this] { return make("home"); }},
             {.id = "search", .root = [this] { return make("search"); }},
-        }, "home");
+        }, .selected = "home"});
         // clang-format on
     }
 

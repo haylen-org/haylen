@@ -35,11 +35,11 @@ void MenuScene::enter(Engine& engine, const haylen::core::Variant&) {
     Ui& ui = engine.getService<Ui>();
     const Json tree{{"kind", "stack"}, {"id", "pages"}, {"align", "stretch"}};
     const auto frame = ui.createGui(tree, haylen::ui::Placement::Safe);
-    ui.mount(frame, 0, shared_from_this(), getLifetime());
+    ui.mount(frame, {.scene = shared_from_this(), .owner = getLifetime()});
 
     const auto title = std::make_shared<TitlePage>(engine);
     title->chosen.connect([this, &engine](std::string_view id) { choose(engine, id); });
-    pages = ui.getNavigation().createStack({.gui = frame, .node = "pages"}, title);
+    pages = ui.getNavigation().createStack({.region = {.gui = frame, .node = "pages"}, .root = title});
     if (startsWithCourses) {
         openCourses(engine);
     }

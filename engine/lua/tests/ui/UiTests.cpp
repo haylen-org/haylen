@@ -252,7 +252,7 @@ TEST_F(UiTest, PublishesMountsAndEndsWhatGuisOwn) {
     }));
     // clang-format on
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui(haylen::core::Json::parse(R"({"kind": "label", "text": "native"})"));
-    plugin.mount(gui, 3);
+    plugin.mount(gui, {.layer = 3});
     EXPECT_EQ(received, gui);
     EXPECT_EQ(fixture.lua("return tostring(mounted)"), "nil");
     EXPECT_THROW(plugin.mount(gui), std::invalid_argument);

@@ -25,7 +25,7 @@ class ScrollEventTest : public ::testing::Test, public test::UiFixture {
             gui->listen("area", notice, true);
         }
 
-        getUi().mount(gui, 0);
+        getUi().mount(gui);
         frames(3);
         clearEvents();
         return gui;

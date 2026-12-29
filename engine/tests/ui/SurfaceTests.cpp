@@ -46,7 +46,7 @@ class SurfaceTest : public ::testing::Test, public test::UiFixture {
     // Mounts a GUI of the JSON on the surface and runs a frame, so it lays out.
     std::shared_ptr<Gui> mountOn(Surface& surface, const std::string& json, Placement placement = Placement::Screen) {
         std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(json), placement);
-        getUi().mount(gui, surface);
+        getUi().mount(gui, {.surface = &surface});
         frames(2);
         return gui;
     }
@@ -116,7 +116,7 @@ TEST_F(SurfaceTest, LaysOutTheGuisOfASurfaceInItsArea) {
     frames();
     EXPECT_FALSE(getUi().isMounted(*safe));
     EXPECT_FALSE(getUi().isMounted(*whole));
-    EXPECT_THROW(getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Late"})")), *surface), std::invalid_argument);
+    EXPECT_THROW(getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "text": "Late"})")), {.surface = surface.get()}), std::invalid_argument);
 }
 
 // A pointer that the app hands a surface presses its button, while the same place on the screen presses nothing of the surface.

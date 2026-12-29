@@ -66,7 +66,7 @@ C++ mounts the same GUI through the UI of the engine.
 haylen::ui::Ui& ui = engine.getService<haylen::ui::Ui>();
 const haylen::core::Json view = {{"kind", "nativeView"}, {"id", "page"}, {"plugin", "web"}, {"view", "page"}, {"params", {{"address", "https://example.com"}}}, {"position", "absolute"}, {"inset", {{"left", 24}, {"top", 80}}}, {"width", 640}, {"height", 400}};
 const std::shared_ptr<haylen::ui::Gui> page = ui.createGui({{"kind", "stack"}, {"children", haylen::core::Json::array({view})}}, haylen::ui::Placement::Screen);
-ui.mount(page, 10);
+ui.mount(page, {.layer = 10});
 ```
 
 ## How the view follows its node

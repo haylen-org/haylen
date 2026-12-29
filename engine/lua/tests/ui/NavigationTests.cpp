@@ -57,7 +57,7 @@ TEST_F(NavigationTest, PosesTheScreensWithAnEffectThatAScriptAdds) {
     const auto home = make("home");
     const auto profile = make("profile");
     const auto settings = make("settings");
-    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<haylen::ui::NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     frames(2);
     const haylen::math::Rect2D list = getBounds(*frame, "list");
     // clang-format off

@@ -196,15 +196,21 @@ class Ui final {
     // Makes a GUI from a tree, which the UI ends when it stops, mounted or not and whoever still holds it, so the nodes of a kind never outlive the UI that knows the kind.
     [[nodiscard]] std::shared_ptr<ui::Gui> createGui(const core::Json& tree, ui::Placement placement = ui::Placement::Safe);
 
+    // Where a GUI mounts: its layer, the scene that it travels with, the surface that it draws on in place of the screen, and the owner whose end unmounts it.
+    struct MountOptions {
+        int layer = 0;
+        std::shared_ptr<const core::Scene> scene{};
+        ui::Surface* surface = nullptr;
+        core::Lifetime owner{};
+    };
+
     // GUIs draw in layer order, and GUIs on the same layer in the order they were mounted. A GUI of a scene draws only while its scene shows and goes into the image of its scene during a transition, so it travels with its scene, while a GUI of no scene draws above the scenes the app runs, on the screen above a transition too, where it takes no input until the transition ends. Mounting and unmounting publish `guiMounted` and `guiUnmounted` with the shared pointer of the GUI. A GUI whose collections bind cells or whose composite nodes make their children refuses to unmount. A GUI whose owner ended unmounts at the start of the next update. Throws `std::invalid_argument` for a GUI of the region placement, which only the navigation mounts as the GUI of a screen.
-    void mount(std::shared_ptr<ui::Gui> gui, int layer = 0, const std::shared_ptr<const core::Scene>& scene = nullptr, core::Lifetime lifetime = {});
+    void mount(std::shared_ptr<ui::Gui> gui);
+    void mount(std::shared_ptr<ui::Gui> gui, MountOptions options);
 
     // Makes a surface of a render target, or of an output on another display, where GUIs mount with their own layout, focus and input until its owner ends, the app closes it or its output closes, after which they unmount. Throws `std::invalid_argument` as `ui::Surface` does and for an output that another surface shows.
     [[nodiscard]] std::shared_ptr<ui::Surface> createSurface(const ui::Surface::Options& options, core::Lifetime lifetime = {});
     [[nodiscard]] std::shared_ptr<ui::Surface> createSurface(std::shared_ptr<platform::Output> output, core::Lifetime lifetime = {});
-
-    // Mounts a GUI on a surface, where it lays out in the area of the surface and draws in layer order with the other GUIs of the surface. Throws `std::invalid_argument` for a surface that the UI did not make or that ended, and as `mount` does.
-    void mount(std::shared_ptr<ui::Gui> gui, ui::Surface& surface, int layer = 0, core::Lifetime lifetime = {});
 
     // Hands the GUIs of a surface a pointer in its UI units at once, and returns whether they take it, by the rule that the GUIs of the screen follow, so the caller hands a pointer that they leave to what lies behind the surface, such as the world around a panel. Throws `std::invalid_argument` for a surface that the UI did not make or that ended, and for a position that is not finite.
     bool pointer(const ui::Surface& surface, const ui::PointerEvent& event);

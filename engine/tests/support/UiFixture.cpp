@@ -28,7 +28,7 @@ ui::Ui& UiFixture::getUi() {
 
 std::shared_ptr<ui::Gui> UiFixture::mount(const std::string& json, ui::Placement placement, int layer) {
     std::shared_ptr<ui::Gui> gui = getUi().createGui(core::Json::parse(json), placement);
-    getUi().mount(gui, layer);
+    getUi().mount(gui, {.layer = layer});
     frames();
     return gui;
 }

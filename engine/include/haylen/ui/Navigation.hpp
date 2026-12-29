@@ -82,10 +82,32 @@ class Navigation final {
         std::optional<Region> anchor{};
     };
 
-    // Creates a stack in the area of a node of a mounted GUI, with a first screen when one is given. Throws `std::invalid_argument` for a GUI that is not mounted or that has no node with the id.
-    [[nodiscard]] std::shared_ptr<NavigationStack> createStack(Region region, std::shared_ptr<Screen> root = nullptr);
-    [[nodiscard]] std::shared_ptr<NavigationTabs> createTabs(Region region, std::vector<NavigationTabs::Tab> tabs, std::string_view selected);
-    [[nodiscard]] std::shared_ptr<NavigationSplit> createSplit(Region primary, Region detail, std::shared_ptr<Screen> root, NavigationSplit::Factory placeholder, bool collapsed);
+    // The area of a node of a mounted GUI that a stack fills, and its first screen, or none for an empty stack.
+    struct StackOptions {
+        Region region;
+        std::shared_ptr<Screen> root{};
+    };
+
+    // The area of a node of a mounted GUI that the tabs fill, the tabs and the id of the one that shows first.
+    struct TabsOptions {
+        Region region;
+        std::vector<NavigationTabs::Tab> tabs{};
+        std::string selected{};
+    };
+
+    // The areas of the list and of its detail, the first screen of the list, what makes the screen that the detail shows while the person chose nothing, and whether the split shows as one stack.
+    struct SplitOptions {
+        Region primary;
+        Region detail;
+        std::shared_ptr<Screen> root{};
+        NavigationSplit::Factory placeholder{};
+        bool collapsed = false;
+    };
+
+    // Creates a stack, tabs or a split in the area of nodes of a mounted GUI. Throws `std::invalid_argument` for a GUI that is not mounted or that has no node with the id.
+    [[nodiscard]] std::shared_ptr<NavigationStack> createStack(StackOptions options);
+    [[nodiscard]] std::shared_ptr<NavigationTabs> createTabs(TabsOptions options);
+    [[nodiscard]] std::shared_ptr<NavigationSplit> createSplit(SplitOptions options);
 
     // Presents a screen over everything the app shows.
     [[nodiscard]] std::shared_ptr<Presentation> present(std::shared_ptr<Screen> screen, Presentation::Options options);

@@ -700,7 +700,7 @@ TEST_F(NativeViewTest, ShowsTheViewsOfAGuiOnAnOutputInTheWindowOfTheOutput) {
     const std::shared_ptr<Gui> screen = mount(std::string(R"({"kind": "column", "children": [)") + kMap + "]}");
     const std::shared_ptr<Surface> surface = getUi().createSurface(output);
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(std::string(R"({"kind": "stack", "children": [)") + kMap + R"(, {"kind": "label", "text": "Over the map"}]})"));
-    getUi().mount(gui, *surface);
+    getUi().mount(gui, {.surface = surface.get()});
     frames(2);
 
     const test::RecordingNativeViews::View& view = getViews().getLast();
@@ -726,7 +726,7 @@ TEST_F(NativeViewTest, ShowsTheViewsOfAGuiInARenderTargetOnlyAsPictures) {
     stream->push(pixels.data(), 4, 4, 16, 0.0);
     const std::shared_ptr<Surface> surface = getUi().createSurface({.width = 400, .height = 400, .pixelDensity = 2.0F});
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(std::string(R"({"kind": "column", "children": [)") + kMap + R"(, {"kind": "nativeView", "id": "camera", "plugin": "maps", "view": "camera", "mode": "stream", "width": 100, "height": 50, "children": [{"kind": "label", "text": "Starting"}]}]})"));
-    getUi().mount(gui, *surface);
+    getUi().mount(gui, {.surface = surface.get()});
     frames(3);
 
     EXPECT_NE(findLastEvent("fail").value.at("message").get<std::string>().find("shows a native view only as a picture"), std::string::npos);

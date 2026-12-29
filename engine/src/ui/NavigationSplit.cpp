@@ -17,8 +17,8 @@ NavigationSplit::NavigationSplit(Navigation& owner, Region primaryRegion, Region
         throw std::invalid_argument("A navigation split needs the root screen of its list.");
     }
 
-    primary = navigation.createStack(std::move(primaryRegion), std::move(root));
-    detail = navigation.createStack(std::move(detailRegion));
+    primary = navigation.createStack({.region = std::move(primaryRegion), .root = std::move(root)});
+    detail = navigation.createStack({.region = std::move(detailRegion)});
     primaryChanged = core::ScopedConnection(primary->changed.connect([this](NavigationStack&) { followPrimary(); }));
     if (collapsed) {
         return;

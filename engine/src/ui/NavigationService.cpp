@@ -129,7 +129,7 @@ HaylenHandle NavigationService::createStack(const NavigationClient::Stack& optio
     Region region = toRegion(options.gui, options.node);
     std::shared_ptr<Screen> root = toOptionalScreen(options.root);
     const std::optional<bool> edgeBack = toEdgeBack(options.edgeBack);
-    const std::shared_ptr<NavigationStack> stack = refuseInvalid([&] { return ui.getNavigation().createStack(std::move(region), std::move(root)); });
+    const std::shared_ptr<NavigationStack> stack = refuseInvalid([&] { return ui.getNavigation().createStack({.region = std::move(region), .root = std::move(root)}); });
     stack->setEdgeBack(edgeBack);
     return add(std::weak_ptr<NavigationStack>(stack), owner);
 }
@@ -184,7 +184,7 @@ HaylenHandle NavigationService::createTabs(const NavigationClient::Tabs& options
         list.push_back({.id = std::string(tab.id), .root = [root] { return root; }});
     }
 
-    const std::shared_ptr<NavigationTabs> tabs = refuseInvalid([&] { return ui.getNavigation().createTabs(std::move(region), std::move(list), options.selected); });
+    const std::shared_ptr<NavigationTabs> tabs = refuseInvalid([&] { return ui.getNavigation().createTabs({.region = std::move(region), .tabs = std::move(list), .selected = std::string(options.selected)}); });
     return add(std::weak_ptr<NavigationTabs>(tabs), owner);
 }
 
@@ -224,7 +224,7 @@ HaylenHandle NavigationService::createSplit(const NavigationClient::Split& optio
 
     static_cast<void>(convert<NavigationClient::SplitLayout>(options.layout, "split layout"));
     const bool collapsed = options.layout == NavigationClient::SplitLayout::Collapsed;
-    const std::shared_ptr<NavigationSplit> split = refuseInvalid([&] { return ui.getNavigation().createSplit(std::move(primary), std::move(detail), std::move(root), std::move(placeholder), collapsed); });
+    const std::shared_ptr<NavigationSplit> split = refuseInvalid([&] { return ui.getNavigation().createSplit({.primary = std::move(primary), .detail = std::move(detail), .root = std::move(root), .placeholder = std::move(placeholder), .collapsed = collapsed}); });
     return add(std::weak_ptr<NavigationSplit>(split), owner);
 }
 

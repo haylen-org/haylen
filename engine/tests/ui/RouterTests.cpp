@@ -37,7 +37,7 @@ class RouterTest : public ::testing::Test, public test::UiFixture {
 
         void appear(core::Engine&) override {
             if (!split) {
-                split = ui.getNavigation().createSplit({.gui = getGui(), .node = "list"}, {.gui = getGui(), .node = "detail"}, root, {}, false);
+                split = ui.getNavigation().createSplit({.primary = {.gui = getGui(), .node = "list"}, .detail = {.gui = getGui(), .node = "detail"}, .root = root});
             }
         }
 
@@ -73,10 +73,10 @@ class RouterTest : public ::testing::Test, public test::UiFixture {
     // Tabs for the home and the search, whose roots are screens of their names.
     std::shared_ptr<NavigationTabs> createTabs() {
         // clang-format off
-        return getNavigation().createTabs({.gui = frame, .node = "middle"}, {
+        return getNavigation().createTabs({.region = {.gui = frame, .node = "middle"}, .tabs = {
             {.id = "home", .root = [this] { return make("home"); }},
             {.id = "search", .root = [this] { return make("search"); }},
-        }, "home");
+        }, .selected = "home"});
         // clang-format on
     }
 
@@ -215,9 +215,9 @@ TEST_F(RouterTest, WaitsWithALinkForTheScreenThatKeepsItsPlace) {
 // A route with a detail shows its screen as the detail of the split that the screen under it holds.
 TEST_F(RouterTest, ShowsADetailInTheSplitOfTheScreenUnderIt) {
     const auto inbox = make("inbox");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.gui = frame, .node = "middle"}, inbox);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = {.gui = frame, .node = "middle"}, .root = inbox});
     frames(2);
-    const std::shared_ptr<NavigationSplit> split = getNavigation().createSplit({.gui = inbox->getGui(), .node = "list"}, {.gui = inbox->getGui(), .node = "detail"}, make("people"), {}, false);
+    const std::shared_ptr<NavigationSplit> split = getNavigation().createSplit({.primary = {.gui = inbox->getGui(), .node = "list"}, .detail = {.gui = inbox->getGui(), .node = "detail"}, .root = make("people")});
     const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = {{.name = "chat", .path = "chat/{person}", .detail = true, .screen = named("chat", "person")}}, .stack = stack});
     router->open("chat/ana");
     frames(30);
@@ -231,10 +231,10 @@ TEST_F(RouterTest, ShowsADetailInTheSplitOfTheScreenUnderIt) {
 TEST_F(RouterTest, RestoresADetailOnceTheSplitOfItsTabShows) {
     const auto mail = std::make_shared<SplitScreen>(getUi(), make("inbox"));
     // clang-format off
-    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs({.gui = frame, .node = "middle"}, {
+    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs({.region = {.gui = frame, .node = "middle"}, .tabs = {
         {.id = "home", .root = [this] { return make("home"); }},
         {.id = "mail", .root = [mail] { return mail; }},
-    }, "home");
+    }, .selected = "home"});
     // clang-format on
     std::vector<Router::Route> routes{{.name = "chat", .path = "chat/{person}", .tab = "mail", .detail = true, .screen = named("chat", "person")}};
     const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = std::move(routes), .tabs = tabs});
@@ -354,7 +354,7 @@ TEST_F(RouterTest, TakesTheScreensItPresentedAlongAsItCloses) {
 
 // A plus sign stands for a space only in a query, so a segment of a path keeps it.
 TEST_F(RouterTest, ReadsAPlusSignAsASpaceOnlyInTheQuery) {
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.gui = frame, .node = "middle"}, make("root"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = {.gui = frame, .node = "middle"}, .root = make("root")});
     const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = {{.name = "search", .path = "search/{term}", .query = {{"q", Router::Type::String}}}}, .stack = stack});
     const std::optional<Router::Match> search = router->match("search/rock+roll?q=rock+roll");
     ASSERT_TRUE(search.has_value());
@@ -363,7 +363,7 @@ TEST_F(RouterTest, ReadsAPlusSignAsASpaceOnlyInTheQuery) {
 
 // A route whose path has no segment, such as the address of a site alone, keeps its screen in the state like any other.
 TEST_F(RouterTest, KeepsTheScreenOfARouteWithoutSegments) {
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.gui = frame, .node = "middle"}, make("root"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = {.gui = frame, .node = "middle"}, .root = make("root")});
     const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = {{.name = "start", .path = "", .screen = named("start")}}, .stack = stack, .hosts = {"music.example.com"}});
     router->push("https://music.example.com");
     const core::Json state = router->save();

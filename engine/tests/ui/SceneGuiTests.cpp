@@ -30,7 +30,7 @@ class SceneGuiTest : public ::testing::Test, public test::UiFixture {
         getEngine().getService<core::SceneManager>().push(menu);
         frames();
         gui = getUi().createGui(core::Json::parse(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "play", "text": "Play"}]})"), Placement::Screen);
-        getUi().mount(gui, 0, menu);
+        getUi().mount(gui, {.scene = menu});
         frames(2);
     }
 
@@ -99,7 +99,7 @@ TEST_F(SceneGuiTest, LeavesWithItsSceneThroughAnEffectThatShowsBothScenes) {
 // The controls that a leaving GUI draws after a carousel stay out of navigation like the rest of the GUI.
 TEST_F(SceneGuiTest, KeepsEveryControlOfALeavingGuiOutOfNavigation) {
     const std::shared_ptr<Gui> pages = getUi().createGui(core::Json::parse(R"({"kind": "column", "children": [{"kind": "carousel", "height": 100, "children": [{"kind": "label", "text": "Page"}]}, {"kind": "playArea", "id": "game", "height": 200}]})"), Placement::Screen);
-    getUi().mount(pages, 0, menu);
+    getUi().mount(pages, {.scene = menu});
     frames(2);
     push(0.0F, 1.0F);
     frames(10);

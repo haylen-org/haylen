@@ -67,7 +67,7 @@ TEST_F(ViewsTest, DrawsTheScenesAndTheirGuisInTheCurrentViewOfAPlugin) {
     fixture.engine().getService<core::SceneManager>().push(scene);
     const std::shared_ptr<ui::Gui> page = createLabel(ui);
     const std::shared_ptr<ui::Gui> bar = createLabel(ui);
-    ui.mount(page, 0, scene);
+    ui.mount(page, {.scene = scene});
     ui.mount(bar);
     fixture.frames(2);
 

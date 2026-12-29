@@ -521,12 +521,8 @@ int UiBinding::mount(lua_State* L) {
 
     // A GUI owned by a scene of the stack belongs to that scene, so it shows and leaves with it, while a GUI on a surface draws whenever its surface draws.
     const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
-    if (surface) {
-        getUi(L).mount(created, *surface, layer, lifetime);
-    } else {
-        const std::shared_ptr<const haylen::core::Scene> scene = owner != 0 ? lua::core::ScriptedScene::find(L, owner) : nullptr;
-        getUi(L).mount(created, layer, scene, lifetime);
-    }
+    const std::shared_ptr<const haylen::core::Scene> scene = !surface && owner != 0 ? lua::core::ScriptedScene::find(L, owner) : nullptr;
+    getUi(L).mount(created, {.layer = layer, .scene = scene, .surface = surface.get(), .owner = lifetime});
 
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::ui::MountLink>(getUi(L), created));

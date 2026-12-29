@@ -449,7 +449,7 @@ class Frame final {
     // Shows a home screen in the middle of the frame, and pushes another one over it with a slide.
     static void openHome(haylen::core::Engine& engine, const std::shared_ptr<haylen::ui::Gui>& frame) {
         haylen::ui::Navigation& navigation = engine.getService<haylen::ui::Ui>().getNavigation();
-        const std::shared_ptr<haylen::ui::NavigationStack> stack = navigation.createStack({.gui = frame, .node = "middle"}, std::make_shared<Home>());
+        const std::shared_ptr<haylen::ui::NavigationStack> stack = navigation.createStack({.region = {.gui = frame, .node = "middle"}, .root = std::make_shared<Home>()});
         stack->push(std::make_shared<Home>(), {.effect = std::string(haylen::ui::NavigationTransition::kSlide)});
     }
 };

@@ -895,7 +895,7 @@ TEST_F(UiServicesTest, AControlOpensASurfaceWhileItHearsAnInput) {
     const std::shared_ptr<Surface> shelf = getUi().createSurface({.width = 300, .height = 200});
     const std::shared_ptr<Surface> board = getUi().createSurface({.width = 300, .height = 200});
     const std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(R"({"kind": "shelf", "id": "shelf", "autofocus": true, "width": 80, "height": 30})"));
-    getUi().mount(gui, *shelf);
+    getUi().mount(gui, {.surface = shelf.get()});
     getUi().setFocusedSurface(shelf.get());
     std::shared_ptr<Surface> panel;
     shelfControl.accepted = [&] { panel = getUi().createSurface({.width = 300, .height = 200}); };
@@ -903,7 +903,7 @@ TEST_F(UiServicesTest, AControlOpensASurfaceWhileItHearsAnInput) {
     key(input::Key::Enter);
     ASSERT_NE(panel, nullptr);
 
-    getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "id": "price", "text": "12"})")), *panel);
+    getUi().mount(getUi().createGui(core::Json::parse(R"({"kind": "label", "id": "price", "text": "12"})")), {.surface = panel.get()});
     frames(2);
     getUi().setFocusedSurface(nullptr);
     getUi().unmount(*gui);

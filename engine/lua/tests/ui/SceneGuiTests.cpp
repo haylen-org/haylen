@@ -27,7 +27,7 @@ class SceneGuiTest : public ::testing::Test, public test::LuaUiFixture {
         getEngine().getService<haylen::core::SceneManager>().push(menu);
         frames();
         gui = getUi().createGui(haylen::core::Json::parse(R"({"kind": "column", "padding": 40, "children": [{"kind": "button", "id": "play", "text": "Play"}]})"), haylen::ui::Placement::Screen);
-        getUi().mount(gui, 0, menu);
+        getUi().mount(gui, {.scene = menu});
         frames(2);
     }
 

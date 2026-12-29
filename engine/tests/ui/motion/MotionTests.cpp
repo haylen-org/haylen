@@ -358,7 +358,7 @@ TEST_F(MotionTest, FliesASharedElementAcrossAPushOfAStack) {
     std::vector<std::string> log;
     const auto grid = std::make_shared<test::RecordingScreen>(getUi(), "grid", log, R"({"kind": "column", "padding": 20, "children": [{"kind": "label", "id": "thumb", "text": "Thumb", "transitionId": "hero"}]})");
     const auto detail = std::make_shared<test::RecordingScreen>(getUi(), "detail", log, R"({"kind": "column", "padding": 300, "children": [{"kind": "label", "id": "photo", "text": "Photo", "transitionId": "hero"}]})");
-    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.gui = window, .node = "area"}, grid);
+    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.region = {.gui = window, .node = "area"}, .root = grid});
     frames(3);
     const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
     const float opaque = findDrawnText(getUi(), "Thumb").style.color.a;
@@ -388,7 +388,7 @@ TEST_F(MotionTest, FliesASharedElementInAnOverlayAboveBothScreens) {
     std::vector<std::string> log;
     const auto grid = std::make_shared<test::RecordingScreen>(getUi(), "grid", log, R"({"kind": "column", "padding": 20, "children": [{"kind": "label", "id": "thumb", "text": "Thumb", "width": 120, "height": 40, "transitionId": "hero"}, {"kind": "label", "text": "Grid"}]})");
     const auto detail = std::make_shared<test::RecordingScreen>(getUi(), "detail", log, R"({"kind": "column", "padding": 300, "children": [{"kind": "label", "id": "photo", "text": "Photo", "width": 120, "height": 40, "transitionId": "hero"}, {"kind": "label", "text": "Caption"}]})");
-    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.gui = window, .node = "area"}, grid);
+    const std::shared_ptr<NavigationStack> stack = getUi().getNavigation().createStack({.region = {.gui = window, .node = "area"}, .root = grid});
     frames(3);
     const math::Vec2 thumb = findDrawnText(getUi(), "Thumb").origin;
 

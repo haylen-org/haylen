@@ -242,7 +242,7 @@ TEST_F(XrControllers3DTest, PressesTheGuiOfAPanelWithTheTrigger) {
     world->addPart(panel);
     ui::Ui& ui = engine.getService<ui::Ui>();
     const std::shared_ptr<ui::Gui> gui = ui.createGui(core::Json::parse(R"({"kind": "button", "id": "start", "text": "Start", "width": 160, "height": 160})"));
-    ui.mount(gui, *panel->getSurface());
+    ui.mount(gui, {.surface = panel->getSurface().get()});
     fixture.frames(2);
     world->prepareParts();
 

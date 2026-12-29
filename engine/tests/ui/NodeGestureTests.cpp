@@ -25,7 +25,7 @@ class NodeGestureTest : public ::testing::Test, public test::UiFixture {
             gui->listen(id, notice, true);
         }
 
-        getUi().mount(gui, 0);
+        getUi().mount(gui);
         frames(2);
         clearEvents();
         return gui;

@@ -93,7 +93,7 @@ class GuiPanel3DTest : public ::testing::Test, public test::UiFixture {
     // Mounts the two buttons on the panel and plays the frames that lay them out and give the panel its resolution.
     std::shared_ptr<ui::Gui> mountButtons(const GuiPanel3D& panel) {
         std::shared_ptr<ui::Gui> gui = getUi().createGui(core::Json::parse(kTwoButtons));
-        getUi().mount(gui, *panel.getSurface());
+        getUi().mount(gui, {.surface = panel.getSurface().get()});
         frames(4);
         return gui;
     }

@@ -19,7 +19,7 @@ using haylen::ui::Ui;
 Hud::Hud(haylen::core::Engine& engine, const std::shared_ptr<haylen::core::Scene>& scene) {
     Ui& ui = engine.getService<Ui>();
     gui = ui.createGui(makeTree(), haylen::ui::Placement::Safe);
-    ui.mount(gui, 0, scene, scene->getLifetime());
+    ui.mount(gui, {.scene = scene, .owner = scene->getLifetime()});
 
     // Escape and the back button reach the root of the interface as a cancel, once nothing over it took them.
     // clang-format off

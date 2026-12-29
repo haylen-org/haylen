@@ -31,16 +31,16 @@ Navigation::Navigation(core::Engine& owner, Ui& plugin) : engine(owner), ui(plug
 
 Navigation::~Navigation() = default;
 
-std::shared_ptr<NavigationStack> Navigation::createStack(Region region, std::shared_ptr<Screen> root) {
-    checkRegion(region);
-    auto stack = std::make_shared<NavigationStack>(*this, std::move(region));
+std::shared_ptr<NavigationStack> Navigation::createStack(StackOptions options) {
+    checkRegion(options.region);
+    auto stack = std::make_shared<NavigationStack>(*this, std::move(options.region));
     stacks.push_back(stack);
-    if (!root) {
+    if (!options.root) {
         return stack;
     }
 
     try {
-        stack->push(std::move(root), NavigationTransition::instant());
+        stack->push(std::move(options.root), NavigationTransition::instant());
     } catch (...) {
         stack->close();
         throw;
@@ -49,9 +49,9 @@ std::shared_ptr<NavigationStack> Navigation::createStack(Region region, std::sha
     return stack;
 }
 
-std::shared_ptr<NavigationTabs> Navigation::createTabs(Region region, std::vector<NavigationTabs::Tab> list, std::string_view selected) {
-    checkRegion(region);
-    auto created = std::make_shared<NavigationTabs>(*this, std::move(region), std::move(list), selected);
+std::shared_ptr<NavigationTabs> Navigation::createTabs(TabsOptions options) {
+    checkRegion(options.region);
+    auto created = std::make_shared<NavigationTabs>(*this, std::move(options.region), std::move(options.tabs), options.selected);
     tabs.push_back(created);
     try {
         static_cast<void>(created->getCurrent());
@@ -63,10 +63,10 @@ std::shared_ptr<NavigationTabs> Navigation::createTabs(Region region, std::vecto
     return created;
 }
 
-std::shared_ptr<NavigationSplit> Navigation::createSplit(Region primary, Region detail, std::shared_ptr<Screen> root, NavigationSplit::Factory placeholder, bool collapsed) {
-    checkRegion(primary);
-    checkRegion(detail);
-    auto created = std::make_shared<NavigationSplit>(*this, std::move(primary), std::move(detail), std::move(root), std::move(placeholder), collapsed);
+std::shared_ptr<NavigationSplit> Navigation::createSplit(SplitOptions options) {
+    checkRegion(options.primary);
+    checkRegion(options.detail);
+    auto created = std::make_shared<NavigationSplit>(*this, std::move(options.primary), std::move(options.detail), std::move(options.root), std::move(options.placeholder), options.collapsed);
     splits.push_back(created);
 
     // Showing a restored detail runs the hooks of the app, which may create or close routers.

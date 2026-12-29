@@ -85,7 +85,7 @@ TEST_F(UiTransformTest, MovesScalesFadesAndTintsANode) {
     test::LuaFixture fixture;
     haylen::ui::Ui& plugin = fixture.engine().getService<haylen::ui::Ui>();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui({{"kind", "button"}, {"id", "title"}, {"text", "Hello there"}}, haylen::ui::Placement::Screen);
-    plugin.mount(gui, 0);
+    plugin.mount(gui);
     fixture.frames(2);
     const haylen::math::Rect2D plain = test::LuaUiFixture::getComponent(*gui, "title").getBounds();
     const Drawn before = getDrawn(plugin);
@@ -114,7 +114,7 @@ TEST_F(UiTransformTest, ReshapesWhatTheScrollAreasInsideTheNodeDraw) {
     test::LuaFixture fixture({{"content/icons/square.svg", R"(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3366FF"/></svg>)"}});
     haylen::ui::Ui& plugin = fixture.engine().getService<haylen::ui::Ui>();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui(haylen::core::Json::parse(R"({"kind": "column", "id": "panel", "children": [{"kind": "scroll", "height": 200, "children": [{"kind": "image", "id": "icon", "image": "icons/square.svg", "width": 64, "height": 64}]}]})"), haylen::ui::Placement::Screen);
-    plugin.mount(gui, 0);
+    plugin.mount(gui);
     fixture.frames(1);
     ASSERT_TRUE(fixture.frameUntil([&] { return getDrawn(plugin).alpha == 255U; }));
 
@@ -133,7 +133,7 @@ TEST_F(UiTransformTest, ScalesTheClipsOfTheNodesInsideItOnce) {
         {"kind": "scroll", "height": 300, "children": [{"kind": "card", "id": "inside", "width": 100, "height": 40, "children": [{"kind": "label", "text": "Inside"}]}]}
     ]})"), haylen::ui::Placement::Screen);
     // clang-format on
-    plugin.mount(gui, 0);
+    plugin.mount(gui);
     fixture.frames(2);
 
     const haylen::math::Rect2D panel = gui->find("panel")->getBounds();
@@ -153,7 +153,7 @@ TEST_F(UiTransformTest, MirrorsANodeWithANegativeScale) {
     test::LuaFixture fixture;
     haylen::ui::Ui& plugin = fixture.engine().getService<haylen::ui::Ui>();
     const std::shared_ptr<haylen::ui::Gui> gui = plugin.createGui({{"kind", "button"}, {"id", "title"}, {"text", "Hello there"}}, haylen::ui::Placement::Screen);
-    plugin.mount(gui, 0);
+    plugin.mount(gui);
     fixture.frames(2);
     const Drawn before = getDrawn(plugin);
 

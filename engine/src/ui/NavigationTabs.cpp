@@ -70,7 +70,7 @@ const std::shared_ptr<NavigationStack>& NavigationTabs::open(Entry& entry) {
         throw std::invalid_argument(std::format("The root of the navigation tab \"{}\" made no screen.", entry.tab.id));
     }
 
-    std::shared_ptr<NavigationStack> stack = navigation.createStack(region);
+    std::shared_ptr<NavigationStack> stack = navigation.createStack({.region = region});
     stack->setShown(entry.tab.id == selected);
     try {
         stack->push(std::move(root), NavigationTransition::instant());

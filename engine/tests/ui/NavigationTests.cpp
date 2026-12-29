@@ -115,7 +115,7 @@ class NavigationTest : public ::testing::Test, public test::UiFixture {
 
 TEST_F(NavigationTest, ShowsTheRootScreenInTheAreaOfItsStack) {
     const auto home = make("home");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     frames(2);
 
     EXPECT_EQ(home->getState(), Screen::State::Shown);
@@ -131,7 +131,7 @@ TEST_F(NavigationTest, ShowsTheRootScreenInTheAreaOfItsStack) {
 // The render stage of a view that does not show the current scenes draws no screen, so a screen draws its world once in each frame.
 TEST_F(NavigationTest, RendersTheScreensOnlyInTheCurrentView) {
     const auto home = make("home");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     frames(2);
     const int rendered = home->renders;
 
@@ -146,7 +146,7 @@ TEST_F(NavigationTest, RendersTheScreensOnlyInTheCurrentView) {
 TEST_F(NavigationTest, SlidesOnlyTheScreensOfTheStackWhileTheFrameStays) {
     const auto home = make("home");
     const auto profile = make("profile");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     frames(2);
     const math::Rect2D bar = getBounds(*frame, "home");
     const math::Rect2D list = getBounds(*frame, "list");
@@ -172,7 +172,7 @@ TEST_F(NavigationTest, SlidesOnlyTheScreensOfTheStackWhileTheFrameStays) {
 // The screens of a change take no input until it ends, while the frame keeps its input.
 TEST_F(NavigationTest, TakesNoInputInTheScreensOfAChangeThatPlays) {
     const auto home = make("home");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     frames(2);
     stack->push(make("profile"));
     frames(4);
@@ -189,7 +189,7 @@ TEST_F(NavigationTest, TakesNoInputInTheScreensOfAChangeThatPlays) {
 TEST_F(NavigationTest, PopsTheTopScreenAndShowsTheScreenUnderItAgain) {
     const auto home = make("home");
     const auto profile = make("profile");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     stack->push(profile);
     settle();
     const std::shared_ptr<Gui> profileGui = profile->getGui();
@@ -210,7 +210,7 @@ TEST_F(NavigationTest, BuildsOnlyTheTopScreenOfADeepLink) {
     const auto home = make("home");
     const auto artist = make("artist");
     const auto album = make("album");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list")});
     stack->replaceAll({home, artist, album}, NavigationTransition::instant());
     frames(2);
 
@@ -226,7 +226,7 @@ TEST_F(NavigationTest, BuildsOnlyTheTopScreenOfADeepLink) {
 
 // A screen moves in only once its GUI laid out with every picture it shows, so no picture pops in while it slides.
 TEST_F(NavigationTest, HoldsATransitionUntilThePicturesOfTheScreenThatComesArrived) {
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = make("home")});
     frames(2);
     const math::Rect2D list = getBounds(*frame, "list");
     const auto gallery = makePicture("gallery");
@@ -243,7 +243,7 @@ TEST_F(NavigationTest, HoldsATransitionUntilThePicturesOfTheScreenThatComesArriv
 
 // The frame that builds a heavy screen takes long, and the change that follows it still moves the screens from their start.
 TEST_F(NavigationTest, MovesFromTheStartAfterAFrameThatTookLong) {
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = make("home")});
     frames(2);
     const math::Rect2D list = getBounds(*frame, "list");
     const float bottom = getUi().getBackend().getLiftedDisplayRect().getBottom();
@@ -291,7 +291,7 @@ TEST_F(NavigationTest, HoldsAPresentationUntilThePicturesOfItsScreenArrived) {
 
 // A screen whose GUI never lays out, such as one whose area does not draw, still moves in once the change waited as long as it waits.
 TEST_F(NavigationTest, StartsATransitionThatWaitedAsLongAsItWaits) {
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = make("home")});
     frames(2);
     frame->set("list", core::Json::parse(R"({"visible": false})"));
     frames(2);
@@ -308,11 +308,11 @@ TEST_F(NavigationTest, StartsATransitionThatWaitedAsLongAsItWaits) {
 
 TEST_F(NavigationTest, RefusesAScreenThatAnotherStackHolds) {
     const auto home = make("home");
-    const std::shared_ptr<NavigationStack> first = getNavigation().createStack(getArea("list"), home);
-    const std::shared_ptr<NavigationStack> second = getNavigation().createStack(getArea("detail"));
+    const std::shared_ptr<NavigationStack> first = getNavigation().createStack({.region = getArea("list"), .root = home});
+    const std::shared_ptr<NavigationStack> second = getNavigation().createStack({.region = getArea("detail")});
     EXPECT_EQ(test::Failure::describe([&] { second->push(home); }), "The screen already shows in another navigation stack or in a presentation.");
     EXPECT_EQ(test::Failure::describe([&] { first->push(home); }), "A navigation stack holds each screen once.");
-    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createStack({.gui = frame, .node = "sidebar"})); }), "The GUI of the region has no node with the id \"sidebar\".");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createStack({.region = {.gui = frame, .node = "sidebar"}})); }), "The GUI of the region has no node with the id \"sidebar\".");
 }
 
 // Each tab keeps its stack with the GUIs of its screens, and selecting the tab that shows goes back to its root.
@@ -321,10 +321,10 @@ TEST_F(NavigationTest, KeepsTheStackOfEveryTab) {
     const auto search = make("search");
     const auto album = make("album");
     // clang-format off
-    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs(getArea("list"), {
+    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs({.region = getArea("list"), .tabs = {
         {.id = "home", .root = [home] { return home; }},
         {.id = "search", .root = [search] { return search; }},
-    }, "home");
+    }, .selected = "home"});
     // clang-format on
     tabs->getCurrent()->push(album);
     settle();
@@ -352,10 +352,10 @@ TEST_F(NavigationTest, KeepsTheStackOfEveryTab) {
 TEST_F(NavigationTest, KeepsTheTabThatShowsWhenTheRootOfAnotherFails) {
     const auto home = make("home");
     // clang-format off
-    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs(getArea("list"), {
+    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs({.region = getArea("list"), .tabs = {
         {.id = "home", .root = [home] { return home; }},
         {.id = "search", .root = [] { return std::shared_ptr<Screen>(); }},
-    }, "home");
+    }, .selected = "home"});
     // clang-format on
     settle();
 
@@ -372,7 +372,7 @@ TEST_F(NavigationTest, KeepsTheTabThatShowsWhenTheRootOfAnotherFails) {
 // A split whose placeholder fails closes the stacks it opened, so its root leaves.
 TEST_F(NavigationTest, ClosesTheStacksOfASplitWhosePlaceholderFails) {
     const auto inbox = make("inbox");
-    EXPECT_THROW(static_cast<void>(getNavigation().createSplit(getArea("list"), getArea("detail"), inbox, [] { return std::shared_ptr<Screen>(); }, false)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(getNavigation().createSplit({.primary = getArea("list"), .detail = getArea("detail"), .root = inbox, .placeholder = [] { return std::shared_ptr<Screen>(); }})), std::invalid_argument);
     EXPECT_EQ(inbox->getState(), Screen::State::Removed);
 }
 
@@ -381,7 +381,7 @@ TEST_F(NavigationTest, MovesTheDetailOntoTheListWhenTheSplitCollapses) {
     const auto inbox = make("inbox");
     const auto chat = make("chat");
     const auto empty = make("empty");
-    const std::shared_ptr<NavigationSplit> split = getNavigation().createSplit(getArea("list"), getArea("detail"), inbox, [empty] { return empty; }, false);
+    const std::shared_ptr<NavigationSplit> split = getNavigation().createSplit({.primary = getArea("list"), .detail = getArea("detail"), .root = inbox, .placeholder = [empty] { return empty; }});
     frames(2);
     EXPECT_EQ(empty->getState(), Screen::State::Shown);
 
@@ -443,10 +443,10 @@ TEST_F(NavigationTest, GoesBackThroughEveryLayerFromTheTop) {
     const auto home = make("home");
     const auto search = make("search");
     // clang-format off
-    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs(getArea("list"), {
+    const std::shared_ptr<NavigationTabs> tabs = getNavigation().createTabs({.region = getArea("list"), .tabs = {
         {.id = "home", .root = [home] { return home; }},
         {.id = "search", .root = [search] { return search; }},
-    }, "search");
+    }, .selected = "search"});
     // clang-format on
     tabs->getCurrent()->push(make("artist"));
 
@@ -454,13 +454,13 @@ TEST_F(NavigationTest, GoesBackThroughEveryLayerFromTheTop) {
     const auto queue = std::make_shared<test::RecordingScreen>(getUi(), "queue", log, hosting);
     const std::shared_ptr<Presentation> beside = getNavigation().present(queue, {.modal = false, .detents = {{.kind = Presentation::Detent::Kind::Height, .height = 200.0F}, {.kind = Presentation::Detent::Kind::Large}}, .detent = 1});
     settle();
-    const std::shared_ptr<NavigationStack> queueStack = getNavigation().createStack({.gui = queue->getGui(), .node = "inner"}, make("tracks"));
+    const std::shared_ptr<NavigationStack> queueStack = getNavigation().createStack({.region = {.gui = queue->getGui(), .node = "inner"}, .root = make("tracks")});
     queueStack->push(make("track"));
 
     const auto compose = std::make_shared<test::RecordingScreen>(getUi(), "compose", log, hosting);
     const std::shared_ptr<Presentation> sheet = getNavigation().present(compose, {});
     settle();
-    const std::shared_ptr<NavigationStack> composeStack = getNavigation().createStack({.gui = compose->getGui(), .node = "inner"}, make("draft"));
+    const std::shared_ptr<NavigationStack> composeStack = getNavigation().createStack({.region = {.gui = compose->getGui(), .node = "inner"}, .root = make("draft")});
     composeStack->push(make("recipients"));
     settle();
     EXPECT_TRUE(getEngine().isBackCaptured());
@@ -504,7 +504,7 @@ TEST_F(NavigationTest, GoesBackUnderAFingerFromTheEdge) {
     usePhone();
     const auto home = make("home");
     const auto profile = make("profile");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     stack->setEdgeBack(true);
     stack->push(profile);
     settle();
@@ -535,7 +535,7 @@ TEST_F(NavigationTest, ReturnsAScreenThatAFingerLetsGoNearTheEdge) {
     usePhone();
     const auto home = make("home");
     const auto profile = make("profile");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     stack->setEdgeBack(true);
     stack->push(profile);
     settle();
@@ -574,7 +574,7 @@ TEST_F(NavigationTest, ReturnsAScreenThatAFingerLetsGoNearTheEdge) {
 TEST_F(NavigationTest, LeavesEverythingElseAtTheEdgeAlone) {
     usePhone();
     const auto rows = makeList("rows");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = make("home")});
     stack->push(rows);
     settle();
     const math::Rect2D list = getBounds(*frame, "list");
@@ -615,7 +615,7 @@ TEST_F(NavigationTest, LeavesEverythingElseAtTheEdgeAlone) {
 
 TEST_F(NavigationTest, KeepsAScreenWhoseBackHookTakesTheBack) {
     const auto draft = make("draft");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = make("home")});
     stack->push(draft);
     settle();
     draft->keeping = true;
@@ -636,7 +636,7 @@ TEST_F(NavigationTest, FinishesAChangeWhoseHandlerChangesTheStack) {
     const auto home = make("home");
     const auto artist = make("artist");
     const auto album = make("album");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     stack->push(artist);
     settle();
 
@@ -662,10 +662,10 @@ TEST_F(NavigationTest, FinishesAChangeWhoseHandlerChangesTheStack) {
 TEST_F(NavigationTest, ShowsAStackInAScreenWithThatScreen) {
     const std::string hosting = R"({"kind": "column", "children": [{"kind": "column", "id": "inner", "grow": 1}]})";
     const auto messages = std::make_shared<test::RecordingScreen>(getUi(), "messages", log, hosting);
-    const std::shared_ptr<NavigationStack> outer = getNavigation().createStack(getArea("list"), messages);
+    const std::shared_ptr<NavigationStack> outer = getNavigation().createStack({.region = getArea("list"), .root = messages});
     frames(2);
     const auto chat = make("chat");
-    const std::shared_ptr<NavigationStack> inner = getNavigation().createStack({.gui = messages->getGui(), .node = "inner"}, chat);
+    const std::shared_ptr<NavigationStack> inner = getNavigation().createStack({.region = {.gui = messages->getGui(), .node = "inner"}, .root = chat});
     frames(2);
     EXPECT_EQ(chat->getState(), Screen::State::Shown);
 
@@ -685,7 +685,7 @@ TEST_F(NavigationTest, ShowsAStackInAScreenWithThatScreen) {
 
 TEST_F(NavigationTest, ClosesTheStacksOfAGuiThatUnmounts) {
     const auto home = make("home");
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), home);
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = home});
     frames(2);
     getUi().unmount(*frame);
     EXPECT_TRUE(stack->isClosed());
@@ -1043,7 +1043,7 @@ TEST_F(NavigationTest, LeavesTheAppItsInputUnderASheetThatIsNotModal) {
 
 // A form sheet that is not modal shows as a card without detents on a wide screen, so the system back goes past it to the app under it.
 TEST_F(NavigationTest, GoesBackPastACardThatIsNotModal) {
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = make("home")});
     stack->push(make("profile"));
     const std::shared_ptr<Presentation> card = getNavigation().present(make("queue"), {.modal = false, .detents = {{.kind = Presentation::Detent::Kind::Medium}, {.kind = Presentation::Detent::Kind::Large}}, .detent = 1});
     settle();
@@ -1115,7 +1115,7 @@ TEST_F(NavigationTest, ShowsStillScreensWithoutAllocating) {
     };
     // clang-format on
     const std::size_t frameAlone = measure();
-    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack(getArea("list"), make("home"));
+    const std::shared_ptr<NavigationStack> stack = getNavigation().createStack({.region = getArea("list"), .root = make("home")});
     stack->push(make("profile"));
     settle();
     EXPECT_EQ(measure(), frameAlone);
