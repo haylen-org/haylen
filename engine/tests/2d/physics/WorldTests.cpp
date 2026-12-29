@@ -76,6 +76,67 @@ TEST_F(World2DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
     EXPECT_TRUE(crate.isAwake());
 }
 
+// What the app changes about a sleeping body or about what holds it up reaches it at once, and a body placed again where it stands sleeps on.
+TEST_F(World2DTest, WakesWhatAChangeOfABodyReaches) {
+    PhysicsWorld2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
+    Body2D shelf = world.addBody({.type = Body2D::Type::Static, .shape = box({400.0F, 20.0F}), .position = {0.0F, 400.0F}});
+    Body2D lift = world.addBody({.type = Body2D::Type::Kinematic, .shape = box({100.0F, 20.0F}), .position = {1000.0F, 400.0F}});
+    Body2D hook = world.addBody({.type = Body2D::Type::Static, .shape = circle(4.0F), .position = {2000.0F, 0.0F}});
+    Body2D lamp = world.addBody({.shape = circle(8.0F), .position = {2000.0F, 100.0F}});
+    static_cast<void>(world.addJoint(Joint2D::Type::Hinge, hook, lamp, {.point = {2000.0F, 0.0F}}));
+    std::array<Body2D, 3> crates{world.addBody({.shape = box({32.0F, 32.0F}), .position = {-100.0F, 374.0F}}), world.addBody({.shape = box({32.0F, 32.0F}), .position = {0.0F, 374.0F}}), world.addBody({.shape = box({32.0F, 32.0F}), .position = {100.0F, 374.0F}})};
+    Body2D rider = world.addBody({.shape = box({32.0F, 32.0F}), .position = {1000.0F, 374.0F}});
+    simulate(world, 3.0F);
+    ASSERT_EQ(world.getActiveBodyCount(), 0U);
+
+    // A crate put again where it stands stays asleep, and one put into the air falls back.
+    crates[0].setTransform(crates[0].getPosition(), crates[0].getRotation());
+    EXPECT_FALSE(crates[0].isAwake());
+    crates[0].setTransform({-100.0F, 174.0F}, 0.0F);
+    simulate(world, 0.25F);
+    EXPECT_GT(crates[0].getPosition().y, 190.0F);
+    EXPECT_FALSE(crates[1].isAwake());
+    simulate(world, 3.0F);
+    ASSERT_EQ(world.getActiveBodyCount(), 0U);
+
+    // What slept on a floor, on a lift and under a hook moves once each of them goes.
+    shelf.setTransform({0.0F, 900.0F}, 0.0F);
+    lift.setTransform({1000.0F, 900.0F}, 0.0F);
+    hook.setTransform({2100.0F, 0.0F}, 0.0F);
+    simulate(world, 0.5F);
+    for (const Body2D& crate : crates) {
+        EXPECT_GT(crate.getPosition().y, 450.0F);
+    }
+    EXPECT_GT(rider.getPosition().y, 450.0F);
+    EXPECT_GT(lamp.getPosition().x, 2005.0F);
+
+    // A crate that sleeps takes off with a gravity of its own, and one whose locks open falls.
+    simulate(world, 5.0F);
+    crates[1].setAwake(false);
+    crates[1].setGravityScale(-1.0F);
+    simulate(world, 0.5F);
+    EXPECT_LT(crates[1].getPosition().y, 850.0F);
+    Body2D held = world.addBody({.shape = box({32.0F, 32.0F}), .position = {500.0F, 0.0F}, .locks = {.x = true, .y = true, .rotation = true}});
+    simulate(world, 2.0F);
+    ASSERT_FALSE(held.isAwake());
+    held.setMotionLocks({});
+    simulate(world, 0.5F);
+    EXPECT_GT(held.getPosition().y, 50.0F);
+}
+
+// A crate that friction alone holds on a slope slides once the slope turns to ice.
+TEST_F(World2DTest, WakesWhatRestsOnABodyWithANewMaterial) {
+    PhysicsWorld2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
+    Body2D slope = world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .material = {.friction = 1.0F}, .rotation = 0.3F});
+    const Body2D crate = world.addBody({.shape = box({32.0F, 32.0F}), .material = {.friction = 1.0F}, .position = math::Vec2{0.0F, -26.5F}.rotated(0.3F), .rotation = 0.3F});
+    simulate(world, 3.0F);
+    ASSERT_FALSE(crate.isAwake());
+    const float rest = crate.getPosition().x;
+    slope.setMaterial({.friction = 0.0F});
+    simulate(world, 0.5F);
+    EXPECT_GT(crate.getPosition().x, rest + 10.0F);
+}
+
 TEST_F(World2DTest, DropsBodiesOntoGroundAndReportsContacts) {
     PhysicsWorld2D world({.gravity = {0.0F, 980.0F}, .pixelsPerMeter = 64.0F}, backend);
     const Body2D ground = world.addBody({.type = Body2D::Type::Static, .shape = box({1000.0F, 20.0F}), .position = {0.0F, 400.0F}});

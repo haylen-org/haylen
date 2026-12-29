@@ -707,8 +707,43 @@ Body2D::Transform Simulation2D::getBodyTransform(BodyId id) const {
     return {.position = Converter2D::toPixels(transform.p, getScale()), .rotation = b2Rot_GetAngle(transform.q)};
 }
 
+// Box2D wakes nothing for a teleport. A body that the app places again where it stands changes nothing, so it sleeps on with the bodies around it.
 void Simulation2D::setBodyTransform(BodyId id, const Body2D::Transform& value) {
-    b2Body_SetTransform(b2LoadBodyId(id), Converter2D::toMeters(value.position, getScale()), b2MakeRot(value.rotation));
+    const b2BodyId body = b2LoadBodyId(id);
+    const Body2D::Transform before = getBodyTransform(id);
+    const bool moved = before.position != value.position || before.rotation != value.rotation;
+    if (moved) {
+        wakeAround(body);
+    }
+
+    b2Body_SetTransform(body, Converter2D::toMeters(value.position, getScale()), b2MakeRot(value.rotation));
+    if (moved && b2Body_GetType(body) != b2_dynamicBody && b2Body_IsEnabled(body)) {
+        static_cast<void>(b2World_OverlapAABB(world, b2Pos_zero, b2Body_ComputeBounds(body), {.categoryBits = Converter2D::kQueryBit, .maskBits = ~std::uint64_t{0}}, &wakePart, nullptr));
+    }
+}
+
+// The bodies that rest on a dynamic body share its island and wake with it, while a static or a kinematic body joins no island, so what touches it or hangs from it wakes one by one.
+void Simulation2D::wakeAround(b2BodyId body) {
+    b2Body_SetAwake(body, true);
+    if (b2Body_GetType(body) == b2_dynamicBody) {
+        return;
+    }
+
+    b2Body_WakeTouching(body);
+    wokenJoints.resize(static_cast<std::size_t>(b2Body_GetJointCount(body)));
+    wokenJoints.resize(static_cast<std::size_t>(b2Body_GetJoints(body, wokenJoints.data(), static_cast<int>(wokenJoints.size()))));
+    for (const b2JointId joint : wokenJoints) {
+        b2Joint_WakeBodies(joint);
+    }
+}
+
+bool Simulation2D::wakePart(b2ShapeId shape, void* /*context*/) {
+    // clang-format off
+    return platform::BoundaryGuard::run(__func__, false, [&] {
+        b2Body_SetAwake(b2Shape_GetBody(shape), true);
+        return true;
+    });
+    // clang-format on
 }
 
 // The velocities move the center of mass to where the target puts it, and a target the body already holds stops it.
@@ -833,6 +868,7 @@ void Simulation2D::setBodyValue(BodyId id, BodyValue which, float value) {
         return;
     case BodyValue::GravityScale:
         b2Body_SetGravityScale(body, value);
+        b2Body_SetAwake(body, true);
         return;
     case BodyValue::ContinuousThreshold:
         b2Body_SetSafetyFactor(body, value);
@@ -888,7 +924,9 @@ Body2D::MotionLocks Simulation2D::getMotionLocks(BodyId id) const {
 }
 
 void Simulation2D::setMotionLocks(BodyId id, const Body2D::MotionLocks& value) {
-    b2Body_SetMotionLocks(b2LoadBodyId(id), {.linearX = value.x, .linearY = value.y, .angularZ = value.rotation});
+    const b2BodyId body = b2LoadBodyId(id);
+    b2Body_SetMotionLocks(body, {.linearX = value.x, .linearY = value.y, .angularZ = value.rotation});
+    b2Body_SetAwake(body, true);
 }
 
 Body2D::MassData Simulation2D::getMassData(BodyId id) const {
@@ -899,11 +937,15 @@ Body2D::MassData Simulation2D::getMassData(BodyId id) const {
 
 void Simulation2D::setMassData(BodyId id, const Body2D::MassData& value) {
     const float scale = getScale();
-    b2Body_SetMassData(b2LoadBodyId(id), {.mass = value.mass, .center = Converter2D::toMeters(value.center, scale), .rotationalInertia = value.inertia / (scale * scale)});
+    const b2BodyId body = b2LoadBodyId(id);
+    b2Body_SetMassData(body, {.mass = value.mass, .center = Converter2D::toMeters(value.center, scale), .rotationalInertia = value.inertia / (scale * scale)});
+    b2Body_SetAwake(body, true);
 }
 
 void Simulation2D::resetMass(BodyId id) {
-    b2Body_UpdateMassFromShapes(b2LoadBodyId(id));
+    const b2BodyId body = b2LoadBodyId(id);
+    b2Body_UpdateMassFromShapes(body);
+    b2Body_SetAwake(body, true);
 }
 
 math::Vec2 Simulation2D::getVelocityAt(BodyId id, math::Vec2 point) const {
@@ -967,6 +1009,10 @@ void Simulation2D::setBodyShape(BodyId id, const BodyShape& value) {
     BodyShape previous = std::exchange(record, value);
     if (!rebuild) {
         BodyParts2D(*this, id).update();
+        if (record.material != previous.material) {
+            wakeAround(b2LoadBodyId(id));
+        }
+
         followEvents(id, value.events, b2Body_IsAwake(b2LoadBodyId(id)));
         return;
     }

@@ -461,7 +461,6 @@ void BodyComponent3D::Pool::followPlaced() {
         if (movesNode(entry.settings) && entry.body && entry.body->isValid()) {
             Body3D body = *entry.body;
             body.setTransform({.position = node.position ? entry.node.getWorldPosition() : body.getPosition(), .rotation = node.rotation ? entry.node.getWorldRotation() : body.getRotation()});
-            body.setAwake(true);
         }
     }
 }

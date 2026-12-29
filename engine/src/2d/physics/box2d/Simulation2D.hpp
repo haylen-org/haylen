@@ -267,6 +267,10 @@ class Simulation2D final : public physics2d::Simulation2D {
     void readPersists(std::vector<Contact>& contacts) const;
     void updatePreSolve();
 
+    // Wakes a body and what a change of it reaches, the bodies that touch it or hang from it.
+    void wakeAround(b2BodyId body);
+    static bool wakePart(b2ShapeId shape, void* context);
+
     // The parts that an overlap of the bounds of parts finds, read in the space it asks for.
     struct PartSearch {
         std::vector<Part>* parts = nullptr;
@@ -293,6 +297,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     std::vector<SleepWatch> sleepWatches;
     std::vector<BodyId> wokenBodies;
     std::vector<BodyId> sleepingBodies;
+    std::vector<b2JointId> wokenJoints;
 
     // The hashes read the bodies in the order of their ids and the parts and joints of each body into these, on the thread that steps the world.
     mutable std::vector<std::uint64_t> hashedBodies;

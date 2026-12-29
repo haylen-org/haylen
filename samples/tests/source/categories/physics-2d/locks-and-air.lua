@@ -124,9 +124,6 @@ function LocksAndAir:lock(value)
     self.liftBody.locks = {x = value, rotation = value}
     self.sledge.locks = {y = value, rotation = value}
     self.turnstile.locks = {x = value, y = value}
-    for _, body in ipairs({self.liftBody, self.sledge, self.turnstile}) do
-        body.awake = true
-    end
 end
 
 function LocksAndAir:dropBalls()

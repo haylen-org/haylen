@@ -450,7 +450,6 @@ void BodyComponent2D::Pool::followPlaced() {
         if (movesNode(entry.settings) && entry.body && entry.body->isValid()) {
             Body2D body = *entry.body;
             body.setTransform(node.position ? entry.node.getWorldPosition() : body.getPosition(), node.rotation ? entry.node.getWorldRotation() : body.getRotation());
-            body.setAwake(true);
         }
     }
 }

@@ -94,11 +94,6 @@ function ContactRules:setRules(ruled)
     self.ruled = ruled
     local world = self.halves[2].world
     world.contactRules = ruled and ContactRules.rules() or {}
-    for _, list in ipairs({self.halves[2].crates, self.halves[2].ghosts}) do
-        for _, body in ipairs(list) do
-            body.awake = true
-        end
-    end
 end
 
 -- Drops a crate and a ghost in turn onto the top of the ramp of both worlds. A ghost's mask leaves out the crates, so the ghosts roll past the crates that grip the ice on the left.

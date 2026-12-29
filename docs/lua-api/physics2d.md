@@ -335,7 +335,7 @@ end, {owner = self})
 
 ### world:wakeAll()
 
-Wakes every sleeping body of the world. Use it for changes the solver does not notice by itself, such as a rule of the app that makes resting bodies move again. Writing `world.gravity`, and turning `world.sleepEnabled` off, already wake every body.
+Wakes every sleeping body of the world. Use it for changes that the world does not notice by itself, such as a rule of the app that a contact listener decides by. Writing `world.gravity` or `world.contactRules`, and turning `world.sleepEnabled` off, already wake every body.
 
 ```lua
 local physics2d = require('haylen.physics2d')

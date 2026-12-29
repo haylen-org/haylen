@@ -235,6 +235,7 @@ void PhysicsWorld2D::setContactRules(ContactRules2D value) {
     requireCapability(capabilities.contactFilter || value.empty(), Simulation2DClient::kWithoutContactFilter);
     contactRules = std::move(value);
     updateContactHandler();
+    simulation->wakeAll();
 }
 
 void PhysicsWorld2D::updateContactHandler() {

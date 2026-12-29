@@ -412,12 +412,16 @@ A sleeping body wakes in these cases:
 - An awake body touches it.
 - A force, an impulse or a velocity reaches it.
 - One of its joints changes.
-- The gravity of the world changes.
+- The app puts it somewhere else, or gives it another gravity scale, other locks, another mass or another material.
+- The body that it rests on or hangs from goes, moves away, lands on it or takes another material.
+- The gravity or the contact rules of the world change.
 - The app writes `body.awake = true` or calls [`world:wakeAll()`](../lua-api/physics2d.md#worldwakeall).
+
+A body that the app places again where it stands sleeps on, with everything around it.
 
 The sleep threshold is 0.05 meters per second by default, which is 3.2 units per second at the default scale. The body option `sleepVelocity` changes it for one body. A body that should never sleep sets `sleepEnabled = false`, such as a player character driven by forces. Setting `world.sleepEnabled = false` keeps every body of the world awake, for a level that must keep moving.
 
-Force fields never wake a body when they push it. Fluid particles wake a body only when they change its speed by more than 0.05 meters per second. So crates that float in still water fall asleep. When a rule of your game changes something the solver cannot see, such as making resting bodies fall again, call `world:wakeAll()`.
+Force fields never wake a body when they push it. Fluid particles wake a body only when they change its speed by more than 0.05 meters per second. So crates that float in still water fall asleep. When a rule of your game changes something the world cannot see, such as what a [contact listener](#contact-listeners) decides, call `world:wakeAll()`.
 
 ```lua
 local nodes = require('haylen.nodes')

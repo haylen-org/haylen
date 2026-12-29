@@ -80,7 +80,6 @@ function CenterOfMass:setCenter(share)
     self.center = CenterOfMass.reach * share / 100
     for _, block in ipairs(self.halves[2].blocks) do
         block.centerOfMass = {0, self.center}
-        block.awake = true
     end
 end
 

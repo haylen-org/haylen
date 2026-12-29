@@ -88,7 +88,6 @@ function BouncesHits:drop()
         for slot, ball in ipairs(half.balls) do
             ball:setTransform({ball.x, BouncesHits.ground - BouncesHits.radius - BouncesHits.heights[slot]}, 0)
             ball.linearVelocity = {0, 0}
-            ball.awake = true
         end
     end
 end

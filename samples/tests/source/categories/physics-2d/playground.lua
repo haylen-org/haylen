@@ -139,7 +139,6 @@ function Playground:change(id, value)
     if id == 'density' or id == 'friction' or id == 'restitution' or id == 'linearDamping' or id == 'angularDamping' or id == 'gravityScale' then
         body[id] = value
     end
-    body.awake = true
 end
 
 -- Returns the trunnion of the cannon and the direction its barrel points.

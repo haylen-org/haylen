@@ -150,7 +150,6 @@ end
 function Materials:setFriction(value)
     self.values.friction = value
     self.mine.friction = value
-    self.mine.awake = true
 end
 
 function Materials:setRestitution(value)
@@ -161,7 +160,6 @@ end
 function Materials:setDensity(value)
     self.values.density = value
     self.iron.density = value
-    self.iron.awake = true
 end
 
 function Materials:update(dt)

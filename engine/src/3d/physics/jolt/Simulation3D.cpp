@@ -783,6 +783,8 @@ void Simulation3D::setBodyValue(BodyId id, Body3D::Value which, float value) {
         return;
     case Body3D::Value::Friction:
         body.SetFriction(value);
+        wake(id);
+        wakeAround(id, getReach(id));
         return;
     case Body3D::Value::Restitution:
         body.SetRestitution(value);
