@@ -313,7 +313,7 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         writes.post([self = shared_from_this(), block, bytes] { self->store(block, *bytes); });
     }
 
-    // A ranged request that failed gives its blocks back, so a read that waits asks for them again after a pause that grows with every failure in a row. A source that reads forward ends with its connection: a live source where it ended, and a whole file with a failure.
+    // A ranged request that failed gives its blocks back, so a read that waits asks for them again after a pause that grows with every failure in a row. A source that reads forward ends with its connection: a live source where its server ended it, and one whose connection broke and a whole file with a failure.
     void complete(const std::shared_ptr<Fetch>& fetch, std::optional<Http::Failure> ended) {
         const std::scoped_lock lock(mutex);
         std::erase(fetches, fetch);
@@ -371,7 +371,8 @@ struct RemoteFile::State : std::enable_shared_from_this<State> {
         }
 
         if (ended) {
-            core::Log::warning("The live source \"{}\" ended. {}", address, ended->message);
+            fail({.code = describe(ended), .message = std::format("The connection of the live source \"{}\" broke. {}", address, ended->message)});
+            return;
         }
 
         // Every block before the last one of a live source is full, so the bytes that still gather end it.

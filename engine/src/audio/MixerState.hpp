@@ -349,6 +349,7 @@ struct MixerState {
 
     // The changes of buffering that this update publishes, which keeps its storage between updates.
     std::vector<Mixer::AudioBuffering> bufferingChanges;
+    std::vector<Mixer::AudioPlaybackFailed> playbackFailures;
     math::Random random;
     bool processPaused = false;
     std::vector<float> silentBlock;

@@ -1,6 +1,7 @@
 #include "audio/ReaderSource.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <functional>
 #include <limits>
 #include <span>
@@ -11,6 +12,7 @@
 #include "audio/SampleRules.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
+#include "haylen/core/ExceptionText.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/platform/BoundaryGuard.hpp"
 
@@ -28,10 +30,11 @@ struct ReaderSource::Feed {
         const std::uint64_t served = generation.load(std::memory_order_acquire);
         try {
             decode(served);
-        } catch (...) {
+        } catch (const std::exception& exception) {
             // A failed feed keeps the slot of its fill, so no fill starts after the failure, whatever the frame thread read of the feed before it landed.
+            failure = core::ExceptionText::describe(exception);
             failed.store(true, std::memory_order_release);
-            throw;
+            return;
         }
 
         filling.store(false, std::memory_order_release);
@@ -179,6 +182,9 @@ struct ReaderSource::Feed {
     std::atomic<std::uint64_t> ready{0};
     std::atomic<std::uint64_t> target{0};
     std::atomic<bool> finished{false};
+
+    // Why a fill failed, which the frame thread reads once `failed` is set.
+    std::string failure;
     std::atomic<bool> failed{false};
     std::atomic<bool> looping{false};
     std::atomic<bool> filling{false};
@@ -214,6 +220,10 @@ bool ReaderSource::isBuffering() const noexcept {
     const Feed& state = *feed;
     const bool drained = state.written.load(std::memory_order_acquire) == state.taken.load(std::memory_order_acquire);
     return state.waiting.load(std::memory_order_acquire) && drained && !state.finished.load(std::memory_order_acquire);
+}
+
+const std::string* ReaderSource::findFailure() const noexcept {
+    return feed->failed.load(std::memory_order_acquire) ? &feed->failure : nullptr;
 }
 
 void ReaderSource::Fill::operator()() const {

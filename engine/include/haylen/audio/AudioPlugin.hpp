@@ -82,6 +82,7 @@ class AudioPlugin final : public core::Plugin, public Audio {
     core::ConnectionScope listeners;
     core::ScopedConnection deviceConnection;
     core::ScopedConnection bufferingConnection;
+    core::ScopedConnection failureConnection;
     Mixer::OutputState outputState = Mixer::OutputState::Unavailable;
     HaylenObject sectionsObject{};
     HaylenObject outputObject{};

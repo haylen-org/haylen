@@ -2085,7 +2085,7 @@ print(head.sampleRate, head.length, head.responseCount) -- 48000 2 1
 
 ## Events
 
-The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments, besides the tables of `audioSessionChanged` and `audioBuffering`.
+The engine publishes these events on [`haylen.events`](events.md). Their listeners receive no arguments, besides the tables of `audioSessionChanged`, `audioBuffering` and `audioPlaybackFailed`.
 
 | Event | When |
 | --- | --- |
@@ -2094,6 +2094,7 @@ The engine publishes these events on [`haylen.events`](events.md). Their listene
 | `audioRouteChanged` | The output moved to another device, such as headphones that were unplugged. |
 | `audioUnlocked` | A browser let the output play after the first tap, click or key on the page. |
 | `audioBuffering` | A voice of a [remote sound](../audio/audio.md#remote-sounds) waits for the network with `buffering` set to `true`, or plays again with `false`. Its table holds `voice`, the `id` of the [`Voice`](#voice), and `buffering`. A voice that ends while it waits tells `false` as it ends. |
+| `audioPlaybackFailed` | The file of a streamed voice could not be read to its end, such as one whose server went away, so the voice ended early. Its table holds `voice`, the `id` of the [`Voice`](#voice), and `message`, the reason. |
 | `audioSessionChanged` | The combined audio session changed. Its table holds `active`, `category`, `record`, `voice`, `mixWithOthers` and `yield`, as `audio.session()` returns them. |
 
 ```lua

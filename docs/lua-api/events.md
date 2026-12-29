@@ -325,6 +325,7 @@ end)
 | `audioSessionChanged` | The session that the requests of the app and its plugins combine into changed, as the [audio reference](audio.md#events) describes. | `{active, category, record, voice, mixWithOthers, yield}` |
 | `audioUnlocked` | A browser let the audio play after the first interaction with the page. | None. |
 | `audioBuffering` | A voice of a sound of the network waits for its bytes, or plays again, as [`audio.openStreamAsync`](audio.md#audioopenstreamasyncaddress-options) describes. | `{voice, buffering}`, the `id` of the voice and whether it waits. |
+| `audioPlaybackFailed` | The file of a streamed voice could not be read to its end, so the voice ended early, as the [audio guide](../audio/audio.md#remote-sounds) describes. | `{voice, message}`, the `id` of the voice and the reason. |
 | `audioServicesReset` | The audio services of iOS, tvOS or Mac Catalyst restarted, and the engine opened the audio device again. | None. |
 | `backRequested` | A question that the platform asks before each press of its back button: a listener that returns `true` takes the press, which then reaches the app as input instead of leaving it. The UI takes it first while a popup is open or the navigation can go back, as the [lifecycle guide](../core/lifecycle.md#the-back-button) describes. | None. |
 | `systemThemeChanged` | The system switched between light and dark colors, as [`system.theme()`](system.md#systemtheme) reports them. | `{theme}`, `'light'` or `'dark'`. |

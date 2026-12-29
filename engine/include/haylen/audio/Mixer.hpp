@@ -83,6 +83,16 @@ class Mixer final {
         }
     };
 
+    // A voice of a streamed sound ended early because its file could not be read to its end, such as one whose server went away. The audio plugin publishes it.
+    struct AudioPlaybackFailed {
+        VoiceId voice = 0;
+        std::string message;
+
+        static void describe(core::TypeBuilder<AudioPlaybackFailed>& type) {
+            type.name("AudioPlaybackFailed").category(core::TypeDescriptor::Category::Event).field<&AudioPlaybackFailed::voice>("voice").field<&AudioPlaybackFailed::message>("message");
+        }
+    };
+
     // A bus of the mixer, which `addBus` and `findBus` return and which callers keep, so no call finds a bus by its name. The names of buses belong to scripts and files, and no other bus takes the id of one that was removed.
     struct BusId {
         std::uint32_t value = 0;
@@ -428,7 +438,7 @@ class Mixer final {
     // Opens the audio device again, such as after the system reset its audio services, which leaves every output it had open silent. The voices go on and play from the first frame after the device opened.
     void restartOutput();
 
-    // Takes the layout of the output when the mix follows it and the output opened with another one, which builds the mix again in that layout while the output waits: every voice goes on from its cursor with its effects, the fades of voices and buses land on their end, the tails of finished voices end, and the open taps close. Then it emits the device events that arrived, mixes and discards the seconds since the last update while the output of a mixer with a device is unavailable, releases finished voices, refreshes positional voices, measuring their velocities over those seconds, posts the fills that the voices of streamed sounds need to the I/O pool and emits `bufferingChanged` for each voice that began or ended buffering. The engine calls it once per frame.
+    // Takes the layout of the output when the mix follows it and the output opened with another one, which builds the mix again in that layout while the output waits: every voice goes on from its cursor with its effects, the fades of voices and buses land on their end, the tails of finished voices end, and the open taps close. Then it emits the device events that arrived, mixes and discards the seconds since the last update while the output of a mixer with a device is unavailable, releases finished voices, refreshes positional voices, measuring their velocities over those seconds, posts the fills that the voices of streamed sounds need to the I/O pool and emits `bufferingChanged` for each voice that began or ended buffering and `playbackFailed` for each voice whose file could not be read to its end. The engine calls it once per frame.
     void update(float deltaSeconds);
 
     [[nodiscard]] std::uint32_t getSampleRate() const noexcept;
@@ -459,6 +469,7 @@ class Mixer final {
     core::Signal<BusId> busAdded;
     core::Signal<DeviceEvent> deviceEventReceived;
     core::Signal<AudioBuffering> bufferingChanged;
+    core::Signal<const AudioPlaybackFailed&> playbackFailed;
 
     // Throw `std::invalid_argument` for the options of a play and the emitter that `play` and `setEmitter` refuse, so a caller that keeps them for later, such as a component, checks them when it takes them.
     static void requirePlayOptions(const PlayOptions& options);

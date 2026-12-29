@@ -29,6 +29,7 @@
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/audio/Mixer.hpp"
 #include "haylen/audio/Sound.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/AudioFiles.hpp"
@@ -249,16 +250,19 @@ TEST_F(StreamedSoundTest, RefusesAPlayWithinTheCooldownOfItsLimit) {
 
 TEST_F(StreamedSoundTest, EndsAVoiceWhoseReadsFail) {
     const Sound sound = stream(std::make_shared<FailingReader>(makePositions(4 * kRate), 256 * 1024));
+    std::vector<Mixer::AudioPlaybackFailed> failures;
+    const core::ScopedConnection failing(mixer.playbackFailed.connect([&failures](const Mixer::AudioPlaybackFailed& failure) { failures.push_back(failure); }));
     const Mixer::VoiceId voice = mixer.play(sound);
     const std::vector<std::uint64_t> played = listen(voice, 4 * kRate);
     EXPECT_FALSE(mixer.isActive(voice));
     EXPECT_GT(played.size(), 0U);
     EXPECT_LT(played.size(), 4 * kRate);
     EXPECT_TRUE(isContinuous(played, 4 * kRate));
-    ASSERT_TRUE(awaitJobErrors(1));
-    ASSERT_EQ(jobErrors.size(), 1U);
-    EXPECT_EQ(jobErrors.front(), "The record of the file failed its checks.");
-    jobErrors.clear();
+
+    // The app hears which voice ended early and why, and no error stops it.
+    ASSERT_EQ(failures.size(), 1U);
+    EXPECT_EQ(failures.front().voice, voice);
+    EXPECT_EQ(failures.front().message, "The record of the file failed its checks.");
 }
 
 TEST_F(StreamedSoundTest, StartsNoFillAfterAFillFailed) {
@@ -273,16 +277,10 @@ TEST_F(StreamedSoundTest, StartsNoFillAfterAFillFailed) {
         const ReaderSource::Fill fill = source.takeFill();
         ASSERT_TRUE(fill);
 
-        std::atomic<bool> failed{false};
         std::atomic<bool> done{false};
         // clang-format off
         std::thread worker([&] {
-            try {
-                fill();
-            } catch (const std::runtime_error&) {
-                failed.store(true);
-            }
-
+            fill();
             done.store(true);
         });
         // clang-format on
@@ -295,7 +293,7 @@ TEST_F(StreamedSoundTest, StartsNoFillAfterAFillFailed) {
         started += source.takeFill() ? 1 : 0;
         worker.join();
         ASSERT_TRUE(done.load());
-        ASSERT_TRUE(failed.load());
+        ASSERT_NE(source.findFailure(), nullptr);
         ASSERT_EQ(started, 0) << "A fill started after the fill of attempt " << attempt << " failed.";
     }
 }

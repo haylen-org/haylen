@@ -698,6 +698,11 @@ void MixerState::releaseFinished() {
             bufferingChanges.push_back({.voice = (*voice)->id, .buffering = false});
         }
 
+        const std::string* failure = (*voice)->readerSource ? (*voice)->readerSource->findFailure() : nullptr;
+        if (failure != nullptr && !(*voice)->stopped) {
+            playbackFailures.push_back({.voice = (*voice)->id, .message = *failure});
+        }
+
         retire(**voice);
         voice = voices.erase(voice);
     }

@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <utility>
 
 #include "audio/SoundData.hpp"
@@ -52,8 +53,11 @@ class ReaderSource final {
     // Tells whether the voice plays silence because its ring ran dry while the bytes of its file have not arrived, such as those of a file of the network.
     [[nodiscard]] bool isBuffering() const noexcept;
 
-    // Returns the job that tops the ring up on the I/O pool, while the voice has room in its ring or moved its cursor, and an empty one while a fill runs or nothing needs one. A fill that fails ends the voice and throws its failure, and no fill starts after it. The frame thread calls it once per frame.
+    // Returns the job that tops the ring up on the I/O pool, while the voice has room in its ring or moved its cursor, and an empty one while a fill runs or nothing needs one. A fill that fails ends the voice, `findFailure` tells why, and no fill starts after it. The frame thread calls it once per frame.
     [[nodiscard]] Fill takeFill();
+
+    // The reason why a fill failed, which ended the voice, or null.
+    [[nodiscard]] const std::string* findFailure() const noexcept;
 
   private:
     static const ma_data_source_vtable kVtable;

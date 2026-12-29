@@ -14,6 +14,7 @@
 #include "audio/StreamSource.hpp"
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/FrameClock.hpp"
+#include "haylen/core/Log.hpp"
 #include "haylen/math/AngleLimit.hpp"
 
 namespace haylen::audio {
@@ -1033,6 +1034,15 @@ void Mixer::update(float deltaSeconds) {
     for (const AudioBuffering& change : state->bufferingChanges) {
         try {
             bufferingChanged.emit(change);
+        } catch (...) {
+            failures.add(std::current_exception());
+        }
+    }
+
+    for (const AudioPlaybackFailed& failure : std::exchange(state->playbackFailures, {})) {
+        core::Log::warning("A streamed sound ended early, since its file could not be read. {}", failure.message);
+        try {
+            playbackFailed.emit(failure);
         } catch (...) {
             failures.add(std::current_exception());
         }
