@@ -349,7 +349,7 @@ Lays out rooms and joins them with corridors, so every room can reach every othe
 
 - The field `grid` is the `CellGrid2D` of the map, with walls `1` and floors `0`.
 - The field `rooms` is a list of `{x, y, width, height}` tables in cells.
-- The field `connections` is a list of `{first, second}` pairs. Each pair holds the positions in `rooms` of the two rooms that a corridor joins, counted from 1.
+- The field `connections` is a list of `{first, second}` tables, one for each corridor. Their `first` and `second` are the positions in `rooms` of the two rooms that the corridor joins, counted from 1.
 
 The method `'bsp'` splits the map in two again and again, puts one room in each part and joins the closest rooms of the two halves of every split. The method `'placement'` drops rooms at random free spots and joins them through the shortest set of corridors between their centers. Each corridor is an L shape between two room centers. The table `options` is optional.
 

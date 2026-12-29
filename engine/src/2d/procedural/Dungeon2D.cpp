@@ -46,7 +46,7 @@ void Dungeon2D::connect(std::size_t first, std::size_t second, math::Random& ran
         carveLine(startX, endY, endX, endY, result.grid);
     }
 
-    result.connections.emplace_back(first, second);
+    result.connections.push_back({.first = first, .second = second});
 }
 
 std::int64_t Dungeon2D::measureDistanceSquared(const Room& first, const Room& second) noexcept {

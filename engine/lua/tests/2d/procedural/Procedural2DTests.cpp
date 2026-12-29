@@ -101,7 +101,7 @@ TEST_F(Procedural2DTest, GeneratesMapsAsCellGrids) {
     )");
     // clang-format on
     EXPECT_EQ(lua("return tostring(#dungeon.rooms >= 3) .. ' ' .. tostring(#dungeon.connections == #dungeon.rooms - 1) .. ' ' .. dungeon.grid:get(first.x, first.y)"), "true true 0");
-    EXPECT_EQ(lua("return dungeon.connections[1][1] >= 1"), "true");
+    EXPECT_EQ(lua("return dungeon.connections[1].first >= 1 and dungeon.connections[1].second <= #dungeon.rooms"), "true");
 
     fixture.runLua("maze = procedural2d.maze({width = 8, height = 6, algorithm = 'kruskal', seed = 1})");
     EXPECT_EQ(lua("return maze.width .. ' ' .. maze.height .. ' ' .. maze.passageCount .. ' ' .. maze:toGrid().width"), "8 6 47 17");

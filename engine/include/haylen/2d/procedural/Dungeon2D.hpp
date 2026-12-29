@@ -49,11 +49,16 @@ class Dungeon2D final {
         int padding = 1;
     };
 
-    // Connections list the rooms each corridor joins.
+    // The positions in `rooms` of the two rooms that a corridor joins.
+    struct Connection {
+        std::size_t first = 0;
+        std::size_t second = 0;
+    };
+
     struct Result {
         spatial2d::CellGrid2D grid;
         std::vector<Room> rooms{};
-        std::vector<std::pair<std::size_t, std::size_t>> connections{};
+        std::vector<Connection> connections{};
     };
 
     // Throws `std::invalid_argument` when the room sizes are not positive and ordered or the map cannot hold one room.

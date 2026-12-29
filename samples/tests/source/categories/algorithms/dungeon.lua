@@ -148,8 +148,8 @@ function Dungeon:draw(area)
     Art.trail(self.trail, 6, 9)
     if self.showLinks then
         for _, link in ipairs(dungeon.connections) do
-            local x1, y1 = self:roomCenter(dungeon.rooms[link[1]])
-            local x2, y2 = self:roomCenter(dungeon.rooms[link[2]])
+            local x1, y1 = self:roomCenter(dungeon.rooms[link.first])
+            local x2, y2 = self:roomCenter(dungeon.rooms[link.second])
             graphics2d.drawStroke({x1, y1, x2, y2}, {width = 9, color = '#A00A2A36', cap = 'round', layer = 10})
             graphics2d.drawStroke({x1, y1, x2, y2}, {width = 5, color = '#FF5FE6F5', cap = 'round', dashes = {14, 11}, layer = 11})
         end

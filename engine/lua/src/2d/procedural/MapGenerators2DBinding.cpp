@@ -171,11 +171,11 @@ void MapGenerators2DBinding::pushDungeon(lua_State* L, haylen::procedural2d::Dun
 
     lua_createtable(L, static_cast<int>(result.connections.size()), 0);
     for (std::size_t index = 0; index < result.connections.size(); ++index) {
-        lua_createtable(L, 2, 0);
+        lua_createtable(L, 0, 2);
         lua_pushinteger(L, static_cast<lua_Integer>(result.connections[index].first) + 1);
-        lua_rawseti(L, -2, 1);
+        lua_setfield(L, -2, "first");
         lua_pushinteger(L, static_cast<lua_Integer>(result.connections[index].second) + 1);
-        lua_rawseti(L, -2, 2);
+        lua_setfield(L, -2, "second");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
 
