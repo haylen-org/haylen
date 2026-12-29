@@ -179,7 +179,16 @@ TEST_F(NodeDrawer2DTest, PausesTheEndlessParticlesThatNobodySees) {
     const auto once = light(tree->add({.position = {9000.0F, 0.0F}}), Cycle::Once);
     const auto everywhere = light(tree->add({.position = {9000.0F, 0.0F}}), Cycle::Endless, {{"pauseOffscreen", false}});
     const auto shown = light(tree->add({}), Cycle::Endless);
-    play(60);
+    const auto onceShown = light(tree->add({}), Cycle::Once);
+    std::array<int, 2> ends{};
+    for (int frame = 0; frame < 60; ++frame) {
+        play(1);
+        ends[0] += once->isAlive() ? 1 : 0;
+        ends[1] += onceShown->isAlive() ? 1 : 0;
+    }
+
+    EXPECT_NEAR(ends[0], ends[1], 1);
+    EXPECT_GT(ends[0], 12);
     EXPECT_LT(endless->getCycleTime(), 0.3);
     EXPECT_GT(endless->getCount(), 20U);
     EXPECT_FALSE(once->isAlive());

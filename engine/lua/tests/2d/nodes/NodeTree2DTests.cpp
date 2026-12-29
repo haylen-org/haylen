@@ -163,6 +163,23 @@ TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
     fixture.frames(10);
     EXPECT_EQ(fixture.lua("return tostring(particles2d.emitter(sparks:component('particles2d')).count > 0)"), "true");
 
+    // Endless particles far from every view hold still once they took their room, unless their component says that they run everywhere.
+    // clang-format off
+    fixture.runLua(R"(
+        function smoke(values)
+            local node = tree:add({x = 90000, components = {particles2d = values}})
+            particles2d.setEmitter(node:component('particles2d'), {texture = graphics.whiteTexture(), rate = 600, lifetime = 0.2, speed = 100})
+            return node:component('particles2d')
+        end
+        function place(component) return particles2d.emitter(component):positions()[1].x end
+        resting, running = smoke({}), smoke({pauseOffscreen = false})
+    )");
+    // clang-format on
+    fixture.frames(60);
+    fixture.runLua("before = {place(resting), place(running)}");
+    fixture.frames(1);
+    EXPECT_EQ(fixture.lua("return tostring(place(resting) == before[1]) .. ' ' .. tostring(place(running) == before[2])"), "true false");
+
     // A component plays the emitters of an effect that code gives it.
     fixture.runLua("flash = tree:add({components = {particles2d = {}}}) particles2d.setEffect(flash:component('particles2d'), require('haylen.assets').load('effects/spark.particles'))");
     fixture.frames(2);

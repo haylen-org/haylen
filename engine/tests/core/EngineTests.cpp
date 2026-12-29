@@ -229,9 +229,11 @@ TEST_F(EngineTest, RunsEveryStepOfTheTicksThatTheRuntimePaces) {
 
         fixture.engine().getWindow().setFrameRate(30);
         EXPECT_EQ(fixture.engine().getWindow().getFrameRate(), rate);
-        fixture.frames(rate * 10, 1.0 / rate);
-        EXPECT_NEAR(plugin->fixedSteps, 600, 1) << rate;
-        EXPECT_NEAR(fixture.engine().getClock().getElapsed(), 10.0, 1e-6) << rate;
+        // A server of 4 ticks plays a whole hour, so nothing adds up over a long match.
+        const int seconds = rate == 4 ? 3600 : 10;
+        fixture.frames(rate * seconds, 1.0 / rate);
+        EXPECT_NEAR(plugin->fixedSteps, seconds * 60, 1) << rate;
+        EXPECT_NEAR(fixture.engine().getClock().getElapsed(), seconds, 1e-6) << rate;
     }
 }
 
