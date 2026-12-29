@@ -23867,7 +23867,7 @@ A linguagem de shader ganha uma chave que não multiplica as variantes. No Metal
 - **Type:** performance
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** No `main` desde 29/12: a limpeza anda em passos no fim de cada quadro e por inteiro na troca de cenas. Faltam as medidas na Apple TV e no celular e a de uma hora.
+- **Progress:** No Moto, o registro de cada passo mostra que o motor não percebe quando o próprio Lua termina uma limpeza, e começa outra em seguida, até sete vezes. Cada uma traz dois pedaços de 5 a 10 ms que o Lua não divide. O conserto avisa o fim de cada limpeza e está sendo escrito, com medida antes e depois.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
@@ -27127,6 +27127,7 @@ Um programa de vídeo desempacota o bloco inteiro de cada estágio que usa, hoje
 - **Type:** bug
 - **Priority:** critical
 - **Complexity:** 6/10
+- **Progress:** Causa achada com o vigia de memória do Android: um dedo sai da tela, outro toca logo no quadro seguinte, e a lista de áreas que rolam é esvaziada enquanto o arraste antigo continua valendo. O movimento é somado numa posição que não existe mais e estraga a memória do app. A pessoa também vê o segundo gesto não rolar nada. Acontece em qualquer plataforma. O conserto está sendo escrito: um toque novo termina o arraste do anterior.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
