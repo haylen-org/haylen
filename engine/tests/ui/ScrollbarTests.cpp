@@ -84,17 +84,14 @@ class ScrollbarTest : public ::testing::Test, public test::UiFixture {
         return std::min(density.x, density.y) / getFixture().device().getDpiScale();
     }
 
-    // Writes the top of the last text that each frame draws, the lines of a text area in these tests, until the connection of the overlay ends.
-    core::Connection followTextTop(float& top) {
-        // clang-format off
-        return getEngine().getService<graphics2d::Renderer2D>().addCanvasOverlay([&top](graphics2d::Renderer2D& drawing) {
-            drawing.visitDrawn([&top](const graphics2d::Renderer2D::Drawn& drawn) {
-                if (drawn.text) {
-                    top = math::Geometry2D::bounds(drawn.corners).y;
-                }
-            });
-        });
-        // clang-format on
+    // The top of the last text of the last frame, the lines of a text area in these tests, wherever its area clipped it.
+    [[nodiscard]] float getTextTop() {
+        const std::vector<DrawListPlayer::DrawnText> texts = inspect(getUi()).texts;
+        if (texts.empty()) {
+            throw std::logic_error("The last frame drew no text.");
+        }
+
+        return texts.back().origin.y;
     }
 
     // The box of the shapes the UI drew in a color inside an area in the last frame.
@@ -268,14 +265,10 @@ TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithAFinger) {
     auto gui = mount(marked(R"({"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": ")" + std::string(kNotes) + R"("})"));
     frames(2);
     const math::Rect2D field = getBounds(*gui, "notes");
-    float top = 0.0F;
-    core::Connection overlay = followTextTop(top);
-    frames();
-    const float before = top;
+    const float before = getTextTop();
 
     swipe(field.getCenter() + math::Vec2{0.0F, 40.0F}, field.getCenter() - math::Vec2{0.0F, 60.0F});
-    overlay.disconnect();
-    EXPECT_LT(top, before - 60.0F);
+    EXPECT_LT(getTextTop(), before - 60.0F);
     EXPECT_FALSE(getUi().getBackend().isEditingText());
 }
 
@@ -427,13 +420,9 @@ TEST_F(ScrollbarTest, ScrollsTheTextOfATextAreaWithItsBar) {
     const math::Rect2D thumb = findBar(field);
 
     // The thumb of a field that is not edited drags its text, which the field draws higher the further the thumb goes.
-    float top = 0.0F;
-    core::Connection overlay = followTextTop(top);
-    frames();
-    const float before = top;
+    const float before = getTextTop();
     drag(thumb.getCenter(), {thumb.getCenter().x, field.getBottom()});
-    overlay.disconnect();
-    EXPECT_LT(top, before - field.height);
+    EXPECT_LT(getTextTop(), before - field.height);
 }
 
 // A text area fades its lines out along the edge where more of them continue, like the other areas that scroll, and only there, over the box its text is cut to.
@@ -461,8 +450,6 @@ TEST_F(ScrollbarTest, ScrollsATextAreaWithTheMomentumOfATrackpad) {
     auto gui = mount(marked(R"({"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": ")" + std::string(kNotes) + R"("})"));
     frames(2);
     const math::Vec2 inside = getBounds(*gui, "notes").getCenter();
-    float top = 0.0F;
-    core::Connection overlay = followTextTop(top);
     // clang-format off
     const auto scroll = [&](float distance, Phase phase) {
         pointer(platform::Event::Type::MouseMove, inside);
@@ -478,32 +465,27 @@ TEST_F(ScrollbarTest, ScrollsATextAreaWithTheMomentumOfATrackpad) {
     scroll(0.0F, Phase::Began);
     scroll(-10.0F, Phase::Changed);
     scroll(0.0F, Phase::Ended);
-    const float lifted = top;
+    const float lifted = getTextTop();
 
     for (int step = 0; step < 5; ++step) {
         scroll(-10.0F, Phase::Momentum);
     }
 
-    overlay.disconnect();
-    EXPECT_NEAR(top, lifted - 50.0F, 1.0F);
+    EXPECT_NEAR(getTextTop(), lifted - 50.0F, 1.0F);
 }
 
 // A step of a wheel glides the lines of a text area to their place, as it glides every other area that scrolls.
 TEST_F(ScrollbarTest, GlidesTheTextOfATextAreaByTheStepsOfAWheel) {
     auto gui = mount(marked(R"({"kind": "textArea", "id": "notes", "width": 400, "rows": 4, "value": ")" + std::string(kNotes) + R"("})"));
     frames(2);
-    float top = 0.0F;
-    core::Connection overlay = followTextTop(top);
-    frames();
-    const float before = top;
+    const float before = getTextTop();
 
     // The wheel reaches the area in the frame after it turns.
     wheel(getBounds(*gui, "notes").getCenter(), -1.0F);
     frames();
-    const float started = before - top;
+    const float started = before - getTextTop();
     frames(60);
-    const float settled = before - top;
-    overlay.disconnect();
+    const float settled = before - getTextTop();
     EXPECT_GT(started, 0.0F);
     EXPECT_LT(started, settled * 0.5F);
     EXPECT_NEAR(settled, getUi().getTheme().getMetric(Theme::Metric::ScrollLine), 0.5F);

@@ -62,10 +62,54 @@ GpuInstance2D TextPainter2D::makeGlyph(const text::Font::Place& at, SpriteInstan
     return GpuInstance2D::makeGlyph(*at.page->getResource(), instance, parameters);
 }
 
+// The pivot lies inside the quad, so no corner of a turned quad lies further from it than the diagonal and the lean of the quad.
+bool TextPainter2D::isShown(const SpriteInstance2D& quad, float skew) const noexcept {
+    if (!target.shown) {
+        return true;
+    }
+
+    const float lean = std::fabs(skew * quad.size.y);
+    if (quad.rotation != 0.0F) {
+        const float reach = quad.size.getLength() + lean;
+        return target.shown->intersects(math::Rect2D::fromCenter(quad.position, {reach * 2.0F, reach * 2.0F}));
+    }
+
+    const math::Vec2 first = quad.position - quad.size * quad.pivot;
+    const math::Vec2 second = first + quad.size;
+    const math::Vec2 low = math::Vec2::min(first, second);
+    const math::Vec2 high = math::Vec2::max(first, second);
+    return target.shown->intersects(math::Rect2D::fromMinMax({low.x - lean, low.y}, {high.x + lean, high.y}));
+}
+
+// A glyph that the clip hides asks its font for no place, so it brings no page of the font back.
+void TextPainter2D::addGlyph(Program2D program, text::Font& font, const text::Layout::Glyph& glyph, const SpriteInstance2D& placed, const GpuInstance2D::TextParameters& parameters) {
+    if (!isShown(placed, parameters.skew)) {
+        return;
+    }
+
+    const text::Font::Place at = font.place(glyph);
+    if (at.page != nullptr) {
+        add(program, *at.page, makeGlyph(at, placed, parameters));
+    }
+}
+
 // A glyph with a gradient takes the record of its gradient right after its own.
-void TextPainter2D::addGradientGlyph(const graphics::Texture& page, const GpuInstance2D& glyph, const GpuInstance2D& gradient) {
-    Batch& batch = add(Program2D::GradientText, page, glyph);
-    FrameStorage2D::append(batch.instances, gradient);
+void TextPainter2D::addGradientGlyph(text::Font& font, const text::Layout& layout, const text::Layout::Glyph& glyph, const SpriteInstance2D& placed, const GpuInstance2D::TextParameters& parameters, const text::Gradient& gradient) {
+    if (!isShown(placed, parameters.skew)) {
+        return;
+    }
+
+    const text::Font::Place at = font.place(glyph);
+    if (at.page != nullptr) {
+        Batch& batch = add(Program2D::GradientText, *at.page, makeGlyph(at, placed, parameters));
+        FrameStorage2D::append(batch.instances, makeGradient(layout, glyph, gradient));
+    }
+}
+
+void TextPainter2D::addBox(const SpriteInstance2D& placed) {
+    if (isShown(placed, 0.0F)) {
+        add(Program2D::Sprite, white, GpuInstance2D::make(*white.getResource(), placed));
+    }
 }
 
 // A gradient runs across the box of the line of the glyph, or across the block for a glyph outside every line, and reaches 0 and 1 at the corners furthest along its direction. The position along it is linear in the point of the layout, so it is linear in the point of the canvas too, through the inverse of the scale and the rotation that place the glyph.
@@ -84,6 +128,10 @@ GpuInstance2D TextPainter2D::makeGradient(const text::Layout& layout, const text
 
 // A color glyph draws the raster of its vector image that suits the pixels its quad covers, through the sprite program.
 void TextPainter2D::addColorGlyph(const text::Layout::Glyph& glyph, SpriteInstance2D instance) {
+    if (!isShown(instance, 0.0F)) {
+        return;
+    }
+
     const math::Vec2 natural = glyph.image.getSize();
     const float scale = std::max(std::fabs(instance.size.x) / natural.x, std::fabs(instance.size.y) / natural.y) * target.pixelsPerUnit;
     if (!(scale > 0.0F && std::isfinite(scale))) {
@@ -181,26 +229,20 @@ void TextPainter2D::paintPlainGlyphs(const text::Layout& layout, const text::Sty
             parameters.outline = outline;
         }
 
-        const text::Font::Place at = look.font->place(glyph);
-        if (at.page == nullptr) {
-            continue;
-        }
-
         SpriteInstance2D instance = placeGlyph(glyph, {}, color, flash);
         instance.position += moved;
         if (layer == Layer::Fill && field && style.gradient) {
-            const GpuInstance2D gradient = makeGradient(layout, glyph, *style.gradient);
-            addGradientGlyph(*at.page, makeGlyph(at, instance, parameters), gradient);
+            addGradientGlyph(*look.font, layout, glyph, instance, parameters, *style.gradient);
             continue;
         }
 
         const Program2D program = field ? Program2D::Text : Program2D::Sprite;
-        add(program, *at.page, makeGlyph(at, instance, parameters));
+        addGlyph(program, *look.font, glyph, instance, parameters);
 
         if (look.emboldenOffset > 0.0F) {
             SpriteInstance2D copy = placeGlyph(glyph, {look.emboldenOffset, 0.0F}, color, flash);
             copy.position += moved;
-            add(program, *at.page, makeGlyph(at, copy, parameters));
+            addGlyph(program, *look.font, glyph, copy, parameters);
         }
     }
 }
@@ -314,7 +356,9 @@ void TextPainter2D::paintRichLayers(const text::Layout& layout) {
         if (image.visible && isOnPath(middle)) {
             const Frame frame = getFrame(middle);
             const SpriteInstance2D placed{.position = place(image.rect.getMin(), frame), .size = image.rect.getSize() * blockScale, .source = image.source, .pivot = {}, .rotation = frame.rotation, .color = image.color * blockTint};
-            add(Program2D::Sprite, image.texture, GpuInstance2D::make(*image.texture.getResource(), placed));
+            if (isShown(placed, 0.0F)) {
+                add(Program2D::Sprite, image.texture, GpuInstance2D::make(*image.texture.getResource(), placed));
+            }
         }
     }
 
@@ -338,7 +382,7 @@ void TextPainter2D::paintBoxes(const text::Layout& layout, bool underText, math:
         }
 
         const SpriteInstance2D placed{.position = place(box.rect.getMin(), getBlockFrame()), .size = box.rect.getSize() * blockScale, .pivot = {}, .rotation = blockRotation, .color = box.color * tint};
-        add(Program2D::Sprite, white, GpuInstance2D::make(*white.getResource(), placed));
+        addBox(placed);
     }
 }
 
@@ -368,7 +412,7 @@ void TextPainter2D::paintBoxOnPath(const math::Rect2D& rect, math::Color color) 
         const TextPath2D::Frame at = path->getFrame(from);
         const math::Vec2 down{-at.tangent.y, at.tangent.x};
         const SpriteInstance2D placed{.position = at.point + down * lift, .size = {end - from, height}, .pivot = {}, .rotation = std::atan2(at.tangent.y, at.tangent.x), .color = color};
-        add(Program2D::Sprite, white, GpuInstance2D::make(*white.getResource(), placed));
+        addBox(placed);
         from = end;
     }
 }
@@ -386,14 +430,9 @@ void TextPainter2D::paintGlows(const text::Layout& layout) {
         GpuInstance2D::TextParameters glow = getParameters(look, glyph);
         glow.outline = look.font->toDistance(look.outlineWidth + half, look.size);
         glow.softness = look.font->toDistance(half, look.size);
-        const text::Font::Place at = look.font->place(glyph);
-        if (at.page == nullptr) {
-            continue;
-        }
-
         const math::Color color = look.glow->color.withAlpha(look.glow->color.a * glyph.color.a);
         const SpriteInstance2D placed = placeGlyph(glyph, {}, math::Color::transparent(), color);
-        add(Program2D::Text, *at.page, makeGlyph(at, placed, glow));
+        addGlyph(Program2D::Text, *look.font, glyph, placed, glow);
     }
 }
 
@@ -417,13 +456,8 @@ void TextPainter2D::paintShadows(const text::Layout& layout) {
         GpuInstance2D::TextParameters shadow = getParameters(look, glyph);
         shadow.outline = outline;
         shadow.softness = look.font->toDistance(look.shadow->blur, look.size);
-        const text::Font::Place at = look.font->place(glyph);
-        if (at.page == nullptr) {
-            continue;
-        }
-
         const SpriteInstance2D placed = placeGlyph(glyph, look.shadow->offset, color, flash);
-        add(field ? Program2D::Text : Program2D::Sprite, *at.page, makeGlyph(at, placed, shadow));
+        addGlyph(field ? Program2D::Text : Program2D::Sprite, *look.font, glyph, placed, shadow);
     }
 }
 
@@ -440,13 +474,8 @@ void TextPainter2D::paintOutlines(const text::Layout& layout) {
         const math::Color flash = look.outlineColor.withAlpha(look.outlineColor.a * glyph.color.a);
         GpuInstance2D::TextParameters parameters = getParameters(look, glyph);
         parameters.outline = outline;
-        const text::Font::Place at = look.font->place(glyph);
-        if (at.page == nullptr) {
-            continue;
-        }
-
         const SpriteInstance2D placed = placeGlyph(glyph, {}, math::Color::transparent(), flash);
-        add(Program2D::Text, *at.page, makeGlyph(at, placed, parameters));
+        addGlyph(Program2D::Text, *look.font, glyph, placed, parameters);
     }
 }
 
@@ -465,23 +494,18 @@ void TextPainter2D::paintGlyphs(const text::Layout& layout) {
 
         const text::Layout::Look& look = layout.looks[glyph.look];
         const GpuInstance2D::TextParameters parameters = getParameters(look, glyph);
-        const text::Font::Place at = look.font->place(glyph);
-        if (at.page == nullptr) {
-            continue;
-        }
-
-        const GpuInstance2D placed = makeGlyph(at, placeGlyph(glyph, {}, glyph.color, math::Color::transparent()), parameters);
+        const SpriteInstance2D placed = placeGlyph(glyph, {}, glyph.color, math::Color::transparent());
         if (look.gradient && look.font->isDistanceField()) {
-            addGradientGlyph(*at.page, placed, makeGradient(layout, glyph, *look.gradient));
+            addGradientGlyph(*look.font, layout, glyph, placed, parameters, *look.gradient);
             continue;
         }
 
         const Program2D program = look.font->isDistanceField() ? Program2D::Text : Program2D::Sprite;
-        add(program, *at.page, placed);
+        addGlyph(program, *look.font, glyph, placed, parameters);
 
         if (look.emboldenOffset > 0.0F) {
             const SpriteInstance2D copy = placeGlyph(glyph, {look.emboldenOffset, 0.0F}, glyph.color, math::Color::transparent());
-            add(program, *at.page, makeGlyph(at, copy, parameters));
+            addGlyph(program, *look.font, glyph, copy, parameters);
         }
     }
 }

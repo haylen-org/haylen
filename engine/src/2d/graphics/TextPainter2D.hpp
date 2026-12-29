@@ -39,10 +39,11 @@ class TextPainter2D final {
         [[nodiscard]] float snapY(float y) const noexcept;
     };
 
-    // The canvas a paint draws into: how many of its pixels one of its units covers, which sizes the rasters of color glyphs, and the frame that draws them, which keeps their atlas pages in use.
+    // The canvas a paint draws into: how many of its pixels one of its units covers, which sizes the rasters of color glyphs, the frame that draws them, which keeps their atlas pages in use, and the area that shows, outside which a paint leaves its glyphs and boxes out, or nothing where the whole text draws.
     struct Target {
         float pixelsPerUnit = 1.0F;
         std::uint64_t frame = 0;
+        std::optional<math::Rect2D> shown{};
     };
 
     TextPainter2D(graphics::Texture whiteTexture, VectorAtlas2D& vectorAtlas);
@@ -94,8 +95,14 @@ class TextPainter2D final {
 
     // The instance of a glyph that shows the place where its image lies now.
     [[nodiscard]] static GpuInstance2D makeGlyph(const text::Font::Place& at, SpriteInstance2D instance, const GpuInstance2D::TextParameters& parameters);
+
+    // Tells whether a quad reaches into the area that shows, leaning by the skew around its pivot.
+    [[nodiscard]] bool isShown(const SpriteInstance2D& quad, float skew) const noexcept;
+
     Batch& add(Program2D requested, const graphics::Texture& texture, const GpuInstance2D& instance);
-    void addGradientGlyph(const graphics::Texture& page, const GpuInstance2D& glyph, const GpuInstance2D& gradient);
+    void addGlyph(Program2D program, text::Font& font, const text::Layout::Glyph& glyph, const SpriteInstance2D& placed, const GpuInstance2D::TextParameters& parameters);
+    void addGradientGlyph(text::Font& font, const text::Layout& layout, const text::Layout::Glyph& glyph, const SpriteInstance2D& placed, const GpuInstance2D::TextParameters& parameters, const text::Gradient& gradient);
+    void addBox(const SpriteInstance2D& placed);
     [[nodiscard]] GpuInstance2D makeGradient(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Gradient& gradient) const noexcept;
     void paintPlainLayers(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors);
     void paintRichLayers(const text::Layout& layout);

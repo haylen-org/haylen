@@ -443,12 +443,12 @@ void Renderer2D::draw(const Sprite2D& sprite) {
     DrawItem2D* item = nullptr;
     if (sprite.order.partMask.isValid()) {
         const std::array<GpuInstance2D, 2> recolored{gpu, GpuInstance2D::makeParts(sprite.partColors)};
-        item = &state->addInstances(Program2D::Recolor, sprite.order, sprite.texture, recolored, sprite.position.y);
+        item = state->addInstances(Program2D::Recolor, sprite.order, sprite.texture, recolored, sprite.position.y);
     } else {
-        item = &state->addInstances(Program2D::Sprite, sprite.order, sprite.texture, std::span(&gpu, 1), sprite.position.y);
+        item = state->addInstances(Program2D::Sprite, sprite.order, sprite.texture, std::span(&gpu, 1), sprite.position.y);
     }
 
-    if (sprite.outline) {
+    if (item != nullptr && sprite.outline) {
         state->addOutline(*item, sprite.outline, sprite.texture, instance);
     }
 }

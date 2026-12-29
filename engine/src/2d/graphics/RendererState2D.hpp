@@ -404,7 +404,18 @@ struct RendererState2D {
     // Scales the coverage of the instances or vertices a distortion draw recorded by its distortion, so their alpha adds up in the distortion map.
     static void scaleCoverage(std::span<GpuInstance2D> data, Program2D program, float distortion) noexcept;
     static void scaleCoverage(std::span<GpuVertex2D> data, float distortion) noexcept;
-    DrawItem2D& addInstances(Program2D program, const DrawOrder2D& order, const graphics::Texture& texture, std::span<const GpuInstance2D> data, float standingY, std::uint8_t features = 0);
+
+    // Returns the area of the open clip in the units of the draws, grown by a pixel of the canvas, since the edges of a clip land on whole pixels, or nothing while no clip is open.
+    [[nodiscard]] std::optional<math::Rect2D> getClippedArea();
+
+    // Tells whether an instance of a draw reaches into the open clip. The quad of an effect grows in its shader and a material may bring a vertex shader that moves the quads, so their draws always count as shown.
+    [[nodiscard]] bool isShown(Program2D program, const DrawOrder2D& order, std::span<const GpuInstance2D> data);
+
+    // Tells the same of the triangles of a mesh.
+    [[nodiscard]] bool isShown(const DrawOrder2D& order, std::span<const GpuVertex2D> meshVertices);
+
+    // Records a draw of instances and returns its item, or null for a draw that the open clip hides whole, which records nothing.
+    DrawItem2D* addInstances(Program2D program, const DrawOrder2D& order, const graphics::Texture& texture, std::span<const GpuInstance2D> data, float standingY, std::uint8_t features = 0);
 
     // Makes the instances of the item draw the strip of the outline, mirrored as the sprite flips, instead of the quad, which stays for a sprite drawn so small that its mipmaps fill about all of it.
     void addOutline(DrawItem2D& item, const std::shared_ptr<const graphics::ImageOutline>& outline, const graphics::Texture& texture, const SpriteInstance2D& sprite);
@@ -437,7 +448,7 @@ struct RendererState2D {
     // Returns a progressive blur of the open canvas as the frame draws it, with its radii in pixels of the destination and its area, given in the coordinates of the pushed transforms, in the units of the canvas.
     [[nodiscard]] BlurDraw2D makeProgressiveBlur(const BlurMap2D& map, float radius, const std::optional<math::Transform2D>& area);
 
-    // Meshes stand on their lowest vertex unless the draw names the y it stands on.
+    // Meshes stand on their lowest vertex unless the draw names the y it stands on, and one that the open clip hides whole records nothing.
     void addMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder2D& order, std::optional<float> standingY = std::nullopt);
 
     // Adds a mesh placed by the transform, which stands on the y.

@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/DrawList2D.hpp"
+#include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/Shape2D.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Key.hpp"
@@ -19,6 +20,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/Context.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Theme.hpp"
 #include "haylen/ui/Transform.hpp"
@@ -121,6 +123,24 @@ TEST_F(PaintTest, RecordsAndAllocatesNothingInARepeatedFrame) {
     const std::uint64_t records = countRecords(*gui);
     EXPECT_EQ(trackFrames(10), empty);
     EXPECT_EQ(countRecords(*gui), records);
+}
+
+// A page in an area that scrolls sends what the area shows alone, so a page of hundreds of controls costs the GPU what a short one does.
+TEST_F(PaintTest, SendsOnlyWhatAnAreaThatScrollsShows) {
+    // clang-format off
+    const auto count = [this](int rows) {
+        auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 300, "children": [{"kind": "column", "gap": 8, "children": [)" + labels(rows) + R"(]}]})");
+        gui->command(getUi().getContext(), "page", "scrollTo", core::Json{{"offset", 200}, {"animated", false}});
+        frames(4);
+        const std::size_t sent = getEngine().getService<graphics2d::Renderer2D>().getStats().instances;
+        getUi().unmount(*gui);
+        return sent;
+    };
+    // clang-format on
+
+    const std::size_t instances = count(60);
+    EXPECT_GT(instances, 0U);
+    EXPECT_EQ(count(99), instances);
 }
 
 // A GUI that arranges, records or moves more than plain controls allocates nothing more than a frame without it once it rests.

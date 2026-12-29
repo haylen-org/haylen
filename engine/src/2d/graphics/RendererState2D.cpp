@@ -276,7 +276,7 @@ math::Vec2 RendererState2D::getAxisPixels(const math::Transform2D& placement) {
 }
 
 TextPainter2D::Target RendererState2D::getTextTarget() {
-    return {.pixelsPerUnit = getPixelsPerUnit(), .frame = frame};
+    return {.pixelsPerUnit = getPixelsPerUnit(), .frame = frame, .shown = getClippedArea()};
 }
 
 void RendererState2D::addText(const DrawOrder2D& order, float sortY) {
@@ -799,7 +799,60 @@ DrawItem2D& RendererState2D::addItem(Program2D program, const DrawOrder2D& order
     return FrameStorage2D::append(items, item);
 }
 
-DrawItem2D& RendererState2D::addInstances(Program2D program, const DrawOrder2D& order, const graphics::Texture& texture, std::span<const GpuInstance2D> data, float standingY, std::uint8_t features) {
+std::optional<math::Rect2D> RendererState2D::getClippedArea() {
+    if (clipStack.empty()) {
+        return std::nullopt;
+    }
+
+    const math::Rect2D shown = clips[clipStack.back() - 1U].expanded(getCanvasPixelSize());
+    const math::Transform2D inverse = transform.getInverse();
+    const std::array<math::Vec2, 4> corners{inverse.apply(shown.getMin()), inverse.apply({shown.getRight(), shown.y}), inverse.apply(shown.getMax()), inverse.apply({shown.x, shown.getBottom()})};
+    return math::Geometry2D::bounds(corners);
+}
+
+// The programs whose draws take a second record for each quad keep it right after the quad, and a box and its shadow are one quad with all of their records.
+bool RendererState2D::isShown(Program2D program, const DrawOrder2D& order, std::span<const GpuInstance2D> data) {
+    const std::optional<math::Rect2D> area = order.material.isValid() || program == Program2D::Effect ? std::nullopt : getClippedArea();
+    if (!area) {
+        return true;
+    }
+
+    if (program == Program2D::Box || program == Program2D::BoxShadow) {
+        return area->intersects(BoxInstance2D::getBounds(data, program == Program2D::BoxShadow));
+    }
+
+    const bool paired = program == Program2D::Recolor || program == Program2D::GradientText;
+    for (std::size_t index = 0; index < data.size(); index += paired ? 2 : 1) {
+        if (area->intersects(program == Program2D::Shape ? data[index].getShapeBounds() : data[index].getBounds())) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool RendererState2D::isShown(const DrawOrder2D& order, std::span<const GpuVertex2D> meshVertices) {
+    const std::optional<math::Rect2D> area = order.material.isValid() ? std::nullopt : getClippedArea();
+    if (!area) {
+        return true;
+    }
+
+    math::Vec2 low{meshVertices.front().position[0], meshVertices.front().position[1]};
+    math::Vec2 high = low;
+    for (const GpuVertex2D& vertex : meshVertices) {
+        const math::Vec2 position{vertex.position[0], vertex.position[1]};
+        low = math::Vec2::min(low, position);
+        high = math::Vec2::max(high, position);
+    }
+
+    return area->intersects(math::Rect2D::fromMinMax(low, high));
+}
+
+DrawItem2D* RendererState2D::addInstances(Program2D program, const DrawOrder2D& order, const graphics::Texture& texture, std::span<const GpuInstance2D> data, float standingY, std::uint8_t features) {
+    if (!isShown(program, order, data)) {
+        return nullptr;
+    }
+
     retain(texture);
     DrawItem2D& item = addItem(program, order, texture.getResource().get(), standingY);
     item.features = features;
@@ -820,7 +873,7 @@ DrawItem2D& RendererState2D::addInstances(Program2D program, const DrawOrder2D& 
         stats.sprites += program == Program2D::Recolor || program == Program2D::Effect || program == Program2D::GradientText ? data.size() / 2 : data.size();
     }
 
-    return item;
+    return &item;
 }
 
 // The vertex stage looks a corner up mirrored first and with its axes swapped last, so the strip swaps first and mirrors last to put each corner of the outline where the quad shows it. The strip goes from side to side across the polygon, which a convex polygon allows.
@@ -900,7 +953,9 @@ void RendererState2D::addShape(const Shape2D& shape, const DrawOrder2D& order) {
     const GpuInstance2D packed = GpuInstance2D::makeShape(shape, getPixelSize() + shape.softness * 0.5F);
     const math::Vec2 half = shape.bounds.getSize() * 0.5F;
     const float lowest = shape.bounds.getCenter().y + std::fabs(std::sin(shape.rotation)) * half.x + std::fabs(std::cos(shape.rotation)) * half.y;
-    addInstances(Program2D::Shape, order, texture, std::span(&packed, 1), lowest).part = getPart(shape);
+    if (DrawItem2D* const item = addInstances(Program2D::Shape, order, texture, std::span(&packed, 1), lowest)) {
+        item->part = getPart(shape);
+    }
 }
 
 math::Rect2D RendererState2D::getTexturePart(const Shape2D& shape) noexcept {
@@ -1089,7 +1144,7 @@ void RendererState2D::scaleCoverage(std::span<GpuVertex2D> data, float distortio
 }
 
 void RendererState2D::addMesh(const graphics::Texture& texture, std::span<const GpuVertex2D> meshVertices, std::span<const std::uint32_t> meshIndices, const DrawOrder2D& order, std::optional<float> standingY) {
-    if (meshVertices.empty() || meshIndices.empty()) {
+    if (meshVertices.empty() || meshIndices.empty() || !isShown(order, meshVertices)) {
         return;
     }
 

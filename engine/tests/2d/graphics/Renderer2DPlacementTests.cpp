@@ -11,6 +11,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -121,6 +122,19 @@ class Renderer2DPlacementTest : public ::testing::Test {
     [[nodiscard]] math::Vec2 projectScreen(math::Vec2 point) {
         const math::Rect2D visible = fixture.engine().getService<graphics::Viewport>().getVisibleRect();
         return {(point.x - visible.x) * 2.0F / visible.width - 1.0F, 1.0F - (point.y - visible.y) * 2.0F / visible.height};
+    }
+
+    // Draws one frame whose draws lie inside the clip from 100 to 200 on both axes and returns what it sent to the GPU.
+    [[nodiscard]] Renderer2D::Stats drawClipped(const std::function<void(Renderer2D&)>& draw) {
+        // clang-format off
+        static_cast<void>(drawFrame([&draw](Renderer2D& drawing) {
+            drawing.beginScreen();
+            drawing.pushClip({100.0F, 100.0F, 100.0F, 100.0F});
+            draw(drawing);
+            drawing.popClip();
+        }));
+        // clang-format on
+        return renderer().getStats();
     }
 
     // Draws one of every kind of draw that a transform places.
@@ -253,6 +267,78 @@ TEST_F(Renderer2DPlacementTest, ClipsInTheCoordinatesOfTheTransform) {
     ASSERT_EQ(drawn.size(), 2U);
     EXPECT_GT(drawn[0].scissor.width, 0.0F);
     EXPECT_EQ(drawn[1].scissor, drawn[0].scissor);
+}
+
+// A page that scrolls holds far more than its view shows, so a draw that its clip hides whole sends nothing to the GPU, wherever its transform puts it.
+TEST_F(Renderer2DPlacementTest, SendsNothingOfTheDrawsThatTheirClipHides) {
+    // clang-format off
+    const auto drawAt = [this](math::Vec2 place) {
+        return drawClipped([this, place](Renderer2D& drawing) {
+            drawing.pushTransform(math::Transform2D::translation(place));
+            drawEveryKind(drawing);
+            drawing.popTransform();
+        });
+    };
+    // clang-format on
+
+    const Renderer2D::Stats empty = drawClipped([](Renderer2D&) {});
+    const Renderer2D::Stats shown = drawAt({120.0F, 120.0F});
+    EXPECT_GT(shown.instances, empty.instances);
+    EXPECT_GT(shown.vertices, empty.vertices);
+
+    for (const math::Vec2 place : {math::Vec2{120.0F, 40.0F}, math::Vec2{120.0F, 260.0F}, math::Vec2{20.0F, 120.0F}, math::Vec2{260.0F, 120.0F}}) {
+        const Renderer2D::Stats hidden = drawAt(place);
+        EXPECT_EQ(hidden.instances, empty.instances) << place.x << ", " << place.y;
+        EXPECT_EQ(hidden.vertices, empty.vertices) << place.x << ", " << place.y;
+        EXPECT_EQ(hidden.drawCalls, empty.drawCalls) << place.x << ", " << place.y;
+    }
+}
+
+// What lies outside a clip still draws where its soft edge, its shadow, its outline or a turned corner reaches into the clip.
+TEST_F(Renderer2DPlacementTest, KeepsTheDrawsThatReachIntoTheirClip) {
+    const std::shared_ptr<text::Font> font = fixture.engine().getService<text::FontLibrary>().getDefaultFont();
+    Box2D shadowed;
+    shadowed.background.color = math::Color::white();
+    shadowed.shadows.push_back({.offset = {0.0F, 8.0F}, .blur = 8.0F});
+    Box2D outlined;
+    outlined.background.color = math::Color::white();
+    outlined.outline.width = 4.0F;
+    outlined.outline.offset = 4.0F;
+    const std::vector<std::pair<const char*, std::function<void(Renderer2D&)>>> draws{
+        // clang-format off
+        {"soft edge", [](Renderer2D& drawing) { drawing.drawShape({.bounds = {120.0F, 70.0F, 40.0F, 26.0F}, .color = math::Color::white(), .softness = 10.0F}); }},
+        {"shadow of a box", [&shadowed](Renderer2D& drawing) { drawing.drawBox({120.0F, 70.0F, 40.0F, 20.0F}, shadowed); }},
+        {"outline of a box", [&outlined](Renderer2D& drawing) { drawing.drawBox({120.0F, 70.0F, 40.0F, 24.0F}, outlined); }},
+        {"turned corner", [this](Renderer2D& drawing) { drawing.draw({.texture = texture, .position = {120.0F, 76.0F}, .size = {40.0F, 40.0F}, .pivot = {0.5F, 0.5F}, .rotation = 0.8F}); }},
+        {"glow of a sprite", [this](Renderer2D& drawing) { drawing.draw({.texture = texture, .position = {120.0F, 60.0F}, .size = {38.0F, 38.0F}, .effect = {.glowSize = 4.0F}}); }},
+        {"shadow of a text", [&font](Renderer2D& drawing) { drawing.drawText(*font, "Reach", {120.0F, 40.0F}, {.size = 12.0F, .shadowOffset = {0.0F, 80.0F}, .shadowColor = math::Color::black()}); }},
+        // clang-format on
+    };
+
+    const std::size_t empty = drawClipped([](Renderer2D&) {}).instances;
+    for (const auto& [name, draw] : draws) {
+        EXPECT_GT(drawClipped(draw).instances, empty) << name;
+    }
+}
+
+// A long text sends the lines that its clip shows alone, so a page of terms costs what a few lines of it cost.
+TEST_F(Renderer2DPlacementTest, SendsOnlyTheLinesOfATextThatItsClipShows) {
+    const std::shared_ptr<text::Font> font = fixture.engine().getService<text::FontLibrary>().getDefaultFont();
+    // clang-format off
+    const auto drawLines = [this, &font](int count, float top) {
+        std::string lines;
+        for (int line = 0; line < count; ++line) {
+            lines += "harbor\n";
+        }
+
+        return drawClipped([&](Renderer2D& drawing) { drawing.drawText(*font, lines, {120.0F, top}, {.size = 10.0F}); }).instances;
+    };
+    // clang-format on
+
+    const std::size_t few = drawLines(40, 40.0F);
+    EXPECT_GT(few, 6U * 5U);
+    EXPECT_LT(few, 6U * 20U);
+    EXPECT_EQ(drawLines(400, 40.0F), few);
 }
 
 // A clip with rounded corners, or one that a transform turns, draws what it holds into the image of a mask of its shape, so it opens the canvases of the shape and of the content. A pop closes it only when what began inside it has ended, and a negative radius is refused.
