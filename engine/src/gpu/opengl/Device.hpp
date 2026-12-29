@@ -314,6 +314,7 @@ class Device final : public gpu::Device {
     void bindUniformBuffers(std::span<const BufferRange> ranges);
     void bindConversions(std::span<const Image> textures);
     void bindStorageBuffers(std::span<const Buffer> bound);
+    void packBlockRows(Buffer source, std::size_t offset, std::size_t rowPitch, std::size_t rowBytes, int rows);
     void bindStorageImages(std::span<const StorageImage> bound);
     void bindUnits(std::span<const Image> textures, std::span<const Sampler> bound);
     [[nodiscard]] const BufferRules::Description* findBuffer(Buffer buffer) const noexcept;
@@ -420,6 +421,8 @@ class Device final : public gpu::Device {
     // The resolve by drawing into a later layer, which the device makes only for a driver whose issues ask for it.
     std::unique_ptr<DrawnResolve> drawnResolve;
     Gl::Uint uploadVertexArray = 0;
+    // The rows of blocks of the last copy into a layer, one right after the other, which the first such copy makes.
+    Gl::Uint packedBlocks = 0;
 
     HandleTable<BufferRecord> buffers{"buffer"};
     HandleTable<ImageRecord> images{"image"};

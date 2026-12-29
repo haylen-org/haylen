@@ -133,6 +133,9 @@ Device::~Device() {
     samplers.forEach([&](const SamplerRecord& sampler) { gl.deleteSamplers(1, &sampler.name); });
     images.forEach([&](const ImageRecord& record) { deleteImage(record); });
     gl.deleteVertexArrays(1, &uploadVertexArray);
+    if (packedBlocks != 0) {
+        gl.deleteBuffers(1, &packedBlocks);
+    }
 }
 
 std::uintptr_t Device::toAddress(const void* pointer) noexcept {
@@ -1357,7 +1360,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(sourceOffset), static_cast<Gl::IntPtr>(destinationOffset), static_cast<Gl::SizeiPtr>(size));
 }
 
-// The buffer binds as the pixel unpack buffer, from which each row of blocks goes into the level by a call of its own, since OpenGL ES reads compressed rows only one right after the other. The barrier of the dispatch that wrote the buffer covers that read, and the last row ends at the edge of the level, which may lie inside its blocks.
+// The buffer binds as the pixel unpack buffer, whose barrier the dispatch that wrote it covers. OpenGL ES reads compressed rows only one right after the other, so each row of blocks of a flat level goes by a call of its own, whose last row ends at the edge of the level, which may lie inside its blocks. A layer of an array or a cube array takes its whole level in one call, from rows that a copy packed when they hold bytes between them, since the driver of the Adreno 610 on Android 10 counts the size of a call into a layer from the top of the level and refuses every row but the first one.
 void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, int mipLevel, int layer) {
     if (isLost()) {
         return;
@@ -1376,21 +1379,45 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
     const std::size_t rowPitch = ImageInfo::getBlockRowPitch(format, level.width);
     const auto rowBytes = static_cast<Gl::Sizei>(ImageInfo::getRowBytes(format, level.width));
     const Gl::Enum face = type == TextureType::Cube ? Gl::kTextureCubeMapPositiveX + static_cast<Gl::Enum>(layer) : image.target;
+    const int rows = ImageInfo::getRowCount(format, level.height);
+    if (isLayered(image.target)) {
+        const bool packed = rows == 1 || rowPitch == static_cast<std::size_t>(rowBytes);
+        if (!packed) {
+            packBlockRows(source, offset, rowPitch, static_cast<std::size_t>(rowBytes), rows);
+        }
+
+        state.bindBuffer(Gl::kPixelUnpackBuffer, packed ? from.name : packedBlocks);
+        state.editTexture(image.target, image.name);
+        gl.compressedTexSubImage3D(image.target, mipLevel, 0, 0, layer, level.width, level.height, 1, image.pixel.internalFormat, rows * rowBytes, reinterpret_cast<const void*>(packed ? offset : 0));
+        state.bindBuffer(Gl::kPixelUnpackBuffer, 0);
+        return;
+    }
+
     state.bindBuffer(Gl::kPixelUnpackBuffer, from.name);
     state.editTexture(image.target, image.name);
-
-    for (int row = 0; row < ImageInfo::getRowCount(format, level.height); ++row) {
+    for (int row = 0; row < rows; ++row) {
         const int top = row * blockHeight;
         const int height = std::min(blockHeight, level.height - top);
         const auto* blocks = reinterpret_cast<const void*>(offset + static_cast<std::size_t>(row) * rowPitch);
-        if (type == TextureType::Flat || type == TextureType::Cube) {
-            gl.compressedTexSubImage2D(face, mipLevel, 0, top, level.width, height, image.pixel.internalFormat, rowBytes, blocks);
-        } else {
-            gl.compressedTexSubImage3D(image.target, mipLevel, 0, top, layer, level.width, height, 1, image.pixel.internalFormat, rowBytes, blocks);
-        }
+        gl.compressedTexSubImage2D(face, mipLevel, 0, top, level.width, height, image.pixel.internalFormat, rowBytes, blocks);
     }
 
     state.bindBuffer(Gl::kPixelUnpackBuffer, 0);
+}
+
+// Each copy takes new storage for the packed rows, so it never waits for the upload before it.
+void Device::packBlockRows(Buffer source, std::size_t offset, std::size_t rowPitch, std::size_t rowBytes, int rows) {
+    if (packedBlocks == 0) {
+        gl.genBuffers(1, &packedBlocks);
+    }
+
+    const BufferRecord& from = buffers.get(source.id);
+    state.bindBuffer(Gl::kCopyReadBuffer, from.name);
+    state.bindBuffer(Gl::kCopyWriteBuffer, packedBlocks);
+    gl.bufferData(Gl::kCopyWriteBuffer, static_cast<Gl::SizeiPtr>(rowBytes * static_cast<std::size_t>(rows)), nullptr, Gl::kStreamCopy);
+    for (std::size_t row = 0; row < static_cast<std::size_t>(rows); ++row) {
+        gl.copyBufferSubData(Gl::kCopyReadBuffer, Gl::kCopyWriteBuffer, static_cast<Gl::IntPtr>(offset + row * rowPitch), static_cast<Gl::IntPtr>(row * rowBytes), static_cast<Gl::SizeiPtr>(rowBytes));
+    }
 }
 
 std::size_t Device::checkImageWrites(std::span<const ImageWrite> writes) {
