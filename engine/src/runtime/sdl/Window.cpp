@@ -164,10 +164,11 @@ void Window::refresh() noexcept {
         density = SDL_GetWindowPixelDensity(window);
     }
 
-    const gpu::Surface::Size size = PixelDensityCap::apply(pixelWidth, pixelHeight, displayScale, maxPixelDensity);
+    const gpu::Surface::Size drawable = PixelDensityCap::apply(pixelWidth, pixelHeight, displayScale, maxPixelDensity);
+    const gpu::Surface::Size size = canvas.resize ? CanvasPixels::fill(drawable) : drawable;
 
-    windowWidth.store(pixelWidth);
-    windowHeight.store(pixelHeight);
+    windowWidth.store(size.windowWidth);
+    windowHeight.store(size.windowHeight);
     width.store(size.width);
     height.store(size.height);
     if (canvas.resize) {
@@ -178,7 +179,7 @@ void Window::refresh() noexcept {
         return;
     }
 
-    const float share = PixelDensityCap::getShare(size);
+    const float share = PixelDensityCap::getShare(drawable);
     scale.store(density * share);
     dpiScale.store(displayScale * share);
 }

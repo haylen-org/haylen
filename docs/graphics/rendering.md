@@ -316,7 +316,8 @@ Each platform stretches the framebuffer where the system can, at no cost to the 
 | Apple platforms with Metal | The `CAMetalLayer` of the window, whose drawable takes the size of the framebuffer. |
 | Windows with Direct3D 12 or 11 | The swapchain of DXGI, whose buffers take the size of the framebuffer, and DirectComposition for a transparent window. |
 | Android with Vulkan or OpenGL ES | The native window, whose buffers take the size of the framebuffer. |
-| Windows and Linux with Vulkan or OpenGL, and the web with WebGPU or WebGL2 | The GPU device, since the swapchain or the canvas keeps the size of the window. The frame draws into an image of the size of the framebuffer, which the device copies over the window at the end of the frame, a cost of one pass over the pixels of the window. |
+| The web with WebGPU or WebGL2 | The browser, as it composes the page. The canvas takes the size of the framebuffer, and its box on the page stays the same. |
+| Windows and Linux with Vulkan or OpenGL | The GPU device, since the swapchain keeps the size of the window. The frame draws into an image of the size of the framebuffer, which the device copies over the window at the end of the frame, a cost of one pass over the pixels of the window. |
 
 The [RHI guide](rhi.md#surfaces) explains how a surface hands the device both sizes. Outputs on other displays always draw every pixel of their display, and captures, render targets and readbacks keep the sizes they ask for.
 

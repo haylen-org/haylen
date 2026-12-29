@@ -57,8 +57,6 @@ Swapchain::Swapchain(WGPUInstance instance, WGPUDevice owner, const Surface& tar
 Swapchain::~Swapchain() {
     release();
     releaseAttachments();
-    scaled.reset();
-
     if (configured) {
         wgpuSurfaceUnconfigure(surface);
     }
@@ -98,7 +96,7 @@ WGPUTexture Swapchain::makeAttachment(WGPUTextureFormat attachmentFormat, const 
     return wgpuDeviceCreateTexture(device, &descriptor);
 }
 
-// Configuring the surface sets the size of the drawing buffer of the canvas to the size of the window, and the attachments of the frames follow the drawable.
+// Configuring the surface sets the size of the drawing buffer of the canvas to the drawable, which the browser stretches over the box of the canvas as it composes the page, at no cost of the app.
 void Swapchain::configure() {
     releaseAttachments();
     stale = false;
@@ -112,8 +110,8 @@ void Swapchain::configure() {
     configuration.device = device;
     configuration.format = Conversions::toTextureFormat(format);
     configuration.usage = WGPUTextureUsage_RenderAttachment;
-    configuration.width = static_cast<std::uint32_t>(size.windowWidth);
-    configuration.height = static_cast<std::uint32_t>(size.windowHeight);
+    configuration.width = static_cast<std::uint32_t>(size.width);
+    configuration.height = static_cast<std::uint32_t>(size.height);
     configuration.alphaMode = alphaMode;
     configuration.presentMode = WGPUPresentMode_Fifo;
     WGPUSurfaceColorManagement management = WGPU_SURFACE_COLOR_MANAGEMENT_INIT;
@@ -139,18 +137,6 @@ void Swapchain::configure() {
         multisampled = makeAttachment(Conversions::toTextureFormat(format), "haylen-swapchain-color");
         multisampledView = wgpuTextureCreateView(multisampled, nullptr);
     }
-
-    if (!size.isScaled()) {
-        scaled.reset();
-        return;
-    }
-
-    if (scaled == nullptr) {
-        scaled = std::make_unique<ScaledDrawable>(device, Conversions::toTextureFormat(format), size);
-        return;
-    }
-
-    scaled->resize(size);
 }
 
 bool Swapchain::acquire() {
@@ -208,26 +194,12 @@ void Swapchain::releaseAttachments() noexcept {
     }
 }
 
-void Swapchain::recordScale(WGPUCommandEncoder encoder) const {
-    if (scaled != nullptr && frameView != nullptr) {
-        scaled->record(encoder, frameView);
-    }
-}
-
 WGPUTextureView Swapchain::getColorView() const noexcept {
-    if (multisampledView != nullptr) {
-        return multisampledView;
-    }
-
-    return scaled != nullptr ? scaled->getView() : frameView;
+    return multisampledView != nullptr ? multisampledView : frameView;
 }
 
 WGPUTextureView Swapchain::getResolveView() const noexcept {
-    if (multisampledView == nullptr) {
-        return nullptr;
-    }
-
-    return scaled != nullptr ? scaled->getView() : frameView;
+    return multisampledView != nullptr ? frameView : nullptr;
 }
 
 WGPUTextureView Swapchain::getDepthView() const noexcept {

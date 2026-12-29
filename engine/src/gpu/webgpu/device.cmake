@@ -8,7 +8,6 @@ target_sources(haylen-gpu PRIVATE
   "${CMAKE_CURRENT_LIST_DIR}/GpuTimer.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/MipmapGenerator.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/OcclusionQueries.cpp"
-  "${CMAKE_CURRENT_LIST_DIR}/ScaledDrawable.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/StageConstants.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Staging.cpp"
   "${CMAKE_CURRENT_LIST_DIR}/Swapchain.cpp"

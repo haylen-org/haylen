@@ -2370,16 +2370,6 @@ void Device::commit() {
     uploads.flush(queue);
 
     if (encoder != nullptr) {
-        if (swapchain) {
-            swapchain->recordScale(encoder);
-        }
-
-        for (const std::unique_ptr<Swapchain>& chain : surfaces) {
-            if (chain != nullptr) {
-                chain->recordScale(encoder);
-            }
-        }
-
         if (timer) {
             timer->resolve(encoder);
         }

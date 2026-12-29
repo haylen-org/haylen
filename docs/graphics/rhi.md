@@ -759,7 +759,7 @@ The size holds the drawable that the swapchain passes draw into and the window t
 | Direct3D 12 and Direct3D 11 | The buffers of the swapchain take the size of the drawable, which DXGI stretches over the window, and the visual of a transparent window scales them in DirectComposition. |
 | Vulkan | The passes draw into an image of the size of the drawable for each image of the swapchain, which the frame copies into that image with `vkCmdBlitImage` and a linear filter, since the surface of a window of Windows, X11 or Wayland fixes the size of its images. A surface that takes no copies into its images throws `std::runtime_error`. |
 | OpenGL, OpenGL ES and WebGL2 | The passes draw into a framebuffer of the size of the drawable, with the samples of the window, which the device draws over the default framebuffer of the window before it swaps it, since a blit cannot scale into a multisampled framebuffer. |
-| WebGPU | The canvas keeps the size of the window, and the passes draw into a texture of the size of the drawable, which the frame draws over the texture of the canvas. |
+| WebGPU | The canvas takes the size of the drawable, and the browser stretches it over the box of the canvas as it composes the page. |
 
 A platform whose window takes buffers of the size of the drawable, such as the native window of Android, reports the drawable as the window, so no device scales there. The null device checks that a window is never smaller than its drawable and keeps the size it got last.
 

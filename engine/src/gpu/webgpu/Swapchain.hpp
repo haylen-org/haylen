@@ -2,10 +2,8 @@
 
 #include <webgpu/webgpu.h>
 
-#include <memory>
 #include <string>
 
-#include "gpu/webgpu/ScaledDrawable.hpp"
 #include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
 
@@ -25,7 +23,7 @@ class Swapchain final {
     // The format that the browser prefers for every canvas of the page, `Rgba8` or `Bgra8`, which the page composites without a conversion.
     [[nodiscard]] static Device::PixelFormat getPreferredFormat();
 
-    // Takes the new size of the drawable and of the canvas in pixels, which the next frame configures.
+    // Takes the new size of the drawable in pixels, which the next frame gives the canvas.
     void resize(const Surface::Size& value) noexcept;
 
     // Takes another sample count, whose attachments the next frame makes.
@@ -33,9 +31,6 @@ class Swapchain final {
 
     // Takes the texture of the canvas for the frame, once per frame, and returns whether the frame has one, which a canvas without pixels lacks.
     [[nodiscard]] bool acquire();
-
-    // Records the scale of a smaller drawable over the canvas of a frame that drew into it, before the frame is submitted.
-    void recordScale(WGPUCommandEncoder encoder) const;
 
     // Lets go of the texture of the frame once the frame is submitted.
     void release() noexcept;
@@ -85,7 +80,6 @@ class Swapchain final {
     WGPUTextureView multisampledView = nullptr;
     WGPUTexture depth = nullptr;
     WGPUTextureView depthView = nullptr;
-    std::unique_ptr<ScaledDrawable> scaled;
 };
 
 } // namespace haylen::gpu::webgpu

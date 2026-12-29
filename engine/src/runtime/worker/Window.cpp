@@ -78,6 +78,7 @@ void Window::refresh() {
     const CanvasPixels::Count pixels = platform::web::Page::getCanvasPixels();
     size = PixelDensityCap::apply(pixels.width, pixels.height, pixels.density, maxPixelDensity);
     scale = pixels.density * PixelDensityCap::getShare(size);
+    size = CanvasPixels::fill(size);
     platform::web::Page::resizeCanvas(size);
 }
 

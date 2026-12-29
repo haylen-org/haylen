@@ -15,6 +15,11 @@ struct CanvasPixels {
         float density = 1.0F;
     };
 
+    // The size of a drawable that the canvas takes whole, since the browser stretches the drawing buffer over the box of the canvas.
+    [[nodiscard]] static constexpr gpu::Surface::Size fill(const gpu::Surface::Size& drawable) noexcept {
+        return {.width = drawable.width, .height = drawable.height, .windowWidth = drawable.width, .windowHeight = drawable.height};
+    }
+
     std::function<Count()> getPixels{};
     std::function<void(const gpu::Surface::Size& size)> resize{};
 };
