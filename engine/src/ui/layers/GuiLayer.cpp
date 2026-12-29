@@ -35,9 +35,10 @@ bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& 
     return heldAbove || !actionHolders[static_cast<std::size_t>(action)].isEmpty();
 }
 
-void GuiLayer::configure(float pointsPerUnit, float longPressDuration) noexcept {
+void GuiLayer::configure(float pointsPerUnit, float duration) noexcept {
+    longPressDuration = duration;
     arena.setPointsPerUnit(pointsPerUnit);
-    arena.setLongPressDuration(longPressDuration);
+    arena.setLongPressDuration(duration);
 }
 
 void GuiLayer::beginShowing() noexcept {
@@ -112,6 +113,31 @@ void GuiLayer::advance(double seconds) {
     clock = seconds;
     arena.advance(seconds);
     collectDecisions(seconds);
+    tellRests();
+}
+
+bool GuiLayer::hearsLongPress(const Target& target) {
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    const Component* node = gui ? gui->findNode(target.node) : nullptr;
+    return node != nullptr && node->isListening(Component::Notice::LongPress);
+}
+
+bool GuiLayer::awaitsRest(const Press& record) const {
+    return record.active && !record.holder.isEmpty() && !record.rested && !record.travelled && record.button == input::MouseButton::Left && hearsLongPress(record.holder);
+}
+
+void GuiLayer::tellRests() {
+    for (Press& record : presses) {
+        if (awaitsRest(record) && clock - record.started >= static_cast<double>(longPressDuration)) {
+            record.rested = true;
+            rest(record.holder);
+        }
+    }
+}
+
+int GuiLayer::countPress(const PointerEvent& down) {
+    input::PressCounter& counter = counters[static_cast<std::size_t>(down.device)][static_cast<std::size_t>(down.button)];
+    return counter.press(down.time, down.position, backend.getPointer().getPressSeries().get(down.isFingerLike()));
 }
 
 bool GuiLayer::isPressing() const noexcept {
@@ -238,7 +264,7 @@ bool GuiLayer::isUsingKeyboard(bool held) const {
 }
 
 bool GuiLayer::isAnimating() const {
-    return arena.isWaiting() || awaitedCount > 0 || backend.isSettling();
+    return arena.isWaiting() || std::ranges::any_of(presses, [this](const Press& record) { return awaitsRest(record); }) || awaitedCount > 0 || backend.isSettling();
 }
 
 void GuiLayer::reset() noexcept {
@@ -492,6 +518,13 @@ GestureInterest GuiLayer::getInterest(const Target& target, const PointerEvent& 
 
     GestureInterest interest = node->getGestureInterest(down);
     interest.tap = interest.tap || target.part != 0;
+
+    // A source of drag and drop that hears long presses hears the one that lifts it, so the drag goes on from there.
+    if (node->isListening(Component::Notice::LongPress) && backend.getPressButton(down) == input::MouseButton::Left) {
+        interest.longPress = interest.longPress || !interest.dragSource;
+        interest.dragRests = interest.dragSource;
+    }
+
     return interest;
 }
 
@@ -515,7 +548,7 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, const Target& 
         }
 
         const bool scroll = gesture == Gesture::ScrollHorizontal || gesture == Gesture::ScrollVertical;
-        members[count] = {.gesture = gesture, .gliding = scroll && interest.gliding};
+        members[count] = {.gesture = gesture, .gliding = scroll && interest.gliding, .rests = gesture == Gesture::DragSource && interest.dragRests};
         memberTargets[count] = target;
         ++count;
     }
@@ -542,7 +575,7 @@ bool GuiLayer::press(const PointerEvent& event) {
 
     // A press outside every open overlay closes them and presses nothing under them, and a press on an overlay closes the overlays that opened above it. The edit menu and the handles of a field in an overlay belong to it wherever they reach.
     Press& record = *found;
-    record = Press{.active = true, .device = event.device, .id = event.id, .button = event.button, .position = event.position, .time = event.time};
+    record = Press{.active = true, .device = event.device, .id = event.id, .button = event.button, .clicks = countPress(event), .start = event.position, .position = event.position, .started = event.time, .time = event.time};
     if (!isOverOverlay(event.position) && focus.getOverlays().dismissAt(event.position)) {
         record.taken = true;
         return true;
@@ -570,7 +603,8 @@ bool GuiLayer::press(const PointerEvent& event) {
     }
 
     record.precise = event.device == PointerEvent::Device::Pen && event.isOnScreen() && !penScrolls;
-    const PointerEvent down = withPrecision(event, record);
+    PointerEvent down = withPrecision(event, record);
+    down.clicks = record.clicks;
     std::copy_n(memberTargets.begin(), count, record.members.begin());
     record.memberCount = count;
     const auto pinching = std::ranges::find_if(members.begin(), members.begin() + static_cast<std::ptrdiff_t>(count), [](const GestureArena::Member& member) { return member.gesture == GestureArena::Gesture::Pinch; });
@@ -691,6 +725,8 @@ bool GuiLayer::move(const PointerEvent& event) {
     const PointerEvent moved = withPrecision(event, *record);
     record->position = moved.position;
     record->time = moved.time;
+    record->travelled = record->travelled || (moved.position - record->start).getLengthSquared() >= arena.getSlop() * arena.getSlop();
+    counters[static_cast<std::size_t>(record->device)][static_cast<std::size_t>(record->button)].move(moved.position);
     arena.move(moved);
     collectDecisions(moved.time);
     slide(*record, moved);
@@ -855,6 +891,13 @@ void GuiLayer::win(const Target& target, GestureArena::Gesture gesture) {
     }
 }
 
+void GuiLayer::rest(const Target& target) {
+    const std::shared_ptr<Gui> gui = target.gui.lock();
+    if (Component* node = gui ? gui->findNode(target.node) : nullptr) {
+        node->getPointerState().rest();
+    }
+}
+
 void GuiLayer::setHoveredPart(const Target& target, std::uint32_t part) {
     if (const std::shared_ptr<PointerRegion> region = target.region.lock()) {
         region->getState().setHoveredPart(part);
@@ -937,6 +980,10 @@ void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
     const Target* winner = made.winner && *made.winner < record.memberCount ? &record.members[*made.winner] : nullptr;
     if (winner != nullptr && !record.pressed.isEmpty() && winner->isSame(record.pressed)) {
         win(record.pressed, made.gesture);
+        if (made.reason == GestureArena::Reason::LongPress) {
+            rest(record.pressed);
+        }
+
         return;
     }
 
@@ -955,13 +1002,16 @@ void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
     }
 
     record.pressed = *winner;
-    const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = record.position, .time = record.time, .precise = record.precise};
+    const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = record.position, .clicks = record.clicks, .time = record.time, .precise = record.precise};
     if (!deliver(record.pressed, down, findPart(record.pressed, record.position))) {
         record.pressed = {};
         return;
     }
 
     win(record.pressed, made.gesture);
+    if (made.reason == GestureArena::Reason::LongPress) {
+        rest(record.pressed);
+    }
 }
 
 // Only the presses on a GUI or a region are kept, so the presses that the game takes never fill the decisions.

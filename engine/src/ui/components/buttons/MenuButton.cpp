@@ -24,7 +24,7 @@ core::Json MenuButton::writeItems(std::string_view) const {
 }
 
 void MenuButton::render(Context& context, const math::Rect2D&) {
-    if (pressButton(context)) {
+    if (pressButton(context) > 0) {
         popup.open(context);
     }
 

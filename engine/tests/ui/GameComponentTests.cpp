@@ -366,7 +366,7 @@ TEST_F(GameComponentTest, OpensContextMenusWithEveryDevice) {
     pointer(platform::Event::Type::MouseUp, file, input::MouseButton::Right);
     frames(2);
     click({file.x + padding + 20.0F, file.y + padding + row * 0.5F});
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "rename"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "rename");
 
     focus(*gui, "file");
     key(input::Key::Menu);
@@ -375,7 +375,7 @@ TEST_F(GameComponentTest, OpensContextMenusWithEveryDevice) {
     key(input::Key::Down);
     key(input::Key::Enter);
     frames();
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "delete"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "delete");
 
     // A long press opens the menu, and the button under the finger does not take it as a tap.
     clearEvents();
@@ -408,7 +408,7 @@ TEST_F(GameComponentTest, OpensTheInnermostOfContextMenusInsideEachOther) {
         frames(2);
         EXPECT_EQ(getUi().getContext().getFocus().getOverlays().getEntries().size(), 1U);
         click(place + corner);
-        EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", item}}));
+        EXPECT_EQ(findLastEvent("select").value.at("item"), item);
         frames(getTransitionFrames());
     }
 }
@@ -434,7 +434,7 @@ TEST_F(GameComponentTest, TapsTheRowsOfAMenuThatHangPastItsScrollArea) {
     touch(platform::Event::Type::TouchBegan, 1, deleteRow);
     touch(platform::Event::Type::TouchEnded, 1, deleteRow);
     frames(2);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "delete"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "delete");
 }
 
 TEST_F(GameComponentTest, OpensAccordionSections) {
@@ -541,7 +541,7 @@ TEST_F(GameComponentTest, DragsAndCarriesItemsBetweenSlotsAndLists) {
     EXPECT_EQ(bag.getSize(), math::Vec2(size * 3.0F + gap * 2.0F, size));
 
     click(first);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "s1"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "s1");
     drag(first, second);
     EXPECT_EQ(findLastEvent("dragStart").value, (core::Json{{"item", "s1"}}));
     EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"item", "s2"}, {"source", "bag"}, {"sourceItem", "s1"}}));
@@ -667,7 +667,7 @@ TEST_F(GameComponentTest, CarriesAnItemToTheEndOfAList) {
         EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"source", "bag"}, {"sourceItem", "s1"}}));
         EXPECT_FALSE(getUi().getDrag().isCarried());
         key(input::Key::Enter);
-        EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "gem"}}));
+        EXPECT_EQ(findLastEvent("select").value.at("item"), "gem");
         getUi().unmount(*gui);
     }
 }
@@ -751,7 +751,7 @@ TEST_F(GameComponentTest, ChoosesTheRowsOfADraggableListBeforeCarryingThem) {
     auto gui = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "list", "id": "queue", "draggable": true, "items": [{"id": "a", "text": "A"}, {"id": "b", "text": "B"}, {"id": "c", "text": "C"}]}]})");
     focus(*gui, "queue");
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "a"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "a");
     EXPECT_FALSE(getUi().getDrag().isCarried());
 
     // Accept on the chosen row picks it up, and accept on another row drops it there.
@@ -802,7 +802,7 @@ TEST_F(GameComponentTest, DrawsAndRegistersOnlyTheRowsOfAListInView) {
     }
 
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "i" + std::to_string(start + 30)}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "i" + std::to_string(start + 30));
 }
 
 // A click that a listening capture takes as its binding presses nothing under it, and the capture starts listening again only at the next click.
@@ -908,7 +908,7 @@ TEST_F(GameComponentTest, FocusesTheFirstTreeRowWhenTheSelectedOneIsHidden) {
     focus(*gui, "files");
     EXPECT_TRUE(isFocused(*gui, "files"));
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "first"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "first");
 }
 
 TEST_F(GameComponentTest, PicksComboItemsWithTheKeyboard) {

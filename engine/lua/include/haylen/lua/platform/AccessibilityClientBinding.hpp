@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dc3a2382332acecb514bb06eebe9c173b112a31a03084e206bd3190c2ac967fe`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4c2e4466d17b54873bb5ceb28efd1c1033229a3b546aeb00934f1e818a0ceafc`.
 #pragma once
 
 #include <array>
@@ -95,6 +95,7 @@ class AccessibilityClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "label", [&] { result.label = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "value", [&] { result.value = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "hint", [&] { result.hint = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "longPressName", [&] { result.longPressName = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "states", [&] { result.states = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "actions", [&] { result.actions = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "live", [&] { result.live = haylen::lua::Stack::read<haylen::platform::AccessibilityClient::Live>(L, -1); });

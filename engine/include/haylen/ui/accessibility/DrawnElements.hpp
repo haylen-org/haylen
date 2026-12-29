@@ -39,7 +39,7 @@ class DrawnElements final : public AccessibilityProvider {
     };
 
     // The actions that an element offers, which need nothing besides the element.
-    static constexpr std::uint8_t kActions = platform::AccessibilityElement::Focus | platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement;
+    static constexpr std::uint8_t kActions = platform::AccessibilityElement::Focus | platform::AccessibilityElement::Activate | platform::AccessibilityElement::Increment | platform::AccessibilityElement::Decrement | platform::AccessibilityElement::LongPress;
 
     // The states that an element shows, while the focus and the clip of an element belong to the UI.
     static constexpr std::uint8_t kStates = platform::AccessibilityElement::Disabled | platform::AccessibilityElement::Checked | platform::AccessibilityElement::Selected | platform::AccessibilityElement::Expanded | platform::AccessibilityElement::Busy;

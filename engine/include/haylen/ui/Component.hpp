@@ -200,6 +200,7 @@ class Component {
         Move,
         Press,
         Release,
+        LongPress,
         Drag,
         Scroll,
         Key,
@@ -281,17 +282,19 @@ class Component {
         }
     };
 
-    // The press of a mouse button, a finger or a pen over the node, where the point is in design units and the button is a name such as `left`.
+    // The press of a mouse button, a finger or a pen over the node, where the point is in design units, the button is a name such as `left`, `clicks` counts the quick presses in one place that this one ends, 2 for the second press of a double click, and `item` names the entry of the node under the point, such as the row of a list, or is empty.
     struct Pressed {
         static constexpr std::string_view kName = "press";
 
         float x = 0.0F;
         float y = 0.0F;
         std::string button;
+        int clicks = 1;
+        std::string item;
         PointerReading pointer;
 
         static void describe(core::TypeBuilder<Pressed>& type) {
-            type.name("ComponentPressed").category(core::TypeDescriptor::Category::Event).field<&Pressed::x>("x").field<&Pressed::y>("y").field<&Pressed::button>("button");
+            type.name("ComponentPressed").category(core::TypeDescriptor::Category::Event).field<&Pressed::x>("x").field<&Pressed::y>("y").field<&Pressed::button>("button").field<&Pressed::clicks>("clicks").field<&Pressed::item>("item");
             PointerReading::describe(type);
         }
     };
@@ -309,6 +312,26 @@ class Component {
         static void describe(core::TypeBuilder<Released>& type) {
             type.name("ComponentReleased").category(core::TypeDescriptor::Category::Event).field<&Released::x>("x").field<&Released::y>("y").field<&Released::button>("button").field<&Released::inside>("inside");
             PointerReading::describe(type);
+        }
+    };
+
+    // A press that rested on the node for the `longPressDuration` of the theme, which then is no click, where the point is in design units and `item` names the entry of the node under it, such as the row of a list, or is empty. A long press of the keyboard, a gamepad, a remote or a screen reader has no device and no button, and its point is the middle of the control.
+    struct LongPressed {
+        static constexpr std::string_view kName = "longPress";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        std::optional<std::string> button;
+        std::string item;
+        std::optional<PointerEvent::Device> device;
+        float pressure = 0.0F;
+        float tiltX = 0.0F;
+        float tiltY = 0.0F;
+        float rotation = 0.0F;
+
+        static void describe(core::TypeBuilder<LongPressed>& type) {
+            type.name("ComponentLongPressed").category(core::TypeDescriptor::Category::Event).field<&LongPressed::x>("x").field<&LongPressed::y>("y").field<&LongPressed::button>("button").field<&LongPressed::item>("item").field<&LongPressed::device>("device");
+            type.field<&LongPressed::pressure>("pressure").field<&LongPressed::tiltX>("tiltX").field<&LongPressed::tiltY>("tiltY").field<&LongPressed::rotation>("rotation");
         }
     };
     struct Dragged {
@@ -791,6 +814,16 @@ class Component {
         return !hasDragEntries() && (common.draggable || !common.accepts.empty());
     }
 
+    // Whether accept does something of its own in the node besides the press of a click, such as starting to edit a text or holding a part of a slider, so a node around it that listens to long presses leaves accept as it is there.
+    [[nodiscard]] virtual bool answersAccept() const noexcept {
+        return false;
+    }
+
+    // Whether a long press on what the node holds opens a menu, which then takes it before the nodes around it.
+    [[nodiscard]] virtual bool opensMenu() const noexcept {
+        return false;
+    }
+
   protected:
     // The label of the item of a node that is one item itself, whose id the focus names the node by.
     static constexpr std::string_view kNodeItem = "##node";
@@ -828,6 +861,9 @@ class Component {
     [[nodiscard]] virtual bool takesFocusRequests() const noexcept {
         return isFocusable();
     }
+
+    // The bounds of the control of the node that the keyboard, a gamepad, a remote or a screen reader gave a long press in this frame, which the node listens to, or nothing.
+    [[nodiscard]] std::optional<math::Rect2D> findHeldControl(const Context& context) const;
 
     // A floating component, such as a dialog or a window, draws over everything and takes no room in the layout that holds it.
     [[nodiscard]] virtual bool isFloating() const noexcept {
@@ -1044,7 +1080,7 @@ class Component {
         return 1U << static_cast<unsigned>(notice);
     }
     [[nodiscard]] bool isListeningToPointer() const noexcept {
-        return (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
+        return (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::LongPress) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
     }
     void readAccepts(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeAccepts(std::string_view name) const;
@@ -1061,6 +1097,12 @@ class Component {
     [[nodiscard]] std::optional<DragEnded> endDeparture();
     void reportPointer(Context& context);
     void reportPress(Context& context, bool over);
+
+    // Reports a pointer that rested on the node, or accept, the menu key or a screen reader that gave a control of the node a long press.
+    void reportLongPress(Context& context);
+
+    // Whether the node takes the focus itself so the keyboard, gamepads, remotes and screen readers reach the long press it listens to: it is no control and no touch control, and nothing inside it took the focus in the frame.
+    [[nodiscard]] bool focusesForLongPress(const FocusNavigator& focus, std::size_t firstTarget) const;
     [[nodiscard]] static std::string_view getButtonName(int button);
     [[nodiscard]] static PointerReading readPointer(const PointerFrame& pointer) noexcept;
     void reportFocus(Context& context, FocusNavigator::Notice notice);
@@ -1294,7 +1336,7 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 17> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}}};
+    static constexpr std::array<Entry, 18> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}}};
 };
 
 } // namespace haylen::core

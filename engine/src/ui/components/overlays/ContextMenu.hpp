@@ -48,6 +48,10 @@ class ContextMenu final : public Component {
     // A finger held still on the content opens the menu.
     [[nodiscard]] GestureInterest getGestureInterest(const PointerEvent& down) const override;
 
+    [[nodiscard]] bool opensMenu() const noexcept override {
+        return true;
+    }
+
     void command(Context& context, std::string_view name, const core::Json& arguments) override;
 
   protected:

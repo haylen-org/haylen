@@ -236,6 +236,20 @@ class FocusNavigator final {
         return menuPressed;
     }
 
+    // How long accept is held on a control for a long press, in seconds, which the theme gives.
+    void setLongPressDuration(float seconds) noexcept {
+        longPressDuration = seconds;
+    }
+
+    // The bounds of the control whose long press the node hears in this frame, because accept was held on it, `uiMenu` was pressed where no context menu lies around the focus, or a screen reader asked for it, or nothing.
+    [[nodiscard]] std::optional<math::Rect2D> findLongPress(TargetId node) const noexcept;
+
+    // Whether a long press on the node being drawn does something: a node around it, or itself, listens to long presses, or a context menu lies around it.
+    [[nodiscard]] bool offersLongPress() const noexcept;
+
+    // Gives a target of the last frame a long press, as a screen reader does: to the innermost node around it that listens, or to the context menu around it.
+    void longPressTarget(TargetId item);
+
     // An area that scrolls, once its content drew: the view that its content shows through, how many targets the frame held before that content and its axis. The content continues by `before` past the start of the view, its left or its top, and by `after` past its end, once a motion under way ends, which still moves the offset by `moving`, and `resting` tells whether nothing moves it.
     struct ScrollArea {
         TargetId id = 0;
@@ -319,6 +333,20 @@ class FocusNavigator final {
     [[nodiscard]] NodeHandle getFocusedNode() const noexcept;
 
   private:
+    // Who takes a long press inside a node: the innermost node that listens, with the overlay it draws in, unless a context menu lies closer, and whether a context menu lies around.
+    struct LongPresses {
+        TargetId listener = 0;
+        TargetId overlay = 0;
+        bool menu = false;
+    };
+
+    // Accept that is held on a control whose long press a node hears, so the control is pressed as accept goes up.
+    struct AcceptHold {
+        TargetId item = 0;
+        bool heard = false;
+    };
+
+    // A node of the frame, whose `holds` tells whether accept on it waits for its release, because its long press has a listener.
     struct Node {
         TargetId id = 0;
         const Gui* gui = nullptr;
@@ -329,6 +357,8 @@ class FocusNavigator final {
         std::array<std::string, 4> neighbors;
         std::uint8_t usedDirections = 0;
         std::optional<std::size_t> scope;
+        LongPresses longPresses;
+        bool holds = false;
     };
 
     struct Scope {
@@ -403,6 +433,7 @@ class FocusNavigator final {
         bool ring = true;
         std::optional<std::size_t> node{};
         std::optional<std::size_t> scope{};
+        LongPresses longPresses{};
     };
 
     // A control whose edge lies past the view by up to this share of it takes the focus and comes into view, and a rest of the content up to the other share scrolls in while the focus leaves the area.
@@ -474,6 +505,15 @@ class FocusNavigator final {
     void enter(bool backward);
     void apply(const Target& target);
     void activate(const Target& target);
+
+    // Presses a control with accept: at once, or as accept goes up on a control whose long press a node hears, which shows it held from the start.
+    void pressByAccept(const Target& target);
+
+    // Follows accept that is held on a control: once it was held for a long press the listener hears it, and accept that goes up before presses the control.
+    void followHold(const KeyState& keys);
+
+    // Returns the node that hears a long press on a target, or 0.
+    [[nodiscard]] TargetId findListener(const Target& target) const noexcept;
     void cancel(const Target* source);
     [[nodiscard]] TargetId findRoot(const Gui* gui) const noexcept;
     void remember(const Frame& frame, const Target& next);
@@ -558,6 +598,9 @@ class FocusNavigator final {
     TargetId focusId = 0;
     TargetId activatedId = 0;
     TargetId heldId = 0;
+    std::optional<AcceptHold> acceptHold;
+    std::optional<std::pair<TargetId, math::Rect2D>> longPress;
+    float longPressDuration = 0.0F;
     TargetId editedAtEnd = 0;
     TargetId focusedItem = 0;
     TargetId returnControl = 0;

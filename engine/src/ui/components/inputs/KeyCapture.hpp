@@ -52,6 +52,10 @@ class KeyCapture final : public Component {
     // Writes a binding for people in English, in the case of a sentence, such as Left shift for `key:leftShift`, and a face button by the labels of the gamepad, such as Button A for `button:south` on a gamepad with letters.
     [[nodiscard]] static std::string describeBinding(std::string_view binding, input::GamepadLabels labels);
 
+    [[nodiscard]] bool answersAccept() const noexcept override {
+        return true;
+    }
+
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;

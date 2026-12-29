@@ -182,6 +182,9 @@ class Backend final {
         pointer.setPressSeries(value);
     }
 
+    // The button that a pointer that goes down presses, where a left press of the mouse with the Control key held on a Mac is a right press, as every app of the Mac reads it.
+    [[nodiscard]] input::MouseButton getPressButton(const PointerEvent& down) const;
+
     // Whether the pointer stands inside an area in UI units and inside the clip of the paint at this point, which hides what a scroll area scrolled out of sight.
     [[nodiscard]] bool isPointerIn(const math::Rect2D& area) const;
 

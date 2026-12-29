@@ -40,6 +40,10 @@ class NumberField final : public Component {
     bool handleText(InputContext& input, const TextEvent& event) override;
     bool handleAction(InputContext& input, const ActionEvent& event) override;
 
+    [[nodiscard]] bool answersAccept() const noexcept override {
+        return true;
+    }
+
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;

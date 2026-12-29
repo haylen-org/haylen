@@ -12,6 +12,7 @@
 
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Context.hpp"
+#include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/ItemStack.hpp"
 #include "haylen/ui/NodeTable.hpp"
@@ -26,6 +27,7 @@ void AccessibilityTree::beginFrame() noexcept {
     focused = 0;
     fieldLabel = {};
     groupLabel = {};
+    longPressName = {};
     levels.clear();
     graftCount = 0;
     grafting.reset();
@@ -48,7 +50,8 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
     Element& element = add(context, node, bounds);
     const bool described = component.describeAccessibility(context, element);
     const bool moves = component.isDragNode();
-    if (!described && !moves && common.accessibilityLabel.isEmpty() && !common.accessibilityRole && common.accessibilityRoleDescription.isEmpty()) {
+    const bool listens = component.isListening(Component::Notice::LongPress);
+    if (!described && !moves && !listens && common.accessibilityLabel.isEmpty() && !common.accessibilityRole && common.accessibilityRoleDescription.isEmpty()) {
         --count;
         levels.push_back({.node = node, .firstTarget = context.getFocus().getTargetCount()});
         return;
@@ -65,6 +68,14 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
     // A node of drag and drop answers activate as accept does, which picks it up or drops on it what the focus carries.
     if (moves) {
         element.actions |= Element::Activate;
+    }
+
+    if (longPressName.empty()) {
+        longPressName = context.getText(EngineTexts::Id::LongPress);
+    }
+
+    if (listens) {
+        offerLongPress(element);
     }
 
     // An alert tells its changes at once unless the app says otherwise.
@@ -110,7 +121,17 @@ void AccessibilityTree::enter(Context& context, const Component& component, Item
         element.states |= Element::Disabled;
     }
 
+    if (element.actions != 0 && context.getFocus().offersLongPress()) {
+        offerLongPress(element);
+    }
+
     levels.push_back({.node = node, .element = index, .firstTarget = context.getFocus().getTargetCount()});
+}
+
+// Every part of a node that takes the focus takes a long press too where a node around it listens to one or opens a menu with it.
+void AccessibilityTree::offerLongPress(Element& element) const {
+    element.actions |= Element::LongPress;
+    element.longPressName.assign(longPressName);
 }
 
 // The first focus target the element registered is the one its actions reach, and an element without one, such as a disabled control, offers no action.
@@ -268,6 +289,9 @@ void AccessibilityTree::addPart(const Context& context, ItemStack::Id target, co
     if (target != 0 && (states & Element::Disabled) == 0) {
         element.actions = Element::Focus | Element::Activate;
         targets[count - 1] = target;
+        if (context.getFocus().offersLongPress()) {
+            offerLongPress(element);
+        }
     }
 }
 
@@ -280,7 +304,7 @@ void AccessibilityTree::addValuePart(const Context& context, ItemStack::Id targe
 
     Element& element = elements[count - 1];
     element.value.assign(value);
-    element.actions = static_cast<std::uint8_t>(Element::Focus | actions);
+    element.actions = static_cast<std::uint8_t>(Element::Focus | actions | (element.actions & Element::LongPress));
 }
 
 void AccessibilityTree::addButton(const Context& context, ItemStack::Id item, const math::Rect2D& bounds, std::string_view label) {
@@ -402,6 +426,10 @@ void AccessibilityTree::addProvided(const Context& context, const Element& descr
     element.hint.assign(described.hint);
     element.states = described.states;
     element.actions = described.actions;
+    if (element.can(Element::LongPress)) {
+        element.longPressName.assign(longPressName);
+    }
+
     provided[count - 1] = Provided{.graft = *grafting, .id = described.id};
 }
 
@@ -518,6 +546,7 @@ Element& AccessibilityTree::add(const Context& context, std::uint64_t id, const 
     element.label.clear();
     element.value.clear();
     element.hint.clear();
+    element.longPressName.clear();
     element.states = 0;
     element.actions = 0;
     element.live = Element::Live::Off;

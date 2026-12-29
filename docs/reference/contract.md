@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 519 of the contract.
+The engine follows version 520 of the contract.
 
 ## The context ai
 
@@ -16696,6 +16696,7 @@ An action that a screen reader can take on an element, which is the bit `1 << va
 | `decrement` | Moves a slider one step down. |
 | `setSelection` | Selects a part of the text of a field, or moves its caret. |
 | `replaceText` | Replaces the text of a field. |
+| `longPress` | Presses the element long, as a finger that rests on it does, such as to open its menu. |
 | `scrollIntoView` | Scrolls the areas around the element until it shows. |
 | `scrollForward` | Scrolls the content of an area one page forward. |
 | `scrollBackward` | Scrolls the content of an area one page back. |
@@ -16727,6 +16728,7 @@ An element of the interface as a screen reader sees it, which an update hands ov
 | `label` | `string` | What the reader says for the element. |
 | `value` | `string` | The value of the element, such as the text of a field or the position of a slider, or an empty text. |
 | `hint` | `string` | What the element does, which the reader says after a pause, or an empty text. |
+| `longPressName` | `string` | The name of the long press in the language of the interface, which a reader whose platform names no long press itself says for the action, or an empty text for an element without it. |
 | `states` | `u32` | The states of the element, as the bits of `State`. |
 | `actions` | `u32` | The actions that the reader can take on the element, as the bits of `Action`. |
 | `live` | `enum<Live>` | How the reader tells the person a change of the label or the value of the element. |

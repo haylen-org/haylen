@@ -44,6 +44,10 @@ class RuntimeView final : public Component {
         return focused;
     }
 
+    [[nodiscard]] bool answersAccept() const noexcept override {
+        return true;
+    }
+
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;

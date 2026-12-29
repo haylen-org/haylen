@@ -1,12 +1,14 @@
 #include "haylen/ui/input/PointerState.hpp"
 
+#include <algorithm>
+
 namespace haylen::ui {
 
 void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept {
     using Kind = PointerEvent::Kind;
     switch (event.kind) {
     case Kind::Down: {
-        const Press pressed{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .fingerLike = event.isFingerLike()};
+        const Press pressed{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .clicks = std::max(1, event.clicks), .fingerLike = event.isFingerLike()};
         if (!isPressed()) {
             press = pressed;
         } else if (event.device == PointerEvent::Device::Touch && press->device == PointerEvent::Device::Touch && !press->isFrom(event)) {
@@ -73,6 +75,12 @@ void PointerState::win(GestureArena::Gesture gesture) noexcept {
     }
 }
 
+void PointerState::rest() noexcept {
+    if (press && press->down) {
+        press->rested = true;
+    }
+}
+
 // The finger that stays once the first finger of a pinch lifts holds the owner on its own, still won by the pinch, so it never taps.
 void PointerState::settle() noexcept {
     if (partner && !partner->down) {
@@ -86,6 +94,7 @@ void PointerState::settle() noexcept {
 
     if (press) {
         press->began = false;
+        press->rested = false;
     }
 
     if (partner) {

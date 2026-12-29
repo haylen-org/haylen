@@ -155,6 +155,9 @@ class AccessibilityTree final {
 
     void describeGraft(const Context& context, const std::shared_ptr<AccessibilityProvider>& provider, Graft graft);
 
+    // Gives an element the action of the long press with its name.
+    void offerLongPress(platform::AccessibilityElement& element) const;
+
     // Takes the next element of the frame with its final id, reusing the one an earlier frame kept in that place.
     platform::AccessibilityElement& add(const Context& context, std::uint64_t id, const math::Rect2D& bounds);
 
@@ -189,6 +192,9 @@ class AccessibilityTree final {
 
     std::string_view fieldLabel;
     std::string_view groupLabel;
+
+    // The name of the long press in the language of the UI, once a node of the frame draws.
+    std::string_view longPressName;
     std::size_t count = 0;
     std::uint64_t focused = 0;
     bool enabled = false;

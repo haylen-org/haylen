@@ -52,6 +52,13 @@ std::optional<std::size_t> GestureArena::findAxis(const Arena& arena, math::Vec2
     return std::nullopt;
 }
 
+// A source that the mouse drags keeps it from the long presses around it, so a drag that starts after a rest still drags.
+std::optional<std::size_t> GestureArena::findHeld(const Arena& arena) noexcept {
+    const std::optional<std::size_t> held = findAlive(arena, {Gesture::LongPress, Gesture::DragSource});
+    const bool waits = held && (arena.finger || arena.members[*held].gesture == Gesture::LongPress || arena.members[*held].rests);
+    return waits ? held : std::nullopt;
+}
+
 bool GestureArena::isAxis(Gesture gesture) noexcept {
     return gesture == Gesture::ScrollHorizontal || gesture == Gesture::ScrollVertical || gesture == Gesture::PanHorizontal || gesture == Gesture::PanVertical;
 }
@@ -246,9 +253,7 @@ void GestureArena::advance(double seconds) {
             continue;
         }
 
-        const bool finger = arena.finger;
-        const std::optional<std::size_t> held = finger ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
-        if (held) {
+        if (const std::optional<std::size_t> held = findHeld(arena)) {
             decide(arena, held, Reason::LongPress);
         }
     }
@@ -270,9 +275,7 @@ bool GestureArena::isWaiting() const noexcept {
             continue;
         }
 
-        const bool finger = arena.finger;
-        const std::optional<std::size_t> held = finger ? findAlive(arena, {Gesture::LongPress, Gesture::DragSource}) : findAlive(arena, {Gesture::LongPress});
-        if (held) {
+        if (findHeld(arena)) {
             return true;
         }
     }

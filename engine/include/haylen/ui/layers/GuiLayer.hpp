@@ -11,11 +11,13 @@
 #include <utility>
 #include <vector>
 
+#include "haylen/core/EnumNames.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/MouseButton.hpp"
+#include "haylen/input/PressCounter.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -24,6 +26,7 @@
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/GestureInterest.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
+#include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/PointerRegion.hpp"
 #include "haylen/ui/layers/Layer.hpp"
 #include "haylen/ui/paint/Panes.hpp"
@@ -89,7 +92,7 @@ class GuiLayer final : public Layer {
     [[nodiscard]] bool hitTest(math::Vec2 point) const override;
 
     // The points of the screen in one UI unit and how long a pointer is held for a long press, which the UI sets at every frame.
-    void configure(float pointsPerUnit, float longPressDuration) noexcept;
+    void configure(float pointsPerUnit, float duration) noexcept;
 
     // The UI lists what it draws in a frame between these calls, from the bottom: each GUI with the clip it drew in and whether it took no input, and each region with its area and the pane it drew in. The layer hit tests them until the next frame. The end lets go of the pointers, keys and actions whose nodes stopped drawing in the frame.
     void beginShowing() noexcept;
@@ -145,7 +148,7 @@ class GuiLayer final : public Layer {
         [[nodiscard]] bool isSame(const Target& other) const noexcept;
     };
 
-    // A pointer that went down on the layer: the targets of the members of its arena with the place of the innermost pinch among them, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it is now. The pointer frame of the UI hears every other pointer.
+    // A pointer that went down on the layer: the targets of the members of its arena with the place of the innermost pinch among them, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it went down and is now, whether it travelled past the slop and whether the holder heard that it rests. The pointer frame of the UI hears every other pointer.
     struct Press {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
@@ -162,8 +165,13 @@ class GuiLayer final : public Layer {
         bool taken = false;
         bool native = false;
         bool precise = false;
+        int clicks = 0;
+        math::Vec2 start;
         math::Vec2 position;
+        double started = 0.0;
         double time = 0.0;
+        bool travelled = false;
+        bool rested = false;
 
         // Whether another button of the pointer went down or up while a node holds the press of its first button.
         [[nodiscard]] bool isJoinedBy(const PointerEvent& event) const noexcept {
@@ -257,6 +265,19 @@ class GuiLayer final : public Layer {
     // Hands an event to a target with the part of it under the pointer, and returns false once the target lets the pointer go or is gone.
     bool deliver(const Target& target, const PointerEvent& event, std::uint32_t part = 0);
 
+    // Counts a press that goes down among the quick presses of its button and its kind of device.
+    [[nodiscard]] int countPress(const PointerEvent& down);
+
+    // Whether a control that claimed the pointer at once, such as a slider, waits to hear that the pointer rested for the time of a long press, which it hears beside what it does with the pointer, and tells it once the pointer did.
+    [[nodiscard]] bool awaitsRest(const Press& record) const;
+    void tellRests();
+
+    // Whether the node of a target listens to long presses.
+    [[nodiscard]] static bool hearsLongPress(const Target& target);
+
+    // Tells a target that the pointer of its press rested for the time of a long press.
+    void rest(const Target& target);
+
     // Tells a target that it won the arena of the pointer of its press with a gesture, and the innermost target that the mouse or a pen hovers which of its parts it is over.
     void win(const Target& target, GestureArena::Gesture gesture);
     void setHoveredPart(const Target& target, std::uint32_t part);
@@ -292,6 +313,8 @@ class GuiLayer final : public Layer {
     std::vector<Shown> shown;
     std::array<Press, GestureArena::kMaxPointers> presses{};
     std::array<Hover, kMaxHovers> hovers{};
+    std::array<std::array<input::PressCounter, PointerFrame::kButtonCount>, core::EnumNames<PointerEvent::Device>::kNames.size()> counters{};
+    float longPressDuration = 0.0F;
     std::vector<Decision> decisions;
     std::array<GestureArena::Member, GestureArena::kMaxMembers> members{};
     std::array<Target, GestureArena::kMaxMembers> memberTargets{};

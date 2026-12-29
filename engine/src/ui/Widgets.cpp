@@ -111,7 +111,7 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
     // A control that cannot take the focus keeps it where it was when pressed, so a key that also plays the game never presses it. A screen reader presses a control out of view too, which the focus then scrolls in.
     const bool takesFocus = navigable && context.getFocus().isFocusable();
     const FocusNavigator::Activation activation = context.getFocus().takeActivation(id, takesFocus);
-    Interaction interaction{.clicked = activation.pressed, .id = id, .bounds = bounds};
+    Interaction interaction{.clicked = activation.pressed, .clicks = activation.pressed ? 1 : 0, .id = id, .bounds = bounds};
     if (!isVisible(context, bounds)) {
         return interaction;
     }
@@ -126,7 +126,11 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
         const bool pressed = press && press->part == id;
         held = pressed && press->isHeld();
         hovered = pointer.getHoveredPart() == id || (held && press->over == id);
-        interaction.clicked = interaction.clicked || (pressed && press->tapped && press->over == id);
+        if (pressed && press->tapped && press->over == id) {
+            interaction.clicked = true;
+            interaction.clicks = press->clicks;
+        }
+
         if (pressed && navigable) {
             context.focusPress(*press, id, bounds);
         }

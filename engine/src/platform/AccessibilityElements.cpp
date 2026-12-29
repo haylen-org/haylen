@@ -316,6 +316,7 @@ void AccessibilityElements::store(const AccessibilityClient::Element& element) {
     entry.element.label.assign(element.label);
     entry.element.value.assign(element.value);
     entry.element.hint.assign(element.hint);
+    entry.element.longPressName.assign(element.longPressName);
     entry.element.states = static_cast<std::uint8_t>(element.states & kStates);
     entry.element.actions = static_cast<std::uint8_t>(element.actions);
     entry.element.live = static_cast<AccessibilityElement::Live>(element.live);

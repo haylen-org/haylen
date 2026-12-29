@@ -135,6 +135,7 @@ class Accessibility final {
         std::string label;
         std::string value;
         std::string hint;
+        std::string longPressName;
         std::uint8_t states = 0;
         std::uint8_t actions = 0;
         AccessibilityElement::Live live = AccessibilityElement::Live::Off;

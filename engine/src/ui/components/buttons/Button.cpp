@@ -11,8 +11,8 @@ void Button::describe(KindBuilder<Button>& builder) {
 }
 
 void Button::render(Context& context, const math::Rect2D&) {
-    if (pressButton(context)) {
-        context.emit(*this, Clicked{});
+    if (const int clicks = pressButton(context); clicks > 0) {
+        context.emit(*this, Clicked{.clicks = clicks});
     }
 
     if (checked) {

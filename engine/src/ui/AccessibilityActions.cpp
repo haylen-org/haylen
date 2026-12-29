@@ -14,7 +14,7 @@ namespace haylen::ui {
 
 bool AccessibilityActions::isPress(platform::AccessibilityElement::Action action) noexcept {
     using Element = platform::AccessibilityElement;
-    return action == Element::Activate || action == Element::Increment || action == Element::Decrement;
+    return action == Element::Activate || action == Element::Increment || action == Element::Decrement || action == Element::LongPress;
 }
 
 bool AccessibilityActions::perform(const platform::Accessibility::Request& request, const Place& place) {
@@ -51,6 +51,15 @@ bool AccessibilityActions::perform(const platform::Accessibility::Request& reque
     if (request.action == Element::Activate) {
         if (!send(NavigationInput::Action::Accept, place)) {
             place.focus.pressTarget(*target);
+        }
+
+        return true;
+    }
+
+    // A long press goes where the menu key goes, besides a node that takes the key itself.
+    if (request.action == Element::LongPress) {
+        if (!send(NavigationInput::Action::Menu, place)) {
+            place.focus.longPressTarget(*target);
         }
 
         return true;

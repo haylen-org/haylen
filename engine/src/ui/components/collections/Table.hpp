@@ -23,14 +23,15 @@ namespace haylen::ui {
 // Rows of cells under a header. Columns with a width keep it, which grows with the text scale, and the others share the rest, no narrower than their titles. Columns that do not fit the table scroll sideways.
 class Table final : public Component {
   public:
-    // The row that the person chose.
+    // The row that the person chose and how many quick clicks in one place chose it, 2 for a double click.
     struct Selected {
         static constexpr std::string_view kName = "select";
 
         std::string item;
+        int clicks = 1;
 
         static void describe(core::TypeBuilder<Selected>& type) {
-            type.name("TableSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+            type.name("TableSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::clicks>("clicks");
         }
     };
 

@@ -43,12 +43,17 @@ class KeyState final {
     [[nodiscard]] bool isDown(NavigationInput::Action action) const noexcept;
     [[nodiscard]] bool isPressed(NavigationInput::Action action, bool repeat = false) const noexcept;
 
+    // Whether the person let go of the action in this frame, which an action that a layer above the UI took or that the lost focus ended never does, and how long it has been down, in seconds.
+    [[nodiscard]] bool isReleased(NavigationInput::Action action) const noexcept;
+    [[nodiscard]] float getHeldSeconds(NavigationInput::Action action) const noexcept;
+
   private:
-    // How long something has been held down, and whether it went down or repeated in the frame.
+    // How long something has been held down, and whether it went down, repeated or let go in the frame.
     struct Hold {
         bool down = false;
         bool pressed = false;
         bool repeated = false;
+        bool released = false;
         float seconds = 0.0F;
     };
 

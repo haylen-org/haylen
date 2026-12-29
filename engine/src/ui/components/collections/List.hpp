@@ -23,14 +23,15 @@ namespace haylen::ui {
 // Rows of items with an optional picture and caption, of which only the rows in view draw. A draggable list lets the pointer drag its rows to other lists and slot grids and the keyboard, gamepads and remotes choose and carry them.
 class List final : public Component {
   public:
-    // The row that the person chose.
+    // The row that the person chose and how many quick clicks in one place chose it, 2 for a double click.
     struct Selected {
         static constexpr std::string_view kName = "select";
 
         std::string item;
+        int clicks = 1;
 
         static void describe(core::TypeBuilder<Selected>& type) {
-            type.name("ListSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+            type.name("ListSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::clicks>("clicks");
         }
     };
 

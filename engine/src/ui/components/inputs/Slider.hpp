@@ -31,6 +31,10 @@ class Slider final : public Component {
         return direction == FocusDirection::Left || direction == FocusDirection::Right;
     }
 
+    [[nodiscard]] bool answersAccept() const noexcept override {
+        return true;
+    }
+
   protected:
     [[nodiscard]] bool isFocusable() const noexcept override {
         return true;

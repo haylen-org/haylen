@@ -181,6 +181,11 @@ void Backend::handlePointer(const PointerEvent& event) {
     }
 }
 
+input::MouseButton Backend::getPressButton(const PointerEvent& down) const {
+    const bool secondary = !down.isFingerLike() && down.button == input::MouseButton::Left && down.modifiers.control && system.getInfo().os == platform::SystemInfo::Os::MacOs;
+    return secondary ? input::MouseButton::Right : down.button;
+}
+
 // A pen that hovers, or that touches the screen as a precise pointer, moves the pointer of the UI as the mouse does, with what it reports, and a pen that lifts off the screen leaves it until it hovers again. A left press with the Control key held on a Mac reads as a right press, as every app of the Mac reads it, and its release lets go of the right button.
 void Backend::handleMouse(const PointerEvent& event) {
     using Kind = PointerEvent::Kind;
@@ -196,7 +201,7 @@ void Backend::handleMouse(const PointerEvent& event) {
         const bool down = event.kind == Kind::Down;
         input::MouseButton button = event.button;
         if (button == input::MouseButton::Left && down) {
-            controlClick = event.modifiers.control && system.getInfo().os == platform::SystemInfo::Os::MacOs;
+            controlClick = getPressButton(event) == input::MouseButton::Right;
         }
 
         if (button == input::MouseButton::Left && controlClick) {

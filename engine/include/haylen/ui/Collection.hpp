@@ -89,17 +89,18 @@ class Collection : public Component {
         std::string focused;
     };
 
-    // The item that the person pressed and its index from one, with whether it is selected now when the collection selects items, and the part of the item that a kind reports, such as the column of a cell of a data grid.
+    // The item that the person pressed and its index from one, with whether it is selected now when the collection selects items, how many quick clicks in one place the press ends, 2 for a double click, and the part of the item that a kind reports, such as the column of a cell of a data grid.
     struct Selected {
         static constexpr std::string_view kName = "select";
 
         std::string item;
         std::size_t index = 0;
+        int clicks = 1;
         std::optional<bool> selected;
         std::optional<std::string> column;
 
         static void describe(core::TypeBuilder<Selected>& type) {
-            type.name("CollectionSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::index>("index").field<&Selected::selected>("selected").field<&Selected::column>("column");
+            type.name("CollectionSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::index>("index").field<&Selected::clicks>("clicks").field<&Selected::selected>("selected").field<&Selected::column>("column");
         }
     };
 
@@ -697,6 +698,9 @@ class Collection : public Component {
     ItemStack::Id scrollId = 0;
     std::string pressCandidate;
     std::string lastPressed;
+
+    // How many quick clicks in one place the click on the cell being drawn ends, and 1 for a cell that the focus or accept chooses.
+    int cellClicks = 1;
     std::optional<Lift> lift;
     std::optional<Opening> opening;
 

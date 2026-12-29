@@ -581,6 +581,13 @@ class Context final {
         drawingNode = value;
     }
 
+    // Names the entry that an area of the node being drawn shows, such as a row of a list, which the presses and the long presses of the node over the area name as their item. The name lasts until the node drew, and a node that listens to neither keeps none.
+    void nameItem(std::string_view item, const math::Rect2D& area);
+
+    // The entry of the node under a point, the one named last where several lie there, or an empty name, and the end of the names of the node.
+    [[nodiscard]] std::string_view findItem(const Component& node, math::Vec2 point) const noexcept;
+    void dropItems(const Component& node) noexcept;
+
     // Reports an event of the node, such as `Button::Clicked`, which reaches the collection whose cell the node draws in as an event of the collection with the cell it came from.
     template <typename T> void emit(const Component& component, const T& event) {
         EventQueue& queue = requireEventQueue();
@@ -814,6 +821,13 @@ class Context final {
     [[nodiscard]] static const NodeEvent::Cell& describeCell(const EventRedirect& into, const Component& component, bool notice);
 
     // A theme or a style that a node pushed, of which the values of the style come first.
+    // An entry of a node being drawn and the area that shows it.
+    struct NamedItem {
+        const Component* node = nullptr;
+        std::string_view item;
+        math::Rect2D area;
+    };
+
     struct Layer {
         const Theme* theme = nullptr;
         const Style* style = nullptr;
@@ -885,6 +899,7 @@ class Context final {
     NativeViewCompositor* nativeViews = nullptr;
     int ignoringPointer = 0;
     Component* drawingNode = nullptr;
+    std::vector<NamedItem> namedItems;
     const EventRedirect* redirect = nullptr;
     // How a frame holds a virtual button of the on-screen controls.
     enum class ButtonHold : std::uint8_t {

@@ -88,7 +88,7 @@ std::vector<std::uint64_t> DrawnElements::check(const std::vector<Element>& valu
         }
 
         if ((element.states & ~kStates) != 0U || (element.actions & ~kActions) != 0U) {
-            throw std::invalid_argument("The element \"" + element.id + "\" takes the states \"disabled\", \"checked\", \"selected\", \"expanded\" and \"busy\" and the actions \"focus\", \"activate\", \"increment\" and \"decrement\".");
+            throw std::invalid_argument("The element \"" + element.id + "\" takes the states \"disabled\", \"checked\", \"selected\", \"expanded\" and \"busy\" and the actions \"focus\", \"activate\", \"increment\", \"decrement\" and \"longPress\".");
         }
 
         ids.push_back(id);

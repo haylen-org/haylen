@@ -66,6 +66,8 @@ std::optional<std::string_view> EngineTexts::findDefault(std::string_view key) n
         return "Page";
     case Id::PagePosition:
         return "{page} of {count}";
+    case Id::LongPress:
+        return "Long press";
     }
 
     return std::nullopt;

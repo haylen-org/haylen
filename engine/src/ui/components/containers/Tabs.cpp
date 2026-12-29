@@ -91,6 +91,7 @@ void Tabs::render(Context& context, const math::Rect2D& bounds) {
         context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, tab, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##tab");
         context.getAccessibility().addPart(context, state.id, tab, platform::AccessibilityElement::Role::Tab, context.getText(item.text), (current ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
+        context.nameItem(item.id, tab);
         context.endDisabled();
         context.popId();
 

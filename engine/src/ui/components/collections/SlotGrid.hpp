@@ -22,14 +22,15 @@ namespace haylen::ui {
 // A grid of square slots that hold pictures and counts, such as an inventory or a hotbar. The pointer drags items between slots and lists of any GUI, and the keyboard, gamepads and remotes carry them with accept. The grid only reports moves, so the app moves its own items.
 class SlotGrid final : public Component {
   public:
-    // The slot that the person chose.
+    // The slot that the person chose and how many quick clicks in one place chose it, 2 for a double click.
     struct Selected {
         static constexpr std::string_view kName = "select";
 
         std::string item;
+        int clicks = 1;
 
         static void describe(core::TypeBuilder<Selected>& type) {
-            type.name("SlotGridSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+            type.name("SlotGridSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::clicks>("clicks");
         }
     };
 

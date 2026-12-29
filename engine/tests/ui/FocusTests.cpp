@@ -881,7 +881,7 @@ TEST_F(FocusTest, DrivesCollectionsAndChoicesWithoutAPointer) {
     frames(2);
     key(input::Key::Down);
     button(input::GamepadButton::South);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "b"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "b");
 
     // Right opens a tree row and left closes it, while up and down walk the rows.
     key(input::Key::Down);
@@ -889,7 +889,7 @@ TEST_F(FocusTest, DrivesCollectionsAndChoicesWithoutAPointer) {
     EXPECT_EQ(findLastEvent("toggle").value, (core::Json{{"item", "root"}, {"expanded", true}}));
     key(input::Key::Down);
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "leaf"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "leaf");
     key(input::Key::Up);
     key(input::Key::Left);
     EXPECT_EQ(findLastEvent("toggle").value, (core::Json{{"item", "root"}, {"expanded", false}}));
@@ -909,7 +909,7 @@ TEST_F(FocusTest, DrivesCollectionsAndChoicesWithoutAPointer) {
     key(input::Key::Left);
     key(input::Key::Right);
     key(input::Key::Enter);
-    EXPECT_EQ(findLastEvent("select").value, (core::Json{{"item", "two"}}));
+    EXPECT_EQ(findLastEvent("select").value.at("item"), "two");
     EXPECT_EQ(findLastEvent("select").id, "tabs");
 }
 

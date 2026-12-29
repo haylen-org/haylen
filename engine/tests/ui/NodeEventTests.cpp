@@ -173,7 +173,7 @@ TEST_F(NodeEventTest, ReportsThePointerOverANode) {
     frames(2);
     EXPECT_EQ(countEvents("card:press"), 1U);
     EXPECT_EQ(countEvents("inner:press"), 1U);
-    EXPECT_EQ(findLastEvent("press").value, atRest({{"x", toDesign(inside).x}, {"y", toDesign(inside).y}, {"button", "left"}}, "mouse"));
+    EXPECT_EQ(findLastEvent("press").value, atRest({{"x", toDesign(inside).x}, {"y", toDesign(inside).y}, {"button", "left"}, {"clicks", 1}, {"item", ""}}, "mouse"));
 
     // The press follows the pointer out of the node until it lets go.
     pointer(platform::Event::Type::MouseMove, inside + math::Vec2{30.0F, 0.0F});

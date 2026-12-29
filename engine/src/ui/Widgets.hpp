@@ -57,10 +57,11 @@ class Widgets final {
         Information,
     };
 
-    // What the person does to a part of a node this frame: the pointer over it and a press that holds it, and whether the press clicked it, with the id and the bounds of the part.
+    // What the person does to a part of a node this frame: the pointer over it and a press that holds it, whether the press clicked it and how many quick clicks in one place that click ends, which is 0 without a click, with the id and the bounds of the part.
     struct Interaction {
         InteractionState state{};
         bool clicked = false;
+        int clicks = 0;
         ItemStack::Id id = 0;
         math::Rect2D bounds{};
 

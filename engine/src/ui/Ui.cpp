@@ -470,6 +470,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
 
     const float longPressDuration = getTheme().getMetric(ui::Theme::Metric::LongPressDuration);
     guiLayer->configure(backend->getPointsPerUnit(), longPressDuration);
+    focus.setLongPressDuration(longPressDuration);
 
     noticeLayoutSources();
     inspector.beginFrame();

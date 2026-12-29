@@ -684,7 +684,7 @@ Buttons answer a press. They all take the focus.
 
 #### ui.button(properties)
 
-A button reports `click` when the player presses it. A label that does not fit inside the theme `controlPaddingX` of a narrow button keeps only the theme `contentSpacing` from its edges, so it stays on one line and the button keeps the height of a control. A label longer than that room wraps onto more lines, and the button grows taller to hold them, such as in a narrow panel.
+A button reports `click` when the player presses it, with `clicks`, which counts the quick clicks in one place, so `event.clicks == 2` is a [double click](#long-presses-and-double-clicks). A label that does not fit inside the theme `controlPaddingX` of a narrow button keeps only the theme `contentSpacing` from its edges, so it stays on one line and the button keeps the height of a control. A label longer than that room wraps onto more lines, and the button grows taller to hold them, such as in a narrow panel.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -726,7 +726,7 @@ ui.mount(ui.button{text = 'Search dishes', icon = 'ui/search.svg', justify = 'st
 
 #### ui.imageButton(properties)
 
-An image button is a picture that works as a button. It can have pictures for hover and press, and text on top in the `onAccent` color. It measures as large as its picture times `scale`. Without a hover picture, it darkens while hovered. Without a pressed picture, it moves down a little while held. It reports `click`.
+An image button is a picture that works as a button. It can have pictures for hover and press, and text on top in the `onAccent` color. It measures as large as its picture times `scale`. Without a hover picture, it darkens while hovered. Without a pressed picture, it moves down a little while held. It reports `click` with `clicks`, as a button does.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1709,7 +1709,7 @@ Lists and grids show many entries and let the player pick them. The entries of l
 
 #### ui.list(properties)
 
-A list shows rows of items, each as tall as the theme `listRowHeight` metric, with an optional picture and caption. Pressing a row selects it and reports `select`, with the item id as `item`. Pressing the selected row reports it again. The rows take the focus. Only some rows draw and take part in navigation: the rows in the view of the scroll around the list, one row on each side of them, and the focused row. So a list of thousands of rows costs what its view shows. The focus still walks past the view, and the view follows it.
+A list shows rows of items, each as tall as the theme `listRowHeight` metric, with an optional picture and caption. Pressing a row selects it and reports `select`, with the item id as `item`. Pressing the selected row reports it again. The value `clicks` counts the quick clicks in one place, so a double click that opens a row is `event.clicks == 2`. The rows take the focus. Only some rows draw and take part in navigation: the rows in the view of the scroll around the list, one row on each side of them, and the focused row. So a list of thousands of rows costs what its view shows. The focus still walks past the view, and the view follows it.
 
 A draggable list moves its rows the way a [slot grid](#uislotgridproperties) moves slots:
 
@@ -1729,7 +1729,7 @@ A draggable list moves its rows the way a [slot grid](#uislotgridproperties) mov
 
 | Event | Values | When |
 | --- | --- | --- |
-| `select` | `item` | The player pressed a row or chose it with accept. |
+| `select` | `item`, `clicks` | The player pressed a row or chose it with accept, which counts `1`. |
 | `dragStart` | `item` | A draggable list: the player picked up or started to drag the row `item`. |
 | `drop` | `item`, `source`, `sourceItem` | An item landed on the row `item`, or at the end of the list without an `item`: on the free room under the last row or on a list without rows. The value `source` is the id of the node the item left, and `sourceItem` is its row or slot id there. |
 
@@ -1750,7 +1750,7 @@ ui.mount(ui.list{
 
 #### ui.tree(properties)
 
-A tree shows nested items that open and close. Pressing the arrow of an item with children opens or closes it, and reports `toggle` with the item id as `item` and the new state as `expanded`. Pressing the rest of a row selects it, and reports `select` with the item id as `item`.
+A tree shows nested items that open and close. Pressing the arrow of an item with children opens or closes it, and reports `toggle` with the item id as `item` and the new state as `expanded`. Pressing the rest of a row selects it, and reports `select` with the item id as `item` and the quick clicks in one place as `clicks`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1777,7 +1777,7 @@ ui.mount(ui.tree{
 
 #### ui.table(properties)
 
-A table shows rows of cells under a header. Columns with a `width` keep it, and the other columns share the rest, each one no narrower than its title. Columns that do not fit the table, such as at a large text scale, scroll sideways under a sideways wheel, the trackpad, a finger and the left and right keys on a row, and fade along the edges past which they continue. Once nothing is left to scroll that way, the next press of the key moves the focus on. Pressing a row selects it and reports `select`, with the row id as `item`.
+A table shows rows of cells under a header. Columns with a `width` keep it, and the other columns share the rest, each one no narrower than its title. Columns that do not fit the table, such as at a large text scale, scroll sideways under a sideways wheel, the trackpad, a finger and the left and right keys on a row, and fade along the edges past which they continue. Once nothing is left to scroll that way, the next press of the key moves the focus on. Pressing a row selects it and reports `select`, with the row id as `item` and the quick clicks in one place as `clicks`.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1817,7 +1817,7 @@ ui.mount(ui.table{
 
 #### ui.slotGrid(properties)
 
-A slot grid is a grid of square slots that hold pictures and counts, such as an inventory, a chest or a hotbar. Every slot takes the focus. A click or a tap selects a slot and reports `select`, with the slot id as `item`. The player moves items between slots:
+A slot grid is a grid of square slots that hold pictures and counts, such as an inventory, a chest or a hotbar. Every slot takes the focus. A click or a tap selects a slot and reports `select`, with the slot id as `item` and the quick clicks in one place as `clicks`. The player moves items between slots:
 
 - The pointer drags the item of a slot onto another slot, or onto any slot grid or draggable list, in the same GUI or another one.
 - A finger picks an item up once it held it for the theme `longPressDuration`.
@@ -1917,7 +1917,7 @@ Indices count from 1 in every event.
 
 | Event | Values | When |
 | --- | --- | --- |
-| `select` | `item`, `index`, and `selected` unless `selection` is `'none'` | The player pressed an interactive cell with the pointer, a tap or accept, or the focus moved to an item that was not selected while `selectionFollowsFocus` is on. In multiple selection, a press flips the selection of the item. A press on the selected item of a single selection reports it again. |
+| `select` | `item`, `index`, `clicks`, and `selected` unless `selection` is `'none'` | The player pressed an interactive cell with the pointer, a tap or accept, or the focus moved to an item that was not selected while `selectionFollowsFocus` is on. In multiple selection, a press flips the selection of the item. A press on the selected item of a single selection reports it again. The value `clicks` counts the quick clicks in one place, `2` for a double click, and is `1` for accept and the focus. |
 | `itemFocus` | `item`, `index` | The focus moved to another item of the collection. |
 | `visibleChange` | `first`, `last` | The indices of the first and last items in view changed. It reports at most once per frame. |
 | `scrollEnd` | `offset`, `item` | Scrolling by the player or a `scrollTo` came to rest, with the first item in view whole. |
@@ -2650,7 +2650,7 @@ ui.mount(ui.stack{
 
 #### ui.contextMenu(properties)
 
-A context menu is a menu of items that opens over the one child of the node. Of menus inside each other, the innermost around the pointer or the focus opens. It opens with a right click on the child, a long press on a touch screen, `uiMenu` while the focus is inside it, or the `open` command. The child may be anything, also a text or a picture that is no control, so the menu takes the pointer over its whole child. Picking an item reports `select`, with the item id as `item`. The action `uiCancel`, or a click outside, closes the menu. The menu takes the focus while it is open and gives it back when it closes.
+A context menu is a menu of items that opens over the one child of the node. Of menus inside each other, the innermost around the pointer or the focus opens. It opens with a right click on the child, a long press on a touch screen, `uiMenu` while the focus is inside it, the long press of a screen reader, or the `open` command. The child may be anything, also a text or a picture that is no control, so the menu takes the pointer over its whole child. Picking an item reports `select`, with the item id as `item`. The action `uiCancel`, or a click outside, closes the menu. The menu takes the focus while it is open and gives it back when it closes.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -5225,7 +5225,8 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `hide` | none | The node stopped drawing, the opposite of `show`. A node that stops drawing while hovered or pressed first reports `hover` with `hovered = false`, and `release` with `inside = false`. |
 | `hover` | `hovered` (boolean), `device` (`'mouse'`, `'touch'` or `'pen'`) | The pointer moved over the node or away from it. A pen that hovers above the screen hovers the node with `device = 'pen'`. |
 | `move` | `x`, `y` (numbers), `hovering` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved over the node while it pressed no button of the node, such as the mouse or a pen that hovers above the screen, which sets `hovering`. A press of the node reports `drag` instead. |
-| `press` | `x`, `y` (numbers), `button` (`'left'`, `'right'` or `'middle'`), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A mouse button, a finger or a pen pressed the node. |
+| `press` | `x`, `y` (numbers), `button` (`'left'`, `'right'` or `'middle'`), `clicks` (integer), `item` (string), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A mouse button, a finger or a pen pressed the node. The value `clicks` counts the quick presses in one place, `2` for the second press of a double click, and `item` is the entry of the node under the point, or `''`. |
+| `longPress` | `x`, `y` (numbers), `button`, `item` (string), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A press rested on the node for the theme `longPressDuration`, or the keyboard, a gamepad, a remote or a screen reader gave it a long press, as [long presses and double clicks](#long-presses-and-double-clicks) describe. |
 | `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button`, `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
 | `release` | `x`, `y` (numbers), `button`, `inside` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
 | `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
@@ -5260,6 +5261,50 @@ ui.mount(ui.column{
         onShow = function() print('The card shows.') end,
         onMount = function() print('The card joined the GUI.') end,
         onUnmount = function() print('The card left the GUI.') end,
+    },
+})
+```
+
+#### Long presses and double clicks
+
+A press that rests on a node for the theme `longPressDuration` is a long press, with the left button of the mouse, a finger or a pen. The node reports `press`, then `longPress`, then `release`, and a button reports no `click` for it. A pointer that travels away before that time scrolls or drags as ever. A node without a handler takes no long press, so its button still clicks however long the player holds it.
+
+The innermost node that wants the long press takes it. A handler on a card also hears a press that rests on a button inside the card, and that button then does not click. A handler on the button itself comes first.
+
+A double click is no event of its own. The values `clicks` of `click`, `press` and `select` count the clicks that follow each other quickly in one place, and every click reports at once, so nothing waits for a second one. The times are those of the [gestures](input.md#gestures): `doubleTapInterval` for a finger, and `doubleClickInterval` for the mouse, which is the one of the system unless the app sets it.
+
+The value `item` of `press` and `longPress` names the entry of the node under the point: the row of a `list`, a `table` or a `tree`, the slot of a `slotGrid`, the item of a collection, the tab of `tabs`, the segment of a `segmentedControl` or the option of a `radioGroup`. It is `''` elsewhere.
+
+The other devices reach the long press too:
+
+| Device | How |
+| --- | --- |
+| Keyboard, gamepad and TV remote | Holding accept on the focused control. The control looks pressed at once, and a shorter press clicks as it lets go. |
+| Menu key, `uiMenu` | A press of it, unless a `contextMenu` lies around the focus, which then opens. |
+| Orca on Linux | The action `longPress` of the element. |
+| Screen readers on Windows and in a browser | The menu key, since neither UI Automation nor ARIA has an action for it. |
+
+- A long press of the focus reports the middle of the control as `x` and `y`, and neither `device` nor `button`.
+- Only a control whose own long press, or that of a node around it, has a handler waits for accept to let go. Every other control clicks as accept goes down. A text field, a slider and the other controls that use accept for themselves keep it, unless the handler is on the control itself.
+- A node with a handler that is no control, such as a card, takes the focus when nothing inside it does, so these devices reach it. The property `focusable = false` turns that off.
+- A `contextMenu` inside or around the node follows the same rule: the innermost takes the finger. On the same node both happen, so a `contextMenu` with an `onLongPress` reports it and opens. The mouse opens a menu with a right click alone.
+- A `draggable` node with a handler lifts as the press rests, with the mouse as with a finger, and reports `longPress` as it lifts. The app decides which of the two it needs.
+- A control that takes the pointer at once, such as a slider or a touch button, reports the long press beside what it does with the pointer, once for each press that rested where it went down.
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{
+    ui.label{id = 'readout', text = 'Hold a file or click it twice.'},
+    ui.list{id = 'files', width = 320, items = {{id = 'map', text = 'Map'}, {id = 'letter', text = 'Letter'}},
+        onSelect = function(event)
+            if event.clicks == 2 then
+                event.gui:set('readout', {text = 'Opened ' .. event.item .. '.'})
+            end
+        end,
+        onLongPress = function(event)
+            event.gui:set('readout', {text = 'Options of ' .. event.item .. ', from ' .. (event.device or 'the focus') .. '.'})
+        end,
     },
 })
 ```
@@ -6934,7 +6979,7 @@ Each element is a table with these keys:
 | `roleDescription` | string | Optional. The name of the role that screen readers say in place of the name of `role`, such as `'Chess piece'`. |
 | `label`, `value`, `hint` | string | Optional. What screen readers say the element is, what it holds and what it does. |
 | `disabled`, `checked`, `selected`, `expanded`, `busy` | boolean | Optional. The states of the element, `false` by default. |
-| `actions` | list of strings | Optional. What a screen reader can ask of the element: `'focus'`, `'activate'`, `'increment'` and `'decrement'`. |
+| `actions` | list of strings | Optional. What a screen reader can ask of the element: `'focus'`, `'activate'`, `'increment'`, `'decrement'` and `'longPress'`. |
 
 These errors can happen:
 
@@ -6942,7 +6987,7 @@ These errors can happen:
 - An unknown key raises `Unknown option "<key>".`, and `actions` that are not a list raise `The "actions" of an element of "describeElements" are a list of names, such as {"activate"}.`.
 - An element without `id` raises `An element that the app describes for screen readers needs an "id".`, and two elements of one id raise `The elements that the app describes for screen readers hold two elements of the id "<id>". Give every element an id of its own.`.
 - A `parent` that no element before it is raises `The element "<id>" lies inside the element "<parent>", which no element before it is. Describe a parent before the elements inside it.`.
-- The actions `'setSelection'` and `'replaceText'` raise `The element "<id>" takes the states "disabled", "checked", "selected", "expanded" and "busy" and the actions "focus", "activate", "increment" and "decrement".`.
+- The actions `'setSelection'` and `'replaceText'` raise `The element "<id>" takes the states "disabled", "checked", "selected", "expanded" and "busy" and the actions "focus", "activate", "increment", "decrement" and "longPress".`.
 
 ```lua
 local ui = require('haylen.ui')

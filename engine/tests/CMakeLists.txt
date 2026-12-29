@@ -876,6 +876,7 @@ set(HAYLEN_TEST_SOURCES
   ui/ImageLibraryTests.cpp
   ui/MessageTests.cpp
   ui/NavigationTests.cpp
+  ui/LongPressTests.cpp
   ui/NodeEventTests.cpp
   ui/OutputPluginTests.cpp
   ui/PlayAreaTests.cpp

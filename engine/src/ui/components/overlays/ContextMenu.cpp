@@ -99,8 +99,13 @@ std::optional<math::Vec2> ContextMenu::findOpening(Context& context, const math:
 
     // A finger held still wins its long press over the control under it, which then never takes the press as a tap, and opens the menu where it lies.
     const std::optional<PointerState::Press>& press = getPointerState().getPress();
-    if (press && press->began && press->won == GestureArena::Gesture::LongPress) {
+    if (press && press->rested && press->device != PointerEvent::Device::Mouse) {
         return press->position;
+    }
+
+    // Accept held on the content, where the menu itself listens to long presses.
+    if (const std::optional<math::Rect2D> held = findHeldControl(context)) {
+        return math::Vec2{context.isRightToLeft() ? held->getRight() : held->x, held->getBottom()};
     }
 
     if (context.getFocus().isMenuPressed()) {

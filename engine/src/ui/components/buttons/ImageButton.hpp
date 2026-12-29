@@ -18,12 +18,14 @@ namespace haylen::ui {
 // A picture that works as a button, with optional pictures for hover and press and optional text on top.
 class ImageButton final : public Component {
   public:
-    // The press of the button, which the person finished over it.
+    // The press of the button, which the person finished over it, and how many quick clicks in one place it ends, 2 for a double click.
     struct Clicked {
         static constexpr std::string_view kName = "click";
 
+        int clicks = 1;
+
         static void describe(core::TypeBuilder<Clicked>& type) {
-            type.name("ImageButtonClicked").category(core::TypeDescriptor::Category::Event);
+            type.name("ImageButtonClicked").category(core::TypeDescriptor::Category::Event).field<&Clicked::clicks>("clicks");
         }
     };
 

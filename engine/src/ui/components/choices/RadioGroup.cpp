@@ -93,6 +93,7 @@ void RadioGroup::render(Context& context, const math::Rect2D& bounds) {
         context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, option, context.getMetric(Theme::Metric::ControlRadius), "##option");
         optionStates[index] = state.state;
+        context.nameItem(item.id, option);
         context.getAccessibility().addPart(context, state.id, option, platform::AccessibilityElement::Role::RadioButton, text, (item.id == selected ? platform::AccessibilityElement::Checked : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
 
         if (!focused.empty() && item.id == focused) {

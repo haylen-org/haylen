@@ -8,6 +8,7 @@
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/KeyModifiers.hpp"
 #include "haylen/input/MouseButton.hpp"
+#include "haylen/input/PressCounter.hpp"
 #include "haylen/input/PressSeries.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Pen.hpp"
@@ -126,6 +127,9 @@ class PointerFrame final {
     void setPressSeries(const input::PressSeries& value) noexcept {
         pressSeries = value;
     }
+    [[nodiscard]] const input::PressSeries& getPressSeries() const noexcept {
+        return pressSeries;
+    }
 
     // The backend applies the inputs of the frame in their order, clears the pointer when the window lost the focus in the frame, which ends a press without letting it go, and then advances the frame by its time.
     void apply(const Input& input) noexcept;
@@ -146,8 +150,7 @@ class PointerFrame final {
     bool hovering = false;
     bool precise = false;
     std::array<Button, kButtonCount> buttons{};
-    std::array<double, kButtonCount> pressTimes{};
-    std::array<int, kButtonCount> seriesCounts{};
+    std::array<input::PressCounter, kButtonCount> counters{};
     double time = 0.0;
     VelocityTracker tracker;
     double inputTime = 0.0;

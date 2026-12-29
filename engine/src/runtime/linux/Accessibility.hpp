@@ -182,7 +182,7 @@ class Accessibility final {
     static constexpr std::array<std::pair<std::uint32_t, const char*>, 6> kAnnouncedStates{{{kStateChecked, "checked"}, {kStateSelected, "selected"}, {kStateExpanded, "expanded"}, {kStateBusy, "busy"}, {kStateEnabled, "enabled"}, {kStateSensitive, "sensitive"}}};
 
     // The actions a screen reader runs through the action interface, by their names.
-    static constexpr std::array<std::pair<AccessibilityElement::Action, std::string_view>, 3> kActions{{{AccessibilityElement::Activate, "click"}, {AccessibilityElement::Increment, "increment"}, {AccessibilityElement::Decrement, "decrement"}}};
+    static constexpr std::array<std::pair<AccessibilityElement::Action, std::string_view>, 4> kActions{{{AccessibilityElement::Activate, "click"}, {AccessibilityElement::LongPress, "longPress"}, {AccessibilityElement::Increment, "increment"}, {AccessibilityElement::Decrement, "decrement"}}};
 
     static constexpr const char* kIntrospection = R"xml(<node>
 <interface name="org.a11y.atspi.Accessible">

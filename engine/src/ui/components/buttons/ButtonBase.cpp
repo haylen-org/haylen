@@ -41,19 +41,17 @@ math::Vec2 ButtonBase::measureContent(LayoutContext& layout, const Constraints& 
     return size;
 }
 
-bool ButtonBase::pressButton(Context& context) {
+int ButtonBase::pressButton(Context& context) {
     const Widgets::Interaction state = Widgets::interact(context, getBounds(), context.getMetric(Theme::Metric::ControlRadius));
-    const bool clicked = state.clicked;
-
     if (takeFocusRequest()) {
         Widgets::focusItem(context, state.id, state.bounds);
     }
 
-    if (clicked) {
+    if (state.clicked) {
         context.playSound(Theme::Sound::Press);
     }
 
-    return clicked;
+    return state.clicks;
 }
 
 void ButtonBase::paint(PaintContext& paintContext, Painter& painter) {

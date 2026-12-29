@@ -50,6 +50,10 @@ class TextEntry : public Component {
     bool handleText(InputContext& input, const TextEvent& event) override;
     bool handleAction(InputContext& input, const ActionEvent& event) override;
 
+    [[nodiscard]] bool answersAccept() const noexcept override {
+        return true;
+    }
+
   protected:
     // A field that takes the place of one that edited goes on with its selection.
     void saveKeptState(NodeStateStore::State& state) const override {

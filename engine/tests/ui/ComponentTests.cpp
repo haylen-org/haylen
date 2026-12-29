@@ -220,18 +220,18 @@ TEST_F(ComponentTest, SelectsInContainersAndCollections) {
 
     const math::Rect2D list = getBounds(*gui, "list");
     click({list.getCenter().x, list.y + row * 1.5F});
-    EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "b"}}));
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "b"}, {"clicks", 1}}));
 
     math::Rect2D tree = getBounds(*gui, "tree");
     click({tree.x + getUi().getTheme().getMetric(Theme::Metric::IconSize) * 0.5F, tree.y + row * 0.5F});
     EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "root"}, {"expanded", true}}));
     tree = getBounds(*gui, "tree");
     click({tree.getCenter().x, tree.y + row * 1.5F});
-    EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "leaf"}}));
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "leaf"}, {"clicks", 1}}));
 
     const math::Rect2D table = getBounds(*gui, "table");
     click({table.getCenter().x, table.y + row * 0.75F + row * 1.5F});
-    EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "r2"}}));
+    EXPECT_EQ(getLastEvent().value, (core::Json{{"item", "r2"}, {"clicks", 1}}));
 
     const math::Rect2D split = getBounds(*gui, "split");
     pointer(platform::Event::Type::MouseMove, split.getCenter());

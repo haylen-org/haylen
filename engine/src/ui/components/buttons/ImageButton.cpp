@@ -45,7 +45,7 @@ void ImageButton::render(Context& context, const math::Rect2D&) {
 
     if (state.clicked) {
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, Clicked{});
+        context.emit(*this, Clicked{.clicks = state.clicks});
     }
 }
 

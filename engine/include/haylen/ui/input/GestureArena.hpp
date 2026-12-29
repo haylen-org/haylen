@@ -16,7 +16,7 @@
 
 namespace haylen::ui {
 
-// Decides what a pointer does once it goes down. Each pointer opens an arena whose members are the gestures that the nodes under it want, from the innermost node out, and one member wins. A member that claims the pointer at once wins, such as a touch stick. A finger that lands on content that glides catches it, so its area wins at once and nothing is pressed. A finger, or a pen that touches the screen where no area turns the scrolling of pens off, travels past the slop along an axis to the innermost area that can scroll along that axis, so a drag that starts on a button scrolls the list, while the mouse and a precise pen drag a source of drag and drop past the slop. Any pointer that travels past the slop along an axis goes to the innermost surface that pans along that axis, such as a sheet or a message that a swipe sends away. A second finger that lands on a node that pinches while the first finger holds a press on that node makes a pinch, which takes both fingers from every other node. Otherwise a second finger on the screen cancels the presses of every finger whose arena no member won yet, so a pinch or a swipe never taps, and a finger that a control claimed counts for nothing there. A pointer held still for the long press duration goes to a long press, or for a finger to a source of drag and drop. A release before any of these makes the press a tap, and a flick that lifts past the slop before its area took it still gives the area the finger. The slop is in points of the screen, so a finger travels the same distance on every display, and the arena keeps its pointers and their members in fixed storage, so it never allocates.
+// Decides what a pointer does once it goes down. Each pointer opens an arena whose members are the gestures that the nodes under it want, from the innermost node out, and one member wins. A member that claims the pointer at once wins, such as a touch stick. A finger that lands on content that glides catches it, so its area wins at once and nothing is pressed. A finger, or a pen that touches the screen where no area turns the scrolling of pens off, travels past the slop along an axis to the innermost area that can scroll along that axis, so a drag that starts on a button scrolls the list, while the mouse and a precise pen drag a source of drag and drop past the slop. Any pointer that travels past the slop along an axis goes to the innermost surface that pans along that axis, such as a sheet or a message that a swipe sends away. A second finger that lands on a node that pinches while the first finger holds a press on that node makes a pinch, which takes both fingers from every other node. Otherwise a second finger on the screen cancels the presses of every finger whose arena no member won yet, so a pinch or a swipe never taps, and a finger that a control claimed counts for nothing there. A pointer held still for the long press duration goes to the innermost long press or source of drag and drop, where the mouse and a precise pen, which drag a source once they move, rest on it without any of the two unless the node of the source hears long presses too. A release before any of these makes the press a tap, and a flick that lifts past the slop before its area took it still gives the area the finger. The slop is in points of the screen, so a finger travels the same distance on every display, and the arena keeps its pointers and their members in fixed storage, so it never allocates.
 class GestureArena final {
   public:
     enum class Gesture : std::uint8_t {
@@ -47,10 +47,11 @@ class GestureArena final {
 
     static constexpr std::size_t kReasonCount = 8;
 
-    // A gesture that a node wants, and for an area that scrolls whether its content glides now.
+    // A gesture that a node wants, for an area that scrolls whether its content glides now, and for a source of drag and drop whether the mouse and a precise pen that rest on it take it too, as a finger does.
     struct Member {
         Gesture gesture = Gesture::Tap;
         bool gliding = false;
+        bool rests = false;
     };
 
     // How an arena ended, with the place of the member that won among the members it opened with, or nothing when no member won.
@@ -136,6 +137,9 @@ class GestureArena final {
 
     // Returns the first member still in the arena of one of the gestures, from the innermost node out.
     [[nodiscard]] static std::optional<std::size_t> findAlive(const Arena& arena, std::initializer_list<Gesture> gestures) noexcept;
+
+    // Returns the member that a pointer held still goes to, or nothing while no member waits for one.
+    [[nodiscard]] static std::optional<std::size_t> findHeld(const Arena& arena) noexcept;
 
     // Returns the innermost area or surface that the travel moves past the slop along its axis.
     [[nodiscard]] std::optional<std::size_t> findAxis(const Arena& arena, math::Vec2 travel) const noexcept;

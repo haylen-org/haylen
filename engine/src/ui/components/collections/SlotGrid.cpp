@@ -223,6 +223,7 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D&
     context.beginDisabled(!slot.enabled);
     const Widgets::Interaction state = Widgets::interact(context, area, radius, "##slot");
     shown.show(index, state);
+    context.nameItem(slot.id, area);
     const ItemStack::Id item = state.id;
     const bool activated = context.getFocus().isActivated(item);
 
@@ -260,7 +261,7 @@ void SlotGrid::drawSlot(Context& context, std::size_t index, const math::Rect2D&
         selected = slot.id;
         invalidatePaint();
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, Selected{.item = slot.id});
+        context.emit(*this, Selected{.item = slot.id, .clicks = state.clicks});
     }
 }
 

@@ -13,6 +13,9 @@ struct GestureInterest {
     // A source of drag and drop, which the mouse or a precise pen drags past the slop and a finger, or a pen that scrolls as one, drags after a long press.
     bool dragSource = false;
 
+    // Whether the mouse and a precise pen that rest on the source of drag and drop take it for a long press, as a finger does, so a node that is a source and hears long presses gets both.
+    bool dragRests = false;
+
     // A control that follows the pointer while it is held, such as a touch stick, which claims the pointer at once.
     bool claim = false;
 

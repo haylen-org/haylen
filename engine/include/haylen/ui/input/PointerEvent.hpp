@@ -46,6 +46,9 @@ struct PointerEvent {
     input::MouseButton button = input::MouseButton::Left;
     input::KeyModifiers modifiers{};
 
+    // How many quick presses in one place a pointer that goes down ends, 1 for one on its own, which the layer of the GUIs counts and every other event leaves at 0.
+    int clicks = 0;
+
     // The real time of the UI when the event arrived, in seconds.
     double time = 0.0;
 

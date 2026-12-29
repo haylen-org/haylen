@@ -222,6 +222,29 @@ void Context::focusPress(const PointerState::Press& press, ItemStack::Id item, c
     }
 }
 
+void Context::nameItem(std::string_view item, const math::Rect2D& area) {
+    using Notice = Component::Notice;
+    if (drawingNode != nullptr && (drawingNode->isListening(Notice::Press) || drawingNode->isListening(Notice::LongPress))) {
+        namedItems.push_back({.node = drawingNode, .item = item, .area = area});
+    }
+}
+
+std::string_view Context::findItem(const Component& node, math::Vec2 point) const noexcept {
+    for (auto entry = namedItems.rbegin(); entry != namedItems.rend() && entry->node == &node; ++entry) {
+        if (entry->area.contains(point)) {
+            return entry->item;
+        }
+    }
+
+    return {};
+}
+
+void Context::dropItems(const Component& node) noexcept {
+    while (!namedItems.empty() && namedItems.back().node == &node) {
+        namedItems.pop_back();
+    }
+}
+
 void Context::carryItem() noexcept {
     getBackend().getScrollArbiter().carryItem();
 }

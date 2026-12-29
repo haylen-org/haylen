@@ -37,6 +37,7 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
     reveal = std::exchange(revealNext, 0);
     revealMoved = {};
     activatedId = 0;
+    longPress.reset();
 
     // A player without a pointer only navigates, so the ring always shows, and a pointer press hides it until the player navigates again.
     if (!hasPointerDevice) {
@@ -50,6 +51,7 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
         heldId = 0;
     }
 
+    followHold(keys);
     const TargetId active = items.getActive() != 0 ? items.getActive() : heldId;
     const Target* current = find(drawn, focusId);
     cancelPressed = false;
@@ -139,7 +141,13 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
 
     if (accept) {
         ringVisible = true;
-        activate(*current);
+        pressByAccept(*current);
+        return;
+    }
+
+    // The menu key is the long press of a control that no context menu lies around, as it is on the desktops.
+    if (menuPressed && !drawn.nodes[current->node].longPresses.menu) {
+        longPressTarget(current->id);
         return;
     }
 
@@ -265,6 +273,20 @@ void FocusNavigator::enter(const Component& component, TargetId node, const math
         level.scope = building.scopes.size() - 1;
     }
 
+    // The innermost of the context menus and the nodes that listen takes a long press, and a context menu that listens takes it for both.
+    if (!levels.empty()) {
+        level.longPresses = levels.back().longPresses;
+    }
+
+    if (component.opensMenu()) {
+        level.longPresses = {.menu = true};
+    }
+
+    if (component.isListening(Component::Notice::LongPress)) {
+        level.longPresses.listener = node;
+        level.longPresses.overlay = drawingOverlays.empty() ? 0 : drawingOverlays.back();
+    }
+
     if (!building.guis.empty() && building.guis.back().root == 0) {
         building.guis.back().root = node;
     }
@@ -328,6 +350,8 @@ std::size_t FocusNavigator::addNode(const Level& level) {
     node.neighbors = level.component->getCommon().focusNeighbors;
     node.usedDirections = 0;
     node.scope = level.scope;
+    node.longPresses = level.longPresses;
+    node.holds = level.longPresses.listener != 0 && (level.longPresses.listener == level.id || !level.component->answersAccept());
 
     for (const FocusDirection direction : {FocusDirection::Left, FocusDirection::Right, FocusDirection::Up, FocusDirection::Down}) {
         if (level.component->usesFocusDirection(direction)) {
@@ -1262,6 +1286,74 @@ FocusNavigator::Activation FocusNavigator::takeActivation(TargetId item, bool ta
 void FocusNavigator::activate(const Target& target) {
     given = 0;
     activatedId = target.id;
+}
+
+// The listener of a control outside the overlay that the control draws in, such as a card around a combo box whose list is open, hears nothing of it, as the pointer over the list is not over the card.
+TargetId FocusNavigator::findListener(const Target& target) const noexcept {
+    const LongPresses& found = drawn.nodes[target.node].longPresses;
+    return target.overlay == found.overlay ? found.listener : 0;
+}
+
+void FocusNavigator::pressByAccept(const Target& target) {
+    if (!drawn.nodes[target.node].holds || findListener(target) == 0) {
+        activate(target);
+        return;
+    }
+
+    acceptHold = AcceptHold{.item = target.id};
+    heldId = target.id;
+}
+
+// Accept that a layer took or that the lost focus ended presses nothing, and neither does accept once the focus left the control, such as for a press of the pointer.
+void FocusNavigator::followHold(const KeyState& keys) {
+    if (!acceptHold) {
+        return;
+    }
+
+    const Target* target = find(drawn, acceptHold->item);
+    const bool released = keys.isReleased(NavigationInput::Action::Accept);
+    if (target == nullptr || focusId != acceptHold->item || (!released && !keys.isDown(NavigationInput::Action::Accept))) {
+        acceptHold.reset();
+        heldId = 0;
+        return;
+    }
+
+    if (released) {
+        const bool heard = acceptHold->heard;
+        acceptHold.reset();
+        heldId = 0;
+        if (!heard) {
+            activate(*target);
+        }
+
+        return;
+    }
+
+    if (!acceptHold->heard && keys.getHeldSeconds(NavigationInput::Action::Accept) >= longPressDuration) {
+        acceptHold->heard = true;
+        longPressTarget(target->id);
+    }
+}
+
+void FocusNavigator::longPressTarget(TargetId item) {
+    const Target* target = find(drawn, item);
+    if (target == nullptr) {
+        return;
+    }
+
+    if (const TargetId listener = findListener(*target)) {
+        longPress = std::pair{listener, target->bounds};
+    } else {
+        menuPressed = drawn.nodes[target->node].longPresses.menu;
+    }
+}
+
+std::optional<math::Rect2D> FocusNavigator::findLongPress(TargetId node) const noexcept {
+    return longPress && longPress->first == node ? std::optional(longPress->second) : std::nullopt;
+}
+
+bool FocusNavigator::offersLongPress() const noexcept {
+    return !levels.empty() && (levels.back().longPresses.listener != 0 || levels.back().longPresses.menu);
 }
 
 // Cancel goes to the innermost focus scope around the focus, then to the back handler, then to the root of the GUI that holds it, or of the topmost GUI when nothing has the focus. Focus in a window of its own, such as a draggable window, leaves cancel to that window.

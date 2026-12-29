@@ -151,7 +151,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
 }
 
@@ -1157,6 +1157,11 @@ void Component::draw(Context& context) {
     renderPainted(context, bounds);
     drawInOrder(context, true);
     context.popTranslation();
+    if (focusesForLongPress(focus, firstTarget)) {
+        focus.addTarget(drawId, bounds);
+        Widgets::showFocusRing(context, bounds, drawId, getStyle().getNode().radius.resolve({bounds.width, bounds.height}, context.isRightToLeft()).front().x);
+    }
+
     context.setDrawingNode(outer);
 
     if (clips) {
@@ -1198,6 +1203,7 @@ void Component::draw(Context& context) {
         reportPointer(context);
     }
 
+    context.dropItems(*this);
     if (!enabled) {
         context.endDisabled();
     }
@@ -1636,8 +1642,18 @@ void Component::reportPointer(Context& context) {
         }
     }
 
+    // A press comes before its long press, and its release after it.
+    const bool held = pressedButton.has_value();
+    if (held) {
+        reportLongPress(context);
+    }
+
     if (!reportsPresses()) {
         reportPress(context, over);
+    }
+
+    if (!held) {
+        reportLongPress(context);
     }
 
     // A pointer that moves over the node reports where it went, while a press of the node reports its drags instead.
@@ -1665,7 +1681,7 @@ void Component::reportPress(Context& context, bool over) {
             pressedButton = button;
 
             if (isListening(Notice::Press)) {
-                context.emit(*this, Pressed{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .pointer = readPointer(pointer)});
+                context.emit(*this, Pressed{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .clicks = pointer.getButton(static_cast<input::MouseButton>(button)).clicks, .item = std::string(context.findItem(*this, pointer.getLastPosition())), .pointer = readPointer(pointer)});
             }
 
             break;
@@ -1689,6 +1705,35 @@ void Component::reportPress(Context& context, bool over) {
     if (isListening(Notice::Release)) {
         context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .inside = over, .pointer = readPointer(pointer)});
     }
+}
+
+void Component::reportLongPress(Context& context) {
+    if (!isListening(Notice::LongPress)) {
+        return;
+    }
+
+    const std::optional<PointerState::Press>& press = pointerState.getPress();
+    if (press && press->rested && !press->cancelled) {
+        const math::Vec2 point = context.toDesign(press->position);
+        const PointerReading reading = readPointer(context.getBackend().getPointer());
+        context.emit(*this, LongPressed{.x = point.x, .y = point.y, .button = std::string(core::EnumNames<input::MouseButton>::name(press->button)), .item = std::string(context.findItem(*this, press->position)), .device = press->device, .pressure = reading.pressure, .tiltX = reading.tiltX, .tiltY = reading.tiltY, .rotation = reading.rotation});
+        return;
+    }
+
+    if (const std::optional<math::Rect2D> control = findHeldControl(context)) {
+        const math::Vec2 middle = control->getCenter();
+        const math::Vec2 point = context.toDesign(middle);
+        context.emit(*this, LongPressed{.x = point.x, .y = point.y, .button = std::nullopt, .item = std::string(context.findItem(*this, middle)), .device = std::nullopt});
+    }
+}
+
+std::optional<math::Rect2D> Component::findHeldControl(const Context& context) const {
+    return context.getFocus().findLongPress(drawId);
+}
+
+bool Component::focusesForLongPress(const FocusNavigator& focus, std::size_t firstTarget) const {
+    const bool passive = !isFocusable() && !isDragNode() && !getGestureInterest({}).claim;
+    return passive && isListening(Notice::LongPress) && focus.getTargetCount() == firstTarget;
 }
 
 std::string_view Component::getButtonName(int button) {

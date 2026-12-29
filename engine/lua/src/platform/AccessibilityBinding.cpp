@@ -185,7 +185,7 @@ int AccessibilityBinding::perform(lua_State* L) {
     const auto name = lua::Stack::read<std::string_view>(L, 2);
     const std::optional<haylen::platform::AccessibilityElement::Action> action = haylen::core::EnumNames<haylen::platform::AccessibilityElement::Action>::fromName(name);
     if (!action) {
-        throw std::runtime_error(std::format("The accessibility action \"{}\" is unknown. It is \"focus\", \"activate\", \"increment\", \"decrement\", \"setSelection\" or \"replaceText\".", name));
+        throw std::runtime_error(std::format("The accessibility action \"{}\" is unknown. It is \"focus\", \"activate\", \"increment\", \"decrement\", \"setSelection\", \"replaceText\" or \"longPress\".", name));
     }
 
     haylen::platform::Accessibility::Request request{.element = id, .action = *action};

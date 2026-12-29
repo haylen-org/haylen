@@ -84,7 +84,7 @@ class AccessibilityElements final {
 
     static constexpr std::uint32_t kStates = AccessibilityElement::Disabled | AccessibilityElement::Checked | AccessibilityElement::Selected | AccessibilityElement::Focused | AccessibilityElement::Expanded | AccessibilityElement::Busy;
     static constexpr std::uint32_t kClipsChildren = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::ClipsChildren);
-    static constexpr std::uint32_t kActions = AccessibilityElement::Focus | AccessibilityElement::Activate | AccessibilityElement::Increment | AccessibilityElement::Decrement | AccessibilityElement::SetSelection | AccessibilityElement::ReplaceText;
+    static constexpr std::uint32_t kActions = AccessibilityElement::Focus | AccessibilityElement::Activate | AccessibilityElement::Increment | AccessibilityElement::Decrement | AccessibilityElement::SetSelection | AccessibilityElement::ReplaceText | AccessibilityElement::LongPress;
 
     static void check(const AccessibilityClient::Element& element);
     static void checkText(const AccessibilityClient::Element& element);

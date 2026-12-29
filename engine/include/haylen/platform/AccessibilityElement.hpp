@@ -62,6 +62,7 @@ struct AccessibilityElement {
         Decrement = 1U << 3U,
         SetSelection = 1U << 4U,
         ReplaceText = 1U << 5U,
+        LongPress = 1U << 6U,
     };
 
     // How the reader tells the person a change of the label or the value of the element: not until the person reaches it, after what it says now, or at once.
@@ -101,6 +102,9 @@ struct AccessibilityElement {
     std::string hint{};
     std::uint8_t states = 0;
     std::uint8_t actions = 0;
+
+    // The name of the long press in the language of the app, which a reader whose platform names no long press itself says for the action, or empty for an element without it.
+    std::string longPressName{};
     Live live = Live::Off;
 
     // The number of the native view that the element shows, whose own elements a screen reader reaches inside the element, or 0.
@@ -126,7 +130,7 @@ template <> struct EnumNames<haylen::platform::AccessibilityElement::State> : En
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Action> : EnumTable<haylen::platform::AccessibilityElement::Action> {
-    static constexpr std::array<Entry, 6> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}}};
+    static constexpr std::array<Entry, 7> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}, {"longPress", Value::LongPress}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Live> : EnumTable<haylen::platform::AccessibilityElement::Live> {

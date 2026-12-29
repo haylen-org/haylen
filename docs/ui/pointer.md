@@ -52,7 +52,7 @@ A pointer that goes down on a GUI opens a gesture arena. Its members are the ges
 - Any pointer, the mouse included, that travels past the slop along an axis goes to the innermost surface that pans along that axis. So a drag moves a sheet between its detents and a swipe sends a message away with the mouse too, while the mouse never scrolls the content of an area.
 - A finger that travels past the slop in any direction presses nothing. The mouse keeps its press, so a release back over the control still taps it.
 - The mouse and a precise pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.
-- A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the long press.
+- A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the innermost long press or source of drag and drop. A source that also listens to `longPress` lifts with a mouse at rest too, and any other source keeps the mouse for the drag that may follow.
 - A second finger that lands on a view that pinches while the first finger holds a press on that view makes a pinch. The view wins the arenas of both fingers, so nothing else presses or scrolls with them, and it reads both fingers until they lift.
 - Any other second finger on the screen cancels the presses of every finger whose arena nobody won yet, so a pinch or a swipe with two fingers never taps. A finger that a control claimed does not count, so a stick under one thumb never cancels the tap of the other thumb.
 - A release before any of these makes the press a tap. A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
@@ -156,7 +156,16 @@ class Marker final : public haylen::ui::Component {
 } // namespace maps_plugin
 ```
 
-The keyboard, gamepads and TV remotes press the control that has the focus through the focus navigator, so a control clicks the same way whatever device pressed it.
+The keyboard, gamepads and TV remotes press the control that has the focus through the focus navigator, so a control clicks the same way whatever device pressed it. Accept clicks as it goes down. Only where the control, or a node around it, listens to `longPress` does the click wait until accept lets go, and holding accept for the `longPressDuration` gives the long press instead.
+
+A node wants a long press as soon as something listens to its event, `Gui::listen` with `Component::Notice::LongPress` in C++ or an `onLongPress` handler in Lua, and a node without a listener adds no member to the arena. The [reference](../lua-api/ui.md#long-presses-and-double-clicks) lists how every device reaches it and how a menu, a drag and a long press share one node.
+
+```cpp
+gui->listen("files", ui::Component::Notice::LongPress, true);
+haylen::core::Connection held = ui.on<ui::Component::LongPressed>([](ui::Gui&, const ui::NodeEvent& event, const ui::Component::LongPressed& press) {
+    showOptions(event.getId(), press.item);
+});
+```
 
 ## Hovering pointers
 

@@ -2167,6 +2167,8 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
 
     const std::size_t firstTarget = focus.getTargetCount();
     bool clicked = false;
+    cellClicks = 1;
+    context.nameItem(cell.item, rect);
     {
         const Context::EventRedirect redirect(context, *this, cell);
         focus.enterCell(*this, cell.item);
@@ -2245,6 +2247,7 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
     const float radius = context.getMetric(Theme::Metric::CellRadius);
     const Widgets::Interaction state = Widgets::interact(context, rect, radius, kCellTarget);
     const ItemStack::Id item = state.id;
+    cellClicks = std::max(1, state.clicks);
     const bool chosen = selection != Selection::None && selected[cell.index] != 0;
 
     // The surface of the cell follows the pointer, the selection and the carried item every frame, while the cell paints its parts over it.
@@ -2272,7 +2275,7 @@ bool Collection::drawInteractive(Context& context, CollectionCell& cell, const m
 
 void Collection::press(Context& context, std::size_t index, std::optional<std::string_view> column) {
     lastPressed = source->getId(index);
-    Selected event{.item = std::string(source->getId(index)), .index = index + 1, .selected = std::nullopt, .column = column ? std::optional<std::string>(*column) : std::nullopt};
+    Selected event{.item = std::string(source->getId(index)), .index = index + 1, .clicks = cellClicks, .selected = std::nullopt, .column = column ? std::optional<std::string>(*column) : std::nullopt};
     if (selection == Selection::Single) {
         for (std::size_t other = 0; other < selected.size(); ++other) {
             select(other, other == index);

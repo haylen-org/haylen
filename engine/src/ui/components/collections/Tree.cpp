@@ -200,6 +200,7 @@ void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::ve
         bool toggled = !item.children.empty() && Widgets::interact(context, arrow, context.getMetric(Theme::Metric::ControlRadius) * 0.5F, "##toggle", false).clicked;
         shown.show(index, state);
         addPart(context, state.id, item, area, open);
+        context.nameItem(item.id, area);
 
         if (item.id == focused) {
             Widgets::focusItem(context, state.id, state.bounds);
@@ -219,7 +220,7 @@ void Tree::drawItems(Context& context, const math::Rect2D& bounds, const std::ve
             selected = item.id;
             invalidatePaint();
             context.playSound(Theme::Sound::Press);
-            context.emit(*this, Selected{.item = item.id});
+            context.emit(*this, Selected{.item = item.id, .clicks = state.clicks});
         }
 
         if (open && !toggled) {

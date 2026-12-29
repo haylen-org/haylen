@@ -23,14 +23,15 @@ namespace haylen::ui {
 // Nested items that open and close. The open items start from the `expanded` property and then follow the player. Every row takes the focus, and right opens and left closes the focused item.
 class Tree final : public Component {
   public:
-    // The item that the person chose.
+    // The item that the person chose and how many quick clicks in one place chose it, 2 for a double click.
     struct Selected {
         static constexpr std::string_view kName = "select";
 
         std::string item;
+        int clicks = 1;
 
         static void describe(core::TypeBuilder<Selected>& type) {
-            type.name("TreeSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item");
+            type.name("TreeSelected").category(core::TypeDescriptor::Category::Event).field<&Selected::item>("item").field<&Selected::clicks>("clicks");
         }
     };
 

@@ -53,8 +53,8 @@ class ButtonBase : public Component {
 
     [[nodiscard]] math::Vec2 measureContent(LayoutContext& layout, const Constraints& constraints) override;
 
-    // Runs the item of the button over its whole box and returns whether the person pressed it, which plays the press sound.
-    [[nodiscard]] bool pressButton(Context& context);
+    // Runs the item of the button over its whole box and returns how many quick clicks in one place the click of the person ends, or 0 without a click, which plays the press sound.
+    [[nodiscard]] int pressButton(Context& context);
 
     // The label and the icon paint with the node over the box of its style, which follows the pointer and the presses.
     void paint(PaintContext& paintContext, Painter& painter) override;

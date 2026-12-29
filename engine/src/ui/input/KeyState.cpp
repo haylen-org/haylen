@@ -59,6 +59,7 @@ void KeyState::beginFrame(float seconds, const NavigationInput& navigation, cons
         const auto name = static_cast<NavigationInput::Action>(index);
         const bool down = navigation.isDown(name) && !up.test(index);
         action.pressed = down && (!action.down || navigation.isPressed(name));
+        action.released = action.down && !up.test(index) && (!down || action.pressed);
         const float held = down && !action.pressed ? action.seconds + seconds : 0.0F;
         action.repeated = action.pressed || (down && crossesRepeat(action.seconds, held, kNavigationRepeatDelay, kNavigationRepeatRate));
         action.down = down;
@@ -96,6 +97,14 @@ bool KeyState::isDown(NavigationInput::Action action) const noexcept {
 bool KeyState::isPressed(NavigationInput::Action action, bool repeat) const noexcept {
     const Hold& hold = actions[static_cast<std::size_t>(action)];
     return repeat ? hold.repeated : hold.pressed;
+}
+
+bool KeyState::isReleased(NavigationInput::Action action) const noexcept {
+    return actions[static_cast<std::size_t>(action)].released;
+}
+
+float KeyState::getHeldSeconds(NavigationInput::Action action) const noexcept {
+    return actions[static_cast<std::size_t>(action)].seconds;
 }
 
 } // namespace haylen::ui

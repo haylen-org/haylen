@@ -63,6 +63,7 @@ void Table::render(Context& context, const math::Rect2D& bounds) {
         context.pushId(entry.id.c_str());
         const Widgets::Interaction state = ListRow::interact(context, area);
         addPart(context, state.id, entry, area);
+        context.nameItem(entry.id, area);
         context.popId();
 
         // A row scrolled out of view still takes the focus and the pointer, and only its cells are left unpainted.
@@ -74,7 +75,7 @@ void Table::render(Context& context, const math::Rect2D& bounds) {
             selected = entry.id;
             invalidatePaint();
             context.playSound(Theme::Sound::Press);
-            context.emit(*this, Selected{.item = entry.id});
+            context.emit(*this, Selected{.item = entry.id, .clicks = state.clicks});
         }
     }
 

@@ -169,6 +169,7 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
     context.beginDisabled(!item.enabled);
     const Widgets::Interaction state = ListRow::interact(context, area);
     shown.show(index, state);
+    context.nameItem(item.id, area);
     const ItemStack::Id row = state.id;
     context.getAccessibility().addPart(context, row, area, platform::AccessibilityElement::Role::Button, context.getText(item.text), (item.id == selected ? platform::AccessibilityElement::Selected : 0) | (item.enabled ? 0 : platform::AccessibilityElement::Disabled));
     const bool activated = context.getFocus().isActivated(row);
@@ -210,7 +211,7 @@ void List::drawRow(Context& context, const math::Rect2D& bounds, float height, s
         selected = item.id;
         invalidatePaint();
         context.playSound(Theme::Sound::Press);
-        context.emit(*this, Selected{.item = item.id});
+        context.emit(*this, Selected{.item = item.id, .clicks = state.clicks});
     }
 }
 

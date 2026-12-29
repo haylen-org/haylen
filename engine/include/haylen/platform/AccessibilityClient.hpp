@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6b9078504baf0db2f72e1651fe18a17555dd5c7ad559628507a59a255483fc35`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0ddbed0abc386292a2bf0ff441cd3bd35014b8ac2b708233a4a8325d0326db30`.
 #pragma once
 
 #include <array>
@@ -68,6 +68,7 @@ class AccessibilityClient final {
         Decrement,
         SetSelection,
         ReplaceText,
+        LongPress,
         ScrollIntoView,
         ScrollForward,
         ScrollBackward,
@@ -96,6 +97,7 @@ class AccessibilityClient final {
         std::string_view label{};
         std::string_view value{};
         std::string_view hint{};
+        std::string_view longPressName{};
         std::uint32_t states{};
         std::uint32_t actions{};
         AccessibilityClient::Live live{};
@@ -121,6 +123,7 @@ class AccessibilityClient final {
             result.label = haylen::core::ContractValues::toC(value.label);
             result.value = haylen::core::ContractValues::toC(value.value);
             result.hint = haylen::core::ContractValues::toC(value.hint);
+            result.longPressName = haylen::core::ContractValues::toC(value.longPressName);
             result.states = value.states;
             result.actions = value.actions;
             result.live = static_cast<std::uint32_t>(value.live);
@@ -147,6 +150,7 @@ class AccessibilityClient final {
             result.label = haylen::core::ContractValues::fromC(value.label);
             result.value = haylen::core::ContractValues::fromC(value.value);
             result.hint = haylen::core::ContractValues::fromC(value.hint);
+            result.longPressName = haylen::core::ContractValues::fromC(value.longPressName);
             result.states = value.states;
             result.actions = value.actions;
             result.live = static_cast<AccessibilityClient::Live>(value.live);
@@ -289,7 +293,7 @@ template <> struct EnumNames<haylen::platform::AccessibilityClient::State> : Enu
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityClient::Action> : EnumTable<haylen::platform::AccessibilityClient::Action> {
-    static constexpr std::array<Entry, 10> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}, {"scrollIntoView", Value::ScrollIntoView}, {"scrollForward", Value::ScrollForward}, {"scrollBackward", Value::ScrollBackward}, {"dismiss", Value::Dismiss}}};
+    static constexpr std::array<Entry, 11> kNames{{{"focus", Value::Focus}, {"activate", Value::Activate}, {"increment", Value::Increment}, {"decrement", Value::Decrement}, {"setSelection", Value::SetSelection}, {"replaceText", Value::ReplaceText}, {"longPress", Value::LongPress}, {"scrollIntoView", Value::ScrollIntoView}, {"scrollForward", Value::ScrollForward}, {"scrollBackward", Value::ScrollBackward}, {"dismiss", Value::Dismiss}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityClient::Live> : EnumTable<haylen::platform::AccessibilityClient::Live> {

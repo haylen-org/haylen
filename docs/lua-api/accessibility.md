@@ -109,7 +109,7 @@ Returns the elements of the [screen reader tree](#screen-readers) of the last fr
 | `bounds` | `Rect2D` | The part of the element that shows, in design units. An element that a scroll area hides has a line without area on the edge of the area toward it. |
 | `disabled`, `checked`, `selected`, `focused`, `expanded`, `busy` | boolean | The states of the element. |
 | `clipsChildren` | boolean | Whether the element cuts the elements under it to its bounds, as an area that scrolls does. |
-| `actions` | list of strings | What a screen reader can do with it: `'focus'`, `'activate'`, `'increment'`, `'decrement'`, `'setSelection'` and `'replaceText'`. |
+| `actions` | list of strings | What a screen reader can do with it: `'focus'`, `'activate'`, `'increment'`, `'decrement'`, `'setSelection'`, `'replaceText'` and `'longPress'`. |
 | `live` | string | How a screen reader tells a change of its label or value: `'off'` until the person reaches it, `'polite'` after what the reader says now, or `'assertive'` at once. |
 | `nativeView` | integer or `nil` | The number of the view of a [`nativeView`](ui.md) node that the platform shows itself, whose own elements a screen reader reaches inside this element, present only for such a node. |
 | `text` | table or `nil` | The text of `value` as a screen reader moves through it, present only for an element whose characters a reader moves through, such as a field. |
@@ -149,7 +149,7 @@ end
 
 ### accessibility.perform(id, action, options)
 
-Asks the element `id` for an action, the way a screen reader does. The UI performs it at its next frame, and an element that is no longer there ignores it. Tests use it to drive the UI as a screen reader would. An unknown action raises `The accessibility action "<action>" is unknown. It is "focus", "activate", "increment", "decrement", "setSelection" or "replaceText".`.
+Asks the element `id` for an action, the way a screen reader does. The UI performs it at its next frame, and an element that is no longer there ignores it. Tests use it to drive the UI as a screen reader would. An unknown action raises `The accessibility action "<action>" is unknown. It is "focus", "activate", "increment", "decrement", "setSelection", "replaceText" or "longPress".`.
 
 | Action | What it does |
 | --- | --- |
@@ -158,6 +158,7 @@ Asks the element `id` for an action, the way a screen reader does. The UI perfor
 | `'increment'`, `'decrement'` | Raises or lowers a slider or a stepper. |
 | `'setSelection'` | Selects the characters of the text of the element from `selectionStart` to `selectionEnd`, or puts its caret there when both are equal. |
 | `'replaceText'` | Replaces the characters from `selectionStart` to `selectionEnd` with `text`. |
+| `'longPress'` | Presses the element long, as a finger that rests on it does. The innermost node around it that listens to [`longPress`](ui.md#long-presses-and-double-clicks) hears it, or the context menu around it opens. |
 
 The table `options` takes the places among the characters of the [text of the element](#accessibilityelements), which count from `0`. An unknown key raises `Unknown option "<key>".`, and a selection that starts after it ends raises `The selection of an accessibility action starts after it ends. Pass a "selectionStart" that is not past "selectionEnd".`.
 
@@ -260,6 +261,8 @@ Every role reaches the screen readers of every platform as the role that the pla
 
 UIKit and TalkBack have no role for a menu item, so an item of a menu reads as a button there.
 
+An element offers the action `'longPress'` where a node around it listens to `longPress` or a `contextMenu` lies around it, and the table of [long presses](ui.md#long-presses-and-double-clicks) tells how each screen reader gives it.
+
 A role of its own is a name that the app or a plugin gives an element on top of the role that behaves like it, such as a slider that reads as a gauge or a button that reads as a chess piece. The element keeps its role, so it still takes the actions and the states of that role, and the screen reader says the name in place of the name of the role. A node takes one through `accessibilityRoleDescription`, an element that a node draws itself through the key `roleDescription` of [`gui:describeElements`](ui.md#guidescribeelementsid-elements), and an element of a plugin through the field `roleDescription` of the elements of the [plugin contract](../reference/contract.md). The name speaks to people, so it comes from the [texts of the app](localization.md#language-tables) in the current language.
 
 | Platform | Where the name of the role goes |
@@ -330,5 +333,5 @@ end)
 | `The text size is not a number of points that is 0 or larger. Pass the size of the text in points, such as 16.` | Raised by `accessibility.scaleText`, as its section explains. |
 | `An announcement needs a text.` | Raised by `accessibility.announce`, as its section explains. |
 | `Unknown option "<key>".` | Raised by `accessibility.announce`, as its section explains. |
-| `The accessibility action "<action>" is unknown. It is "focus", "activate", "increment", "decrement", "setSelection" or "replaceText".` | Raised by `accessibility.perform`, as its section explains. |
+| `The accessibility action "<action>" is unknown. It is "focus", "activate", "increment", "decrement", "setSelection", "replaceText" or "longPress".` | Raised by `accessibility.perform`, as its section explains. |
 | `The selection of an accessibility action starts after it ends. Pass a "selectionStart" that is not past "selectionEnd".` | Raised by `accessibility.perform`, as its section explains. |

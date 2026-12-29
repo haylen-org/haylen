@@ -181,6 +181,7 @@ void SegmentedControl::render(Context& context, const math::Rect2D& bounds) {
         context.beginDisabled(!item.enabled);
         const Widgets::Interaction state = Widgets::interact(context, segment, radius, "##segment", false);
         segmentStates[index] = state.state;
+        context.nameItem(item.id, segment);
 
         const bool chosen = static_cast<int>(index) == current;
         const std::uint8_t states = (chosen ? platform::AccessibilityElement::Checked : 0) | (context.isDisabled() ? platform::AccessibilityElement::Disabled : 0);

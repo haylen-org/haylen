@@ -114,6 +114,7 @@ void SurfaceRunner::beginFrame(core::Engine& engine, const Frame& frame, bool ho
     guiLayer->beginFrame(frame.delta, viewport, devices, navigation, router);
     guiLayer->trackPointer(backend.getPointer().getPosition(), backend.getPointer().isFingerLike());
     guiLayer->configure(backend.getPointsPerUnit(), frame.longPressDuration);
+    focus.setLongPressDuration(frame.longPressDuration);
     router.setTime(frame.elapsed);
 
     context->setTextScale(frame.textCurve);

@@ -689,6 +689,36 @@ TEST_F(AccessibilityTreeTest, SelectsAndReplacesTheTextOfAFieldAndTellsLiveChang
     EXPECT_EQ(fixture.lua("return heard[#heard]"), "Bia \xC3\xA9");
 }
 
+// A reader finds the long press on the controls that a listener or a context menu lies around, on a card that is no control and on the rows of a list, by the name that the app translates, and it reaches the innermost of them.
+TEST_F(AccessibilityTreeTest, OffersTheLongPressWhereSomethingTakesIt) {
+    // clang-format off
+    fixture.runLua(R"(
+        heard = {}
+        local function rest(event) heard[#heard + 1] = event.id .. ':' .. event.item .. ':' .. tostring(event.device) end
+        gui = ui.mount(ui.column{
+            ui.button{id = 'plain', text = 'Plain'},
+            ui.card{id = 'photo', width = 100, height = 40, accessibilityLabel = 'Photo', onLongPress = rest},
+            ui.card{id = 'row', onLongPress = rest, ui.button{id = 'open', text = 'Open'}},
+            ui.list{id = 'files', items = {{id = 'map', text = 'Map'}}, onLongPress = rest},
+            ui.contextMenu{id = 'menu', items = {{id = 'copy', text = 'Copy'}}, ui.button{id = 'file', text = 'File'}},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    fixture.frames(3);
+    EXPECT_FALSE(get("Plain").can(Element::LongPress));
+    EXPECT_TRUE(get("Plain").longPressName.empty());
+    for (const std::string_view label : {"Photo", "Open", "Map", "File"}) {
+        SCOPED_TRACE(label);
+        EXPECT_TRUE(get(label).can(Element::LongPress));
+        EXPECT_EQ(get(label).longPressName, "Long press");
+        haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = get(label).id, .action = Element::LongPress});
+        fixture.frames(3);
+    }
+
+    EXPECT_EQ(fixture.lua("return table.concat(heard, ' ')"), "photo::nil row::nil files:map:nil");
+    EXPECT_NE(find("Copy"), nullptr);
+}
+
 // A reader never reads the text of the last frame with the value that the app just set, and a value with bytes that are no text reads as the field shows it.
 TEST_F(AccessibilityTreeTest, ReadsTheValueThatTheAppSetsInTheSameFrame) {
     fixture.runLua("gui = ui.mount(ui.textField{id = 'name', value = 'Ana', placeholder = 'Name'}, {placement = 'screen'})");

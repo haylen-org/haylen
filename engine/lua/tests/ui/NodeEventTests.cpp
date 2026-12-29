@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <vector>
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
+#include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
 #include "support/AllocationTracker.hpp"
@@ -63,6 +66,32 @@ TEST_F(NodeEventTest, HandsTheDropsOfANodeToLua) {
     key(haylen::input::Key::Enter);
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "enter:mail drop:letter:letter");
     EXPECT_EQ(getFixture().lua("return table.concat(page:get('mailbox').accepts, ' ')"), "mail");
+}
+
+// A long press reaches the handler of its node with the row under it, and the row that a double click chose tells both clicks.
+TEST_F(NodeEventTest, HandsLongPressesAndDoubleClicksToLua) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        heard = {}
+        page = ui.mount(ui.column{
+            ui.list{id = 'files', width = 200, items = {{id = 'a', text = 'A'}},
+                onLongPress = function(event) heard[#heard + 1] = 'long:' .. event.item .. ':' .. tostring(event.device) end,
+                onSelect = function(event) heard[#heard + 1] = 'select:' .. event.item .. ':' .. event.clicks end},
+        }, {placement = 'screen'})
+        page:command('files', 'focus')
+    )");
+    // clang-format on
+    frames(2);
+    std::vector<haylen::ui::FocusNavigator::DrawnTarget> targets;
+    getUi().getFocus().collectTargets(targets);
+    ASSERT_EQ(targets.size(), 1U);
+    const haylen::math::Vec2 row = targets.front().bounds.getCenter();
+    click(row);
+    click(row);
+    key(haylen::input::Key::Menu);
+    frames(2);
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "select:a:1 select:a:2 long:a:nil");
 }
 
 // An app that removes the source as it takes the drop still hears that the way of the source ended in a drop.

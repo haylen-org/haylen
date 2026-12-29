@@ -753,6 +753,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/input/GamepadMotion.cpp
   src/input/GlyphSetsService.cpp
   src/input/InputPlugin.cpp
+  src/input/PressCounter.cpp
   src/input/RecognizersService.cpp
   src/input/TriggersService.cpp
   src/input/Triggers.cpp
