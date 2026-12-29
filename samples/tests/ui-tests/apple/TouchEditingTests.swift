@@ -42,9 +42,10 @@ class TouchEditingTests: TestProjectCase {
             field.value as? String == Self.title
         }
 
-        // The finger holds the first word, and the handle of its end hangs below the end of that word.
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 24, dy: 0)).press(forDuration: 1)
-        let handle = field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 42, dy: -4))
+        // The finger holds the first word, and the handle of its end hangs below the end of that word. The text grows with the field on a larger screen, so the handle lies at a share of the height of the field.
+        let height = field.frame.height
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: height * 0.5, dy: 0)).press(forDuration: 1)
+        let handle = field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: height * 0.84, dy: -height * 0.17))
         let lineEnd = field.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1)).withOffset(CGVector(dx: -16, dy: -4))
         handle.press(forDuration: 0.3, thenDragTo: lineEnd)
         try pickMenuItem("Cut")

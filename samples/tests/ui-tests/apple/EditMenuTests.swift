@@ -54,7 +54,7 @@ class EditMenuTests: TestProjectCase {
 
     // Holds a finger on the first word of the field, which selects it and opens the edit menu, and picks the command of the menu.
     func pick(_ command: String, on field: XCUIElement) throws {
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 24, dy: 0)).press(forDuration: 1)
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 12, dy: 0)).press(forDuration: 1)
         try pickMenuItem(command)
     }
 }
