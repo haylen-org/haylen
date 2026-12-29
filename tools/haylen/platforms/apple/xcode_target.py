@@ -65,6 +65,11 @@ class XcodeTarget:
         suffix = "-simulator" if self.simulator else "-macabi" if self.xcframework_variant == "maccatalyst" else ""
         return f"{self.shader_languages[0]}={self.sdk},air64-apple-{self.xcframework_platform}{self.target.minimum_system_version}{suffix}"
 
+    @property
+    def linker_platform(self) -> str:
+        """The name of the platform as the linker of Xcode takes it in `-platform_version`, which is the name of the slice for every platform but Mac Catalyst."""
+        return "mac-catalyst" if self.xcframework_variant == "maccatalyst" else self.slice
+
     def default_architectures(self, host: str) -> tuple[str, ...]:
         """The architectures that a request without `--architecture` builds: the one of this Mac for what runs on it or on its simulators, and the one of devices otherwise."""
         architectures = tuple(self.target.architectures)

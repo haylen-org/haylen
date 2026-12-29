@@ -24,6 +24,7 @@ class ApplePrebuild:
         xcode = ApplePlatform.named(request.target)
         name = f"libhaylen-plugin-{request.id}.a"
         title = f'static library of {request.title} for "{request.target}"'
+        sdk_version = self.context.process.capture(["xcrun", "--sdk", xcode.sdk, "--show-sdk-version"]).strip()
         thin = []
         for target, sdk in request.architectures:
             architecture = target.architecture
@@ -34,7 +35,10 @@ class ApplePrebuild:
             EnginePartSymbols.check_bitcode(title, output / name)
             joined = folder / "joined.o"
             exported = [option for entry in request.entries for option in ("-exported_symbol", f"_{entry}")]
-            self.context.process.run(["xcrun", "ld", "-r", "-arch", architecture, "-all_load", output / name, *exported, "-o", joined])
+
+            # The linker reads the platform from an object file on its command line and never from the objects of a library, so a link of the library alone names it.
+            platform = ("-platform_version", xcode.linker_platform, target.minimum_system_version, sdk_version)
+            self.context.process.run(["xcrun", "ld", "-r", "-arch", architecture, *platform, "-all_load", output / name, *exported, "-o", joined])
             local = folder / name
             local.unlink(missing_ok=True)
             self.context.process.run(["xcrun", "libtool", "-static", "-o", local, joined])
