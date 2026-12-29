@@ -18,7 +18,7 @@
         "scaling": "fit"
     },
     "clearColor": "#FF1B1E2B",
-    "graphics3d": {
-        "features": []
+    "engine": {
+        "remove": ["haylen.graphics3d"]
     }
 }
