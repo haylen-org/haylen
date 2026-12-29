@@ -15,6 +15,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/ScopedConnection.hpp"
 #include "haylen/graphics/Image.hpp"
 #include "haylen/graphics/RenderTarget.hpp"
 #include "haylen/graphics/Texture.hpp"
@@ -85,9 +86,9 @@ TEST_P(GpuContractPictures3DTest, TheAppShowsTheTextureOfAPluginIn2DIn3DAndInAGu
     {
         SCOPED_TRACE("GUI");
         ui::Ui& ui = fixture->engine().getService<ui::Ui>();
-        ui.getImages().setTexture("@picture", picture);
+        const core::ScopedConnection named(ui.getImages().addTexture("@picture", picture));
         const std::shared_ptr<ui::Surface> panel = ui.createSurface({.width = kSize, .height = kSize, .clear = math::Color::black()});
-        ui.mount(ui.createGui(core::Json::parse(R"({"kind": "image", "image": "@picture", "width": 64, "height": 64, "fit": "cover"})")), *panel);
+        ui.mount(ui.createGui(core::Json::parse(R"({"kind": "image", "image": "@picture", "width": 64, "height": 64, "fit": "cover"})")), {.surface = panel.get()});
         fixture->frames(3);
         expectGold(readTarget(panel->getTarget()));
     }

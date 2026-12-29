@@ -19,7 +19,7 @@ class JsonReader;
 
 namespace haylen::platform {
 
-// The input that an embedded app heard in every frame of a run, with the seconds that each frame advanced, which `EmbeddedRuntime::startRecording` makes and `EmbeddedRuntime::play` plays back: its keys, characters, presses, fingers, pens, wheels and edits of text fields, the focus it gained and lost, and its gamepads. An app that starts the same way and reads nothing else that changes from run to run, such as the time of the day, an answer of the network or random numbers without a seed, then plays the same frames. `toBytes` writes it as a JSON document, for the files of a test or a report of a defect.
+// The input that an embedded app heard in every frame of a run, with the seconds that each frame advanced, which `EmbeddedRuntime::startRecording` makes and `EmbeddedRuntime::play` plays back: its keys, characters, presses, fingers, pens, wheels and edits of text fields, the focus it gained and lost, and its gamepads. An app that starts the same way and reads nothing else that changes from run to run, such as the time of the day, an answer of the network or random numbers without a seed, then plays the same frames. `encode` writes it as a JSON document, for the files of a test or a report of a defect.
 class EmbeddedRecording final {
   public:
     // A gamepad of the app as the app read it in a frame, in the slot that it has in the app around it, with the buttons that are down and those that went down since the frame before, which a tap between two frames let go of already.

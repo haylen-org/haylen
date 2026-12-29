@@ -14,7 +14,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     try {
         const std::shared_ptr<haylen::net::MatchReplay> replay = haylen::net::MatchReplay::create({bytes.begin(), bytes.end()});
         const haylen::net::Peer peer = replay->addPeer();
-        replay->advance(replay->getLength());
+        replay->advance(replay->getDuration());
         peer.receive([](const haylen::net::Peer::Event&) {});
         replay->receiveSent([](const haylen::net::MatchReplay::Sent&) {});
     } catch (const haylen::core::ContractError&) {}

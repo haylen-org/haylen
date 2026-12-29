@@ -166,12 +166,12 @@ TEST_P(EmbeddedReplayTest, DrawsTheReferenceAgainFromARecording) {
     fixture->frames(2);
     runtime->handleEvent({.type = Event::Type::KeyUp, .key = input::Key::A});
     press({80.0F, 48.0F});
-    const std::string bytes = runtime->stopRecording()->toBytes();
+    const std::string bytes = runtime->stopRecording()->encode();
 
     runtime->setFocused(false);
     runtime->restart();
     std::optional<bool> completed;
-    runtime->play(std::make_shared<EmbeddedRecording>(EmbeddedRecording::fromBytes(bytes)), [&completed](bool value) { completed = value; });
+    runtime->play(std::make_shared<EmbeddedRecording>(EmbeddedRecording::decode(bytes)), [&completed](bool value) { completed = value; });
     ASSERT_TRUE(fixture->frameUntil([&completed] { return completed.has_value(); }));
     EXPECT_TRUE(*completed);
 
