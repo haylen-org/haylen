@@ -88,6 +88,9 @@ class QualityController3DTest : public ::testing::Test {
         double interval = kPaceInterval;
         float density = 1.0F;
 
+        // The longest frame that the timer of the platforms tells.
+        static constexpr double kTimer = 0.1;
+
         // Whether the frame thread waits inside the driver until the GPU drew the frame.
         bool blocks = false;
 
@@ -106,7 +109,7 @@ class QualityController3DTest : public ::testing::Test {
                 late += shown > interval * 1.1 ? 1 : 0;
 
                 const std::string before = Gpu::describe(quality);
-                quality.addPace({.interval = interval, .passed = shown, .work = work, .density = density}, uses);
+                quality.addPace({.interval = interval, .passed = std::min(shown, kTimer), .work = work, .density = density}, uses);
                 if (const std::string after = Gpu::describe(quality); after != before) {
                     changes.push_back(after);
                 }
@@ -389,6 +392,16 @@ TEST_F(QualityController3DTest, ShrinksTheViewsOfASlowGpuByThePaceAlone) {
         phone.draw(fresh, 18000);
         EXPECT_EQ(Gpu::describe(fresh), "none 100") << given.pixels << given.blocks;
     }
+}
+
+// The timer tells frames past a tenth of a second alike, so a GPU that is many times too slow keeps its smallest views, although they bring no pace that the controller could tell from the one before.
+TEST_F(QualityController3DTest, KeepsTheSmallestViewsWhereEveryFrameIsLongerThanTheTimerTells) {
+    QualityController3D fresh;
+    fresh.start(Quality3D::Adaptive{});
+    Unmeasured phone{.fixed = 0.078, .pixels = 0.42};
+    ASSERT_FALSE(phone.draw(fresh, 120, {.sunShadows = true}).empty());
+    EXPECT_FLOAT_EQ(fresh.getAdaptation().resolutionScale, 0.5F);
+    EXPECT_TRUE(phone.draw(fresh, 3000, {.sunShadows = true}).empty());
 }
 
 // Late frames that no smaller view brings back come from something else, such as a slow processor or a browser that saves power, so the picture returns to its whole size and stays there.

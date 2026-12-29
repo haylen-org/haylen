@@ -237,7 +237,8 @@ void QualityController3D::addPace(const Pace& pace, const Uses& uses) noexcept {
     }
 
     if (settleFrames > 0) {
-        --settleFrames;
+        settledSeconds += pace.passed;
+        settleFrames = settledSeconds >= kSettleSeconds ? 0 : settleFrames - 1;
         return;
     }
 
@@ -337,7 +338,7 @@ void QualityController3D::shrinkLate(double pace, double busy, double interval, 
     }
 
     // Even the smallest views came as late as the ones before the fall, so something else than their pixels holds the frames back.
-    if (pace > fallenPace * kBetterPace) {
+    if (fallenPace < kLongestPace && pace > fallenPace * kBetterPace) {
         const std::size_t whole = std::max(*fallenFrom, ceiling);
         forgetFailures();
         heldPace = pace;
@@ -474,6 +475,7 @@ void QualityController3D::move(std::size_t value, QualityAdaptation3D::Reason ca
     windowSeconds = 0.0;
     windowWork = 0.0;
     settleFrames = kSettleFrames;
+    settledSeconds = 0.0;
     lateWindows = 0;
     fastWindows = 0;
     endStreak();

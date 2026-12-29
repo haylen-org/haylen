@@ -126,6 +126,10 @@ class QualityController3D final {
     static constexpr std::size_t kLeastPaceFrames = 6;
     static constexpr double kPaceSeconds = 0.5;
     static constexpr int kSettleFrames = 8;
+    static constexpr double kSettleSeconds = 0.25;
+
+    // The longest pace that tells one late frame from another, since the timer of the platforms counts every longer frame as a tenth of a second. A slower pace says only that the frames are late, so nothing compares it and the views stay small.
+    static constexpr double kLongestPace = 0.09;
 
     // The pace against the interval that counts as late, and the least load that late frames prove. A display that shows a frame only at its refreshes doubles the pace of a GPU that is a little too slow, so a pace proves one interval less.
     static constexpr double kLatePace = 1.15;
@@ -179,6 +183,7 @@ class QualityController3D final {
     double windowSeconds = 0.0;
     double windowWork = 0.0;
     int settleFrames = 0;
+    double settledSeconds = 0.0;
     int lateWindows = 0;
     int fastWindows = 0;
     int trialWindows = 0;
