@@ -66,7 +66,7 @@ void VehicleHelper3D::checkDrive(const VehicleEngine3D& engine, const VehicleGea
     }
 
     const std::array<float, 4> times{gearbox.switchTime, gearbox.clutchReleaseTime, gearbox.switchLatency, gearbox.clutchStrength};
-    const bool automatic = gearbox.mode == VehicleGearbox3D::Mode::Automatic;
+    const bool automatic = gearbox.mode == VehicleGearbox3D::Mode::Auto;
     const bool shifts = gearbox.shiftDownRPM > 0.0F && gearbox.shiftDownRPM < gearbox.shiftUpRPM && std::isfinite(gearbox.shiftUpRPM) && (!automatic || gearbox.shiftUpRPM < engine.maxRPM);
     if (!isNonNegative(times) || gearbox.clutchStrength <= 0.0F || !shifts) {
         throw std::invalid_argument("The gearbox of a 3D vehicle needs times of zero or more, a \"clutchStrength\" above zero and a \"shiftDownRPM\" above zero and below its \"shiftUpRPM\", which an automatic gearbox keeps below the \"maxRPM\" of the engine.");

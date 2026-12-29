@@ -3142,7 +3142,7 @@
           "name": "Console",
           "documentation": "Whether the console of an embedded app takes lines.",
           "values": [
-            {"name": "automatic", "documentation": "While the console of this app takes them."},
+            {"name": "auto", "documentation": "While the console of this app takes them."},
             {"name": "on", "documentation": "It takes them."},
             {"name": "off", "documentation": "It takes none."}
           ]

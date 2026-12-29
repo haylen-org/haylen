@@ -80,6 +80,11 @@ template <typename Value> void AppConfig::readPositive(const JsonReader& section
     target = value;
 }
 
+std::optional<JsonReader> AppConfig::findChosen(const JsonReader& section, std::string_view key) {
+    std::optional<JsonReader> found = section.find(key);
+    return found && !found->getValue().is_null() ? found : std::nullopt;
+}
+
 void AppConfig::readNonNegative(const JsonReader& section, std::string_view key, float& target) {
     const std::optional<JsonReader> found = section.find(key);
     if (!found) {
@@ -580,7 +585,13 @@ void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
     readPositive(section, "width", config.window.width);
     readPositive(section, "height", config.window.height);
     section.readInto("fullscreen", config.window.fullscreen);
-    readNonNegative(section, "maxPixelDensity", config.window.maxPixelDensity);
+    if (const std::optional<JsonReader> cap = findChosen(section, "maxPixelDensity")) {
+        config.window.maxPixelDensity = cap->readFloat();
+        if (*config.window.maxPixelDensity <= 0.0F) {
+            cap->fail("a number of framebuffer pixels above 0 in each point, or to be left out for every pixel of the display");
+        }
+    }
+
     section.readInto("resizable", config.window.resizable);
     section.readInto("vsync", config.window.vsync);
     section.readInto("framePacing", config.window.framePacing);
@@ -601,10 +612,10 @@ void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
     section.readInto("externalDisplays", config.window.externalDisplays);
     section.readInto("adapter", config.window.adapter);
 
-    if (const std::optional<JsonReader> frameRate = section.find("frameRate")) {
+    if (const std::optional<JsonReader> frameRate = findChosen(section, "frameRate")) {
         config.window.frameRate = frameRate->read<int>();
-        if (config.window.frameRate < 0 || config.window.frameRate > platform::Window::kMaxFrameRate) {
-            frameRate->fail("0 for every refresh of the display, or a whole number of frames per second from 1 to " + std::to_string(platform::Window::kMaxFrameRate));
+        if (*config.window.frameRate < 1 || *config.window.frameRate > platform::Window::kMaxFrameRate) {
+            frameRate->fail("a whole number of frames per second from 1 to " + std::to_string(platform::Window::kMaxFrameRate) + ", or to be left out for every refresh of the display");
         }
     }
 
@@ -918,13 +929,21 @@ Json AppConfig::toJson() const {
         splashJson["darkBackground"] = splash.darkBackground->toHex();
     }
 
-    Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"framePacing", window.framePacing}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", core::EnumNames<platform::Window::Passthrough>::name(window.mousePassthrough)}, {"keepScreenOn", window.keepScreenOn}, {"raiseOnLink", window.raiseOnLink}, {"externalDisplays", window.externalDisplays}, {"adapter", core::EnumNames<gpu::DeviceOptions::Adapter>::name(window.adapter)}};
+    Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"framePacing", window.framePacing}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", core::EnumNames<platform::Window::Passthrough>::name(window.mousePassthrough)}, {"keepScreenOn", window.keepScreenOn}, {"raiseOnLink", window.raiseOnLink}, {"externalDisplays", window.externalDisplays}, {"adapter", core::EnumNames<gpu::DeviceOptions::Adapter>::name(window.adapter)}};
     windowJson["statusBar"] = core::EnumNames<platform::Window::StatusBar>::name(window.statusBar);
     windowJson["navigationBar"] = window.navigationBar;
     windowJson["systemGestures"] = core::EnumNames<platform::Window::SystemGestures>::name(window.systemGestures);
     windowJson["redraw"] = core::EnumNames<platform::Window::Redraw>::name(window.redraw);
     windowJson["dynamicRange"] = core::EnumNames<platform::Window::DynamicRange>::name(window.dynamicRange);
     windowJson["colorSpace"] = core::EnumNames<platform::Window::ColorSpace>::name(window.colorSpace);
+
+    if (window.maxPixelDensity) {
+        windowJson["maxPixelDensity"] = JsonNumber::fromFloat(*window.maxPixelDensity);
+    }
+
+    if (window.frameRate) {
+        windowJson["frameRate"] = *window.frameRate;
+    }
 
     if (window.statusBarColor) {
         windowJson["statusBarColor"] = window.statusBarColor->toHex();

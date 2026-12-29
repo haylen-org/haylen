@@ -22,8 +22,8 @@ void CircularProgress::describe(KindBuilder<CircularProgress>& builder) {
     const core::TypeDescriptor::Flags animated{.animate = true, .inspect = true};
     builder.name("CircularProgress").parts({"track", "fill", "image", "label"});
     builder.property<&CircularProgress::value>("value", {.invalidation = measured, .min = 0.0, .max = 1.0, .flags = animated});
-    builder.property<&CircularProgress::size>("size", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 2048.0, .flags = {.inspect = true}});
-    builder.property<&CircularProgress::thickness>("thickness", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 512.0, .flags = animated});
+    builder.property<&CircularProgress::size>("size", {.invalidation = Invalidation::kLayout, .min = 1.0, .max = 2048.0, .flags = {.inspect = true}});
+    builder.property<&CircularProgress::thickness>("thickness", {.invalidation = Invalidation::kLayout, .min = 1.0, .max = 512.0, .flags = inspected});
     builder.choice<&CircularProgress::tone>("tone", {.invalidation = Invalidation::kPaint, .flags = inspected});
     builder.property<&CircularProgress::text>("text", {.invalidation = measured});
     builder.property<&CircularProgress::image>("image", {.invalidation = measured, .flags = inspected});
@@ -46,11 +46,11 @@ math::Vec2 CircularProgress::measureContent(LayoutContext& layout, const Constra
 }
 
 float CircularProgress::getSide(Context& context) const {
-    return size > 0.0F ? size : context.getMetric(Theme::Metric::CircularProgressSize);
+    return size ? *size : context.getMetric(Theme::Metric::CircularProgressSize);
 }
 
 float CircularProgress::getThickness(Context& context) const {
-    return thickness > 0.0F ? thickness : context.getMetric(Theme::Metric::CircularProgressThickness);
+    return thickness ? *thickness : context.getMetric(Theme::Metric::CircularProgressThickness);
 }
 
 Theme::Font CircularProgress::getFont(float side) noexcept {

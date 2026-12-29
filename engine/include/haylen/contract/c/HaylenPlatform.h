@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bfb444d4250725cb3db3ddf70bde978ae8b876a7b1de060a14751ef8be9ff1db`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e71ba73160b178864c4e71fdd2956a31f3bb6ffec51bf75ac9bfe2072e017223`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1010,7 +1010,7 @@ static const uint64_t HAYLEN_PLATFORM_BRIDGE_EVENT_TYPE = 0xB4276DDC332C6F76ULL;
 enum HaylenPlatformEmbeddedAppsStatus { HAYLEN_PLATFORM_EMBEDDED_APPS_STATUS_STOPPED = 0, HAYLEN_PLATFORM_EMBEDDED_APPS_STATUS_RUNNING = 1, HAYLEN_PLATFORM_EMBEDDED_APPS_STATUS_PAUSED = 2 };
 
 // Whether the console of an embedded app takes lines.
-enum HaylenPlatformEmbeddedAppsConsole { HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_AUTOMATIC = 0, HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_ON = 1, HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_OFF = 2 };
+enum HaylenPlatformEmbeddedAppsConsole { HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_AUTO = 0, HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_ON = 1, HAYLEN_PLATFORM_EMBEDDED_APPS_CONSOLE_OFF = 2 };
 
 // What an embedded app tells this app.
 enum HaylenPlatformEmbeddedAppsEventKind { HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_STATUS = 0, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_LOG = 1, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_ERROR = 2, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_MESSAGE = 3, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_WINDOW = 4, HAYLEN_PLATFORM_EMBEDDED_APPS_EVENT_KIND_QUIT = 5 };

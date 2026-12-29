@@ -65,7 +65,7 @@ void CrowdState2D::avoid(Agent& agent) {
         .velocity = agent.velocity,
         .radius = agent.options.radius,
         .maxSpeed = agent.options.maxSpeed,
-        .neighborDistance = agent.options.collisionRange,
+        .neighborDistance = *agent.options.collisionRange,
         .maxNeighbors = kNeighbors[static_cast<std::size_t>(agent.options.avoidance)],
         .timeHorizon = 2.0F,
         .obstacleTimeHorizon = 1.0F,
@@ -171,7 +171,7 @@ void CrowdState2D::followPath(std::size_t slot, float deltaSeconds) {
     }
 
     // A corner that the agent passes with its radius on a straight way to the next one is skipped, so the path shortens as the agent moves.
-    const float optimization = agent.options.pathOptimizationRange;
+    const float optimization = *agent.options.pathOptimizationRange;
     if (agent.options.optimizeVisibility && agent.corner < last && links[agent.corner] == 0 && math::Vec2::distance(agent.position, points[agent.corner]) <= optimization) {
         if (query.isWayClear(mesh->getGraph(), agent.position, points[agent.corner + 1], getQuery(agent))) {
             ++agent.corner;
@@ -234,7 +234,7 @@ void CrowdState2D::findNeighbors(Agent& agent) {
         return;
     }
 
-    grid.findNearest(agent.position, agent.options.collisionRange, kMaxNeighbors, agent.neighbors, [self = getSlot(agent)](std::uint32_t slot) { return slot != self; });
+    grid.findNearest(agent.position, *agent.options.collisionRange, kMaxNeighbors, agent.neighbors, [self = getSlot(agent)](std::uint32_t slot) { return slot != self; });
 }
 
 void CrowdState2D::addSeparation(Agent& agent) {
@@ -244,7 +244,7 @@ void CrowdState2D::addSeparation(Agent& agent) {
 
     math::Vec2 push;
     std::size_t count = 0;
-    const float range = agent.options.collisionRange;
+    const float range = *agent.options.collisionRange;
     for (const auto& [distanceSquared, slot] : agent.neighbors) {
         const math::Vec2 away = agent.position - agents[slot].position;
         const float distance = std::sqrt(distanceSquared);

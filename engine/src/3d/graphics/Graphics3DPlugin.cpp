@@ -841,8 +841,8 @@ double Graphics3DPlugin::getFrameInterval(core::Engine& engine) {
 
     const float refresh = engine.getDisplays().getWindowDisplay().refreshRate;
     const double shown = refresh > 0.0F ? static_cast<double>(refresh) : kSmoothFrameRate;
-    const int asked = engine.getWindow().getFrameRate();
-    return 1.0 / std::min(shown, asked > 0 ? static_cast<double>(asked) : kSmoothFrameRate);
+    const std::optional<int> asked = engine.getWindow().getFrameRate();
+    return 1.0 / std::min(shown, asked ? static_cast<double>(*asked) : kSmoothFrameRate);
 }
 
 math::Vec2 Graphics3DPlugin::getViewSize(core::Engine& engine, const Camera3D& camera, const math::Rect2D& destination) {

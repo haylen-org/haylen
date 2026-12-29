@@ -139,7 +139,7 @@ The quality says how much the renderer spends on light and shadow, and what new 
 | `clouds.lightSteps` | `6` | `3` | `6` | The steps from each of them toward the sun and the moon, from 1 to 16. |
 | `levels.trianglePixels` | `8` | `8` | `8` | The pixels that a triangle of a model covers on average before the model gives way to its next [level of detail](performance.md#draw-distances-and-levels-of-detail), from 1 to 256. A higher value draws fewer triangles. |
 | `antialiasing` | none | `'fxaa'` | `'temporal'` | The [antialiasing](#antialiasing) of a new camera, where an empty name, or `null` in `haylen.json`, means none. |
-| `samples` | `1` | `1` | `0` | The samples of each pixel of every camera that names none, 1, 2, 4 or 8, or 0 for the count that suits the device. |
+| `samples` | `1` | `1` | `null` | The samples of each pixel of every camera that names none, 1, 2, 4 or 8, or `null` for the count that suits the device. |
 | `resolutionScale` | `0.75` | `1` | `1` | The [resolution scale](#resolution-scale) of a new camera. |
 | `adaptive` | kept | kept | kept | Whether the renderer lowers the quality while the GPU is too slow for it, which is on from the start, as [Adaptive quality](#adaptive-quality) explains. A preset leaves it as it is. |
 

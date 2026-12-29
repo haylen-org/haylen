@@ -1801,7 +1801,7 @@ Returns a table with the quality that the views draw with, which [`graphics3d.se
 | `clouds` | table | The [clouds with a body](../3d/environment.md#clouds-with-a-body): `volumes`, whether they stand in the world or show the flat form of their layer, `resolution`, 1, 0.5 or 0.25, the size of their image against the view, `steps`, from 8 to 256, along the ray of a pixel of that image, and `lightSteps`, from 1 to 16, from each of them toward the sun and the moon. |
 | `levels` | table | The [levels of detail that a build adds](../3d/models.md#levels-of-detail-that-a-build-adds): `trianglePixels`, from 1 to 256, the pixels that a triangle covers on average before a mesh gives way to its next level. |
 | `antialiasing` | string | The antialiasing that a new camera starts with, empty for none. |
-| `samples` | integer | The samples of every camera that names none, or 0 for the count that suits the device. |
+| `samples` | integer or `nil` | The samples of every camera that names none, or `nil` for the count that suits the device. |
 | `resolutionScale` | number | The resolution scale that a new camera starts with. |
 | `adaptive` | table or boolean | The options of the [adaptive quality](../3d/rendering.md#adaptive-quality), `budget` in seconds or `nil`, `minScale` from 0.25 to 1 and the booleans `resolution`, `clouds`, `shadows`, `probes`, `thermal` and `powerSaving`, or `false` while it is off. An app starts with it on. |
 
@@ -1926,7 +1926,7 @@ Draws the `RenderWorld3D` through the `Camera3D` into an image of its own over t
 | --- | --- | --- | --- |
 | `width` | integer | | The width of the image in pixels, from 1 to 16384. |
 | `height` | integer | | The height of the image in pixels, from 1 to 16384. |
-| `tileSize` | integer | `0` | The most pixels on a side of each tile, a multiple of 64, or `0` for the largest tile the device draws up to 2048. |
+| `tileSize` | integer or `nil` | `nil` | The most pixels on a side of each tile, a multiple of 64, or `nil` for the largest tile the device draws up to 2048. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | Gives the call up when the owner ends first. The promise then rejects with the code `cancelled`, which never stops the app. |
 | `cancel` | `Cancellation` | none | Gives the call up when [`haylen.newCancellation`](haylen.md#haylennewcancellation) cancels it first, as the owner does. |
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `bfbd79cc4d56dde5406ba28270d7ddd3864b7d033d6819942ec79cf3ed99bbec`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `bbb1a936d7017c08b67a899996ce881d26872f3a32861848d151c94147948f09`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -92,7 +92,7 @@ enum HaylenNavigation2DCrowd2DAgentState { HAYLEN_NAVIGATION2D_CROWD2D_AGENT_STA
 enum HaylenNavigation2DCrowd2DAvoidance { HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_NONE = 0, HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_LOW = 1, HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_MEDIUM = 2, HAYLEN_NAVIGATION2D_CROWD2D_AVOIDANCE_HIGH = 3 };
 
 // How an agent crosses a link.
-enum HaylenNavigation2DCrowd2DLinkTraversal { HAYLEN_NAVIGATION2D_CROWD2D_LINK_TRAVERSAL_AUTOMATIC = 0, HAYLEN_NAVIGATION2D_CROWD2D_LINK_TRAVERSAL_MANUAL = 1 };
+enum HaylenNavigation2DCrowd2DLinkTraversal { HAYLEN_NAVIGATION2D_CROWD2D_LINK_TRAVERSAL_AUTO = 0, HAYLEN_NAVIGATION2D_CROWD2D_LINK_TRAVERSAL_MANUAL = 1 };
 
 // The size of a crowd, which the engine checked.
 typedef struct HaylenNavigation2DCrowd2DOptions {

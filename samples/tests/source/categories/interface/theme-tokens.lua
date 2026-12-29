@@ -96,7 +96,7 @@ function ThemeTokens:checkTextSizes()
 end
 
 function ThemeTokens:exit()
-    ui.setForcedColors('system')
+    ui.setForcedColors(nil)
     ui.setTheme('dark')
     ThemeTokens.super.exit(self)
 end
@@ -187,7 +187,7 @@ function ThemeTokens:apply()
         base = 'darkHighContrast'
     end
     ui.addTheme(definition, {base = base, owner = self})
-    ui.setForcedColors(values.look == 'forced' and ThemeTokens.forcedColors or 'system')
+    ui.setForcedColors(values.look == 'forced' and ThemeTokens.forcedColors or nil)
     ui.setTheme(definition.name, {transition = values.animated and {duration = 'motion.medium', ease = 'motion.emphasized'} or 'none'})
     self:set('file', {text = StylePlayground.describe(definition, '')})
     self:status(string.format('The theme "' .. definition.name .. '" starts from "%s" with the %s palette, a %s density and the %s elevation.', base, values.palette, values.density, values.elevation))

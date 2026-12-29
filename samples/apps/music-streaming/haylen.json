@@ -9,7 +9,6 @@
         "width": 1280,
         "height": 820,
         "resizable": true,
-        "maxPixelDensity": 0,
         "redraw": "onChange",
         "statusBar": "light"
     },

@@ -96,7 +96,7 @@ local system = require('haylen.system')
 local window = require('haylen.window')
 
 local function follow(enabled)
-    window.setFrameRate(enabled and 30 or 0)
+    window.setFrameRate(enabled and 30 or nil)
 end
 
 follow(system.powerSaving())
@@ -123,7 +123,7 @@ local system = require('haylen.system')
 local window = require('haylen.window')
 
 local function follow(state)
-    window.setFrameRate((state == 'serious' or state == 'critical') and 30 or 0)
+    window.setFrameRate((state == 'serious' or state == 'critical') and 30 or nil)
 end
 
 follow(system.thermalState())

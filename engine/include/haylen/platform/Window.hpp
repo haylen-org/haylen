@@ -112,11 +112,11 @@ class Window {
     Window& operator=(const Window&) = delete;
     virtual ~Window();
 
-    // Throws `std::invalid_argument` for a frame rate below 0 or above `kMaxFrameRate`.
-    static void requireFrameRate(int value);
+    // Throws `std::invalid_argument` for a frame rate below 1 or above `kMaxFrameRate`.
+    static void requireFrameRate(std::optional<int> value);
 
-    // Throws `std::invalid_argument` for a pixel density cap that is not 0 or a positive finite number.
-    static void requireMaxPixelDensity(float value);
+    // Throws `std::invalid_argument` for a pixel density cap that is not a positive finite number.
+    static void requireMaxPixelDensity(std::optional<float> value);
 
     // Throws `std::invalid_argument` for the option `raw` with any mode but `Locked`.
     static void requireMouseModeOptions(MouseMode value, MouseModeOptions options);
@@ -213,18 +213,18 @@ class Window {
     // Adds a request that keeps the screen on, which answers like `setKeepScreenOn` once the window applied it.
     core::Connection addKeepScreenOn(const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
 
-    // The frames per second the app aims for, or 0 for a frame at every refresh of the display, at the highest rate the display shows. Displays that change their refresh, such as those of iPhones, iPads and Android devices, slow down to the rate, and every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate. A rate above the refresh of the display plays every refresh while vsync is on, and caps the frames of a window without vsync, which keeps a simple app from spending a whole core. Throws `std::invalid_argument` as `requireFrameRate` does. The rate that the window runs at is the fastest that the app or a request of `addFrameRate` asks for, where 0 is the fastest, while a dedicated server returns the ticks that it plays in each second, whatever the app asks for once the command line of the server names them.
-    [[nodiscard]] int getFrameRate() const noexcept;
-    void setFrameRate(int value);
-    core::Connection addFrameRate(int value, const core::Lifetime& owner);
+    // The frames per second the app aims for, or nothing for a frame at every refresh of the display, at the highest rate the display shows. Displays that change their refresh, such as those of iPhones, iPads and Android devices, slow down to the rate, and every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate. A rate above the refresh of the display plays every refresh while vsync is on, and caps the frames of a window without vsync, which keeps a simple app from spending a whole core. Throws `std::invalid_argument` as `requireFrameRate` does. The rate that the window runs at is the fastest that the app or a request of `addFrameRate` asks for, where every refresh is the fastest, while a dedicated server returns the ticks that it plays in each second, whatever the app asks for once the command line of the server names them.
+    [[nodiscard]] std::optional<int> getFrameRate() const noexcept;
+    void setFrameRate(std::optional<int> value);
+    core::Connection addFrameRate(std::optional<int> value, const core::Lifetime& owner);
 
     // Whether the frames of the window and its outputs wait for the refresh of the display before they show. Without the wait a frame shows sooner, and may tear where the display allows it, and the app plays as many frames as it can unless `setFrameRate` caps them. A system that always waits keeps its frames at the refresh, as the page of the window in the reference lists.
     [[nodiscard]] virtual bool isVsync() const noexcept = 0;
     virtual void setVsync(bool value) = 0;
 
-    // The most framebuffer pixels that the app draws in each point of the window, or 0 for every pixel of the display. On a denser display the framebuffer shrinks to the cap and the system or the GPU device stretches it over the window, which trades sharpness for fill rate, while the window keeps its size and every size in points and design units stays the same. Throws `std::invalid_argument` as `requireMaxPixelDensity` does.
-    [[nodiscard]] virtual float getMaxPixelDensity() const noexcept = 0;
-    virtual void setMaxPixelDensity(float value) = 0;
+    // The most framebuffer pixels that the app draws in each point of the window, or nothing for every pixel of the display. On a denser display the framebuffer shrinks to the cap and the system or the GPU device stretches it over the window, which trades sharpness for fill rate, while the window keeps its size and every size in points and design units stays the same. Throws `std::invalid_argument` as `requireMaxPixelDensity` does.
+    [[nodiscard]] virtual std::optional<float> getMaxPixelDensity() const noexcept = 0;
+    virtual void setMaxPixelDensity(std::optional<float> value) = 0;
 
     [[nodiscard]] virtual TextInput& getTextInput() noexcept = 0;
 
@@ -276,10 +276,10 @@ class Window {
     virtual void applyStatusBar(StatusBar value) = 0;
     virtual void applyNavigationBar(bool visible) = 0;
     virtual void applyCursor(Cursor value) = 0;
-    virtual void applyFrameRate(int value) = 0;
+    virtual void applyFrameRate(std::optional<int> value) = 0;
 
     // The frames per second that the window plays for the rate that the app and the requests ask for, which is that rate unless the platform paces the frames itself.
-    [[nodiscard]] virtual int pickFrameRate(int asked) const noexcept;
+    [[nodiscard]] virtual std::optional<int> pickFrameRate(std::optional<int> asked) const noexcept;
 
   private:
     enum class Resource : std::uint8_t {
@@ -303,7 +303,7 @@ class Window {
         StatusBar statusBar = StatusBar::Hidden;
         bool navigationBar = false;
         bool keepScreenOn = false;
-        int frameRate = 0;
+        std::optional<int> frameRate{};
     };
 
     // One request of an owner, which ends once with its owner or its connection.

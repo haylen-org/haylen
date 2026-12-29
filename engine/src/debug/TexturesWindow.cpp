@@ -80,7 +80,7 @@ core::Json TexturesWindow::makeField(std::string_view id, std::string_view text,
 
 // The channels show by their letters, `RGBA`, `RGB`, `R`, `G`, `B` and `A`.
 core::Json TexturesWindow::makeChannels() {
-    core::Json items = core::Json::array({{{"id", kAutomatic}, {"text", "Auto"}}});
+    core::Json items = core::Json::array({{{"id", kAuto}, {"text", "Auto"}}});
     for (const auto& [name, channels] : core::EnumNames<graphics::TextureDisplay::Channels>::kNames) {
         const bool colors = channels == graphics::TextureDisplay::Channels::Rgba || channels == graphics::TextureDisplay::Channels::Rgb;
         std::string text(name.substr(0, colors ? name.size() : 1));
@@ -90,7 +90,7 @@ core::Json TexturesWindow::makeChannels() {
         items.push_back({{"id", name}, {"text", std::move(text)}});
     }
 
-    return {{"kind", "haylen.segmentedControl"}, {"id", "channels"}, {"selected", kAutomatic}, {"items", std::move(items)}, {"visible", false}};
+    return {{"kind", "haylen.segmentedControl"}, {"id", "channels"}, {"selected", kAuto}, {"items", std::move(items)}, {"visible", false}};
 }
 
 // The faces of a cube come in the order of its layers.
@@ -245,7 +245,7 @@ void TexturesWindow::showControls(ui::Gui& gui, const graphics::Texture& texture
     gui.set("layerRow", {{"visible", layers > 1}});
     gui.set("layer", {{"max", layers - 1}, {"value", layer}});
     gui.set("face", {{"visible", faces}, {"selected", std::to_string(display.place.layer % kFaces)}});
-    gui.set("channels", {{"visible", true}, {"selected", display.channels ? core::EnumNames<graphics::TextureDisplay::Channels>::name(*display.channels) : kAutomatic}});
+    gui.set("channels", {{"visible", true}, {"selected", display.channels ? core::EnumNames<graphics::TextureDisplay::Channels>::name(*display.channels) : kAuto}});
     gui.set("lowRow", {{"visible", true}});
     gui.set("low", {{"max", display.high - getRangeGap(display.high)}, {"value", display.low}});
     gui.set("highRow", {{"visible", true}});

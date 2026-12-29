@@ -52,9 +52,9 @@ class Crowd2D final : public std::enable_shared_from_this<Crowd2D> {
         High,
     };
 
-    // How an agent crosses a link. `Automatic` crosses it by its kind: a teleport at once, a jump at the speed of the agent and a ladder at `climbSpeed`. `Manual` stops the agent at the start of the link until the app calls `completeLink`, such as after an animation.
+    // How an agent crosses a link. `Auto` crosses it by its kind: a teleport at once, a jump at the speed of the agent and a ladder at `climbSpeed`. `Manual` stops the agent at the start of the link until the app calls `completeLink`, such as after an animation.
     enum class LinkTraversal : std::uint8_t {
-        Automatic,
+        Auto,
         Manual,
     };
 
@@ -65,14 +65,14 @@ class Crowd2D final : public std::enable_shared_from_this<Crowd2D> {
         std::size_t pathBudget = 4096;
     };
 
-    // An agent: where it starts, its size, its speed and acceleration in units of the world per second, how far it looks for agents, how far ahead it shortens its path, and how it steers. A `collisionRange` or `pathOptimizationRange` of zero takes 12 and 30 times the radius. The `filter` is a filter that `addFilter` added, 0 for the default one.
+    // An agent: where it starts, its size, its speed and acceleration in units of the world per second, how far it looks for agents, how far ahead it shortens its path, and how it steers. Without a `collisionRange` or a `pathOptimizationRange` it takes 12 and 30 times the radius. The `filter` is a filter that `addFilter` added, 0 for the default one.
     struct AgentOptions {
         math::Vec2 position;
         float radius = 16.0F;
         float maxSpeed = 120.0F;
         float maxAcceleration = 600.0F;
-        float collisionRange = 0.0F;
-        float pathOptimizationRange = 0.0F;
+        std::optional<float> collisionRange{};
+        std::optional<float> pathOptimizationRange{};
         float separationWeight = 2.0F;
         Avoidance avoidance = Avoidance::High;
         bool anticipateTurns = true;
@@ -80,7 +80,7 @@ class Crowd2D final : public std::enable_shared_from_this<Crowd2D> {
         bool optimizeTopology = true;
         bool separation = false;
         std::size_t filter = 0;
-        LinkTraversal linkTraversal = LinkTraversal::Automatic;
+        LinkTraversal linkTraversal = LinkTraversal::Auto;
         float climbSpeed = 60.0F;
 
         // Throws `std::invalid_argument` for a number out of its range.
@@ -213,7 +213,7 @@ template <> struct EnumNames<navigation2d::Crowd2D::Avoidance> : EnumTable<navig
 };
 
 template <> struct EnumNames<navigation2d::Crowd2D::LinkTraversal> : EnumTable<navigation2d::Crowd2D::LinkTraversal> {
-    static constexpr std::array<Entry, 2> kNames{{{"automatic", Value::Automatic}, {"manual", Value::Manual}}};
+    static constexpr std::array<Entry, 2> kNames{{{"auto", Value::Auto}, {"manual", Value::Manual}}};
 };
 
 } // namespace haylen::core

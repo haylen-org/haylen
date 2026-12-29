@@ -53,8 +53,8 @@ class EmbeddedWindow final : public Window {
     [[nodiscard]] bool isScreenKeptOn() const noexcept override;
     [[nodiscard]] bool isVsync() const noexcept override;
     void setVsync(bool value) override;
-    [[nodiscard]] float getMaxPixelDensity() const noexcept override;
-    void setMaxPixelDensity(float value) override;
+    [[nodiscard]] std::optional<float> getMaxPixelDensity() const noexcept override;
+    void setMaxPixelDensity(std::optional<float> value) override;
     [[nodiscard]] TextInput& getTextInput() noexcept override;
     [[nodiscard]] bool hasPointerDevice() const noexcept override;
     [[nodiscard]] bool hasKeyRepeats() const noexcept override;
@@ -86,7 +86,7 @@ class EmbeddedWindow final : public Window {
     void applyStatusBar(StatusBar value) override;
     void applyNavigationBar(bool visible) override;
     void applyCursor(Cursor value) override;
-    void applyFrameRate(int value) override;
+    void applyFrameRate(std::optional<int> value) override;
 
   private:
     [[nodiscard]] static SystemAnswer refuse(std::string message);
@@ -96,7 +96,7 @@ class EmbeddedWindow final : public Window {
     math::Insets safeArea;
     EmbeddedRuntime::WindowRequests hostRequests;
     SystemGestures systemGestures = SystemGestures::System;
-    float maxPixelDensity = 0.0F;
+    std::optional<float> maxPixelDensity{};
     bool vsync = true;
     bool takingFrames = true;
     bool resizable = false;

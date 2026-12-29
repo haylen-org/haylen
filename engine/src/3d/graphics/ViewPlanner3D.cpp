@@ -5,6 +5,7 @@
 #include <bit>
 #include <cmath>
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -220,7 +221,7 @@ std::size_t ViewPlanner3D::addView(const std::shared_ptr<RenderWorld3D>& world, 
         return shared.viewCount++;
     }
 
-    const int wanted = camera.samples.value_or(shared.quality.samples == 0 && !postChain.gathersSamples(camera) ? DeviceSupport3D::kDefaultSamples : shared.quality.samples);
+    const int wanted = camera.samples.value_or(shared.quality.samples.value_or(postChain.gathersSamples(camera) ? 0 : DeviceSupport3D::kDefaultSamples));
     const bool fewer = shown == DebugView3D::None && samples < wanted;
     shared.degradations.add(Degradation3D::Kind::ColorFormat, view.compresses && !camera.colorFormat ? 1 : 0, shared.deviceSupport.getReason(Degradation3D::Kind::ColorFormat), core::Log::Level::Info);
     shared.degradations.add(Degradation3D::Kind::Samples, fewer ? 1 : 0, shared.deviceSupport.getReason(Degradation3D::Kind::Samples), core::Log::Level::Info);

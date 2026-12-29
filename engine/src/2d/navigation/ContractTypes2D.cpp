@@ -1,6 +1,7 @@
 #include "2d/navigation/ContractTypes2D.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -213,8 +214,8 @@ Crowd2DClient::Agent ContractTypes2D::toContract(const Crowd2D::AgentOptions& va
         .radius = value.radius,
         .maxSpeed = value.maxSpeed,
         .maxAcceleration = value.maxAcceleration,
-        .collisionRange = value.collisionRange,
-        .pathOptimizationRange = value.pathOptimizationRange,
+        .collisionRange = value.collisionRange.value_or(0.0F),
+        .pathOptimizationRange = value.pathOptimizationRange.value_or(0.0F),
         .separationWeight = value.separationWeight,
         .avoidance = toEnum<Crowd2DClient::Avoidance>(value.avoidance),
         .anticipateTurns = value.anticipateTurns,
@@ -233,8 +234,8 @@ Crowd2D::AgentOptions ContractTypes2D::fromContract(const Crowd2DClient::Agent& 
         .radius = value.radius,
         .maxSpeed = value.maxSpeed,
         .maxAcceleration = value.maxAcceleration,
-        .collisionRange = value.collisionRange,
-        .pathOptimizationRange = value.pathOptimizationRange,
+        .collisionRange = toChosen(value.collisionRange),
+        .pathOptimizationRange = toChosen(value.pathOptimizationRange),
         .separationWeight = value.separationWeight,
         .avoidance = toEnum<Crowd2D::Avoidance>(value.avoidance),
         .anticipateTurns = value.anticipateTurns,

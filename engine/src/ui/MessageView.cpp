@@ -75,7 +75,7 @@ void MessageView::drawMessage(Message& message, const math::Rect2D& area) {
         .since = message.since,
         .priority = message.priority,
         .shown = message.phase != Message::Phase::Waiting,
-        .limit = style.limit > 0 ? style.limit : static_cast<std::size_t>(limit),
+        .limit = style.limit.value_or(static_cast<std::size_t>(limit)),
         .peek = context.getMetric(Theme::Metric::ToastPeek),
     };
     const std::optional<MessageStack::Placement> place = stack.place(request);

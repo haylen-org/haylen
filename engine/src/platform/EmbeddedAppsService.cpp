@@ -192,7 +192,7 @@ EmbeddedRuntime::Options EmbeddedAppsService::readOptions(const EmbeddedAppsClie
     }
 
     const auto console = core::ContractEnums::check(options.console, "setting of the console");
-    if (console != EmbeddedAppsClient::Console::Automatic) {
+    if (console != EmbeddedAppsClient::Console::Auto) {
         settings.console = console == EmbeddedAppsClient::Console::On;
     }
 

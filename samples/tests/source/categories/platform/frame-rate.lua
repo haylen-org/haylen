@@ -9,13 +9,13 @@ local Test = require('harness.test')
 
 local FrameRate = haylen.class('FrameRate', Test)
 
-FrameRate.rates = {{id = '0', text = 'Every refresh'}, {id = '120', text = '120'}, {id = '60', text = '60'}, {id = '30', text = '30'}, {id = '24', text = '24'}}
+FrameRate.rates = {{id = 'every', text = 'Every refresh'}, {id = '120', text = '120'}, {id = '60', text = '60'}, {id = '30', text = '30'}, {id = '24', text = '24'}}
 FrameRate.marks = 90
 FrameRate.margin = 48
 
 FrameRate.code = [[
 window.setFrameRate(30)  -- A calm screen saves battery.
-window.setFrameRate(0)   -- Every refresh of the display.
+window.setFrameRate(nil) -- Every refresh of the display.
 window.setVsync(false)   -- Shows a frame without the wait for the refresh.
 print(window.frameRate(), display.current().refreshRate)
 local film = window.addFrameRate(60, {owner = self})  -- The fastest of the requests wins until this one ends.]]
@@ -30,7 +30,7 @@ function FrameRate:enter()
         hint = 'Pick a frame rate. The ball swings by the real time, so it moves as far at any rate, in fewer and wider steps at a lower one.',
         focus = 'rate',
         controls = {
-            ui.formField{label = 'Frame rate', ui.segmentedControl{id = 'rate', items = FrameRate.rates, selected = tostring(self.previous), onChange = function(event)
+            ui.formField{label = 'Frame rate', ui.segmentedControl{id = 'rate', items = FrameRate.rates, selected = tostring(self.previous or 'every'), onChange = function(event)
                 window.setFrameRate(tonumber(event.selected))
                 self.frames = {}
             end}},
@@ -77,7 +77,7 @@ function FrameRate:update(dt)
     local target = window.frameRate()
     local refresh = display.current().refreshRate
     local shown = refresh > 0 and string.format('the display refreshes at %g hertz', refresh) or 'the platform does not tell the refresh of the display'
-    local aim = target == 0 and 'every refresh' or string.format('%d frames per second', target)
+    local aim = target and string.format('%d frames per second', target) or 'every refresh'
     self:status(string.format('The app aims for %s and played %d frames in the last second, and %s.', aim, #frames, shown))
 end
 

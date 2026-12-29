@@ -2962,7 +2962,7 @@
           "documentation": "How the edges of shadows soften.",
           "values": [
             {
-              "name": "automatic",
+              "name": "auto",
               "documentation": "By the filter of the quality of the renderer."
             },
             {

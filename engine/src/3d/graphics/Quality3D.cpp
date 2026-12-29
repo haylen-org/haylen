@@ -138,7 +138,7 @@ Quality3D Quality3D::read(const core::JsonReader& reader, const Quality3D& start
     }
 
     if (const std::optional<core::JsonReader> count = reader.find("samples")) {
-        quality.samples = count->readWhole<int>() == 0 ? 0 : readSamples(*count);
+        quality.samples = count->getValue().is_null() ? std::nullopt : std::optional(readSamples(*count));
     }
 
     if (const std::optional<core::JsonReader> scale = reader.find("resolutionScale")) {
@@ -349,8 +349,8 @@ void Quality3D::check(const Features3D& features, std::uint32_t budget) const {
         throw std::invalid_argument(std::format("The clouds of a quality of 3D take from 1 to {} steps toward a light, not {}.", Clouds::kMaxLightSteps, clouds.lightSteps));
     }
 
-    if (samples != 0 && samples != 1 && samples != 2 && samples != 4 && samples != 8) {
-        throw std::invalid_argument(std::format("The samples of a quality of 3D must be 1, 2, 4 or 8, or 0 for the count that suits the device, not {}.", samples));
+    if (samples && samples != 1 && samples != 2 && samples != 4 && samples != 8) {
+        throw std::invalid_argument(std::format("The samples of a quality of 3D must be 1, 2, 4 or 8, not {}. Leave them out for the count that suits the device.", *samples));
     }
 
     if (adaptive && adaptive->budget && !(std::isfinite(*adaptive->budget) && *adaptive->budget > 0.0F)) {

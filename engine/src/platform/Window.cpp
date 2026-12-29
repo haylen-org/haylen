@@ -21,15 +21,15 @@ Window::~Window() {
     }
 }
 
-void Window::requireFrameRate(int value) {
-    if (value < 0 || value > kMaxFrameRate) {
-        throw std::invalid_argument("The frame rate " + std::to_string(value) + " is out of range. It is 0 for every refresh of the display, or from 1 to " + std::to_string(kMaxFrameRate) + " frames per second.");
+void Window::requireFrameRate(std::optional<int> value) {
+    if (value && (*value < 1 || *value > kMaxFrameRate)) {
+        throw std::invalid_argument(std::format("The frame rate {} is out of range. It is from 1 to {} frames per second. Leave it out for a frame at every refresh of the display.", *value, kMaxFrameRate));
     }
 }
 
-void Window::requireMaxPixelDensity(float value) {
-    if (!std::isfinite(value) || value < 0.0F) {
-        throw std::invalid_argument(std::format("The pixel density cap {} is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.", value));
+void Window::requireMaxPixelDensity(std::optional<float> value) {
+    if (value && (!std::isfinite(*value) || *value <= 0.0F)) {
+        throw std::invalid_argument(std::format("The pixel density cap {} is out of range. It is a positive number of framebuffer pixels in each point. Leave it out for every pixel of the display.", *value));
     }
 }
 
@@ -198,31 +198,31 @@ core::Connection Window::addKeepScreenOn(const core::Lifetime& owner, std::funct
     return add(Resource::KeepScreenOn, {.keepScreenOn = true}, owner, std::move(callback));
 }
 
-// A rate of 0 plays every refresh, so it is the fastest of all.
-int Window::getFrameRate() const noexcept {
-    int fastest = app.frameRate;
+// Without a rate the window plays every refresh, which is the fastest of all.
+std::optional<int> Window::getFrameRate() const noexcept {
+    std::optional<int> fastest = app.frameRate;
     for (const std::shared_ptr<Request>& request : requests) {
-        if (request->resource != Resource::FrameRate || fastest == 0) {
+        if (request->resource != Resource::FrameRate || !fastest) {
             continue;
         }
 
-        fastest = request->wanted.frameRate == 0 ? 0 : std::max(fastest, request->wanted.frameRate);
+        fastest = request->wanted.frameRate ? std::optional(std::max(*fastest, *request->wanted.frameRate)) : std::nullopt;
     }
 
     return pickFrameRate(fastest);
 }
 
-int Window::pickFrameRate(int asked) const noexcept {
+std::optional<int> Window::pickFrameRate(std::optional<int> asked) const noexcept {
     return asked;
 }
 
-void Window::setFrameRate(int value) {
+void Window::setFrameRate(std::optional<int> value) {
     requireFrameRate(value);
     app.frameRate = value;
     applyFrameRate(getFrameRate());
 }
 
-core::Connection Window::addFrameRate(int value, const core::Lifetime& owner) {
+core::Connection Window::addFrameRate(std::optional<int> value, const core::Lifetime& owner) {
     requireFrameRate(value);
     return add(Resource::FrameRate, {.frameRate = value}, owner, {});
 }

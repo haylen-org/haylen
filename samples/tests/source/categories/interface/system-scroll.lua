@@ -38,7 +38,7 @@ end
 local SystemScroll = haylen.class('SystemScroll', Test)
 
 SystemScroll.code = [[
-ui.collection{id = 'rows', scrollPhysics = 'platform', items = rows, types = types}  -- Flings like the lists of the system.
+ui.collection{id = 'rows', scrollPhysics = 'auto', items = rows, types = types}  -- Flings like the lists of the system.
 ui.nativeView{plugin = 'native-demo', view = 'rows', interaction = 'nativeFirst'}  -- The list of the system itself.
 print(gui:collection('rows').scrollOffset)  -- Where the list stands in this frame.]]
 
@@ -58,7 +58,7 @@ function SystemScroll:enter()
         content = {layout.sideBySide{
             layout.section('Scroll of the GUI', {
                 grow = 1, align = 'stretch',
-                ui.collection{id = 'rows', grow = 1, height = 0, scrollPhysics = 'platform', onScrollEnd = function() self:rested() end,
+                ui.collection{id = 'rows', grow = 1, height = 0, scrollPhysics = 'auto', onScrollEnd = function() self:rested() end,
                     types = {row = {template = ui.panel{padding = {8, 12}, ui.label{part = 'name', bind = {text = 'name'}}}}}},
                 ui.label{id = 'guiFling', text = 'The list of the GUI waits for a flick.', color = 'accentText'},
             }),

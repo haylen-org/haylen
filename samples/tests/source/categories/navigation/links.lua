@@ -79,7 +79,7 @@ function Links:showLevel()
     self.crowd = navigation3d.newCrowd(self.mesh, {maxAgents = 4, maxAgentRadius = 0.4})
     local body = NavDrawing.cylinder(0.4, 1.6)
     self.walkers = {}
-    for index, walker in ipairs({{key = 'gold', text = 'Gold', traversal = 'automatic'}, {key = 'blue', text = 'Blue', traversal = 'manual'}}) do
+    for index, walker in ipairs({{key = 'gold', text = 'Gold', traversal = 'auto'}, {key = 'blue', text = 'Blue', traversal = 'manual'}}) do
         walker.id = self.crowd:addAgent({position = m.vec3(-6, 0, 3 - index * 2), radius = 0.4, maxSpeed = 3, linkTraversal = walker.traversal})
         walker.instance = world:add({mesh = body, materials = {self:material(Links.paints[walker.key])}})
         walker.climb = nil

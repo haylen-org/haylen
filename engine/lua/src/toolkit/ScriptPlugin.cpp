@@ -176,9 +176,9 @@ void ScriptPlugin::endFrame(haylen::core::Engine& engine, const haylen::core::Pl
     }
 
     const float refresh = engine.getDisplays().getWindowDisplay().refreshRate;
-    const int asked = engine.getWindow().getFrameRate();
+    const std::optional<int> asked = engine.getWindow().getFrameRate();
     const double shown = refresh > 0.0F ? static_cast<double>(refresh) : kPlainRefresh;
-    const double interval = 1.0 / (asked > 0 ? std::min(shown, static_cast<double>(asked)) : shown);
+    const double interval = 1.0 / (asked ? std::min(shown, static_cast<double>(*asked)) : shown);
     collector->step(Collector::Duration(interval - engine.getProfiler().getElapsedSeconds()));
 }
 

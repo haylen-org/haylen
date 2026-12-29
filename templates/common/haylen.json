@@ -9,8 +9,7 @@
         "title": "Haylen App",
         "width": 1280,
         "height": 720,
-        "resizable": true,
-        "maxPixelDensity": 0
+        "resizable": true
     },
     "design": {
         "width": 1920,

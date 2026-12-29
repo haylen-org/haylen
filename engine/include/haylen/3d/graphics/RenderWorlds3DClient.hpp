@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `bfb8d0b200d0e7aae48e5f1dee94edfa91abd948767d340a6c413e67b3ca9f46`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `0d39fa1d9d896d489d5b1b7f0cbec0d8e667706084cbdd69a679112cb077f6c9`.
 #pragma once
 
 #include <array>
@@ -42,7 +42,7 @@ class RenderWorlds3DClient final {
 
     // How the edges of shadows soften.
     enum class ShadowFilter : std::uint32_t {
-        Automatic,
+        Auto,
         Pcf,
         Pcss,
         Vsm,
@@ -652,7 +652,7 @@ template <> struct EnumNames<haylen::graphics3d::RenderWorlds3DClient::Intensity
 };
 
 template <> struct EnumNames<haylen::graphics3d::RenderWorlds3DClient::ShadowFilter> : EnumTable<haylen::graphics3d::RenderWorlds3DClient::ShadowFilter> {
-    static constexpr std::array<Entry, 5> kNames{{{"automatic", Value::Automatic}, {"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};
+    static constexpr std::array<Entry, 5> kNames{{{"auto", Value::Auto}, {"pcf", Value::Pcf}, {"pcss", Value::Pcss}, {"vsm", Value::Vsm}, {"evsm", Value::Evsm}}};
 };
 
 template <> struct EnumNames<haylen::graphics3d::RenderWorlds3DClient::ShadowMethod> : EnumTable<haylen::graphics3d::RenderWorlds3DClient::ShadowMethod> {

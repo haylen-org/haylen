@@ -21,7 +21,7 @@ class FormatterRules final {
         return current.empty() ? kDefaultLanguage : current;
     }
 
-    // A finite number, fraction digits from 0 to 20 or -1 for the default, with the minimum not above the maximum, and a currency of three capital letters for an amount.
+    // A finite number, fraction digits from 0 to 20 where the options have them, with the minimum not above the maximum, and a currency of three capital letters for an amount.
     static void checkNumber(double value, const FormatterClient::NumberOptions& options);
 
     // An offset from -64800 to 64800 seconds for the `offset` time zone.

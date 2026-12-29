@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -47,7 +48,8 @@ class UiFixture {
 
     void pointer(platform::Event::Type type, math::Vec2 point, input::MouseButton pressed = input::MouseButton::Left, input::KeyModifiers modifiers = {});
     // Touches the screen with a finger, or with a pen that reports no pressure or tilt when `fromPen` is set.
-    void touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point, bool fromPen = false);
+    // Reports a finger at a point, which the system took at `time` of `platform::InputClock`, or in the frame that comes without one.
+    void touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point, bool fromPen = false, std::uint64_t time = 0);
     void click(math::Vec2 point);
     void click(const ui::Gui& gui, std::string_view id);
     void drag(math::Vec2 from, math::Vec2 to, int steps = 4, input::KeyModifiers modifiers = {});

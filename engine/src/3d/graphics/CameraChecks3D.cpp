@@ -24,8 +24,8 @@ std::pair<gpu::Device::PixelFormat, int> CameraChecks3D::checkCamera(const Camer
     const gpu::Device::PixelFormat format = viewImages.chooseFormat(camera);
 
     // A quality that leaves the samples to the device draws one under an antialiasing that gathers them over the frames.
-    const bool gathers = !camera.samples && shared.quality.samples == 0 && postChain.gathersSamples(camera);
-    const int asked = gathers ? 1 : camera.samples.value_or(shared.quality.samples);
+    const bool gathers = !camera.samples && !shared.quality.samples && postChain.gathersSamples(camera);
+    const int asked = gathers ? 1 : camera.samples.value_or(shared.quality.samples.value_or(0));
     if (camera.samples) {
         Camera3D::checkSamples(asked);
     }

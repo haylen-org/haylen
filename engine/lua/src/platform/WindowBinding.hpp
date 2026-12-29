@@ -2,6 +2,7 @@
 
 #include <array>
 #include <functional>
+#include <optional>
 #include <string_view>
 
 #include "haylen/core/Engine.hpp"
@@ -68,6 +69,7 @@ class WindowBinding final {
     static int addNavigationBar(lua_State* L);
     static int addKeepScreenOn(lua_State* L);
     static int addFrameRate(lua_State* L);
+    [[nodiscard]] static std::optional<int> readFrameRate(lua_State* L);
     static int mouseMode(lua_State* L);
     static int mouseRaw(lua_State* L);
     static int setMouseMode(lua_State* L);

@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/ui/MessageStack.hpp"
@@ -30,8 +31,8 @@ struct MessageStyle {
     float duration = 3.0F;
     float actionDuration = 3.0F;
 
-    // How many messages of the style a list shows at once, where zero takes the theme metric `toastLimit`.
-    std::size_t limit = 0;
+    // How many messages of the style a list shows at once, or nothing for the theme metric `toastLimit`.
+    std::optional<std::size_t> limit{};
     bool replaces = false;
     bool fill = false;
     Corners corners = Corners::Pill;

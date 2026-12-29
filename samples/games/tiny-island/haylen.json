@@ -9,7 +9,6 @@
         "width": 1280,
         "height": 720,
         "resizable": true,
-        "maxPixelDensity": 0,
         "systemGestures": "deferred"
     },
     "design": {

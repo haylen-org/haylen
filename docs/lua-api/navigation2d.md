@@ -1270,7 +1270,7 @@ Adds an agent and returns its id. The agent starts at the point of the mesh clos
 | `optimizeVisibility` | `true` | Whether it skips the corners that it can leave out with room for its radius. |
 | `optimizeTopology` | `true` | Whether it looks for a shorter corridor now and then. An agent without it plans its path again only after the mesh changed. |
 | `filter` | every area at cost 1 | A [`NavQueryFilter2D`](#navqueryfilter2d) of the mesh. |
-| `linkTraversal` | `'automatic'` | How it crosses a link: `'automatic'` by the kind of the link, a teleport at once, a jump at the speed of the agent and a ladder at `climbSpeed`, or `'manual'`, which waits at the start of the link until [`crowd:completeLink`](#crowdcompletelinkid). |
+| `linkTraversal` | `'auto'` | How it crosses a link: `'auto'` by the kind of the link, a teleport at once, a jump at the speed of the agent and a ladder at `climbSpeed`, or `'manual'`, which waits at the start of the link until [`crowd:completeLink`](#crowdcompletelinkid). |
 | `climbSpeed` | `60` | The speed on a ladder. |
 
 ```lua
@@ -1429,15 +1429,15 @@ An `agent2d` component joins the crowd of its mesh in the first update that find
 | `radius` | number | `16` | Its radius, at most the `maxAgentRadius` of the crowd. Its way keeps the radius from every wall, so agents of every size walk one mesh. |
 | `maxSpeed` | number | `120` | Its top speed in units of the world per second. |
 | `maxAcceleration` | number | `600` | How fast its velocity changes, in units of the world per second squared. |
-| `collisionRange` | number | `0` | How far it looks for agents, or 0 for 12 times the radius. |
-| `pathOptimizationRange` | number | `0` | How far ahead it shortens its way when it sees past a corner, or 0 for 30 times the radius. |
+| `collisionRange` | number or `nil` | `nil` | How far it looks for agents, or `nil` for 12 times the radius. |
+| `pathOptimizationRange` | number or `nil` | `nil` | How far ahead it shortens its way when it sees past a corner, or `nil` for 30 times the radius. |
 | `separation` | boolean | `false` | Whether it also pushes away from close neighbors. |
 | `separationWeight` | number | `2` | How hard it pushes away. |
 | `avoidance` | string | `'high'` | How carefully it picks a velocity that avoids others: `'none'`, `'low'`, `'medium'` or `'high'`. |
 | `anticipateTurns` | boolean | `true` | Whether it rounds the next corner instead of walking to it. |
 | `optimizeVisibility` | boolean | `true` | Whether it shortens its way to corners it sees. |
 | `optimizeTopology` | boolean | `true` | Whether it looks for a shorter way now and then. |
-| `linkTraversal` | string | `'automatic'` | How it crosses a link: `'automatic'` or `'manual'`, as [`crowd:addAgent`](#crowdaddagentoptions) says. |
+| `linkTraversal` | string | `'auto'` | How it crosses a link: `'auto'` or `'manual'`, as [`crowd:addAgent`](#crowdaddagentoptions) says. |
 | `climbSpeed` | number | `60` | The speed on a ladder in units of the world per second. |
 | `movesNode` | boolean | `true` | Whether the agent moves and turns its node. With `false` it follows a node that the app moves, and keeps its target and its way. |
 | `turnSpeed` | number | `0` | How fast the node turns its right side toward its way, in radians per second, or 0 for a node that keeps its rotation. |

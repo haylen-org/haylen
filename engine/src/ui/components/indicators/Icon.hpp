@@ -32,7 +32,7 @@ class Icon final : public Component {
 
   private:
     std::string image;
-    float size = 0.0F;
+    std::optional<float> size;
     std::optional<Theme::Color> color;
 };
 

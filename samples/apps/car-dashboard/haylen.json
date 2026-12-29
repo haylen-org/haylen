@@ -8,8 +8,7 @@
         "title": "Haylen Dashboard",
         "width": 1440,
         "height": 810,
-        "resizable": true,
-        "maxPixelDensity": 0
+        "resizable": true
     },
     "design": {
         "width": 1672,

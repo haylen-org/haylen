@@ -229,7 +229,7 @@ int Runtime::initialize(int argc, char** argv) {
     }
 
     Process::getCurrent().getEmbedding().listen(core::ContractCallback::make<core::EmbeddingClient::Report>(&platform::web::Editor::hearPlayer), {.owner = Process::getCurrent().getKernel().getOwner()});
-    window.setMaxPixelDensity(Player::getOpeningConfig().window.maxPixelDensity);
+    window.setMaxPixelDensity(Player::getOpeningConfig().window.maxPixelDensity.value_or(0.0F));
     platform::Process::getCurrent().setWindow(&window);
     emscripten_set_main_loop_arg(&Runtime::onFrame, this, 0, false);
     return 0;

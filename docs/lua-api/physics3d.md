@@ -1559,7 +1559,7 @@ Makes a vehicle of the world with its chassis. The table `options` needs `shape`
 | `maxPitchRollAngle` | number | pi | How far the chassis may pitch or roll, in radians, pi for no limit. |
 | `wheels` | list | required | The wheels, as the next table lists. |
 | `engine` | table | | `maxTorque` in newton meters, `500`, `minRPM` and `maxRPM`, `1000` and `6000`, `inertia`, `0.5`, and `angularDamping`, `0.2`. |
-| `gearbox` | table | | `mode`, `'automatic'` or `'manual'`, `gearRatios`, `{2.66, 1.78, 1.3, 1, 0.74}`, `reverseGearRatios`, `{-2.9}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `4000` and `2000`, and `clutchStrength`, `10`. |
+| `gearbox` | table | | `mode`, `'auto'` or `'manual'`, `gearRatios`, `{2.66, 1.78, 1.3, 1, 0.74}`, `reverseGearRatios`, `{-2.9}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `4000` and `2000`, and `clutchStrength`, `10`. |
 | `differentials` | list | required | At least one table of `leftWheel` and `rightWheel`, the places of two wheels in `wheels`, or `false` on one side for a differential of one wheel, which takes all the torque, `ratio`, above zero, `3.42`, `leftRightSplit`, the share of torque that goes left, from 0 to 1, `0.5`, `limitedSlipRatio`, above 1, `1.4`, and `engineTorqueRatio`, the share of the engine it takes, `1`. The shares of all the differentials add up to 1, such as `0.5` on each axle of a car that drives all four wheels. |
 | `differentialLimitedSlipRatio` | number | `1.4` | How much faster one differential may spin than the others before they lock, above 1. |
 | `antiRollBars` | list | none | Tables of `leftWheel`, `rightWheel` and `stiffness` in newtons per meter, of zero or more, `20000`. A bar pushes each of its wheels with its stiffness times the difference between the lengths of their suspensions, so a car of 1500 kilograms rolls about half as much with the default bars as without them. |
@@ -1658,7 +1658,7 @@ Makes a tracked vehicle of the world with its chassis. The table `options` needs
 | `wheels` | list | required | The wheels of both tracks, as the next table lists. |
 | `leftTrack`, `rightTrack` | table | required | The tracks, as the table after it lists. Every wheel belongs to one track. |
 | `engine` | table | | `maxTorque` in newton meters, `500`, `minRPM` and `maxRPM`, `500` and `4000`, `inertia`, `0.5`, and `angularDamping`, `0.2`. |
-| `gearbox` | table | | `mode`, `'automatic'` or `'manual'`, `gearRatios`, `{4, 3, 2, 1}`, `reverseGearRatios`, `{-4, -3}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `3500` and `1000`, and `clutchStrength`, `10`. |
+| `gearbox` | table | | `mode`, `'auto'` or `'manual'`, `gearRatios`, `{4, 3, 2, 1}`, `reverseGearRatios`, `{-4, -3}`, `switchTime`, `0.5`, `clutchReleaseTime`, `0.3`, `switchLatency`, `0.5`, `shiftUpRPM` and `shiftDownRPM`, `3500` and `1000`, and `clutchStrength`, `10`. |
 
 Each wheel takes these keys:
 
@@ -1757,7 +1757,7 @@ The properties of the `vehicle3d` component, which `node:addComponent('vehicle3d
 | `mass` | number | `1500` | The mass of the chassis in kilograms. |
 | `centerOfMass` | Vec3 | `(0, -0.3, 0)` | Where the center of mass sits from the middle of the chassis, in meters. |
 | `maxTorque` | number | `500` | The most torque of the engine in newton meters. |
-| `gearbox` | string | `'automatic'` | The mode of the gearbox, `'automatic'` or `'manual'`. |
+| `gearbox` | string | `'auto'` | The mode of the gearbox, `'auto'` or `'manual'`. |
 | `lean` | boolean | `false` | Whether the vehicle leans into its turns as a motorcycle. |
 | `antiRollStiffness` | number | `20000` | The stiffness of the anti-roll bar of each axle in newtons per meter, or `0` for none. |
 | `steeringSpeed` | number | `1.5` | How fast the steered wheels turn toward the steering, in radians per second. |

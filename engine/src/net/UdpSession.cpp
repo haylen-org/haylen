@@ -4,6 +4,7 @@
 #include <cmath>
 #include <format>
 #include <iterator>
+#include <optional>
 #include <stdexcept>
 #include <tuple>
 #include <type_traits>
@@ -151,7 +152,7 @@ void UdpSession::open() {
     UdpSocket::Options settings;
     settings.host = hosting && !options.host.empty() ? options.host : everywhere;
     settings.port = hosting ? boundPort : 0;
-    settings.receiveBuffer = hosting ? UdpSocket::kServerReceiveBuffer : 0;
+    settings.receiveBuffer = hosting ? std::optional(UdpSocket::kServerReceiveBuffer) : std::nullopt;
     settings.failureHint = options.failureHint;
     socketOpened = false;
     socketEnded = false;

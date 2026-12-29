@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 
 #include "haylen/core/TypeBuilder.hpp"
@@ -40,8 +41,8 @@ class CircularProgress final : public Component {
     void paintCooldown(Painter& painter, Context& context, math::Vec2 center, float radius) const;
 
     float value = 0.0F;
-    float size = 0.0F;
-    float thickness = 0.0F;
+    std::optional<float> size;
+    std::optional<float> thickness;
     Widgets::Tone tone = Widgets::Tone::Accent;
     TextValue text;
     std::string image;

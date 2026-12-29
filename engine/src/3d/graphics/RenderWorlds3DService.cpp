@@ -139,7 +139,7 @@ RenderWorlds3DClient::Light RenderWorlds3DService::getDefaultLight() noexcept {
         .shadowDistanceFade = light.shadowDistanceFade,
         .shadowBias = light.shadowBias,
         .shadowNormalBias = light.shadowNormalBias,
-        .shadowFilter = RenderWorlds3DClient::ShadowFilter::Automatic,
+        .shadowFilter = RenderWorlds3DClient::ShadowFilter::Auto,
         .sourceRadius = light.sourceRadius,
         .sourceAngle = light.sourceAngle,
         .skyBody = RenderWorlds3DClient::SkyBody::Auto,
@@ -602,7 +602,7 @@ lighting3d::Light3D RenderWorlds3DService::readLight(const RenderWorlds3DClient:
     }
 
     // The options that the quality of the renderer gives are 0, or the automatic filter.
-    if (light.shadowFilter != RenderWorlds3DClient::ShadowFilter::Automatic) {
+    if (light.shadowFilter != RenderWorlds3DClient::ShadowFilter::Auto) {
         made.shadowFilter = core::ContractEnums::convert<Light3D::ShadowFilter>(light.shadowFilter, "shadow filter of a light");
     }
 

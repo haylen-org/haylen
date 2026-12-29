@@ -45,10 +45,10 @@
                 "width": {"type": "integer", "minimum": 1},
                 "height": {"type": "integer", "minimum": 1},
                 "fullscreen": {"type": "boolean"},
-                "maxPixelDensity": {"type": "number", "minimum": 0},
+                "maxPixelDensity": {"type": ["number", "null"], "exclusiveMinimum": 0, "description": "The most framebuffer pixels in each window point. Without it the app draws every pixel of the display."},
                 "resizable": {"type": "boolean"},
                 "vsync": {"type": "boolean"},
-                "frameRate": {"type": "integer", "minimum": 0, "maximum": 1000},
+                "frameRate": {"type": ["integer", "null"], "minimum": 1, "maximum": 1000, "description": "The frames per second that the app aims for. Without it the app plays every refresh of the display."},
                 "framePacing": {"type": "boolean", "description": "Whether the frames that Vulkan draws into an Android window aim at the refreshes of the display through the Android Frame Pacing library, true by default."},
                 "sampleCount": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel of the window."},
                 "decorated": {"type": "boolean"},
@@ -328,7 +328,7 @@
                                     }
                                 },
                                 "antialiasing": {"type": ["string", "null"], "description": "The antialiasing that every camera starts with, or null for none."},
-                                "samples": {"enum": [0, 1, 2, 4, 8], "description": "The samples of each pixel of every camera that names none, or 0 for the count that suits the device."},
+                                "samples": {"enum": [1, 2, 4, 8, null], "description": "The samples of each pixel of every camera that names none, or null for the count that suits the device."},
                                 "resolutionScale": {"type": "number", "minimum": 0.25, "maximum": 4, "description": "The size of the views of every camera against their areas in pixels."},
                                 "adaptive": {
                                     "description": "Whether the renderer lowers the quality while the GPU takes longer for the frames than their budget: true with the defaults, false, or an object with the options that differ from them. It is on without the key.",

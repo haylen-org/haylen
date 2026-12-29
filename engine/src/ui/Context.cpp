@@ -167,7 +167,7 @@ float Context::getLineGrowth(Theme::Font role) const noexcept {
 // Apple platforms bounce and Android stretches whatever moves the content, while the wheels and trackpads of the other systems stop at the ends and their touch screens bounce, since a finger expects an edge it can feel.
 ScrollPhysics Context::getScrollPhysics(std::optional<ScrollPhysics> value, bool finger) const noexcept {
     const ScrollPhysics named = value.value_or(getTheme().getScrollPhysics());
-    if (named != ScrollPhysics::Platform) {
+    if (named != ScrollPhysics::Auto) {
         return named;
     }
 

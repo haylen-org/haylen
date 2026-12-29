@@ -3,6 +3,7 @@
 #include <cmath>
 #include <format>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -136,7 +137,7 @@ HaylenHandle NavigationService::createStack(const NavigationClient::Stack& optio
 
 std::optional<bool> NavigationService::toEdgeBack(NavigationClient::EdgeBack value) {
     const NavigationClient::EdgeBack read = convert<NavigationClient::EdgeBack>(value, "edge back");
-    return read == NavigationClient::EdgeBack::Automatic ? std::nullopt : std::optional(read == NavigationClient::EdgeBack::On);
+    return read == NavigationClient::EdgeBack::Auto ? std::nullopt : std::optional(read == NavigationClient::EdgeBack::On);
 }
 
 void NavigationService::setEdgeBack(NavigationClient::EdgeBack value) {
@@ -318,7 +319,7 @@ Presentation::Options NavigationService::toPresentation(const NavigationClient::
     presented.detent = options.detent;
     presented.contentDrags = options.contentDrags;
     static_cast<void>(convert<NavigationClient::Grabber>(options.grabber, "grabber"));
-    if (options.grabber != NavigationClient::Grabber::Automatic) {
+    if (options.grabber != NavigationClient::Grabber::Auto) {
         presented.grabber = options.grabber == NavigationClient::Grabber::Shown;
     }
 

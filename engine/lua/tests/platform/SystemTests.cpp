@@ -19,7 +19,7 @@ TEST(SystemTest, ReportsTheInfoThemeAndBattery) {
     EXPECT_EQ(fixture.lua("return system.theme()"), "light");
     EXPECT_EQ(fixture.lua("local battery = system.battery() return tostring(battery.level) .. ' ' .. tostring(battery.charging) .. ' ' .. battery.state"), "nil false unknown");
 
-    fixture.device().setSystemInfo({.os = haylen::platform::SystemInfo::Os::Android, .osVersion = "16", .deviceModel = "Phone 9", .manufacturer = "Maker", .deviceKind = haylen::platform::SystemInfo::DeviceKind::Phone, .cpuName = "Chip G4", .cpuCores = 8, .memoryBytes = 12884901888, .scrollFriction = 0.5F});
+    fixture.device().setSystemInfo({.os = haylen::platform::SystemInfo::Os::Android, .osVersion = "16", .deviceModel = "Phone 9", .manufacturer = "Maker", .deviceKind = haylen::platform::SystemInfo::DeviceKind::Phone, .cpuName = "Chip G4", .cpuCores = 8, .memoryBytes = 12884901888, .scrollFriction = 0.125F});
     fixture.restart();
     // clang-format off
     fixture.runLua(R"(
@@ -36,7 +36,7 @@ TEST(SystemTest, ReportsTheInfoThemeAndBattery) {
     // The architecture and the width of pointers are those of the build that runs, which no platform reports.
     const std::string architecture(haylen::platform::SystemInfo::architectureName(haylen::platform::SystemInfo::processArchitecture()));
     const std::string bits = std::to_string(sizeof(void*) * 8);
-    EXPECT_EQ(fixture.lua("return summary"), "android|16|Phone 9|Maker|phone|Chip G4|8|" + architecture + "|" + bits + "|12884901888|0.5");
+    EXPECT_EQ(fixture.lua("return summary"), "android|16|Phone 9|Maker|phone|Chip G4|8|" + architecture + "|" + bits + "|12884901888|0.125");
 
     fixture.device().setTheme(haylen::platform::Theme::Dark);
     fixture.device().setBattery({.level = 0.5F, .charging = true, .state = haylen::platform::Battery::State::Charging});

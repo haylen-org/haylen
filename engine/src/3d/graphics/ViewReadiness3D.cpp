@@ -1,6 +1,7 @@
 #include "3d/graphics/ViewReadiness3D.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -51,7 +52,7 @@ void ViewReadiness3D::keepReady(const PreparationJob& job, const ViewState3D& vi
 
 // A view draws through the programs of its camera at once while it shows nothing yet, on a device that compiles every pipeline as it is made, and once those programs are ready. A camera whose effects left with their plugin holds nothing.
 bool ViewReadiness3D::holdsCamera(ViewState3D& view, const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera, bool shows) {
-    const std::uint64_t key = CameraPrograms3D::getKey(camera, shared.quality.samples);
+    const std::uint64_t key = CameraPrograms3D::getKey(camera, shared.quality.samples.value_or(0));
     const bool changes = shows && shared.pipelineWaits.hasWaited() && view.shownWorld.lock() == world && key != view.cameraKey;
     const WorldBuffer3D* const buffer = changes ? worldRecords.findBuffer(world) : nullptr;
     if (buffer != nullptr && !buffer->sights.contains(key)) {

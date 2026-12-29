@@ -185,14 +185,16 @@ void ServiceWindow::applyKeepScreenOn(bool value, std::function<void(SystemAnswe
     window.resumeScreenSaver(ContractAnswers::make(std::move(callback)));
 }
 
-// The driver of the frames keeps the rate of the app, and the window hands it to what paces the display, such as a display link or the vote of an Android window.
-void ServiceWindow::applyFrameRate(int value) {
-    Process::getCurrent().getFrameDriver().setFrameRate(value);
-    window.setFrameRate(value);
+// The driver of the frames keeps the rate of the app, and the window hands it to what paces the display, such as a display link or the vote of an Android window. A plain number of the contract says every refresh with 0.
+void ServiceWindow::applyFrameRate(std::optional<int> value) {
+    const int rate = value.value_or(0);
+    Process::getCurrent().getFrameDriver().setFrameRate(rate);
+    window.setFrameRate(rate);
 }
 
-int ServiceWindow::pickFrameRate(int asked) const noexcept {
-    return Process::getCurrent().pickFrameRate(asked);
+std::optional<int> ServiceWindow::pickFrameRate(std::optional<int> asked) const noexcept {
+    const int picked = Process::getCurrent().pickFrameRate(asked.value_or(0));
+    return picked > 0 ? std::optional(picked) : std::nullopt;
 }
 
 bool ServiceWindow::isVsync() const noexcept {
@@ -210,11 +212,11 @@ void ServiceWindow::setVsync(bool value) {
     Player::followVsync();
 }
 
-float ServiceWindow::getMaxPixelDensity() const noexcept {
+std::optional<float> ServiceWindow::getMaxPixelDensity() const noexcept {
     return maxPixelDensity;
 }
 
-void ServiceWindow::setMaxPixelDensity(float value) {
+void ServiceWindow::setMaxPixelDensity(std::optional<float> value) {
     requireMaxPixelDensity(value);
 
     if (value == maxPixelDensity) {
@@ -222,7 +224,7 @@ void ServiceWindow::setMaxPixelDensity(float value) {
     }
 
     maxPixelDensity = value;
-    window.setMaxPixelDensity(value);
+    window.setMaxPixelDensity(value.value_or(0.0F));
     Player::followSurface();
 }
 

@@ -139,7 +139,7 @@
           "name": "LinkTraversal",
           "documentation": "How an agent crosses a link.",
           "values": [
-            {"name": "automatic", "documentation": "By the kind of the link, at once for a teleport, on an arc of `jumpHeight` for a jump and at `climbSpeed` for a ladder."},
+            {"name": "auto", "documentation": "By the kind of the link, at once for a teleport, on an arc of `jumpHeight` for a jump and at `climbSpeed` for a ladder."},
             {"name": "manual", "documentation": "It stops at the start of the link until `completeLink`."}
           ]
         }

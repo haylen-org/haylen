@@ -18,7 +18,7 @@ ScrollFeel.feels = {
     {physics = 'bounce', title = 'Bounce', text = 'A flick keeps most of its speed each millisecond, and a pull past an end springs back.'},
     {physics = 'stretch', title = 'Stretch', text = 'A flick stops in a fixed time, and a pull past an end stretches the rows.'},
     {physics = 'clamp', title = 'Clamp', text = 'A flick slows down at a steady rate, and the rows stop at their ends.'},
-    {physics = 'platform', title = 'Platform', text = 'The feel of the system that runs the test.'},
+    {physics = 'auto', title = 'Platform', text = 'The feel of the system that runs the test.'},
 }
 
 -- Rows of the voyages of the harbor for every list to scroll through.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `509f20edbdcdabce8a16ef74a4bd9f908eeb1033cf0ddb8a6c40be45b4038d2d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8fbf2afe633db62b374bf0957491528fb41b1f134c232ab5a85ae572077709ef`.
 #pragma once
 
 #include <array>
@@ -24,7 +24,7 @@ class WheeledVehicleMotion3DClient final {
   public:
     // How a gearbox shifts.
     enum class GearboxMode : std::uint32_t {
-        Automatic,
+        Auto,
         Manual,
     };
 
@@ -535,7 +535,7 @@ class WheeledVehicleMotion3DClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::physics3d::WheeledVehicleMotion3DClient::GearboxMode> : EnumTable<haylen::physics3d::WheeledVehicleMotion3DClient::GearboxMode> {
-    static constexpr std::array<Entry, 2> kNames{{{"automatic", Value::Automatic}, {"manual", Value::Manual}}};
+    static constexpr std::array<Entry, 2> kNames{{{"auto", Value::Auto}, {"manual", Value::Manual}}};
 };
 
 } // namespace haylen::core

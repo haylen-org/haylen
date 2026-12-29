@@ -75,7 +75,7 @@ class TexturesWindow final : public Window {
     static constexpr std::string_view kHint = "Choose a texture to see what it holds.";
 
     // The channels that the window picks by the kind of the texture, as an item beside the names of `graphics::TextureDisplay::Channels`.
-    static constexpr std::string_view kAutomatic = "automatic";
+    static constexpr std::string_view kAuto = "auto";
     static constexpr int kFaces = 6;
 
     // The least distance between the values that show black and white, and the same as a share of the larger one, which keeps two large values apart.

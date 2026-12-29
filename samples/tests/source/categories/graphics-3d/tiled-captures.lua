@@ -14,7 +14,7 @@ local shapes = require('categories.graphics-3d.shapes')
 local TiledCaptures = haylen.class('TiledCaptures', Stage3D)
 
 TiledCaptures.sizes = {{id = '2', text = 'Twice the view'}, {id = '4', text = 'Four times the view'}}
-TiledCaptures.tileSizes = {{id = '0', text = 'Tiles of the device'}, {id = '512', text = 'Tiles of 512'}, {id = '256', text = 'Tiles of 256'}}
+TiledCaptures.tileSizes = {{id = 'device', text = 'Tiles of the device'}, {id = '512', text = 'Tiles of 512'}, {id = '256', text = 'Tiles of 256'}}
 
 -- The most pixels on a side of a capture, the height of the lone lantern and the part of the garden it stays in.
 TiledCaptures.largest = 16384
@@ -22,7 +22,7 @@ TiledCaptures.lanternHeight = 1.3
 TiledCaptures.lanternBox = m.box3d({-3.5, TiledCaptures.lanternHeight, -2.5}, {3.5, TiledCaptures.lanternHeight, 2.5})
 
 TiledCaptures.code = [[
-local shot = graphics3d.captureAsync(world, camera, {width = 3840, height = 2160, tileSize = 0}):await()
+local shot = graphics3d.captureAsync(world, camera, {width = 3840, height = 2160}):await()
 print(shot.tiles .. ' tiles')
 for _, change in ipairs(shot.changes) do print(change) end
 local loupe = graphics.newTexture(shot.image:crop({x, y, width, height}))]]
@@ -30,7 +30,7 @@ local loupe = graphics.newTexture(shot.image:crop({x, y, width, height}))]]
 function TiledCaptures:enter()
     self:look({bounds = m.box3d({-3.5, 0, -2}, {3.5, 1.5, 1.8})})
     self.scale = 2
-    self.tileSize = 0
+    self.tileSize = nil
     self.loupe = {x = 0.5, y = 0.5}
     local world = self:renderWorld()
     local pane = self.orbit.panes[1]
@@ -67,7 +67,7 @@ function TiledCaptures:enter()
         act = 'Pick the part that the loupe shows',
         controls = {
             ui.formField{label = 'Size', ui.stepper{id = 'size', items = TiledCaptures.sizes, selected = '2', loop = true, onChange = function(event) self.scale = tonumber(event.selected) end}},
-            ui.formField{label = 'Tiles', ui.stepper{id = 'tiles', items = TiledCaptures.tileSizes, selected = '0', loop = true, onChange = function(event) self.tileSize = tonumber(event.selected) end}},
+            ui.formField{label = 'Tiles', ui.stepper{id = 'tiles', items = TiledCaptures.tileSizes, selected = 'device', loop = true, onChange = function(event) self.tileSize = tonumber(event.selected) end}},
             ui.button{id = 'capture', text = 'Capture', variant = 'primary', onClick = function() self:capture() end},
         },
     })
@@ -178,7 +178,7 @@ function TiledCaptures:showCode()
     local width, height = self:captureSize()
     local area = self.loupeArea or {x = 0, y = 0, width = 0, height = 0}
     local lines = {
-        string.format('local shot = graphics3d.captureAsync(world, camera, {width = %d, height = %d, tileSize = %d}):await()', width, height, self.tileSize),
+        string.format('local shot = graphics3d.captureAsync(world, camera, {width = %d, height = %d%s}):await()', width, height, self.tileSize and string.format(', tileSize = %d', self.tileSize) or ''),
         "print(shot.tiles .. ' tiles')",
         'for _, change in ipairs(shot.changes) do print(change) end',
         string.format('local loupe = graphics.newTexture(shot.image:crop({%d, %d, %d, %d}))', area.x, area.y, area.width, area.height),

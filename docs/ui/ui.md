@@ -1361,7 +1361,7 @@ The speed of a fling comes from the last tenth of a second of the finger. The UI
 
 Each platform has its own feel of scrolling, and people notice when an app scrolls the wrong way. So every area that scrolls takes the feel of the system by default. On an iPhone or a Mac, a list slows down gently after a flick and bounces like a rubber band at its ends. On Android, a list stops after a flick in a fixed time and stretches at its ends. On Windows, Linux and the web, a wheel stops the content at its ends, and a finger on a touch screen bounces it.
 
-The property `scrollPhysics` of a `scroll`, a `collection` and a `textArea` picks one feel for one area, and the key `scrollPhysics` of a theme picks it for every area: `'platform'`, `'bounce'`, `'stretch'` or `'clamp'`. A game that wants the same feel on every device names one in its theme. The reference lists [what each value does](../lua-api/ui.md#scroll-physics).
+The property `scrollPhysics` of a `scroll`, a `collection` and a `textArea` picks one feel for one area, and the key `scrollPhysics` of a theme picks it for every area: `'auto'`, `'bounce'`, `'stretch'` or `'clamp'`. A game that wants the same feel on every device names one in its theme. The reference lists [what each value does](../lua-api/ui.md#scroll-physics).
 
 ```lua
 local ui = require('haylen.ui')
@@ -1793,7 +1793,7 @@ local preferences = require('haylen.preferences')
 local ui = require('haylen.ui')
 
 -- The player may pick a size, or keep the size of the system.
-ui.setTextScale(preferences.get('textScale', 'system'))
+ui.setTextScale(preferences.get('textScale'))
 ```
 
 ### From C++

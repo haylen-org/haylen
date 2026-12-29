@@ -1608,37 +1608,37 @@ int UiBinding::scaling(lua_State* L) {
     return 1;
 }
 
-// Sets how much larger the text of the UI draws than its themes with `setTextScale(scale)`, or follows the text size of the system again with `setTextScale('system')`.
+// Sets how much larger the text of the UI draws than its themes with `setTextScale(scale)`, or follows the text size of the system again with `setTextScale(nil)`.
 int UiBinding::setTextScale(lua_State* L) {
     haylen::ui::Ui& plugin = getUi(L);
-    if (lua_type(L, 1) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, 1) == "system") {
+    if (lua_isnoneornil(L, 1)) {
         plugin.setTextScale(std::nullopt);
         return 0;
     }
 
     if (lua_type(L, 1) != LUA_TNUMBER) {
-        throw std::runtime_error("The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system.");
+        throw std::runtime_error("The text scale of the UI is a number from 0.5 to 4. Leave it out to follow the text size of the system.");
     }
 
     const auto factor = lua::Stack::read<float>(L, 1);
     if (!(factor >= kMinimumTextScale && factor <= kMaximumTextScale)) {
-        throw std::runtime_error("The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system.");
+        throw std::runtime_error("The text scale of the UI is a number from 0.5 to 4. Leave it out to follow the text size of the system.");
     }
 
     plugin.setTextScale(factor);
     return 0;
 }
 
-// Draws the theme in forced colors with `setForcedColors(colors)`, a table that gives each color the system forces, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, or follows the system again with `setForcedColors('system')`.
+// Draws the theme in forced colors with `setForcedColors(colors)`, a table that gives each color the system forces, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, or follows the system again with `setForcedColors(nil)`.
 int UiBinding::setForcedColors(lua_State* L) {
     haylen::ui::Ui& plugin = getUi(L);
-    if (lua_type(L, 1) == LUA_TSTRING && lua::Stack::read<std::string_view>(L, 1) == "system") {
+    if (lua_isnoneornil(L, 1)) {
         plugin.setForcedColors(std::nullopt);
         return 0;
     }
 
     if (lua_type(L, 1) != LUA_TTABLE) {
-        throw std::runtime_error("The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}, or \"system\" to follow the system.");
+        throw std::runtime_error("The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}. Leave it out to follow the system.");
     }
 
     haylen::platform::SystemColors colors;
@@ -1656,15 +1656,9 @@ int UiBinding::setForcedColors(lua_State* L) {
     return 0;
 }
 
-// Returns the text scale that `setTextScale` set, a number or `'system'`.
+// Returns the text scale that `setTextScale` set, or `nil` while the text follows the system.
 int UiBinding::textScale(lua_State* L) {
-    const std::optional<float> scale = getUi(L).getTextScale();
-    if (!scale) {
-        lua_pushliteral(L, "system");
-        return 1;
-    }
-
-    lua::Stack::push(L, *scale);
+    lua::Stack::push(L, getUi(L).getTextScale());
     return 1;
 }
 

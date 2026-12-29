@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d6565181e17098b21d03f71044f9788601248dda0433b2cef12c65f7772b8083`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `44923a0c3e722ba88ff68a856d8aa8557c480db1bd9c7d591badbe5ef1514ad9`.
 #pragma once
 
 #include <array>
@@ -33,14 +33,14 @@ class TexturesClient final {
 
     // How a lookup reads a texture between its pixels.
     enum class Filter : std::uint32_t {
-        Automatic,
+        Auto,
         Nearest,
         Linear,
     };
 
     // What the values of a texture are.
     enum class ColorSpace : std::uint32_t {
-        Automatic,
+        Auto,
         Srgb,
         DisplayP3,
         Linear,
@@ -48,7 +48,7 @@ class TexturesClient final {
 
     // Whether a texture keeps smaller copies of itself, which a draw smaller than the texture samples.
     enum class Mipmaps : std::uint32_t {
-        Automatic,
+        Auto,
         None,
         Keep,
     };
@@ -562,15 +562,15 @@ template <> struct EnumNames<haylen::graphics::TexturesClient::Usage> : EnumTabl
 };
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::Filter> : EnumTable<haylen::graphics::TexturesClient::Filter> {
-    static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"nearest", Value::Nearest}, {"linear", Value::Linear}}};
+    static constexpr std::array<Entry, 3> kNames{{{"auto", Value::Auto}, {"nearest", Value::Nearest}, {"linear", Value::Linear}}};
 };
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::ColorSpace> : EnumTable<haylen::graphics::TexturesClient::ColorSpace> {
-    static constexpr std::array<Entry, 4> kNames{{{"automatic", Value::Automatic}, {"srgb", Value::Srgb}, {"displayP3", Value::DisplayP3}, {"linear", Value::Linear}}};
+    static constexpr std::array<Entry, 4> kNames{{{"auto", Value::Auto}, {"srgb", Value::Srgb}, {"displayP3", Value::DisplayP3}, {"linear", Value::Linear}}};
 };
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::Mipmaps> : EnumTable<haylen::graphics::TexturesClient::Mipmaps> {
-    static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"none", Value::None}, {"keep", Value::Keep}}};
+    static constexpr std::array<Entry, 3> kNames{{{"auto", Value::Auto}, {"none", Value::None}, {"keep", Value::Keep}}};
 };
 
 template <> struct EnumNames<haylen::graphics::TexturesClient::ImageSampling> : EnumTable<haylen::graphics::TexturesClient::ImageSampling> {

@@ -971,7 +971,7 @@ class Theme final {
     std::map<std::string, KindStyles, std::less<>> componentStyles;
     NamedStyles classes;
     std::optional<graphics::Texture::Filter> imageFilter{};
-    ScrollPhysics scrollPhysics = ScrollPhysics::Platform;
+    ScrollPhysics scrollPhysics = ScrollPhysics::Auto;
     std::map<std::string, math::Color, std::less<>> palette;
     std::array<float, kLengthCount> lengths = kLengths;
     std::array<std::optional<Elevation>, kElevationCount> elevations{};

@@ -13,13 +13,13 @@ void Icon::describe(KindBuilder<Icon>& builder) {
     const core::TypeDescriptor::Flags inspected{.inspect = true};
     builder.name("Icon");
     builder.property<&Icon::image>("image", {.invalidation = Invalidation::kLayout | Invalidation::kAccessibility, .flags = inspected});
-    builder.property<&Icon::size>("size", {.invalidation = Invalidation::kLayout, .min = 0.0, .max = 1024.0, .flags = {.inspect = true}});
+    builder.property<&Icon::size>("size", {.invalidation = Invalidation::kLayout, .min = 1.0, .max = 1024.0, .flags = {.inspect = true}});
     builder.property<&Icon::color>("color", {.invalidation = Invalidation::kPaint, .flags = inspected});
 }
 
 math::Vec2 Icon::measureContent(LayoutContext& layout, const Constraints&) {
     Context& context = layout.getContext();
-    const float side = size > 0.0F ? size : context.getMetric(Theme::Metric::IconSize);
+    const float side = size ? *size : context.getMetric(Theme::Metric::IconSize);
     return {side, side};
 }
 

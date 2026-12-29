@@ -50,7 +50,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
         float mass = 1500.0F;
         math::Vec3 centerOfMass{0.0F, -0.3F, 0.0F};
         float maxTorque = 500.0F;
-        VehicleGearbox3D::Mode gearbox = VehicleGearbox3D::Mode::Automatic;
+        VehicleGearbox3D::Mode gearbox = VehicleGearbox3D::Mode::Auto;
         bool lean = false;
         float antiRollStiffness = 20000.0F;
         float steeringSpeed = 1.5F;

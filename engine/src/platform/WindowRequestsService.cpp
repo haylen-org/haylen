@@ -96,14 +96,15 @@ HaylenHandle WindowRequestsService::addKeepScreenOn(const WindowRequestsClient::
 
 HaylenHandle WindowRequestsService::addFrameRate(const WindowRequestsClient::FrameRateRequest& request) {
     Window& target = requireWindow();
+    const std::optional<int> rate = request.framesPerSecond != 0 ? std::optional<int>(request.framesPerSecond) : std::nullopt;
     try {
-        Window::requireFrameRate(request.framesPerSecond);
+        Window::requireFrameRate(rate);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }
 
     const HaylenHandle handle = open(request.owner);
-    attach(handle, target.addFrameRate(request.framesPerSecond, core::Lifetime()));
+    attach(handle, target.addFrameRate(rate, core::Lifetime()));
     return handle;
 }
 

@@ -69,7 +69,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_EQ(config.window.title, "Island");
     EXPECT_EQ(config.window.width, 800);
     EXPECT_TRUE(config.window.fullscreen);
-    EXPECT_FLOAT_EQ(config.window.maxPixelDensity, 2.0F);
+    EXPECT_FLOAT_EQ(config.window.maxPixelDensity.value_or(0.0F), 2.0F);
     EXPECT_FALSE(config.window.framePacing);
     EXPECT_FALSE(config.window.resizable);
     EXPECT_FALSE(config.window.vsync);

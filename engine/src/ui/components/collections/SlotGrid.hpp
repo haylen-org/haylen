@@ -112,7 +112,7 @@ class SlotGrid final : public Component {
     std::vector<Slot> slots;
     std::string selected;
     int columns = 4;
-    float slotSize = 0.0F;
+    std::optional<float> slotSize;
     std::optional<float> gap;
     std::string dragging;
 

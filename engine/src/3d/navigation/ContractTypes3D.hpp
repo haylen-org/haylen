@@ -38,6 +38,11 @@ class ContractTypes3D final {
         std::vector<HaylenNavigation3DLink3D> links;
     };
 
+    // A plain number of the contract leaves a choice to the engine with 0.
+    [[nodiscard]] static constexpr std::optional<float> toChosen(float value) noexcept {
+        return value != 0.0F ? std::optional(value) : std::nullopt;
+    }
+
     template <typename To, typename From> [[nodiscard]] static constexpr To toEnum(From value) noexcept {
         return static_cast<To>(static_cast<std::underlying_type_t<From>>(value));
     }

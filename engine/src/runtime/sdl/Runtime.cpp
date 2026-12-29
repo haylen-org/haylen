@@ -293,7 +293,7 @@ SDL_AppResult Runtime::initialize(int argc, char** argv) {
     }
 
     const core::AppConfig& config = Player::getOpeningConfig();
-    window.setMaxPixelDensity(config.window.maxPixelDensity);
+    window.setMaxPixelDensity(config.window.maxPixelDensity.value_or(0.0F));
     transparent = config.window.transparent;
     raisesForLinks = getLayer().parts.raiseWindow && config.window.raiseOnLink;
     Hints::apply(config, getLayer().parts.canvasSelector);

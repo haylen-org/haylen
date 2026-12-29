@@ -100,12 +100,12 @@ void EmbeddedWindow::setVsync(bool value) {
     vsync = value;
 }
 
-float EmbeddedWindow::getMaxPixelDensity() const noexcept {
+std::optional<float> EmbeddedWindow::getMaxPixelDensity() const noexcept {
     return maxPixelDensity;
 }
 
 // The app around it sets the density of the surface, so the cap stays a value that the embedded app reads back.
-void EmbeddedWindow::setMaxPixelDensity(float value) {
+void EmbeddedWindow::setMaxPixelDensity(std::optional<float> value) {
     requireMaxPixelDensity(value);
     maxPixelDensity = value;
 }
@@ -225,7 +225,7 @@ void EmbeddedWindow::applyCursor(Cursor value) {
 }
 
 // The frames of the embedded app follow the frames of the app around it.
-void EmbeddedWindow::applyFrameRate(int) {}
+void EmbeddedWindow::applyFrameRate(std::optional<int>) {}
 
 SystemAnswer EmbeddedWindow::refuse(std::string message) {
     return {.state = SystemAnswer::State::Unsupported, .missing = {}, .message = std::move(message)};

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 612 of the contract.
+The engine follows version 613 of the contract.
 
 ## The context ai
 
@@ -6092,7 +6092,7 @@ How a lookup reads a texture between its pixels.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | The filter that the setting describes. |
+| `auto` | The filter that the setting describes. |
 | `nearest` | The nearest pixel, which keeps hard pixels. |
 | `linear` | A blend of the pixels around it. |
 
@@ -6102,7 +6102,7 @@ What the values of a texture are.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | Colors of sRGB for the formats `rgba8` and `bgra8` and for the formats of sRGB, and linear values for every other format. |
+| `auto` | Colors of sRGB for the formats `rgba8` and `bgra8` and for the formats of sRGB, and linear values for every other format. |
 | `srgb` | Colors with the primaries and the curve of sRGB, as most images hold them. |
 | `displayP3` | Colors with the primaries of Display P3 and the curve of sRGB, which only an image that `decode` reads holds. |
 | `linear` | Values as they are, such as light, normals and masks. |
@@ -6113,7 +6113,7 @@ Whether a texture keeps smaller copies of itself, which a draw smaller than the 
 
 | Value | Description |
 | --- | --- |
-| `automatic` | A fixed texture keeps the levels it was made of, and one made of its first level alone keeps smaller ones when the filter that draws it smaller is linear and the GPU makes them in its format. A dynamic texture and a render target keep none. |
+| `auto` | A fixed texture keeps the levels it was made of, and one made of its first level alone keeps smaller ones when the filter that draws it smaller is linear and the GPU makes them in its format. A dynamic texture and a render target keep none. |
 | `none` | Only the first level. |
 | `keep` | Every level down to one pixel. The GPU makes those that the texture does not bring, in a format whose mipmaps it generates. |
 
@@ -8536,7 +8536,7 @@ How the edges of shadows soften.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | By the filter of the quality of the renderer. |
+| `auto` | By the filter of the quality of the renderer. |
 | `pcf` | By a few comparisons of depth, an edge about a texel wide. |
 | `pcss` | By the size of the light and the distance from what casts the shadow. |
 | `vsm` | By the variance of the depths, which blurs widely at a low cost. |
@@ -10098,7 +10098,7 @@ How an agent crosses a link.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | By the kind of the link, at once for a teleport, at the speed of the agent for a jump and at `climbSpeed` for a ladder. |
+| `auto` | By the kind of the link, at once for a teleport, at the speed of the agent for a jump and at `climbSpeed` for a ladder. |
 | `manual` | It stops at the start of the link until `completeLink`. |
 
 #### The struct `Crowd2D.Options` of navigation2d
@@ -10619,7 +10619,7 @@ How an agent crosses a link.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | By the kind of the link, at once for a teleport, on an arc of `jumpHeight` for a jump and at `climbSpeed` for a ladder. |
+| `auto` | By the kind of the link, at once for a teleport, on an arc of `jumpHeight` for a jump and at `climbSpeed` for a ladder. |
 | `manual` | It stops at the start of the link until `completeLink`. |
 
 #### The struct `Crowd3D.Options` of navigation3d
@@ -14399,7 +14399,7 @@ How a gearbox shifts.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | By itself. |
+| `auto` | By itself. |
 | `manual` | When the app shifts. |
 
 #### The struct `WheeledVehicleMotion3D.Input` of physics3d
@@ -18135,7 +18135,7 @@ Whether the console of an embedded app takes lines.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | While the console of this app takes them. |
+| `auto` | While the console of this app takes them. |
 | `on` | It takes them. |
 | `off` | It takes none. |
 
@@ -22802,7 +22802,7 @@ Whether a sheet shows its grabber.
 
 | Value | Description |
 | --- | --- |
-| `automatic` | Shown while the sheet has more than one detent. |
+| `auto` | Shown while the sheet has more than one detent. |
 | `shown` | Always shown. |
 | `hidden` | Never shown. |
 
@@ -22812,7 +22812,7 @@ Whether a finger that drags from the edge where the interface starts takes the t
 
 | Value | Description |
 | --- | --- |
-| `automatic` | As the screens of the system do, on iPhones and iPads. |
+| `auto` | As the screens of the system do, on iPhones and iPads. |
 | `on` | On every platform, also over a play area. |
 | `off` | On none. |
 

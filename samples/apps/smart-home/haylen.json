@@ -9,7 +9,6 @@
         "width": 1440,
         "height": 900,
         "resizable": true,
-        "maxPixelDensity": 0,
         "statusBar": "light"
     },
     "design": {

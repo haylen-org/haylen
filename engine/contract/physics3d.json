@@ -980,7 +980,7 @@
           "documentation": "How a gearbox shifts.",
           "values": [
             {
-              "name": "automatic",
+              "name": "auto",
               "documentation": "By itself."
             },
             {

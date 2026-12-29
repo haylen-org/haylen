@@ -52,9 +52,9 @@ class Crowd3D final : public std::enable_shared_from_this<Crowd3D> {
         High,
     };
 
-    // How an agent crosses a link. `Automatic` crosses it by its kind: a teleport at once, a jump on an arc of `jumpHeight` at the speed of the agent and a ladder at `climbSpeed`. `Manual` stops the agent at the start of the link until the app calls `completeLink`, such as after an animation.
+    // How an agent crosses a link. `Auto` crosses it by its kind: a teleport at once, a jump on an arc of `jumpHeight` at the speed of the agent and a ladder at `climbSpeed`. `Manual` stops the agent at the start of the link until the app calls `completeLink`, such as after an animation.
     enum class LinkTraversal : std::uint8_t {
-        Automatic,
+        Auto,
         Manual,
     };
 
@@ -65,15 +65,15 @@ class Crowd3D final : public std::enable_shared_from_this<Crowd3D> {
         std::size_t pathBudget = 100;
     };
 
-    // An agent: where it starts, its size, its speed and acceleration in meters per second, how far it looks for walls and agents, how far ahead it shortens its corridor, and how it steers. A `collisionRange` or `pathOptimizationRange` of zero takes 12 and 30 times the radius. The `filter` is a filter that `addFilter` added, 0 for the default one.
+    // An agent: where it starts, its size, its speed and acceleration in meters per second, how far it looks for walls and agents, how far ahead it shortens its corridor, and how it steers. Without a `collisionRange` or a `pathOptimizationRange` it takes 12 and 30 times the radius. The `filter` is a filter that `addFilter` added, 0 for the default one.
     struct AgentOptions {
         math::Vec3 position;
         float radius = 0.6F;
         float height = 2.0F;
         float maxSpeed = 3.5F;
         float maxAcceleration = 8.0F;
-        float collisionRange = 0.0F;
-        float pathOptimizationRange = 0.0F;
+        std::optional<float> collisionRange{};
+        std::optional<float> pathOptimizationRange{};
         float separationWeight = 2.0F;
         Avoidance avoidance = Avoidance::High;
         bool anticipateTurns = true;
@@ -81,7 +81,7 @@ class Crowd3D final : public std::enable_shared_from_this<Crowd3D> {
         bool optimizeTopology = true;
         bool separation = false;
         std::size_t filter = 0;
-        LinkTraversal linkTraversal = LinkTraversal::Automatic;
+        LinkTraversal linkTraversal = LinkTraversal::Auto;
         float jumpHeight = 1.0F;
         float climbSpeed = 1.5F;
 
@@ -215,7 +215,7 @@ template <> struct EnumNames<navigation3d::Crowd3D::Avoidance> : EnumTable<navig
 };
 
 template <> struct EnumNames<navigation3d::Crowd3D::LinkTraversal> : EnumTable<navigation3d::Crowd3D::LinkTraversal> {
-    static constexpr std::array<Entry, 2> kNames{{{"automatic", Value::Automatic}, {"manual", Value::Manual}}};
+    static constexpr std::array<Entry, 2> kNames{{{"auto", Value::Auto}, {"manual", Value::Manual}}};
 };
 
 } // namespace haylen::core

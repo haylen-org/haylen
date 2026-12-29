@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `362bdca446e546072adc595a91e93380c70e2a7b616a85c79d904751f16e58fa`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `08b159390c307a92896ca26c12cf319d7c332b80438d25852205b0bb0d4f38f4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -499,10 +499,10 @@ enum HaylenUiNavigationSheetSize { HAYLEN_UI_NAVIGATION_SHEET_SIZE_FORM = 0, HAY
 enum HaylenUiNavigationDetentKind { HAYLEN_UI_NAVIGATION_DETENT_KIND_MEDIUM = 0, HAYLEN_UI_NAVIGATION_DETENT_KIND_LARGE = 1, HAYLEN_UI_NAVIGATION_DETENT_KIND_FIT = 2, HAYLEN_UI_NAVIGATION_DETENT_KIND_HEIGHT = 3 };
 
 // Whether a sheet shows its grabber.
-enum HaylenUiNavigationGrabber { HAYLEN_UI_NAVIGATION_GRABBER_AUTOMATIC = 0, HAYLEN_UI_NAVIGATION_GRABBER_SHOWN = 1, HAYLEN_UI_NAVIGATION_GRABBER_HIDDEN = 2 };
+enum HaylenUiNavigationGrabber { HAYLEN_UI_NAVIGATION_GRABBER_AUTO = 0, HAYLEN_UI_NAVIGATION_GRABBER_SHOWN = 1, HAYLEN_UI_NAVIGATION_GRABBER_HIDDEN = 2 };
 
 // Whether a finger that drags from the edge where the interface starts takes the top screen of a stack back.
-enum HaylenUiNavigationEdgeBack { HAYLEN_UI_NAVIGATION_EDGE_BACK_AUTOMATIC = 0, HAYLEN_UI_NAVIGATION_EDGE_BACK_ON = 1, HAYLEN_UI_NAVIGATION_EDGE_BACK_OFF = 2 };
+enum HaylenUiNavigationEdgeBack { HAYLEN_UI_NAVIGATION_EDGE_BACK_AUTO = 0, HAYLEN_UI_NAVIGATION_EDGE_BACK_ON = 1, HAYLEN_UI_NAVIGATION_EDGE_BACK_OFF = 2 };
 
 // What happens to a message.
 enum HaylenUiNavigationMessageEvent { HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_APPEARED = 0, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_ACTION_PRESSED = 1, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_TAPPED = 2, HAYLEN_UI_NAVIGATION_MESSAGE_EVENT_DISMISSED = 3 };

@@ -26,13 +26,13 @@ TEST(AccessibilityTest, PublishesEveryChangeOfTheSettingsOnce) {
     // clang-format off
     std::thread([&fixture] {
         fixture.device().setAccessibilitySettings({.textScale = 1.5F});
-        fixture.device().setAccessibilitySettings({.textScale = 1.25F, .reducedMotion = true});
+        fixture.device().setAccessibilitySettings({.textScale = 1.25F, .reducedMotion = true, .doubleTapInterval = 0.25F});
     }).join();
     // clang-format on
     EXPECT_EQ(accessibility.getSettings(), AccessibilitySettings{});
     fixture.frames(2);
-    EXPECT_EQ(log, (std::vector<std::string>{R"(accessibilitySettingsChanged {"doubleClickInterval":0.5,"doubleTapInterval":0.35,"highContrast":false,"longPressDuration":0.5,"reducedMotion":true,"reducedTransparency":false,"screenReader":false,"textScale":1.25})"}));
-    EXPECT_EQ(accessibility.getSettings(), (AccessibilitySettings{.textScale = 1.25F, .reducedMotion = true}));
+    EXPECT_EQ(log, (std::vector<std::string>{R"(accessibilitySettingsChanged {"doubleClickInterval":0.5,"doubleTapInterval":0.25,"highContrast":false,"longPressDuration":0.5,"reducedMotion":true,"reducedTransparency":false,"screenReader":false,"textScale":1.25})"}));
+    EXPECT_EQ(accessibility.getSettings(), (AccessibilitySettings{.textScale = 1.25F, .reducedMotion = true, .doubleTapInterval = 0.25F}));
 
     // A new app starts with what the platform reported last, without an event.
     fixture.device().setAccessibilitySettings({.highContrast = true, .reducedTransparency = true, .screenReader = true});

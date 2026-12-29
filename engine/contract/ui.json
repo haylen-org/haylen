@@ -4429,7 +4429,7 @@
           "documentation": "Whether a sheet shows its grabber.",
           "values": [
             {
-              "name": "automatic",
+              "name": "auto",
               "documentation": "Shown while the sheet has more than one detent."
             },
             {
@@ -4447,7 +4447,7 @@
           "documentation": "Whether a finger that drags from the edge where the interface starts takes the top screen of a stack back.",
           "values": [
             {
-              "name": "automatic",
+              "name": "auto",
               "documentation": "As the screens of the system do, on iPhones and iPads."
             },
             {

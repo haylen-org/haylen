@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f586b2c6460555b4a11cea0f362daaad4cf4e3b1be80aad02f8c792fb74bcfd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2f87ebfd14722e6b677dbb7107757aaee761f1fea850f388e5a27a73fff00d99`.
 #pragma once
 
 #include <array>
@@ -34,7 +34,7 @@ class EmbeddedAppsClient final {
 
     // Whether the console of an embedded app takes lines.
     enum class Console : std::uint32_t {
-        Automatic,
+        Auto,
         On,
         Off,
     };
@@ -360,7 +360,7 @@ template <> struct EnumNames<haylen::platform::EmbeddedAppsClient::Status> : Enu
 };
 
 template <> struct EnumNames<haylen::platform::EmbeddedAppsClient::Console> : EnumTable<haylen::platform::EmbeddedAppsClient::Console> {
-    static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"on", Value::On}, {"off", Value::Off}}};
+    static constexpr std::array<Entry, 3> kNames{{{"auto", Value::Auto}, {"on", Value::On}, {"off", Value::Off}}};
 };
 
 template <> struct EnumNames<haylen::platform::EmbeddedAppsClient::EventKind> : EnumTable<haylen::platform::EmbeddedAppsClient::EventKind> {

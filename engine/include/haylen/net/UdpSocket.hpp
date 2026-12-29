@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -28,12 +29,12 @@ class UdpSocket final {
         Closed,
     };
 
-    // The socket binds the address of `host`, such as `0.0.0.0` for every network of the machine or `127.0.0.1` for this machine alone, and the port of `port`, where 0 lets the system pick a free one. With `broadcast` it may send to the broadcast address of a network. A `receiveBuffer` above 0 asks the system to hold so many bytes of datagrams while nobody reads them, such as during a frame that took long, of which it may give less. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
+    // The socket binds the address of `host`, such as `0.0.0.0` for every network of the machine or `127.0.0.1` for this machine alone, and the port of `port`, where 0 lets the system pick a free one. With `broadcast` it may send to the broadcast address of a network. A `receiveBuffer` asks the system to hold so many bytes of datagrams while nobody reads them, such as during a frame that took long, of which it may give less, and without one the system picks the size. The failure hint is a sentence that the message of every failure ends with, such as what the project of the app lacks for network access.
     struct Options {
         std::string host = "0.0.0.0";
         int port = 0;
         bool broadcast = false;
-        std::uint32_t receiveBuffer = 0;
+        std::optional<std::uint32_t> receiveBuffer{};
         std::string failureHint{};
     };
 

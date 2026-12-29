@@ -748,7 +748,7 @@ TEST(UiThemeTest, ScalesTheTextWithTheSystemUnlessTheAppSetsAScale) {
     fixture.runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.label{id = 'title', text = 'Settings'}}, {placement = 'screen'})");
     fixture.frames(2);
     const std::string normal = fixture.lua("return gui:bounds('title').height");
-    EXPECT_EQ(fixture.lua("return ui.resolvedTextScale() .. ' ' .. ui.textScale()"), "1.0 system");
+    EXPECT_EQ(fixture.lua("return ui.resolvedTextScale() .. ' ' .. tostring(ui.textScale())"), "1.0 nil");
 
     fixture.device().setAccessibilitySettings({.textScale = 2.0F, .textCurve = haylen::platform::TextCurve::uniform(2.0F)});
     fixture.frames(2);
@@ -759,12 +759,12 @@ TEST(UiThemeTest, ScalesTheTextWithTheSystemUnlessTheAppSetsAScale) {
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return ui.resolvedTextScale() .. ' ' .. ui.textScale()"), "1.0 1.0");
     EXPECT_EQ(fixture.lua("return gui:bounds('title').height"), normal);
-    fixture.runLua("ui.setTextScale('system')");
+    fixture.runLua("ui.setTextScale(nil)");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return ui.resolvedTextScale()"), "2.0");
 
-    for (const char* value : {"0.25", "5", "'large'", "nil"}) {
-        EXPECT_NE(fixture.lua(std::string("ui.setTextScale(") + value + ")").find("The text scale of the UI is a number from 0.5 to 4, or \"system\" to follow the text size of the system."), std::string::npos) << value;
+    for (const char* value : {"0.25", "5", "'large'"}) {
+        EXPECT_NE(fixture.lua(std::string("ui.setTextScale(") + value + ")").find("The text scale of the UI is a number from 0.5 to 4. Leave it out to follow the text size of the system."), std::string::npos) << value;
     }
 }
 

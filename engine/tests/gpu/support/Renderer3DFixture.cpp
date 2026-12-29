@@ -69,7 +69,7 @@ void Renderer3DFixture::startEngine() {
     // A mobile GPU starts with a quality of one sample, while the images that the tests compare with hold the count that suits the device.
     graphics3d::Renderer3D& renderer = fixture->engine().getService<graphics3d::Renderer3D>();
     graphics3d::Quality3D quality = renderer.getQuality();
-    quality.samples = 0;
+    quality.samples.reset();
     renderer.setQuality(quality);
     useSize(kSize);
 }

@@ -206,11 +206,11 @@ class Renderer3D final : public graphics::FrameSource {
     // Draws a frame of the transition over the destination that the frame sends its entries to, after the entries before it. Each image takes the distance of its surfaces from the depth that the last 3D view of the frame that drew into it wrote, through the projection of that view, and an image that no 3D view filled lies beyond every surface. Throws `std::logic_error` outside the drawing of a frame.
     void drawTransition(const Transition& transition);
 
-    // The size in pixels of the image that a capture draws, from 1 to `graphics::Image::kMaxSide` on a side, and the most pixels on a side of each tile that draws a part of it, a multiple of `kTileAlignment`, or 0 for the largest tile that the device draws up to `kTileSize`.
+    // The size in pixels of the image that a capture draws, from 1 to `graphics::Image::kMaxSide` on a side, and the most pixels on a side of each tile that draws a part of it, a multiple of `kTileAlignment`, or nothing for the largest tile that the device draws up to `kTileSize`.
     struct CaptureOptions {
         int width = 0;
         int height = 0;
-        int tileSize = 0;
+        std::optional<int> tileSize{};
     };
 
     // The image that a capture drew, the count of the tiles that drew it, and the sentences that say how the capture draws what the camera names differently from a view on the screen, so every tile draws its part the same way.

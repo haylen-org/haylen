@@ -1,6 +1,7 @@
 #include "ui/MessageStylesService.hpp"
 
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -41,7 +42,7 @@ MessageStyle MessageStylesService::toStyle(std::string_view name, const MessageS
         .position = core::EnumNames<MessageStack::Position>::fromName(core::EnumNames<MessageStyleClient::Position>::name(described.position)).value(),
         .duration = described.duration,
         .actionDuration = described.actionDuration,
-        .limit = described.limit,
+        .limit = described.limit != 0 ? std::optional<std::size_t>(described.limit) : std::nullopt,
         .replaces = described.replaces,
         .fill = described.fill,
         .corners = core::EnumNames<MessageStyle::Corners>::fromName(core::EnumNames<MessageStyleClient::Corners>::name(described.corners)).value(),

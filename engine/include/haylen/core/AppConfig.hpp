@@ -61,13 +61,13 @@ struct AppConfig {
         int height = 720;
         bool fullscreen = false;
 
-        // The most framebuffer pixels in each point of the window, or 0 for every pixel of the display, as `platform::Window::setMaxPixelDensity` describes.
-        float maxPixelDensity = 0.0F;
+        // The most framebuffer pixels in each point of the window, or nothing for every pixel of the display, as `platform::Window::setMaxPixelDensity` describes.
+        std::optional<float> maxPixelDensity{};
         bool resizable = true;
         bool vsync = true;
 
-        // The frames per second the app aims for, or 0 for every refresh of the display, as `platform::Window::setFrameRate` describes.
-        int frameRate = 0;
+        // The frames per second the app aims for, or nothing for every refresh of the display, as `platform::Window::setFrameRate` describes.
+        std::optional<int> frameRate{};
 
         // Whether the frames that Vulkan draws into an Android window aim at the refreshes of the display through the Android Frame Pacing library. Without it each frame shows as soon as it is ready.
         bool framePacing = true;
@@ -324,6 +324,8 @@ struct AppConfig {
     template <typename Value> static void readPositive(const JsonReader& section, std::string_view key, Value& target);
 
     // Reads a key that holds a number of at least 0 into the target, which keeps its value without the key.
+    // The value of a key that the app may leave to the engine, or nothing for a key that is missing or `null`.
+    [[nodiscard]] static std::optional<JsonReader> findChosen(const JsonReader& section, std::string_view key);
     static void readNonNegative(const JsonReader& section, std::string_view key, float& target);
 
     // Reads a list of texts that are not empty, each of which needs what the sentence says.

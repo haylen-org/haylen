@@ -112,7 +112,7 @@ TEST_F(StyleTest, SwitchesThemesThroughATransitionFromLua) {
     frames(2);
     EXPECT_EQ(getThemeColor(haylen::ui::Theme::Color::Background).toRgba8(), haylen::math::Color::black().toRgba8());
     EXPECT_EQ(getThemeColor(haylen::ui::Theme::Color::Accent).toRgba8(), haylen::math::Color::fromRgba8(0, 255, 0).toRgba8());
-    getFixture().runLua("ui.setForcedColors('system')");
+    getFixture().runLua("ui.setForcedColors(nil)");
     frames(2);
     EXPECT_NE(getThemeColor(haylen::ui::Theme::Color::Background).toRgba8(), haylen::math::Color::black().toRgba8());
     EXPECT_EQ(getFixture().lua("ui.setForcedColors({canvas = '#000000'})"), R"(error: test:1: The forced colors of the UI need the color "canvasText".)");

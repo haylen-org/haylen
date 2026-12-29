@@ -9,12 +9,12 @@ namespace haylen::core {
 FrameClock::FrameClock(double fixedStepSeconds, double maxFrameSeconds, std::uint32_t maxFixedSteps) noexcept : fixedStep(fixedStepSeconds), maxFrameTime(maxFrameSeconds), maxSteps(maxFixedSteps) {}
 
 // The time beyond the steps a frame may run leaves the scaled time of the frame too, so the variable updates, timers and tweens slow down with the simulation and stay in step with it.
-void FrameClock::advance(double frameSeconds, int framesPerSecond) noexcept {
+void FrameClock::advance(double frameSeconds, std::optional<int> framesPerSecond) noexcept {
     double longest = maxFrameTime;
     std::uint32_t most = maxSteps;
-    if (framesPerSecond > 0) {
+    if (framesPerSecond) {
         // The room beyond one frame takes the frames that come late and the part of a step that the frame before left.
-        const double period = 1.0 / framesPerSecond;
+        const double period = 1.0 / *framesPerSecond;
         if (period >= maxFrameTime) {
             longest = period * 2.0;
         }

@@ -64,8 +64,8 @@ class ServiceWindow final : public Window {
     [[nodiscard]] bool isScreenKeptOn() const noexcept override;
     [[nodiscard]] bool isVsync() const noexcept override;
     void setVsync(bool value) override;
-    [[nodiscard]] float getMaxPixelDensity() const noexcept override;
-    void setMaxPixelDensity(float value) override;
+    [[nodiscard]] std::optional<float> getMaxPixelDensity() const noexcept override;
+    void setMaxPixelDensity(std::optional<float> value) override;
     [[nodiscard]] bool isTransparent() const noexcept override;
     void setTransparent(bool value) override;
     [[nodiscard]] bool isDecorated() const noexcept override;
@@ -109,8 +109,8 @@ class ServiceWindow final : public Window {
     void applyStatusBar(StatusBar value) override;
     void applyNavigationBar(bool visible) override;
     void applyCursor(Cursor value) override;
-    void applyFrameRate(int value) override;
-    [[nodiscard]] int pickFrameRate(int asked) const noexcept override;
+    void applyFrameRate(std::optional<int> value) override;
+    [[nodiscard]] std::optional<int> pickFrameRate(std::optional<int> asked) const noexcept override;
 
   private:
     // The desktop keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.
@@ -132,7 +132,7 @@ class ServiceWindow final : public Window {
     SystemGestures systemGestures = SystemGestures::System;
     bool focusable = true;
     bool screenKeptOn = false;
-    float maxPixelDensity = 0.0F;
+    std::optional<float> maxPixelDensity{};
     bool vsync = true;
 };
 

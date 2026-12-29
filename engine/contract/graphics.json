@@ -603,7 +603,7 @@
           "name": "Filter",
           "documentation": "How a lookup reads a texture between its pixels.",
           "values": [
-            {"name": "automatic", "documentation": "The filter that the setting describes."},
+            {"name": "auto", "documentation": "The filter that the setting describes."},
             {"name": "nearest", "documentation": "The nearest pixel, which keeps hard pixels."},
             {"name": "linear", "documentation": "A blend of the pixels around it."}
           ]
@@ -612,7 +612,7 @@
           "name": "ColorSpace",
           "documentation": "What the values of a texture are.",
           "values": [
-            {"name": "automatic", "documentation": "Colors of sRGB for the formats `rgba8` and `bgra8` and for the formats of sRGB, and linear values for every other format."},
+            {"name": "auto", "documentation": "Colors of sRGB for the formats `rgba8` and `bgra8` and for the formats of sRGB, and linear values for every other format."},
             {"name": "srgb", "documentation": "Colors with the primaries and the curve of sRGB, as most images hold them."},
             {"name": "displayP3", "documentation": "Colors with the primaries of Display P3 and the curve of sRGB, which only an image that `decode` reads holds."},
             {"name": "linear", "documentation": "Values as they are, such as light, normals and masks."}
@@ -622,7 +622,7 @@
           "name": "Mipmaps",
           "documentation": "Whether a texture keeps smaller copies of itself, which a draw smaller than the texture samples.",
           "values": [
-            {"name": "automatic", "documentation": "A fixed texture keeps the levels it was made of, and one made of its first level alone keeps smaller ones when the filter that draws it smaller is linear and the GPU makes them in its format. A dynamic texture and a render target keep none."},
+            {"name": "auto", "documentation": "A fixed texture keeps the levels it was made of, and one made of its first level alone keeps smaller ones when the filter that draws it smaller is linear and the GPU makes them in its format. A dynamic texture and a render target keep none."},
             {"name": "none", "documentation": "Only the first level."},
             {"name": "keep", "documentation": "Every level down to one pixel. The GPU makes those that the texture does not bring, in a format whose mipmaps it generates."}
           ]

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `478819a3afadd40fbd7e0c20f8ff1afc449102d147fa621c4da45cdf04bd9ad4`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ad8abd7bde74265240af35efccbdb2eba8c0226c4216a389e3dae798a96ef4ca`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -207,7 +207,7 @@ typedef struct HaylenPhysics3DRigidCharacterMotion3DOptions {
 static const uint64_t HAYLEN_PHYSICS3D_RIGID_CHARACTER_MOTION3D_OPTIONS_TYPE = 0xD850F1EC7F0C6A99ULL;
 
 // How a gearbox shifts.
-enum HaylenPhysics3DWheeledVehicleMotion3DGearboxMode { HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_GEARBOX_MODE_AUTOMATIC = 0, HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_GEARBOX_MODE_MANUAL = 1 };
+enum HaylenPhysics3DWheeledVehicleMotion3DGearboxMode { HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_GEARBOX_MODE_AUTO = 0, HAYLEN_PHYSICS3D_WHEELED_VEHICLE_MOTION3D_GEARBOX_MODE_MANUAL = 1 };
 
 // What the driver of a wheeled vehicle does.
 typedef struct HaylenPhysics3DWheeledVehicleMotion3DInput {

@@ -9,8 +9,7 @@
         "title": "Haylen Embedding",
         "width": 960,
         "height": 540,
-        "resizable": true,
-        "maxPixelDensity": 0
+        "resizable": true
     },
     "design": {
         "width": 1920,

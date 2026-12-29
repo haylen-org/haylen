@@ -39,7 +39,7 @@ function InputAge.framePeriod()
         return nil
     end
     local aim = window.frameRate()
-    if aim > 0 and aim < rate then
+    if aim and aim < rate then
         rate = aim
     end
     return 1000 / rate

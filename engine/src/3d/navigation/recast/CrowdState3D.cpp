@@ -382,7 +382,7 @@ void CrowdState3D::findNeighbors(Agent& agent, Workspace& workspace, float) {
     }
 
     const AreaFilter3D& filter = getFilter(agent);
-    const float range = agent.options.collisionRange;
+    const float range = *agent.options.collisionRange;
     const float refresh = range * 0.25F;
     if (dtVdist2DSqr(agent.position.data(), agent.boundary.getCenter()) > refresh * refresh || !agent.boundary.isValid(workspace.query.get(), &filter)) {
         agent.boundary.update(agent.corridor.getFirstPoly(), agent.position.data(), range, workspace.query.get(), &filter);
@@ -409,7 +409,7 @@ void CrowdState3D::findCorners(Agent& agent, Workspace& workspace, float) {
     // A corner after the next one that the agent already sees shortens the corridor to it.
     if (agent.options.optimizeVisibility && agent.cornerCount > 0) {
         const float* next = &agent.corners[std::min<std::size_t>(1, agent.cornerCount - 1) * 3];
-        agent.corridor.optimizePathVisibility(next, agent.options.pathOptimizationRange, workspace.query.get(), &filter);
+        agent.corridor.optimizePathVisibility(next, *agent.options.pathOptimizationRange, workspace.query.get(), &filter);
     }
 }
 
@@ -523,7 +523,7 @@ void CrowdState3D::steer(Agent& agent, Workspace&, float deltaSeconds) {
     }
 
     if (agent.options.separation && !agent.neighbors.empty()) {
-        const float range = agent.options.collisionRange;
+        const float range = *agent.options.collisionRange;
         std::array<float, 3> push{};
         float weight = 0.0F;
         for (const auto& [distanceSquared, slot] : agent.neighbors) {

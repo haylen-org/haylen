@@ -174,9 +174,9 @@ TEST(WindowTest, CombinesTheRequestsOfOwnersWithTheValuesOfTheApp) {
     EXPECT_TRUE(host.isScreenKeptOn());
     EXPECT_EQ(host.getFrameRate(), 60);
 
-    fixture.runLua("window.setCursor('iBeam') window.setFrameRate(0)");
+    fixture.runLua("window.setCursor('iBeam') window.setFrameRate(nil)");
     EXPECT_EQ(host.getCursor(), haylen::platform::Window::Cursor::Crosshair);
-    EXPECT_EQ(host.getFrameRate(), 0) << "A rate of 0 plays every refresh, the fastest of all.";
+    EXPECT_EQ(host.getFrameRate(), 0) << "An app without a rate plays every refresh, the fastest of all.";
 
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
@@ -348,9 +348,9 @@ TEST(WindowTest, AimsForTheFrameRateTheAppAsks) {
     EXPECT_EQ(fixture.device().getFrameRate(), 30);
     EXPECT_EQ(fixture.lua("return window.frameRate()"), "30");
 
-    fixture.runLua("window.setFrameRate(0)");
+    fixture.runLua("window.setFrameRate(nil)");
     EXPECT_EQ(fixture.device().getFrameRate(), 0);
-    EXPECT_NE(fixture.lua("window.setFrameRate(-1)").find("The frame rate -1 is out of range. It is 0 for every refresh of the display, or from 1 to 1000 frames per second."), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFrameRate(0)").find("The frame rate 0 is out of range. It is from 1 to 1000 frames per second. Leave it out for a frame at every refresh of the display."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setFrameRate('fast')").find("error: "), std::string::npos);
 
     fixture.restart();
@@ -389,9 +389,9 @@ TEST(WindowTest, CapsThePixelDensityOfTheFramebuffer) {
     // A cap at or above the density of the screen, or none, draws every pixel of the window.
     fixture.runLua("window.setMaxPixelDensity(4)");
     EXPECT_FALSE(fixture.device().getGpu().getSurfaceSize().isScaled());
-    fixture.runLua("window.setMaxPixelDensity(0)");
+    fixture.runLua("window.setMaxPixelDensity(nil)");
     EXPECT_EQ(fixture.lua("local width, height = window.framebufferSize() return width .. ' ' .. height .. ' ' .. window.pixelDensity()"), "2400.0 1080.0 3.0");
-    EXPECT_NE(fixture.lua("window.setMaxPixelDensity(-1)").find("The pixel density cap -1 is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point."), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMaxPixelDensity(0)").find("The pixel density cap 0 is out of range. It is a positive number of framebuffer pixels in each point. Leave it out for every pixel of the display."), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMaxPixelDensity('sharp')").find("error: "), std::string::npos);
 
     fixture.restart();

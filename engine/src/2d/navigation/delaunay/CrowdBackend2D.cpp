@@ -122,7 +122,7 @@ bool CrowdBackend2D::setPosition(Crowd2D::AgentId id, math::Vec2 position) {
     }
 
     // A short move over the mesh keeps the agent on its path at its velocity, and a corner that a wall hides from its new place plans the path again on the way.
-    const bool isShort = agent.state == Crowd2D::AgentState::Walking && math::Vec2::distance(agent.position, placed->position) <= agent.options.pathOptimizationRange;
+    const bool isShort = agent.state == Crowd2D::AgentState::Walking && math::Vec2::distance(agent.position, placed->position) <= *agent.options.pathOptimizationRange;
     if (isShort && state->isOpenWay(agent, agent.position, placed->position)) {
         agent.position = placed->position;
         state->avoidance.setPosition(agent.avoidanceId, agent.position);

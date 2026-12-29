@@ -40,15 +40,15 @@ class AgentComponent3D final : public nodes::ComponentType {
         float height = 2.0F;
         float maxSpeed = 3.5F;
         float maxAcceleration = 8.0F;
-        float collisionRange = 0.0F;
-        float pathOptimizationRange = 0.0F;
+        std::optional<float> collisionRange{};
+        std::optional<float> pathOptimizationRange{};
         float separationWeight = 2.0F;
         Crowd3D::Avoidance avoidance = Crowd3D::Avoidance::High;
         bool anticipateTurns = true;
         bool optimizeVisibility = true;
         bool optimizeTopology = true;
         bool separation = false;
-        Crowd3D::LinkTraversal linkTraversal = Crowd3D::LinkTraversal::Automatic;
+        Crowd3D::LinkTraversal linkTraversal = Crowd3D::LinkTraversal::Auto;
         float jumpHeight = 1.0F;
         float climbSpeed = 1.5F;
         bool movesNode = true;

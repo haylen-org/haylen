@@ -8,12 +8,12 @@ local Test = require('harness.test')
 
 local PixelDensity = haylen.class('PixelDensity', Test)
 
-PixelDensity.caps = {{id = '0', text = 'Every pixel'}, {id = '2', text = '2'}, {id = '1.5', text = '1.5'}, {id = '1', text = '1'}, {id = '0.5', text = '0.5'}}
+PixelDensity.caps = {{id = 'every', text = 'Every pixel'}, {id = '2', text = '2'}, {id = '1.5', text = '1.5'}, {id = '1', text = '1'}, {id = '0.5', text = '0.5'}}
 PixelDensity.margin = 48
 
 PixelDensity.code = [[
 window.setMaxPixelDensity(1.5)  -- Fewer pixels for a busy scene.
-window.setMaxPixelDensity(0)    -- Every pixel of the display.
+window.setMaxPixelDensity(nil)  -- Every pixel of the display.
 local width, height = window.framebufferSize()
 print(width, height, window.pixelDensity())]]
 
@@ -23,7 +23,7 @@ function PixelDensity:enter()
         hint = 'Pick a cap. The framebuffer shrinks on a display denser than the cap and stretches over the window, so the shapes keep their place and size while their edges soften.',
         focus = 'cap',
         controls = {
-            ui.formField{label = 'Pixels in each point', ui.segmentedControl{id = 'cap', items = PixelDensity.caps, selected = string.format('%g', self.previous), onChange = function(event)
+            ui.formField{label = 'Pixels in each point', ui.segmentedControl{id = 'cap', items = PixelDensity.caps, selected = self.previous and string.format('%g', self.previous) or 'every', onChange = function(event)
                 window.setMaxPixelDensity(tonumber(event.selected))
             end}},
         },
@@ -40,7 +40,7 @@ function PixelDensity:update(dt)
     local width, height = window.framebufferSize()
     local scale = window.pixelDensity()
     local cap = window.maxPixelDensity()
-    local limit = cap == 0 and 'every pixel of the display' or string.format('at most %g pixels in each point', cap)
+    local limit = cap and string.format('at most %g pixels in each point', cap) or 'every pixel of the display'
     self:status(string.format('The app draws %s: a framebuffer of %d by %d pixels at %g pixels in each point, for a window of %d by %d points.', limit, width, height, scale, math.floor(width / scale + 0.5), math.floor(height / scale + 0.5)))
 end
 

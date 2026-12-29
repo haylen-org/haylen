@@ -18,7 +18,7 @@ void VehicleConstraintBuilder3D::setEngine(JPH::VehicleEngineSettings& target, c
 }
 
 void VehicleConstraintBuilder3D::setGearbox(JPH::VehicleTransmissionSettings& target, const VehicleGearbox3D& gearbox) {
-    target.mMode = gearbox.mode == VehicleGearbox3D::Mode::Automatic ? JPH::ETransmissionMode::Auto : JPH::ETransmissionMode::Manual;
+    target.mMode = gearbox.mode == VehicleGearbox3D::Mode::Auto ? JPH::ETransmissionMode::Auto : JPH::ETransmissionMode::Manual;
     target.mGearRatios.assign(gearbox.gearRatios.begin(), gearbox.gearRatios.end());
     target.mReverseGearRatios.assign(gearbox.reverseGearRatios.begin(), gearbox.reverseGearRatios.end());
     target.mSwitchTime = gearbox.switchTime;

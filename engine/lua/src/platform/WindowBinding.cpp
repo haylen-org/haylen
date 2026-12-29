@@ -303,9 +303,14 @@ int WindowBinding::addKeepScreenOn(lua_State* L) {
     return 1;
 }
 
+// A rate that a script leaves out or passes as `nil` plays every refresh of the display.
+std::optional<int> WindowBinding::readFrameRate(lua_State* L) {
+    return lua_isnoneornil(L, 1) ? std::nullopt : std::optional(lua::Stack::read<int>(L, 1));
+}
+
 // Takes `addFrameRate(framesPerSecond, {owner})` and returns the connection that ends the request.
 int WindowBinding::addFrameRate(lua_State* L) {
-    const int value = lua::Stack::read<int>(L, 1);
+    const std::optional<int> value = readFrameRate(L);
     const lua::Owners::Listener listener = lua::Owners::readOwner(L, 2);
     lua::Owners::pushConnection(L, listener, lua::Runtime::getEngine(L).getWindow().addFrameRate(value, listener.lifetime));
     return 1;
@@ -578,7 +583,7 @@ int WindowBinding::frameRate(lua_State* L) {
 }
 
 int WindowBinding::setFrameRate(lua_State* L) {
-    lua::Runtime::getEngine(L).getWindow().setFrameRate(static_cast<int>(luaL_checkinteger(L, 1)));
+    lua::Runtime::getEngine(L).getWindow().setFrameRate(readFrameRate(L));
     return 0;
 }
 
@@ -598,7 +603,7 @@ int WindowBinding::setVsync(lua_State* L) {
 }
 
 int WindowBinding::setMaxPixelDensity(lua_State* L) {
-    lua::Runtime::getEngine(L).getWindow().setMaxPixelDensity(static_cast<float>(luaL_checknumber(L, 1)));
+    lua::Runtime::getEngine(L).getWindow().setMaxPixelDensity(lua_isnoneornil(L, 1) ? std::nullopt : std::optional(static_cast<float>(luaL_checknumber(L, 1))));
     return 0;
 }
 

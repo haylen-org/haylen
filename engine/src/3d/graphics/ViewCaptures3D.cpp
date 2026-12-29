@@ -280,7 +280,7 @@ void ViewCaptures3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3
         throw std::invalid_argument(std::format("This device holds images of {} pixels on a side, too few for a tile of a capture with its guard band at the resolution scale {}. Lower the resolution scale of the camera.", largest, scale));
     }
 
-    const int tileSize = options.tileSize == 0 ? std::min(Renderer3D::kTileSize, fitting) : options.tileSize;
+    const int tileSize = options.tileSize.value_or(std::min(Renderer3D::kTileSize, fitting));
     if (tileSize < Renderer3D::kTileAlignment || tileSize > fitting || tileSize % Renderer3D::kTileAlignment != 0) {
         throw std::invalid_argument(std::format("The tile size of a capture must be a multiple of {} from {} to {}, the largest tile that this device draws with its guard band at the resolution scale {}.", Renderer3D::kTileAlignment, Renderer3D::kTileAlignment, fitting, scale));
     }

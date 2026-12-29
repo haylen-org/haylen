@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `5861d0f595a460abb56be1bbd2a2a7f7a8643754f4c876dd63d499a2483fc990`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `924986d2a50c302a38cbec9a15c7d538f93ad890792d24943f86d4582a91fbd1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -141,13 +141,13 @@ static const uint64_t HAYLEN_GRAPHICS_PRESENTER_FRAME_TYPE = 0xFECF4E4529CF3A7AU
 enum HaylenGraphicsTexturesUsage { HAYLEN_GRAPHICS_TEXTURES_USAGE_FIXED = 0, HAYLEN_GRAPHICS_TEXTURES_USAGE_DYNAMIC = 1, HAYLEN_GRAPHICS_TEXTURES_USAGE_STORAGE = 2 };
 
 // How a lookup reads a texture between its pixels.
-enum HaylenGraphicsTexturesFilter { HAYLEN_GRAPHICS_TEXTURES_FILTER_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_FILTER_NEAREST = 1, HAYLEN_GRAPHICS_TEXTURES_FILTER_LINEAR = 2 };
+enum HaylenGraphicsTexturesFilter { HAYLEN_GRAPHICS_TEXTURES_FILTER_AUTO = 0, HAYLEN_GRAPHICS_TEXTURES_FILTER_NEAREST = 1, HAYLEN_GRAPHICS_TEXTURES_FILTER_LINEAR = 2 };
 
 // What the values of a texture are.
-enum HaylenGraphicsTexturesColorSpace { HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_SRGB = 1, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_DISPLAY_P3 = 2, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_LINEAR = 3 };
+enum HaylenGraphicsTexturesColorSpace { HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_AUTO = 0, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_SRGB = 1, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_DISPLAY_P3 = 2, HAYLEN_GRAPHICS_TEXTURES_COLOR_SPACE_LINEAR = 3 };
 
 // Whether a texture keeps smaller copies of itself, which a draw smaller than the texture samples.
-enum HaylenGraphicsTexturesMipmaps { HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_AUTOMATIC = 0, HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_NONE = 1, HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_KEEP = 2 };
+enum HaylenGraphicsTexturesMipmaps { HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_AUTO = 0, HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_NONE = 1, HAYLEN_GRAPHICS_TEXTURES_MIPMAPS_KEEP = 2 };
 
 // How the colors of a KTX2 file in a format of sRGB reach the shaders.
 enum HaylenGraphicsTexturesImageSampling { HAYLEN_GRAPHICS_TEXTURES_IMAGE_SAMPLING_ENCODED = 0, HAYLEN_GRAPHICS_TEXTURES_IMAGE_SAMPLING_DECODED = 1 };

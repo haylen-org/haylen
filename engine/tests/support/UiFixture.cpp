@@ -90,9 +90,10 @@ void UiFixture::pointer(platform::Event::Type type, math::Vec2 point, input::Mou
     fixture->handleEvent(event);
 }
 
-void UiFixture::touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point, bool fromPen) {
+void UiFixture::touch(platform::Event::Type type, std::uint64_t id, math::Vec2 point, bool fromPen, std::uint64_t time) {
     platform::Event event;
     event.type = type;
+    event.time = time;
     event.touchCount = 1;
     event.touches[0] = {.id = id, .position = getEngine().getService<graphics::Viewport>().toFramebuffer(point + getEngine().getService<graphics::Viewport>().getVisibleRect().getMin()), .changed = true, .fromPen = fromPen};
     fixture->handleEvent(event);

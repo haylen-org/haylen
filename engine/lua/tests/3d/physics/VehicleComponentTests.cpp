@@ -43,7 +43,7 @@ TEST_F(VehicleComponent3DTest, DrivesAndTurnsACarOfNodes) {
     // clang-format off
     fixture.runLua(R"(
         car = tree:add({name = 'car', position = m.vec3(0, 1, 0)})
-        component = car:addComponent('vehicle3d', {size = m.vec3(1.8, 0.6, 4), gearbox = 'automatic'})
+        component = car:addComponent('vehicle3d', {size = m.vec3(1.8, 0.6, 4), gearbox = 'auto'})
         rearTire = {{0, 0}, {0.05, 1.4}, {0.35, 1.2}}
         for index, place in ipairs({{-0.9, -1.4, true}, {0.9, -1.4, true}, {-0.9, 1.4, false}, {0.9, 1.4, false}}) do
             local front = place[3]
@@ -65,7 +65,7 @@ TEST_F(VehicleComponent3DTest, DrivesAndTurnsACarOfNodes) {
     fixture.runLua("vehicle.right = 1 heading = car.worldRotation:rotate(m.vec3(0, 0, -1))");
     drive(60);
     EXPECT_EQ(lua("local facing = car.worldRotation:rotate(m.vec3(0, 0, -1)) return string.format('%s %s %.0f', tostring(facing.x > heading.x + 0.2), tostring(math.abs(car:find('wheel1/tire').rotation.y) > 0.05), vehicle.right)"), "true true 1");
-    EXPECT_EQ(lua("return string.format('%s %s', tostring(car.worldRotation:rotate(m.vec3(0, 1, 0)).y > 0.9), tostring(component:get('gearbox')))"), "true automatic");
+    EXPECT_EQ(lua("return string.format('%s %s', tostring(car.worldRotation:rotate(m.vec3(0, 1, 0)).y > 0.9), tostring(component:get('gearbox')))"), "true auto");
     EXPECT_EQ(lua("local rear = car:find('wheel3'):component('vehicleWheel3d'):get('lateralFriction') return string.format('%d %.1f %d', #rear, rear[2].y, #car:find('wheel1'):component('vehicleWheel3d'):get('lateralFriction'))"), "3 1.4 3");
 }
 

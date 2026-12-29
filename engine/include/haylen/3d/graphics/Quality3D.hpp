@@ -157,9 +157,9 @@ struct Quality3D {
     Clouds clouds{};
     Levels levels{};
 
-    // What a new camera starts from: the name of its antialiasing, empty for none, and its resolution scale, which a camera that an app made keeps when the quality changes. The samples, 0 for the count that suits the device, are those of every camera that names none, at every moment.
+    // What a new camera starts from: the name of its antialiasing, empty for none, and its resolution scale, which a camera that an app made keeps when the quality changes. The samples, or nothing for the count that suits the device, are those of every camera that names none, at every moment.
     std::string antialiasing{};
-    int samples = 0;
+    std::optional<int> samples{};
     float resolutionScale = 1.0F;
 
     // How the quality follows the time of the GPU, or none to hold it. An app starts with it on, as `getDefault` gives it.

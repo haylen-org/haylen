@@ -233,7 +233,7 @@ The focus scrolls to the focused control, and the directions of the keyboard, a 
 | `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the child is longer than the area. Ask for it only where the position in the content matters, such as a long document or a log. Without it, the child takes the whole area. |
 | `axis` | string | `'vertical'` | The value `'vertical'` or `'horizontal'`. A horizontal scroll lays the child out at its full width and scrolls it sideways, with a sideways trackpad gesture, Shift and the mouse wheel, or a finger. In a [right-to-left](#right-to-left-interfaces) node it starts at its right end. |
 | `snap` | string | `'none'` | Where the content lands once the player lets go: `'item'` on the start of an item of the child, such as a card of a row, `'center'` with an item in the center and `'page'` on whole views. A release glides on to the place nearest to where its speed takes it, in one motion. A flick reaches at least the next item, and turns one page. |
-| `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends: `'platform'`, `'bounce'`, `'stretch'` or `'clamp'`, as [scroll physics](#scroll-physics) describes. |
+| `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends: `'auto'`, `'bounce'`, `'stretch'` or `'clamp'`, as [scroll physics](#scroll-physics) describes. |
 | `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the area as a finger does. Set it to `false` for an area that holds something to draw on, so a pen there is [precise](#pens-in-the-ui). |
 | `fill` | boolean | `false` | Stretches a child shorter than the area to the whole length of the area. So the children of a column inside it that grow share the room, like a page that fills the screen and scrolls once its content is longer. |
 
@@ -1519,8 +1519,8 @@ A circular progress shows a value between 0 and 1 around a circle. The variant `
 | --- | --- | --- | --- |
 | `value` | number from 0 to 1 | `0` | The filled share of the ring, or the share of the picture still shaded. |
 | `variant` | string | none | The value `'cooldown'` draws the shade over the picture, and any other value the ring. |
-| `size` | number from 0 to 2048 | `0` | The width and height. The value `0` uses the theme `circularProgressSize` metric. The circle grows past it to hold its `text` inside the ring, such as at a large text size of the system, so the text is never cut. |
-| `thickness` | number from 0 to 512 | `0` | The width of the ring. The value `0` uses the theme `circularProgressThickness` metric. |
+| `size` | number from 1 to 2048 | theme `circularProgressSize` | The width and height. The circle grows past it to hold its `text` inside the ring, such as at a large text size of the system, so the text is never cut. |
+| `thickness` | number from 1 to 512 | theme `circularProgressThickness` | The width of the ring. |
 | `tone` | tone | `'accent'` | The color of the ring, and of the circle behind a cooldown without a picture. |
 | `text` | text | none | Text in the middle, such as the seconds left. A cooldown outlines it with the `window` color, so it reads over any picture. |
 | `image` | image | none | The picture under the shade of a cooldown. |
@@ -1625,7 +1625,7 @@ An icon is a small square picture, such as an item or a resource. A theme color 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `image` | image | none | The picture. |
-| `size` | number from 0 to 1024 | `0` | The width and height, which the text scale leaves as they are. The value `0` uses the theme `iconSize` metric, which grows with the text. |
+| `size` | number from 1 to 1024 | theme `iconSize` | The width and height, which the text scale leaves as they are. The size of the theme grows with the text. |
 | `color` | theme color | none | The tint of the picture. Without it, the picture keeps its colors. |
 
 ```lua
@@ -1848,7 +1848,7 @@ The grid only reports moves, so the app moves its items and sets the new slots. 
 | --- | --- | --- | --- |
 | `slots` | list of slots | empty | The slots, in reading order. |
 | `columns` | integer from 1 to 64 | `4` | The slots in each row. |
-| `slotSize` | number from 0 to 1024 | `0` | The width and height of each slot. The value `0` uses the theme `slotSize` metric. |
+| `slotSize` | number from 1 to 1024 | theme `slotSize` | The width and height of each slot. |
 | `gap` | number from 0 to 1024 | half the theme `itemSpacing` | The space between slots. |
 | `selected` | string | none | The id of the highlighted slot. |
 | `draggable` | boolean | `true` | Lets the player drag and carry items. Without it, accept selects a slot. Slots take the drops of payloads whose type `accepts` names, `'item'` by default. |
@@ -3070,7 +3070,7 @@ The scroll physics of an area decides how its content flings and what it does pa
 
 | Value | Meaning |
 | --- | --- |
-| `'platform'` | The feel of the system the app runs on. Apple platforms bounce and Android stretches. On Windows, Linux and the web a finger bounces, and a wheel or a trackpad stops at the ends. It is the default. |
+| `'auto'` | The feel of the system the app runs on. Apple platforms bounce and Android stretches. On Windows, Linux and the web a finger bounces, and a wheel or a trackpad stops at the ends. It is the default. |
 | `'bounce'` | A fling keeps 0.998 of its speed each millisecond, or 0.99 in an area that snaps, so it slows down gently. A pull past an end moves the content like a rubber band, and the content springs back. |
 | `'stretch'` | A fling follows a curve whose reach and length come from its speed, and it stops in a fixed time. A pull past an end leaves the content at the end and stretches it along the axis, away from the edge it is pulled from, by at most about 3 percent of the view, as the lists of Android do. |
 | `'clamp'` | A fling slows down at a steady rate, and the content stops at its ends. |
@@ -3370,7 +3370,7 @@ A theme file is a JSON object in the package assets. It starts from a base theme
 | `surfaces` | object | [Surfaces](#theme-surfaces) mapped to nine-slice images, or to `null` to go back to flat colors. |
 | `sounds` | object | [Interactions](#theme-sounds) mapped to the sounds they play, or to `null` or `false` to play nothing. |
 | `imageFilter` | string | The texture filter of the pictures components show: `'linear'` for painted art that the screen scales, `'nearest'` for pixel art at whole scales or `'pixelArt'` for pixel art at any scale. Without it the pictures take the filter of the app, `graphics.textureFilter` of [`haylen.json`](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins). It covers the pictures of `image`, `icon`, `imageButton`, `avatar`, `circularProgress` and the touch controls. A switch to a theme with another filter loads the pictures again. |
-| `scrollPhysics` | string | The [scroll physics](#scroll-physics) of every area that names none: `'platform'`, the default, `'bounce'`, `'stretch'` or `'clamp'`. |
+| `scrollPhysics` | string | The [scroll physics](#scroll-physics) of every area that names none: `'auto'`, the default, `'bounce'`, `'stretch'` or `'clamp'`. |
 | `components` | object | Kinds mapped to their [styles](#styles), each with `variants`, which maps the names of variants to their styles, such as `{"button": {"radius": 999, "variants": {"primary": {"elevation": 1}}}}`. A kind that the UI does not know raises `The theme "<name>" styles the component "<kind>", which the UI does not know.`, and a style raises the errors of [styles](#styles) for the property `components.<kind>` of a `theme`. |
 | `classes` | object | Class names mapped to the [styles](#styles) that the nodes with the class in `class` take, over the component styles of the theme and under their own style. The `colors`, `metrics`, `fonts`, `surfaces` and `sounds` of a class reach the nodes inside too. |
 | `palette` | object | Names mapped to colors, or to objects of more names, such as `{"brand": "#FF2F6FDE", "blue": {"500": "#FF2F6FDE"}}`, which the colors of the theme and the colors of styles name as `palette.brand` and `palette.blue.500`. |
@@ -4334,29 +4334,29 @@ The UI follows the [accessibility settings](accessibility.md) of the system with
 
 #### ui.setForcedColors(colors)
 
-Draws every color role of the themes in forced colors that the app gives, by the meaning of each role, as the UI does while the system forces its own colors, such as for a contrast mode of the app or to check how it looks in that mode. The `colors` table gives every color of the system, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, and `'system'` follows the colors that the system forces again, which is how the UI starts. A table without a color raises `The forced colors of the UI need the color "<name>".`.
+Draws every color role of the themes in forced colors that the app gives, by the meaning of each role, as the UI does while the system forces its own colors, such as for a contrast mode of the app or to check how it looks in that mode. The `colors` table gives every color of the system, `canvas`, `canvasText`, `linkText`, `grayText`, `highlight`, `highlightText`, `buttonFace` and `buttonText`, and `nil` follows the colors that the system forces again, which is how the UI starts. A table without a color raises `The forced colors of the UI need the color "<name>".`.
 
 ```lua
 local ui = require('haylen.ui')
 
 ui.setForcedColors({canvas = '#000000', canvasText = '#FFFFFF', linkText = '#FFFF00', grayText = '#3FF23F', highlight = '#1AEBFF', highlightText = '#000000', buttonFace = '#000000', buttonText = '#FFFFFF'})
-ui.setForcedColors('system')
+ui.setForcedColors(nil)
 ```
 
 #### ui.setTextScale(scale)
 
-Sets how much larger the text of every GUI draws than the font sizes of its theme and styles. The `scale` is a number from 0.5 to 4, or `'system'`. The value `'system'` follows the text size of the system, as [`accessibility.settings().textScale`](accessibility.md#accessibilitysettings) reports it, and it is how the UI starts. Controls grow with their text: the metrics `controlHeight`, `listRowHeight`, `chipHeight` and `windowTitleHeight` grow by as much as the line of text that they hold. So a layout made for the normal size keeps its text inside its controls. Any other value raises `The text scale of the UI is a number from 0.5 to 4, or "system" to follow the text size of the system.`.
+Sets how much larger the text of every GUI draws than the font sizes of its theme and styles. The `scale` is a number from 0.5 to 4. Without one, or with `nil`, the text follows the text size of the system, as [`accessibility.settings().textScale`](accessibility.md#accessibilitysettings) reports it, and it is how the UI starts. Controls grow with their text: the metrics `controlHeight`, `listRowHeight`, `chipHeight` and `windowTitleHeight` grow by as much as the line of text that they hold. So a layout made for the normal size keeps its text inside its controls. Any other value raises `The text scale of the UI is a number from 0.5 to 4. Leave it out to follow the text size of the system.`.
 
 ```lua
 local preferences = require('haylen.preferences')
 local ui = require('haylen.ui')
 
-ui.setTextScale(preferences.get('textScale', 'system'))
+ui.setTextScale(preferences.get('textScale'))
 ```
 
 #### ui.textScale()
 
-Returns the text scale that `ui.setTextScale` set, a number or `'system'`, so the value goes back into the setter.
+Returns the text scale that `ui.setTextScale` set, or `nil` while the text follows the system, so the value goes back into the setter.
 
 ```lua
 local preferences = require('haylen.preferences')
@@ -5994,7 +5994,7 @@ Adds a style of messages under `name`, which the `style` of [`ui.showMessage`](#
 | `position` | string | `'bottom'` | Where its messages stack when they name no `position`, one of the positions of `ui.showMessage`. |
 | `duration` | number | `3` | The seconds that a message without an action stays. The value `0` keeps it until something lets it go. |
 | `actionDuration` | number | `3` | The seconds that a message with an action stays, which the person needs time to reach. The value `0` keeps it until something lets it go. |
-| `limit` | integer | `0` | How many messages of the style a list shows at once. The value `0` takes the theme `toastLimit`. |
+| `limit` | integer | theme `toastLimit` | How many messages of the style a list shows at once. |
 | `replaces` | boolean | `false` | Whether a message that waits with a higher priority replaces the one of the style and position that shows. |
 | `fill` | boolean | `false` | Whether its messages take the width of a snackbar instead of fitting their text. |
 | `corners` | string | `'pill'` | The corners that round its messages: `'pill'` for the theme `toastRadius`, `'control'` for the corners of controls or `'panel'` for those of panels. |
@@ -7903,7 +7903,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The UI sound "<path>" plays through the audio bus "<bus>", which does not exist. Add it with "audio.addBus" first.` | Raised by [Theme sounds](#theme-sounds), as its section explains. |
 | `The theme has no sound named "<name>".` | Raised by `ui.themeSound`, as its section explains. |
 | `The forced colors of the UI need the color "<name>".` | Raised by `ui.setForcedColors`, as its section explains. |
-| `The text scale of the UI is a number from 0.5 to 4, or "system" to follow the text size of the system.` | Raised by `ui.setTextScale`, as its section explains. |
+| `The text scale of the UI is a number from 0.5 to 4. Leave it out to follow the text size of the system.` | Raised by `ui.setTextScale`, as its section explains. |
 | `The GUI is not mounted.` | Raised by [UiCollection](#uicollection), as its section explains. |
 | `This "haylen.UiCollection" was already released.` | Raised by [UiCollection](#uicollection), as its section explains. |
 | `The type "haylen.UiCollection" has no member "<name>".` | Raised by [UiCollection](#uicollection), as its section explains. |
@@ -8040,4 +8040,4 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The tint of a UI transform needs finite channels.` | Raised by [UiTransform](#uitransform), as its section explains. |
 | `The ease of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.` | Raised by `ui.setTheme` for an `ease` whose list holds another value. |
 | `The ease of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.` | Raised by `ui.setTheme` for an `ease` out of range. |
-| `The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}, or "system" to follow the system.` | Raised by `ui.setForcedColors` for another value. |
+| `The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}. Leave it out to follow the system.` | Raised by `ui.setForcedColors` for another value. |

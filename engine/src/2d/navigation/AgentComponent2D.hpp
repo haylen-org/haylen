@@ -39,15 +39,15 @@ class AgentComponent2D final : public nodes::ComponentType {
         float radius = 16.0F;
         float maxSpeed = 120.0F;
         float maxAcceleration = 600.0F;
-        float collisionRange = 0.0F;
-        float pathOptimizationRange = 0.0F;
+        std::optional<float> collisionRange{};
+        std::optional<float> pathOptimizationRange{};
         float separationWeight = 2.0F;
         Crowd2D::Avoidance avoidance = Crowd2D::Avoidance::High;
         bool anticipateTurns = true;
         bool optimizeVisibility = true;
         bool optimizeTopology = true;
         bool separation = false;
-        Crowd2D::LinkTraversal linkTraversal = Crowd2D::LinkTraversal::Automatic;
+        Crowd2D::LinkTraversal linkTraversal = Crowd2D::LinkTraversal::Auto;
         float climbSpeed = 60.0F;
         bool movesNode = true;
         float turnSpeed = 0.0F;

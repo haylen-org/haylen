@@ -55,8 +55,8 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
         throw std::invalid_argument(std::format("A UDP socket binds a port from 0 to 65535, where 0 lets the system pick one, and {} is not one.", options.port));
     }
 
-    if (options.receiveBuffer > kMaxReceiveBuffer) {
-        throw std::invalid_argument(std::format("A UDP socket asks for a receive buffer of at most {} bytes, and {} is more.", kMaxReceiveBuffer, options.receiveBuffer));
+    if (options.receiveBuffer && (*options.receiveBuffer == 0 || *options.receiveBuffer > kMaxReceiveBuffer)) {
+        throw std::invalid_argument(std::format("A UDP socket asks for a receive buffer from 1 to {} bytes, not {}. Leave it out for the size that the system picks.", kMaxReceiveBuffer, *options.receiveBuffer));
     }
 
     binding->address = std::format("{}:{}", host, options.port);
@@ -82,8 +82,8 @@ UdpSocket::UdpSocket(core::JobSystem& jobSystem, Options options) : host(std::mo
                 target->socket->setBroadcast(true);
             }
 
-            if (receiveBuffer > 0) {
-                target->socket->setReceiveBuffer(static_cast<int>(receiveBuffer));
+            if (receiveBuffer) {
+                target->socket->setReceiveBuffer(static_cast<int>(*receiveBuffer));
             }
         } catch (const std::runtime_error& refused) {
             fail(*target, refused.what());

@@ -60,7 +60,7 @@ Texture::Options TexturesService::toOptions(const TexturesClient::Settings& sett
     using Filter = TexturesClient::Filter;
     // clang-format off
     const auto readFilter = [](Filter filter, std::string_view name) -> std::optional<Texture::Filter> {
-        if (filter == Filter::Automatic) {
+        if (filter == Filter::Auto) {
             return std::nullopt;
         }
 
@@ -78,7 +78,7 @@ Texture::Options TexturesService::toOptions(const TexturesClient::Settings& sett
     made.borderColor = core::ContractEnums::convert<Texture::BorderColor>(settings.borderColor, "border color");
 
     const auto mipmaps = core::ContractEnums::convert<TexturesClient::Mipmaps>(settings.mipmaps, "setting of mipmaps");
-    if (mipmaps != TexturesClient::Mipmaps::Automatic) {
+    if (mipmaps != TexturesClient::Mipmaps::Auto) {
         made.mipmaps = mipmaps == TexturesClient::Mipmaps::Keep;
     }
 
@@ -92,7 +92,7 @@ Texture::Options TexturesService::toOptions(const TexturesClient::Settings& sett
         made.maxLod = settings.maxLod;
     }
 
-    if (settings.colorSpace != TexturesClient::ColorSpace::Automatic) {
+    if (settings.colorSpace != TexturesClient::ColorSpace::Auto) {
         made.colorSpace = core::ContractEnums::convert<Texture::ColorSpace>(settings.colorSpace, "color space");
     }
 

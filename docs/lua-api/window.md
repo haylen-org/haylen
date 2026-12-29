@@ -50,19 +50,19 @@ end
 
 #### window.maxPixelDensity()
 
-Returns the most framebuffer pixels that the app draws in each window point, or `0` when it draws every pixel of the display. It starts as `window.maxPixelDensity` of `haylen.json` says, `0` by default.
+Returns the most framebuffer pixels that the app draws in each window point, or `nil` when it draws every pixel of the display. It starts as `window.maxPixelDensity` of `haylen.json` says, which an app leaves out for every pixel.
 
 ```lua
 local window = require('haylen.window')
 
-print('Pixel density cap:', window.maxPixelDensity())
+print('Pixel density cap:', window.maxPixelDensity() or 'every pixel')
 ```
 
 #### window.setMaxPixelDensity(cap)
 
-Draws at most `cap` framebuffer pixels in each window point, or every pixel of the display with `0`. On a display denser than the cap, such as a phone of 3 pixels in each point or a 4K monitor, the framebuffer shrinks to the cap and is stretched over the window, so the GPU fills fewer pixels at the price of sharpness. A cap of `2` keeps text and art sharp on almost every screen and fills less than half the pixels of a phone of 3 pixels in each point, and a cap below `1` draws fewer pixels than points for the slowest devices. The [rendering guide](../graphics/rendering.md#pixel-density) explains where the stretch happens on each platform.
+Draws at most `cap` framebuffer pixels in each window point, or every pixel of the display with `nil`. On a display denser than the cap, such as a phone of 3 pixels in each point or a 4K monitor, the framebuffer shrinks to the cap and is stretched over the window, so the GPU fills fewer pixels at the price of sharpness. A cap of `2` keeps text and art sharp on almost every screen and fills less than half the pixels of a phone of 3 pixels in each point, and a cap below `1` draws fewer pixels than points for the slowest devices. The [rendering guide](../graphics/rendering.md#pixel-density) explains where the stretch happens on each platform.
 
-The window keeps its size, and every size in window points and design units stays the same: [`window.framebufferSize()`](#windowframebuffersize) and [`window.pixelDensity()`](#windowpixeldensity) report the smaller framebuffer, while input, the safe area and the UI keep their place. A display that is not denser than the cap draws every pixel, and outputs on other displays always draw every pixel of their display. The cap applies from the next frame and ends with the app, and a restarted app starts with the value of `haylen.json` again. A cap that is negative or not a number raises `The pixel density cap <cap> is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.`.
+The window keeps its size, and every size in window points and design units stays the same: [`window.framebufferSize()`](#windowframebuffersize) and [`window.pixelDensity()`](#windowpixeldensity) report the smaller framebuffer, while input, the safe area and the UI keep their place. A display that is not denser than the cap draws every pixel, and outputs on other displays always draw every pixel of their display. The cap applies from the next frame and ends with the app, and a restarted app starts with the value of `haylen.json` again. A cap that is not above `0` raises `The pixel density cap <cap> is out of range. It is a positive number of framebuffer pixels in each point. Leave it out for every pixel of the display.`.
 
 ```lua
 local window = require('haylen.window')
@@ -73,7 +73,7 @@ local function startBattle()
 end
 
 local function openMenu()
-    window.setMaxPixelDensity(0)
+    window.setMaxPixelDensity(nil)
 end
 
 startBattle()
@@ -593,23 +593,23 @@ endRace()
 
 #### window.frameRate()
 
-Returns the frames per second that the app aims for, or `0` for a frame at every refresh of the display. It starts as `window.frameRate` of `haylen.json` says, `0` by default. On a [dedicated server](../network/dedicated-server.md#ticks) it returns the ticks in each second, and the option `--tick-rate` of the server wins over the rate that the app sets.
+Returns the frames per second that the app aims for, or `nil` for a frame at every refresh of the display. It starts as `window.frameRate` of `haylen.json` says, which an app leaves out for every refresh. On a [dedicated server](../network/dedicated-server.md#ticks) it returns the ticks in each second, and the option `--tick-rate` of the server wins over the rate that the app sets.
 
 ```lua
 local window = require('haylen.window')
 
-print('Frame rate:', window.frameRate())
+print('Frame rate:', window.frameRate() or 'every refresh')
 ```
 
 #### window.setFrameRate(framesPerSecond)
 
-Aims for `framesPerSecond` frames per second, from 1 to 1000, or for a frame at every refresh of the display with `0`, at the highest refresh the display has. A calm screen, such as a menu, a card game or a puzzle, saves battery at 30 frames per second, and a fast game takes every refresh of a display of 120 hertz. The [frame rate guide](../core/architecture.md#frame-rate) explains how each platform paces the frames:
+Aims for `framesPerSecond` frames per second, from 1 to 1000, or for a frame at every refresh of the display with `nil`, at the highest refresh the display has. A calm screen, such as a menu, a card game or a puzzle, saves battery at 30 frames per second, and a fast game takes every refresh of a display of 120 hertz. The [frame rate guide](../core/architecture.md#frame-rate) explains how each platform paces the frames:
 
 - The displays of iPhones, iPads and Android devices slow down to the rate where they can.
 - Every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate.
 - A rate above the refresh of the display plays every refresh while [`window.vsync()`](#windowvsync) is on, and caps the frames of a window without vsync.
 
-The rate ends with the app, and a restarted app starts with the value of `haylen.json` again. A rate out of range raises `The frame rate <rate> is out of range. It is 0 for every refresh of the display, or from 1 to 1000 frames per second.`.
+The rate ends with the app, and a restarted app starts with the value of `haylen.json` again. A rate out of range raises `The frame rate <rate> is out of range. It is from 1 to 1000 frames per second. Leave it out for a frame at every refresh of the display.`.
 
 ```lua
 local display = require('haylen.display')
@@ -621,7 +621,7 @@ local function openMenu()
 end
 
 local function startRace()
-    window.setFrameRate(0)
+    window.setFrameRate(nil)
     local shown = display.list()[1]
     print('The display refreshes at', shown.refreshRate, 'hertz')
 end
@@ -653,7 +653,7 @@ local window = require('haylen.window')
 -- The settings of a game let the player choose between whole frames and the quickest answer.
 local function setQuickFrames(quick)
     window.setVsync(not quick)
-    window.setFrameRate(quick and 240 or 0)
+    window.setFrameRate(quick and 240 or nil)
 end
 
 setQuickFrames(true)
@@ -684,7 +684,7 @@ Keeps the screen on while the request lasts, as [`window.setKeepScreenOnAsync`](
 
 #### window.addFrameRate(framesPerSecond, options)
 
-Asks for a frame rate while the request lasts, from `0` for every refresh to 1000, as [`window.setFrameRate`](#windowsetframerateframespersecond) takes it, and returns its `Connection`. A rate outside that range raises the error of `window.setFrameRate`.
+Asks for a frame rate while the request lasts, from 1 to 1000 or `nil` for every refresh, as [`window.setFrameRate`](#windowsetframerateframespersecond) takes it, and returns its `Connection`. A rate outside that range raises the error of `window.setFrameRate`.
 
 #### window.addOrientationLock(orientation, options)
 
@@ -1271,8 +1271,8 @@ These messages are raised by the functions of the module.
 | Message | Cause |
 | --- | --- |
 | `bad argument #1 to '<function>' (boolean expected, got <type>)` | A function that takes a boolean got another value. |
-| `The frame rate <rate> is out of range. It is 0 for every refresh of the display, or from 1 to 1000 frames per second.` | The rate of `window.setFrameRate` is below 0 or above 1000. |
-| `The pixel density cap <cap> is out of range. It is 0 for every pixel of the display, or a positive number of framebuffer pixels in each point.` | The cap of `window.setMaxPixelDensity` is negative, infinite or not a number. |
+| `The frame rate <rate> is out of range. It is from 1 to 1000 frames per second. Leave it out for a frame at every refresh of the display.` | The rate of `window.setFrameRate` is below 0 or above 1000. |
+| `The pixel density cap <cap> is out of range. It is a positive number of framebuffer pixels in each point. Leave it out for every pixel of the display.` | The cap of `window.setMaxPixelDensity` is negative, infinite or not a number. |
 | `There is no display "<id>" to go fullscreen on. The function "display.list()" lists the displays.` | The `display` of `window.setFullscreenAsync` is not connected. |
 | `The display "<id>" has no mode of <width> by <height> pixels at <rate> frames per second. The modes of "display.list()" are the ones it runs in.` | The `mode` of `window.setFullscreenAsync` is not a mode of the display. |
 | `A fullscreen mode needs a positive "width" and "height" in pixels.` | The `mode` of `window.setFullscreenAsync` has no size. |

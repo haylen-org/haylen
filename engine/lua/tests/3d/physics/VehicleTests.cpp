@@ -36,7 +36,7 @@ TEST(PhysicsVehicle3DTest, DrivesACarAndReportsItsWheels) {
             },
             differentials = {{leftWheel = 1, rightWheel = 2}},
             antiRollBars = {{leftWheel = 1, rightWheel = 2}, {leftWheel = 3, rightWheel = 4}},
-            gearbox = {mode = 'automatic'},
+            gearbox = {mode = 'auto'},
             engine = {maxTorque = 500},
             steeringSpeed = 3,
             highSpeedLock = 0.5,

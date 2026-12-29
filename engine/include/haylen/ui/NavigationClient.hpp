@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5d1f741252d534fdfbc0bface8a279e7a4cb5a9f2e805306ef8df3e4ee2a86ef`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `69ccd05046b2138f5163f9d3002af27d175d83e663f10cc7f4659c1047b81b20`.
 #pragma once
 
 #include <array>
@@ -42,14 +42,14 @@ class NavigationClient final {
 
     // Whether a sheet shows its grabber.
     enum class Grabber : std::uint32_t {
-        Automatic,
+        Auto,
         Shown,
         Hidden,
     };
 
     // Whether a finger that drags from the edge where the interface starts takes the top screen of a stack back.
     enum class EdgeBack : std::uint32_t {
-        Automatic,
+        Auto,
         On,
         Off,
     };
@@ -609,11 +609,11 @@ template <> struct EnumNames<haylen::ui::NavigationClient::DetentKind> : EnumTab
 };
 
 template <> struct EnumNames<haylen::ui::NavigationClient::Grabber> : EnumTable<haylen::ui::NavigationClient::Grabber> {
-    static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"shown", Value::Shown}, {"hidden", Value::Hidden}}};
+    static constexpr std::array<Entry, 3> kNames{{{"auto", Value::Auto}, {"shown", Value::Shown}, {"hidden", Value::Hidden}}};
 };
 
 template <> struct EnumNames<haylen::ui::NavigationClient::EdgeBack> : EnumTable<haylen::ui::NavigationClient::EdgeBack> {
-    static constexpr std::array<Entry, 3> kNames{{{"automatic", Value::Automatic}, {"on", Value::On}, {"off", Value::Off}}};
+    static constexpr std::array<Entry, 3> kNames{{{"auto", Value::Auto}, {"on", Value::On}, {"off", Value::Off}}};
 };
 
 template <> struct EnumNames<haylen::ui::NavigationClient::MessageEvent> : EnumTable<haylen::ui::NavigationClient::MessageEvent> {

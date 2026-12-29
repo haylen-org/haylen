@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `9569ad72e12721e41c7ffa0a5592000964d6ec2c62f018581a669a6037040618`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `a54d8077458bf3955a5f0eb457cb15bcf00c0de3e3fcbf656836920f37df27ab`.
 #pragma once
 
 #include <array>
@@ -41,7 +41,7 @@ class Crowd2DClient final {
 
     // How an agent crosses a link.
     enum class LinkTraversal : std::uint32_t {
-        Automatic,
+        Auto,
         Manual,
     };
 
@@ -457,7 +457,7 @@ template <> struct EnumNames<haylen::navigation2d::Crowd2DClient::Avoidance> : E
 };
 
 template <> struct EnumNames<haylen::navigation2d::Crowd2DClient::LinkTraversal> : EnumTable<haylen::navigation2d::Crowd2DClient::LinkTraversal> {
-    static constexpr std::array<Entry, 2> kNames{{{"automatic", Value::Automatic}, {"manual", Value::Manual}}};
+    static constexpr std::array<Entry, 2> kNames{{{"auto", Value::Auto}, {"manual", Value::Manual}}};
 };
 
 } // namespace haylen::core

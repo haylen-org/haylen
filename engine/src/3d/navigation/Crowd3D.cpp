@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <string>
 
@@ -111,10 +112,10 @@ const Crowd3D::AgentOptions& Crowd3D::getAgentOptions(AgentId id) const {
 
 void Crowd3D::AgentOptions::check() const {
     const std::array<float, 7> positive{radius, height, maxSpeed, maxAcceleration, climbSpeed, separationWeight + 1.0F, jumpHeight + 1.0F};
-    const bool finite = position.isFinite() && std::isfinite(collisionRange) && std::isfinite(pathOptimizationRange) && collisionRange >= 0.0F && pathOptimizationRange >= 0.0F;
+    const bool finite = position.isFinite() && std::ranges::all_of(std::array{collisionRange, pathOptimizationRange}, [](std::optional<float> range) { return !range || (std::isfinite(*range) && *range > 0.0F); });
     const bool sized = std::ranges::all_of(positive, [](float number) { return std::isfinite(number) && number > 0.0F; });
     if (!finite || !sized || separationWeight < 0.0F || jumpHeight < 0.0F) {
-        throw std::invalid_argument("The radius, height, speeds and acceleration of an agent must be finite numbers above zero, and its ranges, separation weight and jump height finite numbers of at least zero.");
+        throw std::invalid_argument("The radius, height, speeds and acceleration of an agent must be finite numbers above zero, as its ranges where it names them, and its separation weight and jump height finite numbers of at least zero.");
     }
 }
 
@@ -130,13 +131,8 @@ void Crowd3D::requireOptions(const AgentOptions& value) const {
 
 Crowd3D::AgentOptions Crowd3D::resolve(const AgentOptions& value) noexcept {
     AgentOptions resolved = value;
-    if (resolved.collisionRange == 0.0F) {
-        resolved.collisionRange = value.radius * 12.0F;
-    }
-    if (resolved.pathOptimizationRange == 0.0F) {
-        resolved.pathOptimizationRange = value.radius * 30.0F;
-    }
-
+    resolved.collisionRange = value.collisionRange.value_or(value.radius * 12.0F);
+    resolved.pathOptimizationRange = value.pathOptimizationRange.value_or(value.radius * 30.0F);
     return resolved;
 }
 

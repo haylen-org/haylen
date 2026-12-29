@@ -1,6 +1,7 @@
 #include "3d/navigation/ContractTypes3D.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -260,8 +261,8 @@ Crowd3DClient::Agent ContractTypes3D::toContract(const Crowd3D::AgentOptions& va
         .height = value.height,
         .maxSpeed = value.maxSpeed,
         .maxAcceleration = value.maxAcceleration,
-        .collisionRange = value.collisionRange,
-        .pathOptimizationRange = value.pathOptimizationRange,
+        .collisionRange = value.collisionRange.value_or(0.0F),
+        .pathOptimizationRange = value.pathOptimizationRange.value_or(0.0F),
         .separationWeight = value.separationWeight,
         .avoidance = toEnum<Crowd3DClient::Avoidance>(value.avoidance),
         .anticipateTurns = value.anticipateTurns,
@@ -282,8 +283,8 @@ Crowd3D::AgentOptions ContractTypes3D::fromContract(const Crowd3DClient::Agent& 
         .height = value.height,
         .maxSpeed = value.maxSpeed,
         .maxAcceleration = value.maxAcceleration,
-        .collisionRange = value.collisionRange,
-        .pathOptimizationRange = value.pathOptimizationRange,
+        .collisionRange = toChosen(value.collisionRange),
+        .pathOptimizationRange = toChosen(value.pathOptimizationRange),
         .separationWeight = value.separationWeight,
         .avoidance = toEnum<Crowd3D::Avoidance>(value.avoidance),
         .anticipateTurns = value.anticipateTurns,
