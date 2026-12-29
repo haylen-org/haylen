@@ -134,27 +134,38 @@ class TileLayerCollision2DTest : public ::testing::Test {
 };
 
 TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
-    // A box sliding over a floor of one box per tile catches on the first joint, and over the merged floor it keeps its speed.
-    PhysicsWorld2D separate{{}, backend};
-    const std::shared_ptr<const CollisionShape2D> tile = CollisionShape2D::make(CollisionShape2D::Box{{kCell, kCell}});
-    CollisionShape2D::Compound tiles;
-    for (int column = -5; column < 100; ++column) {
-        tiles.children.push_back({.shape = tile, .position = {static_cast<float>(column) * kCell + kCell * 0.5F, 10.0F * kCell + kCell * 0.5F}});
-    }
-
-    static_cast<void>(separate.addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(std::move(tiles))}));
-    fillRow(10, -5, 99);
-    collision.update();
-
+    // A box sliding along a row of tiles with one shape for each catches on a joint, and over the merged row it keeps its speed, on the level ground of square tiles and down the side of isometric ones.
     const std::shared_ptr<const CollisionShape2D> crate = CollisionShape2D::make(CollisionShape2D::Box{{30.0F, 30.0F}});
-    for (PhysicsWorld2D* space : {&separate, &world}) {
-        const Body2D box = space->addBody({.shape = crate, .material = {.friction = 0.0F}, .position = {0.0F, 10.0F * kCell - 15.0F}, .linearVelocity = {600.0F, 0.0F}, .locks = {.rotation = true}});
+    for (const auto orientation : {tiled::Map2D::Orientation::Orthogonal, tiled::Map2D::Orientation::Isometric}) {
+        tiled::Map2D map;
+        map.orientation = orientation;
+        map.tileSize = {64.0F, 32.0F};
+        const TileLattice2D lattice(map, {});
+        const math::Vec2 start = lattice.place({0, 0});
+        const math::Vec2 way = (lattice.place({1, 0}) - start).getNormalized();
+        const math::Vec2 up{way.y, -way.x};
+        for (const bool merged : {false, true}) {
+            PhysicsWorld2D space{{.gravity = up * -980.0F}, backend};
+            const Body2D ground = space.addBody({.type = Body2D::Type::Static});
+            TileLayerCollision2D tiles(ground, 1, lattice);
+            for (int column = -5; column < 60; ++column) {
+                math::Polygon2D::Outline points;
+                const TileLattice2D::Outline outline = lattice.getOutline(column, 0);
+                for (const TileLattice2D::Corner corner : outline.get()) {
+                    points.push_back(lattice.place(corner));
+                }
 
-        for (int step = 0; step < 120; ++step) {
-            space->step(1.0F / 60.0F);
+                tiles.setCell(column, 0, merged ? TileLayerCollision2D::Cell{.full = true} : TileLayerCollision2D::Cell{.parts = {{.shape = CollisionShape2D::make(CollisionShape2D::Polygon{points})}}});
+            }
+
+            tiles.update();
+            const Body2D box = space.addBody({.shape = crate, .material = {.friction = 0.0F}, .position = start + up * 15.0F, .rotation = way.getAngle(), .linearVelocity = way * 600.0F, .locks = {.rotation = true}});
+            for (int step = 0; step < 120; ++step) {
+                space.step(1.0F / 60.0F);
+            }
+
+            EXPECT_EQ(math::Vec2::dot(box.getLinearVelocity(), way) > 599.0F, merged) << static_cast<int>(orientation);
         }
-
-        EXPECT_EQ(box.getLinearVelocity().x > 599.0F, space == &world);
     }
 }
 
