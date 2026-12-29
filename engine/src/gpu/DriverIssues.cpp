@@ -94,6 +94,13 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
         },
         {
             .api = Api::OpenGlEs,
+            .issue = Issue::ClearUnneededContents,
+            .renderer = "Adreno (TM) 610",
+            .version = "V@415.0",
+            .reason = "The OpenGL ES driver 415.0 of the Adreno 610 loses a pass that starts with \"glInvalidateFramebuffer\" when an earlier pass of the frame cleared the same framebuffer inside a timer query, so the target keeps the cleared color, which a phone of Android 10 showed, while a clear in place of the invalidate, a flush between the two passes and a discard at the end of a pass keep it, so a pass clears the attachments whose contents it does not need.",
+        },
+        {
+            .api = Api::OpenGlEs,
             .issue = Issue::NoDepthLayers,
             .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
             .version = "SwiftShader 4.0.0",

@@ -174,6 +174,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> layerBlits = DriverIssues::find(driver, DriverIssues::Issue::BlitLayersByDrawing);
     const std::optional<std::string_view> copiesOvertaken = DriverIssues::find(driver, DriverIssues::Issue::FlushCopiesBeforeCompute);
     const std::optional<std::string_view> keptUniforms = DriverIssues::find(driver, DriverIssues::Issue::BindWrittenUniforms);
+    const std::optional<std::string_view> invalidatesLost = DriverIssues::find(driver, DriverIssues::Issue::ClearUnneededContents);
     const std::optional<std::string_view> sampleClears = DriverIssues::find(driver, DriverIssues::Issue::ClearSamplesByDrawing);
     const std::optional<std::string_view> noAnisotropy = DriverIssues::find(driver, DriverIssues::Issue::NoAnisotropy);
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
@@ -187,7 +188,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
     const std::optional<std::string_view> deletedPrograms = DriverIssues::find(driver, DriverIssues::Issue::AsksDeletedPrograms);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, keptUniforms, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, keptUniforms, invalidatesLost, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -201,6 +202,7 @@ void Device::applyDriverIssues() {
     laterBlitsByDrawing = layerClears.has_value() || layerBlits.has_value();
     copiesFlushBeforeCompute = copiesOvertaken.has_value();
     writtenUniformsBindAgain = keptUniforms.has_value();
+    unneededContentsClear = invalidatesLost.has_value();
     layersInvalidatedTogether = layerInvalidates.has_value();
     firstViewsLost = lostFirstViews.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
@@ -1727,6 +1729,10 @@ void Device::beginOffscreenPass(const PassDesc& desc, const PassRules::Extent& e
         keepLayersApart();
     }
 
+    if (unneededContentsClear) {
+        clearUnneededContents();
+    }
+
     loadAttachments();
 }
 
@@ -1749,6 +1755,20 @@ void Device::keepLayersApart() {
     depth.stencilLoad = depth.stencilLoad == Load::DontCare ? Load::Clear : depth.stencilLoad;
     depth.depthStore = Store::Store;
     depth.stencilStore = Store::Store;
+}
+
+// A clear spares a tile GPU loading an attachment as an invalidate does.
+void Device::clearUnneededContents() {
+    for (std::size_t index = 0; index < pass.colorCount; ++index) {
+        Load& load = pass.colors[index].load;
+        load = load == Load::DontCare ? Load::Clear : load;
+    }
+
+    if (pass.depthStencil) {
+        DepthStencilAttachment& depth = *pass.depthStencil;
+        depth.depthLoad = depth.depthLoad == Load::DontCare ? Load::Clear : depth.depthLoad;
+        depth.stencilLoad = depth.stencilLoad == Load::DontCare ? Load::Clear : depth.stencilLoad;
+    }
 }
 
 // Attachments whose old contents the pass does not need are invalidated, which spares tile GPUs loading them, and the cleared ones are cleared with every channel open.

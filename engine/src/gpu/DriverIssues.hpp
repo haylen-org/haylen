@@ -34,6 +34,8 @@ class DriverIssues final {
         FlushCopiesBeforeCompute,
         // A dispatch keeps the uniforms of the dispatch before it when their buffer changed and stayed bound, so a write to a uniform buffer binds it again.
         BindWrittenUniforms,
+        // An invalidate at the start of a pass loses that pass when an earlier pass of the frame drew into the same framebuffer, so a pass clears the attachments whose contents it does not need.
+        ClearUnneededContents,
         // The clears of a multisampled color attachment reach only one of its samples, so a pass clears a multisampled attachment by drawing.
         ClearSamplesByDrawing,
         // Textures filter without anisotropy, since the anisotropic filtering of the driver ignores the slopes that a shader gives a lookup.
