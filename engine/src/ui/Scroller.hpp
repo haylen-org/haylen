@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <numbers>
 #include <optional>
+#include <utility>
 
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ScrollPhysics.hpp"
@@ -98,6 +99,20 @@ class Scroller final {
     // Lets the finger go at `speed` in units of the offset per second: the content flings with it, as from `late` seconds ago, or springs back when it lies past an end.
     void release(double speed, float late) noexcept;
 
+    // Whether the finger let the content go within its range since the last call, so an area that snaps picks the place where the content lands.
+    [[nodiscard]] bool takeRelease() noexcept {
+        return std::exchange(released, false);
+    }
+
+    // The offset at which the motion of a release ends by itself, which may lie past an end.
+    [[nodiscard]] double getLanding() const noexcept;
+
+    // The direction of a release fast enough to turn a page, below zero toward the start and above it toward the end, or 0.
+    [[nodiscard]] int getFlick() const noexcept;
+
+    // Ends the motion of a release at an offset within the range instead of where it would end by itself, in one motion that starts at its speed and stops there. A fling that lands near its own end keeps its curve, and any other one takes the spring.
+    void land(double value) noexcept;
+
     // The handoff of a chained fling that reaches its end within the next `seconds`, which the area hands on before the content moves, so the area around it moves on from the same frame.
     [[nodiscard]] std::optional<Handoff> findHandoff(float seconds) const noexcept;
 
@@ -124,6 +139,12 @@ class Scroller final {
     static constexpr double kFriction = 2.4;
     static constexpr double kMaxSpeed = 12000.0;
     static constexpr double kStopSpeed = 12.0;
+
+    // A release turns a page from this speed on, in points of the screen per second, as the pages of Android do.
+    static constexpr double kFlickSpeed = 400.0;
+
+    // A fling keeps its curve up to this many times the way that its speed alone gives it, since a longer one would crawl to its place.
+    static constexpr double kLongestLanding = 2.0;
 
     // A fling of `Bounce` keeps 0.998 of its speed each millisecond, or 0.99 with the fast deceleration, as the scroll views of Apple platforms do, which these exponents of a decay per second give.
     static constexpr double kBounceFriction = 2.002002;
@@ -197,8 +218,11 @@ class Scroller final {
     // Moves the offset by a distance of a pull, stretching past an end.
     void pull(double delta) noexcept;
 
-    // Moves toward a goal the way a critically damped spring does, exactly for any step, and rests once it arrives.
-    void spring(double goal, float seconds) noexcept;
+    // Moves toward a goal the way a critically damped spring of an angular frequency does, exactly for any step, and rests once it arrives.
+    void spring(double goal, double rate, float seconds) noexcept;
+
+    // Goes on to the target with a spring that starts at the speed of the content and never passes its place.
+    void approach() noexcept;
 
     // Lets stretched content go back to its end, and rests once it arrives.
     void relax(float seconds) noexcept;
@@ -212,6 +236,10 @@ class Scroller final {
     double pullVelocity = 0.0;
     double target = 0.0;
     double pointsPerUnit = 1.0;
+
+    // The exponent of the decay of a fling that follows no spline, and the angular frequency of the spring that follows the target.
+    double flingFriction = kFriction;
+    double targetRate = kSpring;
     Motion motion = Motion::Resting;
     ScrollPhysics physics = ScrollPhysics::Clamp;
     ScrollPhysics fingerPhysics = ScrollPhysics::Clamp;
@@ -219,6 +247,10 @@ class Scroller final {
     bool fast = false;
     bool overscrolls = true;
     bool chained = false;
+    bool released = false;
+
+    // Whether the fling under way ends at the target.
+    bool landing = false;
     std::optional<Handoff> handoff;
 
     // A fling of `Stretch` runs from its start over its distance and its time.

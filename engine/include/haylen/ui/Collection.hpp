@@ -581,8 +581,17 @@ class Collection : public Component {
     [[nodiscard]] double findScrollTarget(const PendingScroll& pending) const;
     void resolveScroll();
     void settle();
-    [[nodiscard]] double findSnapPoint() const;
+
+    // Sends the content that a finger let go in this frame to the snap place where it lands.
+    void landRelease();
+
+    // The snap place nearest to an offset, the next one from the offset of the content in a direction, below zero toward the start and above it toward the end, and the one where the content that a finger let go lands.
     [[nodiscard]] double findSnapPoint(double offset) const;
+    [[nodiscard]] double findNextSnapPoint(int direction) const;
+    [[nodiscard]] double findLanding() const;
+
+    // The offset that centers the place that lies a distance along the content from the start of the first item.
+    [[nodiscard]] double findCentered(double along) const;
 
     struct CellEdges;
 

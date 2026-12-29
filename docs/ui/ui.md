@@ -1257,7 +1257,7 @@ Content taller than its room goes into an area that scrolls. Short content goes 
 
 ### Scroll areas
 
-A [`scroll`](../lua-api/ui.md#uiscrollproperties) shows one child in an area that scrolls up and down, or sideways with `axis = 'horizontal'`. It measures as tall as its content, so it scrolls only when something bounds it. That is a `height`, a `maxHeight`, or `grow = 1` inside a column, which makes it scroll inside the room its parent leaves. With `snap = true`, it settles on the item nearest to where the player let go. The command `scrollTo` scrolls it from code, to an offset or to a node inside it.
+A [`scroll`](../lua-api/ui.md#uiscrollproperties) shows one child in an area that scrolls up and down, or sideways with `axis = 'horizontal'`. It measures as tall as its content, so it scrolls only when something bounds it. That is a `height`, a `maxHeight`, or `grow = 1` inside a column, which makes it scroll inside the room its parent leaves. With `snap = true`, the content glides on to an item once the player lets go, the one nearest to where its speed takes it. The command `scrollTo` scrolls it from code, to an offset or to a node inside it.
 
 ```lua
 local ui = require('haylen.ui')
@@ -1420,7 +1420,7 @@ Code asks the collection what it shows: [`visibleRange()`](../lua-api/ui.md#coll
 
 ### Scrolling and the focus
 
-A collection scrolls like a `scroll`: with the wheel, the trackpad, a finger that flings it, and the scroll bar it asks for. With `snap`, it settles on items or whole views.
+A collection scrolls like a `scroll`: with the wheel, the trackpad, a finger that flings it, and the scroll bar it asks for. With `snap`, it lands on items or whole views. The place is chosen as the finger lifts, so the content goes there in one motion that starts at the speed of the finger. A flick, a release at 400 points of the screen per second or more, reaches at least the next item however short it is. A page turns one at a time, however hard the flick is. Content that comes to rest elsewhere, such as under a wheel, glides to the nearest place a moment later.
 
 The keyboard, gamepads and TV remotes move the focus between items with the directions. The actions `uiPagePrevious`, `uiPageNext`, `uiFirst` and `uiLast`, on Page Up, Page Down, Home, End and the shoulder buttons, page through the innermost collection around the focus. The collection binds the items around the focused one, so the focus moves on to items that do not show yet and scrolls them in. The property `focusAlign = 'center'` keeps the focused item in the middle of the view, as TV lists do. An item whose cell the wheel or a finger took out of view keeps the focus, and the next direction brings it back first. With `rememberFocus`, the focus that enters the collection lands on its last focused item. With `focusWrap` along the axis, the focus wraps from the last item to the first.
 

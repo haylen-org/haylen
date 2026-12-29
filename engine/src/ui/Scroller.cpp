@@ -219,7 +219,8 @@ void Scroller::follow(const Context::WheelScroll& wheel, double toward) noexcept
 
 void Scroller::release(double speed, float late) noexcept {
     velocity = speed * getFollowRate();
-    if (getOverscroll() != 0.0) {
+    released = getOverscroll() == 0.0;
+    if (!released) {
         motion = Motion::Returning;
         pullVelocity = speed;
     } else if (std::fabs(velocity) * pointsPerUnit > kStopSpeed) {
@@ -247,8 +248,10 @@ std::optional<Scroller::Handoff> Scroller::findHandoff(float seconds) const noex
 // A fling of `Stretch` reaches as far and lasts as long as its speed gives on the spline, whose start matches that speed. The spline holds for points of the screen alone, since its reach grows faster than its speed.
 void Scroller::fling() noexcept {
     motion = Motion::Flinging;
+    landing = false;
     flingTime = 0.0;
     if (physics != ScrollPhysics::Stretch) {
+        flingFriction = physics == ScrollPhysics::Clamp ? kFriction : (fast ? kFastBounceFriction : kBounceFriction);
         return;
     }
 
@@ -259,6 +262,47 @@ void Scroller::fling() noexcept {
     flingDuration = std::exp(reach / exponent);
 }
 
+double Scroller::getLanding() const noexcept {
+    if (motion != Motion::Flinging) {
+        return offset;
+    }
+
+    return physics == ScrollPhysics::Stretch ? flingStart + flingDistance : offset + velocity / flingFriction;
+}
+
+int Scroller::getFlick() const noexcept {
+    if (std::fabs(velocity) * pointsPerUnit < kFlickSpeed) {
+        return 0;
+    }
+
+    return velocity < 0.0 ? -1 : 1;
+}
+
+// A curve that takes its share of the time as well as of the way starts at the same speed.
+void Scroller::land(double value) noexcept {
+    target = clamp(value);
+    const double start = physics == ScrollPhysics::Stretch ? flingStart : offset;
+    const double way = getLanding() - start;
+    const double share = motion == Motion::Flinging && way != 0.0 ? (target - start) / way : 0.0;
+    if (share <= 0.0 || share > kLongestLanding) {
+        approach();
+        return;
+    }
+
+    landing = true;
+    flingDistance *= share;
+    flingDuration *= share;
+    flingFriction /= share;
+}
+
+// Content that already moves toward its place takes a softer spring than content at rest, so it slows down from its speed on instead of leaping ahead.
+void Scroller::approach() noexcept {
+    const double way = target - offset;
+    const double rate = way != 0.0 ? velocity / way : 0.0;
+    targetRate = rate > 0.0 ? std::max(rate, std::clamp(rate * 2.0, kFastBounceFriction, kSpring)) : kSpring;
+    motion = Motion::Animating;
+}
+
 Scroller::FlingState Scroller::getFlingState(double startOffset, double startVelocity, double startTime, double seconds) const noexcept {
     if (physics == ScrollPhysics::Stretch) {
         const double time = startTime + seconds;
@@ -266,9 +310,8 @@ Scroller::FlingState Scroller::getFlingState(double startOffset, double startVel
         return {.offset = flingStart + flingDistance * point.position, .velocity = time < flingDuration ? flingDistance * point.slope / flingDuration : 0.0};
     }
 
-    const double friction = physics == ScrollPhysics::Clamp ? kFriction : (fast ? kFastBounceFriction : kBounceFriction);
-    const double decay = std::exp(-friction * seconds);
-    return {.offset = startOffset + startVelocity * (1.0 - decay) / friction, .velocity = startVelocity * decay};
+    const double decay = std::exp(-flingFriction * seconds);
+    return {.offset = startOffset + startVelocity * (1.0 - decay) / flingFriction, .velocity = startVelocity * decay};
 }
 
 // The moment of the crossing is found by halving the step, since the fling moves one way within it.
@@ -314,12 +357,17 @@ void Scroller::advanceFling(float seconds) noexcept {
             pullVelocity = velocity * kStretchImpact;
         }
     } else if (std::fabs(velocity) * pointsPerUnit < kStopSpeed) {
-        stop();
+        if (landing) {
+            approach();
+        } else {
+            stop();
+        }
     }
 }
 
 void Scroller::animateTo(double value) noexcept {
     target = clamp(value);
+    targetRate = kSpring;
 
     if (motion != Motion::Animating) {
         velocity = motion == Motion::Dragging ? 0.0 : velocity;
@@ -337,13 +385,13 @@ void Scroller::stop() noexcept {
     motion = Motion::Resting;
 }
 
-void Scroller::spring(double goal, float seconds) noexcept {
+void Scroller::spring(double goal, double rate, float seconds) noexcept {
     const double time = seconds;
     const double distance = offset - goal;
-    const double rate = velocity + kSpring * distance;
-    const double decay = std::exp(-kSpring * time);
-    offset = goal + (distance + rate * time) * decay;
-    velocity = (rate - kSpring * (distance + rate * time)) * decay;
+    const double push = velocity + rate * distance;
+    const double decay = std::exp(-rate * time);
+    offset = goal + (distance + push * time) * decay;
+    velocity = (push - rate * (distance + push * time)) * decay;
 
     if (std::fabs(offset - goal) < kSettleDistance && std::fabs(velocity) * pointsPerUnit < kStopSpeed) {
         offset = goal;
@@ -375,6 +423,7 @@ void Scroller::relax(float seconds) noexcept {
 
 bool Scroller::update(float seconds) noexcept {
     const double before = offset;
+    released = false;
 
     switch (motion) {
     case Motion::Flinging:
@@ -384,12 +433,12 @@ bool Scroller::update(float seconds) noexcept {
         if (physics == ScrollPhysics::Stretch) {
             relax(seconds);
         } else {
-            spring(clamp(offset), seconds);
+            spring(clamp(offset), kSpring, seconds);
         }
 
         break;
     case Motion::Animating:
-        spring(target, seconds);
+        spring(target, targetRate, seconds);
         break;
     case Motion::Resting:
     case Motion::Dragging:

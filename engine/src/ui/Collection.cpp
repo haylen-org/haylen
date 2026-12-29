@@ -1206,6 +1206,7 @@ void Collection::prepare(Context& context) {
     scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != Snap::None, true);
     scroller->setPointsPerUnit(context.getBackend().getPointsPerUnit());
     ScrollFinger::passFlings(context.getBackend().getScrollArbiter(), *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
+    landRelease();
     scroller->update(context.getDeltaSeconds());
 
     // Pages may arrive at once, which changes the items before the window binds, while the app may not replace the source that loads them. The cells ahead bind before they show, and the cells behind stay as they are until they leave the length behind.
@@ -1505,6 +1506,7 @@ void Collection::followWheel(Context& context, bool underPointer) {
     const double position = mirrored ? scroller->getMaximum() - scroller->getOffset() : scroller->getOffset();
     const Context::WheelScroll wheel = context.takeWheel(context.getId(this), viewport, !isVertical(), position, scroller->getMaximum(), underPointer);
     scroller->follow(wheel, mirrored ? 1.0 : -1.0);
+    landRelease();
 
     if (wheel.motion != Context::WheelScroll::Motion::None) {
         pendingScroll.reset();
@@ -1882,6 +1884,7 @@ void Collection::finishDrag(Context& context) {
     const bool reached = pullToRefresh->release() && arbiter.getPress().lifted;
     const double velocity = arbiter.takeReleaseVelocity(context.getId(this), scroller->getPhysics());
     scroller->release(pulled ? 0.0 : toOffset(velocity), 0.0F);
+    landRelease();
     ScrollFinger::passFlings(arbiter, *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
     scroller->update(context.getDeltaSeconds());
     dragging = false;
@@ -2014,40 +2017,92 @@ void Collection::settle() {
         return;
     }
 
-    const double point = std::clamp(findSnapPoint(), 0.0, scroller->getMaximum());
+    const double point = std::clamp(findSnapPoint(scroller->getOffset()), 0.0, scroller->getMaximum());
     if (std::fabs(point - scroller->getOffset()) > kSettleDistance) {
         scroller->animateTo(point);
     }
 }
 
-// The gap of a refresh is a place of its own at the start, and the snap places follow it.
-double Collection::findSnapPoint() const {
-    const double offset = scroller->getOffset();
-    if (refreshGap <= 0.0 || snap == Snap::Center) {
-        return findSnapPoint(offset);
+// A release that goes on past an end stays as it is, so the content stretches there or hands its speed to the area around it.
+void Collection::landRelease() {
+    if (!scroller->takeRelease() || snap == Snap::None || pendingScroll || getCount() == 0) {
+        return;
     }
 
-    return offset < refreshGap * 0.5 ? 0.0 : refreshGap + findSnapPoint(std::max(0.0, offset - refreshGap));
+    const double landing = scroller->getLanding();
+    const double point = std::clamp(findLanding(), 0.0, scroller->getMaximum());
+    const bool outside = landing < 0.0 || landing > scroller->getMaximum();
+    if (!outside || std::fabs(point - scroller->getOffset()) > kSettleDistance) {
+        scroller->land(point);
+    }
 }
 
+// Pages turn one at a time, and a flick turns one however short it is. Items glide as far as the speed of the finger takes them, and a flick reaches at least the next one.
+double Collection::findLanding() const {
+    const int flick = scroller->getFlick();
+    if (snap == Snap::Page) {
+        return flick != 0 ? findNextSnapPoint(flick) : findSnapPoint(scroller->getOffset());
+    }
+
+    const double nearest = findSnapPoint(scroller->getLanding());
+    const bool turned = (nearest - scroller->getOffset()) * flick > kSettleDistance;
+    return flick == 0 || turned ? nearest : findNextSnapPoint(flick);
+}
+
+double Collection::findNextSnapPoint(int direction) const {
+    const double offset = scroller->getOffset();
+    const double view = getMainLength();
+    const bool forward = direction > 0;
+    if (snap == Snap::Center) {
+        const double centered = findSnapPoint(offset);
+        if ((centered - offset) * direction > kSettleDistance) {
+            return centered;
+        }
+
+        const double middle = getViewStart() + view * 0.5;
+        const double start = placement->findPlace(middle).start;
+        const double beside = forward ? placement->findNextStart(middle).value_or(start) : start - 1.0;
+        return findCentered(beside);
+    }
+
+    // The gap of a refresh is a place of its own at the start.
+    const double moved = offset - refreshGap;
+    if (refreshGap > 0.0 && (forward ? moved < -kSettleDistance : moved <= kSettleDistance)) {
+        return forward ? refreshGap : 0.0;
+    }
+
+    const double from = moved + (forward ? kSettleDistance : -kSettleDistance);
+    if (snap == Snap::Page) {
+        return refreshGap + (view > 0.0 ? (forward ? std::floor(from / view) + 1.0 : std::ceil(from / view) - 1.0) * view : moved);
+    }
+
+    return refreshGap + (forward ? placement->findNextStart(from).value_or(scroller->getMaximum()) : placement->findPlace(from).start);
+}
+
+// The gap of a refresh is a place of its own at the start, and the snap places follow it.
 double Collection::findSnapPoint(double offset) const {
     const double view = getMainLength();
-    if (snap == Snap::Page) {
-        return view > 0.0 ? std::round(offset / view) * view : offset;
-    }
-
     if (snap == Snap::Center) {
-        const CollectionPlacement::Place place = placement->findPlace(getViewStart() + view * 0.5);
-        return getPaddingStart() + place.start + (place.length - view) * 0.5;
+        return findCentered(offset + (getViewStart() - scroller->getOffset()) + view * 0.5);
     }
 
-    const double before = placement->findPlace(offset).start;
-    const std::optional<double> after = placement->findNextStart(offset);
-    if (!after) {
-        return before;
+    if (offset < refreshGap * 0.5) {
+        return 0.0;
     }
 
-    return offset - before <= *after - offset ? before : *after;
+    const double moved = std::max(0.0, offset - refreshGap);
+    if (snap == Snap::Page) {
+        return refreshGap + (view > 0.0 ? std::round(moved / view) * view : moved);
+    }
+
+    const double before = placement->findPlace(moved).start;
+    const std::optional<double> after = placement->findNextStart(moved);
+    return refreshGap + (!after || moved - before <= *after - moved ? before : *after);
+}
+
+double Collection::findCentered(double along) const {
+    const CollectionPlacement::Place place = placement->findPlace(along);
+    return getPaddingStart() + place.start + (place.length - getMainLength()) * 0.5;
 }
 
 // Cells draw in item order inside the clip of the view, and the current sticky item draws last at the start of the view, pushed out by the next one.

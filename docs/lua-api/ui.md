@@ -232,7 +232,7 @@ The focus scrolls to the focused control, and the directions of the keyboard, a 
 | --- | --- | --- | --- |
 | `scrollbar` | boolean | `false` | Shows a [scroll bar](#scroll-bars) while the child is longer than the area. Ask for it only where the position in the content matters, such as a long document or a log. Without it, the child takes the whole area. |
 | `axis` | string | `'vertical'` | The value `'vertical'` or `'horizontal'`. A horizontal scroll lays the child out at its full width and scrolls it sideways, with a sideways trackpad gesture, Shift and the mouse wheel, or a finger. In a [right-to-left](#right-to-left-interfaces) node it starts at its right end. |
-| `snap` | boolean | `false` | Once the player lets go, settles on the start of the item of the child nearest to the scrolled place, such as a card of a row. |
+| `snap` | boolean | `false` | Once the player lets go, the content glides on to the start of the item of the child nearest to where its speed takes it, such as a card of a row, and a flick reaches at least the next item. |
 | `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends: `'platform'`, `'bounce'`, `'stretch'` or `'clamp'`, as [scroll physics](#scroll-physics) describes. |
 | `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the area as a finger does. Set it to `false` for an area that holds something to draw on, so a pen there is [precise](#pens-in-the-ui). |
 | `fill` | boolean | `false` | Stretches a child shorter than the area to the whole length of the area. So the children of a column inside it that grow share the room, like a page that fills the screen and scrolls once its content is longer. |
@@ -1908,7 +1908,7 @@ The player scrolls a collection in these ways:
 | `padding` | insets | `0` | The space between the edges of the view and the content. It scrolls with the content. |
 | `placeholder` | string | none | The type that shows the items of pages that did not load yet. Without it, those items take the theme `listRowHeight` and draw nothing. |
 | `stickToEnd` | boolean | `false` | Lays short content against the end edge. While the view is at the end, it stays at the end as items arrive, as a chat does. |
-| `snap` | string | `'none'` | Once the content rests, `'item'` settles on the start of the nearest item, `'center'` centers the nearest item, and `'page'` settles on whole views. |
+| `snap` | string | `'none'` | Where the content lands: `'item'` on the start of an item, `'center'` with an item in the center and `'page'` on whole views. A release glides on to the place nearest to where its speed takes it, in one motion. A flick reaches at least the next item, and turns one page. |
 | `scrollPhysics` | string | theme `scrollPhysics` | How the content flings and what it does past its ends, as [scroll physics](#scroll-physics) describes. |
 | `penScrolls` | boolean | `true` | Lets a pen that touches the screen scroll the content as a finger does. With `false`, a pen there is [precise](#pens-in-the-ui). |
 | `scrollbar` | boolean | `false` | Shows a scroll bar while the content is longer than the view, for a list whose position matters, such as a log or a long table. It fades while the content rests after touch input, and its lane stays. Without it, the cells take the whole width. |

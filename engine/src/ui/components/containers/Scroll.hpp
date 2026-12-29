@@ -103,6 +103,13 @@ class Scroll final : public Component {
     void followReveal(const Context& context);
     void settle();
 
+    // Sends the content that a finger let go in this frame to the item of the child where it lands.
+    void landRelease();
+
+    // The offset that starts the item nearest to an offset, and the one of the next item from the offset of the content in a direction, below zero toward the start and above it toward the end.
+    [[nodiscard]] double findSnapPoint(double offset) const;
+    [[nodiscard]] double findNextSnapPoint(int direction) const;
+
     // Tells the listeners that the content started to move, where it is and that it rests, at most once per frame each.
     void report(Context& context);
 

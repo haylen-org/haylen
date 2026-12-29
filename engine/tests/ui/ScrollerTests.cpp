@@ -4,6 +4,7 @@
 #include <cmath>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "ui/Scroller.hpp"
@@ -322,6 +323,46 @@ TEST_F(ScrollerTest, FlingsByThePointsOfTheScreenInUnitsOfAnySize) {
 
                 EXPECT_NEAR(way, first->first, first->first * 0.001) << points;
                 EXPECT_NEAR(steps, first->second, 1) << points;
+            }
+        }
+    }
+}
+
+// A release lands on the place that an area gives it: near its own end along its curve, and elsewhere with the spring. The content starts at the speed of the finger, never turns back and never passes the place.
+TEST_F(ScrollerTest, LandsOnAPlaceFromTheSpeedOfTheFingerWithoutPassingIt) {
+    for (const ScrollPhysics physics : {ScrollPhysics::Bounce, ScrollPhysics::Stretch, ScrollPhysics::Clamp}) {
+        for (const double speed : {-3000.0, -600.0, 600.0, 3000.0, 9000.0}) {
+            scroller = {};
+            scroller.setPhysics(physics, physics, true, true);
+            scroller.setRange(200000.0, 600.0);
+            scroller.jumpTo(100000.0);
+            flick(speed);
+            const double start = scroller.getOffset();
+            EXPECT_EQ(scroller.getFlick(), speed < 0.0 ? -1 : 1);
+            ASSERT_TRUE(scroller.takeRelease());
+            EXPECT_FALSE(scroller.takeRelease());
+
+            const Scroller released = scroller;
+            const double way = scroller.getLanding() - start;
+            for (const double share : {0.7, 1.0, 1.6, 4.0}) {
+                SCOPED_TRACE(std::to_string(static_cast<int>(physics)) + " " + std::to_string(speed) + " " + std::to_string(share));
+                scroller = released;
+                const double place = start + way * share;
+                scroller.land(place);
+                scroller.update(kStep);
+                if (share < 2.0) {
+                    EXPECT_NEAR(scroller.getOffset() - start, speed * static_cast<double>(kStep), std::fabs(speed) * static_cast<double>(kStep) * 0.35);
+                }
+
+                for (int step = 0; step < kMaxSteps && !scroller.isResting(); ++step) {
+                    const double before = scroller.getOffset();
+                    ASSERT_LE((scroller.getOffset() - place) * way, 1e-3);
+                    scroller.update(kStep);
+                    ASSERT_GE((scroller.getOffset() - before) * way, 0.0);
+                }
+
+                EXPECT_TRUE(scroller.isResting());
+                EXPECT_NEAR(scroller.getOffset(), place, 1e-9);
             }
         }
     }

@@ -195,6 +195,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
         request.reset();
     }
 
+    landRelease();
     if (ScrollFocus::follow(context, scroller, area, mirrored)) {
         request.reset();
         idle = 0.0F;
@@ -404,24 +405,58 @@ void Scroll::report(Context& context) {
     reportedOffset = offset;
 }
 
-// Once the player lets go and the content rests, it glides to the item of the child nearest to where it stopped.
+// Content that comes to rest off its places without a release, such as under a wheel, glides to the nearest one.
 void Scroll::settle() {
     if (!snap || points.empty() || finger.isDragging() || request || !scroller.isResting() || idle < kSnapDelay) {
         return;
     }
 
-    const double position = scroller.getOffset();
-    double target = std::clamp(static_cast<double>(points.front()), 0.0, scroller.getMaximum());
+    const double target = findSnapPoint(scroller.getOffset());
+    if (std::fabs(target - scroller.getOffset()) > kSettleDistance) {
+        scroller.animateTo(target);
+    }
+}
+
+// Content that a finger lets go glides on to the item nearest to where its speed takes it, and a flick reaches at least the next one. A release that goes on past an end stays as it is, so the content stretches there or hands its speed to the area around it.
+void Scroll::landRelease() {
+    const double landing = scroller.getLanding();
+    if (!scroller.takeRelease() || !snap || points.empty() || request || landing < 0.0 || landing > scroller.getMaximum()) {
+        return;
+    }
+
+    const int flick = scroller.getFlick();
+    double target = findSnapPoint(landing);
+    if (flick != 0 && (target - scroller.getOffset()) * flick <= kSettleDistance) {
+        target = findNextSnapPoint(flick);
+    }
+
+    scroller.land(target);
+}
+
+double Scroll::findSnapPoint(double offset) const {
+    double nearest = std::clamp(static_cast<double>(points.front()), 0.0, scroller.getMaximum());
     for (const float point : points) {
         const double candidate = std::clamp(static_cast<double>(point), 0.0, scroller.getMaximum());
-        if (std::fabs(candidate - position) < std::fabs(target - position)) {
-            target = candidate;
+        if (std::fabs(candidate - offset) < std::fabs(nearest - offset)) {
+            nearest = candidate;
         }
     }
 
-    if (std::fabs(target - position) > kSettleDistance) {
-        scroller.animateTo(target);
+    return nearest;
+}
+
+double Scroll::findNextSnapPoint(int direction) const {
+    const double offset = scroller.getOffset();
+    double next = direction > 0 ? scroller.getMaximum() : 0.0;
+    for (const float point : points) {
+        const double candidate = std::clamp(static_cast<double>(point), 0.0, scroller.getMaximum());
+        const bool beyond = (candidate - offset) * direction > kSettleDistance;
+        if (beyond && std::fabs(candidate - offset) < std::fabs(next - offset)) {
+            next = candidate;
+        }
     }
+
+    return next;
 }
 
 } // namespace haylen::ui

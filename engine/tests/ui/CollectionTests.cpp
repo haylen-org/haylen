@@ -1668,6 +1668,47 @@ TEST_F(CollectionTest, SnapsToTheNearestItemOnceItRests) {
     EXPECT_NEAR(list.getScrollOffset(), 120.0, 0.5);
 }
 
+// A finger that lets go sends a list that snaps to its place in one motion, which never pauses or turns back. A short and quick swipe turns one page, a hard one no more than one, and a finger that rested before it lifted leaves the nearest page.
+TEST_F(CollectionTest, LandsOnItsPlaceInOneMotionOnceAFingerLetsGo) {
+    struct Swipe {
+        const char* snap;
+        float step;
+        int rest;
+        double offset;
+    };
+
+    for (const Swipe& swipe : {Swipe{"page", 25.0F, 0, 480.0}, Swipe{"page", 55.0F, 0, 480.0}, Swipe{"page", 25.0F, 10, 0.0}, Swipe{"item", 8.0F, 0, 120.0}}) {
+        SCOPED_TRACE(std::string(swipe.snap) + " " + std::to_string(swipe.step) + " " + std::to_string(swipe.rest));
+        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 480, "gap": 0, "scrollPhysics": "bounce", "snap": ")" + std::string(swipe.snap) + R"(", "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 120}}}})");
+        Collection& list = gui->getCollection("list");
+        show(list, makeItems(100));
+        math::Vec2 place = list.getBounds().getCenter() + math::Vec2{0.0F, 180.0F};
+        touch(platform::Event::Type::TouchBegan, 1, place);
+        frames();
+        for (int move = 0; move < 6; ++move) {
+            place.y -= swipe.step;
+            touch(platform::Event::Type::TouchMoved, 1, place);
+            frames();
+        }
+
+        frames(swipe.rest);
+        touch(platform::Event::Type::TouchEnded, 1, place);
+        frames();
+        const double direction = swipe.offset < list.getScrollOffset() ? -1.0 : 1.0;
+        double last = list.getScrollOffset();
+        int frame = 0;
+        while (std::fabs(last - swipe.offset) > 1.0 && frame < 60) {
+            frames();
+            EXPECT_GT((list.getScrollOffset() - last) * direction, 0.0) << "Frame " << ++frame << " from " << last;
+            last = list.getScrollOffset();
+        }
+
+        EXPECT_LT(frame, 60);
+        frames(60);
+        EXPECT_NEAR(list.getScrollOffset(), swipe.offset, 0.5);
+    }
+}
+
 TEST_F(CollectionTest, ScrollsWithTheThumbAndTheTrackOfItsScrollbar) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "scrollbar": true, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 60}}})");
     Collection& list = gui->getCollection("list");
