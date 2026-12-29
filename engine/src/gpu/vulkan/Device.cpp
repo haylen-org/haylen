@@ -693,7 +693,7 @@ void Device::markLost(VkResult result) {
 
 void Device::loseSilently() {
     if (!lost) {
-        core::Log::error("{}", GpuWait::describeSilence());
+        core::Log::error("{}", GpuWait(context->getProperties().deviceName).describeSilence());
     }
 
     lost = true;

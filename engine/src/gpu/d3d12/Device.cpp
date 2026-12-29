@@ -548,9 +548,10 @@ void Device::waitFor(ID3D12Fence& passed, std::uint64_t value) {
         return;
     }
 
-    if (!GpuWait::until([this](std::chrono::milliseconds slice) { return WaitForSingleObject(fenceEvent.Get(), static_cast<DWORD>(slice.count())) != WAIT_TIMEOUT; })) {
+    const GpuWait wait(adapterName);
+    if (!wait.until([this](std::chrono::milliseconds slice) { return WaitForSingleObject(fenceEvent.Get(), static_cast<DWORD>(slice.count())) != WAIT_TIMEOUT; })) {
         lost = true;
-        core::Log::error("{}", GpuWait::describeSilence());
+        core::Log::error("{}", wait.describeSilence());
     }
 }
 

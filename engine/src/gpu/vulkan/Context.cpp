@@ -543,7 +543,7 @@ bool Context::hasFormatFeatures(VkFormat format, VkFormatFeatureFlags features) 
 VkResult Context::waitForFence(VkFence fence) const {
     VkResult result = VK_TIMEOUT;
     // clang-format off
-    static_cast<void>(GpuWait::until([&](std::chrono::nanoseconds slice) {
+    static_cast<void>(GpuWait(properties.deviceName).until([&](std::chrono::nanoseconds slice) {
         result = getFunctions().vkWaitForFences(getDevice(), 1, &fence, VK_TRUE, static_cast<std::uint64_t>(slice.count()));
         return result != VK_TIMEOUT;
     }));

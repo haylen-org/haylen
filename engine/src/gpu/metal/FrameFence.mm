@@ -29,7 +29,7 @@ bool FrameFence::wait(std::uint64_t frame) {
         return changed.wait_for(lock, slice, [&] { return finished >= frame; });
     };
     // clang-format on
-    while (!silent && !GpuWait::until(waitSlice)) {
+    while (!silent && !GpuWait().until(waitSlice)) {
         silent = !isCapturing();
     }
 

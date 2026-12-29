@@ -587,7 +587,7 @@ void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std
 void Device::Native::waitForSlot() {
     const bool waits = frameNumber > kFramesInFlight && !signals->lost;
     if (waits && !signals->frames.wait(frameNumber - kFramesInFlight)) {
-        lose(GpuWait::describeSilence());
+        lose(GpuWait().describeSilence());
     }
 }
 

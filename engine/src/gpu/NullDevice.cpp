@@ -1048,7 +1048,7 @@ void NullDevice::waitForDisplay() {
         ++presentedWaits;
     }
 
-    lost = lost || !GpuWait::until([this](std::chrono::milliseconds) { return !silent; });
+    lost = lost || !GpuWait(getAdapterName()).until([this](std::chrono::milliseconds) { return !silent; });
 }
 
 // The null device runs no frame on a GPU, so it takes every frame unless `holdFrames` holds them.

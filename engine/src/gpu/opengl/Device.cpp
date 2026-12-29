@@ -1283,8 +1283,9 @@ void Device::waitForFrame(std::size_t slot) {
 
     // The first wait hands the commands of the frame to the GPU.
     Gl::Bitfield flags = Gl::kSyncFlushCommandsBit;
+    const GpuWait wait(adapterName);
     // clang-format off
-    const bool finished = GpuWait::until([&](std::chrono::nanoseconds slice) {
+    const bool finished = wait.until([&](std::chrono::nanoseconds slice) {
         if (gl.clientWaitSync(fence, std::exchange(flags, 0), static_cast<Gl::Uint64>(slice.count())) != Gl::kTimeoutExpired) {
             return true;
         }
@@ -1295,7 +1296,7 @@ void Device::waitForFrame(std::size_t slot) {
     // clang-format on
     if (!finished) {
         context->lost = true;
-        core::Log::error("{}", GpuWait::describeSilence());
+        core::Log::error("{}", wait.describeSilence());
     }
 
     gl.deleteSync(fence);
