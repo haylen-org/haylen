@@ -198,6 +198,9 @@ class PhysicsWorld3D final {
     // Fills the list with the bodies that are awake, the dynamic and kinematic bodies that moved in the last step or will move in the next, which costs only as much as the bodies that are awake, so a world at rest lists none. It clears the list first and allocates nothing once the list grew. Throws `std::logic_error` once the world is destroyed.
     void collectAwakeBodies(std::vector<Body3D>& bodies);
 
+    // The number of a live body among all that the world ever held, which no other body of the world takes, while the id of a body that went comes back once its slot was reused often enough. The Lua layer keeps one value for each body by it.
+    [[nodiscard]] std::uint64_t getBodySerial(const Body3D& body) const;
+
     // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
     void takeDestroyedBodies(std::vector<std::uint64_t>& ids);
 
@@ -437,6 +440,9 @@ class PhysicsWorld3D final {
     // Starts the motion between steps of a body where it was added or where a teleport placed it, so it draws there at once and its next step draws from there.
     void restartMotion(Simulation3D::BodyId id);
 
+    // Gives a body that joined the world the next serial.
+    void numberBody(Simulation3D::BodyId id);
+
     // Starts the motion of every body where a restored state placed it.
     void restartMotions();
 
@@ -525,6 +531,10 @@ class PhysicsWorld3D final {
     std::vector<Simulation3D::BodyId> movedBodies;
     std::uint64_t motionStep = 0;
     std::vector<std::uint64_t> destroyedBodies;
+
+    // The serial of the body in each slot, and the one of the newest body.
+    std::vector<std::uint64_t> bodySerials;
+    std::uint64_t lastSerial = 0;
     std::vector<Breakable> breakables;
     std::vector<SoftAttachment> softAttachments;
     std::vector<Simulation3D::SoftBodyId> softBodyIds;

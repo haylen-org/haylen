@@ -39,6 +39,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/text/FontLibrary.hpp"
+#include "physics/BodyValues.hpp"
 #include "runtime/KeptObjects.hpp"
 #include "runtime/Owners.hpp"
 
@@ -55,9 +56,10 @@ haylen::physics2d::PhysicsWorld2D& PhysicsWorld2DBinding::check(lua_State* L) {
 
 void PhysicsWorld2DBinding::resetState(lua_State* L, int index) {
     const int world = lua_absindex(L, index);
-    lua_createtable(L, 0, 3);
+    lua_createtable(L, 0, 5);
     lua_newtable(L);
     lua_setfield(L, -2, "data");
+    lua::physics::BodyValues::addTo(L);
     lua::Userdata::emplace<lua::ObjectEvents>(L, "2D physics world", std::type_identity<Event>{});
     lua_setfield(L, -2, "events");
     lua::Userdata::emplace<lua::ScriptedStepHooks<haylen::physics2d::PhysicsWorld2D::StepPhase>>(L);

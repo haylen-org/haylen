@@ -8,6 +8,7 @@
 #include <memory>
 #include <optional>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 #include "2d/physics/ScriptedHandle2D.hpp"
@@ -21,6 +22,7 @@
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "physics/BodyValues.hpp"
 #include "runtime/ScriptedStepHooks.hpp"
 
 namespace haylen::lua {
@@ -71,12 +73,25 @@ class Physics2DBinding final {
     // Pushes the index of a child of a compound counted from one, or `nil` for a body of another shape.
     static void pushChild(lua_State* L, std::optional<std::uint32_t> child);
 
-    // Pushes a body or joint handle that belongs to the Lua world object at `worldIndex`.
+    // Pushes a body or joint handle that belongs to the Lua world object at `worldIndex`, a live body always as the one value of `BodyValues`.
     template <typename Handle> static void push(lua_State* L, int worldIndex, Handle handle) {
         const int owner = lua_absindex(L, worldIndex);
-        lua::Userdata::emplace<ScriptedHandle2D<Handle>>(L, ScriptedHandle2D<Handle>{lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, owner), handle});
+        const std::shared_ptr<haylen::physics2d::PhysicsWorld2D>& world = lua::Userdata::checkShared<haylen::physics2d::PhysicsWorld2D>(L, owner);
+        std::uint64_t serial = 0;
+        if constexpr (std::is_same_v<Handle, haylen::physics2d::Body2D>) {
+            serial = handle.isValid() ? world->getBodySerial(handle) : 0;
+        }
+
+        if (serial != 0 && lua::physics::BodyValues::push(L, owner, serial)) {
+            return;
+        }
+
+        lua::Userdata::emplace<ScriptedHandle2D<Handle>>(L, ScriptedHandle2D<Handle>{world, handle});
         lua_pushvalue(L, owner);
         lua_setiuservalue(L, -2, 1);
+        if (serial != 0) {
+            lua::physics::BodyValues::keep(L, owner, serial);
+        }
     }
 
     template <typename Handle> static void pushList(lua_State* L, int worldIndex, const std::vector<Handle>& handles) {

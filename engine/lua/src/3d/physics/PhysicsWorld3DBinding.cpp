@@ -41,6 +41,7 @@
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/SnapshotSubjects.hpp"
+#include "physics/BodyValues.hpp"
 #include "runtime/KeptObjects.hpp"
 #include "runtime/Owners.hpp"
 
@@ -60,9 +61,10 @@ PhysicsWorld3D& PhysicsWorld3DBinding::check(lua_State* L) {
 
 void PhysicsWorld3DBinding::resetState(lua_State* L, int index) {
     const int world = lua_absindex(L, index);
-    lua_createtable(L, 0, 3);
+    lua_createtable(L, 0, 5);
     lua_newtable(L);
     lua_setfield(L, -2, "data");
+    lua::physics::BodyValues::addTo(L);
     lua::Userdata::emplace<lua::ObjectEvents>(L, "3D physics world", std::type_identity<Event>{});
     lua_setfield(L, -2, "events");
     lua::Userdata::emplace<lua::ScriptedStepHooks<PhysicsWorld3D::StepPhase>>(L);

@@ -227,6 +227,9 @@ class PhysicsWorld2D final {
         return jointBreaks;
     }
 
+    // The number of a live body among all that the world ever held, which no other body of the world takes, while the id of a body that went comes back once its slot was reused often enough. The Lua layer keeps one value for each body by it.
+    [[nodiscard]] std::uint64_t getBodySerial(const Body2D& body) const;
+
     // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
     void takeDestroyedBodies(std::vector<std::uint64_t>& ids);
 
@@ -404,6 +407,9 @@ class PhysicsWorld2D final {
 
     // Starts the motion between steps of a body where it was added or where a teleport or a restored state placed it, so its next step draws from there and never on the way from where it was.
     void restartMotion(std::uint64_t id);
+
+    // Gives a body that joined the world the next serial.
+    void numberBody(std::uint64_t id);
     void readContacts(Simulation2D::Event kind, std::vector<ContactEvent2D>& target) const;
     void readContactEvents() const;
     void readSensors(Simulation2D::Event kind, std::vector<SensorEvent2D>& target) const;
@@ -428,6 +434,10 @@ class PhysicsWorld2D final {
     mutable Events events;
     std::vector<JointBreak> jointBreaks;
     std::vector<std::uint64_t> destroyedBodies;
+
+    // The serial of the body in each slot, and the one of the newest body.
+    std::vector<std::uint64_t> bodySerials;
+    std::uint64_t lastSerial = 0;
     core::Signal<float> beforeHooks;
     core::Signal<float> afterHooks;
     core::Signal<> destroyHooks;

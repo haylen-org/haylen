@@ -107,7 +107,7 @@ A world reports what happened in a step through the events that [`world:on`](#wo
 
 The switches of each body decide the events it raises, as the options `contactEvents`, `persistEvents`, `hitEvents`, `sensorEvents` and `sleepEvents` of [`world:addBody`](#worldaddbodyoptions) list. A pair of bodies raises a contact event when either of them has the switch on, and a sensor reports a visitor when both have `sensorEvents` on.
 
-The two bodies of a contact come in an order that the world picks, so a listener looks for its body in both, and the normal always points from `first` toward `second`. Body values that listeners receive are new values every time, so compare them with `==` and keep the state of a body in `body.data`. A body that is gone, such as the body of a contact that ended because it was destroyed, arrives as `nil`.
+The two bodies of a contact come in an order that the world picks, so a listener looks for its body in both, and the normal always points from `first` toward `second`. Every call and every event gives the same value for the same body while a script keeps it, so a table finds what it holds under a body, such as `enemies[hit.body]`, and a body that comes later never finds what belonged to one that went. The state of a body may also stay in `body.data`. A body that is gone, such as the body of a contact that ended because it was destroyed, arrives as `nil`.
 
 #### Contact tables
 

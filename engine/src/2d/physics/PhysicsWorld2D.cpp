@@ -188,6 +188,7 @@ Body2D PhysicsWorld2D::addBody(const Body2D::Options& options) {
 
     const Body2D body{this, simulated.addBody(options)};
     restartMotion(body.getId());
+    numberBody(body.getId());
     countObjects();
     return body;
 }
@@ -503,6 +504,23 @@ const std::vector<Body2D>& PhysicsWorld2D::getWokenBodies() const {
 const std::vector<Body2D>& PhysicsWorld2D::getSleepingBodies() const {
     readBodyEvents();
     return events.sleepingBodies;
+}
+
+std::uint64_t PhysicsWorld2D::getBodySerial(const Body2D& body) const {
+    if (body.getWorld() != this || !body.isValid()) {
+        throw std::invalid_argument("The serial of a body needs a live body of this world.");
+    }
+
+    return bodySerials[simulation->getBodySlot(body.getId())];
+}
+
+void PhysicsWorld2D::numberBody(std::uint64_t id) {
+    const std::size_t slot = simulation->getBodySlot(id);
+    if (slot >= bodySerials.size()) {
+        bodySerials.resize(slot + 1);
+    }
+
+    bodySerials[slot] = ++lastSerial;
 }
 
 void PhysicsWorld2D::takeDestroyedBodies(std::vector<std::uint64_t>& ids) {

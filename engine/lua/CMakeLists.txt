@@ -276,6 +276,7 @@ set(HAYLEN_LUA_SOURCES
   src/nodes/NodesBinding.cpp
   src/nodes/OwnedWorld.cpp
   src/nodes/WorldBinding.cpp
+  src/physics/BodyValues.cpp
   src/platform/AccessibilityBinding.cpp
   src/platform/BridgeBinding.cpp
   src/platform/DisplayBinding.cpp

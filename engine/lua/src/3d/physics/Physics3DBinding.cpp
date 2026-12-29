@@ -45,6 +45,7 @@
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/nodes/World.hpp"
 #include "nodes/WorldBinding.hpp"
+#include "physics/BodyValues.hpp"
 
 namespace haylen::lua::physics3d {
 
@@ -101,9 +102,18 @@ int Physics3DBinding::world(lua_State* L) {
 
 void Physics3DBinding::pushBody(lua_State* L, int worldIndex, const haylen::physics3d::Body3D& body) {
     const int owner = lua_absindex(L, worldIndex);
-    lua::Userdata::emplace<ScriptedBody3D>(L, ScriptedBody3D{.world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, owner), .body = body});
+    const std::shared_ptr<haylen::physics3d::PhysicsWorld3D>& world = lua::Userdata::checkShared<haylen::physics3d::PhysicsWorld3D>(L, owner);
+    const std::uint64_t serial = body.isValid() ? world->getBodySerial(body) : 0;
+    if (serial != 0 && lua::physics::BodyValues::push(L, owner, serial)) {
+        return;
+    }
+
+    lua::Userdata::emplace<ScriptedBody3D>(L, ScriptedBody3D{.world = world, .body = body});
     lua_pushvalue(L, owner);
     lua_setiuservalue(L, -2, 1);
+    if (serial != 0) {
+        lua::physics::BodyValues::keep(L, owner, serial);
+    }
 }
 
 haylen::physics3d::Backend3D& Physics3DBinding::findBackend(lua_State* L, std::string_view name) {

@@ -230,6 +230,7 @@ Body3D PhysicsWorld3D::adoptBody(std::optional<Simulation3D::BodyId> id) {
     }
 
     restartMotion(*id);
+    numberBody(*id);
     ++bodyCount;
     bodyCounter.add();
     return {this, key, *id};
@@ -267,6 +268,23 @@ void PhysicsWorld3D::collectAwakeBodies(std::vector<Body3D>& bodies) {
     for (const Simulation3D::BodyId id : activeBodies) {
         bodies.push_back({this, key, id});
     }
+}
+
+std::uint64_t PhysicsWorld3D::getBodySerial(const Body3D& body) const {
+    if (body.getWorldKey() != key || !body.isValid()) {
+        throw std::invalid_argument("The serial of a body needs a live body of this world.");
+    }
+
+    return bodySerials[simulation->getBodySlot(body.getId())];
+}
+
+void PhysicsWorld3D::numberBody(Simulation3D::BodyId id) {
+    const std::size_t slot = simulation->getBodySlot(id);
+    if (slot >= bodySerials.size()) {
+        bodySerials.resize(slot + 1);
+    }
+
+    bodySerials[slot] = ++lastSerial;
 }
 
 void PhysicsWorld3D::takeDestroyedBodies(std::vector<std::uint64_t>& ids) {

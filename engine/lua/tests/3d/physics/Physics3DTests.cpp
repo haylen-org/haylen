@@ -36,6 +36,33 @@ TEST(Physics3DTest, MakesAndStepsWorldsInMeters) {
     EXPECT_EQ(fixture.lua("return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. world.bodyCount .. ' ' .. type(stats.stepMilliseconds) .. ' ' .. math.type(world:stateHash()) .. ' ' .. tostring(roomy.temporaryMemory > stats.temporaryMemory)"), "0 0 0 number integer true");
 }
 
+// The body of a query and of an event is the very value that made it, so a table finds what a script keeps under a body. A body that takes the place of one that went is another key, also once the ids of that place came back.
+TEST(Physics3DTest, FindsWhatATableKeepsUnderABody) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics3d = require('haylen.physics3d')
+        world = physics3d.world(require('haylen.nodes').newWorld())
+        box = physics3d.newBox({1, 1, 1})
+        ground = world:addBody({type = 'static', position = {0, -0.5, 0}, shape = physics3d.newBox({20, 1, 20})})
+        crate = world:addBody({position = {0, 1, 0}, shape = box})
+        names = {[ground] = 'ground', [crate] = 'crate'}
+        world:on('contactBegin', function(a, b) met = {names[a], names[b]} table.sort(met) end)
+        for i = 1, 60 do world:step(1 / 60) end
+        hit = world:raycast(require('haylen.math').ray3d({0, 10, 0}, {0, -1, 0}, 20))
+        seen, again = {[crate] = true}, 0
+        for i = 1, 600 do
+            crate:destroy()
+            crate = world:addBody({position = {0, 1, 0}, shape = box})
+            again = again + (seen[crate] and 1 or 0)
+            seen[crate] = true
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return table.concat(met, ' ') .. ' ' .. tostring(names[hit.body]) .. ' ' .. again"), "crate ground crate 0");
+}
+
 // The worlds of Lua draw in the views of 3D under the drawing `physics3d` while they live.
 TEST(Physics3DTest, DrawsItsWorldsWhileTheDrawingIsOn) {
     test::LuaFixture fixture;

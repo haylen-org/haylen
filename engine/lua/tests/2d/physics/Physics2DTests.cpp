@@ -45,6 +45,32 @@ TEST(Physics2DTest, TellsWhatACrateMeetsAsItFalls) {
     EXPECT_EQ(fixture.lua("local c = crate:contacts()[1] return #c.points .. ' ' .. tostring(c.first == crate) .. ' ' .. tostring(c.second == ground) .. ' ' .. c.normal.y .. ' ' .. tostring(c.speed < 20) .. ' ' .. type(c.points[2].tangentImpulse)"), "2 true true 1.0 true number");
 }
 
+// The body of a query and of an event is the very value that made it, so a table finds what a script keeps under a body, and a body that takes the place of one that went is another key.
+TEST(Physics2DTest, FindsWhatATableKeepsUnderABody) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        physics2d = require('haylen.physics2d')
+        world = physics2d.world(require('haylen.nodes').newWorld(), {gravity = {0, 980}})
+        ground = world:addBody({type = 'static', position = {0, 100}, shape = physics2d.newBox({400, 20})})
+        crate = world:addBody({position = {0, 60}, shape = physics2d.newBox({32, 32})})
+        names = {[ground] = 'ground', [crate] = 'crate'}
+        world:on('contactBegin', function(a, b) met = {names[a], names[b]} table.sort(met) end)
+        for i = 1, 60 do world:step(1 / 60) end
+        hit = world:raycast(require('haylen.math').ray2d({-100, 74}, {1, 0}, 200))
+        seen, again = {[crate] = true}, 0
+        for i = 1, 50 do
+            crate:destroy()
+            crate = world:addBody({position = {0, 60}, shape = physics2d.newBox({32, 32})})
+            again = again + (seen[crate] and 1 or 0)
+            seen[crate] = true
+        end
+    )");
+    // clang-format on
+
+    EXPECT_EQ(fixture.lua("return table.concat(met, ' ') .. ' ' .. tostring(names[hit.body]) .. ' ' .. again"), "crate ground crate 0");
+}
+
 TEST(Physics2DTest, MovesPushesAndDestroysABody) {
     test::LuaFixture fixture;
     // clang-format off
