@@ -241,6 +241,9 @@ struct Device::Native {
 
     Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool debug);
 
+    // The compiles that the service of the system runs at once for the device.
+    [[nodiscard]] static std::size_t countCompilePlaces(id<MTLDevice> metal);
+
     [[nodiscard]] static Capabilities describe(id<MTLDevice> metal);
 
     // The samples of a window that asks for a count, which every color format of the swapchains and their depth take alike.
@@ -346,7 +349,7 @@ struct Device::Native {
     HandleTable<PipelineEntry> pipelines{"pipeline"};
     HandleTable<QuerySetEntry> querySets{"set of queries"};
     std::shared_ptr<Compilations> compilations = std::make_shared<Compilations>();
-    std::shared_ptr<BackgroundCompiles> compiles = std::make_shared<BackgroundCompiles>(BackgroundCompiles::countAtOnce(NSProcessInfo.processInfo.physicalMemory));
+    std::shared_ptr<BackgroundCompiles> compiles = std::make_shared<BackgroundCompiles>(BackgroundCompiles::countAtOnce(NSProcessInfo.processInfo.physicalMemory, countCompilePlaces(device)));
     // The pipelines that the last landing took, whose storage the next landing reuses.
     std::vector<CompiledPipeline> landing;
     PipelineTally tally;
@@ -397,6 +400,15 @@ struct Device::Native {
     FrameCapture capture;
     std::unique_ptr<PassCounters> passCounters;
 };
+
+// The guide of Apple counts on two places where the system does not tell how many compiles its service runs at once.
+std::size_t Device::Native::countCompilePlaces(id<MTLDevice> metal) {
+    if (@available(macOS 13.3, iOS 26.0, tvOS 26.0, visionOS 26.0, *)) {
+        return metal.maximumConcurrentCompilationTaskCount;
+    }
+
+    return 2;
+}
 
 Device::Native::Native(id<MTLDevice> metal, int askedSamples, bool extendedRange, bool displayP3, bool debug) : device(metal), capabilities(describe(metal)), labels(debug), unifiedMemory(metal.hasUnifiedMemory), swapchain(metal, retired, frameNumber, chooseSamples(askedSamples), hasTileMemory(metal), extendedRange, displayP3), libraries(metal), uploadMemory(metal), uploads(uploadMemory, kUploadChunkSize, kFramesInFlight), capture(Capturer::find(metal), Capturer::kMissing), passCounters(PassCounters::make(metal, kFramesInFlight)) {
 #if !TARGET_OS_SIMULATOR

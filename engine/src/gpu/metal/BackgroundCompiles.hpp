@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -15,9 +16,9 @@ class BackgroundCompiles final : public std::enable_shared_from_this<BackgroundC
     // A compile, which calls what it gets once Metal is done with it.
     using Compile = std::function<void(std::function<void()> ended)>;
 
-    // The compiles that run together on a device with the memory in bytes. The service may hold only some dozens of megabytes on a device with little memory, which one large program of a surface takes alone.
-    [[nodiscard]] static constexpr std::size_t countAtOnce(std::uint64_t memory) noexcept {
-        return memory <= kSmallMemory ? 1 : 4;
+    // The compiles that run together on a device with the memory in bytes, whose service runs as many at once as `places` says. A compile beyond the places gains nothing, and a pipeline that a frame makes in place would wait behind it. The service may hold only some dozens of megabytes on a device with little memory, which one large program of a surface takes alone.
+    [[nodiscard]] static constexpr std::size_t countAtOnce(std::uint64_t memory, std::size_t places) noexcept {
+        return memory <= kSmallMemory ? 1 : std::clamp<std::size_t>(places, 1, kMostAtOnce);
     }
 
     explicit BackgroundCompiles(std::size_t together) noexcept : atOnce(together) {}
@@ -32,6 +33,7 @@ class BackgroundCompiles final : public std::enable_shared_from_this<BackgroundC
     void close() noexcept;
 
   private:
+    static constexpr std::size_t kMostAtOnce = 4;
     // Devices sold with 2 GB report a little less.
     static constexpr std::uint64_t kSmallMemory = 2ULL << 30U;
 

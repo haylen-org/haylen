@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
@@ -35,6 +36,16 @@ class BackgroundCompilesTest : public testing::Test {
         ended();
     }
 };
+
+// A device with little memory compiles one pipeline at a time, and every other one no more than the service of its system runs at once, so no compile of a frame waits behind them.
+TEST_F(BackgroundCompilesTest, RunsNoMoreThanTheServiceHasPlaces) {
+    static constexpr std::uint64_t kGigabyte = 1ULL << 30U;
+    EXPECT_EQ(BackgroundCompiles::countAtOnce(2 * kGigabyte, 14), 1U);
+    EXPECT_EQ(BackgroundCompiles::countAtOnce(3 * kGigabyte, 1), 1U);
+    EXPECT_EQ(BackgroundCompiles::countAtOnce(3 * kGigabyte, 2), 2U);
+    EXPECT_EQ(BackgroundCompiles::countAtOnce(3 * kGigabyte, 3), 3U);
+    EXPECT_EQ(BackgroundCompiles::countAtOnce(16 * kGigabyte, 14), 4U);
+}
 
 TEST_F(BackgroundCompilesTest, RunsAFewAtATimeAndTheOthersInTheirOrder) {
     const int count = static_cast<int>(kAtOnce) + 4;
