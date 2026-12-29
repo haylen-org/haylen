@@ -565,7 +565,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `filesDragged` | Never. The app hears of the files as they fall. |
 | `filesDropped` | The files that a person drags from the window of another app and drops on the window of the app, of which the app gets copies in its temporary folder. A text, a link or a folder that the person drags reaches no app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes` and the universal links, which the scene of the app receives. |
-| `windowResized` | The window of the app, which the person resizes in the space around them, and the sizes that the app asks for with [`window.setFrame`](../lua-api/window.md#windowsetframex-y-width-height). |
+| `windowResized` | The window of the app, which the person resizes in the space around them, and the sizes that the app asks for with [`window.setFrame`](../lua-api/window.md#windowsetframeframe). |
 | `windowFocusGained`, `windowFocusLost` | The scene becoming and resigning active. |
 | `windowFullscreenChanged`, `windowOrientationChanged`, `windowFoldChanged` | Never from the device, because the app always fills its window, which counts as landscape. |
 | `windowSafeAreaChanged` | The safe area insets of the window and the native views of plugins. |

@@ -663,9 +663,8 @@ int WindowBinding::frame(lua_State* L) {
 }
 
 int WindowBinding::setFrame(lua_State* L) {
-    const haylen::math::Rect2D value{lua::Stack::read<float>(L, 1), lua::Stack::read<float>(L, 2), lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)};
-    luaL_argcheck(L, value.width > 0.0F, 3, "positive width expected");
-    luaL_argcheck(L, value.height > 0.0F, 4, "positive height expected");
+    const auto value = lua::Stack::read<haylen::math::Rect2D>(L, 1);
+    luaL_argcheck(L, value.width > 0.0F && value.height > 0.0F, 1, "positive width and height expected");
     lua::Runtime::getEngine(L).getWindow().setFrame(value);
     return 0;
 }
@@ -688,16 +687,21 @@ int WindowBinding::mousePassthrough(lua_State* L) {
     return 1;
 }
 
-// Takes `false`, `true` for the whole window, or a list of regions that keep the mouse, in design units that follow the viewport of the moment or in framebuffer pixels when the second argument is `pixels`.
+// Takes `off`, `whole` or a list of regions that keep the mouse, in design units that follow the viewport of the moment or in framebuffer pixels when the option `units` is `pixels`.
 int WindowBinding::setMousePassthrough(lua_State* L) {
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
-    if (lua_isboolean(L, 1)) {
-        engine.getWindow().setMousePassthrough(lua_toboolean(L, 1) != 0 ? haylen::platform::Window::Passthrough::Whole : haylen::platform::Window::Passthrough::Off, {});
+    if (lua_type(L, 1) == LUA_TSTRING) {
+        const auto mode = lua::Stack::read<haylen::platform::Window::Passthrough>(L, 1);
+        luaL_argcheck(L, mode != haylen::platform::Window::Passthrough::Regions, 1, "the list of the regions expected, not \"regions\"");
+        engine.getWindow().setMousePassthrough(mode, {});
         return 0;
     }
 
-    luaL_argexpected(L, lua_istable(L, 1), 1, "boolean or table of regions");
-    const Units units = lua_isnoneornil(L, 2) ? Units::Design : lua::Stack::read<Units>(L, 2);
+    luaL_argexpected(L, lua_istable(L, 1), 1, "\"off\", \"whole\" or table of regions");
+    Units units = Units::Design;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kPassthroughFields})) {
+        fields->read("units", units);
+    }
 
     std::vector<haylen::math::Polygon2D::Outline> regions;
     const lua_Integer count = static_cast<lua_Integer>(lua_rawlen(L, 1));

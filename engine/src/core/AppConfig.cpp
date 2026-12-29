@@ -586,7 +586,6 @@ void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
     section.readInto("alwaysOnTop", config.window.alwaysOnTop);
     section.readInto("showInTaskbar", config.window.showInTaskbar);
     section.readInto("focusable", config.window.focusable);
-    section.readInto("mousePassthrough", config.window.mousePassthrough);
     section.readInto("keepScreenOn", config.window.keepScreenOn);
     section.readInto("raiseOnLink", config.window.raiseOnLink);
     section.readInto("statusBar", config.window.statusBar);
@@ -602,6 +601,13 @@ void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
         config.window.frameRate = frameRate->read<int>();
         if (config.window.frameRate < 0 || config.window.frameRate > platform::Window::kMaxFrameRate) {
             frameRate->fail("0 for every refresh of the display, or a whole number of frames per second from 1 to " + std::to_string(platform::Window::kMaxFrameRate));
+        }
+    }
+
+    if (const std::optional<JsonReader> passthrough = section.find("mousePassthrough")) {
+        config.window.mousePassthrough = passthrough->read<platform::Window::Passthrough>();
+        if (config.window.mousePassthrough == platform::Window::Passthrough::Regions) {
+            passthrough->fail("\"off\" or \"whole\", since the app names its regions while it runs");
         }
     }
 
@@ -908,7 +914,7 @@ Json AppConfig::toJson() const {
         splashJson["darkBackground"] = splash.darkBackground->toHex();
     }
 
-    Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"framePacing", window.framePacing}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", window.mousePassthrough}, {"keepScreenOn", window.keepScreenOn}, {"raiseOnLink", window.raiseOnLink}, {"externalDisplays", window.externalDisplays}, {"adapter", core::EnumNames<gpu::DeviceOptions::Adapter>::name(window.adapter)}};
+    Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"framePacing", window.framePacing}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", core::EnumNames<platform::Window::Passthrough>::name(window.mousePassthrough)}, {"keepScreenOn", window.keepScreenOn}, {"raiseOnLink", window.raiseOnLink}, {"externalDisplays", window.externalDisplays}, {"adapter", core::EnumNames<gpu::DeviceOptions::Adapter>::name(window.adapter)}};
     windowJson["statusBar"] = core::EnumNames<platform::Window::StatusBar>::name(window.statusBar);
     windowJson["navigationBar"] = window.navigationBar;
     windowJson["systemGestures"] = core::EnumNames<platform::Window::SystemGestures>::name(window.systemGestures);

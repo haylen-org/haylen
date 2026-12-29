@@ -112,7 +112,7 @@ void EnginePlatform::applyWindowOptions() {
     window.setVsync(configured.vsync);
     window.setMaxPixelDensity(configured.maxPixelDensity);
     statusBarColor = configured.statusBarColor;
-    window.setMousePassthrough(configured.mousePassthrough ? Window::Passthrough::Whole : Window::Passthrough::Off, {});
+    window.setMousePassthrough(configured.mousePassthrough, {});
 
     // Every platform grants the mode `Normal`, so the mouse goes free without an answer.
     window.setMouseMode(Window::MouseMode::Normal, {}, {});

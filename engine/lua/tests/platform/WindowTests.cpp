@@ -429,10 +429,10 @@ TEST(WindowTest, MovesAndPlacesTheWindow) {
     fixture.runLua("window = require('haylen.window')");
     EXPECT_EQ(fixture.lua("return tostring(window.frame())"), "Rect2D(0.0, 0.0, 1920.0, 1080.0)");
 
-    fixture.runLua("window.setFrame(40, 60, 800, 200)");
+    fixture.runLua("window.setFrame({40, 60, 800, 200}) window.setFrame(window.frame())");
     EXPECT_EQ(fixture.device().getFrame(), (haylen::math::Rect2D{40.0F, 60.0F, 800.0F, 200.0F}));
-    EXPECT_NE(fixture.lua("window.setFrame(0, 0, 0, 200)").find("positive width"), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setFrame(0, 0, 800, -1)").find("positive height"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFrame({0, 0, 0, 200})").find("positive width and height expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setFrame({0, 0, 800, -1})").find("positive width and height expected"), std::string::npos);
 
     // The headless desktop leaves a taskbar of 40 points at the bottom of its display.
     fixture.runLua("window.place({anchor = 'bottom', offset = {0, -8}})");
@@ -453,7 +453,7 @@ TEST(WindowTest, LetsClicksThroughOutsideTheRegions) {
     fixture.runLua("window = require('haylen.window')");
     EXPECT_EQ(fixture.lua("return window.mousePassthrough()"), "off");
 
-    fixture.runLua("window.setMousePassthrough(true)");
+    fixture.runLua("window.setMousePassthrough('whole')");
     EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Whole);
     EXPECT_EQ(fixture.lua("return window.mousePassthrough()"), "whole");
 
@@ -468,18 +468,20 @@ TEST(WindowTest, LetsClicksThroughOutsideTheRegions) {
     };
     EXPECT_EQ(fixture.device().getPassthroughRegions(), expected);
 
-    fixture.runLua("window.setMousePassthrough({{8, 16, 32, 64}}, 'pixels')");
+    fixture.runLua("window.setMousePassthrough({{8, 16, 32, 64}}, {units = 'pixels'})");
     EXPECT_EQ(fixture.device().getPassthroughRegions(), (std::vector<haylen::math::Polygon2D::Outline>{{{8.0F, 16.0F}, {40.0F, 16.0F}, {40.0F, 80.0F}, {8.0F, 80.0F}}}));
     fixture.runLua("window.setMousePassthrough({})");
     EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Regions);
     EXPECT_TRUE(fixture.device().getPassthroughRegions().empty());
-    fixture.runLua("window.setMousePassthrough(false)");
+    fixture.runLua("window.setMousePassthrough('off')");
     EXPECT_EQ(fixture.device().getMousePassthrough(), haylen::platform::Window::Passthrough::Off);
 
-    EXPECT_NE(fixture.lua("window.setMousePassthrough('everywhere')").find("boolean or table of regions expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMousePassthrough('everywhere')").find("unknown value 'everywhere'"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMousePassthrough('regions')").find("the list of the regions expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMousePassthrough(true)").find("\"off\", \"whole\" or table of regions expected"), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMousePassthrough({{{0, 0}, {1, 1}}})").find("at least three points"), std::string::npos);
     EXPECT_NE(fixture.lua("window.setMousePassthrough({42})").find("rectangle or a polygon"), std::string::npos);
-    EXPECT_NE(fixture.lua("window.setMousePassthrough({{0, 0, 10, 10}}, 'points')").find("unknown value 'points'"), std::string::npos);
+    EXPECT_NE(fixture.lua("window.setMousePassthrough({{0, 0, 10, 10}}, {units = 'points'})").find("unknown value 'points'"), std::string::npos);
 }
 
 TEST(WindowTest, StartsDragsAndHearsTheDesktop) {
@@ -534,7 +536,7 @@ class WindowEngineTest : public ::testing::Test {
 };
 
 TEST_F(WindowEngineTest, AppliesTheWindowOptionsOfHaylenJson) {
-    test::LuaFixture fixture({{"haylen.json", R"({"window": {"decorated": false, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": true, "resizable": false}})"}});
+    test::LuaFixture fixture({{"haylen.json", R"({"window": {"decorated": false, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": "whole", "resizable": false}})"}});
     const haylen::test::TestDevice& host = fixture.device();
     EXPECT_FALSE(host.isDecorated());
     EXPECT_TRUE(host.isAlwaysOnTop());

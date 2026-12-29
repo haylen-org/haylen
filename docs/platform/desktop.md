@@ -71,7 +71,7 @@ The `window` section of `haylen.json` opens the window with these options alread
         "alwaysOnTop": true,
         "showInTaskbar": true,
         "focusable": false,
-        "mousePassthrough": true,
+        "mousePassthrough": "whole",
         "resizable": false,
         "position": {"anchor": "bottom", "area": "work", "fill": "width"}
     }
@@ -85,7 +85,7 @@ The `window` section of `haylen.json` opens the window with these options alread
 | `alwaysOnTop` | The window floats above normal windows. | `window.setAlwaysOnTop` |
 | `showInTaskbar` | The value `false` leaves the window out of the taskbar and the window switcher. On macOS it also removes the Dock icon and the menu bar. | `window.setShowInTaskbar` |
 | `focusable` | The value `false` keeps clicks from activating the app or taking the keyboard. | `window.setFocusable` |
-| `mousePassthrough` | The value `true` lets every click through, until the app gives regions. | `window.setMousePassthrough` |
+| `mousePassthrough` | The value `"whole"` lets every click through, until the app gives regions. | `window.setMousePassthrough` |
 | `position` | Where the window opens. | `window.place`, `window.setFrame` |
 
 Every start of the app applies these options again. So an app that restarts from its package, such as after a hot reload, gets the window it asks for, while the window stays where the player moved it.
@@ -107,7 +107,7 @@ The option `position` of `haylen.json` and the function [`window.place`](../lua-
 - A point, such as `{"x": 40, "y": 60}`.
 - An anchored placement, which names the side or the corner the window touches with `anchor`. It may also name the `area`, the whole display or the work area without the taskbar, the Dock and the menu bar, the `display` by its id or its number, an `offset` in points and a `fill` that stretches the window across the area. The [reference](../lua-api/window.md#windowplaceposition) lists the fields and their defaults.
 
-The function [`display.list()`](../lua-api/display.md#displaylist) returns every display with its id, its whole area in `bounds`, the work area in `workArea`, the number of pixels in a point in `scale`, its refresh rate and its modes, as the [displays guide](displays.md) explains. The function `window.frame()` returns the content area of the window, `window.setFrame` moves and resizes it, and `display.current()` returns the display that holds most of it.
+The function [`display.list()`](../lua-api/display.md#displaylist) returns every display with its id, its whole area in `bounds`, the work area in `workArea`, the number of pixels in a point in `pixelDensity`, its refresh rate and its modes, as the [displays guide](displays.md) explains. The function `window.frame()` returns the content area of the window, `window.setFrame` moves and resizes it, and `display.current()` returns the display that holds most of it.
 
 The function `window.setFullscreenAsync(true, {display = id, mode = mode})` covers a display of the desktop, in its own mode for exclusive fullscreen, as the [displays guide](displays.md#the-window-on-a-display) explains.
 
@@ -173,7 +173,7 @@ scene.push({
 
 ## Clicks through the window
 
-The call `window.setMousePassthrough(true)` lets every click through the window, for an overlay that only shows information. A list of regions lets clicks through everywhere except the regions, which keep the mouse for the app. In a strip the regions are the hero, the enemies, the buttons and the grip, while the empty sky around them passes clicks to the desktop.
+The call `window.setMousePassthrough('whole')` lets every click through the window, for an overlay that only shows information. A list of regions lets clicks through everywhere except the regions, which keep the mouse for the app. In a strip the regions are the hero, the enemies, the buttons and the grip, while the empty sky around them passes clicks to the desktop.
 
 Regions are rectangles or polygons in design units, converted with the viewport of the moment, or in framebuffer pixels with `'pixels'`. An app whose clickable things move gives its regions every frame, which costs little.
 
@@ -248,13 +248,13 @@ A strip above the taskbar puts these pieces together:
 1. The file `haylen.json` opens a frameless, transparent window above the others. The window is anchored to the bottom of the work area and fills its width. Its design size is shaped like the strip, with `"expand"` scaling, so the visible width follows the display.
 2. The scene draws the ground, the hero and the UI, and leaves the rest of the strip transparent.
 3. Every frame, the scene gives the regions of what the player can click. Presses on the ground or on a grip call `window.startDrag()`.
-4. A button switches to a normal window and back. The normal window takes `setTransparent(false)`, `setDecorated(true)`, `setAlwaysOnTop(false)`, `setFocusable(true)`, `setMousePassthrough(false)` and a frame in the middle of the screen. The strip comes back with its options, `setTransparent(true)` and `window.place({anchor = 'bottom', fill = 'width'})`.
+4. A button switches to a normal window and back. The normal window takes `setTransparent(false)`, `setDecorated(true)`, `setAlwaysOnTop(false)`, `setFocusable(true)`, `setMousePassthrough('off')` and a frame in the middle of the screen. The strip comes back with its options, `setTransparent(true)` and `window.place({anchor = 'bottom', fill = 'width'})`.
 5. The events of the displays place the strip again when the taskbar moves or a display connects, disconnects or changes.
 
 ```json
 {
     "name": "Strip",
-    "window": {"width": 1280, "height": 200, "decorated": false, "transparent": true, "alwaysOnTop": true, "focusable": false, "resizable": false, "mousePassthrough": true, "position": {"anchor": "bottom", "fill": "width"}},
+    "window": {"width": 1280, "height": 200, "decorated": false, "transparent": true, "alwaysOnTop": true, "focusable": false, "resizable": false, "mousePassthrough": "whole", "position": {"anchor": "bottom", "fill": "width"}},
     "design": {"width": 1600, "height": 200, "scaling": "expand"}
 }
 ```
@@ -267,7 +267,7 @@ local function showNormalWindow()
     window.setDecorated(true)
     window.setAlwaysOnTop(false)
     window.setFocusable(true)
-    window.setMousePassthrough(false)
+    window.setMousePassthrough('off')
     window.place('center')
 end
 

@@ -10,7 +10,7 @@ local Test = require('harness.test')
 
 local Displays = haylen.class('Displays', Test)
 
-Displays.code = "for _, shown in ipairs(display.list()) do print(shown.id, shown.bounds, shown.refreshRate) end\nwindow.place({anchor = 'center', display = other.id})\nwindow.setFullscreenAsync(true, {display = other.id, mode = other.modes[#other.modes]})\nwindow.setFrame(0, 0, 960, 540)  -- The size alone on visionOS.\nevents.on('displayConnected', function(info) print(info.name) end)\ndisplay.requestEveryScreenAsync():await()  -- Every screen of a browser."
+Displays.code = "for _, shown in ipairs(display.list()) do print(shown.id, shown.bounds, shown.refreshRate) end\nwindow.place({anchor = 'center', display = other.id})\nwindow.setFullscreenAsync(true, {display = other.id, mode = other.modes[#other.modes]})\nwindow.setFrame({0, 0, 960, 540})  -- The size alone on visionOS.\nevents.on('displayConnected', function(info) print(info.name) end)\ndisplay.requestEveryScreenAsync():await()  -- Every screen of a browser."
 Displays.margin = 48
 
 function Displays:enter()
@@ -105,7 +105,7 @@ function Displays:resizeWindow()
     local frame = window.frame()
     self.shrunk = not self.shrunk
     local scale = self.shrunk and 0.8 or 1.25
-    window.setFrame(frame.x, frame.y, math.floor(frame.width * scale), math.floor(frame.height * scale))
+    window.setFrame({frame.x, frame.y, math.floor(frame.width * scale), math.floor(frame.height * scale)})
 end
 
 -- A browser lists every screen once the person lets the page see them, which the request asks for.

@@ -12,7 +12,7 @@ namespace haylen::platform {
 TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     // clang-format off
     const core::AppConfig config = core::AppConfig::fromJson(core::Json::parse(R"({
-        "window": {"decorated": false, "transparent": true, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": true, "keepScreenOn": true, "raiseOnLink": false,
+        "window": {"decorated": false, "transparent": true, "alwaysOnTop": true, "showInTaskbar": false, "focusable": false, "mousePassthrough": "whole", "keepScreenOn": true, "raiseOnLink": false,
                    "position": {"anchor": "bottom", "area": "work", "display": "primary", "offset": [0, -8], "fill": "width"}}
     })"));
     // clang-format on
@@ -21,7 +21,7 @@ TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     EXPECT_TRUE(config.window.alwaysOnTop);
     EXPECT_FALSE(config.window.showInTaskbar);
     EXPECT_FALSE(config.window.focusable);
-    EXPECT_TRUE(config.window.mousePassthrough);
+    EXPECT_EQ(config.window.mousePassthrough, Window::Passthrough::Whole);
     EXPECT_TRUE(config.window.keepScreenOn);
     EXPECT_FALSE(config.window.raiseOnLink);
     ASSERT_TRUE(config.window.position.has_value());
@@ -39,7 +39,7 @@ TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
     EXPECT_FALSE(defaults.window.alwaysOnTop);
     EXPECT_TRUE(defaults.window.showInTaskbar);
     EXPECT_TRUE(defaults.window.focusable);
-    EXPECT_FALSE(defaults.window.mousePassthrough);
+    EXPECT_EQ(defaults.window.mousePassthrough, Window::Passthrough::Off);
     EXPECT_FALSE(defaults.window.keepScreenOn);
     EXPECT_TRUE(defaults.window.raiseOnLink);
     EXPECT_EQ(defaults.window.frameRate, 0);
@@ -55,7 +55,7 @@ TEST(WindowConfigTest, ReadsTheDesktopOptionsOfHaylenJson) {
 
 TEST(WindowConfigTest, RejectsInvalidDesktopOptions) {
     const char* documents[] = {
-        R"({"window": {"decorated": "no"}})", R"({"window": {"mousePassthrough": "regions"}})", R"({"window": {"position": "left"}})", R"({"window": {"position": 12}})", R"({"window": {"position": {"anchor": "middle"}}})", R"({"window": {"position": {"area": "screen"}}})", R"({"window": {"position": {"fill": "all"}}})", R"({"window": {"position": {"display": 0}}})", R"({"window": {"position": {"display": ""}}})", R"({"window": {"position": {"display": true}}})", R"({"window": {"position": {"monitor": 1}}})", R"({"window": {"position": {"offset": [1]}}})", R"({"window": {"position": {"offset": [1, "a"]}}})", R"({"window": {"position": {"x": 3}}})", R"({"window": {"position": {"x": 3, "y": 4, "anchor": "top"}}})", R"({"window": {"position": {"anchor": "top", "size": 3}}})",
+        R"({"window": {"decorated": "no"}})", R"({"window": {"mousePassthrough": "regions"}})", R"({"window": {"mousePassthrough": true}})", R"({"window": {"position": "left"}})", R"({"window": {"position": 12}})", R"({"window": {"position": {"anchor": "middle"}}})", R"({"window": {"position": {"area": "screen"}}})", R"({"window": {"position": {"fill": "all"}}})", R"({"window": {"position": {"display": 0}}})", R"({"window": {"position": {"display": ""}}})", R"({"window": {"position": {"display": true}}})", R"({"window": {"position": {"monitor": 1}}})", R"({"window": {"position": {"offset": [1]}}})", R"({"window": {"position": {"offset": [1, "a"]}}})", R"({"window": {"position": {"x": 3}}})", R"({"window": {"position": {"x": 3, "y": 4, "anchor": "top"}}})", R"({"window": {"position": {"anchor": "top", "size": 3}}})",
     };
     for (const char* document : documents) {
         EXPECT_THROW(static_cast<void>(core::AppConfig::fromJson(core::Json::parse(document))), std::invalid_argument) << document;

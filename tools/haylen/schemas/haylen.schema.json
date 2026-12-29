@@ -57,7 +57,7 @@
                 "alwaysOnTop": {"type": "boolean"},
                 "showInTaskbar": {"type": "boolean"},
                 "focusable": {"type": "boolean"},
-                "mousePassthrough": {"type": "boolean"},
+                "mousePassthrough": {"enum": ["off", "whole"]},
                 "keepScreenOn": {"type": "boolean"},
                 "raiseOnLink": {"type": "boolean", "description": "Whether a link that opens the app while it runs brings its window forward on Windows and Linux."},
                 "position": {"anyOf": [{"const": "center"}, {"$ref": "#/$defs/windowPoint"}, {"$ref": "#/$defs/windowAnchor"}], "description": "Where the desktop window opens: \"center\", a point with \"x\" and \"y\", or an object with an \"anchor\" and an \"area\", a \"display\", an \"offset\" and a \"fill\" as it needs them."},

@@ -1035,7 +1035,7 @@ local window = require('haylen.window')
 local function showNormalWindow()
     window.setTransparent(false)
     window.setDecorated(true)
-    window.setMousePassthrough(false)
+    window.setMousePassthrough('off')
 end
 
 local function showStrip()
@@ -1139,15 +1139,15 @@ local frame = window.frame()
 print(string.format('The window is at %d, %d.', frame.x, frame.y))
 ```
 
-#### window.setFrame(x, y, width, height)
+#### window.setFrame(frame)
 
-Moves the content area of the window to `x`, `y` and resizes it to `width` by `height`, all in desktop points. The change reaches the app as the events `windowMoved` and `windowResized` when the window lands there. A minimized window lands there as it returns, while `window.frame()` answers the new frame at once. On visionOS the person places the window, so it asks the system for the size alone, which the system keeps within the sizes it allows, and the window, which is the one display of the app there, also publishes `displayChanged`. A width that is not positive raises `bad argument #3 to 'setFrame' (positive width expected)`, and a height that is not positive raises `bad argument #4 to 'setFrame' (positive height expected)`.
+Moves the content area of the window to the place of `frame` and resizes it to its size. The frame is a `Rect2D`, as `window.frame()` returns it, or a table such as `{x, y, width, height}`, in desktop points. The change reaches the app as the events `windowMoved` and `windowResized` when the window lands there. A minimized window lands there as it returns, while `window.frame()` answers the new frame at once. On visionOS the person places the window, so it asks the system for the size alone, which the system keeps within the sizes it allows, and the window, which is the one display of the app there, also publishes `displayChanged`. A width or a height that is not positive raises `bad argument #1 to 'setFrame' (positive width and height expected)`.
 
 ```lua
 local window = require('haylen.window')
 
 local area = require('haylen.display').current().workArea
-window.setFrame(area.x, area:bottom() - 180, area.width, 180)
+window.setFrame({area.x, area:bottom() - 180, area.width, 180})
 ```
 
 #### window.place(position)
@@ -1208,19 +1208,19 @@ local window = require('haylen.window')
 print('Passthrough:', window.mousePassthrough())
 ```
 
-#### window.setMousePassthrough(value, units)
+#### window.setMousePassthrough(value, options)
 
 Lets clicks pass through the window to the desktop and the windows behind it. The argument `value` is one of these:
 
-- `false` gives the whole window the mouse again.
-- `true` lets every click through.
+- `'off'` gives the whole window the mouse again.
+- `'whole'` lets every click through.
 - A list of regions lets clicks through everywhere except the regions, which keep the mouse for the app. A region is a `Rect2D`, a table `{x, y, width, height}` or `{x = 0, y = 0, width = 10, height = 10}`, or a polygon as a list of at least three points.
 
-Regions are in design units by default, converted with the viewport of the moment. So an app whose layout changes, or whose window resizes, gives them again. The argument `units` set to `'pixels'` takes framebuffer pixels instead. The key `window.mousePassthrough` of `haylen.json` starts the app with `true`.
+Regions are in design units by default, converted with the viewport of the moment. So an app whose layout changes, or whose window resizes, gives them again. The option `units` set to `'pixels'` takes framebuffer pixels instead of `'design'`. The key `window.mousePassthrough` of `haylen.json` starts the app with `"whole"`.
 
 Apps usually give their regions every frame, around what the player can click. The window keeps the mouse it has while a button is down, so a press that starts over the app also ends there. While clicks pass through, the app still hears the mouse move over the window on Windows and macOS. On Linux it hears the mouse only over the regions.
 
-A region that is neither a rectangle nor a polygon raises `A mouse passthrough region is a rectangle or a polygon, not a <type>.`. A polygon with fewer than three points raises `A mouse passthrough polygon needs at least three points.`. A `value` that is neither a boolean nor a table raises a bad argument error, and other `units` raise `bad argument #2 to 'setMousePassthrough' (unknown value '<units>')`.
+A region that is neither a rectangle nor a polygon raises `A mouse passthrough region is a rectangle or a polygon, not a <type>.`. A polygon with fewer than three points raises `A mouse passthrough polygon needs at least three points.`. Another `value` raises a bad argument error, and other `units` raise an error that names the option.
 
 ```lua
 local scene = require('haylen.scene')
@@ -1282,8 +1282,7 @@ These messages are raised by the functions of the module.
 | `The window closed before it finished the change of fullscreen.` | The rejection of `window.setFullscreenAsync` with the code `'denied'` for a call whose window closed first. |
 | `bad argument #1 to '<function>' (unknown value '<name>')` | The functions `setCursor`, `lockOrientation`, `setStatusBar` or `setSystemGestures` got a name they do not know. |
 | `The window opened opaque, so it cannot turn transparent. Set "window.transparent" in "haylen.json" to open a window that can.` | The function `window.setTransparent(true)` ran on a window that opened opaque. |
-| `bad argument #3 to 'setFrame' (positive width expected)` | The width of `window.setFrame` is not positive. |
-| `bad argument #4 to 'setFrame' (positive height expected)` | The height of `window.setFrame` is not positive. |
+| `bad argument #1 to 'setFrame' (positive width and height expected)` | The width or the height of the frame of `window.setFrame` is not positive. |
 | `The frame of the window has a number that is not finite. Give its position and its size in points of the desktop.` | A number of `window.setFrame` is infinite or not a number, such as the result of a division by zero. |
 | `A Wayland compositor places every window itself, so the window of the app keeps the place that the compositor gives it in a Wayland session. Ask only for a size, at the place that "window.frame()" reports.` | The functions `window.setFrame` or `window.place` asked for another place in a Wayland session without X11. |
 | `A Wayland compositor keeps every window at the level it chooses, so the window of the app cannot stay above the other windows in a Wayland session.` | The function `window.setAlwaysOnTop(true)` ran in a Wayland session without X11. |
@@ -1297,7 +1296,6 @@ These messages are raised by the functions of the module.
 | `The key "position" of "window.place" has the unknown key "<key>". It takes <keys>.` | A position has a key that it does not take. An anchored placement takes `anchor`, `area`, `display`, `offset` and `fill`, and a point takes `x` and `y`. |
 | `A mouse passthrough region is a rectangle or a polygon, not a <type>.` | A region of `window.setMousePassthrough` is another value. |
 | `A mouse passthrough polygon needs at least three points.` | A polygon region has fewer than three points. |
-| `bad argument #2 to 'setMousePassthrough' ('design' or 'pixels' expected)` | The `units` of `window.setMousePassthrough` are another value. |
 | `There is no simulated fold named "<name>". Use "book", "tabletop", "flat" or "dualScreen".` | The preset of `window.setFoldSimulation` does not exist. |
 | `A simulated fold is a preset name, such as "book", or an object with "axis", "state" and "hinge".` | The value of `window.setFoldSimulation` is another type. |
 | `The axis of a simulated fold is "vertical" or "horizontal", not "<axis>".` | The `axis` of a simulated fold has another value. |

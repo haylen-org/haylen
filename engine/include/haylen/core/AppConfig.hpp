@@ -77,7 +77,7 @@ struct AppConfig {
         bool alwaysOnTop = false;
         bool showInTaskbar = true;
         bool focusable = true;
-        bool mousePassthrough = false;
+        platform::Window::Passthrough mousePassthrough = platform::Window::Passthrough::Off;
         bool keepScreenOn = false;
 
         // Whether a link that opens the app while it runs brings its window forward on Windows and Linux, restored when it was minimized, where the system lets an app come forward. Every other platform brings the app forward itself.

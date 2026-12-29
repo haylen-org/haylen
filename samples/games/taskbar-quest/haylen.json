@@ -13,7 +13,7 @@
         "transparent": true,
         "alwaysOnTop": true,
         "focusable": false,
-        "mousePassthrough": true,
+        "mousePassthrough": "whole",
         "position": {"anchor": "bottom", "area": "work", "display": "primary", "fill": "width"}
     },
     "splash": {"background": "#FF5B8FD6"},
