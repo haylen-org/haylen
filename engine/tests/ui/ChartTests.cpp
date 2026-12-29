@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -155,6 +156,32 @@ TEST_F(ChartTest, FillsAnAreaFromTheBaselineOfZero) {
     ASSERT_EQ(edges.size(), 1U);
     EXPECT_NEAR(edges.front().points.front().y, plot.getBottom() - plot.height * 0.5F, 0.5F);
     EXPECT_NEAR(edges.front().points.back().y, plot.y, 0.5F);
+}
+
+// An area of profits and losses closes one outline at each crossing of zero, so every outline lies on one side of it and holds the whole room between the line and zero.
+TEST_F(ChartTest, FillsAnAreaOnBothSidesOfZero) {
+    auto gui = mountChart(R"("series": [{"id": "profit", "type": "area", "values": [3, -3, 3, 0, 3]}])");
+    const math::Rect2D plot = getPlot(*gui);
+    const float zeroLine = plot.getCenter().y;
+    const std::vector<graphics2d::DrawList2D::Polygon> areas = inspect(getUi()).polygons;
+    ASSERT_EQ(areas.size(), 3U);
+
+    float covered = 0.0F;
+    for (std::size_t index = 0; index < areas.size(); ++index) {
+        const std::vector<math::Vec2>& outline = areas[index].points;
+        const float side = index == 1 ? 1.0F : -1.0F;
+        float doubled = 0.0F;
+        for (std::size_t at = 0; at < outline.size(); ++at) {
+            const math::Vec2 next = outline[(at + 1) % outline.size()];
+            EXPECT_GE((outline[at].y - zeroLine) * side, -0.5F) << "The outline " << index << " crosses zero.";
+            doubled += outline[at].x * next.y - next.x * outline[at].y;
+        }
+
+        covered += std::fabs(doubled) * 0.5F;
+    }
+
+    // The five values stand a quarter of the plot apart, and every triangle under them is as high as half of it.
+    EXPECT_NEAR(covered, plot.width * plot.height * 0.25F, plot.width * plot.height * 0.01F);
 }
 
 TEST_F(ChartTest, CountsTheSamplesOfAHistogramIntoBinsOfEqualWidth) {

@@ -972,7 +972,7 @@ void Chart::collectLine(Context& context, const math::Rect2D& plot, const Series
     }
 }
 
-// An area fills the room between its line and the line of zero in a light share of its color.
+// An area fills the room between its line and the line of zero in a light share of its color. A line that crosses zero closes one outline there and starts the next, since an outline that crosses itself has no inside.
 void Chart::paintAreas(Painter& painter, Context& context, const math::Rect2D& plot) {
     const float zeroLine = toY(plot, std::clamp(0.0, range.low, range.high));
     for (std::size_t index = 0; index < series.size(); ++index) {
@@ -986,11 +986,24 @@ void Chart::paintAreas(Painter& painter, Context& context, const math::Rect2D& p
             continue;
         }
 
-        outline.assign(points.begin(), points.end());
-        outline.push_back({points.back().x, zeroLine});
-        outline.push_back({points.front().x, zeroLine});
         const math::Color color = getColor(context, index);
-        painter.drawPolygon(outline, color.withAlpha(color.a * kAreaAlpha));
+        const math::Color fill = color.withAlpha(color.a * kAreaAlpha);
+        outline.assign({{points.front().x, zeroLine}, points.front()});
+        for (std::size_t at = 1; at < points.size(); ++at) {
+            const math::Vec2 from = points[at - 1];
+            const math::Vec2 to = points[at];
+            if ((from.y - zeroLine) * (to.y - zeroLine) < 0.0F) {
+                const math::Vec2 crossing{from.x + (to.x - from.x) * (zeroLine - from.y) / (to.y - from.y), zeroLine};
+                outline.push_back(crossing);
+                painter.drawPolygon(outline, fill);
+                outline.assign({crossing});
+            }
+
+            outline.push_back(to);
+        }
+
+        outline.push_back({points.back().x, zeroLine});
+        painter.drawPolygon(outline, fill);
     }
 }
 

@@ -77,6 +77,7 @@ class DrawListPlayer final {
         std::vector<DrawnText> texts;
         std::vector<graphics2d::DrawList2D::Image> images;
         std::vector<graphics2d::DrawList2D::NineSlice> nineSlices;
+        std::vector<graphics2d::DrawList2D::Polygon> polygons;
         std::vector<graphics2d::DrawList2D::Polyline> polylines;
 
         // The clips of the places of the segments and the clips their lists push.
