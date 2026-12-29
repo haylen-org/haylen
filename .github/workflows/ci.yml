@@ -103,7 +103,7 @@ jobs:
         with:
           platform: web
 
-  # The programs of the engine tests and of the GPU tests take far longer to build than to run, so one job of each system builds them once, with every other target of the tree, and hands them to the jobs that only run them side by side, so a test that fails keeps no other job from running. The job first builds the shaders and saves their stages, and last runs the few tests that read the build tree itself.
+  # The programs of the engine tests and of the GPU tests take far longer to build than to run, so one job of each system builds them once, with the players and the tools, and hands them to the jobs that only run them side by side, so a test that fails keeps no other job from running. The job first builds the shaders and saves their stages, and last runs the few tests that read the build tree itself.
   linux-programs:
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'linux' || inputs.platform == 'all'
     name: Linux Programs
@@ -232,16 +232,20 @@ jobs:
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
-      - name: Programs of the tests and every other target
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
+      - name: Programs of the tests, the players and the tools
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-tests --cmake-target haylen-lua-tests --cmake-target haylen-gpu-tests --cmake-target haylen-cpp-template --cmake-target haylen --cmake-target haylen-headless --cmake-target haylen-server --cmake-target haylen-content --cmake-target haylen-model
       - name: Hand over the programs
         uses: ./.github/actions/test-programs
         with:
           name: windows-programs
           tree: windows-debug
           gpu: "true"
+      # The benchmarks compile the same portable sources as on Linux, where a push builds them, and their links take most of the time of this build, so only a run started by hand builds them here.
+      - name: Every other target
+        if: github.event_name == 'workflow_dispatch'
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
       - name: Tests of the build tree
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only --cmake-target haylen-tests --cmake-target haylen-lua-tests
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
@@ -335,16 +339,20 @@ jobs:
         if: always()
         with:
           outcome: ${{ steps.shaders.outcome }}
-      - name: Programs of the tests and every other target
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
+      - name: Programs of the tests, the players and the tools
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-tests --cmake-target haylen-lua-tests --cmake-target haylen-gpu-tests --cmake-target haylen-cpp-template --cmake-target haylen --cmake-target haylen-headless --cmake-target haylen-server --cmake-target haylen-content --cmake-target haylen-model
       - name: Hand over the programs
         uses: ./.github/actions/test-programs
         with:
           name: macos-programs
           tree: macos-debug
           gpu: "true"
+      # The benchmarks compile the same portable sources as on Linux, where a push builds them, and their links take most of the time of this build, so only a run started by hand builds them here.
+      - name: Every other target
+        if: github.event_name == 'workflow_dispatch'
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
       - name: Tests of the build tree
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only --cmake-target haylen-tests --cmake-target haylen-lua-tests
       - name: Print the crash reports
         uses: ./.github/actions/crash-reports
         if: failure()
