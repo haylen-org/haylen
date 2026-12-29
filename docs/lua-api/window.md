@@ -593,7 +593,7 @@ endRace()
 
 #### window.frameRate()
 
-Returns the frames per second that the app aims for, or `0` for a frame at every refresh of the display. It starts as `window.frameRate` of `haylen.json` says, `0` by default.
+Returns the frames per second that the app aims for, or `0` for a frame at every refresh of the display. It starts as `window.frameRate` of `haylen.json` says, `0` by default. On a [dedicated server](../network/dedicated-server.md#ticks) it returns the ticks in each second, and the option `--tick-rate` of the server wins over the rate that the app sets.
 
 ```lua
 local window = require('haylen.window')

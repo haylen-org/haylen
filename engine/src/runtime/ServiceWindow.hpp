@@ -110,6 +110,7 @@ class ServiceWindow final : public Window {
     void applyNavigationBar(bool visible) override;
     void applyCursor(Cursor value) override;
     void applyFrameRate(int value) override;
+    [[nodiscard]] int pickFrameRate(int asked) const noexcept override;
 
   private:
     // The desktop keeps the style while the window fills its screen, and gives it back once the window leaves fullscreen.

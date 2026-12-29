@@ -80,6 +80,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
     // The process copies the entries as it starts, while the runtime that holds them lives.
     platform::Process::Runtime runtime = headlessDevice.getRuntime([this] { return createApplication(); }, std::move(configureProcess), [appPlugins = std::move(options.appPlugins)] { return std::span<const core::AppPlugins::Entry>(appPlugins); }, std::move(nativeLibraries));
     runtime.appVariant = options.appVariant;
+    runtime.pickFrameRate = std::move(options.pickFrameRate);
     process = std::make_unique<platform::Process>(runtime);
 
     platform::EmbeddingService& embedding = process->getEmbedding();

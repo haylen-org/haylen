@@ -213,7 +213,7 @@ class Window {
     // Adds a request that keeps the screen on, which answers like `setKeepScreenOn` once the window applied it.
     core::Connection addKeepScreenOn(const core::Lifetime& owner, std::function<void(SystemAnswer answer)> callback);
 
-    // The frames per second the app aims for, or 0 for a frame at every refresh of the display, at the highest rate the display shows. Displays that change their refresh, such as those of iPhones, iPads and Android devices, slow down to the rate, and every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate. A rate above the refresh of the display plays every refresh while vsync is on, and caps the frames of a window without vsync, which keeps a simple app from spending a whole core. Throws `std::invalid_argument` as `requireFrameRate` does. The rate that the window runs at is the fastest that the app or a request of `addFrameRate` asks for, where 0 is the fastest.
+    // The frames per second the app aims for, or 0 for a frame at every refresh of the display, at the highest rate the display shows. Displays that change their refresh, such as those of iPhones, iPads and Android devices, slow down to the rate, and every platform plays a frame every few refreshes when the display refreshes faster, so the frames average the rate. A rate above the refresh of the display plays every refresh while vsync is on, and caps the frames of a window without vsync, which keeps a simple app from spending a whole core. Throws `std::invalid_argument` as `requireFrameRate` does. The rate that the window runs at is the fastest that the app or a request of `addFrameRate` asks for, where 0 is the fastest, while a dedicated server returns the ticks that it plays in each second, whatever the app asks for once the command line of the server names them.
     [[nodiscard]] int getFrameRate() const noexcept;
     void setFrameRate(int value);
     core::Connection addFrameRate(int value, const core::Lifetime& owner);
@@ -277,6 +277,9 @@ class Window {
     virtual void applyNavigationBar(bool visible) = 0;
     virtual void applyCursor(Cursor value) = 0;
     virtual void applyFrameRate(int value) = 0;
+
+    // The frames per second that the window plays for the rate that the app and the requests ask for, which is that rate unless the platform paces the frames itself.
+    [[nodiscard]] virtual int pickFrameRate(int asked) const noexcept;
 
   private:
     enum class Resource : std::uint8_t {

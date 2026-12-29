@@ -82,6 +82,9 @@ int Player::play(const Options& options) {
         provide(plugin);
         plugin.addCapability(signals);
     };
+    runtime.pickFrameRate = [&options](int asked) {
+        return getTickRate(options, asked);
+    };
     // clang-format on
 
     // Whether the app that plays drew its first complete frame. A later frame that still loads something leaves the players of the server where they are, while another app starts anew.

@@ -210,6 +210,31 @@ TEST_F(EngineTest, DrivesPluginsScenesAndTimers) {
     EXPECT_EQ(log.back(), "main:event");
 }
 
+// A dedicated server hands its app ticks as long as its tick rate says, whatever rate the app asks for, so few ticks hold as many steps as many do.
+TEST_F(EngineTest, RunsEveryStepOfTheTicksThatTheRuntimePaces) {
+    for (const int rate : {1, 4, 7, 60}) {
+        CountingPlugin* plugin = nullptr;
+        test::EngineFixture::Options options;
+        // clang-format off
+        options.pickFrameRate = [rate](int) {
+            return rate;
+        };
+        test::EngineFixture fixture({}, std::make_unique<test::TestApplication>(nullptr, [&plugin](PluginSet& set) {
+            auto made = std::make_unique<CountingPlugin>();
+            plugin = made.get();
+            set.add(std::move(made));
+        }), std::move(options));
+        // clang-format on
+        ASSERT_NE(plugin, nullptr);
+
+        fixture.engine().getWindow().setFrameRate(30);
+        EXPECT_EQ(fixture.engine().getWindow().getFrameRate(), rate);
+        fixture.frames(rate * 10, 1.0 / rate);
+        EXPECT_NEAR(plugin->fixedSteps, 600, 1) << rate;
+        EXPECT_NEAR(fixture.engine().getClock().getElapsed(), 10.0, 1e-6) << rate;
+    }
+}
+
 // A plugin that fails to start leaves the plugins after it unstarted, and the frames that show the error screen never reach them.
 TEST_F(EngineTest, KeepsShowingTheErrorOfAPluginThatFailedToStart) {
     test::EngineFixture fixture({{"haylen.json", R"({"localization": {"folder": "locale", "fallback": "de"}})"}, {"content/locale/en.json", "{}"}});

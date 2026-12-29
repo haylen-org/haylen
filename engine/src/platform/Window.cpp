@@ -209,7 +209,11 @@ int Window::getFrameRate() const noexcept {
         fastest = request->wanted.frameRate == 0 ? 0 : std::max(fastest, request->wanted.frameRate);
     }
 
-    return fastest;
+    return pickFrameRate(fastest);
+}
+
+int Window::pickFrameRate(int asked) const noexcept {
+    return asked;
 }
 
 void Window::setFrameRate(int value) {

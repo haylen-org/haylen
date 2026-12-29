@@ -83,6 +83,9 @@ class EngineFixture {
         // Adds the native libraries that the executable of an app links in, while a fixture without them adds none.
         std::function<void(platform::NativeLibraries&)> nativeLibraries{};
 
+        // Picks the frames per second that the runtime of the fixture plays for the rate that the app asks for, as a dedicated server does.
+        std::function<int(int asked)> pickFrameRate{};
+
         // Which product of the app the process of the fixture runs, as the runtime of a platform reads it from the bundle.
         core::Engine::AppVariant appVariant = core::Engine::AppVariant::App;
     };

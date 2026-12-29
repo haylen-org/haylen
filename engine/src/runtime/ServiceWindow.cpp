@@ -191,6 +191,10 @@ void ServiceWindow::applyFrameRate(int value) {
     window.setFrameRate(value);
 }
 
+int ServiceWindow::pickFrameRate(int asked) const noexcept {
+    return Process::getCurrent().pickFrameRate(asked);
+}
+
 bool ServiceWindow::isVsync() const noexcept {
     return vsync;
 }

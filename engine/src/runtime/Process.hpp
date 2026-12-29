@@ -73,6 +73,9 @@ class Process final {
         // Why an engine starts for the window of the runtime, which scripts read as `haylen.launchReason()`, such as `server` for a window that no person sees.
         std::string_view windowLaunchReason = core::Engine::kWindowLaunchReason;
 
+        // Picks the frames per second that the runtime plays for the rate that the app asks for, where an app that asks for 0 leaves it to the runtime, such as the ticks of a dedicated server. A runtime without it plays the rate that the app asks for.
+        std::function<int(int asked)> pickFrameRate{};
+
         // Which product of the app the process runs, which scripts read as `haylen.appVariant()`, such as the App Clip that an iOS bundle declares with its key `NSAppClip`.
         core::Engine::AppVariant appVariant = core::Engine::AppVariant::App;
     };
@@ -107,6 +110,11 @@ class Process final {
     // Why an engine starts for the window of the runtime.
     [[nodiscard]] std::string_view getWindowLaunchReason() const noexcept {
         return windowLaunchReason;
+    }
+
+    // The frames per second that the runtime plays for the rate that the app asks for.
+    [[nodiscard]] int pickFrameRate(int asked) const {
+        return framePicker ? framePicker(asked) : asked;
     }
 
     // Which product of the app the process runs.
@@ -272,6 +280,7 @@ class Process final {
     std::function<std::shared_ptr<io::Package>()> bundledPackage;
     std::function<void(core::PluginSet& set)> processPlugins;
     std::string windowLaunchReason;
+    std::function<int(int asked)> framePicker;
     core::Engine::AppVariant appVariant;
     PluginLibraries pluginLibraries;
 
