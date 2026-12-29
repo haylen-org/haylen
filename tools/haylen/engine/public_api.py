@@ -10,6 +10,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.engine.api_fact import ApiFact
 from haylen.engine.api_list import ApiList
 from haylen.engine.contract_api import ContractApi
+from haylen.engine.reference_api import ReferenceApi
 from haylen.engine.schema_api import SchemaApi
 
 
@@ -43,6 +44,10 @@ class PublicApi:
         schemas = {path.name: json.loads(path.read_text(encoding="utf-8")) for path in (root / "tools" / "haylen" / "schemas").glob("*.json")}
         for name, (file, left_out) in PublicApi.MANIFESTS.items():
             files[file] = list(SchemaApi(f"{name}.json", f"{name}.schema.json", schemas, left_out).facts())
+        for page in sorted((root / "docs" / "lua-api").glob("*.md")):
+            facts = list(ReferenceApi(page.read_text(encoding="utf-8")).facts())
+            if facts and page.stem not in PublicApi.OPEN_CONTEXTS and not page.stem.endswith(PublicApi.OPEN_SUFFIX):
+                files[f"lua/{page.stem}.txt"] = facts
         return files
 
     def record(self) -> dict[str, object]:
