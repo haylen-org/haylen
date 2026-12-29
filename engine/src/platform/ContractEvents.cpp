@@ -16,7 +16,7 @@ namespace haylen::platform {
 Event ContractEvents::toEvent(const EventQueueClient::Event& value) {
     static_assert(core::EnumNames<EventQueueClient::Type>::kNames.size() == core::EnumNames<Event::Type>::kNames.size());
     static_assert(static_cast<int>(EventQueueClient::Type::Rotary) == static_cast<int>(Event::Type::Rotary));
-    static_assert(static_cast<int>(EventQueueClient::MouseButton::Middle) == static_cast<int>(input::MouseButton::Middle));
+    static_assert(static_cast<int>(EventQueueClient::MouseButton::Forward) == static_cast<int>(input::MouseButton::Forward));
     static_assert(static_cast<int>(DisplaysClient::ScrollPhase::Momentum) == static_cast<int>(Event::ScrollPhase::Momentum));
     static_assert(static_cast<int>(EventQueueClient::TextAction::Redo) == static_cast<int>(TextInput::Action::Redo));
     static_assert(static_cast<int>(TextInputClient::EditCommand::SelectAll) == static_cast<int>(TextInput::EditCommand::SelectAll));

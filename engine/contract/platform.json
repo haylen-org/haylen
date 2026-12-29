@@ -296,7 +296,9 @@
           "values": [
             {"name": "left", "documentation": "The left button, which a finger and a pen also press."},
             {"name": "right", "documentation": "The right button."},
-            {"name": "middle", "documentation": "The middle button."}
+            {"name": "middle", "documentation": "The middle button."},
+            {"name": "back", "documentation": "The back button at the side of a mouse."},
+            {"name": "forward", "documentation": "The forward button at the side of a mouse."}
           ]
         },
         {
@@ -2485,7 +2487,9 @@
           "values": [
             {"name": "left", "documentation": "The left button."},
             {"name": "right", "documentation": "The right button."},
-            {"name": "middle", "documentation": "The middle button."}
+            {"name": "middle", "documentation": "The middle button."},
+            {"name": "back", "documentation": "The back button at the side of a mouse."},
+            {"name": "forward", "documentation": "The forward button at the side of a mouse."}
           ]
         },
         {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9f53abe6de5df059d7dda1c45675a0d226f41fb7aaac76d1b021b4f5fafe1209`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b40f547cd55a44256091bd39a64ac379accfda08387bdb200b5c1b4d83f276be`.
 #pragma once
 
 #include <array>
@@ -44,6 +44,8 @@ class NativeViewClient final {
         Left,
         Right,
         Middle,
+        Back,
+        Forward,
     };
 
     // Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
@@ -319,7 +321,7 @@ template <> struct EnumNames<haylen::platform::NativeViewClient::PointerDevice> 
 };
 
 template <> struct EnumNames<haylen::platform::NativeViewClient::PointerButton> : EnumTable<haylen::platform::NativeViewClient::PointerButton> {
-    static constexpr std::array<Entry, 3> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"middle", Value::Middle}}};
+    static constexpr std::array<Entry, 5> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"middle", Value::Middle}, {"back", Value::Back}, {"forward", Value::Forward}}};
 };
 
 template <> struct EnumNames<haylen::platform::NativeViewClient::FocusEntry> : EnumTable<haylen::platform::NativeViewClient::FocusEntry> {

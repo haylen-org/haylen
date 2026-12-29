@@ -76,7 +76,8 @@ void Outputs::receivePointer(std::uint32_t number, int kind, math::Vec2 position
         return;
     }
 
-    const input::MouseButton pressed = button == 2 ? input::MouseButton::Right : (button == 1 ? input::MouseButton::Middle : input::MouseButton::Left);
+    // A move names no button, so it carries the left one, which the engine reads of no move.
+    const input::MouseButton pressed = button < 0 || static_cast<std::size_t>(button) >= kButtons.size() ? input::MouseButton::Left : kButtons.at(static_cast<std::size_t>(button));
     Player::postEvent({.type = kPointerTypes.at(static_cast<std::size_t>(kind)), .mouseButton = pressed, .position = position, .scroll = scroll, .output = number});
 }
 

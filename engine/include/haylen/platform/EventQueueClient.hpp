@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `edce1225bc0b108571c58050e830cde9c4475d1c5bfb170de8d6ecefbd01bc4c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b3e0af1c97963ea6f979e038f2ea82019ac6a589b78509fb1adbad7f5f1baa5f`.
 #pragma once
 
 #include <array>
@@ -66,6 +66,8 @@ class EventQueueClient final {
         Left,
         Right,
         Middle,
+        Back,
+        Forward,
     };
 
     // What the person asked for with a key of a native text field or by closing its keyboard.
@@ -331,7 +333,7 @@ template <> struct EnumNames<haylen::platform::EventQueueClient::Type> : EnumTab
 };
 
 template <> struct EnumNames<haylen::platform::EventQueueClient::MouseButton> : EnumTable<haylen::platform::EventQueueClient::MouseButton> {
-    static constexpr std::array<Entry, 3> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"middle", Value::Middle}}};
+    static constexpr std::array<Entry, 5> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"middle", Value::Middle}, {"back", Value::Back}, {"forward", Value::Forward}}};
 };
 
 template <> struct EnumNames<haylen::platform::EventQueueClient::TextAction> : EnumTable<haylen::platform::EventQueueClient::TextAction> {

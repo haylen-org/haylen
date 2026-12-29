@@ -92,7 +92,7 @@ void Events::append(const SDL_Event& source, const Context& context, std::vector
     }
 }
 
-// Buttons beyond the three the engine names, such as the back and forward buttons of a mouse, reach the app as nothing. The wheels of SDL scroll right with positive steps, while the engine scrolls left with them.
+// Buttons beyond the five that the engine names, such as those of a mouse with many keys, reach the app as nothing. The wheels of SDL scroll right with positive steps, while the engine scrolls left with them.
 std::optional<platform::Event> Events::translatePointer(const SDL_Event& source, float scale, SDL_Keymod modifiers, bool rawMotion) noexcept {
     const input::KeyModifiers held = toModifiers(modifiers);
     switch (source.type) {
@@ -219,6 +219,10 @@ std::optional<input::MouseButton> Events::toMouseButton(std::uint8_t button) noe
         return input::MouseButton::Right;
     case SDL_BUTTON_MIDDLE:
         return input::MouseButton::Middle;
+    case SDL_BUTTON_X1:
+        return input::MouseButton::Back;
+    case SDL_BUTTON_X2:
+        return input::MouseButton::Forward;
     default:
         return std::nullopt;
     }

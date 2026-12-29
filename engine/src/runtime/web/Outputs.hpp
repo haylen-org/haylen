@@ -36,6 +36,8 @@ class Outputs final {
     };
 
     static constexpr std::array<Event::Type, 4> kPointerTypes{Event::Type::MouseDown, Event::Type::MouseUp, Event::Type::MouseMove, Event::Type::MouseScroll};
+    // The buttons of a mouse in the order in which a browser numbers them.
+    static constexpr std::array<input::MouseButton, 5> kButtons{input::MouseButton::Left, input::MouseButton::Middle, input::MouseButton::Right, input::MouseButton::Back, input::MouseButton::Forward};
 
     std::unordered_map<std::uint32_t, Entry> entries;
 };

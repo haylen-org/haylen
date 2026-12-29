@@ -14,7 +14,7 @@ namespace haylen::input {
 class Controls final {
   public:
     static constexpr std::size_t kKeyCount = 349;
-    static constexpr std::size_t kMouseButtonCount = 3;
+    static constexpr std::size_t kMouseButtonCount = 5;
     static constexpr std::size_t kGamepadButtonCount = 15;
     static constexpr std::size_t kGamepadAxisCount = 6;
     static constexpr std::size_t kMotionSensorCount = 3;

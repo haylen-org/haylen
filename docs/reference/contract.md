@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 523 of the contract.
+The engine follows version 524 of the contract.
 
 ## The context ai
 
@@ -16285,6 +16285,8 @@ The button of the mouse that a press or a release names.
 | `left` | The left button, which a finger and a pen also press. |
 | `right` | The right button. |
 | `middle` | The middle button. |
+| `back` | The back button at the side of a mouse. |
+| `forward` | The forward button at the side of a mouse. |
 
 #### The enum `NativeView.FocusEntry` of platform
 
@@ -17605,6 +17607,8 @@ A button of the mouse.
 | `left` | The left button. |
 | `right` | The right button. |
 | `middle` | The middle button. |
+| `back` | The back button at the side of a mouse. |
+| `forward` | The forward button at the side of a mouse. |
 
 #### The enum `EventQueue.TextAction` of platform
 

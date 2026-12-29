@@ -101,7 +101,7 @@ TEST_F(ContractEventsTest, RefusesAnEventThatHoldsNoValueOfItsFields) {
     EXPECT_EQ(ContractEvents::toEvent({.type = EventQueueClient::Type::KeyUp}).key, input::Key::Unknown);
     EXPECT_EQ(refusal({.type = EventQueueClient::Type::KeyDown, .key = "hyperspace"}), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refusal({.type = static_cast<EventQueueClient::Type>(core::EnumNames<Event::Type>::kNames.size())}), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(refusal({.type = EventQueueClient::Type::MouseDown, .mouseButton = static_cast<EventQueueClient::MouseButton>(3)}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refusal({.type = EventQueueClient::Type::MouseDown, .mouseButton = static_cast<EventQueueClient::MouseButton>(core::EnumNames<input::MouseButton>::kNames.size())}), HAYLEN_RESULT_INVALID);
 
     std::array<HaylenPlatformEventQueueTouchPoint, Event::kMaxTouchPoints + 1> fingers{};
     for (std::uint64_t index = 0; index < fingers.size(); ++index) {

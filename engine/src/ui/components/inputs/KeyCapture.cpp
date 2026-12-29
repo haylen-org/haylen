@@ -286,9 +286,9 @@ std::optional<std::string> KeyCapture::listen(const input::Input& devices) const
         }
     }
 
-    for (const input::MouseButton button : {input::MouseButton::Left, input::MouseButton::Right, input::MouseButton::Middle}) {
+    for (const auto& [name, button] : core::EnumNames<input::MouseButton>::kNames) {
         if (devices.isMousePressed(button)) {
-            return "mouse:" + std::string(core::EnumNames<input::MouseButton>::name(button));
+            return "mouse:" + std::string(name);
         }
     }
 
