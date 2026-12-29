@@ -117,7 +117,9 @@ function Controls:finish()
     self.pad = nil
     self.listener:disconnect()
     accessibility.setTreeEnabled(false)
-    log.info(string.format('[%s] Used %d controls and %d actions.', self.test.code, self.count, self.actions))
+    if self.count > 0 or self.actions > 0 then
+        log.info(string.format('[%s] Used %d controls and %d actions.', self.test.code, self.count, self.actions))
+    end
 end
 
 function Controls.rest(frames)

@@ -16,6 +16,7 @@ local navigation = require('harness.navigation')
 local PassCount = require('harness.pass-count')
 local shard = require('harness.shard')
 local Unsupported = require('harness.unsupported')
+local Walk = require('harness.walk')
 
 local runner = {}
 
@@ -134,7 +135,12 @@ function runner.start(options)
     end, {priority = 10})
     runner.connections[2] = events.on('appRecovered', function()
         runner.reset()
-        if runner.controls then
+        if runner.walking then
+            runner.walking = false
+            runner.controls:finish()
+            runner.controls = nil
+            runner.next()
+        elseif runner.controls then
             runner.reopen(runner.queue[runner.index])
         else
             runner.next()
@@ -251,14 +257,35 @@ function runner.useControls(test)
     runner.stopWatching()
     runner.controls:start(runner.current, function(finished)
         if finished then
-            runner.controls:finish()
-            runner.controls = nil
-            runner.complete(test)
+            runner.walk(test)
         else
             log.info(string.format('[%s] The test ended after the run used %s.', test.code, runner.controls.current))
             runner.reset()
             runner.reopen(test)
         end
+    end)
+end
+
+-- Takes the way of a person to a test whose controls the run used, through the search of the menu and back, and fails the test when the way ends somewhere.
+function runner.walk(test)
+    runner.flush(test)
+    runner.controls:finish()
+    scene.clear()
+    navigation.useActions(nil)
+    local menu = require('harness.menu')(test.category)
+    scene.push(menu)
+    runner.walking = true
+    runner.controls = Walk(test, menu)
+    runner.controls:start(menu, function(problem)
+        runner.controls:finish()
+        runner.controls = nil
+        runner.walking = false
+        if problem then
+            runner.failures[#runner.failures + 1] = {test = test, message = problem}
+            log.error(string.format('[%s] Failed: %s', test.code, problem))
+        end
+        runner.reset()
+        runner.close(test)
     end)
 end
 
@@ -294,6 +321,10 @@ end
 -- Writes down how the test ended and starts the next one.
 function runner.complete(test)
     runner.flush(test)
+    runner.close(test)
+end
+
+function runner.close(test)
     local failure = runner.failures[#runner.failures]
     if not failure or failure.test ~= test then
         local problem = runner.passCount:problem()
