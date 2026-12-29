@@ -107,18 +107,25 @@ class MatchReport:
         leads = sorted(key[1] - guess[key][3] for key in shared)
         lead, most = leads[len(leads) // 2], self.lead_limit(player)
         self.expect(lead <= most, f"The player runs {lead} steps ahead of the newest state of the server, and its network and its machine explain {most}.")
-        pace = MatchReport.pace(server, {step for _, step in shared})
+        pace = f"{MatchReport.server_pace(server, {step for _, step in shared})}, and {MatchReport.player_pace(player)}"
         if self.problems:
-            self.problems.append(f"In this match {pace}, and a machine that is too busy for its server makes a prediction look wrong.")
-        self.summary += f", {len(told)} of {len(shared)} predicted steps known and right within {max(errors, default=0):.3f} units of {limit:.3f}, {lead} steps ahead of {most}, and {pace}"
+            self.problems.append(f"In this match {pace}. A machine that is too busy for its part makes a prediction look wrong.")
+        self.summary += f", {len(told)} of {len(shared)} predicted steps known and right within {max(errors, default=0):.3f} units of {limit:.3f}, {lead} steps ahead of {most}, {pace}"
 
     @staticmethod
-    def pace(server: MatchDevice, steps: set[int]) -> str:
+    def server_pace(server: MatchDevice, steps: set[int]) -> str:
         """How much of the time of the match the server kept up with. A machine that is too busy for its server leaves it behind the clocks of the players, which looks like a wrong prediction."""
         states = [fact for fact in server.of("state") if fact["step"] in steps]
         ran = states[-1]["step"] - states[0]["step"] if states else 0
         due = round((states[-1]["heard"] - states[0]["heard"]) * MatchReport.STEP_RATE) if states else 0
         return f"the server ran {ran} steps in the time of {due}"
+
+    @staticmethod
+    def player_pace(player: MatchDevice) -> str:
+        """How long the player needed for the seconds that it played. Its app drops the time of frames that take too long, so a busy machine needs longer and sends its commands late."""
+        tracks, done = player.of("track"), player.of("done")
+        needed = done[0]["heard"] - tracks[0]["heard"] + len(tracks[0]["x"]) / MatchReport.STEP_RATE if tracks and done else 0
+        return f"the player played {done[0]['seconds'] if done else 0} seconds in {needed:.0f}"
 
     @staticmethod
     def steps(device: MatchDevice, last: str) -> dict[tuple[int, int], tuple]:
