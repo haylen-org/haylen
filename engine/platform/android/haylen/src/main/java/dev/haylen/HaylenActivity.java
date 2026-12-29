@@ -208,7 +208,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     protected void onSetUpWindow() {
         Window window = getWindow();
         window.setFormat(PixelFormat.RGBX_8888);
-        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING);
+        window.setSoftInputMode(getKeyboardMode());
         EdgeToEdge.enable(this);
         WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, window.getDecorView());
         controller.hide(WindowInsetsCompat.Type.systemBars());
@@ -219,6 +219,18 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         applyNavigationBar();
         excludeBackGesture();
         applyScreenKeptOn();
+    }
+
+    // Android 10 and earlier tell the height of the keyboard only to a window that resizes for it, which a window that draws edge to edge never does, so the keyboard lies over the app in both modes.
+    private static int getKeyboardMode() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
+        }
+
+        // Only Android 10 and older reach the constant, which Android 11 deprecates for the insets of the keyboard that they lack.
+        @SuppressWarnings("deprecation")
+        int mode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
+        return mode;
     }
 
     private void applyOrientation() {
