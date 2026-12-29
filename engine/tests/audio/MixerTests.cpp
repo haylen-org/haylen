@@ -95,7 +95,7 @@ TEST_F(MixerTest, RestsWithoutADeviceWhileNothingMoves) {
     EXPECT_NEAR(static_cast<double>(counter->frames - still), static_cast<double>(toFrames(20.0F)), static_cast<double>(toFrames(0.1F)));
 
     // A tap hears every frame, also when nothing plays.
-    const std::shared_ptr<Tap> tap = timed.tapMaster(kRate);
+    const std::shared_ptr<Tap> tap = timed.openTap(kRate);
     timed.update(kUpdate);
     EXPECT_EQ(tap->getAvailableFrames(), toFrames(kUpdate));
 }
