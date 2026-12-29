@@ -7,7 +7,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <initializer_list>
+#include <ranges>
 #include <span>
 #include <string_view>
 #include <utility>
@@ -150,6 +152,11 @@ class GpuTextureTest : public test::GpuFixture {
 
     // Draws the texture into a target of the size with the program and the sampler, and reads it back.
     [[nodiscard]] Pixels sample(std::string_view name, Device::Image texture, Device::Sampler sampler, std::array<float, 4> lookup, int width = 1, int height = 1) {
+        return sampleAll(name, std::span(&texture, 1), sampler, lookup, width, height);
+    }
+
+    // Draws with the textures at the slots of their places.
+    [[nodiscard]] Pixels sampleAll(std::string_view name, std::span<const Device::Image> textures, Device::Sampler sampler, std::array<float, 4> lookup, int width, int height) {
         const Device::Image target = makeTarget(width, height);
         const std::array<Device::ColorTarget, 1> formats{};
         const Device::Pipeline pipeline = device().makePipeline({.program = program(name), .colors = formats, .label = "haylen-test-sample"});
@@ -157,7 +164,7 @@ class GpuTextureTest : public test::GpuFixture {
         device().beginPass({.colors = colors});
         device().applyPipeline(pipeline);
         Device::Bindings bindings;
-        bindings.textures[0] = texture;
+        std::ranges::copy(textures, bindings.textures.begin());
         bindings.samplers[0] = sampler;
         device().applyBindings(bindings);
         device().applyUniforms(0, std::as_bytes(std::span(lookup)));
@@ -779,6 +786,73 @@ TEST_P(GpuTextureTest, KeepsThePixelsOutsideTheRegionThatAWriteReplaces) {
     EXPECT_TRUE(isNear(both.at(1, 0), red));
     EXPECT_TRUE(isNear(both.at(2, 0), green));
     EXPECT_TRUE(isNear(both.at(3, 0), red));
+}
+
+// Each call that changes a texture reaches that texture alone, also after a draw that read it through the first slot and another texture through a later one, which leaves the later one the last that the graphics API bound.
+TEST_P(GpuTextureTest, ChangesOnlyTheTextureItNamesAfterADrawWithTwo) {
+    struct Edit {
+        std::string_view call;
+        Device::PixelFormat format = Device::PixelFormat::Rgba8;
+        int level = 0;
+        math::Color expected;
+        std::function<void(Device::Image)> run;
+    };
+
+    // The first levels of the two textures are green and blue, and their second levels black.
+    const std::array<math::Color, 3> colors{math::Color{0.0F, 1.0F, 0.0F, 1.0F}, math::Color{0.0F, 0.0F, 1.0F, 1.0F}, math::Color::black()};
+    const Device::Sampler sampler = makeSampler(kNearest);
+    // clang-format off
+    const auto paint = [&](Device::Image image) {
+        const math::Color white = math::Color::white();
+        const std::vector<std::byte> texels = fill(std::span(&white, 1), 64);
+        const std::array<Device::ImageWrite, 1> writes{{{.image = image, .region = {0, 0, 8, 8}, .pixels = texels}}};
+        device().writeImages(writes);
+    };
+    std::vector<Edit> edits{
+        {.call = "writeImages", .expected = math::Color::white(), .run = paint},
+        {.call = "generateMipmaps", .level = 1, .expected = colors[0], .run = [&](Device::Image image) { device().generateMipmaps(image); }},
+    };
+    // clang-format on
+    const auto isCopied = [&](std::size_t index) { return capabilities().getFormat(static_cast<Device::PixelFormat>(index)).blockCopies && ImageInfo::getBlock(static_cast<Device::PixelFormat>(index)).width == 4; };
+    const auto formats = std::views::iota(std::size_t{0}, Device::kPixelFormatCount);
+    const auto copied = std::ranges::find_if(formats, isCopied);
+    Device::Buffer blocks;
+    if (copied != formats.end()) {
+        const auto format = static_cast<Device::PixelFormat>(*copied);
+        const test::CompressedBlocks::Block block = test::CompressedBlocks::make(format);
+        // The images start with blocks of zeros, which lie behind the blocks that the edit copies.
+        std::vector<std::byte> bytes = makeBlockRows(format, block.bytes, 8, 8);
+        bytes.resize(bytes.size() * 2);
+        blocks = device().makeBuffer({.data = bytes, .usage = {.storage = true, .copySource = true}, .label = "haylen-test-blocks"});
+        edits.push_back({.call = "copyBlocks", .format = format, .expected = block.sampled, .run = [&](Device::Image image) { device().copyBlocks(blocks, 0, image, 0, 0); }});
+    }
+
+    for (const Edit& edit : edits) {
+        std::array<Device::Image, 2> textures{};
+        std::ranges::generate(textures, [&] { return makeImage({.width = 8, .height = 8, .mipLevels = 2, .format = edit.format, .kind = Device::ImageKind::Dynamic, .label = "haylen-test-paired"}); });
+        if (edit.format == Device::PixelFormat::Rgba8) {
+            const std::vector<std::byte> texels = fill(colors, 64);
+            const std::span<const std::byte> all(texels);
+            const std::array<Device::ImageWrite, 4> writes{{
+                {.image = textures[0], .region = {0, 0, 8, 8}, .pixels = all.first(256)},
+                {.image = textures[1], .region = {0, 0, 8, 8}, .pixels = all.subspan(256, 256)},
+                {.image = textures[0], .mipLevel = 1, .region = {0, 0, 4, 4}, .pixels = all.last(64)},
+                {.image = textures[1], .mipLevel = 1, .region = {0, 0, 4, 4}, .pixels = all.last(64)},
+            }};
+            device().writeImages(writes);
+        } else {
+            std::ranges::for_each(textures, [&](Device::Image image) { device().copyBlocks(blocks, 3 * kBlockLevelBytes, image, 0, 0); });
+        }
+
+        const std::array<float, 4> lookup{static_cast<float>(edit.level), 0.0F, 0.0F, 1.0F};
+        const Pixels before = sampleAll("paired", textures, sampler, lookup, 1, 2);
+        edit.run(textures[0]);
+        const Pixels after = sampleAll("paired", textures, sampler, lookup, 1, 2);
+        EXPECT_TRUE(isNear(after.at(0, 0), edit.expected, 3)) << edit.call << " did not reach its texture.";
+        EXPECT_EQ(after.at(0, 1).toHex(), before.at(0, 1).toHex()) << edit.call << " changed another texture.";
+    }
+
+    device().destroy(blocks);
 }
 
 // Each cube of a cube array reads the face that a draw asks for, on a device with cube arrays, and a device without them refuses one.

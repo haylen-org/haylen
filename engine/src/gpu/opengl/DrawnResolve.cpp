@@ -69,7 +69,7 @@ void DrawnResolve::prepare(Gl::Enum format, int width, int height) {
 
     release();
     gl.genTextures(1, &texture);
-    state.bindTexture(0, Gl::kTexture2d, texture);
+    state.editTexture(Gl::kTexture2d, texture);
     gl.texStorage2D(Gl::kTexture2d, 1, format, width, height);
     gl.texParameteri(Gl::kTexture2d, Gl::kTextureMaxLevel, 0);
 

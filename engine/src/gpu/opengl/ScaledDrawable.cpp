@@ -68,7 +68,7 @@ void ScaledDrawable::resize(const Surface::Size& value) {
 // A window of one sample draws straight into the texture that `present` reads, and a multisampled one resolves into it first.
 void ScaledDrawable::makeTargets() {
     gl.genTextures(1, &texture);
-    state.bindTexture(0, Gl::kTexture2d, texture);
+    state.editTexture(Gl::kTexture2d, texture);
     gl.texStorage2D(Gl::kTexture2d, 1, Gl::kRgba8, size.width, size.height);
     depthStencil = makeRenderbuffer(Gl::kDepth24Stencil8);
 

@@ -291,6 +291,23 @@ void main() {
 }
 @end
 
+// Reads two textures at a mip level, the first in the upper half of the viewport and the second in the lower one.
+@fs paired_fs
+@include_block sample_params
+layout(binding=0) uniform texture2D upper_texture;
+layout(binding=1) uniform texture2D lower_texture;
+layout(binding=0) uniform sampler paired_sampler;
+
+in vec2 uv;
+out vec4 frag_color;
+
+void main() {
+    vec4 upper = textureLod(sampler2D(upper_texture, paired_sampler), uv, lookup.x);
+    vec4 lower = textureLod(sampler2D(lower_texture, paired_sampler), uv, lookup.x);
+    frag_color = uv.y < 0.5 ? upper : lower;
+}
+@end
+
 // Samples a stream frame at its base level, with the coordinates scaled by w.
 @fs frame_fs
 @include_block sample_params
@@ -571,6 +588,7 @@ void main() {
 @program depth plane_vs depth_fs
 @program views views_vs plane_fs
 @program textured fullscreen_vs textured_fs
+@program paired fullscreen_vs paired_fs
 @program frame fullscreen_vs frame_fs
 @program implicit fullscreen_vs implicit_fs
 @program array fullscreen_vs array_fs

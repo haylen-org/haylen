@@ -31,7 +31,7 @@ Gl::Uint FramebufferCache::get(const Key& key, std::string_view label) {
 bool FramebufferCache::takesViews(int views) {
     Gl::Uint texture = 0;
     gl.genTextures(1, &texture);
-    state.bindTexture(0, Gl::kTexture2dArray, texture);
+    state.editTexture(Gl::kTexture2dArray, texture);
     gl.texStorage3D(Gl::kTexture2dArray, 1, Gl::kRgba8, 1, 1, views);
 
     Gl::Uint framebuffer = 0;

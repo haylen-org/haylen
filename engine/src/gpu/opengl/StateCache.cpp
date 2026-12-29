@@ -487,14 +487,24 @@ void StateCache::bindTexture(std::size_t unit, Gl::Enum target, Gl::Uint texture
         return;
     }
 
-    if (activeUnit != unit) {
-        activeUnit = unit;
-        gl.activeTexture(Gl::kTexture0 + static_cast<Gl::Enum>(unit));
-    }
-
+    activateUnit(unit);
     current.target = target;
     current.texture = texture;
     gl.bindTexture(target, texture);
+}
+
+void StateCache::editTexture(Gl::Enum target, Gl::Uint texture) {
+    activateUnit(0);
+    bindTexture(0, target, texture);
+}
+
+void StateCache::activateUnit(std::size_t unit) {
+    if (activeUnit == unit) {
+        return;
+    }
+
+    activeUnit = unit;
+    gl.activeTexture(Gl::kTexture0 + static_cast<Gl::Enum>(unit));
 }
 
 void StateCache::bindSampler(std::size_t unit, Gl::Uint sampler) {

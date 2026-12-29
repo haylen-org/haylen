@@ -119,7 +119,10 @@ class StateCache final {
     void setReadFramebufferLost(bool value);
     void bindDrawFramebuffer(Gl::Uint framebuffer);
     void bindReadFramebuffer(Gl::Uint framebuffer);
+    // Binds the texture that a draw reads through the unit, which may leave another unit active, so a call that changes a texture follows `editTexture` instead.
     void bindTexture(std::size_t unit, Gl::Enum target, Gl::Uint texture);
+    // Binds a texture that the next calls make, fill or set up, which act on the active unit, whichever unit the last draw left active.
+    void editTexture(Gl::Enum target, Gl::Uint texture);
     void bindSampler(std::size_t unit, Gl::Uint sampler);
 
     // Drops a deleted object from the bindings, since OpenGL may give its name to a new object.
@@ -154,6 +157,7 @@ class StateCache final {
         Gl::Uint parameter = 0;
     };
 
+    void activateUnit(std::size_t unit);
     static void toggle(Gl& functions, Gl::Enum capability, bool value);
     [[nodiscard]] static bool hasSameOperations(const StencilFace& first, const StencilFace& second) noexcept;
     [[nodiscard]] Gl::Uint& getBufferBinding(Gl::Enum target) noexcept;

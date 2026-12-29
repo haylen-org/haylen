@@ -643,7 +643,7 @@ Gl::Uint Device::makeRenderbuffer(const ImageDesc& desc, const Conversions::Pixe
 Gl::Uint Device::makeMultisampledTexture(const ImageDesc& desc, const Conversions::Pixel& pixel) {
     Gl::Uint name = 0;
     gl.genTextures(1, &name);
-    state.bindTexture(0, Gl::kTexture2dMultisample, name);
+    state.editTexture(Gl::kTexture2dMultisample, name);
     gl.texStorage2DMultisample(Gl::kTexture2dMultisample, desc.sampleCount, pixel.internalFormat, desc.width, desc.height, 1);
     return name;
 }
@@ -651,7 +651,7 @@ Gl::Uint Device::makeMultisampledTexture(const ImageDesc& desc, const Conversion
 Gl::Uint Device::makeTexture(const ImageDesc& desc, const Conversions::Pixel& pixel, Gl::Enum target) {
     Gl::Uint name = 0;
     gl.genTextures(1, &name);
-    state.bindTexture(0, target, name);
+    state.editTexture(target, name);
 
     if (desc.type == TextureType::Flat || desc.type == TextureType::Cube) {
         gl.texStorage2D(target, desc.mipLevels, pixel.internalFormat, desc.width, desc.height);
@@ -667,7 +667,7 @@ Gl::Uint Device::makeTexture(const ImageDesc& desc, const Conversions::Pixel& pi
 // The source is the address of the pixels, or their offset in the pixel unpack buffer while one is bound, and the faces of a cube follow one another in it.
 void Device::uploadLevel(const ImageRecord& record, int level, std::uintptr_t source) {
     const ImageInfo::Extent extent = record.description.getLevelExtent(level);
-    state.bindTexture(0, record.target, record.name);
+    state.editTexture(record.target, record.name);
 
     switch (record.description.type) {
     case TextureType::Flat:
@@ -718,7 +718,7 @@ void Device::uploadRegion(const ImageRecord& record, const ImageWrite& write, st
     const Conversions::Pixel& pixel = record.pixel;
     const Region& region = write.region;
     const auto* data = reinterpret_cast<const void*>(source);
-    state.bindTexture(0, record.target, record.name);
+    state.editTexture(record.target, record.name);
 
     switch (record.description.type) {
     case TextureType::Flat:
@@ -825,7 +825,7 @@ Device::Image Device::importFrame(ExternalFrame&& desc) try {
     description.frameFormat = FrameFormat::Rgba8;
     ImageRecord record{.target = target, .pixel = Conversions::getPixel(PixelFormat::Rgba8, gl.isDesktop()), .description = std::move(description), .frameImage = *image, .frameHold = std::move(hold)};
     gl.genTextures(1, &record.name);
-    state.bindTexture(0, target, record.name);
+    state.editTexture(target, record.name);
     try {
         frameBuffers->bindFrame(target, record.frameImage);
     } catch (...) {
@@ -853,7 +853,7 @@ Device::Image Device::importFrame(ExternalFrame&& desc) try {
 Device::Image Device::importPageFrame(const ExternalFrame& desc, const ImageRules::Description& description) {
     Gl::Uint name = 0;
     gl.genTextures(1, &name);
-    state.bindTexture(0, Gl::kTexture2d, name);
+    state.editTexture(Gl::kTexture2d, name);
     state.bindBuffer(Gl::kPixelUnpackBuffer, 0);
     if (gl.texImageVideoFrame(static_cast<Gl::Uint>(desc.handle), desc.width, desc.height) == 0) {
         gl.deleteTextures(1, &name);
@@ -883,7 +883,7 @@ Device::Image Device::makeView(const ViewDesc& desc) {
     gl.textureView(name, target, image.name, image.pixel.internalFormat, static_cast<Gl::Uint>(desc.baseMipLevel), static_cast<Gl::Uint>(desc.mipLevels), static_cast<Gl::Uint>(desc.baseLayer), static_cast<Gl::Uint>(layers));
 
     // The view names its last level itself, as the textures of the device do.
-    state.bindTexture(0, target, name);
+    state.editTexture(target, name);
     gl.texParameteri(target, Gl::kTextureMaxLevel, desc.mipLevels - 1);
     debug.label(Gl::kTexture, name, desc.label);
 
@@ -1377,7 +1377,7 @@ void Device::copyBlocks(Buffer source, std::size_t offset, Image destination, in
     const auto rowBytes = static_cast<Gl::Sizei>(ImageInfo::getRowBytes(format, level.width));
     const Gl::Enum face = type == TextureType::Cube ? Gl::kTextureCubeMapPositiveX + static_cast<Gl::Enum>(layer) : image.target;
     state.bindBuffer(Gl::kPixelUnpackBuffer, from.name);
-    state.bindTexture(0, image.target, image.name);
+    state.editTexture(image.target, image.name);
 
     for (int row = 0; row < ImageInfo::getRowCount(format, level.height); ++row) {
         const int top = row * blockHeight;
@@ -1473,7 +1473,7 @@ void Device::generateMipmaps(Image image) {
     const ImageRecord& record = images.get(image.id);
     ImageRules::checkMipmaps(record.description, capabilities);
     rules.generateMipmaps();
-    state.bindTexture(0, record.target, record.name);
+    state.editTexture(record.target, record.name);
     gl.generateMipmap(record.target);
 }
 
