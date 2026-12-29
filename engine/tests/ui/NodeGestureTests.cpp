@@ -1,0 +1,90 @@
+#include <gtest/gtest.h>
+
+#include <memory>
+#include <numbers>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "haylen/core/Json.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/ui/Component.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "support/UiFixture.hpp"
+
+namespace haylen::ui {
+
+class NodeGestureTest : public ::testing::Test, public test::UiFixture {
+  protected:
+    using Type = platform::Event::Type;
+    using Notice = Component::Notice;
+
+    std::shared_ptr<Gui> mountListening(const std::string& json, std::string_view id, const std::vector<Notice>& notices) {
+        std::shared_ptr<Gui> gui = getUi().createGui(core::Json::parse(json), Placement::Screen);
+        for (const Notice notice : notices) {
+            gui->listen(id, notice, true);
+        }
+
+        getUi().mount(gui, 0);
+        frames(2);
+        clearEvents();
+        return gui;
+    }
+
+    void move(std::uint64_t id, math::Vec2 point) {
+        touch(Type::TouchMoved, id, point);
+        frames();
+    }
+};
+
+// Two fingers on a card, one of them on a button inside it, pinch the card: the button never clicks, and the card hears how far they part and turn, and that the pinch ended.
+TEST_F(NodeGestureTest, PinchesACardWithTwoFingers) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "map", "width": 400, "height": 300, "children": [{"kind": "button", "id": "pin", "text": "Pin"}]}]})", "map", {Notice::PinchStart, Notice::Pinch, Notice::PinchEnd});
+    const math::Vec2 first = getBounds(*gui, "pin").getCenter();
+    const math::Vec2 second = first + math::Vec2{100.0F, 0.0F};
+    touch(Type::TouchBegan, 1, first);
+    frames(2);
+    touch(Type::TouchBegan, 2, second);
+    frames(2);
+    EXPECT_EQ(countEvents("map:pinchStart"), 1U);
+
+    move(2, first + math::Vec2{200.0F, 0.0F});
+    EXPECT_FLOAT_EQ(findLastEvent("pinch").value.at("scale").get<float>(), 2.0F);
+    EXPECT_NEAR(findLastEvent("pinch").value.at("deltaX").get<float>(), 50.0F, 0.01F);
+    move(2, first + math::Vec2{0.0F, 200.0F});
+    EXPECT_NEAR(findLastEvent("pinch").value.at("rotation").get<float>(), std::numbers::pi_v<float> * 0.5F, 0.001F);
+
+    // Fingers at rest tell nothing.
+    const std::size_t told = countEvents("map:pinch");
+    frames(5);
+    EXPECT_EQ(countEvents("map:pinch"), told);
+
+    touch(Type::TouchEnded, 1, first);
+    frames(2);
+    EXPECT_EQ(countEvents("map:pinchEnd"), 1U);
+    EXPECT_EQ(findLastEvent("pinchEnd").value.at("cancelled"), false);
+    touch(Type::TouchEnded, 2, first + math::Vec2{0.0F, 200.0F});
+    frames(2);
+    EXPECT_EQ(countEvents("map:pinchEnd"), 1U);
+    EXPECT_EQ(countEvents("pin:click"), 0U);
+}
+
+// A pinch inside a scroll holds the content, and a node that hides in the middle of it ends it as cancelled.
+TEST_F(NodeGestureTest, HoldsTheScrollAroundAPinchAndEndsItWithTheNode) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "id": "page", "height": 300, "children": [{"kind": "column", "children": [{"kind": "card", "id": "map", "width": 400, "height": 280}, )" + labels(40) + "]}]}]}", "map", {Notice::PinchStart, Notice::PinchEnd});
+    const float top = getBounds(*gui, "map").y;
+    const math::Vec2 center = getBounds(*gui, "map").getCenter();
+    touch(Type::TouchBegan, 1, center);
+    touch(Type::TouchBegan, 2, center + math::Vec2{80.0F, 0.0F});
+    frames(2);
+    move(1, center - math::Vec2{0.0F, 80.0F});
+    move(2, center + math::Vec2{80.0F, -80.0F});
+    EXPECT_EQ(countEvents("map:pinchStart"), 1U);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "map").y, top);
+
+    gui->set("map", {{"visible", false}});
+    frames(2);
+    EXPECT_EQ(findLastEvent("pinchEnd").value.at("cancelled"), true);
+}
+
+} // namespace haylen::ui

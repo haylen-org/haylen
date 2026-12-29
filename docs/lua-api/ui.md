@@ -5246,6 +5246,9 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `longPress` | `x`, `y` (numbers), `button`, `item` (string), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A press rested on the node for the theme `longPressDuration`, or the keyboard, a gamepad, a remote or a screen reader gave it a long press, as [long presses and double clicks](#long-presses-and-double-clicks) describe. |
 | `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button`, `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
 | `release` | `x`, `y` (numbers), `button`, `inside` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
+| `pinchStart` | `x`, `y` (numbers) | A second finger landed on the node, or on a node inside it, while the first one still pressed. The point is the middle between the two. |
+| `pinch` | `x`, `y`, `deltaX`, `deltaY`, `scale`, `rotation` (numbers) | A finger of the pinch moved, at most once per frame. The value `scale` is how far the fingers are apart as a share of where they started, always above `0`, `rotation` is how far they turned since then, in radians from -π to π and positive clockwise on the screen, and `deltaX` and `deltaY` are how far their middle moved since the last event of the pinch. |
+| `pinchEnd` | `x`, `y`, `scale`, `rotation` (numbers), `cancelled` (boolean) | A finger lifted. The value `cancelled` is `true` when the system or a node that went away took the fingers instead. |
 | `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
 | `key` | `key` (string), `down`, `repeat`, `shift`, `control`, `alt`, `super` (booleans) | A key that the node names in its `keys` went down, repeated or went up. |
 | `action` | `action` (string), `down` (boolean) | A navigation action that the node names in its `actions` went down or up. |
@@ -5326,6 +5329,26 @@ ui.mount(ui.column{
             event.gui:set('readout', {text = 'Options of ' .. event.item .. ', from ' .. (event.device or 'the focus') .. '.'})
         end,
     },
+})
+```
+
+#### Pinches
+
+Two fingers pinch the innermost node under both of them that listens to `pinchStart`, `pinch` or `pinchEnd`. Both fingers then belong to that node until one lifts: a button that the first finger pressed lets go without a click, and no area around the node scrolls. A finger that already scrolls, drags or holds a touch control starts no pinch. The gestures of the game in [`haylen.input`](input.md#gestures) report the same `scale` and `rotation` for a pinch outside the GUIs.
+
+A pinch needs a touch screen. Offer the wheel, a slider or buttons for the same change on the other devices.
+
+```lua
+local ui = require('haylen.ui')
+
+local size = 1
+ui.mount(ui.card{id = 'map', width = 400, height = 300, anchor = 'center',
+    onPinch = function(event)
+        local shape = event.gui:transform('map')
+        shape.scale = size * event.scale
+        shape.rotation = event.rotation
+    end,
+    onPinchEnd = function(event) size = size * event.scale end,
 })
 ```
 

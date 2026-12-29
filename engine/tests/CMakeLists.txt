@@ -903,6 +903,7 @@ set(HAYLEN_TEST_SOURCES
   ui/MountLinkTests.cpp
   ui/NativeViewTests.cpp
   ui/NavigationResumeTests.cpp
+  ui/NodeGestureTests.cpp
   ui/NodeKeyTests.cpp
   ui/NestedScrollTests.cpp
   ui/NodeStateTests.cpp

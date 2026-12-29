@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/input/Gesture.hpp"
+#include "haylen/input/PinchMotion.hpp"
 #include "haylen/input/PressSeries.hpp"
 #include "haylen/input/Settings.hpp"
 #include "haylen/input/Touch.hpp"
@@ -74,18 +75,6 @@ class GestureRecognizer final {
     void setSettings(const Settings& value);
 
   private:
-    // The least design units between two fingers that spread and turn. Closer ones, such as those that meet in one point, have no spread to divide by and no direction to turn from.
-    static constexpr float kLeastSpread = 8.0F;
-
-    // Where the two fingers of a pinch began, how far apart, at which angle from the first finger to the second and around which center, and the scale and the rotation that they reached.
-    struct Pinch {
-        float spread = 0.0F;
-        float angle = 0.0F;
-        math::Vec2 center{};
-        float scale = 1.0F;
-        float rotation = 0.0F;
-    };
-
     struct Pointer {
         math::Vec2 start;
         math::Vec2 position{};
@@ -110,7 +99,7 @@ class GestureRecognizer final {
     std::map<std::uint64_t, Pointer> pointers;
     std::optional<Pointer> mouse;
     std::optional<std::pair<double, math::Vec2>> lastTap;
-    std::optional<Pinch> pinch;
+    std::optional<PinchMotion> pinch;
     std::vector<const Touch*> fingers;
     double time = 0.0;
 };

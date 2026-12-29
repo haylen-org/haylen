@@ -21,6 +21,7 @@
 #include "haylen/core/TypeDescriptor.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/input/PinchMotion.hpp"
 #include "haylen/math/Insets.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -213,6 +214,9 @@ class Component {
         ScrollStart,
         OffsetChange,
         ScrollEnd,
+        PinchStart,
+        Pinch,
+        PinchEnd,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -360,6 +364,45 @@ class Component {
 
         static void describe(core::TypeBuilder<Scrolled>& type) {
             type.name("ComponentScrolled").category(core::TypeDescriptor::Category::Event).field<&Scrolled::deltaX>("deltaX").field<&Scrolled::deltaY>("deltaY");
+        }
+    };
+
+    // Two fingers that pinch the node: the middle between them in design units, how far it moved since the last event of the pinch, how far the fingers are apart as a share of where they started and how far they turned since then, in radians from -π to π and positive clockwise on the screen. The end tells whether the system or a node that went away took the fingers instead of the person lifting one.
+    struct PinchStarted {
+        static constexpr std::string_view kName = "pinchStart";
+
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(core::TypeBuilder<PinchStarted>& type) {
+            type.name("ComponentPinchStarted").category(core::TypeDescriptor::Category::Event).field<&PinchStarted::x>("x").field<&PinchStarted::y>("y");
+        }
+    };
+    struct Pinched {
+        static constexpr std::string_view kName = "pinch";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        float deltaX = 0.0F;
+        float deltaY = 0.0F;
+        float scale = 1.0F;
+        float rotation = 0.0F;
+
+        static void describe(core::TypeBuilder<Pinched>& type) {
+            type.name("ComponentPinched").category(core::TypeDescriptor::Category::Event).field<&Pinched::x>("x").field<&Pinched::y>("y").field<&Pinched::deltaX>("deltaX").field<&Pinched::deltaY>("deltaY").field<&Pinched::scale>("scale").field<&Pinched::rotation>("rotation");
+        }
+    };
+    struct PinchEnded {
+        static constexpr std::string_view kName = "pinchEnd";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        float scale = 1.0F;
+        float rotation = 0.0F;
+        bool cancelled = false;
+
+        static void describe(core::TypeBuilder<PinchEnded>& type) {
+            type.name("ComponentPinchEnded").category(core::TypeDescriptor::Category::Event).field<&PinchEnded::x>("x").field<&PinchEnded::y>("y").field<&PinchEnded::scale>("scale").field<&PinchEnded::rotation>("rotation").field<&PinchEnded::cancelled>("cancelled");
         }
     };
 
@@ -833,6 +876,11 @@ class Component {
     }
     void setListening(Notice notice, bool value) noexcept;
 
+    // Whether something listens to any event of a pinch, so the node wants the two fingers of one.
+    [[nodiscard]] bool isListeningToPinch() const noexcept {
+        return isListening(Notice::PinchStart) || isListening(Notice::Pinch) || isListening(Notice::PinchEnd);
+    }
+
     // Whether drag and drop moves the node itself, which the pointer drags or on which payloads drop, unlike a kind that moves entries of its own.
     [[nodiscard]] bool isDragNode() const noexcept {
         return !hasDragEntries() && (common.draggable || !common.accepts.empty());
@@ -1104,7 +1152,7 @@ class Component {
         return 1U << static_cast<unsigned>(notice);
     }
     [[nodiscard]] bool isListeningToPointer() const noexcept {
-        return (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::LongPress) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
+        return isListeningToPinch() || (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::LongPress) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
     }
     void readAccepts(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeAccepts(std::string_view name) const;
@@ -1124,6 +1172,10 @@ class Component {
 
     // Reports a pointer that rested on the node, or accept, the menu key or a screen reader that gave a control of the node a long press.
     void reportLongPress(Context& context);
+
+    // Reports the two fingers that pinch the node, whose drag it keeps from the areas around it, and the end of the pinch.
+    void reportPinch(Context& context);
+    void endPinch(Context& context, bool cancelled);
 
     // Whether the node takes the focus itself so the keyboard, gamepads, remotes and screen readers reach the long press it listens to: it is no control and no touch control, and nothing inside it took the focus in the frame.
     [[nodiscard]] bool focusesForLongPress(const FocusNavigator& focus, std::size_t firstTarget) const;
@@ -1289,6 +1341,9 @@ class Component {
     double hoverStarted = -1.0;
     std::uint32_t listening = 0;
 
+    // The pinch on a node that listens to one, while two fingers hold it.
+    std::unique_ptr<input::PinchMotion> pinch;
+
     // Whether a payload that the node accepts lay over it in the last frame.
     bool dragOver = false;
 
@@ -1360,7 +1415,7 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 21> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}}};
+    static constexpr std::array<Entry, 24> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}}};
 };
 
 } // namespace haylen::core

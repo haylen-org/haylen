@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cmath>
-#include <numbers>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -191,33 +190,15 @@ void GestureRecognizer::recognizePinch(const Input& input) {
     // The finger that touched first leads, so the angle of the pinch never flips with the order the platform lists the touches in.
     const Touch& lead = fingers[0]->id < fingers[1]->id ? *fingers[0] : *fingers[1];
     const Touch& other = &lead == fingers[0] ? *fingers[1] : *fingers[0];
-    const math::Vec2 between = other.position - lead.position;
-    const float spread = between.getLength();
-    const float angle = between.getAngle();
-    const math::Vec2 center = (lead.position + other.position) * 0.5F;
-    const bool apart = spread >= kLeastSpread;
 
     // A finger that lands in the frame in which another one lifts starts a pinch of its own.
-    if (lead.phase == TouchPhase::Began || other.phase == TouchPhase::Began) {
-        pinch.reset();
+    if (!pinch || lead.phase == TouchPhase::Began || other.phase == TouchPhase::Began) {
+        pinch.emplace();
     }
 
-    if (!pinch) {
-        if (!apart) {
-            return;
-        }
-
-        pinch = Pinch{.spread = spread, .angle = angle, .center = center};
-    }
-
-    // Fingers that come too close go on moving the center, and the scale and the rotation wait until they part again.
-    if (apart) {
-        pinch->scale = spread / pinch->spread;
-        pinch->rotation = std::remainder(angle - pinch->angle, 2.0F * std::numbers::pi_v<float>);
-    }
-
-    if (lead.phase == TouchPhase::Moved || other.phase == TouchPhase::Moved) {
-        gestures.push_back({.type = Gesture::kPinch, .position = center, .delta = center - pinch->center, .scale = pinch->scale, .rotation = pinch->rotation});
+    const bool began = pinch->move(lead.position, other.position);
+    if (began && (lead.phase == TouchPhase::Moved || other.phase == TouchPhase::Moved)) {
+        gestures.push_back({.type = Gesture::kPinch, .position = pinch->getCenter(), .delta = pinch->getTravel(), .scale = pinch->getScale(), .rotation = pinch->getRotation()});
     }
 }
 

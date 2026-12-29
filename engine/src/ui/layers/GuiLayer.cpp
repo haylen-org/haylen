@@ -519,6 +519,12 @@ GestureInterest GuiLayer::getInterest(const Target& target, const PointerEvent& 
     GestureInterest interest = node->getGestureInterest(down);
     interest.tap = interest.tap || target.part != 0;
 
+    // A node that hears a pinch holds the press of the first finger, as every view that pinches does.
+    if (node->isListeningToPinch()) {
+        interest.pinches = true;
+        interest.tap = true;
+    }
+
     // A source of drag and drop that hears long presses hears the one that lifts it, so the drag goes on from there.
     if (node->isListening(Component::Notice::LongPress) && backend.getPressButton(down) == input::MouseButton::Left) {
         interest.longPress = interest.longPress || !interest.dragSource;
@@ -674,7 +680,7 @@ bool GuiLayer::holdFocused(Press& record, const PointerEvent& event) {
     return true;
 }
 
-// A finger that lands on a node that pinches while another finger holds a press on the same node makes a pinch: the node holds both fingers and wins both arenas, so no other node presses or scrolls with them.
+// A finger that lands on a node that pinches while another finger holds a press on the same node, or on a node inside it whose press no gesture took yet, makes a pinch: the node holds both fingers and wins both arenas, so no other node presses or scrolls with them.
 bool GuiLayer::startPinch(Press& record, const PointerEvent& down, std::size_t count) {
     if (down.device != PointerEvent::Device::Touch || !record.pinchMember) {
         return false;
@@ -684,7 +690,7 @@ bool GuiLayer::startPinch(Press& record, const PointerEvent& down, std::size_t c
     const Press* partner = nullptr;
     for (const Press& other : presses) {
         const bool finger = other.active && &other != &record && other.device == PointerEvent::Device::Touch;
-        if (finger && other.pinchMember && other.members[*other.pinchMember].isSame(target) && (other.holder.isSame(target) || other.pressed.isSame(target))) {
+        if (finger && other.pinchMember && other.members[*other.pinchMember].isSame(target) && (other.holder.isSame(target) || other.pressed.isSame(target) || arena.isUndecided(other.device, other.id))) {
             partner = &other;
             break;
         }

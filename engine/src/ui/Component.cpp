@@ -151,7 +151,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
 }
 
@@ -1642,6 +1642,8 @@ void Component::reportPointer(Context& context) {
         }
     }
 
+    reportPinch(context);
+
     // A press comes before its long press, and its release after it.
     const bool held = pressedButton.has_value();
     if (held) {
@@ -1705,6 +1707,55 @@ void Component::reportPress(Context& context, bool over) {
     if (isListening(Notice::Release)) {
         context.emit(*this, Released{.x = point.x, .y = point.y, .button = std::string(getButtonName(button)), .inside = over, .pointer = readPointer(pointer)});
     }
+}
+
+// The finger that lies first in the state of the node leads, so the angle of the pinch never flips while the fingers stay.
+void Component::reportPinch(Context& context) {
+    if (!pointerState.isPinched() || !isListeningToPinch()) {
+        const std::optional<PointerState::Press>& lead = pointerState.getPress();
+        const std::optional<PointerState::Press>& other = pointerState.getPartner();
+        endPinch(context, (lead && lead->cancelled) || (other && other->cancelled));
+        return;
+    }
+
+    static_cast<void>(context.takeDrag(drawId, getBounds(), true));
+    static_cast<void>(context.takeDrag(drawId, getBounds(), false));
+    const math::Vec2 lead = pointerState.getPress()->position;
+    const math::Vec2 other = pointerState.getPartner()->position;
+    if (pinch == nullptr) {
+        input::PinchMotion started;
+        if (!started.move(lead, other)) {
+            return;
+        }
+
+        pinch = std::make_unique<input::PinchMotion>(started);
+        if (isListening(Notice::PinchStart)) {
+            const math::Vec2 center = context.toDesign(pinch->getCenter());
+            context.emit(*this, PinchStarted{.x = center.x, .y = center.y});
+        }
+
+        return;
+    }
+
+    const input::PinchMotion before = *pinch;
+    pinch->move(lead, other);
+    if (!isListening(Notice::Pinch) || *pinch == before) {
+        return;
+    }
+
+    const math::Vec2 center = context.toDesign(pinch->getCenter());
+    const math::Vec2 moved = pinch->getCenter() - before.getCenter();
+    context.emit(*this, Pinched{.x = center.x, .y = center.y, .deltaX = moved.x, .deltaY = moved.y, .scale = pinch->getScale(), .rotation = pinch->getRotation()});
+}
+
+void Component::endPinch(Context& context, bool cancelled) {
+    const std::unique_ptr<input::PinchMotion> ended = std::exchange(pinch, nullptr);
+    if (ended == nullptr || !isListening(Notice::PinchEnd)) {
+        return;
+    }
+
+    const math::Vec2 center = context.toDesign(ended->getCenter());
+    context.emit(*this, PinchEnded{.x = center.x, .y = center.y, .scale = ended->getScale(), .rotation = ended->getRotation(), .cancelled = cancelled});
 }
 
 void Component::reportLongPress(Context& context) {
@@ -1872,6 +1923,7 @@ void Component::stopDrawing(Context& context) {
     }
 
     dragOver = false;
+    endPinch(context, true);
 
     // A node that no longer draws is neither under the pointer, pressed nor focused.
     pointerState.clear();
