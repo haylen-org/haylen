@@ -8,6 +8,7 @@
     "start": {
         "previousPlane": "Previous plane",
         "nextPlane": "Next plane",
+        "quick": "Find other pilots",
         "practice": "Fly against bots",
         "host": "Invite a friend",
         "hostSquad": "Invite friends",
@@ -35,7 +36,9 @@
         "invite": "Tell your friend this code",
         "lost": "Connection lost",
         "returning": "Coming back to your plane",
-        "waiting": "The duel starts as soon as your friend is here.",
+        "searching": "Looking for another pilot",
+        "waiting": "The duel starts as soon as the other pilot is here.",
+        "here": "{name} is here",
         "code": "Invite code {code}",
         "leave": "Leave",
         "leaveTitle": "Leave the sky?",
@@ -55,6 +58,8 @@
     "failure": {
         "server": "The server did not answer. Check its address in the settings, and that this app may use your network.",
         "code": "No match with a free place answers to this code. Check it and try again.",
+        "version": "The others have another version of the game. Update the older one and try again.",
+        "removed": "The other pilot waited too long for you. Try again.",
         "full": "The sky is full right now. Try again in a moment.",
         "left": "The connection to the other side ended.",
         "differ": "The two sides no longer show the same match. Start a new one.",

@@ -1,4 +1,4 @@
--- The way into an online match: a lobby with an invite code for a duel or a squad, or the server of the arena. It makes the match once the player is in.
+-- The way into an online match: a lobby for a duel or a squad, with a friend by an invite code or with whoever plays now, or the server of the arena. It makes the match once the player is in.
 local haylen = require('haylen')
 local log = require('haylen.log')
 local net = require('haylen.net')
@@ -9,13 +9,16 @@ local Mirror = require('matches.mirror')
 local Prediction = require('matches.prediction')
 local RollbackMatch = require('matches.rollback-match')
 
--- A server that never answered within `patience` seconds is not there, while a player that it knows comes back on its own.
+-- A server that never answered within `patience` seconds is not there, while a player that it knows comes back on its own. The host of a duel waits as long for a pilot who came and never took off.
 local Entry = {lobbies = 'sky-arena.Lobbies', members = {duel = 2, squad = 8}, patience = 10}
+
+-- What the player reads for a lobby that ended or let nobody in. Every other reason is about the invite code.
+Entry.reasons = {versionMismatch = 'version', removed = 'removed', serverFull = 'full', sessionExpired = 'left'}
 Entry.__index = Entry
 
--- Takes the mode, the way in, `host`, `join` or `enter`, the invite code of a join, the address of the server and what the others see of the player.
+-- Takes the mode, the way in, `quick`, `host`, `join` or `enter`, the invite code of a join, the address of the server and what the others see of the player.
 function Entry.new(request, server, profile, owner)
-    local self = setmetatable({request = request, server = server, profile = profile, owner = owner, since = haylen.elapsed()}, Entry)
+    local self = setmetatable({request = request, server = server, profile = profile, owner = owner, since = haylen.elapsed(), arrivals = {}}, Entry)
     local peer = self:connect(request.way == 'enter' and 'arena' or 'lobby')
     if peer and request.way == 'enter' then
         self.match = Prediction.new(peer, profile)
@@ -57,16 +60,28 @@ function Entry:meet(peer)
         iceServers = {{urls = {'stun:' .. Address.join(host, port)}}},
         owner = self.owner,
     })
+    local mode, own = self.request.mode, {flying = false}
     if self.request.way == 'join' then
-        self.lobby = net.joinLobby(Entry.lobbies, self.request.code)
+        self.lobby = net.joinLobby(Entry.lobbies, self.request.code, {memberData = own})
+    elseif self.request.way == 'quick' then
+        self.lobby = net.joinOrHostLobby(Entry.lobbies, {filter = {mode = mode}, maxMembers = Entry.members[mode], memberData = own})
     else
-        self.lobby = net.hostLobby(Entry.lobbies, {maxMembers = Entry.members[self.request.mode], visibility = 'private', data = {mode = self.request.mode}})
+        self.lobby = net.hostLobby(Entry.lobbies, {maxMembers = Entry.members[mode], visibility = 'private', data = {mode = mode}, memberData = own})
     end
 end
 
 -- Returns the invite code of the lobby, or nothing in the arena and before the player is in.
 function Entry:code()
     return self.lobby and self.lobby.state == 'entered' and self.lobby.inviteCode or nil
+end
+
+-- Returns the name of a pilot who waits in the lobby with the player, or nothing while the player is alone.
+function Entry:companion()
+    for _, member in ipairs(self.lobby and self.lobby.members or {}) do
+        if member.id ~= self.lobby.localMember then
+            return member.name
+        end
+    end
 end
 
 -- A match of a lobby goes on between its players without the server of the lobby, so only its own end counts once it began.
@@ -76,18 +91,54 @@ function Entry:update()
     end
 
     self:goOn()
+    if self.lobby and self.match and self.lobby.state == 'entered' then
+        self:keepDoor()
+    end
     if self.match and self.match.ended then
         self.failure = self.match.ended
     elseif not self.lobby then
         self:watchServer()
-    elseif self.match then
+    elseif self.match and self.match.slot then
         return
     elseif self.connection.state == 'closed' then
         self:fail('server', self.connection.failure.message)
     elseif self.lobby.state == 'failed' or self.lobby.state == 'closed' then
-        self:fail('code', self.lobby.failure.message)
-    elseif self.lobby.state == 'entered' then
+        self:fail(Entry.reasons[self.lobby.failure.code] or 'code', self.lobby.failure.message)
+    elseif not self.match and self.lobby.state == 'entered' then
         self.match = self:open()
+    end
+end
+
+-- Tells the lobby that the player flies. The host of a duel locks the door once both pilots do, and makes room for another one when a pilot came and never took off.
+function Entry:keepDoor()
+    local lobby = self.lobby
+    if self.match.slot and not self.flying then
+        self.flying = true
+        lobby:replaceMemberData({flying = true})
+    end
+    if self.shut or lobby.owner ~= lobby.localMember or lobby.data.mode ~= 'duel' then
+        return
+    end
+
+    local flying = 0
+    for _, member in ipairs(lobby.members) do
+        if member.data.flying then
+            flying = flying + 1
+        elseif member.id ~= lobby.localMember then
+            self:await(member.id)
+        end
+    end
+    if flying == Entry.members.duel then
+        self.shut = true
+        lobby:lock()
+    end
+end
+
+function Entry:await(member)
+    self.arrivals[member] = self.arrivals[member] or haylen.elapsed()
+    if haylen.elapsed() - self.arrivals[member] > Entry.patience then
+        self.arrivals[member] = nil
+        self.lobby:removeMember(member)
     end
 end
 

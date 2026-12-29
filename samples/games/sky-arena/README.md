@@ -5,8 +5,8 @@ Haylen Aces is a game of planes for many players, written in Lua on top of Hayle
 | Mode | How it plays | Model | Who runs the match | How the players meet |
 | --- | --- | --- | --- | --- |
 | Fly now | An open sky of up to 48 pilots who come and go. Bots fill it up to 32 planes. | [Prediction](../../../docs/network/multiplayer.md#prediction-with-a-server) | The dedicated server. | The server itself. |
-| Duel | Two planes in a storm that closes in. The first one to win three rounds wins the match. | [Rollback](../../../docs/network/multiplayer.md#rollback) | Both players, each one all of it. | An invite code. |
-| With friends | Up to eight pilots gather stars for three minutes. Bots fill the sky up to six planes. | [Replicated state](../../../docs/network/multiplayer.md#replicated-state) | The player who hosts. | An invite code. |
+| Duel | Two planes in a storm that closes in. The first one to win three rounds wins the match. | [Rollback](../../../docs/network/multiplayer.md#rollback) | Both players, each one all of it. | Anybody who looks for a pilot, or an invite code. |
+| With friends | Up to eight pilots gather stars for three minutes. Bots fill the sky up to six planes. | [Replicated state](../../../docs/network/multiplayer.md#replicated-state) | The player who hosts. | Anybody who looks for pilots, or an invite code. |
 
 The rules, the bots and the drawing are the same code in every mode. Only the file of the model changes. A desktop, a phone and a page play in one match, because pages reach the server over WebSocket, native apps over UDP, and the server joins both in the same lobbies and in the same arena.
 
@@ -40,11 +40,13 @@ The settings of the game hold the address of the server, which is empty until th
 
 A match against bots stands still while the app is not active, such as under a call or the app switcher. An online match flies on, because the other players do. A player of the arena whose connection drops keeps the plane and its stars for a minute, while a bot flies on, and comes back to it as soon as the network is back, in the page of a browser too.
 
+The button "Find other pilots" joins a public lobby with a free place, or hosts one that the next player finds. The two pilots of a duel tell the lobby that they fly, and the host then locks it. A pilot who came and never took off within ten seconds loses the place, so another one can come. Players with another version of the game never meet, and an invite code of theirs says which side to update.
+
 To play a duel or a match with friends, one player opens the mode and invites, which shows a code. The other one opens a mode, types the code and joins. The lobby knows its mode, so a code works from both screens.
 
 ### Start a match from the command line
 
-The launch arguments open a match without the menus, which helps to try a change with two players at once. `--mode` takes `arena`, `duel` or `squad`, and `--play` takes `practice`, `host`, `join` or `enter`. A join also takes `--code`, and `--server` gives the address of the server for this run alone, with its first port after a colon when it is not `7400`.
+The launch arguments open a match without the menus, which helps to try a change with two players at once. `--mode` takes `arena`, `duel` or `squad`, and `--play` takes `practice`, `quick`, `host`, `join` or `enter`. A join also takes `--code`, and `--server` gives the address of the server for this run alone, with its first port after a colon when it is not `7400`.
 
 ```sh
 haylen app run samples/games/sky-arena -- --mode duel --play host --server 127.0.0.1

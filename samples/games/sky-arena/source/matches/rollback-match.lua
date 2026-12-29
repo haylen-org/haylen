@@ -130,7 +130,8 @@ function RollbackMatch:receive()
         if event.kind == 'joined' then
             self.peer:send(event.player, Profile.pack(self.profile))
         elseif event.kind == 'left' then
-            self.ended = self.ended or 'left'
+            -- A pilot who left before the duel began makes room for the next one.
+            self.ended = self.ended or event.player == self.other and 'left' or nil
         elseif not self.ended and not self:read(event.player, event.data) then
             self.ended = 'damaged'
             self.peer:disconnect(event.player)

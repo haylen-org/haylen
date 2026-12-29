@@ -8,6 +8,7 @@
     "start": {
         "previousPlane": "Avião anterior",
         "nextPlane": "Próximo avião",
+        "quick": "Achar outros pilotos",
         "practice": "Voar contra robôs",
         "host": "Convidar um amigo",
         "hostSquad": "Convidar amigos",
@@ -35,7 +36,9 @@
         "invite": "Passe este código ao seu amigo",
         "lost": "Conexão perdida",
         "returning": "Voltando ao seu avião",
-        "waiting": "O duelo começa assim que o seu amigo chegar.",
+        "searching": "Procurando outro piloto",
+        "waiting": "O duelo começa assim que o outro piloto chegar.",
+        "here": "{name} chegou",
         "code": "Código do convite {code}",
         "leave": "Sair",
         "leaveTitle": "Sair do céu?",
@@ -55,6 +58,8 @@
     "failure": {
         "server": "O servidor não respondeu. Confira o endereço nos ajustes e se este app pode usar a sua rede.",
         "code": "Nenhuma partida com lugar livre atende por este código. Confira e tente de novo.",
+        "version": "Os outros têm outra versão do jogo. Atualize a mais antiga e tente de novo.",
+        "removed": "O outro piloto esperou demais por você. Tente de novo.",
         "full": "O céu está cheio agora. Tente de novo daqui a pouco.",
         "left": "A conexão com o outro lado terminou.",
         "differ": "Os dois lados não mostram mais a mesma partida. Comece uma nova.",

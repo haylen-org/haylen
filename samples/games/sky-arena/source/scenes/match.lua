@@ -23,7 +23,7 @@ local widgets = require('ui.widgets')
 local Match = {patience = 2.5}
 Match.__index = Match
 
--- Takes the mode, the way in, `practice`, `host`, `join` or `enter`, the invite code of a join and the check that plays the match by itself, when there is one.
+-- Takes the mode, the way in, `practice`, `quick`, `host`, `join` or `enter`, the invite code of a join and the check that plays the match by itself, when there is one.
 function Match.new(request)
     return setmetatable({request = request, waited = 0, controls = Controls.new()}, Match)
 end
@@ -158,7 +158,9 @@ function Match:explain(dt)
     self.waited = self.waited + dt
     self.notice:set('instead', {visible = failure ~= nil or (self.request.way == 'enter' and self.waited > Match.patience)})
     local answered = self.match and (self.entry.lobby or self.match.host)
-    local state = failure or code and self.request.way == 'host' and 'invite' or answered and 'joining' or 'connecting'
+    local companion = self.entry:companion()
+    local alone = code and not companion and (self.request.way == 'host' and 'invite' or self.request.way == 'quick' and 'searching')
+    local state = failure or alone or answered and 'joining' or 'connecting'
     if state == self.explained then
         return
     end
@@ -170,7 +172,8 @@ function Match:explain(dt)
     end
     self.notice:set('title', {text = widgets.text('match.' .. (failure and 'failed' or state))})
     self.notice:set('code', {visible = state == 'invite', text = code or ''})
-    self.notice:set('text', {visible = failure ~= nil or state == 'invite', text = widgets.text(failure and 'failure.' .. failure or 'match.waiting')})
+    local text = failure and 'failure.' .. failure or alone and 'match.waiting' or 'match.here'
+    self.notice:set('text', {visible = failure ~= nil or alone or companion ~= nil, text = widgets.text(text, {name = companion})})
     self.notice:set('busy', {visible = not failure})
     self.notice:command(failure and 'practice' or 'cancel', 'focus')
 end

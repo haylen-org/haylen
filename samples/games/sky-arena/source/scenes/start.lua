@@ -1,4 +1,4 @@
--- The ways into a duel or a squad: with friends by an invite code, or alone against bots.
+-- The ways into a duel or a squad: with whoever plays now, with friends by an invite code, or alone against bots.
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
@@ -43,7 +43,7 @@ function Start:enter()
             end, {variant = 'default', sound = 'back'}),
         },
     }, {owner = self})
-    self.gui:command(self.online and 'host' or 'practice', 'focus')
+    self.gui:command(self.online and 'quick' or 'practice', 'focus')
 end
 
 function Start:way(way, key, variant)
@@ -55,7 +55,8 @@ end
 -- A friend plays from the code that the host reads out, which the other one types here. Both need a server to meet at.
 function Start:invitation()
     return {
-        self:way('host', self.mode == 'squad' and 'start.hostSquad' or 'start.host'),
+        self:way('quick', 'start.quick'),
+        self:way('host', self.mode == 'squad' and 'start.hostSquad' or 'start.host', 'default'),
         ui.row{
             gap = 18,
             ui.textField{
