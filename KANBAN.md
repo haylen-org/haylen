@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (28 tasks) | DOING (44 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (122 tasks) | DONE (584 tasks, 30 days) |
+| TODO (28 tasks) | DOING (45 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (122 tasks) | DONE (584 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-830 · Um passeio do Haylen Bolts parou uma vez com "The matrix has no inverse"](#kb-830)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-871 · A engine segue o caminho conhecido onde fazer diferente não traz ganho medido](#kb-871)**<br>🔴 critical · `refactor` · 8/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-829 · O ângulo de um degradê da interface usa radianos, como todo o resto do Lua](#kb-829)**<br>🟡 medium · `refactor` · 3/10 |
@@ -40,15 +40,15 @@
 | — | **[KB-879 · Um toque rápido no gatilho do controle sempre conta](#kb-879)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-784 · O CI guarda as etapas compiladas dos shaders no bucket](#kb-784)**<br>🟠 high · `chore` · 3/10 | **[KB-461 · Os samples de stress viram uma categoria do projeto de testes, e os samples ficam organizados](#kb-461)**<br>🟡 medium · `refactor` · 6/10 |
 | — | **[KB-881 · A tela não apaga no meio de um jogo com controle](#kb-881)**<br>🟠 high · `bug` · 2/10 | — | — | **[KB-785 · Os ajudantes e os sentidos da física vivem enquanto o mundo vive](#kb-785)**<br>🟠 high · `fix` · 5/10 | **[KB-458 · Refazer os testes de 3D do projeto de testes como demos interativas que mostram cada recurso](#kb-458)**<br>🟠 high · `epic` · 9/10 |
 | — | **[KB-888 · A luz que rebate aparece no iPad, ou a página diz por que não](#kb-888)**<br>🟠 high · `bug` · 5/10 | — | — | **[KB-786 · Todo modelo oficial do glTF abre e desenha](#kb-786)**<br>🟠 high · `fix` · 5/10 | **[KB-429 · O primeiro desenho 3D não lê o pacote de shaders inteiro na thread do quadro](#kb-429)**<br>🟠 high · `bug` · 6/10 |
-| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 |
-| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 | **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 |
-| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-790 · Contrato: placas de vídeo, efeitos de vista, seleção, desenhos de depuração, extensões de glTF e modificadores de esqueleto do 3D](#kb-790)**<br>🟠 high · `feature` · 7/10 | **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 |
-| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-793 · O programa de uma superfície 3D simples só carrega o que ela usa](#kb-793)**<br>🟠 high · `task` · 6/10 | **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 |
-| — | **[KB-889 · Uma página 3D só conta como aprovada depois de mostrar a cena, e nenhuma etiqueta cobre o que ela nomeia](#kb-889)**<br>🟡 medium · `bug` · 3/10 | — | — | **[KB-796 · Menus, janelas, dicas e mensagens aparecem por cima de uma vista nativa e recebem os seus cliques](#kb-796)**<br>🟠 high · `bug` · 3/10 | **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 |
-| — | **[KB-890 · No Android, a engine diz há quanto tempo o toque aconteceu quando o quadro aparece](#kb-890)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-798 · A física e os efeitos de 2D têm o que os de 3D têm](#kb-798)**<br>🟠 high · `feature` · 7/10 | **[KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)**<br>🟡 medium · `epic` · 9/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-801 · As nuvens de splats, os arames e os testes de GPU funcionam no navegador](#kb-801)**<br>🟠 high · `bug` · 6/10 | **[KB-268 · O AGENTS.md com tudo o que for relevante do projeto que mudar neste grupo](#kb-268)**<br>🟡 medium · `feature` · 3/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-803 · Uma textura HDR danificada de um arquivo KTX2 é recusada em vez de encerrar o app](#kb-803)**<br>🟠 high · `bug` · 3/10 | **[KB-247 · Uma amostra C++ 3D em samples/cpp/ que usa a API C++ do 3D e registra um plugin de engine com um passe de…](#kb-247)**<br>🟡 medium · `feature` · 3/10 |
-| — | — | — | — | **[KB-804 · Os apps do Android compilam e passam na verificação dentro do CI](#kb-804)**<br>🟠 high · `bug` · 4/10 | **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 |
+| — | **[KB-891 · Um texto que cabe justo na largura máxima não quebra nem corta uma linha](#kb-891)**<br>🟠 high · `bug` · 3/10 | — | — | **[KB-787 · Todo app leva os avisos de licença das bibliotecas que traz](#kb-787)**<br>🟠 high · `feature` · 5/10 | **[KB-417 · Texto e caminhos que mudam a cada quadro reaproveitam a memória do quadro anterior](#kb-417)**<br>🟠 high · `improvement` · 6/10 |
+| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-789 · Contrato: nós, prefabs e ações da entrada para plugins de qualquer linguagem](#kb-789)**<br>🟠 high · `feature` · 6/10 | **[KB-403 · O `AGENTS.md` descreve a organização final, e toda regra que um programa enxerga tem o seu teste](#kb-403)**<br>🟠 high · `task` · 5/10 |
+| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-790 · Contrato: placas de vídeo, efeitos de vista, seleção, desenhos de depuração, extensões de glTF e modificadores de esqueleto do 3D](#kb-790)**<br>🟠 high · `feature` · 7/10 | **[KB-400 · Cada tipo tem um nome único na engine, igual em C++ e em Lua, com a dimensão, e o teste que o guarda](#kb-400)**<br>🟠 high · `refactor` · 9/10 |
+| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-793 · O programa de uma superfície 3D simples só carrega o que ela usa](#kb-793)**<br>🟠 high · `task` · 6/10 | **[KB-348 · Todo tipo de uma dimensão leva 2D ou 3D no nome, no C++ e no Lua](#kb-348)**<br>🟠 high · `refactor` · 8/10 |
+| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-796 · Menus, janelas, dicas e mensagens aparecem por cima de uma vista nativa e recebem os seus cliques](#kb-796)**<br>🟠 high · `bug` · 3/10 | **[KB-290 · Documentação completa em docs](#kb-290)**<br>🟢 low · `docs` · 3/10 |
+| — | **[KB-889 · Uma página 3D só conta como aprovada depois de mostrar a cena, e nenhuma etiqueta cobre o que ela nomeia](#kb-889)**<br>🟡 medium · `bug` · 3/10 | — | — | **[KB-798 · A física e os efeitos de 2D têm o que os de 3D têm](#kb-798)**<br>🟠 high · `feature` · 7/10 | **[KB-275 · Desfoque progressivo, polígonos com morph, layouts e rolagem aninhada](#kb-275)**<br>🟡 medium · `epic` · 9/10 |
+| — | **[KB-890 · No Android, a engine diz há quanto tempo o toque aconteceu quando o quadro aparece](#kb-890)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-801 · As nuvens de splats, os arames e os testes de GPU funcionam no navegador](#kb-801)**<br>🟠 high · `bug` · 6/10 | **[KB-268 · O AGENTS.md com tudo o que for relevante do projeto que mudar neste grupo](#kb-268)**<br>🟡 medium · `feature` · 3/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-803 · Uma textura HDR danificada de um arquivo KTX2 é recusada em vez de encerrar o app](#kb-803)**<br>🟠 high · `bug` · 3/10 | **[KB-247 · Uma amostra C++ 3D em samples/cpp/ que usa a API C++ do 3D e registra um plugin de engine com um passe de…](#kb-247)**<br>🟡 medium · `feature` · 3/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-804 · Os apps do Android compilam e passam na verificação dentro do CI](#kb-804)**<br>🟠 high · `bug` · 4/10 | **[KB-243 · Um jogo 3D de mundo aberto numa cidade em samples/games/, com nome e arte próprios no estilo da família da…](#kb-243)**<br>🟡 medium · `feature` · 8/10 |
 | — | — | — | — | **[KB-810 · Um espelho reflete o céu e a cena do momento](#kb-810)**<br>🟠 high · `bug` · 5/10 | **[KB-198 · Rastros e fitas 3D](#kb-198)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | **[KB-823 · Uma chamada de Lua para a engine custa menos](#kb-823)**<br>🟠 high · `performance` · 7/10 | **[KB-154 · Caminhos, marcadores e anexos](#kb-154)**<br>🟡 medium · `feature` · 3/10 |
 | — | — | — | — | **[KB-833 · A roupa de um personagem bem iluminado vira chuvisco com o ajuste de cores](#kb-833)**<br>🟠 high · `bug` · 3/10 | **[KB-151 · Gizmos de transformação em tempo de execução e o gizmo de eixos no canto da visão, que mostra a orientação da…](#kb-151)**<br>🔴 critical · `feature` · 5/10 |
@@ -24787,6 +24787,24 @@ No celular Android de teste, a idade do toque em `debug.stats()` fica sempre vaz
 
 - [ ] `debug.stats().frame.inputAge` traz um número no celular Android de teste.
 
+### KB-891
+
+- **Title:** Um texto que cabe justo na largura máxima não quebra nem corta uma linha
+- **Status:** doing
+- **Type:** bug
+- **Priority:** high
+- **Complexity:** 3
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+A interface mede um texto numa largura que não dá um número inteiro de pixels e depois arredonda a caixa, que pode ficar até um pixel menor. Um texto que cabia justo quebra então em duas linhas dentro da altura de uma, e a última some. Apareceu na etiqueta da página M3D-004 no tamanho de um iPad.
+
+#### Acceptance criteria
+
+- [ ] Um teste em cinco densidades mostra que nenhum texto com largura máxima quebra mais linhas do que a caixa dele guarda.
+- [ ] As páginas de interface do projeto de testes não mudam de lugar, comparadas em imagens.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -24811,7 +24829,7 @@ No celular Android de teste, a idade do toque em `debug.stats()` fica sempre vaz
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-891. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-892. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
