@@ -142,9 +142,9 @@ class GuiLayer final : public Layer {
     // The innermost node under a point in UI units that listens to `filesDrop` and is enabled, in what the GUIs drew in the last frame. What lies over it, such as a dialog, takes the point as it takes the pointer.
     [[nodiscard]] FileTarget findFileTarget(math::Vec2 point) const;
 
-    // The keys that a node holds, which the navigation of the UI and the game read as up meanwhile.
-    [[nodiscard]] const std::bitset<input::Controls::kKeyCount>& getHeldKeys() const noexcept {
-        return heldKeys;
+    // The keys that a node holds or that it took since the last frame, which the navigation of the UI and the game read as up meanwhile, so a key that went down and up between two frames stays with its node too.
+    [[nodiscard]] std::bitset<input::Controls::kKeyCount> getHeldKeys() const noexcept {
+        return heldKeys | takenKeys;
     }
 
     bool handlePointer(const PointerEvent& event) override;
@@ -373,6 +373,7 @@ class GuiLayer final : public Layer {
     std::array<Target, input::Controls::kKeyCount> keyHolders{};
     std::array<Target, NavigationInput::kActionCount> actionHolders{};
     std::bitset<input::Controls::kKeyCount> heldKeys;
+    std::bitset<input::Controls::kKeyCount> takenKeys;
 };
 
 } // namespace haylen::ui

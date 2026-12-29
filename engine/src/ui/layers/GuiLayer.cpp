@@ -29,6 +29,7 @@ void GuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport
     }
 
     backend.beginFrame(deltaSeconds, viewport, input, navigation, withheld);
+    takenKeys.reset();
 }
 
 bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& router) const {
@@ -281,6 +282,7 @@ void GuiLayer::reset() noexcept {
     keyHolders.fill(Target{});
     actionHolders.fill(Target{});
     heldKeys.reset();
+    takenKeys.reset();
     tracked.fill(Target{});
     trackedCount = 0;
     awaitedCount = 0;
@@ -326,6 +328,7 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
     const auto take = [&event, &system](Component& node, InputContext& input) { return node.handleKey(input, event) || node.takeNamedKey(input, event) || node.takeClipboardKey(input, event, system); };
     const bool taken = route(keyHolders[index], event.down && !event.repeat, !event.down, take);
     heldKeys.set(index, !keyHolders[index].isEmpty());
+    takenKeys.set(index, takenKeys.test(index) || heldKeys.test(index));
     if (taken) {
         return true;
     }

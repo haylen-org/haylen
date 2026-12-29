@@ -237,6 +237,19 @@ TEST_F(NodeKeyTest, TakesAKeyBeforeTheNavigation) {
     EXPECT_EQ(getEventNames(), (Names{"panel:key", "panel:key", "panel:key", "panel:key"}));
 }
 
+// A key that goes down and up between two frames, as in an app of slow frames, stays with the node that took it too.
+TEST_F(NodeKeyTest, TakesAKeyThatWentDownAndUpBetweenTwoFrames) {
+    auto gui = mount(R"({"kind": "column", "id": "panel", "keys": ["enter"], "children": [{"kind": "button", "id": "save", "text": "Save", "autofocus": true}]})");
+    gui->listen("panel", Component::Notice::Key, true);
+    frames(2);
+    clearEvents();
+
+    getFixture().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Enter});
+    getFixture().handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::Enter});
+    frames(3);
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"panel:key", "panel:key"}));
+}
+
 // A navigation action that a node names reaches it before the focus, which then does not hear it.
 TEST_F(NodeKeyTest, TakesAnActionBeforeTheFocus) {
     auto gui = mount(R"({"kind": "column", "id": "panel", "actions": ["uiAccept"], "children": [{"kind": "button", "id": "save", "text": "Save", "autofocus": true}]})");
