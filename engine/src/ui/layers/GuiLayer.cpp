@@ -33,7 +33,7 @@ void GuiLayer::beginFrame(float deltaSeconds, const graphics::Viewport& viewport
 
 bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& router) const {
     const Layer* holder = router.getActionHolder(action);
-    const bool heldAbove = holder != nullptr && holder != this && holder->getOrder() >= getOrder();
+    const bool heldAbove = holder != nullptr && holder != this && holder != front && holder->getOrder() >= getOrder();
     return heldAbove || !actionHolders[static_cast<std::size_t>(action)].isEmpty();
 }
 

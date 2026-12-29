@@ -8,6 +8,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/input/GamepadButton.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "support/LuaUiFixture.hpp"
 
@@ -55,6 +56,36 @@ TEST_F(DebugWindowTest, ShowsTheWindowOfAScriptAndHearsItsNodes) {
     frames();
     EXPECT_EQ(findWindow(), nullptr);
     EXPECT_NE(getFixture().lua("return window.shown").find("This \"haylen.DebugWindow\" was already released."), std::string::npos);
+}
+
+// After a click on a window of the debug tools, the accept button of a gamepad presses its control and the directions move among its controls.
+TEST_F(DebugWindowTest, AnswersAGamepadOnceItHoldsTheFocus) {
+    // clang-format off
+    getFixture().runLua(R"(
+        count = 0
+        window = require('haylen.debug').addWindow({
+            title = 'Routes',
+            body = function() return {{kind = 'button', id = 'add', text = 'Add'}, {kind = 'button', id = 'take', text = 'Take'}} end,
+            on = function(event)
+                if event.name == 'click' then
+                    count = count + (event.id == 'add' and 1 or 10)
+                end
+            end,
+        })
+    )");
+    // clang-format on
+    frames(2);
+    const std::shared_ptr<haylen::ui::Gui> gui = findWindow();
+    ASSERT_NE(gui, nullptr);
+
+    click(*gui, "add");
+    EXPECT_EQ(getFixture().lua("return count"), "1");
+    button(haylen::input::GamepadButton::South);
+    EXPECT_EQ(getFixture().lua("return count"), "2");
+
+    button(haylen::input::GamepadButton::DpadDown);
+    button(haylen::input::GamepadButton::South);
+    EXPECT_EQ(getFixture().lua("return count"), "12");
 }
 
 // A window without a title or a body function is refused with the field it lacks.

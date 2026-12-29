@@ -86,10 +86,15 @@ class GuiLayer final : public Layer {
         playAreasOpen = value;
     }
 
+    // Names the layer above this one that only hands it the input of some of its GUIs, such as the windows of the debug tools, so an action that it holds is still for the UI to answer. This layer only compares it with the holder of an action.
+    void setFront(const Layer* value) noexcept {
+        front = value;
+    }
+
     // Starts the frame of the backend, where the navigation actions that a node or a layer above this one holds stay up.
     void beginFrame(float deltaSeconds, const graphics::Viewport& viewport, const input::Input& input, const NavigationInput& navigation, const InputRouter& router);
 
-    // Whether a node or a layer above this one holds a navigation action that is down, which keeps it from the focus navigator.
+    // Whether a node or a layer above this one other than its front holds a navigation action that is down, which keeps it from the focus navigator.
     [[nodiscard]] bool isActionTaken(NavigationInput::Action action, const InputRouter& router) const;
 
     // The navigation actions that a node or a layer above this one held when the frame began, which the focus navigator leaves alone too.
@@ -334,6 +339,7 @@ class GuiLayer final : public Layer {
     Backend& backend;
     FocusNavigator& focus;
     ActionAnswer actionAnswer;
+    const Layer* front = nullptr;
     std::bitset<NavigationInput::kActionCount> withheld;
     GestureArena arena;
     std::vector<Shown> shown;

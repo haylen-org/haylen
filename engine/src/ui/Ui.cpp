@@ -127,6 +127,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     guiLayer->setPlayAreasOpen(true);
     fileDrag = std::make_unique<ui::FileDrag>();
     debugLayer = std::make_shared<ui::DebugLayer>(*guiLayer, *backend);
+    guiLayer->setFront(debugLayer.get());
     layers.add(guiLayer);
     layers.add(debugLayer);
     router.setMapping(&engine.getService<graphics::Viewport>(), backend->getOrigin(), backend->getScale());
