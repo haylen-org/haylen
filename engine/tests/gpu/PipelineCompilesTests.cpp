@@ -94,4 +94,35 @@ TEST_F(PipelineCompilesTest, ClosesOnceTheRunningCompilationEndedAndStartsNoOthe
     EXPECT_FALSE(started);
 }
 
+// A device ends right after the close, so nothing that a compilation holds of it, such as a root signature, lives on in the queue: neither of the one that ran, nor of the one behind it, whose turn comes only later.
+TEST_F(PipelineCompilesTest, HoldsNothingOfTheDeviceOnceItClosed) {
+    core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
+    core::SerialQueue queue(jobs, core::JobSystem::Pool::Task);
+    const auto held = std::make_shared<int>(1);
+    std::promise<void> running;
+    std::promise<void> release;
+    std::promise<void> leave;
+    {
+        Compiles compiles;
+        // clang-format off
+        compiles.start(queue, 1, [&running, released = release.get_future(), held] {
+            running.set_value();
+            released.wait();
+            return std::make_shared<int>(*held);
+        });
+        queue.post([left = leave.get_future()] { left.wait(); });
+        compiles.start(queue, 2, [held] { return std::make_shared<int>(*held); });
+        // clang-format on
+
+        running.get_future().wait();
+        std::future<void> closing = std::async(std::launch::async, [&compiles] { compiles.close(); });
+        release.set_value();
+        closing.wait();
+        EXPECT_EQ(held.use_count(), 1);
+    }
+
+    leave.set_value();
+    EXPECT_FALSE(queue.drain());
+}
+
 } // namespace haylen::gpu

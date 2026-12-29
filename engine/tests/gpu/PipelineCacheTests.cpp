@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <future>
 #include <memory>
 #include <optional>
 #include <span>
@@ -136,6 +137,30 @@ TEST_P(GpuPipelineCacheTest, PlaysFramesWhileAThousandPipelinesCompile) {
     for (const Device::Pipeline pipeline : pipelines) {
         device().destroy(pipeline);
     }
+}
+
+// A device that a person closes the app of ends while its pipelines still wait behind another job of the queue, which reaches their places only once the device is gone.
+TEST_P(GpuPipelineCacheTest, EndsWhileItsPipelinesWaitToCompile) {
+    std::promise<void> leave;
+    queue.post([left = leave.get_future()] { left.wait(); });
+    {
+        std::unique_ptr<test::OffscreenSurface> canvas;
+        const std::unique_ptr<Device> ending = makeDevice(GetParam(), canvas, getDeviceOptions());
+        const auto released = std::make_shared<graphics::ResourceGraveyard>();
+        {
+            graphics::Shader shader = graphics::Shader::parse(core::EmbeddedFiles::getConformanceShader());
+            shader.getResource()->graveyard = released;
+            const std::array<Device::ColorTarget, 1> formats{};
+            for (int index = 0; index < 8; ++index) {
+                static_cast<void>(ending->makePipeline({.program = shader.getResource()->getProgram(*ending, getPreparations(), "plane").program.get(), .colors = formats, .compileQueue = &queue, .label = "haylen-test-ending"}));
+            }
+        }
+
+        collect(*ending, *released);
+    }
+
+    leave.set_value();
+    EXPECT_FALSE(queue.drain());
 }
 
 // The second run of an app draws the same through the pipelines that the first one kept, and a run that finds damaged files in their place compiles them again without an error.
