@@ -22,6 +22,7 @@
 #include "runtime/Player.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/web/Editor.hpp"
+#include "runtime/web/Page.hpp"
 #include "runtime/worker/Layer.hpp"
 
 // clang-format off
@@ -240,8 +241,8 @@ void Runtime::frame() {
         return;
     }
 
-    const double milliseconds = emscripten_get_now();
-    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(milliseconds / 1000.0, timer.next(static_cast<std::uint64_t>(milliseconds * 1.0e6), 0.0));
+    const std::uint64_t now = static_cast<std::uint64_t>(emscripten_get_now() * 1.0e6) - platform::web::Page::takeFrameAge();
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(static_cast<double>(now) / 1.0e9, timer.next(now, 0.0));
     if (!start.plays) {
         return;
     }

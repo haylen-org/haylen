@@ -462,7 +462,7 @@ SDL_AppResult Runtime::iterate() {
         getLayer().parts.raiseWindow();
     }
 
-    const std::uint64_t now = pacer != nullptr ? pacer->getFrameTime() : SDL_GetTicksNS();
+    const std::uint64_t now = takeFrameTime();
     const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(static_cast<double>(now) / 1.0e9, timer.next(now, getDisplayRate()));
     if (!start.plays) {
         if (pacer != nullptr) {
@@ -486,6 +486,17 @@ SDL_AppResult Runtime::iterate() {
     }
 
     return closing ? SDL_APP_SUCCESS : SDL_APP_CONTINUE;
+}
+
+// The time of the display where the platform tells it, in nanoseconds of the clock of SDL, and the time that the frame starts everywhere else.
+std::uint64_t Runtime::takeFrameTime() const {
+    if (pacer != nullptr) {
+        return pacer->getFrameTime();
+    }
+
+    const std::uint64_t now = SDL_GetTicksNS();
+    const auto& takeFrameAge = getLayer().parts.takeFrameAge;
+    return takeFrameAge ? now - std::min(now, takeFrameAge()) : now;
 }
 
 void Runtime::playBackgroundFrame() {

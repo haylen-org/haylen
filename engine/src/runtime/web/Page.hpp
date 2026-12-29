@@ -32,6 +32,12 @@ class Page final {
     // Sizes the drawing buffer of the canvas to the window and tells the page the width of the drawable, which turns framebuffer pixels into page pixels over the canvas.
     static void resizeCanvas(const gpu::Surface::Size& size);
 
+    // Returns how many nanoseconds ago the browser began the refresh that the frame of the engine belongs to, which each frame asks once, on the page as in its worker.
+    [[nodiscard]] static std::uint64_t takeFrameAge() noexcept;
+
+    // Leaves the refreshes of the page out while a session of WebXR plays the frames at the pace of its headset.
+    static void holdFrameTimes(bool held) noexcept;
+
     // The sentence that refuses a mode of the mouse that a browser cannot keep, which are the modes that keep the pointer inside the page.
     [[nodiscard]] static std::optional<std::string> refuseMouseMode(Window::MouseMode value);
 

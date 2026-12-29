@@ -16,6 +16,14 @@
 #include "runtime/Player.hpp"
 
 // clang-format off
+EM_JS(double, haylen_js_frame_age, (), {
+    return Module.haylenRuntime.frameTimes.takeAge();
+});
+
+EM_JS(void, haylen_js_hold_frame_times, (int held), {
+    Module.haylenRuntime.frameTimes.hold(held !== 0);
+});
+
 EM_JS(void, haylen_js_canvas_pixels, (float* pixels), {
     const values = Module.haylenRuntime.page.canvasPixels();
     for (let index = 0; index < 3; ++index) {
@@ -91,6 +99,14 @@ Page::Page(std::function<void(bool raw)> listener) : rawMouseListener(std::move(
 
 bool Page::isFullscreen() noexcept {
     return haylen_js_fullscreen() != 0;
+}
+
+std::uint64_t Page::takeFrameAge() noexcept {
+    return static_cast<std::uint64_t>(haylen_js_frame_age() * 1.0e6);
+}
+
+void Page::holdFrameTimes(bool held) noexcept {
+    haylen_js_hold_frame_times(held ? 1 : 0);
 }
 
 CanvasPixels::Count Page::getCanvasPixels() {

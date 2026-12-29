@@ -2713,6 +2713,40 @@ class HaylenFormatter {
     }
 }
 
+// Tells how long ago the browser began the refresh that a frame of the engine belongs to, which leaves out how late the busy thread came to the frame. The browser hands that moment to the callbacks of an animation frame alone, so each frame asks for the one of the next refresh, which runs before the engine since it asked first. A frame outside the animation frames of the page, such as one of a timer while the page hides or one of a session of WebXR, which plays at the pace of its headset, begins as it asks.
+class HaylenFrameTimes {
+    constructor() {
+        this.refresh = null;
+        this.asked = false;
+        this.held = false;
+    }
+
+    hold(value) {
+        this.held = value;
+        this.refresh = null;
+    }
+
+    takeAge() {
+        if (this.held) {
+            return 0;
+        }
+
+        const refresh = this.refresh;
+        this.refresh = null;
+        if (!this.asked) {
+            this.asked = true;
+            requestAnimationFrame((time) => this.hear(time));
+        }
+
+        return refresh === null ? 0 : Math.max(0, performance.now() - refresh);
+    }
+
+    hear(time) {
+        this.asked = false;
+        this.refresh = this.held ? null : time;
+    }
+}
+
 // The engine side of the runtime, the one object that the engine calls, as `Module.haylenRuntime`. It reads the options that the page sets in `Module.haylen` before the runtime loads, prepares the launch of the app, and on the page answers the page side, which calls `attachPage` as it loads.
 class HaylenRuntime {
     static kProjectBudget = { files: 4096, bytes: 256 * 1024 * 1024 };
@@ -2746,6 +2780,7 @@ class HaylenRuntime {
         this.videoFrames = new HaylenVideoFrames();
         this.streams = new HaylenStreams(this);
         this.contextLoss = new HaylenContextLoss();
+        this.frameTimes = new HaylenFrameTimes();
         this.formatter = new HaylenFormatter();
         this.releaseAddress = "";
         this.page = null;

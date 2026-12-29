@@ -88,6 +88,8 @@ class Runtime final {
         std::string canvasSelector{};
         // Counts the pixels of that canvas and sizes it.
         CanvasPixels canvas{};
+        // Tells how many nanoseconds ago the refresh of the display began that the frame which starts now belongs to, where only the platform hears it, such as the page.
+        std::function<std::uint64_t()> takeFrameAge{};
         // Finds the display of SDL that shows a display of the engine where the platform names its displays itself, such as the outputs of a Wayland session.
         std::function<SDL_DisplayID(const Display& display)> findDisplay{};
         // Follows the window of each output of the app as it shows and as its size or its display changes, such as the screen readers of the desktops, which read the GUIs on an output in its window.
@@ -270,6 +272,7 @@ class Runtime final {
 
     // The refreshes per second of the display of the window, or 0 where the platform does not tell them, such as in a browser.
     [[nodiscard]] double getDisplayRate() const;
+    [[nodiscard]] std::uint64_t takeFrameTime() const;
     [[nodiscard]] static SDL_SystemCursor toSystemCursor(platform::Window::Cursor cursor) noexcept;
 
     Window window;

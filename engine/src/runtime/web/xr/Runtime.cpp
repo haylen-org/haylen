@@ -12,6 +12,7 @@
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "runtime/sdl/Runtime.hpp"
+#include "runtime/web/Page.hpp"
 #include "runtime/web/Services.hpp"
 
 // clang-format off
@@ -104,6 +105,7 @@ void Runtime::forget(std::uint64_t session) noexcept {
 }
 
 void Runtime::holdFrames(bool held) {
+    Page::holdFrameTimes(held);
     if (held) {
         emscripten_pause_main_loop();
         return;
