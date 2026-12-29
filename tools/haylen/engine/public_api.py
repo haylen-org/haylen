@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import ClassVar
@@ -10,6 +11,7 @@ from haylen.core.tooling_context import ToolingContext
 from haylen.engine.api_fact import ApiFact
 from haylen.engine.api_list import ApiList
 from haylen.engine.contract_api import ContractApi
+from haylen.engine.cpp_api import CppApi
 from haylen.engine.reference_api import ReferenceApi
 from haylen.engine.schema_api import SchemaApi
 
@@ -22,6 +24,8 @@ class PublicApi:
     # The contexts of the contract whose names may still change.
     OPEN_CONTEXTS: ClassVar[frozenset[str]] = frozenset({"gltf", "xr"})
     OPEN_SUFFIX = "3d"
+    # The headers of 3D and of XR, of the parts of plugins in Objective-C and of ports, whose contract has a version of its own.
+    OPEN_HEADERS = re.compile(r"/(3d|xr|port)/|/platform/apple/")
     # The manifests by the name of their schema, each with the file of the list and the keys at its top that belong to 3D and to XR.
     MANIFESTS: ClassVar[dict[str, tuple[str, frozenset[str]]]] = {
         "haylen": ("haylen-json.txt", frozenset({"graphics3d", "physics3d", "navigation3d", "models", "xr"})),
@@ -32,8 +36,12 @@ class PublicApi:
         """The API of the repository at `root` with the facts of its command line, which the command line hands over."""
         self.context = context
         self.root = root
-        self.files = PublicApi.collect(root, commands)
+        self.files = {**PublicApi.collect(root, commands), **self.headers(root)}
         self.folder = root / PublicApi.FOLDER
+
+    def headers(self, root: Path) -> dict[str, list[ApiFact]]:
+        """The facts of the C++ headers, a file for each context."""
+        return {f"cpp/{context.replace('/', '-')}.txt": facts for context, facts in CppApi(self.context, root, PublicApi.OPEN_HEADERS).facts().items()}
 
     @staticmethod
     def collect(root: Path, commands: Iterable[ApiFact]) -> dict[str, list[ApiFact]]:

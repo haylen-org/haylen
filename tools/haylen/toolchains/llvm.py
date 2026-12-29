@@ -57,6 +57,22 @@ class Llvm:
         return Path(found)
 
     @staticmethod
+    def library(context: ToolingContext) -> tuple[Path, list[str]]:
+        """The library of the Clang on the path, which reads headers for the tooling, with the arguments that name its own headers and those of the system."""
+        clang = shutil.which("clang")
+        if clang is None:
+            raise MissingToolchainError(f'The command "clang" was not found. {Llvm.INSTALL}')
+        resources = Path(context.process.capture([clang, "-print-resource-dir"]).strip())
+        folder = resources.parents[1]
+        found = sorted([*folder.glob("libclang.dylib"), *folder.glob("libclang*.so*"), *folder.parent.glob("bin/libclang.dll")], key=lambda path: "cpp" in path.name)
+        if not found or "cpp" in found[0].name:
+            raise MissingToolchainError(f'The Clang of `{clang}` came without its library "libclang" in `{folder}`. {Llvm.INSTALL}')
+        arguments = ["-resource-dir", str(resources)]
+        if Host.system() == "macos":
+            arguments += ["-isysroot", context.process.capture(["xcrun", "--show-sdk-path"]).strip()]
+        return found[0], arguments
+
+    @staticmethod
     def tool(name: str, context: ToolingContext) -> Path:
         """A profile tool, such as `llvm-profdata` or `llvm-cov`."""
         if Host.system() == "macos":

@@ -899,6 +899,21 @@ Generates the C headers and the C++ layer of the plugin contract and its referen
 
 Result: `version`, the version of the contract, with `written` and `removed`, the files that changed, or with `--check` `files`, the number of generated files. The field `tests` holds the same for the description of the tests in `engine/tests/data/contract/`.
 
+### engine api
+
+```sh
+haylen engine api
+haylen engine api --check [--whole] [--since <commit>]
+```
+
+Keeps the public API that apps and plugins rely on. The list in `engine/api/` holds one fact in each line, such as a function of Lua with its arguments and options, a C++ function with its parameters and defaults, a key of `haylen.json` or of `plugin.json`, a function of the [plugin contract](contract.md) and an option of a command. The API of 3D and of XR stays out, since it still grows.
+
+Without an option, the command adds what is new to the list. With `--check` it writes nothing and fails on a fact that went away or changed, such as a name, an argument, a type or a default, and on something new that a caller has to give, such as a required key. What is new passes. The option `--whole` fails also on what is new and not in the list yet, and `--since` fails when the list itself lost something after a commit, such as `origin/main`.
+
+A fact that has to go stands in `engine/api/except.txt` with a tab and its reason. The command reads the C++ headers with the library of the Clang on the path.
+
+Result: `facts`, the number of facts, with `added` and `written`, the new facts and the files that changed, or with `--check` `unrecorded`, the new facts that the list does not hold yet.
+
 ### engine commits
 
 ```sh
