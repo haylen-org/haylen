@@ -170,6 +170,9 @@ TEST_F(AudioCaptureTest, RefusesASampleThatIsNotFiniteOnEveryWayIntoTheMix) {
         {.name = "streamed file", .enter = [&](const std::vector<float>& samples) {
             ReaderSource voice(*Sound::stream(decoders, openFile(samples), "audio/wind.wav").getData()->getContent());
             voice.takeFill()();
+            if (const std::string* failure = voice.findFailure()) {
+                throw std::runtime_error(*failure);
+            }
         }, .sentence = "The sound \"audio/wind.wav\" holds a sample that is not a finite number"},
         {.name = "live stream", .enter = [&](const std::vector<float>& samples) { static_cast<void>(live.push(samples)); }, .sentence = "The samples of an audio stream must be finite numbers"},
         {.name = "recording", .enter = [&](const std::vector<float>& samples) {
