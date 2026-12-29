@@ -453,7 +453,7 @@ std::optional<TargetId> FocusNavigator::findFocusedSince(std::size_t first) cons
     return focusId;
 }
 
-std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Rect2D& view, bool horizontal, double current, double maximum) {
+std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Rect2D& view, bool horizontal, double current, double maximum, double room) {
     if (reveal == 0) {
         return std::nullopt;
     }
@@ -467,7 +467,9 @@ std::optional<double> FocusNavigator::revealIn(std::size_t first, const math::Re
     const math::Rect2D shown = found->bounds.translated(revealMoved);
     const double position = horizontal ? shown.x - view.x : shown.y - view.y;
     const double length = horizontal ? shown.width : shown.height;
-    const double offset = std::clamp(current + Scroller::getNearestShift(position, length, horizontal ? view.width : view.height), 0.0, maximum);
+    const double reach = horizontal ? view.width : view.height;
+    const double kept = std::clamp((reach - length) * 0.5, 0.0, room);
+    const double offset = std::clamp(current + Scroller::getNearestShift(position - kept, length + kept * 2.0, reach), 0.0, maximum);
     const auto moved = static_cast<float>(offset - current);
     revealMoved -= horizontal ? math::Vec2{moved, 0.0F} : math::Vec2{0.0F, moved};
     return offset;

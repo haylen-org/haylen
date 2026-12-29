@@ -1301,6 +1301,7 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
     delta = context.getDeltaSeconds();
     viewport = bounds;
     density = context.getBackend().getDensity();
+    fadeLength = ScrollFade::getLength(context, bounds, !isVertical());
     keyboardCover = isVertical() ? context.getBackend().getKeyboardCover(bounds) : 0.0F;
     rightToLeft = context.isRightToLeft();
     context.getFocus().beginCollection(bounds, !isVertical(), rememberFocus ? rememberedTarget : 0);
@@ -1921,7 +1922,12 @@ void Collection::takePaging(Context& context) {
 }
 
 void Collection::requestScroll(std::size_t index, ScrollRequest request) {
-    pendingScroll = PendingScroll{.index = index, .request = request, .distance = std::nullopt, .target = -1.0, .stableFrames = 0};
+    pendingScroll = PendingScroll{.index = index, .request = request, .distance = std::nullopt, .focused = false, .target = -1.0, .stableFrames = 0};
+}
+
+void Collection::followFocus(std::size_t index) {
+    requestScroll(index, {.align = focusAlign, .offset = 0.0F, .animated = true});
+    pendingScroll->focused = true;
 }
 
 // The length at the start of the view that the sticky item before an item covers while the view shows the item.
@@ -1942,7 +1948,9 @@ double Collection::findScrollTarget(const PendingScroll& pending) const {
 
     const double length = placement->getExtent(pending.index);
     const double view = getMainLength();
-    const double inset = pending.request.offset;
+    const bool clearsFade = pending.focused && pending.request.align == ScrollAlign::Nearest;
+    const double fade = std::max(0.0, static_cast<double>(fadeLength) - std::min(getPaddingStart(), static_cast<double>(getPaddingEnd())));
+    const double inset = clearsFade ? std::clamp((view - getStickyLength(pending.index) - length) * 0.5, 0.0, fade) : static_cast<double>(pending.request.offset);
     const double toStart = start - getPaddingStart() - inset - getStickyLength(pending.index);
     const double toEnd = start + length - view + getPaddingEnd() + inset;
     switch (pending.request.align) {
@@ -2224,7 +2232,7 @@ bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Re
     }
 
     if (reveal != 0 && focus.hasTargetSince(firstTarget, reveal)) {
-        requestScroll(index, {.align = focusAlign, .offset = 0.0F, .animated = true});
+        followFocus(index);
     }
 
     if (pendingScroll && pendingScroll->index == index) {
@@ -2337,7 +2345,7 @@ void Collection::drawProxy(Context& context, bool focusDrawn, ItemStack::Id reve
     focus.leaveCell();
 
     if (reveal == focusedTarget) {
-        requestScroll(*focusedIndex, {.align = focusAlign, .offset = 0.0F, .animated = true});
+        followFocus(*focusedIndex);
     }
 }
 
@@ -2638,7 +2646,7 @@ void Collection::setScrollOffset(double value) {
 
 void Collection::focusItem(std::size_t index) {
     pendingFocus = index;
-    requestScroll(index, {.align = focusAlign, .offset = 0.0F, .animated = true});
+    followFocus(index);
 }
 
 std::vector<std::size_t> Collection::getSelected() const {

@@ -25,6 +25,9 @@ class ScrollFade final {
         // Returns the area with each edge moved to the row next to it, by no more than the length of the fade.
         [[nodiscard]] math::Rect2D getFadedArea(Context& context) const;
 
+        // Returns how far a row lies from an edge of the area where the fade of the edge ends before it, so the row shows whole.
+        [[nodiscard]] float getRoom(Context& context) const;
+
       private:
         // How far an edge moves back over a gap of a length, whose near end lies `inside` before the edge.
         [[nodiscard]] static float getShift(float gap, float inside, float length) noexcept;
@@ -47,6 +50,9 @@ class ScrollFade final {
 
     // Returns the fade that `begin` starts, as it lies on the screen, for content whose parts fade in different ways, or nothing while the content rests at both ends.
     [[nodiscard]] static std::optional<Backend::Fade> place(Context& context, const math::Rect2D& box, bool horizontal, double before, double after);
+
+    // Returns how much of the box along its axis an edge fades.
+    [[nodiscard]] static float getLength(Context& context, const math::Rect2D& box, bool horizontal);
 
     // Returns the fade of the edges of the box in its own units for content that continues `before` its top or left edge and `after` its bottom or right edge, or nothing while the content rests at both ends, for a fade that a painter records.
     [[nodiscard]] static std::optional<graphics2d::Renderer2D::Fade> getEdges(Context& context, const math::Rect2D& box, bool horizontal, double before, double after);

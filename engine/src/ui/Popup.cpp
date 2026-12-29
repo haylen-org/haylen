@@ -123,7 +123,7 @@ void Popup::end(Context& context) {
         const bool overPane = pointer && context.getBackend().findPointerPane(*pointer) == context.getPointerPane();
         const bool hovered = overNode || overPane;
         const double offset = scroll.update(context, key, frame, reach, frame.height, hovered, std::nullopt);
-        if (const std::optional<double> revealed = context.getFocus().revealIn(firstTarget, frame.inset(math::Insets::uniform(padding)), false, offset, reach)) {
+        if (const std::optional<double> revealed = context.getFocus().revealIn(firstTarget, frame.inset(math::Insets::uniform(padding)), false, offset, reach, ScrollFade::getLength(context, frame, false))) {
             scroll.jumpTo(*revealed);
         }
 

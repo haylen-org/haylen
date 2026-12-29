@@ -139,8 +139,8 @@ class FocusNavigator final {
         return item != 0 && focusId == item && tabbedBackward == item;
     }
 
-    // Returns the offset that brings the target to show into view in an area that scrolls along an axis and drew the targets from `first` on, out of `maximum` from the offset `current`, as little as it moves, or nothing when the area drew no such target. The area moves the target by the change at once, so the areas around it, which draw after it, scroll it into view where it will show, from the innermost out in one frame.
-    [[nodiscard]] std::optional<double> revealIn(std::size_t first, const math::Rect2D& view, bool horizontal, double current, double maximum);
+    // Returns the offset that brings the target to show into view in an area that scrolls along an axis and drew the targets from `first` on, out of `maximum` from the offset `current`, as little as it moves, or nothing when the area drew no such target. The target keeps the `room` free on both sides, such as the length of the fade of the edges, unless the content ends there or the view is too short for both. The area moves the target by the change at once, so the areas around it, which draw after it, scroll it into view where it will show, from the innermost out in one frame.
+    [[nodiscard]] std::optional<double> revealIn(std::size_t first, const math::Rect2D& view, bool horizontal, double current, double maximum, double room);
 
     // Returns the focused target among the targets registered since `first`, or nothing.
     [[nodiscard]] std::optional<TargetId> findFocusedSince(std::size_t first) const;

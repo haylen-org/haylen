@@ -10,6 +10,7 @@
 #include "haylen/ui/layout/LayoutContext.hpp"
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
+#include "ui/ScrollFade.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/components/ChoiceItem.hpp"
@@ -112,7 +113,7 @@ void Tabs::render(Context& context, const math::Rect2D& bounds) {
         const bool mirrored = context.isRightToLeft();
         const double maximum = scroll.getMaximum();
         const double position = mirrored ? maximum - scroll.getOffset() : scroll.getOffset();
-        if (const std::optional<double> target = focus.revealIn(firstTarget, strip, true, position, maximum)) {
+        if (const std::optional<double> target = focus.revealIn(firstTarget, strip, true, position, maximum, ScrollFade::getLength(context, strip, true))) {
             scroll.moveTo(context, mirrored ? maximum - *target : *target);
             revealingFocus = true;
         }

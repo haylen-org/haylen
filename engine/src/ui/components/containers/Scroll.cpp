@@ -221,13 +221,16 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     // The child draws only inside the box the lane leaves, faded along the edges it continues past.
     FocusNavigator& focus = context.getFocus();
     const std::size_t firstTarget = focus.getTargetCount();
+    double room = 0.0;
     points.clear();
     if (child != nullptr) {
         const double shownOffset = std::clamp(offset, 0.0, scroller.getMaximum());
         context.pushClip(box);
         context.getAccessibility().clipChildren(context, -translation);
         const double rest = scroller.getMaximum() - shownOffset;
-        const bool faded = ScrollFade::begin(context, getFadedArea(context, *child, box, translation), isHorizontal(), mirrored ? rest : shownOffset, mirrored ? shownOffset : rest);
+        const ScrollFade::Rows rows = getRows(*child, box, translation);
+        room = rows.getRoom(context);
+        const bool faded = ScrollFade::begin(context, rows.getFadedArea(context), isHorizontal(), mirrored ? rest : shownOffset, mirrored ? shownOffset : rest);
         const bool stretched = ScrollStretch::begin(context, scroller, box, isHorizontal(), mirrored);
         context.pushTranslation(translation);
         child->draw(context);
@@ -254,7 +257,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     }
 
     const double drawnPosition = mirrored ? scroller.getMaximum() - scroller.getOffset() : scroller.getOffset();
-    if (const std::optional<double> revealed = focus.revealIn(firstTarget, box, isHorizontal(), drawnPosition, scroller.getMaximum())) {
+    if (const std::optional<double> revealed = focus.revealIn(firstTarget, box, isHorizontal(), drawnPosition, scroller.getMaximum(), room)) {
         scroller.jumpTo(mirrored ? scroller.getMaximum() - *revealed : *revealed);
         request.reset();
     }
@@ -302,7 +305,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
 }
 
 // The items of the child are the rows of the area, where the scroll moves them in this frame.
-math::Rect2D Scroll::getFadedArea(Context& context, const Component& child, const math::Rect2D& box, math::Vec2 translation) const {
+ScrollFade::Rows Scroll::getRows(const Component& child, const math::Rect2D& box, math::Vec2 translation) const {
     ScrollFade::Rows rows(box, isHorizontal());
     const math::Vec2 moved = box.getMin() - contentBox.getMin() + translation;
     for (const auto& item : child.getChildren()) {
@@ -311,7 +314,7 @@ math::Rect2D Scroll::getFadedArea(Context& context, const Component& child, cons
         }
     }
 
-    return rows.getFadedArea(context);
+    return rows;
 }
 
 void Scroll::paint(PaintContext&, Painter& painter) {

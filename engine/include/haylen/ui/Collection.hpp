@@ -411,6 +411,9 @@ class Collection : public Component {
         std::size_t index = 0;
         ScrollRequest request;
         std::optional<double> distance;
+
+        // The scroll follows the focus, whose item keeps clear of the fade of the edges.
+        bool focused = false;
         double target = -1.0;
         int stableFrames = 0;
     };
@@ -569,6 +572,9 @@ class Collection : public Component {
     void paintCarryMarks(Painter& painter, Context& context, const CollectionCell& cell, const math::Rect2D& rect, ItemStack::Id item) const;
     void takePaging(Context& context);
     void requestScroll(std::size_t index, ScrollRequest request);
+
+    // Scrolls smoothly to the item that takes the focus, at the alignment of the focus.
+    void followFocus(std::size_t index);
     void checkFinite(double value, std::string_view what) const;
     void refreshRange();
     [[nodiscard]] double getStickyLength(std::size_t index) const;
@@ -681,6 +687,9 @@ class Collection : public Component {
     bool drawing = false;
 
     math::Rect2D viewport;
+
+    // How much of the view an edge fades where the content continues past it.
+    float fadeLength = 0.0F;
 
     // The pixels of a UI unit along each axis.
     math::Vec2 density{};

@@ -493,6 +493,33 @@ TEST_F(CollectionTest, MovesTheFocusPastTheVisibleItems) {
     EXPECT_TRUE(list.getBounds().contains(getItemBounds(list, 40)));
 }
 
+// The focused row of a list lies whole outside the fade of the edges, going down and up again, while the rows at the ends rest there.
+TEST_F(CollectionTest, KeepsTheFocusedRowClearOfTheFade) {
+    auto gui = mountCollection(kRows);
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(40));
+    const math::Rect2D area = list.getBounds();
+    const float fade = getMetric(Theme::Metric::ScrollFade);
+    list.focusItem(0);
+    frames(10);
+    showRing();
+    // clang-format off
+    const auto step = [this, &list](input::Key code, int count) {
+        for (int index = 0; index < count; ++index) {
+            key(code);
+        }
+
+        frames(60);
+        return getItemBounds(list, *list.getFocusedIndex());
+    };
+    // clang-format on
+
+    EXPECT_NEAR(step(input::Key::Down, 15).getBottom(), area.getBottom() - fade, 1.0F);
+    EXPECT_NEAR(step(input::Key::Up, 10).y, area.y + fade, 1.0F);
+    EXPECT_NEAR(step(input::Key::Up, 10).y, area.y, 1.0F);
+    EXPECT_NEAR(step(input::Key::Down, 60).getBottom(), area.getBottom(), 1.0F);
+}
+
 TEST_F(CollectionTest, ScrollsToItemsWithTheRequestedAlignment) {
     auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 0, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 60}, "estimatedSize": 40}}})");
     Collection& list = gui->getCollection("list");

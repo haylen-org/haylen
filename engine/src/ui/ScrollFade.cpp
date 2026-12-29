@@ -48,9 +48,26 @@ math::Rect2D ScrollFade::Rows::getFadedArea(Context& context) const {
     return box.inset(moved);
 }
 
+// The fade of an edge that falls into a gap starts at the row before the gap, so that row is clear of the fade only once the next row came in by half of the fade, and at once where the gaps are short.
+float ScrollFade::Rows::getRoom(Context& context) const {
+    const float length = getLength(context, box, horizontal);
+    float room = length;
+    for (const float gap : {first - passed, next - last}) {
+        if (std::isfinite(gap)) {
+            room = std::max(room, gap + length * 0.5F);
+        }
+    }
+
+    return std::min(room, length * 2.0F);
+}
+
+float ScrollFade::getLength(Context& context, const math::Rect2D& box, bool horizontal) {
+    return std::min(context.getMetric(Theme::Metric::ScrollFade), (horizontal ? box.width : box.height) * 0.5F);
+}
+
 // Each edge fades as strongly as the share of the length of the fade that the content continues past it.
 std::optional<graphics2d::Renderer2D::Fade> ScrollFade::getEdges(Context& context, const math::Rect2D& box, bool horizontal, double before, double after) {
-    const float length = std::min(context.getMetric(Theme::Metric::ScrollFade), (horizontal ? box.width : box.height) * 0.5F);
+    const float length = getLength(context, box, horizontal);
     if (length <= 0.0F) {
         return std::nullopt;
     }

@@ -677,8 +677,22 @@ TEST_F(FocusTest, ScrollsTheFocusedControlIntoView) {
     ASSERT_TRUE(isFocused(*gui, "b9"));
     const math::Rect2D list = getBounds(*gui, "list");
     const math::Rect2D focused = getBounds(*gui, "b9");
-    EXPECT_GE(focused.y, list.y);
-    EXPECT_LE(focused.getBottom(), list.getBottom() + 0.5F);
+    const float fade = getMetric(Theme::Metric::ScrollFade);
+    EXPECT_GE(focused.y, list.y + fade - 0.5F);
+    EXPECT_LE(focused.getBottom(), list.getBottom() - fade + 0.5F);
+
+    for (int index = 0; index < 8; ++index) {
+        key(input::Key::Up);
+    }
+
+    frames(2);
+    ASSERT_TRUE(isFocused(*gui, "b1"));
+    EXPECT_GE(getBounds(*gui, "b1").y, list.y + fade - 0.5F);
+
+    // The first and the last control rest at the ends, where nothing fades.
+    key(input::Key::Up);
+    frames(2);
+    EXPECT_NEAR(getBounds(*gui, "b0").y, list.y, 0.5F);
 }
 
 // A bar that comes takes its room from the areas above it, which keep the focused control in view, while one that the player scrolled away stays away.
