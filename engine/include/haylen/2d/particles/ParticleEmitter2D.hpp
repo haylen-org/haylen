@@ -22,7 +22,9 @@
 #include "haylen/math/FloatRange.hpp"
 #include "haylen/math/Noise2D.hpp"
 #include "haylen/math/Random.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/particles/TrailClock.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::core {
@@ -93,6 +95,9 @@ class ParticleEmitter2D final {
 
     // Returns the live particle at an index from 0 to the count, in the order particles were born. Throws `std::out_of_range` for an index past the count and `std::logic_error` for an emitter that simulates on the GPU.
     [[nodiscard]] Particle getParticle(std::size_t index) const;
+
+    // The area of the world that the emitter draws into: its particles with their trails and lights, its own light and those of its sub-emitters, which is empty while it draws nothing. An emitter that simulates on the GPU answers nothing while it may have particles, since the CPU never reads them.
+    [[nodiscard]] std::optional<math::Rect2D> getDrawnArea() const;
 
     // An emitter is alive while it emits, while it waits for its delay, or while it or its sub-emitters have particles.
     [[nodiscard]] bool isAlive() const noexcept;
@@ -243,9 +248,6 @@ class ParticleEmitter2D final {
     void emit(float deltaSeconds);
     [[nodiscard]] Emission planEmission(float deltaSeconds);
 
-    // Moves the clock of the trails, and returns whether it passed the time between two points of a trail.
-    [[nodiscard]] bool advanceTrailClock(float deltaSeconds) noexcept;
-
     // The share of the emission cycle that the tints of the cycle time pick by, where the tints of an endless emitter take turns every second.
     [[nodiscard]] float getCycleProgress() const noexcept;
 
@@ -288,6 +290,9 @@ class ParticleEmitter2D final {
     // Fails for a world whose backend lacks what the particles read of it.
     static void requireWorld(const physics2d::PhysicsWorld2D& world, bool onGpu);
     [[nodiscard]] graphics2d::SpriteInstance2D spriteAt(std::size_t index) const noexcept;
+
+    // The width and the height of the sprite of a particle, stretched along its motion.
+    [[nodiscard]] math::Vec2 spriteSizeAt(std::size_t index, float life) const noexcept;
     [[nodiscard]] math::Vec2 getVelocity(std::size_t index) const noexcept;
     [[nodiscard]] static float easeDown(const std::optional<math::EasingCurve>& curve, float life) noexcept;
 
@@ -352,7 +357,7 @@ class ParticleEmitter2D final {
     double time = 0.0;
     double clock = 0.0;
     float delayLeft = 0.0F;
-    float trailClock = 0.0F;
+    particles::TrailClock trailClock;
     std::size_t nextBurst = 0;
     std::size_t spawned = 0;
     std::size_t peakCount = 0;

@@ -2,8 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <exception>
 #include <format>
 #include <iterator>
@@ -24,6 +26,7 @@
 #include "haylen/3d/nodes/NodeTree3D.hpp"
 #include "haylen/3d/nodes/OriginShift3D.hpp"
 #include "haylen/animation/Playhead.hpp"
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Quat.hpp"
@@ -454,17 +457,20 @@ void AnimatorComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
         }
     }
 
-    forEachMoving([this, deltaSeconds](std::size_t index) { animators[index]->advance(deltaSeconds); });
-    sharePoses();
     // clang-format off
+    forEachMoving([this, deltaSeconds](std::size_t index) {
+        animators[index]->advance(deltaSeconds);
+        animators[index]->findPosing();
+    });
+    sharePoses();
     forEachMoving([this](std::size_t index) {
         Animator& animator = *animators[index];
-        if (animator.pose && sources[index] == index) {
+        if (animator.posing && sources[index] == index) {
             animator.writeBones();
         }
     });
     forEachMoving([this](std::size_t index) {
-        if (sources[index] != index) {
+        if (animators[index]->posing && sources[index] != index) {
             *animators[index]->pose = *animators[sources[index]]->pose;
         }
     });
@@ -1000,6 +1006,7 @@ void AnimatorComponent3D::Animator::setRootMotion(std::optional<Animator3D::Root
 
 void AnimatorComponent3D::Animator::makeRoot() {
     root.reset();
+    posed.reset();
     if (rootMotion && skeleton) {
         root.emplace(*skeleton, *skeleton->findBone(rootMotion->bone), *rootMotion);
     }
@@ -1116,7 +1123,8 @@ AnimatorComponent3D::Layer& AnimatorComponent3D::Animator::getLayer(std::string_
 }
 
 // Only the bones that the mask gives a share take a track, so a layer of an arm costs the tracks of the arm.
-void AnimatorComponent3D::Animator::bindLayer(Layer& layer) const {
+void AnimatorComponent3D::Animator::bindLayer(Layer& layer) {
+    posed.reset();
     layer.boneTracks.clear();
     if (!skeleton || !layer.player) {
         return;
@@ -1159,6 +1167,52 @@ void AnimatorComponent3D::Animator::advance(float deltaSeconds) {
     advanceLeaving(deltaSeconds);
     advanceTree(deltaSeconds);
     advanceLayers(deltaSeconds);
+}
+
+void AnimatorComponent3D::Animator::findPosing() noexcept {
+    const bool modified = modifiers && !modifiers->entries.empty();
+    if (!pose || modified) {
+        posed.reset();
+        posing = pose.has_value();
+        return;
+    }
+
+    const std::uint64_t hash = computePoseHash();
+    posing = posed != hash;
+    posed = hash;
+}
+
+std::uint64_t AnimatorComponent3D::Animator::computePoseHash() const noexcept {
+    core::Fnv1a<std::uint64_t> hash;
+    // clang-format off
+    const auto mixPlayer = [&hash](const ClipPlayer3D* played, float weight) {
+        hash.mix(played != nullptr ? 1U : 0U);
+        if (played != nullptr) {
+            hash.mix(std::bit_cast<std::uint32_t>(played->getTime()));
+            hash.mix(played->isFinished() ? 1U : 0U);
+        }
+
+        hash.mix(std::bit_cast<std::uint32_t>(weight));
+    };
+    // clang-format on
+    hash.mix(holding ? 1U : 0U);
+    mixPlayer(player.get(), leaving.getPlayingWeight());
+    leaving.visit([&mixPlayer](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) { mixPlayer(leaver.player.get(), part.weight); });
+
+    hash.mix(std::bit_cast<std::uint32_t>(treeWeight));
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        hash.mix(leaf->shows ? 1U : 0U);
+        hash.mix(leaf->additive ? 1U : 0U);
+        mixPlayer(leaf->player.get(), leaf->weight);
+    }
+
+    for (const Layer& layer : layers) {
+        hash.mix(static_cast<std::uint64_t>(layer.settings.mode));
+        hash.mix(layer.settings.holding ? 1U : 0U);
+        mixPlayer(layer.player.get(), layer.settings.weight);
+    }
+
+    return hash.getValue();
 }
 
 bool AnimatorComponent3D::Animator::isShareable() const noexcept {
@@ -1358,7 +1412,8 @@ void AnimatorComponent3D::Animator::checkTreeMask(const Skeleton3D* checked, con
 }
 
 // Only the bones that the mask gives a share take a track, as for a layer.
-void AnimatorComponent3D::Animator::bindTreeLeaf(TreeLeaf& leaf) const {
+void AnimatorComponent3D::Animator::bindTreeLeaf(TreeLeaf& leaf) {
+    posed.reset();
     leaf.boneTracks.clear();
     if (!skeleton) {
         return;
@@ -1635,6 +1690,7 @@ void AnimatorComponent3D::Animator::checkProperties(const Clip3D& played) const 
 }
 
 void AnimatorComponent3D::Animator::matchClips() {
+    posed.reset();
     matchPluginTracks();
     matchBones();
     gatherWeights();

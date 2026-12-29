@@ -444,6 +444,7 @@ print(rain.simulation)
 | `mirrored` | boolean | read and write | Swaps left and right before the emitter turns, `false` at first: the direction, the spawn area, the rotation, the spin and the picture of the particles it spawns from now on, its bounds, its local attractors, its light and, in local space, its gravity. |
 | `emitting` | boolean | read and write | Whether the emitter spawns particles. Live particles keep moving when it is `false`. |
 | `count` | integer | read | The number of live particles. An emitter on the GPU reads it back from the GPU, so it shows the particles of a few frames ago. |
+| `drawnArea` | Rect2D or nil | read | The area of the world that the emitter draws into, with the trails and the lights of its particles and its sub-emitters, which is empty while it draws nothing. It is `nil` while an emitter on the GPU has particles, since the CPU never reads them. |
 | `alive` | boolean | read | The value is `true` while the emitter emits, waits for its delay, or it or its sub-emitters have live particles. Remove a finished one-shot effect when it turns `false`. |
 | `simulation` | string | read | Where the emitter simulates now, `'cpu'` or `'gpu'`, which is `'cpu'` for an emitter that asks for `'gpu'` on a device without compute programs. |
 | `cycleTime` | number | read | The seconds that have passed in the current emission cycle. |
@@ -727,6 +728,7 @@ explosion.position = {400, 300}
 | `mirrored` | boolean | read and write | Whether the system swaps left and right before it turns, `false` at first: the offsets of its emitters, and every emitter with its `mirrored`. |
 | `emitting` | boolean | read and write | Whether any emitter emits. Setting it starts or stops them all. |
 | `count` | integer | read | The live particles of every emitter. |
+| `drawnArea` | Rect2D or nil | read | The area of the world that the emitters draw into together, or `nil` while one of them has particles on the GPU. |
 | `alive` | boolean | read | The value is `true` while any emitter is alive. |
 
 ### system:update(dt)

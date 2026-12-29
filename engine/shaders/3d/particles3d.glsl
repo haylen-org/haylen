@@ -1424,13 +1424,13 @@ layout(binding=1) readonly buffer particles3d_state {
     uint state_words[];
 };
 
-layout(binding=2) writeonly buffer particles3d_trails {
+layout(binding=2) buffer particles3d_trails {
     float trail_values[];
 };
 
 @include_block particles3d_trail_points
 
-// Writes where each particle is at the newest slot of its trail and counts the point, as `ParticleStore3D::sampleTrails` does once the clock of the trails passes the time between two points.
+// Writes a point at the newest slot of the trail of each particle and counts it, as `ParticleStore3D::sampleTrails` does for each point that came due: the share of the step on the way from the point before it to where the particle is.
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index >= state_words[kCount]) {
@@ -1438,10 +1438,17 @@ void main() {
     }
 
     vec3 position = uintBitsToFloat(particles_list[index * 5u].xyz);
+    vec3 last = position;
+    if (trail_points(particles_list[index * 5u + 4u].w) > 0u) {
+        uint before = trail_word(index, trail_slot(1u));
+        last = vec3(trail_values[before], trail_values[before + 1u], trail_values[before + 2u]);
+    }
+
+    vec3 at = mix(last, position, step_update.x);
     uint word = trail_word(index, step_counts().z);
-    trail_values[word] = position.x;
-    trail_values[word + 1u] = position.y;
-    trail_values[word + 2u] = position.z;
+    trail_values[word] = at.x;
+    trail_values[word + 1u] = at.y;
+    trail_values[word + 2u] = at.z;
     particles_list[index * 5u + 4u].w = count_trail_point(particles_list[index * 5u + 4u].w);
 }
 @end

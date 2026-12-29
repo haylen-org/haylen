@@ -1232,6 +1232,7 @@ class RenderWorld3D final : public nodes::PointerWorld, public std::enable_share
     [[nodiscard]] static bool isDeformed(const Mesh3D& mesh) noexcept;
     void resetDeformation(std::uint32_t place);
     [[nodiscard]] std::uint32_t placeSkinned(MeshInstance3D instance, std::size_t joints) const;
+    void takePalette(std::uint32_t place, std::span<const float> rows);
     void placeDeformation(std::uint32_t place);
     static void checkThread() {
         core::FrameThread::check("The render world of a scene changes");
@@ -1313,6 +1314,7 @@ class RenderWorld3D final : public nodes::PointerWorld, public std::enable_share
 
     // The matrices of the last pose that `setPose` took, which the next pose of a skin of as many joints reuses.
     std::vector<math::Mat4> poseMatrices;
+    std::vector<float> poseRows;
 
     Slots instanceSlots;
     std::vector<lighting3d::Light3D> lights;

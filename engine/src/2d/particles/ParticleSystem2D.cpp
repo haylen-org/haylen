@@ -113,6 +113,22 @@ void ParticleSystem2D::clear() noexcept {
     }
 }
 
+std::optional<math::Rect2D> ParticleSystem2D::getDrawnArea() const {
+    math::Rect2D area;
+    for (const Part& part : parts) {
+        const std::optional<math::Rect2D> drawn = part.emitter->getDrawnArea();
+        if (!drawn) {
+            return std::nullopt;
+        }
+
+        if (!drawn->isEmpty()) {
+            area = area.isEmpty() ? *drawn : area.merged(*drawn);
+        }
+    }
+
+    return area;
+}
+
 std::size_t ParticleSystem2D::getCount() const noexcept {
     std::size_t count = 0;
     for (const Part& part : parts) {

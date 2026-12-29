@@ -42,6 +42,7 @@ void Pose2D::setSkin(std::string_view name) {
         throw std::invalid_argument("The skeleton has no skin \"" + std::string(name) + "\".");
     }
 
+    ++revision;
     skin = *found;
     takeSkinAttachments();
     for (std::size_t slot = 0; slot < slots.size(); ++slot) {
@@ -69,6 +70,7 @@ const std::string& Pose2D::getSkin() const noexcept {
 }
 
 void Pose2D::setAttachment(std::string_view slot, std::string_view name) {
+    ++revision;
     const std::optional<std::size_t> found = skeleton->findSlot(slot);
     if (!found) {
         throw std::invalid_argument("The skeleton has no slot \"" + std::string(slot) + "\".");
@@ -100,17 +102,21 @@ std::size_t Pose2D::findIkConstraint(std::string_view name) const {
 
 void Pose2D::setIkTarget(std::string_view constraint, math::Vec2 point) {
     ikTargets[findIkConstraint(constraint)] = point;
+    ++revision;
 }
 
 void Pose2D::clearIkTarget(std::string_view constraint) {
     ikTargets[findIkConstraint(constraint)].reset();
+    ++revision;
 }
 
 void Pose2D::setIkMix(std::string_view constraint, float value) {
     ikRestMixes[findIkConstraint(constraint)] = std::clamp(value, 0.0F, 1.0F);
+    ++revision;
 }
 
 void Pose2D::setRest() {
+    ++revision;
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
         const Skeleton2D::Bone& rest = skeleton->getBones()[bone];
         bones[bone] = {.position = rest.position, .rotation = rest.rotation, .scale = rest.scale};
@@ -143,6 +149,7 @@ void Pose2D::save(Snapshot& snapshot) const {
 }
 
 void Pose2D::restore(const Snapshot& snapshot) {
+    ++revision;
     bones = snapshot.bones;
     slots = snapshot.slots;
     drawOrder = snapshot.drawOrder;
@@ -157,6 +164,7 @@ void Pose2D::blend(const Snapshot& base, const Snapshot& from, float mix, float 
         throw std::invalid_argument("The bone mask of a blend weighs the bones of another skeleton than the pose. Make the mask for the skeleton of the pose.");
     }
 
+    ++revision;
     for (std::size_t bone = 0; bone < bones.size(); ++bone) {
         const float share = weight * mask.getBoneShare(bone);
         const BonePose& faded = from.bones[bone];
@@ -219,6 +227,7 @@ math::Vec4 Pose2D::getChannel(std::string_view track, std::string_view target) c
 
 void Pose2D::setChannelRest(std::string_view track, std::string_view target, math::Vec4 value) {
     channelRests[findChannel(track, target)] = value;
+    ++revision;
 }
 
 std::size_t Pose2D::findChannel(std::string_view track, std::string_view target) const {
@@ -236,6 +245,7 @@ void Pose2D::composeWorldTransforms() {
 }
 
 void Pose2D::composeWorldTransforms(std::size_t first, std::size_t end) {
+    ++revision;
     const math::Transform2D root = math::Transform2D::compose(position, rotation, scale);
     for (std::size_t bone = first; bone < end; ++bone) {
         const BonePose& local = bones[bone];

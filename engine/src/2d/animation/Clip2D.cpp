@@ -87,6 +87,7 @@ void Clip2D::requireMask(const Pose2D& pose, const BoneMask2D& mask) const {
 
 void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& mask) const {
     requireMask(pose, mask);
+    ++pose.revision;
     const float at = duration > 0.0F ? std::clamp(time, 0.0F, duration) : 0.0F;
     const Skeleton2D& skeleton = *pose.skeleton;
 
@@ -176,6 +177,7 @@ void Clip2D::sample(Pose2D& pose, float time, float weight, const BoneMask2D& ma
 // The turns, moves and scales of a 2D clip are differences from the rest pose already, and so are the offsets of its deforms, so only the mixes of inverse kinematics and the values of channels take their rest away.
 void Clip2D::sampleAdditive(Pose2D& pose, float time, float weight, const BoneMask2D& mask) const {
     requireMask(pose, mask);
+    ++pose.revision;
     const float at = duration > 0.0F ? std::clamp(time, 0.0F, duration) : 0.0F;
 
     for (const Track& track : tracks) {

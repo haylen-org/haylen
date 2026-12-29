@@ -525,6 +525,38 @@ TEST_F(Animator2DTest, AddsTheClipsOfAdditiveLayersAndTreesOverThePose) {
     EXPECT_NEAR(boneOf(blended, "body").position.y, -34.5F, 1e-3F);
 }
 
+// The updates of an animator whose clips rest leave its pose alone, and pose it again once the time, a weight, the place of the pose or somebody else changed it.
+TEST_F(Animator2DTest, PosesOnlyWhatChangedWhileItsClipsRest) {
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
+    Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "wave"}});
+    animator.setSkeleton(hero());
+    animator.addLayer("lift", {.clip = "lift", .weight = 0.0F});
+    animator.setPaused(true);
+    update(*tree, 0.1F);
+
+    Pose2D& pose = *animator.getPose();
+    const std::uint64_t rested = pose.getRevision();
+    update(*tree, 0.1F);
+    update(*tree, 0.1F);
+    EXPECT_EQ(pose.getRevision(), rested);
+
+    animator.setTime(0.5F);
+    update(*tree, 0.1F);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.5F, 1e-3F);
+
+    pose.getBonePose(*pose.findBone("upper")).rotation = 3.0F;
+    update(*tree, 0.1F);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.5F, 1e-3F);
+
+    animator.fadeLayer("lift", 1.0F, 0.0F);
+    update(*tree, 0.1F);
+    EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.5F, 1e-3F);
+    const float under = pose.getBoneWorld(0).tx;
+    pose.position.x += 10.0F;
+    update(*tree, 0.1F);
+    EXPECT_NEAR(pose.getBoneWorld(0).tx, under + 10.0F, 1e-3F);
+}
+
 TEST_F(Animator2DTest, UpdatesItsCrossfadesAndLayersWithoutAllocating) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}), {{"clip", "lift"}});

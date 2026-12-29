@@ -1219,6 +1219,23 @@ TEST_F(Particles2DTest, ARibbonFollowsItsWidthCurveAndTheTimesOfItsColors) {
     EXPECT_THROW(Trail2D({.colors = colors, .colorTimes = {0.0F, 1.0F}}), std::invalid_argument);
 }
 
+TEST_F(Particles2DTest, KeepsATrailForItsLifetimeAtEveryFrameRate) {
+    // A particle that flies 100 units in a second leaves a trail of a quarter of a second, so its area reaches 25 units back, but for the way of one frame, whether a frame lasts longer or shorter than the time between two points.
+    for (const int rate : {20, 30, 60, 144}) {
+        const float step = 1.0F / static_cast<float>(rate);
+        ParticleEmitter2D streak({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .direction = 0.0F, .spread = 0.0F, .startSize = {0.0F, 0.0F}, .endSize = {0.0F, 0.0F}, .trail = {.length = 16, .lifetime = 0.25F, .widthStart = 0.0F, .widthEnd = 0.0F}});
+        streak.burst(1);
+        for (int frame = 0; frame < rate; ++frame) {
+            streak.update(step);
+        }
+
+        const std::optional<math::Rect2D> area = streak.getDrawnArea();
+        ASSERT_TRUE(area.has_value());
+        EXPECT_NEAR(area->getRight(), 100.0F, 0.1F);
+        EXPECT_NEAR(area->width, 25.0F, 100.0F * step + 1.6F) << rate << " frames in a second.";
+    }
+}
+
 TEST_F(Particles2DTest, TrailsDrawRibbonsBehindParticlesAndPoints) {
     ParticleEmitter2D streaks({.texture = texture(), .rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {100.0F, 100.0F}, .trail = {.length = 4, .lifetime = 0.4F}});
     streaks.burst(2);

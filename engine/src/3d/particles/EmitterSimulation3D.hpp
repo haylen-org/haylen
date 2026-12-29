@@ -28,6 +28,7 @@
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/math/Vec4.hpp"
+#include "haylen/particles/TrailClock.hpp"
 #include "varn/dataview/DataView.h"
 
 namespace haylen::core {
@@ -236,9 +237,6 @@ class EmitterSimulation3D final {
     void trigger(std::size_t subEmitter, std::size_t index, float lived);
     void sampleTrails(float deltaSeconds);
 
-    // Moves the clock of the trails and tells whether they take their next point.
-    [[nodiscard]] bool takesTrailPoint(float deltaSeconds) noexcept;
-
     // Runs the observers of particles over the ones from `begin` on, and the observers of the emitter.
     void observeParticles(std::size_t begin, Sink* sink);
     void observeEmitter(Sink* sink);
@@ -288,7 +286,7 @@ class EmitterSimulation3D final {
     bool prewarmed = false;
     // The time of the turbulence and the flicker, which an endless emitter counts for months.
     double seconds = 0.0;
-    float trailClock = 0.0F;
+    particles::TrailClock trailClock;
     std::size_t spawned = 0;
     std::size_t peakCount = 0;
     math::Vec3 previousPosition{};

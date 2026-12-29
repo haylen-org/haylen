@@ -127,6 +127,7 @@ class ClipPlayer3D final {
     core::Signal<const animation::Event&> completed;
 
   private:
+    // Samples the clip where the playhead stands, unless the values are those of that time already, as they are for a clip that rests.
     void resample();
 
     // Samples the clip and reports the events of the last move of the playhead, and the end of a clip that plays once when the move completed it.
@@ -141,6 +142,9 @@ class ClipPlayer3D final {
     std::vector<std::size_t> reporting;
     std::vector<float> values;
     std::vector<std::size_t> cursors;
+
+    // The time that the values were sampled at.
+    std::optional<float> sampled;
 };
 
 } // namespace haylen::animation3d

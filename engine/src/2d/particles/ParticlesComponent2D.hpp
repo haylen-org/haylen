@@ -34,7 +34,7 @@ class JobSystem;
 
 namespace haylen::particles2d {
 
-// The `particles2d` component type of 2D nodes: the particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The drawer never leaves particles out, since they fly away from their node.
+// The `particles2d` component type of 2D nodes: the particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The drawer leaves them out by where they flew and not by where their node is.
 class ParticlesComponent2D final : public nodes::ComponentType {
   public:
     // The values of the particles: the package path of the `.particles` effect file that they play, empty for particles made in code.

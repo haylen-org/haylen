@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstring>
 #include <format>
+#include <limits>
 #include <optional>
 #include <stdexcept>
 #include <tuple>
@@ -482,7 +483,7 @@ void ParticleEmitter2D::restart() {
     time = 0.0;
     delayLeft = config.delay;
     clock = 0.0;
-    trailClock = 0.0F;
+    trailClock.restart();
     nextBurst = 0;
     spawned = 0;
     peakCount = 0;
@@ -968,14 +969,14 @@ void ParticleEmitter2D::stepGpu(float deltaSeconds) {
     velocity = deltaSeconds > 0.0F ? (position - previousPosition) / deltaSeconds : math::Vec2{};
     clock += deltaSeconds;
     const Emission emission = planEmission(deltaSeconds);
-    const bool sample = advanceTrailClock(deltaSeconds);
+    const std::size_t trailPoints = trailClock.advance(deltaSeconds, config.trail.lifetime, config.trail.length);
     const math::Vec2 inherited = velocity * config.inheritVelocity;
     const std::array<GpuEmitter2D::Request, 2> requests{{
         {.count = emission.bursts, .from = position, .to = position, .inherited = inherited},
         {.count = emission.spread, .from = previousPosition, .to = position, .inherited = inherited, .span = emission.span, .rest = emission.rest},
     }};
     placeOnGpu();
-    gpuParticles->step(deltaSeconds, requests, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()), sample);
+    gpuParticles->step(deltaSeconds, requests, getCycleProgress(), static_cast<std::uint32_t>(random.nextU64()), trailPoints);
     for (std::size_t sub = 0; sub < children.size(); ++sub) {
         children[sub]->spawnGpuBirths(*gpuParticles, sub);
     }
@@ -1245,34 +1246,24 @@ void ParticleEmitter2D::removeExpired() {
     particles.trails.resize(kept * length);
 }
 
-// Every particle records its position at the same moments, so each point of a trail is as old as the same point of every other trail.
-bool ParticleEmitter2D::advanceTrailClock(float deltaSeconds) noexcept {
-    const std::size_t length = config.trail.length;
-    if (length == 0) {
-        return false;
-    }
-
-    const float interval = config.trail.lifetime / static_cast<float>(length);
-    trailClock += deltaSeconds;
-    if (trailClock < interval) {
-        return false;
-    }
-
-    trailClock = std::fmod(trailClock, interval);
-    return true;
-}
-
+// A frame that lasts longer than the time between two points records the points of the whole time, evenly along the way from the last one.
 void ParticleEmitter2D::sampleTrails(float deltaSeconds) {
-    if (!advanceTrailClock(deltaSeconds)) {
+    const std::size_t length = config.trail.length;
+    const std::size_t due = trailClock.advance(deltaSeconds, config.trail.lifetime, length);
+    if (due == 0) {
         return;
     }
 
-    const std::size_t length = config.trail.length;
     for (std::size_t index = 0; index < getCount(); ++index) {
         math::Vec2* block = particles.trails.data() + index * length;
-        std::memmove(block + 1, block, (length - 1) * sizeof(math::Vec2));
-        block[0] = particles.positions[index];
-        particles.trailCounts[index] = static_cast<std::uint16_t>(std::min<std::size_t>(particles.trailCounts[index] + 1U, length));
+        const math::Vec2 here = particles.positions[index];
+        const math::Vec2 last = particles.trailCounts[index] > 0 ? block[0] : here;
+        std::memmove(block + due, block, (length - due) * sizeof(math::Vec2));
+        for (std::size_t point = 0; point < due; ++point) {
+            block[point] = math::Vec2::lerp(here, last, static_cast<float>(point) / static_cast<float>(due));
+        }
+
+        particles.trailCounts[index] = static_cast<std::uint16_t>(std::min(particles.trailCounts[index] + due, length));
     }
 }
 
@@ -1419,7 +1410,6 @@ math::Rect2D ParticleEmitter2D::frameAt(std::size_t index, float life) const noe
 // The sprite of a particle: its size along the curve, stretched along its motion, turned with its motion and snapped to the steps and the pixel grid.
 graphics2d::SpriteInstance2D ParticleEmitter2D::spriteAt(std::size_t index) const noexcept {
     const float life = std::min(particles.ages[index] / particles.lifetimes[index], 1.0F);
-    const float size = sizeAt(index, life);
     const math::Vec2 heading = particles.velocities[index];
 
     // Particles keep facing their heading while the speed curve slows them, and stretch with the speed they have.
@@ -1432,11 +1422,6 @@ graphics2d::SpriteInstance2D ParticleEmitter2D::spriteAt(std::size_t index) cons
         angle = std::round(angle / config.rotationStep) * config.rotationStep;
     }
 
-    float width = particles.aspects.empty() ? size : size * particles.aspects[index];
-    if (config.stretch > 0.0F) {
-        width += heading.getLength() * std::fabs(easeDown(config.speedCurve, life)) * config.stretch;
-    }
-
     math::Vec2 at = placeOnPlane(getOrigin() + particles.positions[index]);
     if (config.pixelSnap > 0.0F) {
         at = math::Vec2{std::round(at.x / config.pixelSnap), std::round(at.y / config.pixelSnap)} * config.pixelSnap;
@@ -1445,7 +1430,14 @@ graphics2d::SpriteInstance2D ParticleEmitter2D::spriteAt(std::size_t index) cons
     // The motion of an aligned particle turns it to the other side already, so its picture only swaps the sides of the motion.
     const bool turned = (particles.flags[index] & kMirrored) != 0;
     const graphics2d::SpriteFlip2D flip{.horizontal = turned && !config.alignToVelocity, .vertical = turned && config.alignToVelocity};
-    return {.position = at, .size = {width, size}, .source = frameAt(index, life), .rotation = angle, .tilt = config.tilt, .color = particleColor(index), .flip = flip};
+    return {.position = at, .size = spriteSizeAt(index, life), .source = frameAt(index, life), .rotation = angle, .tilt = config.tilt, .color = particleColor(index), .flip = flip};
+}
+
+math::Vec2 ParticleEmitter2D::spriteSizeAt(std::size_t index, float life) const noexcept {
+    const float size = sizeAt(index, life);
+    const float width = particles.aspects.empty() ? size : size * particles.aspects[index];
+    const float stretched = config.stretch > 0.0F ? particles.velocities[index].getLength() * std::fabs(easeDown(config.speedCurve, life)) * config.stretch : 0.0F;
+    return {width + stretched, size};
 }
 
 float ParticleEmitter2D::sizeAt(std::size_t index, float life) const noexcept {
@@ -1531,6 +1523,54 @@ void ParticleEmitter2D::draw(graphics2d::Renderer2D& renderer) const {
     for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
         child->draw(renderer);
     }
+}
+
+// Every sprite reaches at most half its diagonal around its particle, whichever way it turns, and the snap to the pixels moves it by at most one of them.
+std::optional<math::Rect2D> ParticleEmitter2D::getDrawnArea() const {
+    if (gpuParticles && gpuParticles->mayHaveParticles()) {
+        return std::nullopt;
+    }
+
+    math::Vec2 low{std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
+    math::Vec2 high = -low;
+    // clang-format off
+    const auto cover = [&low, &high](math::Vec2 center, float reach) {
+        low = math::Vec2::min(low, center - math::Vec2{reach, reach});
+        high = math::Vec2::max(high, center + math::Vec2{reach, reach});
+    };
+    // clang-format on
+
+    const std::size_t count = particles.positions.size();
+    const math::Vec2 origin = getOrigin();
+    const EmitterConfig2D::ParticleTrail& trail = config.trail;
+    const float ribbonReach = std::max(trail.widthStart, trail.widthEnd) * 0.5F * scale;
+    const float lightReach = config.particleLights ? config.particleLights->radius * scale : 0.0F;
+    for (std::size_t index = 0; index < count; ++index) {
+        const float life = std::min(particles.ages[index] / particles.lifetimes[index], 1.0F);
+        const float spriteReach = spriteSizeAt(index, life).getLength() * 0.5F + config.pixelSnap;
+        cover(placeOnPlane(origin + particles.positions[index]), std::max({spriteReach, ribbonReach, lightReach}));
+        for (std::size_t point = 0; trail.length > 0 && point < particles.trailCounts[index]; ++point) {
+            cover(placeOnPlane(origin + particles.trails[index * trail.length + point]), ribbonReach);
+        }
+    }
+
+    if (config.light) {
+        cover(position + mirror(config.light->offset).rotated(rotation) * scale, config.light->radius * scale);
+    }
+
+    for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
+        const std::optional<math::Rect2D> below = child->getDrawnArea();
+        if (!below) {
+            return std::nullopt;
+        }
+
+        if (!below->isEmpty()) {
+            low = math::Vec2::min(low, below->getMin());
+            high = math::Vec2::max(high, below->getMax());
+        }
+    }
+
+    return low.x <= high.x ? math::Rect2D::fromMinMax(low, high) : math::Rect2D{};
 }
 
 // The trails of every particle draw as one mesh, from each particle through the points it left behind.

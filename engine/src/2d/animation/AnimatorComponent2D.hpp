@@ -187,6 +187,15 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         Pose2D::Snapshot before{};
         Pose2D::Snapshot faded{};
 
+        // What the last update posed the pose from, and the revision that it left the pose at, or nothing for a pose that the next update poses in any case. An animator whose clips rest poses again only what somebody changed since.
+        struct Posed {
+            std::uint64_t source = 0;
+            std::uint64_t revision = 0;
+
+            [[nodiscard]] bool operator==(const Posed&) const noexcept = default;
+        };
+        std::optional<Posed> posed{};
+
         static void describe(core::TypeBuilder<Entry>& type);
 
         // The skeleton modifiers of the animator, made the first time it is asked for.
@@ -305,6 +314,9 @@ class AnimatorComponent2D final : public nodes::ComponentType {
 
         // Moves the clips of the blend trees that show by the time, each clip that follows another to the share of a pass of that clip, and queues the events of the clips that report them.
         void advanceTree(float step);
+
+        // Everything that the pose of an update comes from: the clips that show, their times and their parts of the pose, and the place of the pose. The masks and the skeleton take away `posed` as they change.
+        [[nodiscard]] std::uint64_t computePoseSource() const noexcept;
 
         // Mixes the clips of the blend trees that show over the pose, each part by its weight over the sum of the weights of the clips before it and of the clip under the trees, then adds the clips that add by their weights.
         void sampleTree();

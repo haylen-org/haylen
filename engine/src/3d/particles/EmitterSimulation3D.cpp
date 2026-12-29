@@ -336,7 +336,7 @@ void EmitterSimulation3D::restart() {
     resetForces();
     heldByEmitter = 0;
     seconds = 0.0;
-    trailClock = 0.0F;
+    trailClock.restart();
     spawned = 0;
     peakCount = 0;
     prewarmed = false;
@@ -767,32 +767,18 @@ void EmitterSimulation3D::runDeathTriggers() {
     }
 }
 
-// Every particle records its position at the same moments, so each point of a trail is as old as the same point of every other trail.
+// A step that lasts longer than the time between two points records the points of the whole time, evenly along the way from the last one.
 void EmitterSimulation3D::sampleTrails(float deltaSeconds) {
-    if (!takesTrailPoint(deltaSeconds)) {
+    const std::size_t due = trailClock.advance(deltaSeconds, config.trail.lifetime, config.trail.length);
+    if (due == 0) {
         return;
     }
 
     if (gpu) {
-        gpu->sampleTrails();
+        gpu->sampleTrails(due);
     } else {
-        store.sampleTrails();
+        store.sampleTrails(due);
     }
-}
-
-bool EmitterSimulation3D::takesTrailPoint(float deltaSeconds) noexcept {
-    if (config.trail.length == 0) {
-        return false;
-    }
-
-    const float interval = config.trail.lifetime / static_cast<float>(config.trail.length);
-    trailClock += deltaSeconds;
-    if (trailClock < interval) {
-        return false;
-    }
-
-    trailClock = std::fmod(trailClock, interval);
-    return true;
 }
 
 float EmitterSimulation3D::getObserved(EmitterConfig3D::Observer::Condition condition, std::size_t index) const noexcept {

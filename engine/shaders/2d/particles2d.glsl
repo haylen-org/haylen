@@ -1386,7 +1386,7 @@ layout(binding=0) buffer particles2d_particles {
 @include_block particles2d_trails
 @include_block particles2d_load
 
-// Writes where each particle is at the slot of the ring of its trail and counts the point, as `Emitter::sampleTrails` does once the clock of the trails passes the time between two points.
+// Writes a point at the slot of the ring of the trail of each particle and counts it, as `Emitter::sampleTrails` does for each point that came due: the share of the step on the way from the point before it to where the particle is.
 void main() {
     uint index = gl_GlobalInvocationID.x;
     if (index >= state_words[kCount]) {
@@ -1394,9 +1394,11 @@ void main() {
     }
 
     Particle2D particle = load_particle(index);
+    vec2 last = trail_points(particle.flags) > 0u ? trail_point(step_counts().x, index, trail_slot(1u)) : particle.position;
+    vec2 at = mix(last, particle.position, step_update.x);
     int word = trail_word(step_counts().x, index, step_counts().z);
-    state_words[word] = floatBitsToUint(particle.position.x);
-    state_words[word + 1] = floatBitsToUint(particle.position.y);
+    state_words[word] = floatBitsToUint(at.x);
+    state_words[word + 1] = floatBitsToUint(at.y);
     particles_list[index * 4u + 3u].w = count_trail_point(particle.flags);
 }
 @end

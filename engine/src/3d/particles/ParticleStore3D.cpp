@@ -114,13 +114,17 @@ void ParticleStore3D::shiftOrigin(const math::DVec3& offset) noexcept {
     std::ranges::transform(trails, trails.begin(), move);
 }
 
-void ParticleStore3D::sampleTrails() {
+void ParticleStore3D::sampleTrails(std::size_t points) {
     const std::size_t trailLength = features.trailLength;
     for (std::size_t index = 0; index < size(); ++index) {
         math::Vec3* block = trails.data() + index * trailLength;
-        std::memmove(block + 1, block, (trailLength - 1) * sizeof(math::Vec3));
-        block[0] = positions[index];
-        trailCounts[index] = static_cast<std::uint16_t>(std::min<std::size_t>(trailCounts[index] + 1U, trailLength));
+        const math::Vec3 last = trailCounts[index] > 0 ? block[0] : positions[index];
+        std::memmove(block + points, block, (trailLength - points) * sizeof(math::Vec3));
+        for (std::size_t point = 0; point < points; ++point) {
+            block[point] = math::Vec3::lerp(positions[index], last, static_cast<float>(point) / static_cast<float>(points));
+        }
+
+        trailCounts[index] = static_cast<std::uint16_t>(std::min(trailCounts[index] + points, trailLength));
     }
 }
 

@@ -29,6 +29,7 @@ void ClipPlayer3D::setClip(std::shared_ptr<const Clip3D> value) {
     clip = std::move(value);
     values.assign(clip->getValueCount(), 0.0F);
     cursors.assign(clip->getTracks().size(), 0);
+    sampled.reset();
     playhead.start(clip->getDuration());
     resample();
 }
@@ -126,7 +127,12 @@ void ClipPlayer3D::report(bool completes) {
 }
 
 void ClipPlayer3D::resample() {
+    if (sampled == getTime()) {
+        return;
+    }
+
     clip->sample(getTime(), values, cursors);
+    sampled = getTime();
 }
 
 } // namespace haylen::animation3d

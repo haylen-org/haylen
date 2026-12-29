@@ -94,8 +94,8 @@ class GpuEmitter2D final {
         place = value;
     }
 
-    // Moves the particles for the seconds, runs the modules, removes the particles whose lives ended with the records they fire for the sub-emitters, spawns the particles of the requests, whose tints of the cycle time read the share of the cycle, and writes a point of every trail when `sample` holds. Throws `std::invalid_argument` for a distance field that was not uploaded.
-    void step(float deltaSeconds, const std::array<Request, 2>& requests, float cycle, std::uint32_t seed, bool sample);
+    // Moves the particles for the seconds, runs the modules, removes the particles whose lives ended with the records they fire for the sub-emitters, spawns the particles of the requests, whose tints of the cycle time read the share of the cycle, and writes the points of every trail that came due. Throws `std::invalid_argument` for a distance field that was not uploaded.
+    void step(float deltaSeconds, const std::array<Request, 2>& requests, float cycle, std::uint32_t seed, std::size_t trailPoints);
 
     // Spawns the particles of a burst between two steps, which fire the sub-emitters of births as the particles of a step do.
     void burst(const Request& request, float cycle, std::uint32_t seed);

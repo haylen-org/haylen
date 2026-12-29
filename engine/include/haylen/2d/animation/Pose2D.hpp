@@ -88,11 +88,16 @@ class Pose2D final {
         return skeleton->findBone(name);
     }
     [[nodiscard]] BonePose& getBonePose(std::size_t bone) noexcept {
+        ++revision;
+        return bones[bone];
+    }
+    [[nodiscard]] const BonePose& getBonePose(std::size_t bone) const noexcept {
         return bones[bone];
     }
 
     // The local poses of every bone, in the order of the bones of the skeleton.
     [[nodiscard]] std::span<BonePose> getBonePoses() noexcept {
+        ++revision;
         return bones;
     }
     [[nodiscard]] std::span<const BonePose> getBonePoses() const noexcept {
@@ -120,6 +125,11 @@ class Pose2D final {
 
     // Sets the rest of the target of a track of a plugin, zero until then, which every pose starts with and the clips change, so a crossfade and a layer blend a target that a clip leaves unkeyed toward it. An animator sets the rest that the track reports. Throws as `getChannel` does.
     void setChannelRest(std::string_view track, std::string_view target, math::Vec4 value);
+
+    // Grows with every call that changes the pose or may change it, besides its place, its scale and its color, so an animator tells a pose that nobody touched.
+    [[nodiscard]] std::uint64_t getRevision() const noexcept {
+        return revision;
+    }
 
     // The place of the root of the skeleton in the world, and a color that multiplies every slot.
     math::Vec2 position{};
@@ -169,6 +179,7 @@ class Pose2D final {
     std::vector<const Skeleton2D::Attachment*> restAttachments;
     std::vector<bool> ikBends;
     std::vector<std::optional<math::Vec2>> ikTargets;
+    std::uint64_t revision = 0;
 };
 
 } // namespace haylen::animation2d

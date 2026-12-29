@@ -123,6 +123,35 @@ TEST_F(NodeDrawer2DTest, DrawsTheNodesThatATransformBringsIntoTheView) {
     EXPECT_EQ(result.culled, 0U);
 }
 
+// Particles draw by where they flew: those of a node outside the view that reach into it draw, and those of a node inside the view that all left it do not, nor those of a turned node far away.
+TEST_F(NodeDrawer2DTest, LeavesOutTheParticlesThatNobodySees) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const particles2d::Particles2DPlugin& plugin = fixture.engine().getService<particles2d::Particles2DPlugin>();
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
+    // clang-format off
+    const auto throwOne = [&](math::Vec2 place, float speed, float rotation) {
+        const nodes::Component particles = add(tree->add({.position = place, .rotation = rotation}), "particles2d");
+        plugin.setEmitter(particles, {.texture = texture, .rate = 0.0F, .lifetime = {60.0F, 60.0F}, .speed = {speed, speed}, .direction = 0.0F, .spread = 0.0F});
+        plugin.getEmitter(particles)->burst(1);
+    };
+    // clang-format on
+    throwOne({-9000.0F, 0.0F}, 9000.0F, 0.0F);
+    throwOne({0.0F, 0.0F}, 9000.0F, 0.0F);
+    throwOne({9000.0F, 0.0F}, 0.0F, 1.0F);
+    fixture.frames(60);
+
+    NodeDrawer2D::Result result;
+    // clang-format off
+    static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+        fixture.engine().getService<Renderer2D>().beginWorld(Camera2D());
+        result = getGraphics().drawTree(*tree);
+    }));
+    // clang-format on
+    EXPECT_EQ(result.drawn, 1U);
+    EXPECT_EQ(result.culled, 2U);
+}
+
 // A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales. A pick takes the sprite alone, without its glow.
 TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();

@@ -18,7 +18,7 @@ class DrawablePool2D : public nodes::ComponentPool {
     // The group of the types of what 2D nodes draw.
     static constexpr std::string_view kGroup = "drawable2d";
 
-    // The areas of a component around its node, in the space of the node: its content, such as the quad of a sprite, which picking takes, and all that it draws, with the glow, the outline and the shadow that reach past the content.
+    // The areas of a component around its node, in the space of the node: its content, such as the quad of a sprite, which picking takes unless it is empty, and all that it draws, with the glow, the outline and the shadow that reach past the content.
     struct Bounds {
         math::Rect2D content{};
         math::Rect2D drawn{};
@@ -33,7 +33,7 @@ class DrawablePool2D : public nodes::ComponentPool {
 
     using nodes::ComponentPool::ComponentPool;
 
-    // The areas of the component at the index at the world state of its node, which the drawer leaves out when all that it draws lies outside the view, or nothing for a component that the drawer never leaves out, such as particles that fly away from their node.
+    // The areas of the component at the index at the world state of its node, which the drawer leaves out when all that it draws lies outside the view, or nothing for a component that the drawer never leaves out, such as particles that move on the GPU.
     [[nodiscard]] virtual std::optional<Bounds> getBounds(std::size_t index, const nodes2d::WorldState2D& world) const = 0;
 
     // Where the component at the index stands at the world state of its node, by which a pointer over several components reaches the one that draws over the others. The default stands at the layer, the depth and the place of its node.

@@ -750,14 +750,19 @@ void GpuEmitter3D::step(float deltaSeconds, const std::array<Request, 2>& reques
     readBack(block);
 }
 
-void GpuEmitter3D::sampleTrails() {
+// The points that came due lie evenly along the way from the last one, so each one goes its share of what is left of it.
+void GpuEmitter3D::sampleTrails(std::size_t points) {
     if (layout.trailLength == 0 || births.isEmpty()) {
         return;
     }
 
-    trailSlot = (trailSlot + 1) % layout.trailLength;
     sampled = true;
-    dispatch(GpuSimulation3D::Program::Sample, {{"particles3d_params", writeBlock(makeBlock({}))}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_trails", bound(trails[current])}}, kLiveGroups);
+    for (std::size_t point = 0; point < points; ++point) {
+        trailSlot = (trailSlot + 1) % layout.trailLength;
+        Block block = makeBlock({});
+        block.update[0] = 1.0F / static_cast<float>(points - point);
+        dispatch(GpuSimulation3D::Program::Sample, {{"particles3d_params", writeBlock(block)}, {"particles3d_particles", bound(particles[current])}, {"particles3d_state", bound(state)}, {"particles3d_trails", bound(trails[current])}}, kLiveGroups);
+    }
 }
 
 // A burst spawns after the particles that live as the emission of a step does, without moving them.

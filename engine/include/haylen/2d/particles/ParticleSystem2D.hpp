@@ -3,12 +3,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "haylen/2d/particles/ParticleEffect2D.hpp"
 #include "haylen/2d/particles/ParticleEmitter2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
 namespace haylen::core {
@@ -37,6 +39,9 @@ class ParticleSystem2D final {
     void clear() noexcept;
 
     [[nodiscard]] std::size_t getCount() const noexcept;
+
+    // The area of the world that the emitters draw into together, as `ParticleEmitter2D::getDrawnArea` tells it, or nothing while one of them does not know its own.
+    [[nodiscard]] std::optional<math::Rect2D> getDrawnArea() const;
     [[nodiscard]] bool isAlive() const noexcept;
     [[nodiscard]] bool isEmitting() const noexcept;
     void setEmitting(bool value);

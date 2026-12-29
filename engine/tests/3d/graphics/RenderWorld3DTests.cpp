@@ -1382,7 +1382,7 @@ TEST_F(RenderWorld3DTest, StartsADeformedInstanceInTheShapeItsMeshWasMadeIn) {
     EXPECT_FLOAT_EQ(bounds.radius, 1.5F);
 }
 
-// A palette and morph weights each take a new version, and the sphere of the instance follows the spheres of its joints and grows by the farthest that the weights move a vertex.
+// A palette and morph weights that differ from those of the instance each take a new version, while a pose that rests keeps it, so nothing sends it again, and the sphere of the instance follows the spheres of its joints and grows by the farthest that the weights move a vertex.
 TEST_F(RenderWorld3DTest, BendsAnInstanceByItsPaletteAndMovesItsBounds) {
     const MeshInstance3D instance = world.add({.mesh = makeDeformed(true, true), .materials = {material}, .transform = placedAt(4.0F)});
     const std::uint32_t added = world.getInstances().deformVersions[0];
@@ -1390,6 +1390,8 @@ TEST_F(RenderWorld3DTest, BendsAnInstanceByItsPaletteAndMovesItsBounds) {
     world.setPalette(instance, palette);
     const std::uint32_t bent = world.getInstances().deformVersions[0];
     EXPECT_NE(bent, added);
+    world.setPalette(instance, palette);
+    EXPECT_EQ(world.getInstances().deformVersions[0], bent);
     EXPECT_EQ(world.getPalette(instance)[12 + 7], 2.0F);
     EXPECT_FLOAT_EQ(world.getBounds(instance).center.x, 4.0F);
     EXPECT_FLOAT_EQ(world.getBounds(instance).center.y, 0.5F);
@@ -1397,7 +1399,10 @@ TEST_F(RenderWorld3DTest, BendsAnInstanceByItsPaletteAndMovesItsBounds) {
 
     const std::array weights{1.0F};
     world.setMorphWeights(instance, weights);
-    EXPECT_NE(world.getInstances().deformVersions[0], bent);
+    const std::uint32_t weighed = world.getInstances().deformVersions[0];
+    EXPECT_NE(weighed, bent);
+    world.setMorphWeights(instance, weights);
+    EXPECT_EQ(world.getInstances().deformVersions[0], weighed);
     EXPECT_FLOAT_EQ(world.getBounds(instance).center.y, 0.5F);
     EXPECT_FLOAT_EQ(world.getBounds(instance).radius, 3.5F);
 

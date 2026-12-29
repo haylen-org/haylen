@@ -511,6 +511,7 @@ void AnimatorComponent2D::Entry::setSkeleton(std::shared_ptr<const Skeleton2D> v
     tracks = std::make_shared<const std::vector<animation::AnimationPlugin::Track>>(std::move(found));
     skeleton = std::move(value);
     pose = skeleton ? std::make_shared<Pose2D>(skeleton) : nullptr;
+    posed.reset();
     if (pose) {
         const std::vector<Skeleton2D::Channel>& channels = skeleton->getChannels();
         for (std::size_t index = 0; index < channels.size(); ++index) {
@@ -571,21 +572,21 @@ void AnimatorComponent2D::Entry::setBlend(std::optional<Animator2D::Blend> value
 }
 
 void AnimatorComponent2D::Entry::queueTracks() const {
-    const std::span<const math::Vec4> posed = pose->getChannels();
+    const std::span<const math::Vec4> values = pose->getChannels();
     for (std::size_t index = 0; index < tracks->size(); ++index) {
         const animation::AnimationPlugin::Track& track = (*tracks)[index];
         if (track.lifetime.isEnded()) {
             throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track.name, node.getPath()));
         }
 
-        queue->trackValues.push_back({.listeners = listeners, .node = node, .skeleton = skeleton, .tracks = tracks, .channel = index, .value = posed[index]});
+        queue->trackValues.push_back({.listeners = listeners, .node = node, .skeleton = skeleton, .tracks = tracks, .channel = index, .value = values[index]});
     }
 }
 
 // A plugin may run code of the app while it tells a rest, so the rests wait in a list of the call. Every skeleton brings a pose of its own, so another pose tells that the animator took another skeleton meanwhile.
 std::optional<std::vector<math::Vec4>> AnimatorComponent2D::Entry::askRests(const Skeleton2D& asked, const std::vector<animation::AnimationPlugin::Track>& channelTracks) const {
     const std::shared_ptr<Listeners> held = listeners;
-    const std::shared_ptr<Pose2D> posed = pose;
+    const std::shared_ptr<Pose2D> asking = pose;
     std::vector<math::Vec4> rests;
     for (std::size_t index = 0; index < channelTracks.size(); ++index) {
         // A track that left while another one answered keeps no rest, and the next update names it.
@@ -596,7 +597,7 @@ std::optional<std::vector<math::Vec4>> AnimatorComponent2D::Entry::askRests(cons
         }
 
         rests.push_back(track.client.getRest(node.getTree().getKey(), node.getKey(), asked.getChannels()[index].target));
-        if (!held->alive || pose != posed) {
+        if (!held->alive || pose != asking) {
             return std::nullopt;
         }
     }
@@ -626,6 +627,7 @@ void AnimatorComponent2D::Entry::addLayer(std::string_view name, const Animator2
     }
 
     BoneMask2D mask = makeMask(name, settings, skeleton);
+    posed.reset();
     layers.push_back({.name = std::string(name), .settings = settings, .mask = std::move(mask), .target = settings.weight, .rate = 0.0F});
     startLayer(layers.back());
 }
@@ -805,6 +807,7 @@ AnimatorComponent2D::TreeLeaf& AnimatorComponent2D::Entry::addTreeLeaf(std::uint
     }
 
     auto leaf = std::make_unique<TreeLeaf>();
+    posed.reset();
     leaf->key = key;
     if (names != nullptr) {
         checkTreeMask(*skeleton, *names);
@@ -898,7 +901,54 @@ void AnimatorComponent2D::Entry::sampleTree() {
     }
 }
 
+std::uint64_t AnimatorComponent2D::Entry::computePoseSource() const noexcept {
+    core::Fnv1a<std::uint64_t> hash;
+    // clang-format off
+    const auto mixNumber = [&hash](float value) { hash.mix(std::bit_cast<std::uint32_t>(value)); };
+    const auto mixPlayer = [&hash, &mixNumber](const ClipPlayer2D* played, float weight) {
+        hash.mix(played != nullptr ? 1U : 0U);
+        if (played != nullptr) {
+            hash.mix(played->getClip().name);
+            mixNumber(played->getTime());
+            hash.mix(played->isFinished() ? 1U : 0U);
+        }
+
+        mixNumber(weight);
+    };
+    const auto mixPlayback = [&mixPlayer](const Playback& played) {
+        mixPlayer(played.player.get(), played.leaving.getPlayingWeight());
+        played.leaving.visit([&mixPlayer](const LeavingClip& leaver, animation::LeavingClips<LeavingClip>::Part part) { mixPlayer(leaver.player.get(), part.weight); });
+    };
+    // clang-format on
+    for (const float value : {pose->position.x, pose->position.y, pose->rotation, pose->scale.x, pose->scale.y, treeWeight}) {
+        mixNumber(value);
+    }
+
+    hash.mix(holding ? 1U : 0U);
+    mixPlayback(playback);
+    for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
+        hash.mix(leaf->shows ? 1U : 0U);
+        hash.mix(leaf->additive ? 1U : 0U);
+        mixPlayer(leaf->player.get(), leaf->weight);
+    }
+
+    for (const Layer& layer : layers) {
+        hash.mix(static_cast<std::uint64_t>(layer.settings.mode));
+        hash.mix(layer.settings.holding ? 1U : 0U);
+        mixNumber(layer.settings.weight);
+        mixPlayback(layer.playback);
+    }
+
+    return hash.getValue();
+}
+
 void AnimatorComponent2D::Entry::sample() {
+    const Posed next{.source = computePoseSource(), .revision = pose->getRevision()};
+    if (!modifiers && posed == next) {
+        queueTracks();
+        return;
+    }
+
     pose->setRest();
     samplePlayback(playback, 1.0F, {}, holding, animation::LayerMode::Override);
     sampleTree();
@@ -909,6 +959,7 @@ void AnimatorComponent2D::Entry::sample() {
     }
 
     pose->computeWorldTransforms();
+    posed = Posed{.source = next.source, .revision = pose->getRevision()};
     if (modifiers) {
         modifiers->markWritten();
     }

@@ -1241,8 +1241,9 @@ void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const math::Ma
         checkMatrices(taken);
     }
 
-    animation3d::Skin3D::writeRows(taken, palettes[place]);
-    placeDeformation(place);
+    poseRows.resize(palettes[place].size());
+    animation3d::Skin3D::writeRows(taken, poseRows);
+    takePalette(place, poseRows);
 }
 
 void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const float> rows) {
@@ -1260,8 +1261,7 @@ void RenderWorld3D::setPalette(MeshInstance3D instance, std::span<const float> r
         checkRows(rows.first(palettes[place].size()));
     }
 
-    std::ranges::copy(rows.first(palettes[place].size()), palettes[place].begin());
-    placeDeformation(place);
+    takePalette(place, rows.first(palettes[place].size()));
 }
 
 void RenderWorld3D::setPose(MeshInstance3D instance, const animation3d::Skin3D& skin, const animation3d::Pose3D& pose) {
@@ -1277,8 +1277,9 @@ void RenderWorld3D::setPose(MeshInstance3D instance, const animation3d::Skin3D& 
         checkMatrices(taken);
     }
 
-    animation3d::Skin3D::writeRows(taken, palettes[place]);
-    placeDeformation(place);
+    poseRows.resize(palettes[place].size());
+    animation3d::Skin3D::writeRows(taken, poseRows);
+    takePalette(place, poseRows);
 }
 
 void RenderWorld3D::setMorphWeights(MeshInstance3D instance, std::span<const float> value) {
@@ -1297,8 +1298,10 @@ void RenderWorld3D::setMorphWeights(MeshInstance3D instance, std::span<const flo
         throw std::invalid_argument("The morph weights of a mesh instance must be finite numbers.");
     }
 
-    std::ranges::copy(value, morphWeights[place].begin());
-    placeDeformation(place);
+    if (!std::ranges::equal(value, morphWeights[place])) {
+        std::ranges::copy(value, morphWeights[place].begin());
+        placeDeformation(place);
+    }
 }
 
 std::span<const float> RenderWorld3D::getPalette(MeshInstance3D instance) const {
@@ -2535,6 +2538,14 @@ std::uint32_t RenderWorld3D::placeSkinned(MeshInstance3D instance, std::size_t j
     }
 
     return place;
+}
+
+// A pose that rests gives its mesh the palette that it holds already, which neither goes to the GPU again nor wakes the shadows and the light probes that follow the mesh.
+void RenderWorld3D::takePalette(std::uint32_t place, std::span<const float> rows) {
+    if (!std::ranges::equal(rows, palettes[place])) {
+        std::ranges::copy(rows, palettes[place].begin());
+        placeDeformation(place);
+    }
 }
 
 // A new palette or new weights take a version of their own, which the renderer reads to send them, and the bounds follow them.

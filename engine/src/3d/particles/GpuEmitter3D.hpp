@@ -112,8 +112,8 @@ class GpuEmitter3D final {
     // Spawns the particles that the records of the sub-emitter at the index of the parent ask for, after the parent wrote them. The particles of the parent may still live.
     void spawnFrom(const GpuEmitter3D& parent, std::size_t subEmitter, const Moment& moment);
 
-    // Adds where every particle is now to its trail as the newest point.
-    void sampleTrails();
+    // Adds the points that came due to the trail of every particle, the newest one where the particle is now.
+    void sampleTrails(std::size_t points);
 
     // Ends every particle, or also numbers the next particle as the first one for a restart, in the next dispatches that the emitter makes.
     void clear(bool restart) noexcept;

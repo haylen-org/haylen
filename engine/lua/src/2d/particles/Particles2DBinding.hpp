@@ -108,6 +108,7 @@ class Particles2DBinding final {
     static int emitterBurst(lua_State* L);
     static int emitterClear(lua_State* L);
     static int emitterCount(lua_State* L);
+    static int emitterDrawnArea(lua_State* L);
     static int emitterSimulation(lua_State* L);
     static int emitterAlive(lua_State* L);
     static int emitterParticle(lua_State* L);
@@ -126,6 +127,7 @@ class Particles2DBinding final {
     static int systemEmitter(lua_State* L);
     static int systemEmitters(lua_State* L);
     static int systemCount(lua_State* L);
+    static int systemDrawnArea(lua_State* L);
     static int systemAlive(lua_State* L);
     static int systemEmitting(lua_State* L);
     static int systemSetEmitting(lua_State* L);

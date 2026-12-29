@@ -1,5 +1,6 @@
 #include "2d/particles/ParticlesComponent2D.hpp"
 
+#include <array>
 #include <cmath>
 #include <stdexcept>
 #include <utility>
@@ -8,7 +9,9 @@
 #include "haylen/2d/nodes/NodePlacement2D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Math.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::particles2d {
@@ -192,8 +195,21 @@ bool ParticlesComponent2D::Pool::isAnimating(std::span<const std::uint8_t> activ
     return false;
 }
 
-std::optional<graphics2d::DrawablePool2D::Bounds> ParticlesComponent2D::Pool::getBounds(std::size_t, const nodes2d::WorldState2D&) const {
-    return std::nullopt;
+// The particles fly in the world, away from their node, so their area comes into the space of the node by its inverse. Picking takes no particles, so they have no content.
+std::optional<graphics2d::DrawablePool2D::Bounds> ParticlesComponent2D::Pool::getBounds(std::size_t index, const nodes2d::WorldState2D& world) const {
+    const Entry& entry = entries[index];
+    if ((!entry.system && !entry.emitter) || !world.transform.isInvertible()) {
+        return std::nullopt;
+    }
+
+    const std::optional<math::Rect2D> area = entry.system ? entry.system->getDrawnArea() : entry.emitter->getDrawnArea();
+    if (!area) {
+        return std::nullopt;
+    }
+
+    const math::Transform2D inverse = world.transform.getInverse();
+    const std::array<math::Vec2, 4> corners{inverse.apply(area->getMin()), inverse.apply({area->getRight(), area->y}), inverse.apply(area->getMax()), inverse.apply({area->x, area->getBottom()})};
+    return Bounds{.drawn = math::Geometry2D::bounds(corners)};
 }
 
 // The particles take the layer of their node, which a layer offset adds to the layers of their own draws.

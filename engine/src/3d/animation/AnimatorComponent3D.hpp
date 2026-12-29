@@ -272,6 +272,10 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         float speedRate = 0.0F;
         std::shared_ptr<const Skeleton3D> skeleton{};
         std::optional<Pose3D> pose{};
+
+        // What the clips wrote into the pose last, as `computePoseHash` tells it, or nothing for a pose that the next update writes in any case, and whether this update writes it.
+        std::optional<std::uint64_t> posed{};
+        bool posing = false;
         std::vector<BoneTrack> boneTracks{};
         std::vector<NodeTrack> nodeTracks{};
         std::vector<std::shared_ptr<PluginTrack>> pluginTracks{};
@@ -426,7 +430,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         void linkLeaders();
 
         // Binds the tracks of the bones that the mask of a clip of a blend tree moves, and its root bone.
-        void bindTreeLeaf(TreeLeaf& leaf) const;
+        void bindTreeLeaf(TreeLeaf& leaf);
 
         // Throws for a bone of a mask of a blend tree that the skeleton lacks.
         void checkTreeMask(const Skeleton3D* checked, const animation::BlendTree::Mask& mask) const;
@@ -488,6 +492,12 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Moves the clips, their fades and the weights of the layers by the time, which touches nothing but the animator, so animators move on the job system.
         void advance(float deltaSeconds);
 
+        // Finds whether the pose of the update differs from the one before, so an animator whose clips rest, such as a chest that stands open, neither blends its bones nor computes their matrices again. The modifiers move the pose after the clips, so a pose with modifiers starts from its clips in every update.
+        void findPosing() noexcept;
+
+        // Everything that the bones of the update come from: the clips that show, their times and their parts of the pose. The tracks, the masks and the skeleton take away `posed` as they change.
+        [[nodiscard]] std::uint64_t computePoseHash() const noexcept;
+
         // Whether the pose of the update holds the playing clip alone, which animators of the same skeleton, clip, time and root motion share.
         [[nodiscard]] bool isShareable() const noexcept;
 
@@ -511,7 +521,7 @@ class AnimatorComponent3D final : public nodes::ComponentType {
         // Binds the root bone of the playing clip and of the clips that fade out.
         void bindRoot();
         void connect(ClipPlayer3D& played);
-        void bindLayer(Layer& layer) const;
+        void bindLayer(Layer& layer);
         void writeClip();
         void writeTree();
         void writeLayers();

@@ -39,8 +39,8 @@ struct ParticleStore3D {
     // Removes the particles whose life ended, which keeps the order of the others.
     void removeExpired();
 
-    // Records the position of every particle as the newest point of its trail.
-    void sampleTrails();
+    // Records the points that came due in the trail of every particle, the newest one where the particle is.
+    void sampleTrails(std::size_t points);
 
     [[nodiscard]] std::size_t size() const noexcept {
         return positions.size();

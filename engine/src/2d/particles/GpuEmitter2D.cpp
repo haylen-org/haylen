@@ -551,7 +551,7 @@ void GpuEmitter2D::runClear() {
 }
 
 // A step runs as the step on the CPU does: the plan, the motion, the modules, the marks of the particles that live with the records they fire, the scan of the marks, the compaction into the other buffer of particles with their trails, the births of the requests and the samples of the trails.
-void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& requests, float cycle, std::uint32_t seed, bool sample) {
+void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& requests, float cycle, std::uint32_t seed, std::size_t trailPoints) {
     using Program = GpuSimulation2D::Program;
     runClear();
     writeCollision();
@@ -587,9 +587,6 @@ void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& reques
     if (layout.trailLength > 0) {
         dispatch(Program::CompactTrails, {{"particles2d_params", before}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}}, kParticleGroups);
         trailRegion = 1 - trailRegion;
-        if (sample) {
-            trailSlot = static_cast<std::uint32_t>((trailSlot + 1) % layout.trailLength);
-        }
     }
 
     current = 1 - current;
@@ -606,8 +603,12 @@ void GpuEmitter2D::step(float deltaSeconds, const std::array<Request, 2>& reques
         dispatch(Program::Spawn, {{"particles2d_params", records}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}, {"particles2d_collision", programs.readWords(collision)}, {"particles2d_field", field}}, kBirthGroups);
     }
 
-    if (sample && layout.trailLength > 0) {
-        dispatch(Program::Sample, {{"particles2d_params", after}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}}, kLiveGroups);
+    // The points that came due lie evenly along the way from the last one, so each one goes its share of what is left of it.
+    for (std::size_t point = 0; point < trailPoints; ++point) {
+        trailSlot = static_cast<std::uint32_t>((trailSlot + 1) % layout.trailLength);
+        block.counts[2] = static_cast<std::int32_t>(trailSlot);
+        block.update[0] = 1.0F / static_cast<float>(trailPoints - point);
+        dispatch(Program::Sample, {{"particles2d_params", writeBlock(block)}, {"particles2d_particles", bound(particles[current])}, {"particles2d_state", stateBound}, {"particles2d_inputs", inputsBound}}, kLiveGroups);
     }
 
     ++changes;

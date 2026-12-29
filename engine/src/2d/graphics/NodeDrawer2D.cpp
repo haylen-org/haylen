@@ -75,7 +75,7 @@ NodeDrawer2D::Result NodeDrawer2D::draw(Renderer2D& renderer, nodes2d::NodeTree2
 
         pool->draw(renderer, component, world);
         ++result.drawn;
-        if (local && renderer.isPicking()) {
+        if (local && !local->content.isEmpty() && renderer.isPicking()) {
             offerPick(renderer, tree, index, local->content);
         }
     }

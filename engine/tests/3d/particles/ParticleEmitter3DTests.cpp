@@ -453,6 +453,31 @@ TEST_F(Emitter3DTest, KeepsThePaceOfItsNoiseAfterAMonth) {
     EXPECT_LT(later.largestFlame, first.largestFlame * 1.5F);
 }
 
+// A particle that flies 4 meters in a second leaves a ribbon of a quarter of a second, one meter long but for the way of one frame, whether a frame lasts longer or shorter than the time between two points.
+TEST_F(Emitter3DTest, KeepsATrailForItsLifetimeAtEveryFrameRate) {
+    for (const int rate : {20, 30, 60, 144}) {
+        const float step = 1.0F / static_cast<float>(rate);
+        const auto world = std::make_shared<graphics3d::RenderWorld3D>();
+        const std::shared_ptr<ParticleEmitter3D> emitter = fixture.engine().getService<Particles3DPlugin>().makeEmitter({.rate = 0.0F, .lifetime = {10.0F, 10.0F}, .speed = {4.0F, 4.0F}, .direction = {1.0F, 0.0F, 0.0F}, .spread = 0.0F, .trail = {.length = 16, .lifetime = 0.25F, .widthStart = 0.01F}});
+        world->addPart(emitter);
+        emitter->burst(1);
+        for (int frame = 0; frame < rate; ++frame) {
+            emitter->update(step);
+        }
+
+        // The ribbon lies in the world, far from the quad around the origin that every particle copies.
+        world->prepareParts();
+        float longest = 0.0F;
+        for (const graphics3d::Mesh3D& mesh : world->getInstances().meshes) {
+            const math::Box3D box = mesh.getBox();
+            longest = box.min.x > 1.0F ? std::max(longest, box.max.x - box.min.x) : longest;
+        }
+
+        EXPECT_NEAR(longest, 1.0F, 4.0F * step + 0.1F) << rate << " frames in a second.";
+        world->removePart(*emitter);
+    }
+}
+
 // The arrays of an emitter hold room for its most particles, so its updates, the sort for the camera, its copies and its trails allocate nothing once the world drew it.
 TEST_F(Emitter3DTest, AllocatesNothingAsItMovesAndDraws) {
     Particles3DPlugin& plugin = fixture.engine().getService<Particles3DPlugin>();
