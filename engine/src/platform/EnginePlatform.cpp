@@ -267,11 +267,9 @@ void EnginePlatform::receive(const Event& event) {
         applyWindowAttachment(event.type == Event::Type::WindowAttached);
         break;
     case Event::Type::InterruptionBegan:
-        // An interruption takes the sound alone, so an app whose window has the focus stays active and plays on without it.
-        events.emit(core::Engine::InterruptionBegan{});
-        break;
     case Event::Type::InterruptionEnded:
-        events.emit(core::Engine::InterruptionEnded{});
+        // An interruption takes the sound alone, so an app whose window has the focus stays active and plays on without it.
+        events.emit(core::Engine::AudioFocusChanged{.focused = event.type == Event::Type::InterruptionEnded});
         break;
     case Event::Type::AudioServicesReset:
         events.emit(core::Engine::AudioServicesReset{});

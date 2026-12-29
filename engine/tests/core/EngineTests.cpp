@@ -272,7 +272,7 @@ TEST_F(EngineTest, StaysActiveWhileTheSystemHoldsItsSound) {
     test::EngineFixture fixture;
     Engine& engine = fixture.engine();
     std::vector<std::string> states;
-    const test::EventLog events(engine, states, {"appActive", "appInactive", "appBackground", "interruptionBegan", "interruptionEnded"});
+    const test::EventLog events(engine, states, {"appActive", "appInactive", "appBackground", "audioFocusChanged"});
 
     // Another app that takes the sound for good never gives it back, so the app goes on and its state follows its window alone.
     for (const platform::Event::Type type : {platform::Event::Type::InterruptionBegan, platform::Event::Type::FocusLost, platform::Event::Type::FocusGained, platform::Event::Type::Suspended, platform::Event::Type::Resumed}) {
@@ -281,7 +281,7 @@ TEST_F(EngineTest, StaysActiveWhileTheSystemHoldsItsSound) {
 
     EXPECT_EQ(engine.getAppState(), Engine::AppState::Active);
     engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
-    EXPECT_EQ(states, (std::vector<std::string>{"interruptionBegan", "appInactive", "appActive", "appBackground", "appActive", "interruptionEnded"}));
+    EXPECT_EQ(states, (std::vector<std::string>{R"(audioFocusChanged {"focused":false})", "appInactive", "appActive", "appBackground", "appActive", R"(audioFocusChanged {"focused":true})"}));
 }
 
 TEST_F(EngineTest, ComesBackInactiveWhileTheWindowLacksTheFocus) {

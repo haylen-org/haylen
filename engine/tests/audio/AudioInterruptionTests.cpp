@@ -208,15 +208,18 @@ TEST_F(AudioInterruptionTest, PlatformInterruptionsTakeTheSamePath) {
     listen(engine);
 
     engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    fixture.frames(1);
     EXPECT_TRUE(audio.isInterrupted());
     EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Active);
     engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
+    fixture.frames(1);
     EXPECT_FALSE(audio.isInterrupted());
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
 
     // The device and the platform often report the same interruption, and it still pauses, resumes and publishes once.
     published.clear();
     engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    fixture.frames(1);
     audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionBegan);
     fixture.frames(1);
     audio.reportDeviceEvent(Mixer::DeviceEvent::InterruptionEnded);
@@ -244,6 +247,7 @@ TEST_F(AudioInterruptionTest, ClosingTheShadeLeavesTheSoundWithTheAppThatTookIt)
 
     engine.handleEvent({.type = platform::Event::Type::FocusLost});
     engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    fixture.frames(1);
     engine.handleEvent({.type = platform::Event::Type::FocusGained});
     fixture.frames(1);
     EXPECT_EQ(engine.getAppState(), core::Engine::AppState::Active);
@@ -255,6 +259,46 @@ TEST_F(AudioInterruptionTest, ClosingTheShadeLeavesTheSoundWithTheAppThatTookIt)
     EXPECT_EQ(answers.back().state, platform::SystemAnswer::State::Granted);
     EXPECT_FALSE(audio.isInterrupted());
     EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
+
+    // The platform tells that the app has the audio focus again after its answer, and another app may take the sound again before the next frame.
+    engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
+    engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    fixture.frames(1);
+    EXPECT_TRUE(audio.isInterrupted());
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed", "audioInterrupted"}));
+}
+
+// The platform may tell the loss and the return of the audio focus before the next frame, and a return without a loss, and the app hears the end of every interruption that it heard begin, and of no other.
+TEST_F(AudioInterruptionTest, EveryResumeFollowsItsInterruption) {
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    listen(engine);
+    engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
+    fixture.frames(1);
+    EXPECT_TRUE(published.empty());
+
+    engine.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    engine.handleEvent({.type = platform::Event::Type::InterruptionEnded});
+    fixture.frames(1);
+    EXPECT_FALSE(engine.getService<Audio>().getMixer().isInterrupted());
+    EXPECT_EQ(published, (std::vector<std::string>{"audioInterrupted", "audioResumed"}));
+}
+
+// The platform tells a loss of the audio focus once, so an app that starts while another app has it hears that from the state that the process keeps.
+TEST_F(AudioInterruptionTest, AnAppThatStartsWithoutTheAudioFocusStartsInterrupted) {
+    test::EngineFixture fixture;
+    fixture.handleEvent({.type = platform::Event::Type::InterruptionBegan});
+    ASSERT_TRUE(fixture.engine().getService<Audio>().getMixer().isInterrupted());
+
+    fixture.restart();
+    EXPECT_TRUE(fixture.engine().getService<Audio>().getMixer().isInterrupted());
+    EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Active);
+
+    fixture.launch({{"haylen.json", R"({"name": "Guest", "identifier": "com.haylen.app.guest"})"}});
+    EXPECT_TRUE(fixture.engine().getService<Audio>().getMixer().isInterrupted());
+    fixture.handleEvent({.type = platform::Event::Type::InterruptionEnded});
+    fixture.frames(1);
+    EXPECT_FALSE(fixture.engine().getService<Audio>().getMixer().isInterrupted());
 }
 
 // The audio session of a web page tells an interruption through its playback, which pauses the sound without taking the app out of its active state, as the audio session of an iPhone does.

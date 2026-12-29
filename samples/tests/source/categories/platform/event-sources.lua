@@ -7,7 +7,7 @@ sources.events = {
     'windowAttached', 'windowDetached', 'ambientChanged',
     'displayConnected', 'displayDisconnected', 'displayChanged',
     'keyboardShown', 'keyboardHidden', 'networkOnline', 'networkOffline',
-    'audioInterrupted', 'audioResumed', 'audioRouteChanged', 'audioServicesReset', 'audioUnlocked', 'interruptionBegan', 'interruptionEnded',
+    'audioInterrupted', 'audioResumed', 'audioFocusChanged', 'audioRouteChanged', 'audioServicesReset', 'audioUnlocked',
     'systemThemeChanged', 'accessibilitySettingsChanged', 'systemLanguagesChanged', 'batteryChanged', 'powerSavingChanged', 'thermalStateChanged', 'timeZoneChanged', 'gamepadConnected', 'gamepadDisconnected',
 }
 
@@ -81,7 +81,7 @@ local kApple = {ios = true, tvos = true, catalyst = true, visionos = true}
 local kOnly = {
     {platforms = kApple, reason = 'Only the audio session of iOS and the systems made from it restarts its services.', 'audioServicesReset'},
     {platforms = {web = true}, reason = 'Only browsers hold the sound back until the first tap, click or key.', 'audioUnlocked'},
-    {platforms = {android = true}, reason = 'Only Android tells the app through the audio focus that another app interrupts it.', 'interruptionBegan', 'interruptionEnded'},
+    {platforms = {android = true}, reason = 'Only Android has an audio focus, which another app takes and gives back.', 'audioFocusChanged'},
     {platforms = {android = true}, reason = 'Only on Android an engine that a plugin holds runs on without its window.', 'windowAttached', 'windowDetached'},
     {platforms = {android = true}, reason = 'Only a watch has an ambient mode.', 'ambientChanged'},
 }

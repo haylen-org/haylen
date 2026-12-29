@@ -119,8 +119,8 @@ The engine names every moment of the system, of the app and of its screen with o
 | The time zone changes. | `timeZoneChanged` | [`system.timeZone()`](../lua-api/system.md#systemtimezone) |
 | The network comes or goes. | `networkOnline`, `networkOffline` | [`haylen.networkState()`](../lua-api/haylen.md#haylennetworkstate) |
 | The accessibility settings change. | `accessibilitySettingsChanged` | [`accessibility.settings()`](../lua-api/accessibility.md#accessibilitysettings) |
-| The system takes the audio and gives it back, or the output moves. | `audioInterrupted`, `audioResumed`, `audioRouteChanged` | [`audio.interrupted()`](../lua-api/audio.md#audiointerrupted) |
-| Another Android app takes the audio focus, such as a player of music, a call or an alarm, and gives it back. | `interruptionBegan`, `interruptionEnded`, next to `audioInterrupted` and `audioResumed` | The state stays as it is, so a game plays on without sound, and [`audio.interrupted()`](../lua-api/audio.md#audiointerrupted) is `true`. |
+| The system takes the audio and gives it back, or the output moves. | `audioInterrupted`, `audioResumed`, `audioRouteChanged` | [`audio.interrupted()`](../lua-api/audio.md#audiointerrupted), while the state of the app stays as it is. |
+| Another Android app takes the audio focus or gives it back, which the audio of the engine follows. An app listens to `audioInterrupted` and `audioResumed` instead. | `audioFocusChanged` | `focused` comes with the event. |
 | The audio services of the system restart and the engine opens the audio device again. | `audioServicesReset` | [`audio.restartOutput()`](../lua-api/audio.md#audiorestartoutput) |
 | The window is minimized and restored, or a phone, a tablet, a TV or a browser hides the app and shows it again. | `appBackground` and `appActive` | `'background'` while it hides. A desktop window that hides without being minimized, such as with Command+H, only makes the app `'inactive'`. |
 | The window changes size, orientation, fold, safe area or display. | `windowResized`, `windowOrientationChanged`, `windowFoldChanged`, `windowSafeAreaChanged`, `windowDisplayChanged` | [`haylen.window`](../lua-api/window.md) and [`haylen.viewport`](../lua-api/viewport.md) |
@@ -640,7 +640,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `keyboardShown`, `keyboardHidden` | The insets of the input method while a text field edits. |
 | `networkOnline`, `networkOffline` | The connectivity manager, with the permission `ACCESS_NETWORK_STATE`. |
 | `audioInterrupted`, `audioResumed` | The audio focus, which another app takes for a call, an alarm or its own sound. |
-| `interruptionBegan`, `interruptionEnded` | The audio focus, which another app takes and gives back, as the activity reports it. |
+| `audioFocusChanged` | Each loss and each gain of the audio focus, as the activity reports it. |
 | `audioRouteChanged` | The AAudio stream that the system moves to another output. |
 | `systemThemeChanged`, `batteryChanged` | The night mode of the configuration and the battery broadcast, as [`haylen.system`](../lua-api/system.md#platforms) describes. |
 | `powerSavingChanged`, `timeZoneChanged` | The battery saver of the power manager and the broadcast of a new time zone, heard for the whole process. |

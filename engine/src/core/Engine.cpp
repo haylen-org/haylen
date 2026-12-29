@@ -1204,8 +1204,7 @@ void Engine::addEvents(TypeRegistry& types) {
     types.add<GamepadDisconnected>();
     types.add<NetworkOnline>();
     types.add<NetworkOffline>();
-    types.add<InterruptionBegan>();
-    types.add<InterruptionEnded>();
+    types.add<AudioFocusChanged>();
     types.add<AudioServicesReset>();
     types.add<BackRequested>();
     types.add<PackageChanged>();

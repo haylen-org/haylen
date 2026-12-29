@@ -471,15 +471,12 @@ class Engine final {
         }
     };
 
-    // The system took the sound of the app, such as for a phone call or for another app that took the audio focus, or gave it back. The state of the app stays as it is, since only the sound is gone.
-    struct InterruptionBegan {
-        static void describe(TypeBuilder<InterruptionBegan>& type) {
-            type.name("InterruptionBegan").category(TypeDescriptor::Category::Event);
-        }
-    };
-    struct InterruptionEnded {
-        static void describe(TypeBuilder<InterruptionEnded>& type) {
-            type.name("InterruptionEnded").category(TypeDescriptor::Category::Event);
+    // The app lost the audio focus of Android to another app, such as a player of music or a phone call, or has it again. The state of the app stays as it is, since only the sound is gone. The audio of the app follows it, whose `audio::Mixer::AudioInterrupted` and `AudioResumed` tell an app of every interruption on every platform.
+    struct AudioFocusChanged {
+        bool focused = false;
+
+        static void describe(TypeBuilder<AudioFocusChanged>& type) {
+            type.name("AudioFocusChanged").category(TypeDescriptor::Category::Event).field<&AudioFocusChanged::focused>("focused");
         }
     };
 

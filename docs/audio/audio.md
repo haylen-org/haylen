@@ -858,9 +858,9 @@ end)
 Interruptions reach the engine in two ways, and both take the same path:
 
 - The miniaudio device reports the interruptions and route changes of the iOS audio session, and the route changes of AAudio, and the audio output of a page or a port counts the moves of its route.
-- The platform reports what the device cannot see, which the engine publishes as the events `interruptionBegan` and `interruptionEnded`.
+- The platform reports what the device cannot see, which the engine publishes as `audioFocusChanged`, such as the audio focus of Android. The audio of the engine follows it, and an app listens to `audioInterrupted` and `audioResumed` instead.
 
-On Android the activity turns the audio focus into those events. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground, and a session that mixes again lets go of the focus and ends the interruption, since the app then plays along with the app that took it. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
+On Android the activity reports the audio focus that way. A loss of focus, lasting or short, begins an interruption. A gain of focus ends it, including the focus that the activity asks for again when it comes back to the foreground, and a session that mixes again lets go of the focus and ends the interruption, since the app then plays along with the app that took it. A short loss that lets the app duck does not interrupt the audio, since the system lowers its volume instead. When the device and the platform report the same interruption, the engine pauses and resumes once and publishes each event once. C++ hosts report device events of their own with `Mixer::reportDeviceEvent`, from any thread.
 
 ### Playing on without sound
 

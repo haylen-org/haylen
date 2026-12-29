@@ -127,7 +127,7 @@ void AudioPlugin::start(core::Engine& engine) {
     output.setHoldingPlays(engine.getSnapshots().isResimulating());
     background = false;
     backgroundPlaying = false;
-    heldByPlatform = false;
+    focused = true;
     if (engine.getAppState() == core::Engine::AppState::Background) {
         enterBackground(engine);
     }
@@ -138,7 +138,7 @@ void AudioPlugin::start(core::Engine& engine) {
     bufferingConnection = core::ScopedConnection(output.bufferingChanged.connect([&engine](const Mixer::AudioBuffering& change) { engine.getEvents().emit(change); }));
     failureConnection = core::ScopedConnection(output.playbackFailed.connect([&engine](const Mixer::AudioPlaybackFailed& failure) { engine.getEvents().emit(failure); }));
 
-    // The mixer follows the facts of the platform before the listeners of the app hear them, so what they read of the audio is already true. Because iOS does not always report the end of an interruption, one that the audio device reported ends whenever the app becomes active again, as Apple recommends, while the platform always tells the end of its own, and an output that the system refused tries to open again then. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
+    // The mixer follows the facts of the platform before the listeners of the app hear them, so what they read of the audio is already true. Because iOS does not always report the end of an interruption, one that the audio device reported ends whenever the app becomes active again, as Apple recommends, while the platform always tells when the app has the audio focus again, and an output that the system refused tries to open again then. A reset of the audio services of the system, such as the media services of iOS, leaves the device silent, so the output opens again.
     core::EventBus& events = engine.getEvents();
     const core::EventBus::Options first{.priority = core::EventBus::kBeforeApp};
     listeners.add(events.on<core::Engine::Paused>([&output](const core::Engine::Paused&, core::EventBus::Event&) { output.setProcessPaused(true); }, first));
@@ -148,7 +148,7 @@ void AudioPlugin::start(core::Engine& engine) {
         leaveBackground();
         applyMute(engine);
         followHeadphones();
-        if (!heldByPlatform) {
+        if (focused) {
             endInterruption(engine);
         }
     }, first));
@@ -160,13 +160,9 @@ void AudioPlugin::start(core::Engine& engine) {
         enterBackground(engine);
         applyMute(engine);
     }, first));
-    listeners.add(events.on<core::Engine::InterruptionBegan>([this, &engine](const core::Engine::InterruptionBegan&, core::EventBus::Event&) {
-        heldByPlatform = true;
-        handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionBegan);
-    }, first));
-    listeners.add(events.on<core::Engine::InterruptionEnded>([this, &engine](const core::Engine::InterruptionEnded&, core::EventBus::Event&) {
-        heldByPlatform = false;
-        handleDeviceEvent(engine, Mixer::DeviceEvent::InterruptionEnded);
+    listeners.add(events.on<core::Engine::AudioFocusChanged>([this, &engine](const core::Engine::AudioFocusChanged& changed, core::EventBus::Event&) {
+        focused = changed.focused;
+        handleDeviceEvent(engine, focused ? Mixer::DeviceEvent::InterruptionEnded : Mixer::DeviceEvent::InterruptionBegan);
     }, first));
     // clang-format on
     listeners.add(events.on<core::Engine::AudioServicesReset>([&output](const core::Engine::AudioServicesReset&, core::EventBus::Event&) { output.restartOutput(); }, first));
@@ -289,14 +285,14 @@ void AudioPlugin::setBackground(core::Engine& engine, bool value) {
     followBackground(engine);
 }
 
-// The system gives the sound back to an app that is active and to one in the background that plays there, such as a music player whose phone call ended while the person uses another app. Any other app takes it back once it is active. The end that the audio device reports leaves an interruption of the platform as it is.
+// The system gives the sound back to an app that is active and to one in the background that plays there, such as a music player whose phone call ended while the person uses another app. Any other app takes it back once it is active. The end that the audio device reports leaves an app without the audio focus as it is.
 void AudioPlugin::handleDeviceEvent(core::Engine& engine, Mixer::DeviceEvent deviceEvent) {
     switch (deviceEvent) {
     case Mixer::DeviceEvent::InterruptionBegan:
         beginInterruption(engine);
         break;
     case Mixer::DeviceEvent::InterruptionEnded:
-        if (!heldByPlatform && (engine.getAppState() == core::Engine::AppState::Active || (background && engine.isBackgroundAudio()))) {
+        if (focused && (engine.getAppState() == core::Engine::AppState::Active || (background && engine.isBackgroundAudio()))) {
             endInterruption(engine);
         }
 
@@ -326,7 +322,7 @@ void AudioPlugin::beginInterruption(core::Engine& engine) {
 }
 
 void AudioPlugin::endInterruption(core::Engine& engine) {
-    heldByPlatform = false;
+    focused = true;
     Mixer& output = getMixer();
     const bool interrupted = output.isInterrupted();
     if (interrupted) {

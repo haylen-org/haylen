@@ -54,10 +54,6 @@ function Lifecycle:enter()
         end, {owner = self})
     end
     events.on('audioUnlocked', function() self.log:add(self.clock, 'The browser let the sound play after the first click, tap or key on the page.', Test.muted) end, {owner = self})
-    -- The engine publishes the interruptions of the platform before it turns them into the audio events.
-    for _, name in ipairs({'interruptionBegan', 'interruptionEnded'}) do
-        events.on(name, function() self.log:add(self.clock, 'The platform sent "' .. name .. '".', Test.muted) end, {owner = self})
-    end
     audio.playMusic(sounds.track(sounds.tracks[1].path), {fade = 1, volume = 0.7})
     self.log:add(0, string.format('The test started the calm loop in the app state "%s".', haylen.appState()), Test.ink)
     if AudioTest.locked() then
