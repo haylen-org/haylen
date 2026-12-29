@@ -99,7 +99,8 @@ void UdpConnection::write(double now, Output output) {
     for (std::size_t index = 0; index < datagramCount; ++index) {
         const Datagram& datagram = datagrams[index];
         if (datagram.index == 0) {
-            dropping = static_cast<double>(inFlight) >= congestionWindow;
+            dropping = !hasWindow();
+            heldBack = heldBack || dropping;
         }
 
         if (dropping) {
@@ -118,10 +119,15 @@ void UdpConnection::write(double now, Output output) {
     const double resendDelay = getResendDelay();
     for (std::uint8_t channel = 0; channel < outboxes.size(); ++channel) {
         Outbox& outbox = outboxes[channel];
-        for (std::uint16_t pieceId = outbox.oldest; pieceId != outbox.next && static_cast<double>(inFlight) < congestionWindow; ++pieceId) {
+        for (std::uint16_t pieceId = outbox.oldest; pieceId != outbox.next; ++pieceId) {
             Piece& piece = outbox.pieces[pieceId % kWindow];
             if (!piece.used || piece.acknowledged || (piece.sent && now - piece.sentAt < resendDelay)) {
                 continue;
+            }
+
+            if (!hasWindow()) {
+                heldBack = true;
+                break;
             }
 
             if (!hasRoom(piece.size)) {
@@ -153,8 +159,8 @@ void UdpConnection::write(double now, Output output) {
 // The slot of the packet in the ring of sent packets keeps where the IDs of its pieces start in the ring of piece references, so the acknowledgement of the packet acknowledges them.
 void UdpConnection::beginPacket(const Acknowledgement& carried) {
     current = &sentPackets[sequence % kSentPackets];
-    if (current->used && current->inFlight) {
-        --inFlight;
+    if (current->used) {
+        land(*current);
     }
 
     current->firstRef = nextRef;
@@ -191,13 +197,17 @@ void UdpConnection::writePiece(std::uint8_t channel, std::uint16_t pieceId, std:
 
 void UdpConnection::finishPacket(double now, Output output) {
     current->sequence = sequence;
+    current->size = packet.size() > UdpProtocol::kDataHeaderSize ? packet.size() : 0;
     current->sentAt = now;
+    current->deliveredBefore = deliveredBytes;
     current->used = true;
     current->acknowledged = false;
     current->judged = false;
-    current->inFlight = packet.size() > UdpProtocol::kDataHeaderSize;
+    current->inFlight = current->size > 0;
     if (current->inFlight) {
-        ++inFlight;
+        ++packetsInFlight;
+        bytesInFlight += current->size;
+        mostInFlight = std::max(mostInFlight, bytesInFlight);
         lastAsked = now;
     }
 
@@ -338,10 +348,12 @@ void UdpConnection::readAcknowledgements(std::uint16_t acknowledged, std::uint32
         return;
     }
 
-    acknowledge(acknowledged, now, true);
+    const SentPacket& newest = sentPackets[acknowledged % kSentPackets];
+    const bool measures = newest.used && newest.sequence == acknowledged && !newest.acknowledged && newest.size > 0;
+    acknowledge(acknowledged);
     for (int bit = 0; bit < kAcknowledgedBits; ++bit) {
         if ((bits & (1U << bit)) != 0) {
-            acknowledge(static_cast<std::uint16_t>(acknowledged - 1 - bit), now, false);
+            acknowledge(static_cast<std::uint16_t>(acknowledged - 1 - bit));
         }
     }
 
@@ -349,27 +361,29 @@ void UdpConnection::readAcknowledgements(std::uint16_t acknowledged, std::uint32
         releaseAcknowledged(outbox);
     }
 
+    if (measures) {
+        measure(newest, now);
+    }
+
     judgeLosses(acknowledged, now);
+    controlCongestion(acknowledged, now);
 }
 
-// The newest acknowledged packet measures the round trip, while the acknowledgements of older ones and of packets that carry acknowledgements alone arrive late by design.
-void UdpConnection::acknowledge(std::uint16_t packetSequence, double now, bool sample) {
+void UdpConnection::acknowledge(std::uint16_t packetSequence) {
     SentPacket& sent = sentPackets[packetSequence % kSentPackets];
     if (!sent.used || sent.sequence != packetSequence || sent.acknowledged) {
         return;
     }
 
+    // A packet that arrives after it counted as lost was only late.
+    if (sent.judged) {
+        loss = std::max(0.0F, loss - kLossWeight);
+    }
+
     sent.acknowledged = true;
-    if (sample && sent.inFlight) {
-        sampleRoundTrip(now - sent.sentAt);
-    }
-
-    if (sent.inFlight) {
-        sent.inFlight = false;
-        --inFlight;
-        congestionWindow = std::min(kMaxWindow, congestionWindow < slowStartThreshold ? congestionWindow + 1.0 : congestionWindow + (1.0 / congestionWindow));
-    }
-
+    deliveredBytes += static_cast<double>(sent.size);
+    growWindow(static_cast<double>(sent.size));
+    land(sent);
     visitPieces(sent, [](Piece& piece) { piece.acknowledged = true; });
 }
 
@@ -458,9 +472,9 @@ void UdpConnection::judgeLosses(std::uint16_t acknowledged, double now) {
 
         const auto behind = static_cast<std::uint16_t>(acknowledged - candidate);
         if (sent.acknowledged) {
-            judge(sent, false, now);
+            judge(sent, false);
         } else if (behind >= kReorderPackets || now - sent.sentAt > reorderDelay) {
-            judge(sent, true, now);
+            judge(sent, true);
         }
     }
 
@@ -474,8 +488,8 @@ void UdpConnection::judgeLosses(std::uint16_t acknowledged, double now) {
     }
 }
 
-// A lost packet sends its pieces again at the next write and halves the congestion window, once in each round trip.
-void UdpConnection::judge(SentPacket& sent, bool lost, double now) {
+// A lost packet sends its pieces again at the next write.
+void UdpConnection::judge(SentPacket& sent, bool lost) {
     sent.judged = true;
     loss = (loss * (1.0F - kLossWeight)) + (lost ? kLossWeight : 0.0F);
     if (!lost) {
@@ -490,16 +504,72 @@ void UdpConnection::judge(SentPacket& sent, bool lost, double now) {
     });
     // clang-format on
 
-    if (sent.inFlight) {
-        sent.inFlight = false;
-        --inFlight;
+    land(sent);
+}
+
+void UdpConnection::land(SentPacket& sent) noexcept {
+    if (!sent.inFlight) {
+        return;
     }
 
-    if (now - lastCut > roundTrip) {
-        slowStartThreshold = std::max(kMinWindow, congestionWindow / 2.0);
-        congestionWindow = slowStartThreshold;
-        lastCut = now;
+    sent.inFlight = false;
+    --packetsInFlight;
+    bytesInFlight -= sent.size;
+}
+
+bool UdpConnection::hasWindow() const noexcept {
+    return static_cast<double>(bytesInFlight) < congestionWindow && packetsInFlight < kMaxPacketsInFlight;
+}
+
+// A window that the messages of the app never fill tells nothing about the line, so it stays, and the app finds a window twice as large as what it sends.
+void UdpConnection::growWindow(double size) noexcept {
+    if (2.0 * static_cast<double>(mostInFlight) < congestionWindow) {
+        return;
     }
+
+    const double growth = congestionWindow < slowStartThreshold ? size : kPacketSize * size / congestionWindow;
+    congestionWindow = std::min(kMaxWindow, congestionWindow + growth);
+}
+
+// The newest acknowledged packet measures the round trip and what arrived in it, while the acknowledgements of older ones and of packets that carry acknowledgements alone arrive late by design.
+void UdpConnection::measure(const SentPacket& sent, double now) {
+    const double elapsed = now - sent.sentAt;
+    sampleRoundTrip(elapsed);
+    roundTripInRound = std::min(roundTripInRound, elapsed);
+    shortestRoundTrips[0] = std::min(shortestRoundTrips[0], elapsed);
+    if (now - spanStart >= kShortestSpan) {
+        shortestRoundTrips = {elapsed, shortestRoundTrips[0]};
+        spanStart = now;
+    }
+
+    if (elapsed > 0.0) {
+        deliveryRates[0] = std::max(deliveryRates[0], (deliveredBytes - sent.deliveredBefore) / elapsed);
+    }
+}
+
+// A line that fills shows it by a queue, which makes the round trip longer, or by dropping many packets, while a line in the air loses a few whatever it carries. So a lost packet alone changes nothing, and a full line lowers the window to what it delivers, never below that. A queue also drains once in a while as long as the window holds something back, since the shortest round trip shows only on a line without a queue.
+void UdpConnection::controlCongestion(std::uint16_t acknowledged, double now) {
+    if (isNewer(nextRound, acknowledged) || std::isinf(roundTripInRound)) {
+        return;
+    }
+
+    const double shortest = std::min(shortestRoundTrips[0], shortestRoundTrips[1]);
+    const bool queues = roundTripInRound - shortest > std::max(shortest, kMinQueue);
+    const double rate = std::max(deliveryRates[0], deliveryRates[1]);
+    if (queues || (heldBack && now - drainedAt >= kShortestSpan)) {
+        slowStartThreshold = std::clamp(rate * shortest, kMinWindow, congestionWindow);
+        congestionWindow = std::max(kMinWindow, slowStartThreshold * kDrainGain);
+        drainedAt = now;
+    } else if (loss > kFullLoss) {
+        slowStartThreshold = std::clamp(rate * roundTrip * kLossGain, kMinWindow, congestionWindow);
+        congestionWindow = slowStartThreshold;
+    }
+
+    heldBack = false;
+    roundTripInRound = kNoRoundTrip;
+    deliveryRates = {0.0, deliveryRates[0]};
+    mostInFlight = bytesInFlight;
+    nextRound = sequence;
 }
 
 void UdpConnection::sampleRoundTrip(double seconds) {

@@ -27,6 +27,9 @@ class UdpConnectionTest : public ::testing::Test {
         double duplication = 0.0;
         double delay = 0.01;
         double jitter = 0.0;
+        // The bytes that the slowest part of the way carries in a second, or 0 for one that carries everything, and the seconds that a packet waits there at most before the way drops it.
+        double bandwidth = 0.0;
+        double queue = 0.0;
     };
 
     struct Message {
@@ -44,9 +47,16 @@ class UdpConnectionTest : public ::testing::Test {
         Network network;
         std::vector<Flight> flights;
         std::vector<Flight> due;
+        double busyUntil = 0.0;
+        // The packets with messages that the network took, and the ones of them that it lost.
+        std::size_t taken = 0;
+        std::size_t lost = 0;
     };
 
     static constexpr double kStep = 0.01;
+
+    // The bytes in a second of a full line, a megabit as a phone sends with a weak signal.
+    static constexpr double kBandwidth = 125000.0;
     static constexpr std::uint64_t kMaxMessageSize = 65536;
 
     [[nodiscard]] static std::vector<std::byte> bytesOf(const std::string& text) {
@@ -73,14 +83,45 @@ class UdpConnectionTest : public ::testing::Test {
         backward.network = network;
     }
 
+    // Starts two new connections over another network, with nothing on the way.
+    void restart(const Network& network) {
+        first = UdpConnection{1, kMaxMessageSize, now};
+        second = UdpConnection{1, kMaxMessageSize, now};
+        forward = {};
+        backward = {};
+        firstReceived.clear();
+        secondReceived.clear();
+        streamed = 0;
+        setNetwork(network);
+    }
+
+    // The seconds that a packet waits for the packets before it on a way of a bounded bandwidth, or a negative number for one that finds the queue full.
+    [[nodiscard]] double queueBehind(Link& link, std::size_t size) const {
+        if (link.network.bandwidth <= 0.0) {
+            return 0.0;
+        }
+
+        const double start = std::max(now, link.busyUntil);
+        if (start - now > link.network.queue) {
+            return -1.0;
+        }
+
+        link.busyUntil = start + (static_cast<double>(size) / link.network.bandwidth);
+        return link.busyUntil - now;
+    }
+
     void carry(Link& link, std::span<const std::byte> bytes) {
-        if (chance(random) < link.network.loss) {
+        const bool holdsMessages = bytes.size() > UdpProtocol::kDataHeaderSize;
+        link.taken += holdsMessages ? 1 : 0;
+        const double wait = queueBehind(link, bytes.size());
+        if (wait < 0.0 || chance(random) < link.network.loss) {
+            link.lost += holdsMessages ? 1 : 0;
             return;
         }
 
         const int copies = chance(random) < link.network.duplication ? 2 : 1;
         for (int copy = 0; copy < copies; ++copy) {
-            const double arrival = now + link.network.delay + (chance(random) * link.network.jitter);
+            const double arrival = now + wait + link.network.delay + (chance(random) * link.network.jitter);
             link.flights.push_back({.bytes = {bytes.begin(), bytes.end()}, .arrival = arrival});
         }
     }
@@ -131,6 +172,20 @@ class UdpConnectionTest : public ::testing::Test {
         }
     }
 
+    // Sends unreliable messages of one size at an even rate, as a game sends its state.
+    void streamFor(double seconds, double messagesPerSecond, std::size_t size) {
+        const std::vector<std::byte> message = bytesOf(makeMessage('x', 0, size));
+        double next = now;
+        for (double end = now + seconds; now < end;) {
+            for (; next <= now; next += 1.0 / messagesPerSecond) {
+                first.send(Peer::Channel::Unreliable, message);
+                ++streamed;
+            }
+
+            step();
+        }
+    }
+
     [[nodiscard]] std::vector<std::string> received(Peer::Channel channel) const {
         std::vector<std::string> texts;
         for (const Message& message : secondReceived) {
@@ -147,6 +202,7 @@ class UdpConnectionTest : public ::testing::Test {
     std::uniform_real_distribution<double> chance{0.0, 1.0};
     UdpConnection first{1, kMaxMessageSize, 0.0};
     UdpConnection second{1, kMaxMessageSize, 0.0};
+    std::size_t streamed = 0;
     Link forward;
     Link backward;
     std::vector<Message> firstReceived;
@@ -208,7 +264,7 @@ TEST_F(UdpConnectionTest, MeasuresTheRoundTripAndTheLoss) {
     EXPECT_GT(second.getStats().receivedBytes, 0U);
 }
 
-// The congestion window grows while every packet arrives and shrinks once the network starts to lose them.
+// The congestion window grows while every packet arrives and shrinks once the network loses most of them.
 TEST_F(UdpConnectionTest, ShrinksItsCongestionWindowWhenTheNetworkLosesPackets) {
     const std::string payload = makeMessage('o', 0, UdpConnection::kPieceSize);
     for (int frame = 0; frame < 300; ++frame) {
@@ -220,7 +276,7 @@ TEST_F(UdpConnectionTest, ShrinksItsCongestionWindowWhenTheNetworkLosesPackets) 
     }
 
     const double grown = first.getCongestionWindow();
-    EXPECT_GT(grown, 16.0);
+    EXPECT_GT(grown, 16.0 * UdpProtocol::kMaxPacketSize);
 
     setNetwork({.loss = 0.5, .delay = 0.01});
     for (int frame = 0; frame < 100; ++frame) {
@@ -229,6 +285,48 @@ TEST_F(UdpConnectionTest, ShrinksItsCongestionWindowWhenTheNetworkLosesPackets) 
     }
 
     EXPECT_LT(first.getCongestionWindow(), grown / 2.0);
+}
+
+// A mobile line that loses a few packets loses only those: the connection drops no unreliable message by itself, whatever the round trip.
+TEST_F(UdpConnectionTest, DropsNoUnreliableMessageOnALineThatLosesAFewPackets) {
+    for (const std::size_t size : {std::size_t{100}, std::size_t{1000}}) {
+        for (const double roundTrip : {0.1, 0.15, 0.25}) {
+            for (const double loss : {0.01, 0.02, 0.05}) {
+                restart({.loss = loss, .delay = roundTrip / 2.0});
+                streamFor(60.0, 60.0, size);
+                const std::size_t lost = forward.lost;
+                runFor(1.0);
+                EXPECT_EQ(secondReceived.size(), streamed - lost) << "Of " << streamed << " messages of " << size << " bytes the network lost " << lost << ", with a round trip of " << roundTrip << " seconds and a loss of " << loss << ".";
+            }
+        }
+    }
+}
+
+// An app that sends twice what the line carries fills it and keeps its queue short, although the line would hold the packets of a whole second before it drops one.
+TEST_F(UdpConnectionTest, KeepsTheQueueOfAFullLineShort) {
+    restart({.delay = 0.05, .bandwidth = kBandwidth, .queue = 1.0});
+    streamFor(10.0, 250.0, 1000);
+    secondReceived.clear();
+    double longest = 0.0;
+    for (int round = 0; round < 60; ++round) {
+        streamFor(1.0, 250.0, 1000);
+        longest = std::max(longest, first.getStats().roundTrip);
+    }
+
+    EXPECT_LT(longest, 0.35);
+    EXPECT_GT(static_cast<double>(secondReceived.size()), 0.85 * 60.0 * kBandwidth / 1000.0);
+}
+
+// A full line that drops packets at once instead of holding them gets hardly more than it carries, although an app sends twice as much.
+TEST_F(UdpConnectionTest, SendsHardlyMoreThanAFullLineWithoutAQueueCarries) {
+    restart({.delay = 0.05, .bandwidth = kBandwidth, .queue = 0.02});
+    streamFor(10.0, 250.0, 1000);
+    const std::size_t taken = forward.taken;
+    const std::size_t lost = forward.lost;
+    secondReceived.clear();
+    streamFor(60.0, 250.0, 1000);
+    EXPECT_LT(static_cast<double>(forward.lost - lost), 0.3 * static_cast<double>(forward.taken - taken));
+    EXPECT_GT(static_cast<double>(secondReceived.size()), 0.85 * 60.0 * kBandwidth / 1000.0);
 }
 
 // Many packets that arrive in one frame are all acknowledged, so a network that loses nothing shows no loss and a large message sends no piece twice.
@@ -241,7 +339,7 @@ TEST_F(UdpConnectionTest, AcknowledgesEveryPacketOfALargeMessage) {
 
     ASSERT_TRUE(stepUntil([&] { return secondReceived.size() == 40; }, 10.0));
     EXPECT_EQ(first.getStats().loss, 0.0F);
-    EXPECT_GT(first.getCongestionWindow(), 64.0);
+    EXPECT_GT(first.getCongestionWindow(), 64.0 * UdpProtocol::kMaxPacketSize);
 }
 
 // Two idle sides keep each other from timing out with their acknowledgements, and a side whose packets stop arriving falls silent.

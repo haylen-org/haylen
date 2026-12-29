@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -10,10 +11,11 @@
 #include "haylen/core/ByteWriter.hpp"
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/net/Peer.hpp"
+#include "net/UdpProtocol.hpp"
 
 namespace haylen::net {
 
-// The reliability of one connection of a UDP session, which knows no socket and no clock: the session hands it the packets that arrived and the time, and sends the packets it writes. Each packet carries a sequence and acknowledges the 33 latest sequences it received, so a message of a reliable channel goes again once the packet that carried it is lost or its time to resend ran out. A message larger than one piece splits into pieces that the other side joins again. The connection measures the round trip, its variation and the share of lost packets, and sends no more packets in flight than its congestion window, which grows while packets arrive and halves when the network loses one, as TCP does. Once its buffers have grown, sending and reading the messages that arrive in their order allocate nothing.
+// The reliability of one connection of a UDP session, which knows no socket and no clock: the session hands it the packets that arrived and the time, and sends the packets it writes. Each packet carries a sequence and acknowledges the 33 latest sequences it received, so a message of a reliable channel goes again once the packet that carried it is lost or its time to resend ran out. A message larger than one piece splits into pieces that the other side joins again. The connection measures the round trip, its variation and the share of lost packets, and sends no more bytes in flight than its congestion window. The window grows while packets arrive and the messages fill it, and goes down to what the line delivers once the round trip shows a queue or the network loses more than a line in the air does, so a few lost packets take nothing from an app. Once its buffers have grown, sending and reading the messages that arrive in their order allocate nothing.
 class UdpConnection final {
   public:
     using Deliver = core::FunctionRef<void(Peer::Channel, std::span<const std::byte>)>;
@@ -64,7 +66,7 @@ class UdpConnection final {
         return roundTripVariation;
     }
 
-    // The packets that the connection sends at most before their acknowledgements arrive.
+    // The bytes of packets that the connection sends at most before their acknowledgements arrive.
     [[nodiscard]] double getCongestionWindow() const noexcept {
         return congestionWindow;
     }
@@ -135,7 +137,10 @@ class UdpConnection final {
     struct SentPacket {
         std::size_t firstRef = 0;
         std::size_t refCount = 0;
+        // The bytes of a packet that carries messages or asks for an acknowledgement, and 0 for one that acknowledges alone.
+        std::size_t size = 0;
         double sentAt = 0.0;
+        double deliveredBefore = 0.0;
         std::uint16_t sequence = 0;
         bool used = false;
         bool acknowledged = false;
@@ -167,9 +172,25 @@ class UdpConnection final {
     static constexpr double kAssemblyLife = 2.0;
     static constexpr double kMinResend = 0.05;
     static constexpr double kMaxResend = 1.0;
-    static constexpr double kInitialWindow = 16.0;
-    static constexpr double kMinWindow = static_cast<double>(kMaxUnreliableSize / kPieceSize);
-    static constexpr double kMaxWindow = 512.0;
+
+    // The congestion window in bytes: the packets of a new connection, those that hold the largest unreliable message, and the most, which is also the most packets in flight, whatever their size.
+    static constexpr std::size_t kMaxPacketsInFlight = 512;
+    static constexpr double kPacketSize = static_cast<double>(UdpProtocol::kMaxPacketSize);
+    static constexpr double kInitialWindow = 16.0 * kPacketSize;
+    static constexpr double kMinWindow = static_cast<double>(kMaxUnreliableSize / kPieceSize) * kPacketSize;
+    static constexpr double kMaxWindow = static_cast<double>(kMaxPacketsInFlight) * kPacketSize;
+
+    // A round trip longer than the shortest one by as much again, and by three frames at least, means a queue on the line. The shortest one is that of the last two spans, so it follows a player who moves to another network.
+    static constexpr double kNoRoundTrip = std::numeric_limits<double>::infinity();
+    static constexpr double kMinQueue = 0.05;
+    static constexpr double kShortestSpan = 5.0;
+
+    // The share of what the line holds that the window keeps for one round trip to drain a queue.
+    static constexpr double kDrainGain = 0.5;
+
+    // The share of lost packets above which the line counts as full, and how many times what arrived in a round trip the window then holds, which a loss below a fifth never lowers.
+    static constexpr float kFullLoss = 0.1F;
+    static constexpr double kLossGain = 1.25;
     static constexpr float kLossWeight = 0.01F;
     static constexpr std::uint16_t kReorderPackets = 3;
 
@@ -198,10 +219,17 @@ class UdpConnection final {
     [[nodiscard]] Acknowledgement getAcknowledgement() const noexcept;
     [[nodiscard]] std::uint32_t getAcknowledgedBits() const noexcept;
     void readAcknowledgements(std::uint16_t acknowledged, std::uint32_t bits, double now);
-    void acknowledge(std::uint16_t sequence, double now, bool sample);
+    void acknowledge(std::uint16_t sequence);
     void judgeLosses(std::uint16_t acknowledged, double now);
-    void judge(SentPacket& sent, bool lost, double now);
+    void judge(SentPacket& sent, bool lost);
+    void land(SentPacket& sent) noexcept;
+    void measure(const SentPacket& sent, double now);
     void sampleRoundTrip(double seconds);
+    void growWindow(double size) noexcept;
+
+    // Ends a round trip of the congestion control once a packet that left after the last one arrived, and lowers the window to what the line delivered in it when the line is full.
+    void controlCongestion(std::uint16_t acknowledged, double now);
+    [[nodiscard]] bool hasWindow() const noexcept;
     [[nodiscard]] double getResendDelay() const noexcept;
     void releaseAcknowledged(Outbox& outbox) noexcept;
     void visitPieces(const SentPacket& sent, core::FunctionRef<void(Piece&)> visitor);
@@ -237,7 +265,8 @@ class UdpConnection final {
     SentPacket* current = nullptr;
     std::uint16_t sequence = 0;
     std::uint16_t unjudged = 0;
-    std::size_t inFlight = 0;
+    std::size_t packetsInFlight = 0;
+    std::size_t bytesInFlight = 0;
     bool acknowledgementDue = false;
     double lastAsked = 0.0;
 
@@ -259,7 +288,21 @@ class UdpConnection final {
     float loss = 0.0F;
     double congestionWindow = kInitialWindow;
     double slowStartThreshold = kMaxWindow;
-    double lastCut = 0.0;
+
+    // The bytes that arrived at the other side, the most of them in a second within this round trip and the one before it, the most bytes in flight in this round trip and the first packet of the next one.
+    double deliveredBytes = 0.0;
+    std::array<double, 2> deliveryRates{};
+    std::size_t mostInFlight = 0;
+    std::uint16_t nextRound = 0;
+
+    // Whether the window held a message back in this round trip, and when a queue drained last.
+    bool heldBack = false;
+    double drainedAt = 0.0;
+
+    // The shortest round trip in this round trip of the congestion control, and in this span and the one before it.
+    double roundTripInRound = kNoRoundTrip;
+    std::array<double, 2> shortestRoundTrips{kNoRoundTrip, kNoRoundTrip};
+    double spanStart = 0.0;
     std::uint64_t sentBytes = 0;
     std::uint64_t receivedBytes = 0;
 };
