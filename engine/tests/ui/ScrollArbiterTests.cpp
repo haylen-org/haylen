@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <string>
+#include <utility>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/PointerEmulation.hpp"
@@ -65,6 +67,18 @@ class ScrollArbiterTest : public ::testing::Test, public test::UiFixture {
         }
 
         return mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 360, "children": [{"kind": "list", "id": "rows", "draggable": true, "items": [)" + items + "]}]}");
+    }
+
+    // Lands a finger, moves it in steps and holds it still, so the content rests where the finger left it and flings no farther once it lifts.
+    void dragAndRest(std::uint64_t finger, math::Vec2 from, math::Vec2 to) {
+        touch(platform::Event::Type::TouchBegan, finger, from);
+        frames();
+        for (int step = 1; step <= 5; ++step) {
+            touch(platform::Event::Type::TouchMoved, finger, from + (to - from) * (static_cast<float>(step) / 5.0F));
+            frames();
+        }
+
+        frames(kRest);
     }
 
     // A page taller than its view that bounces at its ends, since a trackpad stops at them by default on the systems that do the same.
@@ -442,6 +456,73 @@ TEST_F(ScrollArbiterTest, AFingerGoesToTheInnermostAreaAlongTheSameAxis) {
     swipe(inside + math::Vec2{0.0F, 100.0F}, inside - math::Vec2{0.0F, 100.0F});
     EXPECT_EQ(getBounds(*gui, "pageContent").y, page);
     EXPECT_LT(getBounds(*gui, "innerContent").y, inner - 150.0F);
+}
+
+// Quick flicks and two thumbs land the next finger in the frame after the last one lifted, or before any frame came between them, and the area under it follows it as it followed the one before.
+TEST_F(ScrollArbiterTest, FollowsAFingerThatLandsAsAnotherLifts) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "scroll", "id": "page", "width": 600, "height": 400, "children": [{"kind": "column", "id": "pageContent", "gap": 0, "children": [
+        {"kind": "scroll", "id": "inner", "width": 500, "height": 200, "children": [{"kind": "column", "id": "innerContent", "children": [{"kind": "spacer", "height": 4000}]}]},
+        {"kind": "spacer", "id": "rest", "height": 4000}
+    ]}]})");
+    // clang-format on
+    const math::Vec2 page = getBounds(*gui, "page").getCenter();
+    std::uint64_t finger = 0;
+    for (const auto& [content, start] : {std::pair<std::string, math::Vec2>{"innerContent", getBounds(*gui, "inner").getCenter()}, {"pageContent", page + math::Vec2{0.0F, 150.0F}}}) {
+        for (const int framesBetween : {1, 0, 1, 0}) {
+            const float top = getBounds(*gui, content).y;
+            dragAndRest(++finger, start, start - math::Vec2{0.0F, 100.0F});
+            EXPECT_LT(getBounds(*gui, content).y, top - 80.0F) << "The content \"" << content << "\" does not follow finger " << finger << ".";
+            touch(platform::Event::Type::TouchEnded, finger, start - math::Vec2{0.0F, 100.0F});
+            frames(framesBetween);
+        }
+
+        frames(kRest);
+    }
+}
+
+// A finger that lands on another area as the last one lifts takes that area, and the area of the last one stays where it left it.
+TEST_F(ScrollArbiterTest, LeavesTheAreaOfAFingerThatLiftsAsAnotherLandsElsewhere) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "gap": 0, "width": 800, "height": 400, "children": [
+        {"kind": "scroll", "id": "left", "width": 400, "height": 400, "children": [{"kind": "column", "id": "leftContent", "children": [{"kind": "spacer", "height": 4000}]}]},
+        {"kind": "scroll", "id": "right", "width": 400, "height": 400, "children": [{"kind": "column", "id": "rightContent", "children": [{"kind": "spacer", "height": 4000}]}]}
+    ]})");
+    // clang-format on
+    const math::Vec2 left = getBounds(*gui, "left").getCenter();
+    const math::Vec2 right = getBounds(*gui, "right").getCenter();
+    const math::Vec2 way{0.0F, -100.0F};
+    dragAndRest(1, left, left + way);
+    const float leftTop = getBounds(*gui, "leftContent").y;
+    const float rightTop = getBounds(*gui, "rightContent").y;
+    touch(platform::Event::Type::TouchEnded, 1, left + way);
+    frames();
+
+    dragAndRest(2, right, right + way);
+    EXPECT_LT(getBounds(*gui, "rightContent").y, rightTop - 80.0F);
+    EXPECT_NEAR(getBounds(*gui, "leftContent").y, leftTop, 0.5F);
+    touch(platform::Event::Type::TouchEnded, 2, right + way);
+    frames(kRest);
+}
+
+// The GUI of an area may close while a finger drags it, and the next finger scrolls what shows then.
+TEST_F(ScrollArbiterTest, ScrollsTheNextAreaOnceTheOneThatAFingerDragsIsGone) {
+    auto gui = mountLongPage();
+    const math::Vec2 start = getBounds(*gui, "page").getCenter();
+    const math::Vec2 way{0.0F, -100.0F};
+    dragAndRest(1, start, start + way);
+    getUi().unmount(*gui);
+    gui = mountLongPage();
+    touch(platform::Event::Type::TouchMoved, 1, start);
+    frames(2);
+    touch(platform::Event::Type::TouchEnded, 1, start);
+    frames(kRest);
+
+    const float top = getBounds(*gui, "content").y;
+    dragAndRest(2, start, start + way);
+    EXPECT_LT(getBounds(*gui, "content").y, top - 80.0F);
+    touch(platform::Event::Type::TouchEnded, 2, start + way);
+    frames(kRest);
 }
 
 // A shelf of covers is a horizontal collection inside a vertical page, and a sideways wheel or trackpad over it scrolls the shelf while the page holds still.

@@ -234,11 +234,13 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
         wheelPointer = pointer;
     }
 
-    // An item that the finger picked up in the frame the drag offers came keeps the finger. The content of the area that takes the finger follows it from the slop on. The chain of a finger that lifted stays until the next press, so its flings still pass from area to area.
+    // The chain of a finger that lifted stays until the next press, so its flings still pass from area to area, and the press that begins ends the drag with it, since it may come in the frame after the finger lifted.
     if (press.began) {
         links.clear();
+        dragArea = 0;
     }
 
+    // An item that the finger picked up in the frame the drag offers came keeps the finger. The content of the area that takes the finger follows it from the slop on.
     if (!press.down && !press.lifted) {
         dragArea = 0;
     } else if (dragArea == 0 && !itemDragged && !withheld) {
