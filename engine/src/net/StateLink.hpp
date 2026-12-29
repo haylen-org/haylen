@@ -92,8 +92,8 @@ class StateLink final {
     // A packet counts as lost once one that left this many packets later arrived.
     static constexpr std::uint64_t kReorder = 3;
 
-    // The most states sent since the confirmed one that the other side surely still has, which is below the shortest history.
-    static constexpr std::uint64_t kMaxUnconfirmed = 32;
+    // The most states sent since the confirmed one that the other side surely still has, which is a little below the shortest history. At 60 steps in a second, it lasts for a round trip of 0.9 seconds.
+    static constexpr std::uint64_t kMaxUnconfirmed = 56;
     static constexpr unsigned kAwakeBits = 6;
 
     // The steps without a confirmation after which the player gets no state, such as while its app is halted, and the steps between the empty packets that ask it for one from then on.

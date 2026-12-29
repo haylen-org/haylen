@@ -346,6 +346,31 @@ TEST_F(StateReplicatorTest, AMovingObjectTakesFewBytes) {
     EXPECT_LT(bytes, 8.0);
 }
 
+// A slow line confirms a state late, and the changes since it still travel alone instead of the whole object.
+TEST_F(StateReplicatorTest, AMovingObjectTakesFewBytesOnASlowLineToo) {
+    Match match({.latency = 0.4}, 1);
+    StateReplicator& server = match.getServer();
+    std::vector<std::uint32_t> objects;
+    for (int index = 0; index < 100; ++index) {
+        objects.push_back(server.addObject(0));
+        server.setValue(objects.back(), kTitle, core::Variant::fromString("The first one"));
+    }
+
+    StateReplicator::Stats before;
+    for (int round = 1; round <= 240; ++round) {
+        for (const std::uint32_t object : objects) {
+            server.setValue(object, kPosition, at(static_cast<float>(round) * 0.08F, static_cast<float>(object)));
+        }
+
+        match.run(1);
+        before = round == 120 ? server.getStats(2) : before;
+    }
+
+    const StateReplicator::Stats after = server.getStats(2);
+    const double bytes = static_cast<double>(after.sentBytes - before.sentBytes) / static_cast<double>(after.sentObjects - before.sentObjects);
+    EXPECT_LT(bytes, 12.0);
+}
+
 TEST_F(StateReplicatorTest, SharesOnlyTheObjectsNearThePlayer) {
     Match match({}, 1);
     StateReplicator& server = match.getServer();
