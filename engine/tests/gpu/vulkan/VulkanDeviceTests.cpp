@@ -98,6 +98,17 @@ class VulkanDeviceTest : public ::testing::Test {
         target.markLost(VK_ERROR_DEVICE_LOST);
     }
 
+    // The window system takes the surface back, as it does once a present or an acquire answers that the surface was lost.
+    static void loseSurface(Device& target, int number) {
+        Device::SurfaceChain& chain = target.requireChain(number);
+        static_cast<void>(chain.swapchain->watchSurface(VK_ERROR_SURFACE_LOST_KHR));
+        chain.dirty = true;
+    }
+
+    [[nodiscard]] static bool hasLostSurface(const Device& target, int number) {
+        return target.requireChain(number).swapchain->hasLostSurface();
+    }
+
     void clear(gpu::Device::Image image, math::Color color, gpu::Device::Image resolve = {}) {
         const gpu::Device::ColorAttachment attachment{.image = image, .store = resolve.isValid() ? gpu::Device::Store::Discard : gpu::Device::Store::Store, .clear = color, .resolve = resolve};
         device->beginPass({.colors = std::span(&attachment, 1), .label = "haylen-test-clear"});
@@ -375,6 +386,51 @@ TEST_F(VulkanDeviceTest, DrawsAgainIntoAWindowThatWasMinimized) {
     EXPECT_TRUE(device->getPresentMode(number).has_value());
     device->removeSurface(number);
     device->commit();
+}
+
+// A window outlives a surface that the window system took back, such as with a new driver of the display, so the next frame draws into a new surface of the same window, while the other surfaces show theirs.
+TEST_F(VulkanDeviceTest, DrawsAgainIntoAWindowWhoseSurfaceWasLost) {
+    test::OffscreenSurface offscreen(gpu::Api::Vulkan);
+    std::unique_ptr<test::SecondSurface> window;
+    std::unique_ptr<test::SecondSurface> output;
+    try {
+        window = std::make_unique<test::SecondSurface>(*device, offscreen, kSize * 16, kSize * 12);
+        output = std::make_unique<test::SecondSurface>(*device, offscreen, kSize * 16, kSize * 12);
+    } catch (const std::runtime_error& error) {
+        GTEST_SKIP() << error.what();
+    }
+
+    device->attachSurface(window->getSurface());
+    const int number = device->addSurface(output->getSurface());
+    try {
+        clearSurface(0);
+    } catch (const std::runtime_error& error) {
+        // Windows makes no swapchain for a process without a desktop, such as one that a service or a remote shell starts.
+        if (std::string(error.what()).find("no desktop") == std::string::npos) {
+            throw;
+        }
+
+        GTEST_SKIP() << error.what();
+    }
+
+    for (const int surface : {0, number}) {
+        clearSurface(0);
+        clearSurface(number);
+        ASSERT_TRUE(device->getPresentMode(surface).has_value());
+        loseSurface(*device, surface);
+        ASSERT_TRUE(hasLostSurface(*device, surface));
+
+        clearSurface(0);
+        clearSurface(number);
+        EXPECT_FALSE(hasLostSurface(*device, surface));
+        EXPECT_TRUE(device->getPresentMode(0).has_value());
+        EXPECT_TRUE(device->getPresentMode(number).has_value());
+    }
+
+    device->removeSurface(number);
+    device->detachSurface();
+    device->commit();
+    EXPECT_FALSE(device->isLost());
 }
 
 // Vulkan would make such an image against its rules, which only validation reports.

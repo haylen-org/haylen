@@ -49,11 +49,22 @@ class Swapchain final {
         return surface;
     }
 
+    // Whether the window system took the surface back, such as with the driver of a display that changed, which gives no more images until the swapchain takes a new surface of the window.
+    [[nodiscard]] bool hasLostSurface() const noexcept {
+        return surfaceLost;
+    }
+
+    // Destroys the lost surface with everything made on it, once the GPU finished every frame, since a window takes no second surface beside the first.
+    void releaseSurface();
+
+    // Takes a new surface of the window in place of the one that `releaseSurface` destroyed, in the color format that the swapchain had where the surface offers it. A surface that is lost already leaves the swapchain without images.
+    void takeSurface(VkSurfaceKHR made, VkColorSpaceKHR space);
+
     // Makes the swapchain again for the settings once the GPU finished every frame, and gives whether it has images, which a window without pixels lacks.
     bool configure(const Settings& settings);
 
     // Acquires the next image for the frame in flight, whose semaphore `getAcquired` gives to the submission that waits for it. It waits at most `timeout` nanoseconds and gives `VK_TIMEOUT` when the window system kept every image that long.
-    [[nodiscard]] VkResult acquire(std::size_t frame, std::uint64_t timeout, std::uint32_t& index) const;
+    [[nodiscard]] VkResult acquire(std::size_t frame, std::uint64_t timeout, std::uint32_t& index);
     // Presents the image at the index, with the id of the present where the device waits for presents.
     [[nodiscard]] VkResult present(std::uint32_t index);
 
@@ -169,6 +180,8 @@ class Swapchain final {
     [[nodiscard]] std::vector<VkImageView> getViews() const;
 
   private:
+    friend class VulkanDeviceTest;
+
     struct SwapchainImage {
         VkImage image = VK_NULL_HANDLE;
         VkImageView view = VK_NULL_HANDLE;
@@ -181,6 +194,9 @@ class Swapchain final {
         VkImageView view = VK_NULL_HANDLE;
     };
 
+    void chooseColors(VkFormat drawn, VkColorSpaceKHR space);
+    [[nodiscard]] VkResult readFormats(std::vector<VkSurfaceFormatKHR>& formats) const;
+    [[nodiscard]] VkResult watchSurface(VkResult result) noexcept;
     [[nodiscard]] std::vector<VkPresentModeKHR> readPresentModes() const;
     [[nodiscard]] static VkCompositeAlphaFlagBitsKHR chooseCompositeAlpha(VkCompositeAlphaFlagsKHR supported, bool transparent) noexcept;
     [[nodiscard]] static VkSurfaceTransformFlagBitsKHR chooseTransform(const VkSurfaceCapabilitiesKHR& capabilities) noexcept;
@@ -240,6 +256,7 @@ class Swapchain final {
     std::uint64_t inputNanoseconds = 0;
     std::optional<double> inputAge;
     int turns = 0;
+    bool surfaceLost = false;
     bool warnedOpaque = false;
     bool warnedVsync = false;
 };

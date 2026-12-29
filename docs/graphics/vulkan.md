@@ -64,7 +64,7 @@ The swapchain takes eight bits a channel without the conversion of sRGB formats,
 | Transparent window | The premultiplied composite alpha of the surface, or the alpha that the surface inherits. A surface with neither logs a warning once and stays opaque. |
 | New size | The swapchain is made again before the next frame. A swapchain that presents out of date or suboptimal is made again once. |
 | Turned display | The swapchain takes the turn of the display as its pre-transform, with the images as wide as the window is tall for a quarter turn, as on an Android phone held across its panel. The window system then shows the images as they are, so it never composites the window with the GPU and every present matches the surface, which would otherwise answer suboptimal and make the swapchain again in every frame. The passes into the swapchain draw turned: the device turns their viewports and scissors, and the renderer turns the positions of their draws in clip space by `getPassTurns`, as the [render hardware interface](rhi.md#passes-and-draws) says. Its size comes from what the platform told wherever the surface takes images of any size, since the surface of Android still reports the size before the turn until an image was handed over. |
-| Window taken back | A surface that the window system took back, such as the window of an Android app in the background, gives no swapchain and the frames draw nothing until the platform hands over a new one. |
+| Surface taken back | A surface that the window system took back, `VK_ERROR_SURFACE_LOST_KHR`, such as with a new driver of the display, gives no swapchain, and the next frame that draws into it makes a new surface on the same window. While the window takes none, the frames draw nothing into it and each one asks again. An Android app in the background has no window at all, and its frames draw nothing until the platform hands over a new one. |
 
 ## Shaders
 
@@ -111,7 +111,7 @@ HAYLEN_TEST_GPU_SOFTWARE=1 haylen engine test --graphics-api vulkan
 
 ## Lost devices
 
-The device is lost when a wait, a submit, an acquire or a present returns `VK_ERROR_DEVICE_LOST`. It then records nothing more, and readbacks that were running fail with a clear sentence. A lost surface, `VK_ERROR_SURFACE_LOST_KHR`, only stops the frames until the platform hands over a new window.
+The device is lost when a wait, a submit, an acquire or a present returns `VK_ERROR_DEVICE_LOST`. It then records nothing more, and readbacks that were running fail with a clear sentence. A lost surface, `VK_ERROR_SURFACE_LOST_KHR`, loses no device, and the next frame makes it again on its window.
 
 ## Limits
 

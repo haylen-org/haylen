@@ -73,7 +73,8 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
             SurfaceChain& window = *chains.front();
             window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED, colorSpace);
             window.settings = {.size = surface->size, .sampleCount = chooseSamples(surface->sampleCount), .vsync = surface->vsync, .transparent = surface->transparent, .holdsImages = surface->kind == SurfaceKind::Android, .pacing = surface->pacing};
-            window.swapchain->configure(window.settings);
+            window.window = *surface;
+            window.dirty = !window.swapchain->configure(window.settings);
             window.transactions = surface->transactions;
             configureWindowFrames(window);
             updateSwapchainTarget();
@@ -1143,6 +1144,7 @@ void Device::attachSurface(const Surface& surface) {
     SurfaceChain& window = *chains.front();
     window.swapchain = std::move(made);
     window.settings = {.size = surface.size, .sampleCount = chooseSamples(surface.sampleCount), .vsync = surface.vsync, .transparent = surface.transparent, .holdsImages = surface.kind == SurfaceKind::Android, .pacing = surface.pacing};
+    window.window = surface;
     window.transactions = surface.transactions;
     window.dirty = true;
 }
@@ -1161,6 +1163,7 @@ int Device::addSurface(const Surface& surface) {
     }
 
     chain->settings = {.size = surface.size, .sampleCount = chains.front()->settings.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent, .holdsImages = surface.kind == SurfaceKind::Android};
+    chain->window = surface;
     chain->dirty = true;
 
     const auto free = std::find(chains.begin() + 1, chains.end(), nullptr);
@@ -1236,10 +1239,27 @@ void Device::reconfigureSwapchain(SurfaceChain& chain) {
         return;
     }
 
-    chain.swapchain->configure(chain.settings);
+    if (chain.swapchain->hasLostSurface()) {
+        renewSurface(chain);
+    }
+
+    if (!chain.swapchain->hasLostSurface()) {
+        chain.swapchain->configure(chain.settings);
+    }
+
     configureWindowFrames(chain);
     chain.dirty = !chain.swapchain->hasImages();
     updateSwapchainTarget();
+}
+
+// The window outlives its surface, so the device makes another one on it, as after the driver of a display changed. While the window takes none, such as one that its system already closed, the surface stays lost and every frame that draws into it asks again.
+void Device::renewSurface(SurfaceChain& chain) {
+    chain.swapchain->releaseSurface();
+
+    VkSurfaceKHR made = VK_NULL_HANDLE;
+    if (instance->tryCreateSurface(chain.window, made) == VK_SUCCESS) {
+        chain.swapchain->takeSurface(made, colorSpace);
+    }
 }
 
 void Device::releaseSwapchainViews(SurfaceChain& chain) {

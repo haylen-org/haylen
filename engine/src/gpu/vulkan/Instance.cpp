@@ -215,45 +215,43 @@ VKAPI_ATTR VkBool32 VKAPI_CALL Instance::report(VkDebugUtilsMessageSeverityFlagB
 
 VkSurfaceKHR Instance::createSurface(const Surface& surface) const {
     VkSurfaceKHR made = VK_NULL_HANDLE;
-    VkResult result = VK_ERROR_EXTENSION_NOT_PRESENT;
-    switch (surface.kind) {
-#if defined(VK_USE_PLATFORM_WIN32_KHR)
-    case SurfaceKind::Win32: {
-        const VkWin32SurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .hinstance = static_cast<HINSTANCE>(surface.display), .hwnd = static_cast<HWND>(surface.window)};
-        result = vkCreateWin32SurfaceKHR(handle, &info, nullptr, &made);
-        break;
-    }
-#endif
-#if defined(VK_USE_PLATFORM_XLIB_KHR)
-    case SurfaceKind::Xlib: {
-        const VkXlibSurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .dpy = static_cast<Display*>(surface.display), .window = static_cast<Window>(reinterpret_cast<std::uintptr_t>(surface.window))};
-        result = vkCreateXlibSurfaceKHR(handle, &info, nullptr, &made);
-        break;
-    }
-#endif
-#if defined(VK_USE_PLATFORM_WAYLAND_KHR)
-    case SurfaceKind::Wayland: {
-        const VkWaylandSurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .display = static_cast<wl_display*>(surface.display), .surface = static_cast<wl_surface*>(surface.window)};
-        result = vkCreateWaylandSurfaceKHR(handle, &info, nullptr, &made);
-        break;
-    }
-#endif
-#if defined(VK_USE_PLATFORM_ANDROID_KHR)
-    case SurfaceKind::Android: {
-        const VkAndroidSurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .window = static_cast<ANativeWindow*>(surface.window)};
-        result = vkCreateAndroidSurfaceKHR(handle, &info, nullptr, &made);
-        break;
-    }
-#endif
-    default:
-        throw std::runtime_error("The Vulkan device cannot draw into a window of this kind.");
-    }
-
+    const VkResult result = tryCreateSurface(surface, made);
     if (result != VK_SUCCESS) {
         throw std::runtime_error(std::format("The Vulkan device could not make the surface of the window ({}).", Conversions::describe(result)));
     }
 
     return made;
+}
+
+VkResult Instance::tryCreateSurface(const Surface& surface, VkSurfaceKHR& made) const {
+    switch (surface.kind) {
+#if defined(VK_USE_PLATFORM_WIN32_KHR)
+    case SurfaceKind::Win32: {
+        const VkWin32SurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_WIN32_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .hinstance = static_cast<HINSTANCE>(surface.display), .hwnd = static_cast<HWND>(surface.window)};
+        return vkCreateWin32SurfaceKHR(handle, &info, nullptr, &made);
+    }
+#endif
+#if defined(VK_USE_PLATFORM_XLIB_KHR)
+    case SurfaceKind::Xlib: {
+        const VkXlibSurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .dpy = static_cast<Display*>(surface.display), .window = static_cast<Window>(reinterpret_cast<std::uintptr_t>(surface.window))};
+        return vkCreateXlibSurfaceKHR(handle, &info, nullptr, &made);
+    }
+#endif
+#if defined(VK_USE_PLATFORM_WAYLAND_KHR)
+    case SurfaceKind::Wayland: {
+        const VkWaylandSurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .display = static_cast<wl_display*>(surface.display), .surface = static_cast<wl_surface*>(surface.window)};
+        return vkCreateWaylandSurfaceKHR(handle, &info, nullptr, &made);
+    }
+#endif
+#if defined(VK_USE_PLATFORM_ANDROID_KHR)
+    case SurfaceKind::Android: {
+        const VkAndroidSurfaceCreateInfoKHR info{.sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, .pNext = nullptr, .flags = 0, .window = static_cast<ANativeWindow*>(surface.window)};
+        return vkCreateAndroidSurfaceKHR(handle, &info, nullptr, &made);
+    }
+#endif
+    default:
+        throw std::runtime_error("The Vulkan device cannot draw into a window of this kind.");
+    }
 }
 
 } // namespace haylen::gpu::vulkan

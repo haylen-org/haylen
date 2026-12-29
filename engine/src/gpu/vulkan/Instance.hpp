@@ -40,6 +40,9 @@ class Instance final {
     // Makes the Vulkan surface of the window, which the caller destroys with `vkDestroySurfaceKHR`.
     [[nodiscard]] VkSurfaceKHR createSurface(const Surface& surface) const;
 
+    // Makes the Vulkan surface as `createSurface` does, and answers what Vulkan said when the window takes none now.
+    [[nodiscard]] VkResult tryCreateSurface(const Surface& surface, VkSurfaceKHR& made) const;
+
   private:
     static constexpr const char* kValidationLayer = "VK_LAYER_KHRONOS_validation";
 

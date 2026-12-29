@@ -404,6 +404,9 @@ class Device final : public gpu::Device {
     struct SurfaceChain {
         std::unique_ptr<Swapchain> swapchain;
         Swapchain::Settings settings;
+
+        // The window of the surface, on which the device makes a new surface once the window system took this one back.
+        Surface window;
         bool dirty = false;
         bool acquired = false;
         bool drawn = false;
@@ -553,6 +556,7 @@ class Device final : public gpu::Device {
     [[nodiscard]] SurfaceChain& requireAddedChain(int surface) const;
     void forgetViews(std::span<const VkImageView> views);
     void reconfigureSwapchain(SurfaceChain& chain);
+    void renewSurface(SurfaceChain& chain);
     void releaseSwapchainViews(SurfaceChain& chain);
     void configureWindowFrames(SurfaceChain& chain);
     [[nodiscard]] bool presentsWithWindow(SurfaceChain& chain);

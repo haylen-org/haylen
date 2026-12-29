@@ -28,17 +28,57 @@ void Swapchain::attach(const Context& owner, std::size_t frames, VkFormat drawn,
         Context::check(owner.getFunctions().vkCreateSemaphore(owner.getDevice(), &semaphoreInfo, nullptr, &semaphore), "make a semaphore of the swapchain");
     }
 
-    std::uint32_t count = 0;
-    Context::check(vkGetPhysicalDeviceSurfaceFormatsKHR(context->getPhysicalDevice(), surface, &count, nullptr), "read the formats of the surface");
-    std::vector<VkSurfaceFormatKHR> formats(count);
-    Context::check(vkGetPhysicalDeviceSurfaceFormatsKHR(context->getPhysicalDevice(), surface, &count, formats.data()), "read the formats of the surface");
-    if (count == 0) {
+    chooseColors(drawn, space);
+}
+
+void Swapchain::chooseColors(VkFormat drawn, VkColorSpaceKHR space) {
+    std::vector<VkSurfaceFormatKHR> formats;
+    const VkResult read = watchSurface(readFormats(formats));
+    if (surfaceLost) {
+        return;
+    }
+
+    Context::check(read, "read the formats of the surface");
+    if (formats.empty()) {
         throw std::runtime_error("The surface of the window offers the Vulkan device no color format.");
     }
 
-    const VkSurfaceFormatKHR chosen = chooseFormat(std::span(formats.data(), count), drawn, space);
+    const VkSurfaceFormatKHR chosen = chooseFormat(formats, drawn, space);
     format = chosen.format;
     colorSpace = chosen.colorSpace;
+}
+
+VkResult Swapchain::readFormats(std::vector<VkSurfaceFormatKHR>& formats) const {
+    std::uint32_t count = 0;
+    const VkResult counted = vkGetPhysicalDeviceSurfaceFormatsKHR(context->getPhysicalDevice(), surface, &count, nullptr);
+    if (counted != VK_SUCCESS) {
+        return counted;
+    }
+
+    formats.resize(count);
+    const VkResult read = vkGetPhysicalDeviceSurfaceFormatsKHR(context->getPhysicalDevice(), surface, &count, formats.data());
+    formats.resize(count);
+    return read;
+}
+
+// Every answer of the window system about the surface goes through here, so no loss passes unseen.
+VkResult Swapchain::watchSurface(VkResult result) noexcept {
+    surfaceLost = surfaceLost || result == VK_ERROR_SURFACE_LOST_KHR;
+    return result;
+}
+
+void Swapchain::releaseSurface() {
+    destroyImages();
+    destroySwapchain();
+    vkDestroySurfaceKHR(instance, std::exchange(surface, VK_NULL_HANDLE), nullptr);
+}
+
+void Swapchain::takeSurface(VkSurfaceKHR made, VkColorSpaceKHR space) {
+    surface = made;
+    surfaceLost = !context->canPresent(surface);
+    if (!surfaceLost) {
+        chooseColors(format, space);
+    }
 }
 
 // A swapchain exists only once the surface joined a device, so only then is there anything of the device to destroy.
@@ -183,10 +223,10 @@ VkExtent2D Swapchain::chooseExtent(const VkSurfaceCapabilitiesKHR& capabilities,
 
 bool Swapchain::configure(const Settings& settings) {
     const VkPhysicalDevice physicalDevice = context->getPhysicalDevice();
-    // A surface that the window system took back, such as the window of a backgrounded Android app, gives no swapchain until the platform hands over a new one.
+    // A surface that the window system took back gives no swapchain until the device makes a new one on the window, or the platform hands over another window, as after the background of an Android app.
     VkSurfaceCapabilitiesKHR capabilities{};
-    const VkResult described = vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &capabilities);
-    if (described == VK_ERROR_SURFACE_LOST_KHR) {
+    const VkResult described = watchSurface(vkGetPhysicalDeviceSurfaceCapabilitiesKHR(physicalDevice, surface, &capabilities));
+    if (surfaceLost) {
         destroyImages();
         destroySwapchain();
         return false;
@@ -265,7 +305,7 @@ bool Swapchain::configure(const Settings& settings) {
         .oldSwapchain = old,
     };
     const VolkDeviceTable& vk = context->getFunctions();
-    const VkResult result = vk.vkCreateSwapchainKHR(context->getDevice(), &info, nullptr, &handle);
+    const VkResult result = watchSurface(vk.vkCreateSwapchainKHR(context->getDevice(), &info, nullptr, &handle));
     queuedPresent = 0;
     pendingPresent = 0;
 
@@ -380,8 +420,8 @@ void Swapchain::recordScale(VkCommandBuffer commands, std::uint32_t index) const
     vk.vkCmdPipelineBarrier(commands, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &toPresent);
 }
 
-VkResult Swapchain::acquire(std::size_t frame, std::uint64_t timeout, std::uint32_t& index) const {
-    return context->getFunctions().vkAcquireNextImageKHR(context->getDevice(), handle, timeout, acquired[frame], VK_NULL_HANDLE, &index);
+VkResult Swapchain::acquire(std::size_t frame, std::uint64_t timeout, std::uint32_t& index) {
+    return watchSurface(context->getFunctions().vkAcquireNextImageKHR(context->getDevice(), handle, timeout, acquired[frame], VK_NULL_HANDLE, &index));
 }
 
 // The id of a present that the device waits for and the id of a present that the display timing follows ride on the present as the extensions of its info.
@@ -414,7 +454,7 @@ VkResult Swapchain::present(std::uint32_t index) {
         info.pNext = &times;
     }
 
-    const VkResult result = context->getFunctions().vkQueuePresentKHR(context->getQueue(), &info);
+    const VkResult result = watchSurface(context->getFunctions().vkQueuePresentKHR(context->getQueue(), &info));
     const bool queued = result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR;
     const std::uint64_t before = std::exchange(queuedPresent, waits && queued ? presentId : 0);
     pendingPresent = queuedPresent != 0 && presentMode == VK_PRESENT_MODE_FIFO_KHR ? before : 0;
@@ -467,7 +507,7 @@ VkResult Swapchain::waitForDisplay(std::uint64_t timeout) {
         return VK_SUCCESS;
     }
 
-    return context->getFunctions().vkWaitForPresentKHR(context->getDevice(), handle, waited, timeout);
+    return watchSurface(context->getFunctions().vkWaitForPresentKHR(context->getDevice(), handle, waited, timeout));
 }
 
 std::vector<VkImageView> Swapchain::getViews() const {
