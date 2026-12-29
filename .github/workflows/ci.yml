@@ -295,6 +295,10 @@ jobs:
       - name: Every other target
         if: github.event_name == 'workflow_dispatch'
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going
+      # Only Windows holds the compiler of Direct3D, which a release compiles its shaders with.
+      - name: Shaders with the compiler of Direct3D
+        if: github.event_name == 'workflow_dispatch'
+        run: uv run --locked haylen --verbose engine test --shaders
       - name: Tests of the build tree
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --build-only --cmake-target haylen-tests --cmake-target haylen-lua-tests
       - name: Report the compiler cache

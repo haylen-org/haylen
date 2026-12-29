@@ -45,6 +45,7 @@ class EngineTestCommandTest:
         refusals = [(["--target", target], f'The target "{target}" runs only the GPU tests') for target in devices]
         refusals.append((["--target", "web", "--graphics-api", "metal"], 'draw through "webGpu" or "webGl2", not "metal"'))
         refusals.append((["--engine-port", "--gpu"], 'The option "--engine-port" builds the test port for this machine, so it takes neither "--gpu"'))
+        refusals += [(["--shaders", *words], 'The option "--shaders" checks the shaders of the engine alone') for words in (["--gpu"], ["--gltf"], ["--shard", "1/2"], ["--target", "web"])]
         refusals += [(["--gltf", *words], 'The option "--gltf" runs the proof of glTF alone on this machine') for words in (["--gpu"], ["--target", "web"], ["--sanitizer", "address"])]
         refusals += [
             (["--build-only", *words], 'The option "--build-only" builds the engine tests of this machine, or with "--gpu"')

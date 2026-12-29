@@ -1383,6 +1383,16 @@ The times of the check with four jobs on an arm64 Linux machine of sixteen cores
 | A check after a change of one source of the engine | 13 s |
 | A check after a change of `haylen/core/Log.hpp`, a header that most sources read | 102 s |
 
+## The check of the shaders with Direct3D
+
+Direct3D 11 takes HLSL that its own compiler turns into bytecode, and that compiler refuses code that every other one takes, such as a loop whose end it cannot follow. A Release build of the engine compiles its embedded shaders with it, and the release of an app the shaders of 3D that the app keeps, so a refusal would show first when somebody ships. The command `engine test --shaders` finds it earlier, on Windows, which alone holds that compiler:
+
+```text
+haylen engine test --shaders
+```
+
+It compiles every shader of `engine/shaders` to HLSL and hands each one to the compiler of Direct3D, without a build of the engine. The shaders of 3D have thousands of variants, which would take hours, so the check compiles a small set of each: for every tag `@variants` the program with the fewest features and the one with the most, and for plain lit surfaces also one for each feature alone. The programs of the stereo views stay out, since Direct3D 11 draws none. The check goes on after a shader that fails and names all of them at its end. The job `windows-programs` runs it in a run started by hand.
+
 ## The rules of the code
 
 ```sh

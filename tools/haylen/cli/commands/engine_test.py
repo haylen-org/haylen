@@ -13,6 +13,7 @@ from haylen.engine.android_library_tests import AndroidLibraryTests
 from haylen.engine.apple_device_gpu_tests import AppleDeviceGpuTests
 from haylen.engine.apple_gpu_tests import AppleGpuTests
 from haylen.engine.desktop_gpu_tests import DesktopGpuTests
+from haylen.engine.direct3d_shaders import Direct3DShaders
 from haylen.engine.engine_tests import EngineTests
 from haylen.engine.firefox_checks import FirefoxChecks
 from haylen.engine.gltf_tests import GltfTests
@@ -28,7 +29,7 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineTestCommand(Command):
     PATH = ("engine", "test")
-    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, with "--engine-port" the app of the test port, and with "--gltf" the proof of glTF 2.0 on its official sample models.'
+    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, with "--engine-port" the app of the test port, with "--gltf" the proof of glTF 2.0 on its official sample models, and with "--shaders" the check of the shaders with the compiler of Direct3D.'
 
     DESKTOPS = ("macos", "windows", "linux")
     # The targets of the tests, with the names that the app commands and `haylen devices` use.
@@ -109,10 +110,34 @@ class EngineTestCommand(Command):
             help='Load, draw and write the official sample models of glTF 2.0 on every graphics API that starts on this machine, or on the one of "--graphics-api", compare the images of the APIs, check the written files with the official validator and lay the images out beside the official ones in a local page, instead of the engine tests. The first run downloads the samples, more than a gigabyte.',
         )
 
+        parser.add_argument(
+            "--shaders",
+            action="store_true",
+            help="Compile the HLSL of every shader of the engine with the compiler of Direct3D, which only Windows holds, instead of the engine tests. The shaders of 3D compile a small set of variants that still draws with each of their features. It needs no build of the engine.",
+        )
+
     def run(self, arguments: argparse.Namespace, session: CommandSession) -> Mapping[str, object]:
         context = session.context
         target = arguments.target
         gpu = arguments.gpu or arguments.graphics_api is not None
+        if arguments.shaders:
+            others = (
+                gpu
+                or arguments.sanitizer
+                or arguments.cmake_target
+                or arguments.device
+                or arguments.engine_port
+                or arguments.gltf
+                or arguments.libraries
+                or arguments.dynamic_runtime
+                or arguments.shard
+                or arguments.build_only
+                or arguments.run_only
+                or arguments.browser != "chrome"
+            )
+            if target != Host.system() or others:
+                raise UnsupportedTargetError('The option "--shaders" checks the shaders of the engine alone on this machine, so it takes no option of the other tests.')
+            return Direct3DShaders(context).run()
         # On the web `--graphics-api` names the API of the pages of the checks, and on a desktop it asks for the GPU tests, and both split into shards, as the GPU tests of Android do.
         shardable = target in ("web", *EngineTestCommand.DESKTOPS) or (target == "android" and gpu)
         if arguments.shard and (not shardable or arguments.engine_port or arguments.gltf):
