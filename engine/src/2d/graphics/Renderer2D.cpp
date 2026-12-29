@@ -1267,7 +1267,7 @@ void Renderer2D::openGroup(GroupScope2D scope) {
     const math::Vec2 pass = state->getPassRect(parent).getSize();
     scope.image = state->groupImages.size();
     next.groupImage = scope.image;
-    FrameStorage2D::append(state->groupImages, {.pass = pass, .part = {0.0F, 0.0F, pass.x, pass.y}});
+    FrameStorage2D::append(state->groupImages, {.pass = pass, .part = {0.0F, 0.0F, pass.x, pass.y}, .size = pass});
 
     // Draws that cover no pixel, such as those of a panel that grows from nothing, leave the blurs of the filter nothing to spread.
     if (!scope.filter.isEmpty() && !state->coversPixels()) {
@@ -1376,8 +1376,8 @@ void Renderer2D::composite(const GroupScope2D& scope) {
     const Filter2D& filter = scope.filter;
     const bool blurs = filter.blur > 0.0F || (filter.blurMap && filter.blurMap->blurs());
 
-    // A blur, a drop shadow, a blend that replaces what lies below and a color matrix that shows empty pixels change pixels that the group never drew, and a dither reads its mask around the pixel.
-    state->groupImages[scope.image].whole = blurs || filter.dropShadow || order.blend == Mode::Opaque || filter.colors.values.back() > 0.0F;
+    // A blend that replaces what lies below and a color matrix that shows empty pixels change pixels that the group never drew, and a dither reads its mask around the pixel.
+    state->groupImages[scope.image].whole = order.blend == Mode::Opaque || filter.colors.values.back() > 0.0F;
     if (scope.shape) {
         state->groupImages[*scope.shape].whole = scope.dither > 0.0F;
     }
@@ -1411,7 +1411,7 @@ void Renderer2D::addComposite(const GroupScope2D& scope, const DrawOrder2D& orde
     item.first = static_cast<std::uint32_t>(state->blends.size());
     item.count = 1;
     item.features = look.colors.isIdentity() ? 0 : BlendDraw2D::kFilteredFeature;
-    FrameStorage2D::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten, .colors = look.colors, .source = look.source, .dropShadow = look.dropShadow, .group = scope.image, .shape = scope.shape});
+    FrameStorage2D::append(state->blends, {.blend = blend, .origin = origin, .rows = rows, .columns = columns, .opacity = scope.opacity, .dither = scope.dither, .straighten = straighten, .colors = look.colors, .source = look.source, .dropShadow = look.dropShadow, .offset = look.offset, .group = scope.image, .shape = scope.shape});
 }
 
 // The shadow keeps the coverage of the image in its own color.

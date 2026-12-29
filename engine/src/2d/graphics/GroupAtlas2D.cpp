@@ -31,7 +31,11 @@ GroupAtlas2D::Place GroupAtlas2D::add(math::Vec2 size) {
 }
 
 math::Vec2 GroupAtlas2D::getPageSize(std::size_t page) const noexcept {
-    return {getStep(pages[page].x, limit.x), getStep(pages[page].y, limit.y)};
+    return getImageSize(pages[page], limit);
+}
+
+math::Vec2 GroupAtlas2D::getImageSize(math::Vec2 size, math::Vec2 largest) noexcept {
+    return {getStep(size.x, largest.x), getStep(size.y, largest.y)};
 }
 
 float GroupAtlas2D::getStep(float length, float longest) noexcept {

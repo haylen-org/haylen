@@ -339,6 +339,9 @@ class FrameSubmitter2D final {
     // Returns the pixels of a pass that the corners of an area of a canvas cover, the ones whose centers lie inside it, or every pixel the area touches.
     [[nodiscard]] static math::Rect2D getPixels(const Canvas2D& canvas, const std::array<math::Vec2, 4>& corners, const math::Rect2D& passRect, bool touched) noexcept;
 
+    // Returns the whole pixels that an area touches.
+    [[nodiscard]] static math::Rect2D getTouched(const math::Rect2D& area) noexcept;
+
     void prepareTargets();
 
     // Tells whether every draw of a lit canvas takes the lights as its background does: without a material, a normal map, emission or unshaded colors, and with a light mask and a layer that every light of the canvas reaches or misses as it does the background.
@@ -363,6 +366,15 @@ class FrameSubmitter2D final {
 
     // Finds what each group from the first one up to the canvas that holds them draws and shows, and returns how many levels they stand in.
     [[nodiscard]] std::size_t measureGroups(std::size_t firstGroup, std::size_t canvasIndex);
+
+    // Finds the sizes and the reach of the blurs of a group.
+    static void measureBlurs(const Canvas2D& canvas, GroupImage2D& image) noexcept;
+
+    // Lets the groups inside the groups that nothing shows draw nothing.
+    void hideGroups(std::size_t firstGroup, std::size_t canvasIndex) noexcept;
+
+    // Gives a group with a blur the part of its pass that its image holds, and the size of that image.
+    static void holdGroup(Canvas2D& canvas, GroupImage2D& image) noexcept;
 
     // Finds the part of its images that the composite of a group shows, and returns the level of a canvas that draws it, which is 0 for every other command.
     [[nodiscard]] std::size_t showGroup(const Canvas2D& canvas, const Command2D& command);
@@ -455,6 +467,10 @@ class FrameSubmitter2D final {
     [[nodiscard]] const GraphImage2D* findGroupImage(const BlendDraw2D& draw) const noexcept;
     [[nodiscard]] const GraphImage2D* findShape(const BlendDraw2D& draw) const noexcept;
     [[nodiscard]] BoundImage getBlendImage(const GraphImage2D* group, const graphics::Texture& texture) const;
+
+    // Whether a command composites a group, and how many pixels the draw moves the image of that group.
+    [[nodiscard]] bool drawsGroup(const Command2D& command) const noexcept;
+    [[nodiscard]] math::Vec2 getGroupOffset(const Canvas2D& canvas, const BlendDraw2D& draw) const noexcept;
 
     // Whether a command draws anything of its group, which holds for every command that composites none.
     [[nodiscard]] bool showsGroup(const Command2D& command) const noexcept;

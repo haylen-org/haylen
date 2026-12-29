@@ -19,8 +19,10 @@ class GroupAtlas2D final {
     void begin(math::Vec2 pageLimit) noexcept;
     [[nodiscard]] Place add(math::Vec2 size);
 
-    // Returns the size of the image of a page. It grows in coarse steps, so groups that move and grow take the same images from frame to frame.
     [[nodiscard]] math::Vec2 getPageSize(std::size_t page) const noexcept;
+
+    // Returns the size of an image that holds what a group draws and is no larger than its pass. It grows in coarse steps, so groups that move and grow take the same images from frame to frame.
+    [[nodiscard]] static math::Vec2 getImageSize(math::Vec2 size, math::Vec2 largest) noexcept;
 
   private:
     static constexpr float kGap = 1.0F;

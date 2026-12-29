@@ -216,6 +216,54 @@ TEST_F(Group2DTest, SkipsTheGroupsThatShowNothing) {
     EXPECT_EQ(frame.passes[0].draws, 0);
 }
 
+// A card with a blur and a drop shadow takes images of what it holds and not of the screen, the same ones in every frame while it moves, and nothing at all once it scrolled out of its clip with everything that its shadow and its content reach.
+TEST_F(Group2DTest, BlursACardThatMovesInImagesOfItsSize) {
+    const Renderer2D::GroupOptions options{.filter = makeFilter({{.kind = Filter2D::Kind::Blur, .amount = 2.0F}, makeShadow({0.0F, 6.0F}, 6.0F)})};
+    math::Vec2 place;
+    // clang-format off
+    fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([this, &options, &place](core::Engine& engine) {
+        Renderer2D& renderer = engine.getService<haylen::graphics2d::Renderer2D>();
+        renderer.beginWorld(camera);
+        renderer.pushClip({-150.0F, -100.0F, 300.0F, 200.0F});
+        renderer.beginGroup(options);
+        renderer.drawRect({place.x - 20.0F, place.y - 20.0F, 40.0F, 40.0F}, math::Color::white());
+        renderer.beginGroup({.opacity = 0.5F});
+        renderer.drawCircle(place, 10.0F, math::Color::white());
+        renderer.endGroup();
+        renderer.endGroup();
+        renderer.popClip();
+    }));
+    // clang-format on
+    fixture.frames(3);
+
+    const math::Vec2 screen = fixture.engine().getService<graphics::Viewport>().getFramebufferSize();
+    // clang-format off
+    const auto getHeldPixels = [this] {
+        float pixels = 0.0F;
+        for (const graphics::RenderGraph::Description::ImageInfo& image : fixture.engine().getFrameComposer().getRenderGraph().getDescription().images) {
+            pixels += image.imported ? 0.0F : static_cast<float>(image.desc.width * image.desc.height);
+        }
+
+        return pixels;
+    };
+    // clang-format on
+    EXPECT_GT(getHeldPixels(), 0.0F);
+    EXPECT_LT(getHeldPixels(), screen.x * screen.y);
+
+    const std::size_t images = fixture.device().getGpu().getImageCount();
+    for (int step = 0; step < 40; ++step) {
+        place += math::Vec2{1.3F, 0.7F};
+        fixture.frames(1);
+    }
+
+    EXPECT_EQ(fixture.device().getGpu().getImageCount(), images);
+
+    place = {900.0F, 0.0F};
+    fixture.frames(1);
+    EXPECT_EQ(fixture.device().getGpu().getLastFrame().passes.size(), 1U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A group that a hover fades in and out takes back the image it left in the frames before, and the spare image goes back to the device once it waited longer than its age.
 TEST_F(Group2DTest, KeepsTheImageOfAGroupThatComesBackInTheNextFrames) {
     gpu::NullDevice& gpu = fixture.device().getGpu();

@@ -1497,6 +1497,59 @@ TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
     EXPECT_TRUE(std::ranges::equal(images[0]->getPixels(), images[1]->getPixels()));
 }
 
+// Blurs and drop shadows draw the same picture from images that hold only what they reach as from images that hold the whole pass, wherever the group lies, under a clip, turned and past the edge of the pass.
+TEST_P(GpuRenderer2DTest, BlursPartsOfGroupsAsWholeGroups) {
+    graphics2d::BlurMap2D map;
+    map.setStops(std::array{graphics2d::BlurMap2D::Stop{0.0F, 0.0F}, graphics2d::BlurMap2D::Stop{1.0F, 9.0F}});
+    map.area = math::Rect2D{60.0F, 60.0F, 40.0F, 40.0F};
+    graphics2d::Filter2D::Function shadow{.kind = graphics2d::Filter2D::Kind::DropShadow};
+    shadow.shadow = {.offset = {3.5F, 5.25F}, .blur = 4.0F, .color = math::Color(0.0F, 0.0F, 0.0F, 0.7F)};
+    graphics2d::Filter2D::Function sharp = shadow;
+    sharp.shadow.blur = 0.0F;
+    const auto fold = [](std::initializer_list<graphics2d::Filter2D::Function> functions) { return graphics2d::Filter2D::fold(std::span<const graphics2d::Filter2D::Function>(functions.begin(), functions.size())); };
+    const std::array<graphics2d::Filter2D, 4> filters{
+        fold({{.kind = graphics2d::Filter2D::Kind::Blur, .amount = 3.0F}}),
+        fold({{.kind = graphics2d::Filter2D::Kind::Blur, .amount = 1.5F}, shadow}),
+        fold({sharp}),
+        fold({{.kind = graphics2d::Filter2D::Kind::Blur, .map = map}}),
+    };
+    const std::array<math::Vec2, 4> places{math::Vec2{27.3F, 25.9F}, math::Vec2{91.0F, 22.0F}, math::Vec2{6.0F, 96.4F}, math::Vec2{79.0F, 81.0F}};
+
+    std::array<std::optional<graphics::Image>, 2> images;
+    for (const bool whole : {false, true}) {
+        // clang-format off
+        readScene("blurred parts", [&filters, &places, whole](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x457B9DFFU)});
+            for (std::size_t index = 0; index < filters.size(); ++index) {
+                const math::Vec2 place = places[index];
+                renderer.pushClip({place.x - 24.0F, place.y - 22.0F, 44.0F, 48.0F});
+                renderer.beginGroup({.opacity = 0.9F, .filter = filters[index]});
+                renderer.pushTransform(math::Transform2D::translation(place) * math::Transform2D::rotation(0.3F * static_cast<float>(index)));
+                renderer.drawRect({-11.0F, -9.0F, 22.0F, 18.0F}, math::Color::fromHex(0xE63946FFU));
+                renderer.drawCircle({4.0F, 3.0F}, 7.0F, math::Color::fromHex(0xFFB703FFU));
+                renderer.popTransform();
+                if (whole) {
+                    renderer.drawRect({-400.0F, -400.0F, 800.0F, 800.0F}, math::Color::transparent());
+                }
+                renderer.endGroup();
+                renderer.popClip();
+            }
+        }, images[whole ? 1 : 0]);
+        // clang-format on
+    }
+
+    ASSERT_TRUE(images[0] && images[1]);
+    const std::span<const std::uint8_t> part = images[0]->getPixels();
+    const std::span<const std::uint8_t> full = images[1]->getPixels();
+    ASSERT_EQ(part.size(), full.size());
+    int furthest = 0;
+    for (std::size_t index = 0; index < part.size(); ++index) {
+        furthest = std::max(furthest, std::abs(static_cast<int>(part[index]) - static_cast<int>(full[index])));
+    }
+
+    EXPECT_LE(furthest, 2);
+}
+
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.
 TEST_P(GpuRenderer2DTest, DithersGroupsAndMasks) {
     // clang-format off

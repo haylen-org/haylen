@@ -33,6 +33,9 @@ struct BlendDraw2D {
     // Whether the draw is the drop shadow under the image of its group.
     bool dropShadow = false;
 
+    // How far the draw moves the image of its group, in units of the canvas.
+    math::Vec2 offset{};
+
     // Whether the copy that an earlier group read holds what lies below this one too.
     bool copied = false;
 
