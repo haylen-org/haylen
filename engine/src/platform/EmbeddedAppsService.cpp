@@ -218,7 +218,7 @@ void EmbeddedAppsService::follow(const std::shared_ptr<App>& app) {
     runtime.failed.connect([heard](const core::AppError& error, std::string_view phase) {
         const std::string traceback = error.getTraceback();
         const auto line = static_cast<std::uint32_t>(std::max(error.getLine(), 0));
-        tell(heard, {.kind = Kind::Error, .text = error.getMessage(), .level = core::LogClient::Level::Error, .code = core::EnumNames<core::AppError::Code>::name(error.getCode()), .phase = phase, .file = error.getFile(), .line = line, .traceback = traceback});
+        tell(heard, {.kind = Kind::Error, .level = core::LogClient::Level::Error, .code = core::EnumNames<core::AppError::Code>::name(error.getCode()), .message = error.getMessage(), .phase = phase, .file = error.getFile(), .line = line, .traceback = traceback});
     }, {.owner = lifetime});
     runtime.messageReceived.connect([heard](std::string_view name, const core::Json& data) {
         const std::string text = data.dump();

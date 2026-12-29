@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/KeyModifiers.hpp"
@@ -55,14 +56,15 @@ class NativeView final : public Component {
         }
     };
 
-    // The view failed, or the platform shows no views of the node, with the sentence that says why.
+    // The view failed, or the platform shows no views of the node, with the sentence that says why and the code that apps compare: `notFound` for a plugin that added no view of the name, `unsupported` where the platform cannot show it, the one that the plugin gave, or `failed`.
     struct Failed {
-        static constexpr std::string_view kName = "failed";
+        static constexpr std::string_view kName = "fail";
 
+        std::string code;
         std::string message;
 
         static void describe(core::TypeBuilder<Failed>& type) {
-            type.name("NativeViewFailed").category(core::TypeDescriptor::Category::Event).field<&Failed::message>("message");
+            type.name("NativeViewFailed").category(core::TypeDescriptor::Category::Event).field<&Failed::code>("code").field<&Failed::message>("message");
         }
     };
 
@@ -132,9 +134,9 @@ class NativeView final : public Component {
 
     // Makes the view that the properties of the node name, lets go of a view that names another one and reports a view that the platform cannot make.
     void showView(Context& context);
-    void fail(Context& context, std::string message);
+    void fail(Context& context, core::Failure failure);
     void deliverNotices(Context& context);
-    [[nodiscard]] std::optional<std::string> showPicture(Context& context);
+    [[nodiscard]] std::optional<core::Failure> showPicture(Context& context);
     void place(Context& context);
     void followFocus(Context& context);
 

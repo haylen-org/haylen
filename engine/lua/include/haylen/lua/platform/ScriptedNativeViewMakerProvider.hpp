@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ae887fffb993c401a2050b03c50f9c1d95f80c27778566911d846004fe78449b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `46fbf4232549b89fcea9b3ec834378557795008e6d71ea35a627b15532ff1f8e`.
 #pragma once
 
 #include <lua.hpp>
@@ -104,7 +104,8 @@ class ScriptedNativeViewMakerProvider final : public haylen::platform::NativeVie
         haylen::lua::ContractValues::readField(L, table, "size", [&] { result.size = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
-        haylen::lua::ContractValues::readField(L, table, "text", [&] { result.text = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 

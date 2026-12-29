@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 563 of the contract.
+The engine follows version 564 of the contract.
 
 ## The context ai
 
@@ -17122,7 +17122,8 @@ What a view tells the engine, with what it carries.
 | `size` | `vec2` | The size that the content of the view prefers, in framebuffer pixels. |
 | `name` | `string` | The name of an event of the plugin, or for `ready` of a view of the `texture` or the `stream` mode the name of the video stream of the plugin that holds its frames, which stays valid while the callback runs. Video streams last as long as the process, so a platform names the stream of a new view after one that a released view no longer uses. |
 | `data` | `string` | The JSON of an event of the plugin, which stays valid while the callback runs. |
-| `text` | `string` | The sentence of a failure, which stays valid while the callback runs. |
+| `code` | `string` | For `failed`, the code of the failure that apps compare, `notFound` for a plugin that added no view of the name, another one that the plugin gave its failure, or an empty text for `failed`, which stays valid while the callback runs. |
+| `message` | `string` | For `failed`, the sentence that says why, which stays valid while the callback runs. |
 
 ### `haylen.platform.TurnScreen`
 
@@ -18109,7 +18110,7 @@ What an embedded app tells this app.
 | --- | --- |
 | `status` | Its status changed, which `getState` tells. |
 | `log` | It wrote the line `text` to the log with its `level`. |
-| `error` | An error stopped it, whose sentence is `text`. |
+| `error` | An error stopped it, which `code` and `message` tell. |
 | `message` | It sent the message `name` with its `data`. |
 | `window` | It asked something of its window, such as a cursor or fullscreen, which `getState` tells. |
 | `quit` | It quit, with the status that `getState` tells. |
@@ -18149,9 +18150,10 @@ What an embedded app tells this app, whose fields beyond `kind` carry what the k
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
-| `text` | `string` | The line of the log or the sentence of the error. |
+| `text` | `string` | The line of the log, with its time and its level. |
 | `level` | `enum<core.Log.Level>` | The level of the line of the log. |
 | `code` | `string` | The kind of the error, such as `runtime`, `package`, `executionBudget` or `memory`. |
+| `message` | `string` | The sentence of the error. |
 | `phase` | `string` | What the app did as the error happened, such as `startup`, `lifecycle` or `frame`. |
 | `file` | `string` | The file of the error, or an empty text. |
 | `line` | `u32` | The line of the error in its file, or 0. |

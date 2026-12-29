@@ -40,7 +40,7 @@ class NativeViews final : public NativeViewsProvider {
     [[nodiscard]] NativeViewClient create(HaylenCallback events, const NativeViewsClient::Options& options) override;
 
     // Takes what a view told the engine from any thread, as `HaylenNativeViews.nativeEvent` hands it, which reaches the view once the frame ends.
-    void receiveEvent(JNIEnv& env, std::uint64_t view, NativeViewsClient::EventKind kind, float width, float height, jbyteArray name, jbyteArray data, jbyteArray text);
+    void receiveEvent(JNIEnv& env, std::uint64_t view, NativeViewsClient::EventKind kind, float width, float height, jbyteArray name, jbyteArray data, jbyteArray code, jbyteArray message);
 
     // Takes the surface of an overlay, which Java hands over while `openOverlay` calls it, on the frame thread.
     void receiveOverlaySurface(JNIEnv& env, jobject surface);
@@ -114,7 +114,8 @@ class NativeViews final : public NativeViewsProvider {
         float height = 0.0F;
         std::string name;
         std::string data;
-        std::string text;
+        std::string code;
+        std::string message;
     };
 
     // Hands the events that arrived to their views and the calls of the frame to the main thread, once a frame of the engine ended.

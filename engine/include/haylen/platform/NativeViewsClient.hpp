@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3e3a230a77a1848e81d90f334a1dc67f423248aa100ff2c49c2fef23dbe43185`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `19729dca6867f56a220069ce1961385d8b56f806bfaa2a75a5ff8287b974e062`.
 #pragma once
 
 #include <array>
@@ -108,7 +108,8 @@ class NativeViewsClient final {
         haylen::math::Vec2 size{};
         std::string_view name{};
         std::string_view data{};
-        std::string_view text{};
+        std::string_view code{};
+        std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPlatformNativeViewsEvent toC(const Event& value) noexcept {
@@ -119,7 +120,8 @@ class NativeViewsClient final {
             result.size = haylen::core::ContractValues::toC(value.size);
             result.name = haylen::core::ContractValues::toC(value.name);
             result.data = haylen::core::ContractValues::toC(value.data);
-            result.text = haylen::core::ContractValues::toC(value.text);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenPlatformNativeViewsEvent& value) noexcept {
@@ -128,7 +130,8 @@ class NativeViewsClient final {
             result.size = haylen::core::ContractValues::fromC(value.size);
             result.name = haylen::core::ContractValues::fromC(value.name);
             result.data = haylen::core::ContractValues::fromC(value.data);
-            result.text = haylen::core::ContractValues::fromC(value.text);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }

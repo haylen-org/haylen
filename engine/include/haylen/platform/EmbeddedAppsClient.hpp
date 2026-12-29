@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `633b2ea238d3f315d370b9844f5b8d83bfc3bb116fa795c3a025d789d1407b88`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f586b2c6460555b4a11cea0f362daaad4cf4e3b1be80aad02f8c792fb74bcfd7`.
 #pragma once
 
 #include <array>
@@ -141,6 +141,7 @@ class EmbeddedAppsClient final {
         std::string_view text{};
         haylen::core::LogClient::Level level{};
         std::string_view code{};
+        std::string_view message{};
         std::string_view phase{};
         std::string_view file{};
         std::uint32_t line{};
@@ -157,6 +158,7 @@ class EmbeddedAppsClient final {
             result.text = haylen::core::ContractValues::toC(value.text);
             result.level = static_cast<std::uint32_t>(value.level);
             result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             result.phase = haylen::core::ContractValues::toC(value.phase);
             result.file = haylen::core::ContractValues::toC(value.file);
             result.line = value.line;
@@ -171,6 +173,7 @@ class EmbeddedAppsClient final {
             result.text = haylen::core::ContractValues::fromC(value.text);
             result.level = static_cast<haylen::core::LogClient::Level>(value.level);
             result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.phase = haylen::core::ContractValues::fromC(value.phase);
             result.file = haylen::core::ContractValues::fromC(value.file);
             result.line = value.line;

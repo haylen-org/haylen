@@ -74,7 +74,7 @@ platform::NativeOverlayClient RecordingNativeViews::openOverlay(std::uint32_t ou
 platform::NativeViewClient RecordingNativeViews::create(HaylenCallback events, const platform::NativeViewsClient::Options& options) {
     View& made = *views.emplace_back(std::make_unique<View>(options, core::ContractCallback(events)));
     if (std::ranges::find(names, options.view) == names.end()) {
-        made.report({.kind = platform::NativeViewsClient::EventKind::Failed, .text = "The plugin added no view of this name."});
+        made.report({.kind = platform::NativeViewsClient::EventKind::Failed, .code = "notFound", .message = "The plugin added no view of this name."});
     } else {
         const bool picture = options.mode != platform::NativeViewsClient::Mode::Layered;
         made.report({.kind = platform::NativeViewsClient::EventKind::Ready, .name = picture ? options.view : std::string_view()});

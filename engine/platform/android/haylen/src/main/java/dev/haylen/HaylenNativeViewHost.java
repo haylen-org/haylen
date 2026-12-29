@@ -121,7 +121,7 @@ final class HaylenNativeViewHost extends FrameLayout {
     void start() {
         HaylenView.Factory factory = HaylenNativeViews.findFactory(request.plugin(), request.name());
         if (factory == null) {
-            fail("The plugin \"" + request.plugin() + "\" added no native view named \"" + request.name() + "\" on this platform.");
+            fail("The plugin \"" + request.plugin() + "\" added no native view named \"" + request.name() + "\" on this platform.", "notFound");
             return;
         }
 
@@ -157,16 +157,20 @@ final class HaylenNativeViewHost extends FrameLayout {
         if (request.mode().equals("texture")) {
             setAlpha(0.0F);
             stream = HaylenRuntimeVideoStream.open(request.plugin(), "haylen-view-" + request.id(), new HaylenVideoStream.Options(HaylenVideoStream.Format.RGBA8));
-            request.report(HaylenNativeViews.READY, 0, 0, "haylen-view-" + request.id(), null, null);
+            request.report(HaylenNativeViews.READY, 0, 0, "haylen-view-" + request.id(), null);
             return;
         }
 
         getViewTreeObserver().addOnGlobalFocusChangeListener(focusListener);
-        request.report(HaylenNativeViews.READY, 0, 0, null, null, null);
+        request.report(HaylenNativeViews.READY, 0, 0, null, null);
     }
 
     void fail(String message) {
-        request.fail(message);
+        fail(message, null);
+    }
+
+    void fail(String message, String code) {
+        request.fail(message, code);
         release();
     }
 
@@ -174,7 +178,7 @@ final class HaylenNativeViewHost extends FrameLayout {
     private void failWith(String what, Throwable error) {
         String sentence = "The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" " + what;
         Log.e(TAG, sentence + ".", error);
-        fail(sentence + ": " + HaylenBridge.reason(error));
+        fail(sentence + ": " + HaylenBridge.reason(error), error instanceof HaylenFailure failure ? failure.code() : null);
     }
 
     // A failure that the view gives itself reaches the node with its own sentence.
@@ -182,7 +186,7 @@ final class HaylenNativeViewHost extends FrameLayout {
         try {
             work.run(view);
         } catch (HaylenFailure failure) {
-            fail(failure.getMessage());
+            fail(failure.getMessage(), failure.code());
         } catch (Exception | LinkageError error) {
             failWith("failed in \"" + method + "\"", error);
         }
@@ -396,7 +400,7 @@ final class HaylenNativeViewHost extends FrameLayout {
         }
 
         boolean forward = direction == FOCUS_FORWARD || direction == FOCUS_DOWN || direction == FOCUS_RIGHT;
-        request.report(forward ? HaylenNativeViews.FOCUS_NEXT : HaylenNativeViews.FOCUS_PREVIOUS, 0, 0, null, null, null);
+        request.report(forward ? HaylenNativeViews.FOCUS_NEXT : HaylenNativeViews.FOCUS_PREVIOUS, 0, 0, null, null);
         return layer.surface();
     }
 
@@ -404,9 +408,9 @@ final class HaylenNativeViewHost extends FrameLayout {
         boolean had = oldFocus != null && contains(oldFocus);
         boolean has = newFocus != null && contains(newFocus);
         if (has && !had) {
-            request.report(HaylenNativeViews.FOCUSED, 0, 0, null, null, null);
+            request.report(HaylenNativeViews.FOCUSED, 0, 0, null, null);
         } else if (had && !has) {
-            request.report(HaylenNativeViews.BLURRED, 0, 0, null, null, null);
+            request.report(HaylenNativeViews.BLURRED, 0, 0, null, null);
         }
     }
 

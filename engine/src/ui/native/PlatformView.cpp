@@ -97,8 +97,8 @@ void PlatformView::followFocus(std::optional<platform::NativeViewClient::FocusEn
     guiFocused = entry.has_value();
 }
 
-void PlatformView::fail(std::string_view sentence) {
-    apply({.kind = platform::NativeViewsClient::EventKind::Failed, .text = sentence});
+void PlatformView::fail(const core::Failure& failure) {
+    apply({.kind = platform::NativeViewsClient::EventKind::Failed, .code = failure.code, .message = failure.message});
 }
 
 // A view that failed reports nothing more, so what its platform sends after that is dropped.
@@ -117,7 +117,7 @@ void PlatformView::apply(const platform::NativeViewsClient::Event& event) {
     case Kind::Failed:
         failed = true;
         ready = false;
-        notices.push_back({.kind = event.kind, .data = std::string(event.text)});
+        notices.push_back({.kind = event.kind, .failure = {.code = std::string(event.code.empty() ? core::Failure::kFailed : event.code), .message = std::string(event.message)}});
         break;
     case Kind::PreferredSize:
         preferredSize = event.size;

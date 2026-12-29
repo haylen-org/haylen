@@ -5067,7 +5067,7 @@ class HaylenNativeViews {
     static kPointerDevices = ["mouse", "touch", "pen"];
     static kPointerButtons = ["left", "right", "middle", "back", "forward"];
     static kForwarded = ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerover", "pointerout", "pointerenter", "pointerleave", "wheel"];
-    static kEventTypes = ["number", "number", "number", "number", "string", "string", "string"];
+    static kEventTypes = ["number", "number", "number", "number", "string", "string", "string", "string"];
     // The place of the mark in the values of a frame that tells whether the view shows.
     static kVisible = 19;
     // The distance in page pixels that a drag travels on a `cooperative` view before an area of the GUI around it takes it, the slop of the scroll areas of the UI.
@@ -5141,13 +5141,13 @@ class HaylenNativeViews {
     }
 
     report(id, kind, values) {
-        const { width, height, name, data, text } = { width: 0, height: 0, name: "", data: "", text: "", ...values };
-        this.page.callEngine("haylen_web_native_view_event", HaylenNativeViews.kEventTypes, [id, kind, width, height, name, data, text]);
+        const { width, height, name, data, code, message } = { width: 0, height: 0, name: "", data: "", code: "", message: "", ...values };
+        this.page.callEngine("haylen_web_native_view_event", HaylenNativeViews.kEventTypes, [id, kind, width, height, name, data, code, message]);
     }
 
-    fail(id, message) {
+    fail(id, message, code = "") {
         if (this.views.has(id)) {
-            this.report(id, HaylenNativeViews.kEvents.failed, { text: message });
+            this.report(id, HaylenNativeViews.kEvents.failed, { code: String(code), message });
         }
     }
 
@@ -5204,7 +5204,7 @@ class HaylenNativeViews {
 
         const factory = this.factories.get(plugin + "." + name);
         if (factory === undefined) {
-            queueMicrotask(() => this.fail(id, "The web module of the plugin \"" + plugin + "\" added no native view \"" + name + "\" with \"context.views.add\"."));
+            queueMicrotask(() => this.fail(id, "The web module of the plugin \"" + plugin + "\" added no native view \"" + name + "\" with \"context.views.add\".", "notFound"));
             return;
         }
 
@@ -5212,7 +5212,7 @@ class HaylenNativeViews {
             .then(() => factory(this.createRequest(entry)))
             .then(
                 (view) => this.made(entry, view),
-                (error) => this.fail(id, "The native view \"" + name + "\" of the plugin \"" + plugin + "\" could not be made: " + (error.message || error)),
+                (error) => this.fail(id, "The native view \"" + name + "\" of the plugin \"" + plugin + "\" could not be made: " + (error.message || error), error.code),
             );
     }
 
@@ -5221,7 +5221,7 @@ class HaylenNativeViews {
         try {
             work(entry.view);
         } catch (error) {
-            this.fail(entry.id, HaylenNativeViews.describeFailure(entry, method, error));
+            this.fail(entry.id, HaylenNativeViews.describeFailure(entry, method, error), error.code);
         }
     }
 

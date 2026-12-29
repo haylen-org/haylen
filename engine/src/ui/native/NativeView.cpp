@@ -244,7 +244,7 @@ void NativeView::showView(Context& context) {
 
     NativeViewCompositor* views = context.getNativeViews();
     if (views == nullptr || !views->isPresent()) {
-        fail(context, std::string(platform::NativeViewsClient::kAbsent));
+        fail(context, {.code = "unsupported", .message = std::string(platform::NativeViewsClient::kAbsent)});
         return;
     }
 
@@ -252,17 +252,17 @@ void NativeView::showView(Context& context) {
         platformView = views->create({.plugin = plugin, .view = view, .mode = mode, .interaction = viewInteraction, .focusable = getCommon().focusable}, params.dump());
         paramsChanged = false;
     } catch (const core::ContractError& error) {
-        fail(context, error.what());
+        fail(context, core::Failure::from(error));
     }
 }
 
 // A view that failed leaves the node to its placeholder until its properties ask for another view.
-void NativeView::fail(Context& context, std::string message) {
+void NativeView::fail(Context& context, core::Failure failure) {
     platformView.reset();
     invalidatePaint();
     failedRequest = Request{.plugin = plugin, .view = view, .mode = mode, .interaction = viewInteraction, .focusable = getCommon().focusable};
     invalidateLayout();
-    context.emit(*this, Failed{.message = std::move(message)});
+    context.emit(*this, Failed{.code = std::move(failure.code), .message = std::move(failure.message)});
 }
 
 void NativeView::deliverNotices(Context& context) {
@@ -274,7 +274,7 @@ void NativeView::deliverNotices(Context& context) {
         invalidateLayout();
     }
 
-    std::optional<std::string> failure;
+    std::optional<core::Failure> failure;
     // clang-format off
     platformView->readNotices([&](const PlatformView::Notice& notice) {
         using Kind = platform::NativeViewsClient::EventKind;
@@ -287,7 +287,7 @@ void NativeView::deliverNotices(Context& context) {
             }
             break;
         case Kind::Failed:
-            failure = notice.data;
+            failure = notice.failure;
             break;
         case Kind::Focused:
             if (getCommon().focusable) {
@@ -313,8 +313,8 @@ void NativeView::deliverNotices(Context& context) {
     }
 }
 
-// A view that the node draws as a picture shows the frames of the video stream that the platform named, which the engine uploads at the start of every frame. Returns the sentence of a stream that the plugin has not opened.
-std::optional<std::string> NativeView::showPicture(Context& context) {
+// A view that the node draws as a picture shows the frames of the video stream that the platform named, which the engine uploads at the start of every frame. Returns the failure of a stream that the plugin has not opened.
+std::optional<core::Failure> NativeView::showPicture(Context& context) {
     if (mode == platform::NativeViewsClient::Mode::Layered) {
         return std::nullopt;
     }
@@ -323,7 +323,7 @@ std::optional<std::string> NativeView::showPicture(Context& context) {
     const std::string& stream = platformView->getStream();
     std::optional<graphics::Texture> found = views != nullptr ? views->findPicture(plugin, stream) : std::nullopt;
     if (!found) {
-        return "The plugin \"" + plugin + "\" shows the view \"" + view + "\" in the video stream \"" + stream + "\", which it has not opened. Open the stream before the view reports that it is ready.";
+        return core::Failure{.message = "The plugin \"" + plugin + "\" shows the view \"" + view + "\" in the video stream \"" + stream + "\", which it has not opened. Open the stream before the view reports that it is ready."};
     }
 
     platformView->setPicture(*found);

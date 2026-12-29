@@ -81,8 +81,8 @@ NativeViewClient NativeViews::create(HaylenCallback events, const NativeViewsCli
     return view->getClient();
 }
 
-void NativeViews::receiveEvent(JNIEnv& env, std::uint64_t view, NativeViewsClient::EventKind kind, float width, float height, jbyteArray name, jbyteArray data, jbyteArray text) {
-    Arrival arrival{.view = view, .kind = kind, .width = width, .height = height, .name = Jni::toString(env, name), .data = Jni::toString(env, data), .text = Jni::toString(env, text)};
+void NativeViews::receiveEvent(JNIEnv& env, std::uint64_t view, NativeViewsClient::EventKind kind, float width, float height, jbyteArray name, jbyteArray data, jbyteArray code, jbyteArray message) {
+    Arrival arrival{.view = view, .kind = kind, .width = width, .height = height, .name = Jni::toString(env, name), .data = Jni::toString(env, data), .code = Jni::toString(env, code), .message = Jni::toString(env, message)};
     const std::scoped_lock lock(arrivalsLock);
     arrivals.push_back(std::move(arrival));
 }
@@ -110,7 +110,7 @@ void NativeViews::finishFrame() {
             continue;
         }
 
-        found->second->report({.kind = arrival.kind, .size = {arrival.width, arrival.height}, .name = arrival.name, .data = arrival.data, .text = arrival.text});
+        found->second->report({.kind = arrival.kind, .size = {arrival.width, arrival.height}, .name = arrival.name, .data = arrival.data, .code = arrival.code, .message = arrival.message});
     }
 
     delivering.clear();

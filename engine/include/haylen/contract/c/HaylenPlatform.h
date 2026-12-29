@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9984a9cc56e5ecc3ef8c0427b6d41fb1942d3d7b4d9fd1949aa41527bdd10e0c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0152571ddac75a89367ab7682cdcaea6151e9c16a0b3af2fe796bbb563bbaa6a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -480,7 +480,8 @@ typedef struct HaylenPlatformNativeViewsEvent {
     HaylenVec2 size;
     HaylenString name;
     HaylenString data;
-    HaylenString text;
+    HaylenString code;
+    HaylenString message;
 } HaylenPlatformNativeViewsEvent;
 
 // The id of the type of `HaylenPlatformNativeViewsEvent`, the hash of `haylen.platform.NativeViews.Event`.
@@ -1031,6 +1032,7 @@ typedef struct HaylenPlatformEmbeddedAppsEvent {
     HaylenString text;
     uint32_t level;
     HaylenString code;
+    HaylenString message;
     HaylenString phase;
     HaylenString file;
     uint32_t line;

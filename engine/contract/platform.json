@@ -1489,7 +1489,8 @@
             {"name": "size", "type": "vec2", "documentation": "The size that the content of the view prefers, in framebuffer pixels."},
             {"name": "name", "type": "string", "documentation": "The name of an event of the plugin, or for `ready` of a view of the `texture` or the `stream` mode the name of the video stream of the plugin that holds its frames, which stays valid while the callback runs. Video streams last as long as the process, so a platform names the stream of a new view after one that a released view no longer uses."},
             {"name": "data", "type": "string", "documentation": "The JSON of an event of the plugin, which stays valid while the callback runs."},
-            {"name": "text", "type": "string", "documentation": "The sentence of a failure, which stays valid while the callback runs."}
+            {"name": "code", "type": "string", "documentation": "For `failed`, the code of the failure that apps compare, `notFound` for a plugin that added no view of the name, another one that the plugin gave its failure, or an empty text for `failed`, which stays valid while the callback runs."},
+            {"name": "message", "type": "string", "documentation": "For `failed`, the sentence that says why, which stays valid while the callback runs."}
           ]
         }
       ],
@@ -3143,7 +3144,7 @@
           "values": [
             {"name": "status", "documentation": "Its status changed, which `getState` tells."},
             {"name": "log", "documentation": "It wrote the line `text` to the log with its `level`."},
-            {"name": "error", "documentation": "An error stopped it, whose sentence is `text`."},
+            {"name": "error", "documentation": "An error stopped it, which `code` and `message` tell."},
             {"name": "message", "documentation": "It sent the message `name` with its `data`."},
             {"name": "window", "documentation": "It asked something of its window, such as a cursor or fullscreen, which `getState` tells."},
             {"name": "quit", "documentation": "It quit, with the status that `getState` tells."}
@@ -3182,9 +3183,10 @@
           "documentation": "What an embedded app tells this app, whose fields beyond `kind` carry what the kind tells. Its texts are valid while the listener runs.",
           "fields": [
             {"name": "kind", "type": "enum<EventKind>", "documentation": "What happened."},
-            {"name": "text", "type": "string", "documentation": "The line of the log or the sentence of the error."},
+            {"name": "text", "type": "string", "documentation": "The line of the log, with its time and its level."},
             {"name": "level", "type": "enum<core.Log.Level>", "documentation": "The level of the line of the log."},
             {"name": "code", "type": "string", "documentation": "The kind of the error, such as `runtime`, `package`, `executionBudget` or `memory`."},
+            {"name": "message", "type": "string", "documentation": "The sentence of the error."},
             {"name": "phase", "type": "string", "documentation": "What the app did as the error happened, such as `startup`, `lifecycle` or `frame`."},
             {"name": "file", "type": "string", "documentation": "The file of the error, or an empty text."},
             {"name": "line", "type": "u32", "documentation": "The line of the error in its file, or 0."},

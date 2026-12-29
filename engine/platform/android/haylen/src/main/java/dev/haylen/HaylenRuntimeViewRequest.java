@@ -91,7 +91,7 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
         }
 
         try {
-            report(HaylenNativeViews.PLUGIN, 0, 0, event, HaylenPayload.write(wrapped), null);
+            report(HaylenNativeViews.PLUGIN, 0, 0, event, HaylenPayload.write(wrapped));
         } catch (JSONException error) {
             Log.e(TAG, "The native view \"" + name + "\" of the plugin \"" + plugin + "\" sends the event \"" + event + "\" with data that JSON cannot hold, so the event is dropped: " + error.getMessage());
         }
@@ -100,7 +100,7 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
     @Override
     public void setPreferredSize(int width, int height) {
         float scale = layer.getScale();
-        report(HaylenNativeViews.PREFERRED_SIZE, width * scale, height * scale, null, null, null);
+        report(HaylenNativeViews.PREFERRED_SIZE, width * scale, height * scale, null, null);
     }
 
     @Override
@@ -110,19 +110,26 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
             return;
         }
 
-        report(HaylenNativeViews.READY, 0, 0, stream, null, null);
+        report(HaylenNativeViews.READY, 0, 0, stream, null);
     }
 
     @Override
     public void fail(String message) {
+        fail(message, null);
+    }
+
+    // Fails the view with the code that apps compare, or without one for `failed`.
+    void fail(String message, String code) {
         failed = true;
-        report(HaylenNativeViews.FAILED, 0, 0, null, null, message);
+        if (!ended) {
+            HaylenNativeViews.nativeEvent(id, HaylenNativeViews.FAILED, 0, 0, HaylenNativeViews.bytes(null), HaylenNativeViews.bytes(null), HaylenNativeViews.bytes(code), HaylenNativeViews.bytes(message));
+        }
     }
 
     // Tells the engine what the view did, until the node let the view go.
-    void report(int kind, float width, float height, String eventName, String data, String text) {
+    void report(int kind, float width, float height, String eventName, String data) {
         if (!ended) {
-            HaylenNativeViews.nativeEvent(id, kind, width, height, HaylenNativeViews.bytes(eventName), HaylenNativeViews.bytes(data), HaylenNativeViews.bytes(text));
+            HaylenNativeViews.nativeEvent(id, kind, width, height, HaylenNativeViews.bytes(eventName), HaylenNativeViews.bytes(data), HaylenNativeViews.bytes(null), HaylenNativeViews.bytes(null));
         }
     }
 

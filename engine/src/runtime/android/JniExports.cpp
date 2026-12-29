@@ -244,8 +244,8 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenOutputs_nativeTouch(JNIEnv* env, jc
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Outputs>().receiveTouch(*env, static_cast<std::uint32_t>(number), type, ids, points, changed); });
 }
 
-JNIEXPORT void JNICALL Java_dev_haylen_HaylenNativeViews_nativeEvent(JNIEnv* env, jclass, jlong id, jint kind, jfloat width, jfloat height, jbyteArray name, jbyteArray data, jbyteArray text) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::NativeViews>().receiveEvent(*env, static_cast<std::uint64_t>(id), static_cast<haylen::platform::NativeViewsClient::EventKind>(kind), width, height, name, data, text); });
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenNativeViews_nativeEvent(JNIEnv* env, jclass, jlong id, jint kind, jfloat width, jfloat height, jbyteArray name, jbyteArray data, jbyteArray code, jbyteArray message) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::NativeViews>().receiveEvent(*env, static_cast<std::uint64_t>(id), static_cast<haylen::platform::NativeViewsClient::EventKind>(kind), width, height, name, data, code, message); });
 }
 
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenNativeViews_nativeOverlaySurface(JNIEnv* env, jclass, jobject surface) {

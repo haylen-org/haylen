@@ -291,8 +291,8 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_socket_failed(int id, const char* message) 
 }
 
 // The page reports what happened to a native view, with the kind of its event in the order of the contract, the size its content prefers in framebuffer pixels and the texts of the event.
-EMSCRIPTEN_KEEPALIVE void haylen_web_native_view_event(double id, int kind, double width, double height, const char* name, const char* data, const char* text) {
-    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::NativeViews>().report(static_cast<std::uint64_t>(id), {.kind = static_cast<haylen::platform::NativeViewsClient::EventKind>(kind), .size = {static_cast<float>(width), static_cast<float>(height)}, .name = name, .data = data, .text = text}); });
+EMSCRIPTEN_KEEPALIVE void haylen_web_native_view_event(double id, int kind, double width, double height, const char* name, const char* data, const char* code, const char* message) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::web::NativeViews>().report(static_cast<std::uint64_t>(id), {.kind = static_cast<haylen::platform::NativeViewsClient::EventKind>(kind), .size = {static_cast<float>(width), static_cast<float>(height)}, .name = name, .data = data, .code = code, .message = message}); });
 }
 
 EMSCRIPTEN_KEEPALIVE void haylen_web_peer_signal(int id, const char* text) {

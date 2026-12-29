@@ -186,7 +186,7 @@ void PluginViews::PluginView::close() {
         content.reset();
     }
 
-    report({.kind = NativeViewsClient::EventKind::Failed, .text = "The output that showed the native view closed, so the view went with its window."});
+    report({.kind = NativeViewsClient::EventKind::Failed, .message = "The output that showed the native view closed, so the view went with its window."});
 }
 
 void PluginViews::PluginView::release() noexcept {

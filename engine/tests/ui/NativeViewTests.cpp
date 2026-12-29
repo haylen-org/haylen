@@ -158,7 +158,8 @@ TEST(NativeViewPlaceholderTest, ShowsThePlaceholderWhereThePlatformHasNoViews) {
     test::UiFixture fixture;
     auto gui = fixture.mount(R"({"kind": "nativeView", "id": "map", "plugin": "maps", "view": "map", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})");
     fixture.frames(2);
-    EXPECT_EQ(fixture.findLastEvent("failed").value.at("message"), std::string(platform::NativeViewsClient::kAbsent));
+    EXPECT_EQ(fixture.findLastEvent("fail").value.at("message"), std::string(platform::NativeViewsClient::kAbsent));
+    EXPECT_EQ(fixture.findLastEvent("fail").value.at("code"), "unsupported");
     EXPECT_EQ(test::UiFixture::findDrawnText(fixture.getUi(), "Loading").content, "Loading");
     EXPECT_FALSE(dynamic_cast<const NativeView&>(test::UiFixture::getComponent(*gui, "map")).getViewId().has_value());
 }
@@ -166,7 +167,8 @@ TEST(NativeViewPlaceholderTest, ShowsThePlaceholderWhereThePlatformHasNoViews) {
 TEST_F(NativeViewTest, ShowsThePlaceholderOfAViewThatFailsAndAsksAgainForAnotherView) {
     auto gui = mount(R"({"kind": "nativeView", "id": "map", "plugin": "maps", "view": "street", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})");
     frames(2);
-    EXPECT_EQ(findLastEvent("failed").value.at("message"), "The plugin added no view of this name.");
+    EXPECT_EQ(findLastEvent("fail").value.at("message"), "The plugin added no view of this name.");
+    EXPECT_EQ(findLastEvent("fail").value.at("code"), "notFound");
     EXPECT_EQ(findDrawnText(getUi(), "Loading").content, "Loading");
     EXPECT_TRUE(getViews().getLast().isReleased());
     EXPECT_EQ(getViews().getViews().size(), 1U);
@@ -647,7 +649,7 @@ TEST_F(NativeViewTest, FailsAStreamViewWhosePluginOpenedNoStream) {
     getViews().addView("screen");
     mount(R"({"kind": "nativeView", "id": "screen", "plugin": "maps", "view": "screen", "mode": "texture", "width": 200, "height": 100, "children": [{"kind": "label", "text": "Loading"}]})");
     frames(2);
-    EXPECT_NE(findLastEvent("failed").value.at("message").get<std::string>().find("which it has not opened"), std::string::npos);
+    EXPECT_NE(findLastEvent("fail").value.at("message").get<std::string>().find("which it has not opened"), std::string::npos);
     EXPECT_EQ(findDrawnText(getUi(), "Loading").content, "Loading");
     EXPECT_TRUE(getViews().getLast().isReleased());
 }
@@ -727,7 +729,7 @@ TEST_F(NativeViewTest, ShowsTheViewsOfAGuiInARenderTargetOnlyAsPictures) {
     getUi().mount(gui, *surface);
     frames(3);
 
-    EXPECT_NE(findLastEvent("failed").value.at("message").get<std::string>().find("shows a native view only as a picture"), std::string::npos);
+    EXPECT_NE(findLastEvent("fail").value.at("message").get<std::string>().find("shows a native view only as a picture"), std::string::npos);
     EXPECT_FALSE(getViewId(*gui, "map").has_value());
     const test::RecordingNativeViews::View& view = getViews().getLast();
     EXPECT_EQ(view.getView(), "camera");

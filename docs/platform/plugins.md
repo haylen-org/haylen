@@ -1987,7 +1987,7 @@ Every method of `HaylenView` has a default, and the runtime calls them on the ma
 | Method | Meaning |
 | --- | --- |
 | `view()` | The `View` of the `layered` and the `texture` modes, which the runtime sizes to the node and places, clips, rounds, fades and transforms with it, or draws into the picture of the node. |
-| `setParams(params)` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then, and a `HaylenFailure` fails the view with its sentence. |
+| `setParams(params)` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then, and a `HaylenFailure` fails the view with its code and its sentence. |
 | `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`, and returns whether it did. Without it, the runtime gives the focus to the first or the last view inside the view that takes it. |
 | `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
@@ -2192,7 +2192,7 @@ The view is an object with these members, where only `element` is required, and 
 | Member | Meaning |
 | --- | --- |
 | `element` | The HTML element of the view, which the page sizes to the node. |
-| `setParams(params)` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then, and an error that it throws fails the view with the reason. |
+| `setParams(params)` | Takes the parameters that the node holds now, every time the app changes them. A view without it fails then, and an error that it throws fails the view with its `code` and the reason. |
 | `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `'first'` or at its last control for `'last'`. Without it, the page focuses the first or the last element inside `element` that Tab reaches, or `element` itself. |
 | `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |

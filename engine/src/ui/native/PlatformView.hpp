@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/graphics/Texture.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -28,6 +29,7 @@ class PlatformView final {
         platform::NativeViewsClient::EventKind kind = platform::NativeViewsClient::EventKind::Ready;
         std::string name{};
         std::string data{};
+        core::Failure failure{};
     };
 
     // Asks the platform for the view in the window of the app, or in the window of the output of that number, which throws the failure of the service, such as a mode that the platform does not show.
@@ -130,12 +132,12 @@ class PlatformView final {
         try {
             call();
         } catch (const core::ContractError& error) {
-            fail(error.what());
+            fail(core::Failure::from(error));
         }
     }
 
     void send(const platform::NativeViewClient::Frame& frame);
-    void fail(std::string_view sentence);
+    void fail(const core::Failure& failure);
     void apply(const platform::NativeViewsClient::Event& event);
 
     std::uint64_t id;

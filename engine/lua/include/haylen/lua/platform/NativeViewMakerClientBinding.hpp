@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `49520ad880fd3f63b05e1ae8a5beb438e5d41e4832065fef5ed147b21670227a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bfa12f4771e383ed8d621e9aa824194c89e70cc3536dcb87d3342b164f6ce269`.
 #pragma once
 
 #include <array>
@@ -49,7 +49,7 @@ class NativeViewMakerClientBinding final {
     }
 
     static void pushPlatformNativeViewsEvent(lua_State* L, const haylen::platform::NativeViewsClient::Event& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 6);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.size);
@@ -58,8 +58,10 @@ class NativeViewMakerClientBinding final {
         lua_setfield(L, -2, "name");
         haylen::lua::Stack::push(L, value.data);
         lua_setfield(L, -2, "data");
-        haylen::lua::Stack::push(L, value.text);
-        lua_setfield(L, -2, "text");
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
     }
 
     [[nodiscard]] static haylen::platform::NativeViewMakerClient::Request readPlatformNativeViewMakerRequest(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

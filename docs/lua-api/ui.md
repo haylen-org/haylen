@@ -1701,7 +1701,7 @@ The node takes one child, its placeholder, which shows until the view is ready, 
 | Event | Fields | When |
 | --- | --- | --- |
 | `ready` | none | The view shows its content, and a picture of a view shows the frames of the video stream of its plugin. |
-| `failed` | `message` | The view failed, a picture of a view names a video stream that its plugin has not opened, or the platform shows no native views, with the sentence that says why. |
+| `fail` | `code`, `message` | The view failed, a picture of a view names a video stream that its plugin has not opened, or the platform shows no native views, with the sentence that says why. The `code` is `'notFound'` when the plugin added no view of the name, `'unsupported'` when the platform cannot show it, the code that the plugin gave its failure, and `'failed'` otherwise. |
 | `nativeEvent` | `kind`, `data` | The plugin sent an event of the view, with its kind and its JSON as text. |
 
 The method [`node:callAsync`](#nodecallasyncmethod-params-options) of the handle of the node calls the plugin of the view.

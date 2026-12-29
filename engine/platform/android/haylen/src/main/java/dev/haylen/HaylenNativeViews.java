@@ -286,8 +286,8 @@ final class HaylenNativeViews {
         return text == null ? new byte[0] : text.getBytes(StandardCharsets.UTF_8);
     }
 
-    // Tells the engine what a view did, from any thread, with the size in framebuffer pixels, the name, the JSON and the sentence that its kind carries.
-    static native void nativeEvent(long id, int kind, float width, float height, byte[] name, byte[] data, byte[] text);
+    // Tells the engine what a view did, from any thread, with the size in framebuffer pixels, the name, the JSON, the code and the sentence that its kind carries.
+    static native void nativeEvent(long id, int kind, float width, float height, byte[] name, byte[] data, byte[] code, byte[] message);
 
     private static native void nativeOverlaySurface(Surface surface);
 }

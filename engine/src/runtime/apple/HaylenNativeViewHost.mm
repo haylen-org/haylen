@@ -7,6 +7,7 @@
 #include <memory>
 #include <numbers>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/ContractCallback.hpp"
@@ -113,7 +114,7 @@ using haylen::platform::apple::Strings;
         }
 
         if (factory == nil) {
-            [self fail:[NSString stringWithFormat:@"The plugin \"%@\" added no native view named \"%@\" on this platform.", plugin, name]];
+            [self fail:[NSString stringWithFormat:@"The plugin \"%@\" added no native view named \"%@\" on this platform.", plugin, name] code:"notFound"];
             return;
         }
 
@@ -163,9 +164,13 @@ using haylen::platform::apple::Strings;
 #endif
 
 - (void)fail:(NSString*)message {
+    [self fail:message code:{}];
+}
+
+- (void)fail:(NSString*)message code:(std::string_view)code {
     failed = YES;
-    const std::string text = message.UTF8String;
-    [self report:NativeViewsClient::Event{.kind = NativeViewsClient::EventKind::Failed, .text = text}];
+    const std::string sentence = message.UTF8String;
+    [self report:NativeViewsClient::Event{.kind = NativeViewsClient::EventKind::Failed, .code = code, .message = sentence}];
 }
 
 - (void)report:(const NativeViewsClient::Event&)event {
