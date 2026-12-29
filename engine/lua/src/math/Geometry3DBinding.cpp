@@ -239,7 +239,7 @@ void Geometry3DBinding::install(lua_State* L) {
 
     lua::ClassBuilder<Ray3D>(L).field<&Ray3D::origin>("origin").checkedField<&Ray3D::direction, &checkDirection>("direction").field<&Ray3D::length>("length").method<&Ray3D::at>("at").method<&Ray3D::getEndPoint>("endPoint").method<&Ray3D::fractionAt>("fractionAt").function("cast", &lua::Binding::native<&rayCast>).install();
 
-    lua::ClassBuilder<Segment3D>(L).field<&Segment3D::start>("start").field<&Segment3D::end>("end").method<&Segment3D::getLength>("length").method<&Segment3D::getClosestPoint>("closestPoint").function("closestPoints", &lua::Binding::native<&segmentClosestPoints>).install();
+    lua::ClassBuilder<Segment3D>(L).field<&Segment3D::start>("start").field<&Segment3D::end>("end").method<&Segment3D::getLength>("length").method<&Segment3D::getClosestPoint>("closestPoint").method<&Segment3D::getDistance>("distance").function("closestPoints", &lua::Binding::native<&segmentClosestPoints>).install();
 
     lua::ClassBuilder<Box3D>(L).field<&Box3D::min>("min").field<&Box3D::max>("max").method<&Box3D::getCenter>("center").method<&Box3D::getSize>("size").method<&Box3D::getHalfExtents>("halfExtents").method<&Box3D::isEmpty>("isEmpty").function("contains", &lua::Binding::native<&boxContains>).function("intersects", &lua::Binding::native<&boxIntersects>).function("merged", &lua::Binding::native<&boxMerged>).method<&Box3D::expanded>("expanded").method<&Box3D::clamp>("clamp").function("transformed", &lua::Binding::function<&boxTransformed>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<Box3D>>).install();
 

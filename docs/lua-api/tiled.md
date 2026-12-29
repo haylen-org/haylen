@@ -497,7 +497,7 @@ print(map:layer('shadow').visible) -- false
 
 #### map:raycastTiles(layer, from, to, solid)
 
-Casts a ray from the point `from` to the point `to`, in the world coordinates of the map, over the cells of the tile layer named `layer`, without a physics world. It returns the hit on the first solid cell, or `nil`. The hit is a table like those of [`haylen.math`](math.md#ray-casts), with the extra fields `column`, `row` and `gid`. Its normal points out of the side of the cell that the ray entered.
+Casts a ray from the point `from` to the point `to`, in the world coordinates of the map, over the cells of the tile layer named `layer`, without a physics world. It returns the hit on the first solid cell, or `nil`. The hit is a table like those of [`haylen.math`](math.md#hit-tables), with the extra fields `column`, `row` and `gid`. Its normal points out of the side of the cell that the ray entered.
 
 Every tile is solid, unless the optional function `solid` receives the gid of each tile along the ray and returns `false` for the tiles the ray passes through. The ray only travels over the cells the layer holds, so a far end costs no more than a walk across the layer. The function `solid` runs once the ray has gathered the tiles it crosses, so it may change the map. Positions include the offsets of the layer and its groups.
 
@@ -519,7 +519,7 @@ end
 
 #### map:raycastObjects(layer, from, to)
 
-Casts a ray from the point `from` to the point `to` against the objects of the object layer named `layer`, or of every object layer when `layer` is `nil`. It returns the closest hit, or `nil`. The hit is a table like those of [`haylen.math`](math.md#ray-casts), with the extra fields `id`, `name` and `type` of the object. Rectangles, ellipses, capsules, polygons and tile objects, where their image draws, are solid. Polylines are hit from both sides. Points and text are never hit. An unknown layer raises `The map has no object layer named "<name>".`.
+Casts a ray from the point `from` to the point `to` against the objects of the object layer named `layer`, or of every object layer when `layer` is `nil`. It returns the closest hit, or `nil`. The hit is a table like those of [`haylen.math`](math.md#hit-tables), with the extra fields `id`, `name` and `type` of the object. Rectangles, ellipses, capsules, polygons and tile objects, where their image draws, are solid. Polylines are hit from both sides. Points and text are never hit. An unknown layer raises `The map has no object layer named "<name>".`.
 
 ```lua
 local assets = require('haylen.assets')

@@ -18,6 +18,7 @@ These value types carry positions, areas, colors and transforms through the whol
 - A [`Vec3`](#vec3) is a 3D vector with `x`, `y` and `z`, a [`DVec3`](#dvec3) holds the same three numbers in 64 bits for places many kilometers away, and a [`Vec4`](#vec4) adds `w`. The [3D math guide](../core/math.md) explains how they carry points and directions.
 - A [`Mat3`](#mat3) or a [`Mat4`](#mat4) is a matrix that places, views or projects 3D space, a [`Quat`](#quat) is a 3D rotation and a [`Plane3D`](#plane3d) is an infinite flat surface. A [`Spherical`](#spherical) or a [`Cylindrical`](#cylindrical) holds a point by its angles around the up axis, and [`SphericalHarmonics`](#sphericalharmonics) hold the light that arrives from every direction. A [`Transform3D`](#transform3d) places an object in 3D, and a [`DualQuat`](#dualquat) blends the joints of a skinned mesh. The [3D shapes](#3d-shapes) are rays, segments, boxes, spheres, oriented boxes, capsules, triangles and frustums.
 - A [`Rect2D`](#rect2d) is a rectangle that is not rotated, with its top left corner at `x`, `y` and a `width` and `height`.
+- A [`Circle2D`](#circle2d), a [`Segment2D`](#segment2d) and a [`Ray2D`](#ray2d) are the circle, the piece of a line and the line of a ray cast in 2D.
 - A [`Color`](#color) has red, green, blue and alpha components from 0 to 1. Alpha is the opacity, 0 for invisible and 1 for solid.
 - A [`Transform2D`](#transform2d) moves, rotates, scales and skews points, such as the placement of a sprite or the chain from a child to its parent.
 
@@ -28,7 +29,7 @@ local m = require('haylen.math')
 
 local position = m.vec2(100, 50)
 local velocity = m.fromAngle(m.radians(90), 30)
-local hitbox = m.fromCenter(position, {32, 48})
+local hitbox = m.rect2dFromCenter(position, {32, 48})
 local tint = m.color('#FF66CCFF')
 local placement = m.transform2d(position, m.radians(45), {2, 2})
 
@@ -608,61 +609,6 @@ These errors come from wrong curves:
 - A `points` that is not a list raises `The "points" of an easing curve are a list of heights or of {x, y} points, not a <type>.`, fewer than two points raise `A points curve needs at least two points.`, and points out of order raise `The points of a curve must be ordered by x.`
 - A function that returns anything but a number raises `An easing function must return a number.`, and a finite number past the floats of the engine raises `An easing function must return a number from -3.4028234663853e+38 to 3.4028234663853e+38.`
 
-### Circles and segments
-
-A circle argument is a table with a `center` point and a `radius`, written `{center = {100, 50}, radius = 20}` or `{{100, 50}, 20}`. A segment argument is a table with a `start` point and an `end` point, written `{start = a, ['end'] = b}` or `{a, b}`. A table without a point that can be read raises `Expected a point in field "center".`, and one without a number that can be read raises `Expected a number in field "radius".`, with the name of the field.
-
-#### m.intersects(circle, other)
-
-Returns `true` when `circle` overlaps `other`, another circle or a rectangle. Shapes that only touch count as overlapping. The argument `other` is a circle when it has a `radius` field or holds exactly two values in order, and a rectangle in any `Rect2D` form otherwise.
-
-```lua
-local m = require('haylen.math')
-
-local blast = {center = {400, 300}, radius = 120}
-local crate = m.rect2d(480, 280, 64, 64)
-local slime = {{560, 300}, 30}
-print(m.intersects(blast, crate), m.intersects(blast, slime)) -- true false
-```
-
-#### m.intersection(a, b)
-
-Returns the point where the segments `a` and `b` cross as a `Vec2`, or `nil` when they do not cross. Parallel segments return `nil`.
-
-```lua
-local m = require('haylen.math')
-
-local laser = {{0, 0}, {800, 600}}
-local wall = {{400, 0}, {400, 1000}}
-print(m.intersection(laser, wall)) -- Vec2(400.0, 300.0)
-print(m.intersection(laser, {{0, 100}, {100, 200}})) -- nil
-```
-
-#### m.closestPoint(segment, point)
-
-Returns the point of `segment` nearest to `point`, as a `Vec2`.
-
-```lua
-local m = require('haylen.math')
-
-local rail = {{100, 400}, {700, 400}}
-print(m.closestPoint(rail, {250, 320})) -- Vec2(250.0, 400.0)
-```
-
-#### m.distanceToSegment(segment, point)
-
-Returns the distance from `point` to the nearest point of `segment`.
-
-```lua
-local m = require('haylen.math')
-
-local river = {{0, 500}, {1920, 500}}
-local camp = {x = 600, y = 380}
-if m.distanceToSegment(river, camp) < 150 then
-    print('The camp hears the river.')
-end
-```
-
 ### Polygons and sampling
 
 The polygon functions take a list of points, each a `Vec2` or a point table, with the corners in order around the outline. A point that cannot be read raises an error.
@@ -752,14 +698,14 @@ scene.push({
 })
 ```
 
-#### m.bounds(points)
+#### m.rect2dBounds(points)
 
 Returns the smallest `Rect2D` that holds every point of the list `points`. An empty list returns `Rect2D(0, 0, 0, 0)`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.bounds({{120, 300}, {180, 260}, {90, 340}})) -- Rect2D(90.0, 260.0, 90.0, 80.0)
+print(m.rect2dBounds({{120, 300}, {180, 260}, {90, 340}})) -- Rect2D(90.0, 260.0, 90.0, 80.0)
 ```
 
 #### m.poissonDisk2d(options)
@@ -839,144 +785,6 @@ local m = require('haylen.math')
 
 local stars = m.poissonDisk3d({volume = m.box3d({-50, -50, -50}, {50, 50, 50}), minimumDistance = 8, seed = 3})
 print(#stars > 100) -- true
-```
-
-### Ray casts
-
-A ray cast traces a straight line from one point to another and reports where it first meets a shape. These ray casts need no physics world. A point is a `Vec2` or a table `{x, y}`. A cast returns a hit table, or `nil` when the ray meets nothing.
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `point` | Vec2 | The point of the hit. |
-| `normal` | Vec2 | The normal of the surface at the hit, a vector of length 1 that faces the side the ray came from. It is zero when the ray starts inside a solid shape. |
-| `distance` | number | The distance from the start of the ray to the hit. |
-| `fraction` | number | The distance divided by the length of the ray, from 0 at the start to 1 at the end. |
-| `index` | integer | For polygons, chains and lists of segments, the edge or segment that was hit, counted from 1. |
-
-Circles, rectangles and polygons are solid, so a ray that starts inside one hits it at distance 0 with a zero normal. Segments and chains are hit from both sides. The ray casts of [`haylen.spatial2d`](spatial2d.md), [`haylen.navigation2d`](navigation2d.md) and [`haylen.tiled`](tiled.md) return the same tables, with fields of their own, and so do the casts of a world of [`haylen.physics2d`](physics2d.md#hit-tables).
-
-#### m.raycastSegment(from, to, segment)
-
-Casts a ray against one segment, given as `{start, end}` or `{{x1, y1}, {x2, y2}}`.
-
-```lua
-local m = require('haylen.math')
-
-local hit = m.raycastSegment({0, 0}, {100, 0}, {{50, -10}, {50, 10}})
-print(hit.point.x, hit.normal.x, hit.distance, hit.fraction) -- 50.0 -1.0 50.0 0.5
-```
-
-#### m.raycastRect(from, to, rect)
-
-Casts a ray against a solid rectangle.
-
-```lua
-local m = require('haylen.math')
-
-local door = m.rect2d(200, 100, 20, 80)
-local hit = m.raycastRect({0, 140}, {400, 140}, door)
-if hit then
-    print('The bolt stops at ' .. hit.point.x .. '.')
-end
-```
-
-#### m.raycastCircle(from, to, circle)
-
-Casts a ray against a solid circle, given as `{center = point, radius = r}` or `{point, r}`.
-
-```lua
-local m = require('haylen.math')
-
-local hit = m.raycastCircle({0, 0}, {600, 0}, {center = {300, 0}, radius = 40})
-print(hit.point.x, hit.normal.x) -- 260.0 -1.0
-```
-
-#### m.raycastPolygon(from, to, polygon)
-
-Casts a ray against a solid simple polygon in either winding. The `index` of the hit is the edge that starts at that corner of the polygon.
-
-```lua
-local m = require('haylen.math')
-
-local rock = {{100, -20}, {140, 0}, {100, 20}, {80, 0}}
-local hit = m.raycastPolygon({0, 0}, {300, 0}, rock)
-print(hit.point.x, hit.index)
-```
-
-#### m.raycastChain(from, to, points, loop)
-
-Casts a ray against the segments that join each point to the next. With `loop` set to `true`, the last point also joins the first. The `index` of the hit is the first point of the segment that was hit.
-
-```lua
-local m = require('haylen.math')
-
-local ridge = {{0, 100}, {100, 60}, {200, 90}, {300, 40}}
-local hit = m.raycastChain({150, -100}, {150, 300}, ridge)
-print(hit.point.y, hit.index)
-```
-
-#### m.raycastSegments(from, to, segments)
-
-Returns the closest hit among a list of segments, such as the walls of a level. The `index` of the hit is the position of the segment in the list.
-
-```lua
-local m = require('haylen.math')
-
-local walls = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
-local hit = m.raycastSegments({0, 50}, {200, 50}, walls)
-print(hit.index, hit.point.x) -- 2 30.0
-```
-
-#### m.raycastSegmentsAll(from, to, segments, limit)
-
-Returns every segment that the ray crosses, as hits in order of distance. The optional `limit` keeps only the first hits, which makes a shot that pierces a number of targets.
-
-```lua
-local m = require('haylen.math')
-
-local targets = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
-for _, hit in ipairs(m.raycastSegmentsAll({0, 50}, {200, 50}, targets, 2)) do
-    print('Pierced target ' .. hit.index .. ' at ' .. hit.point.x .. '.')
-end
-```
-
-#### m.bounceRay(origin, direction, length, bounces, segments)
-
-Follows a ray of the given `length` from `origin` along `direction`, bouncing off the segments like a laser between mirrors, for at most `bounces` bounces. It returns two things: the list of the hits where it bounced, and then the point where the path ends, a `Vec2`. The `distance` and `fraction` of each hit measure the whole path up to that bounce. A zero direction raises `bad argument #2 to 'bounceRay' (the direction must not be zero)`, and a negative bounce count raises `bad argument #4 to 'bounceRay' (the bounce count must not be negative)`.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local m = require('haylen.math')
-local scene = require('haylen.scene')
-
-local mirrors = {{{400, -300}, {400, 300}}, {{-400, -300}, {-400, 300}}, {{-400, -300}, {400, -300}}}
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        local hits, finish = m.bounceRay({0, 0}, {1, -0.4}, 3000, 6, mirrors)
-        local x, y = 0, 0
-        for _, hit in ipairs(hits) do
-            graphics2d.drawLine(x, y, hit.point.x, hit.point.y, 2, '#FFFF3030')
-            x, y = hit.point.x, hit.point.y
-        end
-        graphics2d.drawLine(x, y, finish.x, finish.y, 2, '#FFFF3030')
-    end,
-})
-```
-
-#### m.rayFan(origin, angle, spread, count, length, segments)
-
-Casts `count` rays of the given `length`, spread evenly across `spread` radians around `angle`, like a cone of vision. It returns one entry per ray, in order of increasing angle: the hit of that ray, or `false` when it hit nothing.
-
-```lua
-local m = require('haylen.math')
-
-local walls = {{{200, -100}, {200, 100}}}
-for index, hit in ipairs(m.rayFan({0, 0}, 0, m.pi / 2, 9, 400, walls)) do
-    print(index, hit and hit.distance or 'clear')
-end
 ```
 
 ### Polygon operations
@@ -3053,6 +2861,16 @@ local m = require('haylen.math')
 print(m.segment3d({0, 0, 0}, {10, 0, 0}):closestPoint({4, 3, 0})) -- Vec3(4.0, 0.0, 0.0)
 ```
 
+### segment:distance(point)
+
+Returns the distance from `point` to the closest point of the segment.
+
+```lua
+local m = require('haylen.math')
+
+print(m.segment3d({0, 0, 0}, {10, 0, 0}):distance({4, 3, 0})) -- 3.0
+```
+
 ### segment:closestPoints(other)
 
 Returns the point of this segment and the point of `other` that lie closest to each other.
@@ -4010,7 +3828,7 @@ print((shoulder * elbow):apply({0, 0.25, 0})) -- the wrist in the space of the b
 
 ## Rect2D
 
-A `Rect2D` is a rectangle that is not rotated, with its top left corner at `x`, `y`. Make one with `m.rect2d`, `m.fromMinMax`, `m.fromCenter` or [`m.bounds`](#mboundspoints).
+A `Rect2D` is a rectangle that is not rotated, with its top left corner at `x`, `y`. Make one with `m.rect2d`, `m.rect2dFromMinMax`, `m.rect2dFromCenter` or [`m.rect2dBounds`](#mrect2dboundspoints).
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -4049,7 +3867,7 @@ local camera = m.rect2d(level.bounds)
 print(camera:right()) -- 3200.0
 ```
 
-### m.fromMinMax(minimum, maximum)
+### m.rect2dFromMinMax(minimum, maximum)
 
 Returns a new `Rect2D` from its top left corner `minimum` to its bottom right corner `maximum`, both `Vec2`.
 
@@ -4057,11 +3875,11 @@ Returns a new `Rect2D` from its top left corner `minimum` to its bottom right co
 local m = require('haylen.math')
 
 local dragStart, dragEnd = m.vec2(360, 240), m.vec2(120, 80)
-local selection = m.fromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))
+local selection = m.rect2dFromMinMax(dragStart:min(dragEnd), dragStart:max(dragEnd))
 print(selection) -- Rect2D(120.0, 80.0, 240.0, 160.0)
 ```
 
-### m.fromCenter(center, size)
+### m.rect2dFromCenter(center, size)
 
 Returns a new `Rect2D` of the given `size` around the point `center`, both `Vec2`.
 
@@ -4069,7 +3887,7 @@ Returns a new `Rect2D` of the given `size` around the point `center`, both `Vec2
 local m = require('haylen.math')
 
 local player = {x = 500, y = 300}
-local hitbox = m.fromCenter(player, {32, 48})
+local hitbox = m.rect2dFromCenter(player, {32, 48})
 print(hitbox) -- Rect2D(484.0, 276.0, 32.0, 48.0)
 ```
 
@@ -4593,7 +4411,7 @@ print(string.format('%.1f', glow.r)) -- 4.0
 
 ## Transform2D
 
-A `Transform2D` is an affine transform: it moves, rotates, scales and skews points in one step. Make one with `m.transform2d`, `m.identity`, `m.translation`, `m.rotation` or `m.scaling`. It maps a point `p` to `(a * p.x + c * p.y + tx, b * p.x + d * p.y + ty)`.
+A `Transform2D` is an affine transform: it moves, rotates, scales and skews points in one step. Make one with `m.transform2d`, `m.transform2dFromTranslation`, `m.transform2dFromRotation` or `m.transform2dFromScale`. It maps a point `p` to `(a * p.x + c * p.y + tx, b * p.x + d * p.y + ty)`.
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
@@ -4604,7 +4422,7 @@ A `Transform2D` is an affine transform: it moves, rotates, scales and skews poin
 ```lua
 local m = require('haylen.math')
 
-local flip = m.identity()
+local flip = m.transform2d()
 flip.a = -1
 flip.tx = 64
 print(flip:apply({10, 5})) -- Vec2(54.0, 5.0)
@@ -4612,7 +4430,7 @@ print(flip:apply({10, 5})) -- Vec2(54.0, 5.0)
 
 ### m.transform2d(position, rotation, scale, skew)
 
-Returns a new `Transform2D` that scales by `scale`, then skews by `skew`, then rotates by `rotation` radians, then moves by `position`. The `Vec2` `position` is required. The `rotation` is `0` when left out, and the `Vec2` `scale` is `{1, 1}`. The `skew` is a `Vec2` of angles in radians, `{0, 0}` by default, that shears the shape. The angle `skew.x` turns the local y axis, and `skew.y` turns the local x axis, the same way as `rotation` turns.
+Returns a new `Transform2D` that scales by `scale`, then skews by `skew`, then rotates by `rotation` radians, then moves by `position`. Every argument may be left out, so `m.transform2d()` leaves every point where it is. The `Vec2` `position` is `{0, 0}` when left out, the `rotation` is `0`, and the `Vec2` `scale` is `{1, 1}`. The `skew` is a `Vec2` of angles in radians, `{0, 0}` by default, that shears the shape. The angle `skew.x` turns the local y axis, and `skew.y` turns the local x axis, the same way as `rotation` turns.
 
 ```lua
 local m = require('haylen.math')
@@ -4625,49 +4443,34 @@ local banner = m.transform2d({0, 0}, 0, {1, 1}, {m.radians(15), 0})
 print(banner:apply({0, 100})) -- close to Vec2(-25.9, 96.6)
 ```
 
-### m.identity()
-
-Returns a new `Transform2D` that leaves every point where it is.
-
-```lua
-local m = require('haylen.math')
-
-local chain = {m.translation({100, 0}), m.rotation(m.halfPi)}
-local world = m.identity()
-for _, link in ipairs(chain) do
-    world = world * link
-end
-print(world:apply({10, 0})) -- close to Vec2(100.0, 10.0)
-```
-
-### m.translation(offset)
+### m.transform2dFromTranslation(offset)
 
 Returns a new `Transform2D` that moves points by the `Vec2` `offset`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.translation({4, -2}):apply({100, 100})) -- Vec2(104.0, 98.0)
+print(m.transform2dFromTranslation({4, -2}):apply({100, 100})) -- Vec2(104.0, 98.0)
 ```
 
-### m.rotation(radians)
+### m.transform2dFromRotation(radians)
 
 Returns a new `Transform2D` that turns points around the origin by `radians`, clockwise on the screen.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.rotation(m.halfPi):apply({10, 0})) -- close to Vec2(0.0, 10.0)
+print(m.transform2dFromRotation(m.halfPi):apply({10, 0})) -- close to Vec2(0.0, 10.0)
 ```
 
-### m.scaling(scale)
+### m.transform2dFromScale(scale)
 
 Returns a new `Transform2D` that scales points from the origin by the `Vec2` `scale`.
 
 ```lua
 local m = require('haylen.math')
 
-print(m.scaling({-1, 1}):apply({30, 40})) -- Vec2(-30.0, 40.0)
+print(m.transform2dFromScale({-1, 1}):apply({30, 40})) -- Vec2(-30.0, 40.0)
 ```
 
 ### transform:apply(point)
@@ -4720,7 +4523,7 @@ Returns `true` when the transform has an inverse. A transform that squashes the 
 ```lua
 local m = require('haylen.math')
 
-print(m.transform2d({0, 0}, 0, {0.001, 0.001}):isInvertible(), m.scaling({0, 1}):isInvertible()) -- true false
+print(m.transform2d({0, 0}, 0, {0.001, 0.001}):isInvertible(), m.transform2dFromScale({0, 1}):isInvertible()) -- true false
 ```
 
 ### transform:inverse()
@@ -5276,6 +5079,120 @@ Every property only reads.
 | `peakFrequency` | number | The frequency of the highest waves in radians per second. |
 | `scale` | number | The scale of the spectrum, the numerator of its density, for a shader or a script that sums the spectrum itself. |
 
+## Circle2D
+
+A `Circle2D` is a circle in 2D. Every function that takes a circle also takes the table `{center = {100, 50}, radius = 20}` or `{{100, 50}, 20}`. A table without a point that can be read raises `Expected a point in field "center".`, and one without a number that can be read raises `Expected a number in field "radius".`.
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `center` | `Vec2` | read and write | The middle of the circle. |
+| `radius` | number | read and write | The radius, `0` or more. Another number raises `A radius must be a finite number of 0 or more.`. |
+
+### m.circle2d(center, radius)
+
+Returns the `Circle2D` around the point `center`.
+
+```lua
+local m = require('haylen.math')
+
+local blast = m.circle2d({400, 300}, 120)
+print(blast.center, blast.radius) -- Vec2(400.0, 300.0) 120.0
+```
+
+### circle:contains(point)
+
+Returns whether the point lies in the circle or on its edge.
+
+```lua
+local m = require('haylen.math')
+
+print(m.circle2d({0, 0}, 5):contains({3, 4})) -- true
+```
+
+### circle:intersects(other)
+
+Returns `true` when the circle overlaps `other`, another circle or a rectangle. Shapes that only touch count as overlapping. A table is a circle when it has a `radius` field or holds exactly two values in order, and a rectangle in any `Rect2D` form otherwise.
+
+```lua
+local m = require('haylen.math')
+
+local blast = m.circle2d({400, 300}, 120)
+local crate = m.rect2d(480, 280, 64, 64)
+local slime = m.circle2d({560, 300}, 30)
+print(blast:intersects(crate), blast:intersects(slime)) -- true false
+```
+
+### circle:bounds()
+
+Returns the smallest `Rect2D` that holds the circle.
+
+```lua
+local m = require('haylen.math')
+
+print(m.circle2d({10, 10}, 5):bounds()) -- Rect2D(5.0, 5.0, 10.0, 10.0)
+```
+
+## Segment2D
+
+A `Segment2D` is the straight piece of a line between two points in 2D. Every function that takes a segment also takes the table `{a, b}` or `{start = a, ['end'] = b}`. A table without a point that can be read raises `Expected a point in field "start".`, with the name of the field.
+
+### m.segment2d(start, end)
+
+Returns the `Segment2D` between two points, whose fields `start` and `end` read and write. Lua reads the field `end` as `segment['end']`, since `end` is a word of the language.
+
+```lua
+local m = require('haylen.math')
+
+local rail = m.segment2d({100, 400}, {700, 400})
+print(rail.start, rail['end']) -- Vec2(100.0, 400.0) Vec2(700.0, 400.0)
+```
+
+### segment2d:length()
+
+Returns the distance between the two ends.
+
+```lua
+local m = require('haylen.math')
+
+print(m.segment2d({0, 0}, {3, 4}):length()) -- 5.0
+```
+
+### segment2d:closestPoint(point)
+
+Returns the point of the segment closest to `point`.
+
+```lua
+local m = require('haylen.math')
+
+local rail = m.segment2d({100, 400}, {700, 400})
+print(rail:closestPoint({250, 320})) -- Vec2(250.0, 400.0)
+```
+
+### segment2d:distance(point)
+
+Returns the distance from `point` to the closest point of the segment.
+
+```lua
+local m = require('haylen.math')
+
+local river = m.segment2d({0, 500}, {1920, 500})
+if river:distance({600, 380}) < 150 then
+    print('The camp hears the river.')
+end
+```
+
+### segment2d:intersection(other)
+
+Returns the point where the segment crosses the segment `other` as a `Vec2`, or `nil` when they do not cross. Parallel segments return `nil`.
+
+```lua
+local m = require('haylen.math')
+
+local laser = m.segment2d({0, 0}, {800, 600})
+print(laser:intersection(m.segment2d({400, 0}, {400, 1000}))) -- Vec2(400.0, 300.0)
+print(laser:intersection({{0, 100}, {100, 200}})) -- nil
+```
+
 ## Ray2D
 
 A `Ray2D`, named `haylen.Ray2D` in messages, is a 2D half-line from its `origin` along its `direction`, which stops after its `length`. The ray casts of a physics world of [`haylen.physics2d`](physics2d.md#queries-and-ray-casts) take one, and their hits measure their `distance` from its origin and their `fraction` of its length. The fields `origin`, `direction` and `length` read and write, so one ray serves every frame of a probe that moves. A direction of another length than `1` raises `The direction of a ray must have a length of one. Make the ray with "ray2d" of "haylen.math", which scales its direction.`
@@ -5338,6 +5255,126 @@ Returns the share of the length of the ray that `distance` covers, from `0` at t
 local m = require('haylen.math')
 
 print(m.ray2dBetween({0, 0}, {4, 0}):fractionAt(1)) -- 0.25
+```
+
+### Hit tables
+
+A ray cast traces the ray from its origin and reports where it first meets a shape. These casts need no physics world. A cast returns a hit table, or `nil` when the ray meets nothing before it stops.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `point` | Vec2 | The point of the hit. |
+| `normal` | Vec2 | The normal of the surface at the hit, a vector of length 1 that faces the side the ray came from. It is zero when the ray starts inside a solid shape. |
+| `distance` | number | The distance from the origin of the ray to the hit. |
+| `fraction` | number | The distance divided by the length of the ray, from 0 at the start to 1 at the end. |
+| `index` | integer | For polygons, chains and lists of segments, the edge or segment that was hit, counted from 1. |
+
+Circles, rectangles and polygons are solid, so a ray that starts inside one hits it at distance 0 with a zero normal. Segments and chains are hit from both sides. The ray casts of [`haylen.spatial2d`](spatial2d.md), [`haylen.navigation2d`](navigation2d.md) and [`haylen.tiled`](tiled.md) return the same tables, with fields of their own, and so do the casts of a world of [`haylen.physics2d`](physics2d.md#hit-tables).
+
+### ray2d:cast(shape)
+
+Returns the hit of the ray on a `Rect2D`, a [`Circle2D`](#circle2d) or a [`Segment2D`](#segment2d). Another value raises `A ray casts against a Rect2D, a Circle2D or a Segment2D, not a <type>.`.
+
+```lua
+local m = require('haylen.math')
+
+local bolt = m.ray2dBetween({0, 140}, {400, 140})
+local hit = bolt:cast(m.rect2d(200, 100, 20, 80))
+if hit then
+    print('The bolt stops at ' .. hit.point.x .. '.')
+end
+
+print(bolt:cast(m.circle2d({300, 140}, 40)).distance) -- 260.0
+print(bolt:cast(m.segment2d({50, 100}, {50, 200})).normal) -- Vec2(-1.0, 0.0)
+```
+
+### ray2d:castPolygon(points)
+
+Returns the hit of the ray on a solid simple polygon in either winding. The `index` of the hit is the edge that starts at that corner of the polygon.
+
+```lua
+local m = require('haylen.math')
+
+local rock = {{100, -20}, {140, 0}, {100, 20}, {80, 0}}
+local hit = m.ray2dBetween({0, 0}, {300, 0}):castPolygon(rock)
+print(hit.point.x, hit.index)
+```
+
+### ray2d:castChain(points, options)
+
+Returns the hit of the ray on the segments that join each point to the next. The `index` of the hit is the first point of the segment that was hit. The table `options` is optional. Its key `closed`, `false` by default, also joins the last point to the first. An unknown key raises `Unknown option "<key>".`.
+
+```lua
+local m = require('haylen.math')
+
+local ridge = {{0, 100}, {100, 60}, {200, 90}, {300, 40}}
+local hit = m.ray2dBetween({150, -100}, {150, 300}):castChain(ridge)
+print(hit.point.y, hit.index)
+```
+
+### ray2d:castSegments(segments)
+
+Returns the closest hit among a list of segments, such as the walls of a level. The `index` of the hit is the position of the segment in the list.
+
+```lua
+local m = require('haylen.math')
+
+local walls = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
+local hit = m.ray2dBetween({0, 50}, {200, 50}):castSegments(walls)
+print(hit.index, hit.point.x) -- 2 30.0
+```
+
+### ray2d:castSegmentsAll(segments, options)
+
+Returns every segment that the ray crosses, as hits in order of distance. The table `options` is optional. Its key `limit` keeps only the first hits, which makes a shot that pierces a number of targets, and `0`, the default, keeps them all. An unknown key raises `Unknown option "<key>".`.
+
+```lua
+local m = require('haylen.math')
+
+local targets = {{{60, 0}, {60, 100}}, {{30, 0}, {30, 100}}, {{90, 0}, {90, 100}}}
+for _, hit in ipairs(m.ray2dBetween({0, 50}, {200, 50}):castSegmentsAll(targets, {limit = 2})) do
+    print('Pierced target ' .. hit.index .. ' at ' .. hit.point.x .. '.')
+end
+```
+
+### ray2d:bounce(segments, bounces)
+
+Follows the ray as it bounces off the segments like a laser between mirrors, for at most `bounces` bounces. It returns two things: the list of the hits where it bounced, and then the point where the path ends, a `Vec2`. The `distance` and `fraction` of each hit measure the whole path up to that bounce, and the length of the ray bounds the whole path. A negative count raises `bad argument #2 to 'bounce' (the bounce count must not be negative)`.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local m = require('haylen.math')
+local scene = require('haylen.scene')
+
+local mirrors = {{{400, -300}, {400, 300}}, {{-400, -300}, {-400, 300}}, {{-400, -300}, {400, -300}}}
+local laser = m.ray2d({0, 0}, {1, -0.4}, 3000)
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        local hits, finish = laser:bounce(mirrors, 6)
+        local x, y = 0, 0
+        for _, hit in ipairs(hits) do
+            graphics2d.drawLine(x, y, hit.point.x, hit.point.y, 2, '#FFFF3030')
+            x, y = hit.point.x, hit.point.y
+        end
+        graphics2d.drawLine(x, y, finish.x, finish.y, 2, '#FFFF3030')
+    end,
+})
+```
+
+### ray2d:castFan(segments, spread, count)
+
+Casts `count` rays of the length of the ray, spread evenly across `spread` radians around its direction, like a cone of vision. It returns one entry per ray, in order of increasing angle: the hit of that ray, or `false` when it hit nothing.
+
+```lua
+local m = require('haylen.math')
+
+local walls = {{{200, -100}, {200, 100}}}
+for index, hit in ipairs(m.ray2d({0, 0}, {1, 0}, 400):castFan(walls, m.pi / 2, 9)) do
+    print(index, hit and hit.distance or 'clear')
+end
 ```
 
 ## Spline2D
@@ -6600,7 +6637,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `A ray casts against a Triangle3D, a Box3D, an Obb3D, a Sphere3D, a Plane3D or a Capsule3D, not a <type>.` | The shape of `ray:cast` has another type. |
 | `The bounds of points need at least one point.` | The list of `m.box3dBounds` is empty. |
 | `A box is placed only by an affine matrix, whose last row is 0, 0, 0 and 1.` | The matrix of `box:transformed` is not affine. |
-| `A radius must be a finite number of 0 or more.` | The radius of a sphere or a capsule is negative or not finite. |
+| `A radius must be a finite number of 0 or more.` | The radius of a circle, a sphere or a capsule is negative or not finite. |
 | `The half extents of an oriented box must be finite numbers of 0 or more.` | The half extents of an `Obb3D` are negative or not finite. |
 | `The triangle has no area, so it has no normal.` | The triangle of `triangle:normal` has no area. |
 | `The transform scales an axis to zero or to infinity, so nothing undoes it.` | A transform with a scale of zero was undone or placed a normal. |
@@ -6653,8 +6690,8 @@ These messages come from the functions and methods of the module. Messages that 
 | `The option "<name>" must be a function, not <type>.` | The `accept` or the `distance` of a Poisson sampling is another value. |
 | `A Poisson distance function must return a number, not <type>.` | A `distance` function returned something else. |
 | `A Poisson distance function must return finite distances.` | A `distance` function returned an infinite distance or one that is not a number. |
-| `bad argument #2 to 'bounceRay' (the direction must not be zero)` | The direction of `m.bounceRay` is zero. |
-| `bad argument #4 to 'bounceRay' (the bounce count must not be negative)` | The bounce count of `m.bounceRay` is negative. |
+| `bad argument #2 to 'bounce' (the bounce count must not be negative)` | The bounce count of `ray:bounce` is negative. |
+| `A ray casts against a Rect2D, a Circle2D or a Segment2D, not a <type>.` | The method `ray:cast` of a `Ray2D` got another value. |
 | `bad argument #2 to 'decompose' (expected a non-negative integer)` | The `maxVertices` of `m.polygon.decompose` is negative. |
 | `Convex pieces need at least three vertices.` | The `maxVertices` of `m.polygon.decompose` is below 3. |
 | `The shape could not be triangulated.` | The shape of `m.polygon.decompose` cannot be split into triangles. |

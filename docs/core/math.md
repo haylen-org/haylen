@@ -38,32 +38,32 @@ The method `transform:apply(point)` places a point, while `transform:applyVector
 
 ## Rectangles and circles
 
-A [`Rect2D`](../lua-api/math.md#rect2d) is a box that is not rotated, with its top left corner at `x`, `y`. It is the shape of hitboxes, of the visible area of a camera and of the bounds of a node. Its methods test points and other rectangles, and they grow, shrink and merge boxes. A circle is a plain table with a `center` and a `radius`, which [`m.intersects`](../lua-api/math.md#mintersectscircle-other) tests against another circle or a rectangle.
+A [`Rect2D`](../lua-api/math.md#rect2d) is a box that is not rotated, with its top left corner at `x`, `y`. It is the shape of hitboxes, of the visible area of a camera and of the bounds of a node. Its methods test points and other rectangles, and they grow, shrink and merge boxes. A [`Circle2D`](../lua-api/math.md#circle2d) has a `center` and a `radius`, and its method `intersects` tests it against another circle or a rectangle. A [`Segment2D`](../lua-api/math.md#segment2d) is the straight piece between two points, which finds its closest point and where it crosses another one.
 
 ```lua
 local m = require('haylen.math')
 
 local room = m.rect2d(0, 0, 800, 600)
 local crate = m.rect2d(480, 280, 64, 64)
-local blast = {center = {400, 300}, radius = 120}
-print(room:contains(crate), crate:intersects(m.rect2d(500, 300, 10, 10)), m.intersects(blast, crate)) -- true true true
+local blast = m.circle2d({400, 300}, 120)
+print(room:contains(crate), crate:intersects(m.rect2d(500, 300, 10, 10)), blast:intersects(crate)) -- true true true
 ```
 
 ## Ray casts in 2D
 
-A [ray cast](../lua-api/math.md#ray-casts) traces a straight line from one point to another and reports where it first meets a shape, with no physics world. Each function casts against one kind of shape: a segment, a rectangle, a circle, a polygon, a chain or a list of segments, such as the walls of a level. A hit holds the point, the normal of the surface, the distance and the fraction of the ray, and a miss returns `nil`.
+A [`Ray2D`](../lua-api/math.md#ray2d) is a straight line from a point along a direction, which stops after its length. It casts against shapes with no physics world and reports where it first meets one: `ray:cast` takes a rectangle, a circle or a segment, and its other casts take a polygon, a chain or a list of segments, such as the walls of a level. A hit holds the point, the normal of the surface, the distance and the fraction of the ray, and a miss returns `nil`.
 
 ```lua
 local m = require('haylen.math')
 
 local door = m.rect2d(200, 100, 20, 80)
-local hit = m.raycastRect({0, 140}, {400, 140}, door)
+local hit = m.ray2dBetween({0, 140}, {400, 140}):cast(door)
 if hit then
     print('The bolt stops at ' .. hit.point.x .. ', ' .. hit.point.y .. '.')
 end
 ```
 
-The function `m.bounceRay` follows a ray as it bounces off a list of segments, which draws the path of a laser, and `m.rayFan` casts many rays over an angle, which finds what a guard sees.
+The method `ray:bounce` follows a ray as it bounces off a list of segments, which draws the path of a laser, and `ray:castFan` casts many rays over an angle, which finds what a guard sees.
 
 ## Polygons and outlines
 

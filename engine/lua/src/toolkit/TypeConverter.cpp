@@ -269,16 +269,16 @@ bool Converter<haylen::math::Color>::is(lua_State* L, int index) {
 }
 
 void Converter<haylen::math::Circle2D>::push(lua_State* L, const haylen::math::Circle2D& value) {
-    lua_createtable(L, 0, 2);
-    Converter<haylen::math::Vec2>::push(L, value.center);
-    lua_setfield(L, -2, "center");
-    lua_pushnumber(L, static_cast<lua_Number>(value.radius));
-    lua_setfield(L, -2, "radius");
+    Userdata::emplace<haylen::math::Circle2D>(L, value);
 }
 
 haylen::math::Circle2D Converter<haylen::math::Circle2D>::read(lua_State* L, int index) {
+    if (const haylen::math::Circle2D* value = Userdata::test<haylen::math::Circle2D>(L, index)) {
+        return *value;
+    }
+
     if (!lua_istable(L, index)) {
-        ValueCheck::failType(L, index, "table with center and radius");
+        ValueCheck::failType(L, index, "Circle2D or table with center and radius");
     }
 
     const int table = lua_absindex(L, index);
@@ -287,7 +287,7 @@ haylen::math::Circle2D Converter<haylen::math::Circle2D>::read(lua_State* L, int
 
 bool Converter<haylen::math::Circle2D>::is(lua_State* L, int index) {
     if (!lua_istable(L, index)) {
-        return false;
+        return Userdata::test<haylen::math::Circle2D>(L, index) != nullptr;
     }
 
     const bool named = lua_getfield(L, index, "radius") != LUA_TNIL;
@@ -295,9 +295,17 @@ bool Converter<haylen::math::Circle2D>::is(lua_State* L, int index) {
     return named || lua_rawlen(L, index) == 2;
 }
 
+void Converter<haylen::math::Segment2D>::push(lua_State* L, const haylen::math::Segment2D& value) {
+    Userdata::emplace<haylen::math::Segment2D>(L, value);
+}
+
 haylen::math::Segment2D Converter<haylen::math::Segment2D>::read(lua_State* L, int index) {
+    if (const haylen::math::Segment2D* value = Userdata::test<haylen::math::Segment2D>(L, index)) {
+        return *value;
+    }
+
     if (!lua_istable(L, index)) {
-        ValueCheck::failType(L, index, "table with start and end");
+        ValueCheck::failType(L, index, "Segment2D or table with start and end");
     }
 
     const int table = lua_absindex(L, index);

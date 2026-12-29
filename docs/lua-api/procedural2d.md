@@ -98,7 +98,7 @@ Places points over a region and gives each one a type. It keeps the points out o
 | `layers` | list | `{}` | A list of `{minimum, maximum, weights}` tables. A point takes the weights of the first layer whose range holds its biome value. A point outside every layer is dropped. Layers need a `biome`. |
 | `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
 
-A map is a function or a noise table. A function receives the point as a `Vec2` and returns a number. A noise table is `{seed = 0, frequency = 0.01, octaves = 4, gain = 0.5}`, with those defaults and `octaves` from `1` to `16`, and it samples the fractal noise of [`noise:fractal`](math.md#noisefractalx-y-octaves-lacunarity-gain) at the point times `frequency`. Noise goes from -1 to 1, and a density map rescales it to 0 to 1, while a biome keeps it as it is.
+A map is a function or a noise table. A function receives the point as a `Vec2` and returns a number. A noise table is `{seed = 0, frequency = 0.01, octaves = 4, gain = 0.5}`, with those defaults and `octaves` from `1` to `16`, and it samples the fractal noise of [`noise:fractal`](math.md#noisefractalx-y-options) at the point times `frequency`. Noise goes from -1 to 1, and a density map rescales it to 0 to 1, while a biome keeps it as it is.
 
 ```lua
 local procedural2d = require('haylen.procedural2d')

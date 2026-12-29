@@ -928,7 +928,7 @@ local scene = require('haylen.scene')
 
 local palette = graphics2d.newMaterial(assets.shader('shaders/palette.shader'), {
     colors = {0.1, 0.1, 0.2, 1, 0.3, 0.3, 0.5, 1, 0.6, 0.6, 0.8, 1, 0.9, 0.9, 1, 1},
-    warp = m.rotation(0.1),
+    warp = m.transform2dFromRotation(0.1),
     steps = 4,
     noise_texture = graphics.newTexture(2, 2, {pixels = string.rep('\255\0\0\255\0\0\0\255', 2), wrap = 'repeat'}),
 })

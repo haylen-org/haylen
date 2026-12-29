@@ -225,7 +225,7 @@ scene.push({
                 -- A click without a drag selects what lies under the cursor.
                 selectOnly(units:queryPoint(dragEnd))
             else
-                selectOnly(units:query(m.fromMinMax(self.dragStart:min(dragEnd), self.dragStart:max(dragEnd))))
+                selectOnly(units:query(m.rect2dFromMinMax(self.dragStart:min(dragEnd), self.dragStart:max(dragEnd))))
             end
             self.dragStart = nil
         end

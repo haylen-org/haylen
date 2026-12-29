@@ -110,7 +110,7 @@ function outlines.contains(map, object, x, y, dx, dy)
         return m.polygonContains(points, {x, y})
     end
     for index = 2, #points do
-        if m.distanceToSegment({points[index - 1], points[index]}, {x, y}) < 8 then
+        if m.segment2d(points[index - 1], points[index]):distance({x, y}) < 8 then
             return true
         end
     end

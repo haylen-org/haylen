@@ -16,10 +16,11 @@ local Props = require('categories.algorithms.props')
 local Raycasts = haylen.class('Raycasts', AlgorithmTest)
 
 Raycasts.code = [[
-local hit = m.raycastCircle({-700, 0}, {900, 0}, {center = {-180, 200}, radius = 80})  -- A hit table or nil.
-local pierced = m.raycastSegmentsAll(from, to, walls, 4)  -- The first four segments it crosses.
-local bounces, finish = m.bounceRay(from, {1, -0.4}, 5000, 10, walls)
-local fan = m.rayFan(from, angle, math.rad(80), 41, 1200, walls)  -- A hit or false per ray.
+local ray = m.ray2dBetween({-700, 0}, {900, 0})
+local hit = ray:cast(m.circle2d({-180, 200}, 80))  -- A hit table or nil.
+local pierced = ray:castSegmentsAll(walls, {limit = 4})  -- The first four segments it crosses.
+local bounces, finish = m.ray2d(from, {1, -0.4}, 5000):bounce(walls, 10)
+local fan = m.ray2d(from, {1, 0}, 1200):castFan(walls, math.rad(80), 41)  -- A hit or false per ray.
 local cell = spatial2d.raycastGrid(cells, from, to, 32)  -- The hit also has its column and row.
 local boxes = tree:raycast(m.ray2dBetween(from, to), {limit = 3})]]
 
@@ -142,7 +143,7 @@ function Raycasts:ends()
     local dx, dy = x - kOrigin[1], y - kOrigin[2]
     local length = math.max(math.sqrt(dx * dx + dy * dy), 1)
     local to = {kOrigin[1] + dx / length * kLength, kOrigin[2] + dy / length * kLength}
-    local edge = m.raycastSegments(kOrigin, to, self.frameSegments)
+    local edge = m.ray2dBetween(kOrigin, to):castSegments(self.frameSegments)
     return kOrigin, edge and {edge.point.x, edge.point.y} or to, {dx / length, dy / length}
 end
 
@@ -152,7 +153,8 @@ local casts = {}
 function casts.closest(test)
     local from, to = test:ends()
     local best, name
-    local hits = {rectangle = m.raycastRect(from, to, kRect), circle = m.raycastCircle(from, to, kCircle), polygon = m.raycastPolygon(from, to, kPolygon), chain = m.raycastChain(from, to, kChain), wall = m.raycastSegments(from, to, kWalls)}
+    local ray = m.ray2dBetween(from, to)
+    local hits = {rectangle = ray:cast(m.rect2d(kRect)), circle = ray:cast(m.circle2d(kCircle.center, kCircle.radius)), polygon = ray:castPolygon(kPolygon), chain = ray:castChain(kChain), wall = ray:castSegments(kWalls)}
     for shape, hit in pairs(hits) do
         if best == nil or hit.distance < best.distance then
             best, name = hit, shape
@@ -163,13 +165,13 @@ end
 
 function casts.pierce(test)
     local from, to = test:ends()
-    local hits = m.raycastSegmentsAll(from, to, test.segments, 4)
+    local hits = m.ray2dBetween(from, to):castSegmentsAll(test.segments, {limit = 4})
     return {rays = {{from, to}}, points = hits, summary = string.format('The ray pierces %d segments', #hits)}
 end
 
 function casts.bounce(test)
     local _, _, direction = test:ends()
-    local hits, finish = m.bounceRay(kOrigin, direction, 5000, 10, test.segments)
+    local hits, finish = m.ray2d(kOrigin, direction, 5000):bounce(test.segments, 10)
     local rays, start = {}, kOrigin
     for _, hit in ipairs(hits) do
         rays[#rays + 1] = {start, {hit.point.x, hit.point.y}, hit}
@@ -182,7 +184,7 @@ end
 function casts.fan(test)
     local _, _, direction = test:ends()
     local angle = math.atan(direction[2], direction[1])
-    local fan = m.rayFan(kOrigin, angle, math.rad(80), 41, 1200, test.segments)
+    local fan = m.ray2d(kOrigin, direction, 1200):castFan(test.segments, math.rad(80), 41)
     local rays, count = {}, 0
     for index, hit in ipairs(fan) do
         local rayAngle = angle + math.rad(80) * ((index - 1) / 40 - 0.5)

@@ -176,6 +176,16 @@ template <> struct Type<haylen::math::DualQuat> {
     static constexpr bool kPlain = true;
 };
 
+template <> struct Type<haylen::math::Circle2D> {
+    static constexpr const char* kName = "haylen.Circle2D";
+    using Storage = haylen::math::Circle2D;
+};
+
+template <> struct Type<haylen::math::Segment2D> {
+    static constexpr const char* kName = "haylen.Segment2D";
+    using Storage = haylen::math::Segment2D;
+};
+
 template <> struct Type<haylen::math::Ray2D> {
     static constexpr const char* kName = "haylen.Ray2D";
     using Storage = haylen::math::Ray2D;
@@ -394,16 +404,17 @@ template <> struct Converter<haylen::math::Color> {
     static bool is(lua_State* L, int index);
 };
 
-// Circles accept a table with `center` and `radius` fields or the same two values in order, and push as a table with the two fields.
+// Circles accept a `Circle2D`, a table with `center` and `radius` fields or the same two values in order.
 template <> struct Converter<haylen::math::Circle2D> {
     static void push(lua_State* L, const haylen::math::Circle2D& value);
     static haylen::math::Circle2D read(lua_State* L, int index);
-    // A table counts as a circle when it has a `radius` field or holds exactly two values in order.
+    // A `Circle2D` is a circle, and a table counts as one when it has a `radius` field or holds exactly two values in order.
     static bool is(lua_State* L, int index);
 };
 
-// Segments accept a table with `start` and `end` fields or the two points in order.
+// Segments accept a `Segment2D`, a table with `start` and `end` fields or the two points in order.
 template <> struct Converter<haylen::math::Segment2D> {
+    static void push(lua_State* L, const haylen::math::Segment2D& value);
     static haylen::math::Segment2D read(lua_State* L, int index);
 };
 

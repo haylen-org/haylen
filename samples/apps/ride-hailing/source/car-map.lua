@@ -92,7 +92,7 @@ function CarMap:init(drive, zoom, guidance)
     self.recentering = false
     self.previewTrip, self.overview, self.overviewRoute = nil, 0, nil
     self.area = nil
-    self.view = m.identity()
+    self.view = m.transform2d()
     self.camera = graphics2d.newCamera()
     self.font = assets.font('fonts/barlow-semibold.ttf')
     self.visible = {x = 0, y = 0, width = 0, height = 0}

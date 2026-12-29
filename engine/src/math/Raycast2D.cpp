@@ -146,12 +146,12 @@ std::optional<RayHit2D> Raycast2D::polygon(const Ray2D& ray, std::span<const Vec
     return chain(ray, points, true);
 }
 
-std::optional<RayHit2D> Raycast2D::chain(const Ray2D& ray, std::span<const Vec2> points, bool loop) noexcept {
+std::optional<RayHit2D> Raycast2D::chain(const Ray2D& ray, std::span<const Vec2> points, bool closed) noexcept {
     if (points.size() < 2) {
         return std::nullopt;
     }
 
-    const std::size_t edges = loop ? points.size() : points.size() - 1;
+    const std::size_t edges = closed ? points.size() : points.size() - 1;
     std::optional<RayHit2D> closest;
     for (std::size_t index = 0; index < edges; ++index) {
         const Vec2 start = points[index];

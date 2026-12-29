@@ -2,7 +2,9 @@
 
 #include <lua.hpp>
 
+#include <array>
 #include <optional>
+#include <string_view>
 
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/RayHit2D.hpp"
@@ -15,7 +17,7 @@ class Raycast2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Sets the functions that make rays and cast them on the module table at the top of the stack.
+    // Sets the functions that make rays on the module table at the top of the stack.
     static void addFunctions(lua_State* L);
 
     // Pushes a hit table for a ray of the given length. The fraction is the distance over that length, or zero for rays without an end.
@@ -25,6 +27,9 @@ class Raycast2DBinding final {
     static void setIndex(lua_State* L, const haylen::math::RayHit2D& hit);
 
   private:
+    static constexpr std::array<std::string_view, 1> kChainFields{"closed"};
+    static constexpr std::array<std::string_view, 1> kSegmentsFields{"limit"};
+
     // Pushes `nil` when there is no hit, and otherwise the hit with its index when the cast targets a list.
     static void pushResult(lua_State* L, const std::optional<haylen::math::RayHit2D>& hit, float length, bool indexed);
 
@@ -32,15 +37,14 @@ class Raycast2DBinding final {
     static void checkDirection(haylen::math::Vec2 direction);
     [[nodiscard]] static haylen::math::Ray2D newRay(haylen::math::Vec2 origin, haylen::math::Vec2 direction, std::optional<float> length);
 
-    static int raycastSegment(lua_State* L);
-    static int raycastRect(lua_State* L);
-    static int raycastCircle(lua_State* L);
-    static int raycastPolygon(lua_State* L);
-    static int raycastChain(lua_State* L);
-    static int raycastSegments(lua_State* L);
-    static int raycastSegmentsAll(lua_State* L);
-    static int bounceRay(lua_State* L);
-    static int rayFan(lua_State* L);
+    [[nodiscard]] static const haylen::math::Ray2D& check(lua_State* L);
+    static int cast(lua_State* L);
+    static int castPolygon(lua_State* L);
+    static int castChain(lua_State* L);
+    static int castSegments(lua_State* L);
+    static int castSegmentsAll(lua_State* L);
+    static int castFan(lua_State* L);
+    static int bounce(lua_State* L);
 };
 
 } // namespace haylen::lua::math

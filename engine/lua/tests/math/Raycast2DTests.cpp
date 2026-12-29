@@ -10,23 +10,24 @@ TEST(Raycast2DTest, CastsRaysFromLua) {
     test::LuaFixture fixture;
     fixture.runLua("m = require('haylen.math')");
 
-    EXPECT_EQ(fixture.lua("local hit = m.raycastSegment({0, 0}, {100, 0}, {{50, -10}, {50, 10}}) return hit.point.x .. ' ' .. hit.normal.x .. ' ' .. hit.distance .. ' ' .. hit.fraction"), "50.0 -1.0 50.0 0.5");
-    EXPECT_EQ(fixture.lua("return tostring(m.raycastSegment({0, 0}, {10, 0}, {start = {50, -10}, ['end'] = {50, 10}}))"), "nil");
-    EXPECT_EQ(fixture.lua("return m.raycastRect({0, 0}, {100, 0}, m.rect2d(40, -5, 10, 10)).point.x"), "40.0");
-    EXPECT_EQ(fixture.lua("return m.raycastCircle({0, 0}, {100, 0}, {center = {60, 0}, radius = 10}).distance"), "50.0");
-    EXPECT_EQ(fixture.lua("return m.raycastPolygon({0, 0}, {100, 0}, {{50, -10}, {60, 0}, {50, 10}, {40, 0}}).index"), "3");
-    EXPECT_EQ(fixture.lua("return m.raycastChain({30, 5}, {30, -20}, {{20, 0}, {20, 10}, {40, 10}, {40, 0}}, true).index .. ' ' .. tostring(m.raycastChain({30, 5}, {30, -20}, {{20, 0}, {20, 10}, {40, 10}, {40, 0}}))"), "4 nil");
+    EXPECT_EQ(fixture.lua("local hit = m.ray2dBetween({0, 0}, {100, 0}):cast(m.segment2d({50, -10}, {50, 10})) return hit.point.x .. ' ' .. hit.normal.x .. ' ' .. hit.distance .. ' ' .. hit.fraction"), "50.0 -1.0 50.0 0.5");
+    EXPECT_EQ(fixture.lua("return tostring(m.ray2dBetween({0, 0}, {10, 0}):castSegments({{start = {50, -10}, ['end'] = {50, 10}}}))"), "nil");
+    EXPECT_EQ(fixture.lua("return m.ray2dBetween({0, 0}, {100, 0}):cast(m.rect2d(40, -5, 10, 10)).point.x"), "40.0");
+    EXPECT_EQ(fixture.lua("return m.ray2dBetween({0, 0}, {100, 0}):cast(m.circle2d({60, 0}, 10)).distance"), "50.0");
+    EXPECT_EQ(fixture.lua("return m.ray2dBetween({0, 0}, {100, 0}):castPolygon({{50, -10}, {60, 0}, {50, 10}, {40, 0}}).index"), "3");
+    EXPECT_EQ(fixture.lua("return m.ray2dBetween({30, 5}, {30, -20}):castChain({{20, 0}, {20, 10}, {40, 10}, {40, 0}}, {closed = true}).index .. ' ' .. tostring(m.ray2dBetween({30, 5}, {30, -20}):castChain({{20, 0}, {20, 10}, {40, 10}, {40, 0}}))"), "4 nil");
 
     fixture.runLua("walls = {{{60, 0}, {60, 10}}, {{30, 0}, {30, 10}}, {{90, 0}, {90, 10}}}");
-    EXPECT_EQ(fixture.lua("return m.raycastSegments({0, 5}, {100, 5}, walls).index"), "2");
-    EXPECT_EQ(fixture.lua("local hits = m.raycastSegmentsAll({0, 5}, {100, 5}, walls) return #hits .. ' ' .. hits[1].index .. hits[2].index .. hits[3].index"), "3 213");
-    EXPECT_EQ(fixture.lua("return #m.raycastSegmentsAll({0, 5}, {100, 5}, walls, 1)"), "1");
+    EXPECT_EQ(fixture.lua("return m.ray2dBetween({0, 5}, {100, 5}):castSegments(walls).index"), "2");
+    EXPECT_EQ(fixture.lua("local hits = m.ray2dBetween({0, 5}, {100, 5}):castSegmentsAll(walls) return #hits .. ' ' .. hits[1].index .. hits[2].index .. hits[3].index"), "3 213");
+    EXPECT_EQ(fixture.lua("return #m.ray2dBetween({0, 5}, {100, 5}):castSegmentsAll(walls, {limit = 1})"), "1");
 
     fixture.runLua("mirrors = {{{100, -50}, {100, 50}}, {{0, -50}, {0, 50}}}");
-    EXPECT_EQ(fixture.lua("local hits, finish = m.bounceRay({50, 0}, {1, 0}, 1000, 2, mirrors) return #hits .. ' ' .. math.floor(hits[2].distance + 0.5) .. ' ' .. math.floor(finish.x + 0.5)"), "3 150 100");
-    EXPECT_EQ(fixture.lua("local fan = m.rayFan({50, 0}, 0, m.pi, 3, 200, mirrors) return tostring(fan[1]) .. ' ' .. fan[2].index .. ' ' .. tostring(fan[3])"), "false 1 false");
-    EXPECT_NE(fixture.lua("m.bounceRay({0, 0}, {0, 0}, 10, 1, mirrors)").find("the direction must not be zero"), std::string::npos);
-    EXPECT_NE(fixture.lua("m.bounceRay({0, 0}, {1, 0}, 10, -1, mirrors)").find("must not be negative"), std::string::npos);
+    EXPECT_EQ(fixture.lua("local hits, finish = m.ray2d({50, 0}, {1, 0}, 1000):bounce(mirrors, 2) return #hits .. ' ' .. math.floor(hits[2].distance + 0.5) .. ' ' .. math.floor(finish.x + 0.5)"), "3 150 100");
+    EXPECT_EQ(fixture.lua("local fan = m.ray2d({50, 0}, {1, 0}, 200):castFan(mirrors, m.pi, 3) return tostring(fan[1]) .. ' ' .. fan[2].index .. ' ' .. tostring(fan[3])"), "false 1 false");
+    EXPECT_NE(fixture.lua("m.ray2dBetween({0, 0}, {1, 0}):cast({1, 2, 3, 4})").find("A ray casts against a Rect2D, a Circle2D or a Segment2D, not a table."), std::string::npos);
+    EXPECT_NE(fixture.lua("m.ray2dBetween({0, 0}, {1, 0}):castChain({{1, 0}, {2, 0}}, {loop = true})").find("Unknown option \"loop\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("m.ray2d({0, 0}, {1, 0}, 10):bounce(mirrors, -1)").find("must not be negative"), std::string::npos);
 }
 
 // A ray keeps a unit direction, so the distances along it are lengths in world units, and a ray without a length has no end.

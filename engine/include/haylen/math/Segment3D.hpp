@@ -25,6 +25,11 @@ struct Segment3D {
         const float t = Vec3::dot(point - start, along) / squared;
         return start + along * (t < 0.0F ? 0.0F : (t > 1.0F ? 1.0F : t));
     }
+
+    // Returns the distance from `point` to the closest point of the segment.
+    [[nodiscard]] float getDistance(Vec3 point) const noexcept {
+        return Vec3::distance(getClosestPoint(point), point);
+    }
 };
 
 } // namespace haylen::math

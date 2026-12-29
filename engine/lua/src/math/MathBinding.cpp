@@ -29,6 +29,7 @@
 #include "math/ChoiceBinding.hpp"
 #include "math/ColorSpaceBinding.hpp"
 #include "math/Curve3DBinding.hpp"
+#include "math/Geometry2DBinding.hpp"
 #include "math/Geometry3DBinding.hpp"
 #include "math/GerstnerWaves3DBinding.hpp"
 #include "math/MatrixBatchBinding.hpp"
@@ -247,8 +248,8 @@ int MathBinding::colorFromHex(lua_State* L) {
     return 1;
 }
 
-haylen::math::Transform2D MathBinding::transformCompose(haylen::math::Vec2 position, std::optional<float> rotation, std::optional<haylen::math::Vec2> scale, std::optional<haylen::math::Vec2> skew) {
-    return haylen::math::Transform2D::compose(position, rotation.value_or(0.0F), scale.value_or(haylen::math::Vec2{1.0F, 1.0F}), skew.value_or(haylen::math::Vec2{}));
+haylen::math::Transform2D MathBinding::transformCompose(std::optional<haylen::math::Vec2> position, std::optional<float> rotation, std::optional<haylen::math::Vec2> scale, std::optional<haylen::math::Vec2> skew) {
+    return haylen::math::Transform2D::compose(position.value_or(haylen::math::Vec2{}), rotation.value_or(0.0F), scale.value_or(haylen::math::Vec2{1.0F, 1.0F}), skew.value_or(haylen::math::Vec2{}));
 }
 
 int MathBinding::transformMultiply(lua_State* L) {
@@ -552,16 +553,6 @@ bool MathBinding::approximatelyValue(float lhs, float rhs, std::optional<float> 
     return haylen::math::Math::approximately(lhs, rhs, epsilon.value_or(1e-5F));
 }
 
-int MathBinding::circleIntersects(lua_State* L) {
-    const auto circle = lua::Stack::read<haylen::math::Circle2D>(L, 1);
-    lua::Stack::push(L, lua::Stack::is<haylen::math::Circle2D>(L, 2) ? haylen::math::Geometry2D::intersects(circle, lua::Stack::read<haylen::math::Circle2D>(L, 2)) : haylen::math::Geometry2D::intersects(circle, lua::Stack::read<haylen::math::Rect2D>(L, 2)));
-    return 1;
-}
-
-haylen::math::Rect2D MathBinding::pointBounds(std::vector<haylen::math::Vec2> points) {
-    return haylen::math::Geometry2D::bounds(points);
-}
-
 bool MathBinding::polygonContains(std::vector<haylen::math::Vec2> polygon, haylen::math::Vec2 point) {
     return haylen::math::Geometry2D::contains(polygon, point);
 }
@@ -721,6 +712,7 @@ void MathBinding::installClasses(lua_State* L) {
     GerstnerWaves3DBinding::install(L);
     WaveSpectrum3DBinding::install(L);
     QuatBinding::install(L);
+    Geometry2DBinding::install(L);
     Geometry3DBinding::install(L);
     Raycast2DBinding::install(L);
     Transform3DBinding::install(L);
@@ -734,7 +726,7 @@ void MathBinding::installClasses(lua_State* L) {
 
 int MathBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"vec2", &lua::Binding::native<&vec2New>}, {"fromAngle", &lua::Binding::function<&vec2FromAngle>}, {"rect2d", &lua::Binding::native<&rectNew>}, {"fromMinMax", &lua::Binding::function<&haylen::math::Rect2D::fromMinMax>}, {"fromCenter", &lua::Binding::function<&haylen::math::Rect2D::fromCenter>}, {"color", &lua::Binding::native<&colorNew>}, {"white", &lua::Binding::function<&haylen::math::Color::white>}, {"black", &lua::Binding::function<&haylen::math::Color::black>}, {"transparent", &lua::Binding::function<&haylen::math::Color::transparent>}, {"fromRgba8", &lua::Binding::native<&colorFromRgba8>}, {"fromHex", &lua::Binding::native<&colorFromHex>}, {"fromHsv", &lua::Binding::function<&colorFromHsv>}, {"fromLinear", &lua::Binding::function<&haylen::math::Color::fromLinear>}, {"fromTemperature", &lua::Binding::function<&haylen::math::Color::fromTemperature>}, {"contrast", &lua::Binding::function<&haylen::math::Color::contrast>}, {"transform2d", &lua::Binding::function<&transformCompose>}, {"identity", &lua::Binding::function<&haylen::math::Transform2D::identity>}, {"translation", &lua::Binding::function<&haylen::math::Transform2D::translation>}, {"rotation", &lua::Binding::function<&haylen::math::Transform2D::rotation>}, {"scaling", &lua::Binding::function<&haylen::math::Transform2D::scaling>}, {"random", &lua::Binding::native<&randomNew>}, {"noise2d", &lua::Binding::native<&noiseNew>}, {"ease", &lua::Binding::function<&ease>}, {"clamp", &lua::Binding::native<&clampValue>}, {"lerp", &lua::Binding::function<&haylen::math::Math::lerp>}, {"inverseLerp", &lua::Binding::function<&haylen::math::Math::inverseLerp>}, {"remap", &lua::Binding::function<&haylen::math::Math::remap>}, {"smoothstep", &lua::Binding::function<&haylen::math::Math::smoothstep>}, {"moveToward", &lua::Binding::function<&haylen::math::Math::moveToward>}, {"wrapAngle", &lua::Binding::function<&haylen::math::Math::wrapAngle>}, {"dampFactor", &lua::Binding::function<&haylen::math::Math::dampFactor>}, {"sin", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::sin)>}, {"cos", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::cos)>}, {"asin", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::asin)>}, {"acos", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::acos)>}, {"atan2", &lua::Binding::function<static_cast<float (*)(float, float) noexcept>(&haylen::math::Math::atan2)>}, {"exp", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::exp)>}, {"pow", &lua::Binding::function<static_cast<float (*)(float, float) noexcept>(&haylen::math::Math::pow)>}, {"log", &lua::Binding::function<&haylen::math::Math::log>}, {"radians", &lua::Binding::function<&haylen::math::Math::radians>}, {"degrees", &lua::Binding::function<&haylen::math::Math::degrees>}, {"approximately", &lua::Binding::function<&approximatelyValue>}, {"sign", &lua::Binding::function<&haylen::math::Math::sign>}, {"saturate", &lua::Binding::function<&haylen::math::Math::saturate>}, {"intersects", &lua::Binding::native<&circleIntersects>}, {"intersection", &lua::Binding::function<&haylen::math::Geometry2D::intersection>}, {"closestPoint", &lua::Binding::function<&haylen::math::Geometry2D::closestPoint>}, {"distanceToSegment", &lua::Binding::function<&haylen::math::Geometry2D::distanceToSegment>}, {"bounds", &lua::Binding::function<&pointBounds>}, {"polygonContains", &lua::Binding::function<&polygonContains>}, {"polygonSignedArea", &lua::Binding::function<&polygonSignedArea>}, {"polygonCentroid", &lua::Binding::function<&polygonCentroid>}, {"polygonConvex", &lua::Binding::function<&polygonConvex>}, {"convexHull", &lua::Binding::function<&hull>}, {"triangulate", &lua::Binding::native<&triangulatePolygon>}, {"poissonDisk2d", &lua::Binding::native<&poissonDisk2D>}, {"poissonDisk3d", &lua::Binding::native<&poissonDisk3D>}, {nullptr, nullptr},
+        {"vec2", &lua::Binding::native<&vec2New>}, {"fromAngle", &lua::Binding::function<&vec2FromAngle>}, {"rect2d", &lua::Binding::native<&rectNew>}, {"color", &lua::Binding::native<&colorNew>}, {"white", &lua::Binding::function<&haylen::math::Color::white>}, {"black", &lua::Binding::function<&haylen::math::Color::black>}, {"transparent", &lua::Binding::function<&haylen::math::Color::transparent>}, {"fromRgba8", &lua::Binding::native<&colorFromRgba8>}, {"fromHex", &lua::Binding::native<&colorFromHex>}, {"fromHsv", &lua::Binding::function<&colorFromHsv>}, {"fromLinear", &lua::Binding::function<&haylen::math::Color::fromLinear>}, {"fromTemperature", &lua::Binding::function<&haylen::math::Color::fromTemperature>}, {"contrast", &lua::Binding::function<&haylen::math::Color::contrast>}, {"transform2d", &lua::Binding::function<&transformCompose>}, {"transform2dFromTranslation", &lua::Binding::function<&haylen::math::Transform2D::translation>}, {"transform2dFromRotation", &lua::Binding::function<&haylen::math::Transform2D::rotation>}, {"transform2dFromScale", &lua::Binding::function<&haylen::math::Transform2D::scaling>}, {"random", &lua::Binding::native<&randomNew>}, {"noise2d", &lua::Binding::native<&noiseNew>}, {"ease", &lua::Binding::function<&ease>}, {"clamp", &lua::Binding::native<&clampValue>}, {"lerp", &lua::Binding::function<&haylen::math::Math::lerp>}, {"inverseLerp", &lua::Binding::function<&haylen::math::Math::inverseLerp>}, {"remap", &lua::Binding::function<&haylen::math::Math::remap>}, {"smoothstep", &lua::Binding::function<&haylen::math::Math::smoothstep>}, {"moveToward", &lua::Binding::function<&haylen::math::Math::moveToward>}, {"wrapAngle", &lua::Binding::function<&haylen::math::Math::wrapAngle>}, {"dampFactor", &lua::Binding::function<&haylen::math::Math::dampFactor>}, {"sin", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::sin)>}, {"cos", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::cos)>}, {"asin", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::asin)>}, {"acos", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::acos)>}, {"atan2", &lua::Binding::function<static_cast<float (*)(float, float) noexcept>(&haylen::math::Math::atan2)>}, {"exp", &lua::Binding::function<static_cast<float (*)(float) noexcept>(&haylen::math::Math::exp)>}, {"pow", &lua::Binding::function<static_cast<float (*)(float, float) noexcept>(&haylen::math::Math::pow)>}, {"log", &lua::Binding::function<&haylen::math::Math::log>}, {"radians", &lua::Binding::function<&haylen::math::Math::radians>}, {"degrees", &lua::Binding::function<&haylen::math::Math::degrees>}, {"approximately", &lua::Binding::function<&approximatelyValue>}, {"sign", &lua::Binding::function<&haylen::math::Math::sign>}, {"saturate", &lua::Binding::function<&haylen::math::Math::saturate>}, {"polygonContains", &lua::Binding::function<&polygonContains>}, {"polygonSignedArea", &lua::Binding::function<&polygonSignedArea>}, {"polygonCentroid", &lua::Binding::function<&polygonCentroid>}, {"polygonConvex", &lua::Binding::function<&polygonConvex>}, {"convexHull", &lua::Binding::function<&hull>}, {"triangulate", &lua::Binding::native<&triangulatePolygon>}, {"poissonDisk2d", &lua::Binding::native<&poissonDisk2D>}, {"poissonDisk3d", &lua::Binding::native<&poissonDisk3D>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     VectorBinding::addFunctions(L);
@@ -743,6 +735,7 @@ int MathBinding::open(lua_State* L) {
     GerstnerWaves3DBinding::addFunctions(L);
     WaveSpectrum3DBinding::addFunctions(L);
     QuatBinding::addFunctions(L);
+    Geometry2DBinding::addFunctions(L);
     Geometry3DBinding::addFunctions(L);
     Transform3DBinding::addFunctions(L);
     ColorSpaceBinding::addFunctions(L);

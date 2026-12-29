@@ -36,8 +36,8 @@ class Raycast2D final {
     // The polygon is simple and in either winding. The hit index is the edge that starts at that point index.
     [[nodiscard]] static std::optional<RayHit2D> polygon(const Ray2D& ray, std::span<const Vec2> points) noexcept;
 
-    // Casts against the segments between consecutive points, plus the closing segment of a loop. The hit index is the first point of the segment.
-    [[nodiscard]] static std::optional<RayHit2D> chain(const Ray2D& ray, std::span<const Vec2> points, bool loop) noexcept;
+    // Casts against the segments between consecutive points, plus the segment from the last point to the first of a closed chain. The hit index is the first point of the segment.
+    [[nodiscard]] static std::optional<RayHit2D> chain(const Ray2D& ray, std::span<const Vec2> points, bool closed) noexcept;
 
     // Returns the closest hit on any of the segments, whose index is the position of the segment in the list.
     [[nodiscard]] static std::optional<RayHit2D> segments(const Ray2D& ray, std::span<const Segment2D> targets) noexcept;

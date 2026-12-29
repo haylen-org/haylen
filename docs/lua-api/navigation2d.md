@@ -260,7 +260,7 @@ print(#grid:smoothPath({{0, 4}, {1, 4}, {2, 4}})) -- 2
 
 ### grid:raycast(from, to, cellSize)
 
-Casts a ray in world units from the point `from` to the point `to` over a square grid whose cells are `cellSize` units wide, with the first cell at the origin. The cell size is a number, or a `{width, height}` pair. It returns the hit on the first blocked cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the fields `column` and `row` of the cell. Cells outside the grid block the ray like any blocked cell. Other topologies raise `Grid ray casts need a square grid.`
+Casts a ray in world units from the point `from` to the point `to` over a square grid whose cells are `cellSize` units wide, with the first cell at the origin. The cell size is a number, or a `{width, height}` pair. It returns the hit on the first blocked cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#hit-tables), with the fields `column` and `row` of the cell. Cells outside the grid block the ray like any blocked cell. Other topologies raise `Grid ray casts need a square grid.`
 
 ```lua
 local navigation2d = require('haylen.navigation2d')

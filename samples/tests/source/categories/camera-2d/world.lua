@@ -168,7 +168,7 @@ end
 function World.nearPath(x, y, distance)
     for _, line in ipairs({World.road, World.lane}) do
         for index = 1, #line - 1 do
-            if m.distanceToSegment({line[index], line[index + 1]}, {x, y}) < distance then
+            if m.segment2d(line[index], line[index + 1]):distance({x, y}) < distance then
                 return true
             end
         end

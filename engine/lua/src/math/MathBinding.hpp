@@ -79,7 +79,7 @@ class MathBinding final {
     static int colorFromRgba8(lua_State* L);
     static int colorFromHex(lua_State* L);
 
-    [[nodiscard]] static haylen::math::Transform2D transformCompose(haylen::math::Vec2 position, std::optional<float> rotation, std::optional<haylen::math::Vec2> scale, std::optional<haylen::math::Vec2> skew);
+    [[nodiscard]] static haylen::math::Transform2D transformCompose(std::optional<haylen::math::Vec2> position, std::optional<float> rotation, std::optional<haylen::math::Vec2> scale, std::optional<haylen::math::Vec2> skew);
     static int transformMultiply(lua_State* L);
     [[nodiscard]] static haylen::math::Vec2 transformApply(const haylen::math::Transform2D& self, haylen::math::Vec2 point);
     [[nodiscard]] static haylen::math::Vec2 transformApplyVector(const haylen::math::Transform2D& self, haylen::math::Vec2 vector);
@@ -117,8 +117,6 @@ class MathBinding final {
     static int clampValue(lua_State* L);
     [[nodiscard]] static bool approximatelyValue(float lhs, float rhs, std::optional<float> epsilon);
 
-    static int circleIntersects(lua_State* L);
-    [[nodiscard]] static haylen::math::Rect2D pointBounds(std::vector<haylen::math::Vec2> points);
     [[nodiscard]] static bool polygonContains(std::vector<haylen::math::Vec2> polygon, haylen::math::Vec2 point);
     [[nodiscard]] static float polygonSignedArea(std::vector<haylen::math::Vec2> polygon);
     [[nodiscard]] static haylen::math::Vec2 polygonCentroid(std::vector<haylen::math::Vec2> polygon);

@@ -63,7 +63,7 @@ function BehaviorTree.sees(board)
     if player == nil or board.position:distance(player) > kSight then
         return false
     end
-    return m.raycastSegments(board.position, player, kWalls) == nil
+    return m.ray2dBetween(board.position, player):castSegments(kWalls) == nil
 end
 
 -- Every leaf finishes within its tick, so the tree starts over from the root each tick and a guard notices the intruder at once.

@@ -506,7 +506,7 @@ local scene = require('haylen.scene')
 scene.push({
     ui = function(self)
         graphics2d.beginScreen()
-        graphics2d.pushTransform(m.translation({200, 100}))
+        graphics2d.pushTransform(m.transform2dFromTranslation({200, 100}))
         graphics2d.drawCircle(0, 0, 40, '#FF4080FF')
         graphics2d.popTransform()
         graphics2d.drawCircle(0, 0, 40, '#FFFF8040')
@@ -5209,7 +5209,7 @@ local shine = graphics2d.newMaterial(assets.shader('shaders/shine.shader'))
 shine:set('speed', 2)
 shine:set('direction', m.vec2(1, 0.5))
 shine:set('glint', '#FFFFE080')
-shine:set('warp', m.rotation(0.2))
+shine:set('warp', m.transform2dFromRotation(0.2))
 ```
 
 ### material:get(name)

@@ -179,7 +179,7 @@ function Smoothing:drawRow(filter, top, height)
     graphics2d.drawRect({left, top, width, height}, '#FFC9EEFB', {layer = 1})
     self.sea:fill(0, middle, {color = '#FF2FB3C4', layer = 2})
     self.sea:fill(0, middle + 16, {color = '#FF2499B4', layer = 2})
-    graphics2d.pushTransform(m.translation({0, middle}))
+    graphics2d.pushTransform(m.transform2dFromTranslation({0, middle}))
     graphics2d.drawStroke(self.surface, {width = 6, color = '#FFFFFFFF', join = 'round', layer = 3})
     graphics2d.popTransform()
 

@@ -182,7 +182,7 @@ scene.push({
 
 #### structure:raycast(ray, options)
 
-Returns the list of hits of the `Ray2D` `ray` on the bounds of the stored values, from the origin of the ray on. Each hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the `point` and the `normal` of the edge it hits, the `distance` from the origin of the ray and its `fraction` of the length of the ray, and with the stored value in its `value` field. Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
+Returns the list of hits of the `Ray2D` `ray` on the bounds of the stored values, from the origin of the ray on. Each hit is a table like the hits of [`haylen.math`](math.md#hit-tables), with the `point` and the `normal` of the edge it hits, the `distance` from the origin of the ray and its `fraction` of the length of the ray, and with the stored value in its `value` field. Bounds are solid, so a ray that starts inside them hits at distance `0` with a zero normal. The table `options` is optional, and an unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -274,7 +274,7 @@ The grid algorithms work on a [`CellGrid2D`](#cellgrid2d), a grid of integer cel
 
 #### spatial2d.raycastGrid(grid, from, to, cellSize)
 
-Casts a ray from the point `from` to the point `to` over the cells of a `CellGrid2D`, where each cell is `cellSize` units wide and the first cell sits at the origin. The cell size is a number, or a `{width, height}` pair for cells that are not square. It returns the hit on the first solid cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#ray-casts), with the fields `column` and `row` of the cell. The ray only travels over the grid, and a ray that starts in a solid cell hits it at distance 0. A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`
+Casts a ray from the point `from` to the point `to` over the cells of a `CellGrid2D`, where each cell is `cellSize` units wide and the first cell sits at the origin. The cell size is a number, or a `{width, height}` pair for cells that are not square. It returns the hit on the first solid cell, or `nil`. The hit is a table like the hits of [`haylen.math`](math.md#hit-tables), with the fields `column` and `row` of the cell. The ray only travels over the grid, and a ray that starts in a solid cell hits it at distance 0. A cell size that is not positive and finite raises `Grid cells need a positive and finite size.`
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -523,7 +523,7 @@ print(stars:kNearest({290, 40}, 1)[1]) -- comet
 
 ### kdTree:circleOf(value)
 
-Returns the circle stored for `value` as a table with its `center` and its `radius`, or `nil` when the value is not stored.
+Returns the circle stored for `value` as a [`Circle2D`](math.md#circle2d), or `nil` when the value is not stored.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')

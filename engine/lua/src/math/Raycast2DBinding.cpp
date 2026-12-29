@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -10,10 +11,14 @@
 
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/Options.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/lua/Userdata.hpp"
+#include "haylen/math/Circle2D.hpp"
 #include "haylen/math/Ray2D.hpp"
 #include "haylen/math/Raycast2D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Segment2D.hpp"
 #include "haylen/math/Vec2.hpp"
 
@@ -49,50 +54,62 @@ void Raycast2DBinding::pushResult(lua_State* L, const std::optional<haylen::math
     }
 }
 
-int Raycast2DBinding::raycastSegment(lua_State* L) {
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<haylen::math::Vec2>(L, 2));
-    pushResult(L, haylen::math::Raycast2D::segment(ray, lua::Stack::read<haylen::math::Segment2D>(L, 3)), ray.length, false);
+const haylen::math::Ray2D& Raycast2DBinding::check(lua_State* L) {
+    return lua::Userdata::check<haylen::math::Ray2D>(L, 1);
+}
+
+// Casts against the shape at index 2, which its type names.
+int Raycast2DBinding::cast(lua_State* L) {
+    const haylen::math::Ray2D& ray = check(L);
+    if (const auto* rect = lua::Userdata::test<haylen::math::Rect2D>(L, 2)) {
+        pushResult(L, haylen::math::Raycast2D::rect(ray, *rect), ray.length, false);
+    } else if (const auto* circle = lua::Userdata::test<haylen::math::Circle2D>(L, 2)) {
+        pushResult(L, haylen::math::Raycast2D::circle(ray, *circle), ray.length, false);
+    } else if (const auto* segment = lua::Userdata::test<haylen::math::Segment2D>(L, 2)) {
+        pushResult(L, haylen::math::Raycast2D::segment(ray, *segment), ray.length, false);
+    } else {
+        throw std::runtime_error(std::format("A ray casts against a Rect2D, a Circle2D or a Segment2D, not a {}.", luaL_typename(L, 2)));
+    }
+
     return 1;
 }
 
-int Raycast2DBinding::raycastRect(lua_State* L) {
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<haylen::math::Vec2>(L, 2));
-    pushResult(L, haylen::math::Raycast2D::rect(ray, lua::Stack::read<haylen::math::Rect2D>(L, 3)), ray.length, false);
+int Raycast2DBinding::castPolygon(lua_State* L) {
+    const haylen::math::Ray2D& ray = check(L);
+    pushResult(L, haylen::math::Raycast2D::polygon(ray, lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2)), ray.length, true);
     return 1;
 }
 
-int Raycast2DBinding::raycastCircle(lua_State* L) {
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<haylen::math::Vec2>(L, 2));
-    pushResult(L, haylen::math::Raycast2D::circle(ray, lua::Stack::read<haylen::math::Circle2D>(L, 3)), ray.length, false);
+// Casts against a polyline with `ray:castChain(points, {closed})`, where a closed chain also joins the last point to the first.
+int Raycast2DBinding::castChain(lua_State* L) {
+    const haylen::math::Ray2D& ray = check(L);
+    const std::vector<haylen::math::Vec2> points = lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 2);
+    bool closed = false;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kChainFields})) {
+        fields->read("closed", closed);
+    }
+
+    pushResult(L, haylen::math::Raycast2D::chain(ray, points, closed), ray.length, true);
     return 1;
 }
 
-int Raycast2DBinding::raycastPolygon(lua_State* L) {
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<haylen::math::Vec2>(L, 2));
-    pushResult(L, haylen::math::Raycast2D::polygon(ray, lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 3)), ray.length, true);
+int Raycast2DBinding::castSegments(lua_State* L) {
+    const haylen::math::Ray2D& ray = check(L);
+    pushResult(L, haylen::math::Raycast2D::segments(ray, lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 2)), ray.length, true);
     return 1;
 }
 
-// Casts against a polyline with `raycastChain(from, to, points[, loop])`, where a loop also joins the last point to the first.
-int Raycast2DBinding::raycastChain(lua_State* L) {
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<haylen::math::Vec2>(L, 2));
-    const bool loop = !lua_isnoneornil(L, 4) && lua::Stack::read<bool>(L, 4);
-    pushResult(L, haylen::math::Raycast2D::chain(ray, lua::Stack::read<std::vector<haylen::math::Vec2>>(L, 3), loop), ray.length, true);
-    return 1;
-}
+// Returns every crossed segment with `ray:castSegmentsAll(segments, {limit})`, sorted by distance and cut to the limit.
+int Raycast2DBinding::castSegmentsAll(lua_State* L) {
+    const haylen::math::Ray2D& ray = check(L);
+    const std::vector<haylen::math::Segment2D> walls = lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 2);
+    std::size_t limit = 0;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kSegmentsFields})) {
+        fields->read("limit", limit);
+    }
 
-int Raycast2DBinding::raycastSegments(lua_State* L) {
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<haylen::math::Vec2>(L, 2));
-    pushResult(L, haylen::math::Raycast2D::segments(ray, lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 3)), ray.length, true);
-    return 1;
-}
-
-// Returns every crossed segment with `raycastSegmentsAll(from, to, segments[, limit])`, sorted by distance and cut to the limit.
-int Raycast2DBinding::raycastSegmentsAll(lua_State* L) {
-    const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 1), lua::Stack::read<haylen::math::Vec2>(L, 2));
-    const auto limit = lua_isnoneornil(L, 4) ? std::size_t{0} : lua::Stack::read<std::size_t>(L, 4);
     std::vector<haylen::math::RayHit2D> hits;
-    haylen::math::Raycast2D::segmentsAll(ray, lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 3), limit, hits);
+    haylen::math::Raycast2D::segmentsAll(ray, walls, limit, hits);
 
     lua_createtable(L, static_cast<int>(hits.size()), 0);
     for (std::size_t index = 0; index < hits.size(); ++index) {
@@ -104,19 +121,15 @@ int Raycast2DBinding::raycastSegmentsAll(lua_State* L) {
     return 1;
 }
 
-// Bounces a ray off segments with `bounceRay(origin, direction, length, bounces, segments)` and returns the bounce hits and the point where the path ends. Hit distances and fractions measure the whole path up to each bounce.
-int Raycast2DBinding::bounceRay(lua_State* L) {
-    const haylen::math::Vec2 origin = lua::Stack::read<haylen::math::Vec2>(L, 1);
-    const haylen::math::Vec2 aim = lua::Stack::read<haylen::math::Vec2>(L, 2);
-    luaL_argcheck(L, !aim.isZero(), 2, "the direction must not be zero");
-    const haylen::math::Vec2 direction = aim.getNormalized();
-    const auto length = lua::Stack::read<float>(L, 3);
-    const auto bounces = lua::Stack::read<int>(L, 4);
-    luaL_argcheck(L, bounces >= 0, 4, "the bounce count must not be negative");
-    const std::vector<haylen::math::Segment2D> walls = lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 5);
+// Bounces the ray off segments with `ray:bounce(segments, bounces)` and returns the bounce hits and the point where the path ends. Hit distances and fractions measure the whole path up to each bounce.
+int Raycast2DBinding::bounce(lua_State* L) {
+    const haylen::math::Ray2D& ray = check(L);
+    const std::vector<haylen::math::Segment2D> walls = lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 2);
+    const auto bounces = lua::Stack::read<int>(L, 3);
+    luaL_argcheck(L, bounces >= 0, 2, "the bounce count must not be negative");
 
     std::vector<haylen::math::RayHit2D> hits;
-    const haylen::math::Ray2D last = haylen::math::Raycast2D::bounce(haylen::math::Ray2D{origin, direction, length}, bounces, [&walls](const haylen::math::Ray2D& ray) { return haylen::math::Raycast2D::segments(ray, walls); }, hits);
+    const haylen::math::Ray2D last = haylen::math::Raycast2D::bounce(ray, bounces, [&walls](const haylen::math::Ray2D& leg) { return haylen::math::Raycast2D::segments(leg, walls); }, hits);
 
     lua_createtable(L, static_cast<int>(hits.size()), 0);
     float traveled = 0.0F;
@@ -124,7 +137,7 @@ int Raycast2DBinding::bounceRay(lua_State* L) {
         traveled += hits[index].distance;
         haylen::math::RayHit2D along = hits[index];
         along.distance = traveled;
-        pushHit(L, along, length);
+        pushHit(L, along, ray.length);
         setIndex(L, along);
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
@@ -133,22 +146,20 @@ int Raycast2DBinding::bounceRay(lua_State* L) {
     return 2;
 }
 
-// Casts a fan of rays against segments with `rayFan(origin, angle, spread, count, length, segments)`. Each entry is the hit of one ray, or `false` when that ray hit nothing.
-int Raycast2DBinding::rayFan(lua_State* L) {
-    const haylen::math::Vec2 origin = lua::Stack::read<haylen::math::Vec2>(L, 1);
-    const auto angle = lua::Stack::read<float>(L, 2);
+// Casts a fan of rays around the ray against segments with `ray:castFan(segments, spread, count)`. Each entry is the hit of one ray, or `false` when that ray hit nothing.
+int Raycast2DBinding::castFan(lua_State* L) {
+    const haylen::math::Ray2D& ray = check(L);
+    const std::vector<haylen::math::Segment2D> walls = lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 2);
     const auto spread = lua::Stack::read<float>(L, 3);
     const auto count = lua::Stack::read<std::size_t>(L, 4);
-    const auto length = lua::Stack::read<float>(L, 5);
-    const std::vector<haylen::math::Segment2D> walls = lua::Stack::read<std::vector<haylen::math::Segment2D>>(L, 6);
 
     std::vector<std::optional<haylen::math::RayHit2D>> results;
-    haylen::math::Raycast2D::fan(origin, angle, spread, count, length, [&walls](const haylen::math::Ray2D& ray) { return haylen::math::Raycast2D::segments(ray, walls); }, results);
+    haylen::math::Raycast2D::fan(ray.origin, ray.direction.getAngle(), spread, count, ray.length, [&walls](const haylen::math::Ray2D& cast) { return haylen::math::Raycast2D::segments(cast, walls); }, results);
 
     lua_createtable(L, static_cast<int>(results.size()), 0);
     for (std::size_t index = 0; index < results.size(); ++index) {
         if (results[index]) {
-            pushHit(L, *results[index], length);
+            pushHit(L, *results[index], ray.length);
             setIndex(L, *results[index]);
         } else {
             lua_pushboolean(L, 0);
@@ -173,22 +184,13 @@ haylen::math::Ray2D Raycast2DBinding::newRay(haylen::math::Vec2 origin, haylen::
 
 void Raycast2DBinding::install(lua_State* L) {
     using haylen::math::Ray2D;
-    lua::ClassBuilder<Ray2D>(L).field<&Ray2D::origin>("origin").checkedField<&Ray2D::direction, &checkDirection>("direction").field<&Ray2D::length>("length").method<&Ray2D::at>("at").method<&Ray2D::getEndPoint>("endPoint").method<&Ray2D::fractionAt>("fractionAt").install();
+    lua::ClassBuilder<Ray2D>(L).field<&Ray2D::origin>("origin").checkedField<&Ray2D::direction, &checkDirection>("direction").field<&Ray2D::length>("length").method<&Ray2D::at>("at").method<&Ray2D::getEndPoint>("endPoint").method<&Ray2D::fractionAt>("fractionAt").function("cast", &lua::Binding::native<&cast>).function("castPolygon", &lua::Binding::native<&castPolygon>).function("castChain", &lua::Binding::native<&castChain>).function("castSegments", &lua::Binding::native<&castSegments>).function("castSegmentsAll", &lua::Binding::native<&castSegmentsAll>).function("bounce", &lua::Binding::native<&bounce>).function("castFan", &lua::Binding::native<&castFan>).install();
 }
 
 void Raycast2DBinding::addFunctions(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
         {"ray2d", &lua::Binding::function<&newRay>},
         {"ray2dBetween", &lua::Binding::function<&haylen::math::Ray2D::between>},
-        {"raycastSegment", &lua::Binding::native<&raycastSegment>},
-        {"raycastRect", &lua::Binding::native<&raycastRect>},
-        {"raycastCircle", &lua::Binding::native<&raycastCircle>},
-        {"raycastPolygon", &lua::Binding::native<&raycastPolygon>},
-        {"raycastChain", &lua::Binding::native<&raycastChain>},
-        {"raycastSegments", &lua::Binding::native<&raycastSegments>},
-        {"raycastSegmentsAll", &lua::Binding::native<&raycastSegmentsAll>},
-        {"bounceRay", &lua::Binding::native<&bounceRay>},
-        {"rayFan", &lua::Binding::native<&rayFan>},
         {nullptr, nullptr},
     });
     luaL_setfuncs(L, functions.data(), 0);

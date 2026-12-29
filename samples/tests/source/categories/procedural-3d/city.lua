@@ -304,7 +304,7 @@ end
 
 -- The box of a lot with its building up to the top of the roof.
 function City.boxOf(lot)
-    local flat = m.bounds(lot.outline)
+    local flat = m.rect2dBounds(lot.outline)
     local walls = lot.floors > 0 and City.groundFloorHeight + (lot.floors - 1) * City.floorHeight or 0
     return m.box3d({flat.x, 0, flat.y}, {flat.x + flat.width, walls + 6, flat.y + flat.height})
 end
@@ -366,7 +366,7 @@ function City:checkFronts()
         local yard = self.blocks[lot.block].yard
         local nearest = math.huge
         for corner, from in ipairs(yard) do
-            nearest = math.min(nearest, m.distanceToSegment({start = from, ['end'] = yard[corner % #yard + 1]}, middle))
+            nearest = math.min(nearest, m.segment2d(from, yard[corner % #yard + 1]):distance(middle))
         end
         farthest = math.max(farthest, nearest)
     end

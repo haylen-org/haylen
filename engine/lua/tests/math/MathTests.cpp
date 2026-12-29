@@ -63,7 +63,7 @@ TEST_F(MathTest, WorksWithRectangles) {
     EXPECT_EQ(lua("return tostring(m.rect2d(1, 2, 3, 4))"), "Rect2D(1.0, 2.0, 3.0, 4.0)");
     EXPECT_NE(lua("return r:contains('x')").find("error: "), std::string::npos);
 
-    EXPECT_EQ(lua("return tostring(m.fromMinMax({10, 20}, {110, 70})) .. ' ' .. tostring(m.fromCenter({60, 45}, {100, 50}))"), "Rect2D(10.0, 20.0, 100.0, 50.0) Rect2D(10.0, 20.0, 100.0, 50.0)");
+    EXPECT_EQ(lua("return tostring(m.rect2dFromMinMax({10, 20}, {110, 70})) .. ' ' .. tostring(m.rect2dFromCenter({60, 45}, {100, 50}))"), "Rect2D(10.0, 20.0, 100.0, 50.0) Rect2D(10.0, 20.0, 100.0, 50.0)");
     EXPECT_EQ(lua("return tostring(r:position()) .. ' ' .. tostring(r:min()) .. ' ' .. tostring(r:max()) .. ' ' .. r:area()"), "Vec2(10.0, 20.0) Vec2(10.0, 20.0) Vec2(110.0, 70.0) 5000.0");
     EXPECT_EQ(lua("return tostring(r:inset(5)) .. ' ' .. tostring(r:inset({left = 10, top = 0, right = 20, bottom = 5}))"), "Rect2D(15.0, 25.0, 90.0, 40.0) Rect2D(20.0, 20.0, 70.0, 45.0)");
     EXPECT_EQ(lua("return tostring(r:inset({60, 30, 60, 30}))"), "Rect2D(70.0, 50.0, 0.0, 0.0)");
@@ -99,9 +99,9 @@ TEST_F(MathTest, ComposesTransforms) {
     EXPECT_EQ(lua("local p = (t * m.transform2d({1, 1})):apply({0, 0}) return m.approximately(p.x, 8) and m.approximately(p.y, 2)"), "true");
 
     EXPECT_EQ(lua("return m.approximately(t.a, 0) and m.approximately(t.b, 2) and m.approximately(t.c, -2) and m.approximately(t.d, 0) and t.tx == 10 and t.ty == 0"), "true");
-    EXPECT_EQ(lua("local u = m.identity() u.tx, u.d = 5, 3 return tostring(u:apply({1, 1})) .. ' ' .. u:determinant()"), "Vec2(6.0, 3.0) 3.0");
-    EXPECT_EQ(lua("return tostring(m.translation({3, 4}):translation()) .. ' ' .. tostring(m.scaling({2, 3}):apply({1, 1}))"), "Vec2(3.0, 4.0) Vec2(2.0, 3.0)");
-    EXPECT_EQ(lua("local p = m.rotation(m.halfPi):apply({1, 0}) return m.approximately(p.x, 0) and m.approximately(p.y, 1) and m.approximately(t:determinant(), 4)"), "true");
+    EXPECT_EQ(lua("local u = m.transform2d() u.tx, u.d = 5, 3 return tostring(u:apply({1, 1})) .. ' ' .. u:determinant()"), "Vec2(6.0, 3.0) 3.0");
+    EXPECT_EQ(lua("return tostring(m.transform2dFromTranslation({3, 4}):translation()) .. ' ' .. tostring(m.transform2dFromScale({2, 3}):apply({1, 1}))"), "Vec2(3.0, 4.0) Vec2(2.0, 3.0)");
+    EXPECT_EQ(lua("local p = m.transform2dFromRotation(m.halfPi):apply({1, 0}) return m.approximately(p.x, 0) and m.approximately(p.y, 1) and m.approximately(t:determinant(), 4)"), "true");
     EXPECT_EQ(lua("local s = m.transform2d({0, 0}, 0, {1, 1}, {m.pi / 4, 0}) local p = s:apply({0, 1}) return m.approximately(p.x, -math.sqrt(0.5)) and m.approximately(s:apply({1, 0}).y, 0)"), "true");
 }
 
@@ -259,14 +259,16 @@ TEST_F(MathTest, ConstructorsAcceptEveryValueForm) {
 }
 
 TEST_F(MathTest, MeasuresCirclesAndSegments) {
-    EXPECT_EQ(lua("return m.intersects({center = {0, 0}, radius = 5}, {{8, 0}, 3}) and not m.intersects({{0, 0}, 5}, {{9, 0}, 3})"), "true");
-    EXPECT_EQ(lua("return m.intersects({{0, 0}, 5}, m.rect2d(4, -1, 10, 2)) and not m.intersects({{0, 0}, 5}, {4, 4, 10, 10})"), "true");
-    EXPECT_EQ(lua("return tostring(m.intersection({{0, 0}, {10, 10}}, {start = {0, 10}, ['end'] = {10, 0}})) .. ' ' .. tostring(m.intersection({{0, 0}, {1, 0}}, {{0, 1}, {1, 1}}))"), "Vec2(5.0, 5.0) nil");
-    EXPECT_EQ(lua("return tostring(m.closestPoint({{0, 0}, {10, 0}}, {4, 3})) .. ' ' .. m.distanceToSegment({{0, 0}, {10, 0}}, {13, 4})"), "Vec2(4.0, 0.0) 5.0");
-    EXPECT_EQ(lua("return tostring(m.bounds({{3, 1}, {-2, 4}, {5, -1}})) .. ' ' .. tostring(m.bounds({}))"), "Rect2D(-2.0, -1.0, 7.0, 5.0) Rect2D(0.0, 0.0, 0.0, 0.0)");
-    EXPECT_NE(lua("return m.intersects({radius = 5}, {{0, 0}, 1})").find("Expected a point in field \"center\"."), std::string::npos);
-    EXPECT_NE(lua("return m.intersects(5, {0, 0, 1, 1})").find("table with center and radius expected, got number"), std::string::npos);
-    EXPECT_NE(lua("return m.closestPoint(5, {0, 0})").find("table with start and end expected"), std::string::npos);
+    EXPECT_EQ(lua("return m.circle2d({0, 0}, 5):intersects({{8, 0}, 3}) and not m.circle2d({0, 0}, 5):intersects(m.circle2d({9, 0}, 3))"), "true");
+    EXPECT_EQ(lua("return m.circle2d({0, 0}, 5):intersects(m.rect2d(4, -1, 10, 2)) and not m.circle2d({0, 0}, 5):intersects({4, 4, 10, 10})"), "true");
+    EXPECT_EQ(lua("local blast = m.circle2d({10, 20}, 5) blast.radius = 6 return tostring(blast:contains({10, 26})) .. ' ' .. tostring(blast:bounds())"), "true Rect2D(4.0, 14.0, 12.0, 12.0)");
+    EXPECT_EQ(lua("return tostring(m.segment2d({0, 0}, {10, 10}):intersection({start = {0, 10}, ['end'] = {10, 0}})) .. ' ' .. tostring(m.segment2d({0, 0}, {1, 0}):intersection({{0, 1}, {1, 1}}))"), "Vec2(5.0, 5.0) nil");
+    EXPECT_EQ(lua("local rail = m.segment2d({0, 0}, {10, 0}) return tostring(rail:closestPoint({4, 3})) .. ' ' .. rail:distance({13, 4}) .. ' ' .. rail:length() .. ' ' .. tostring(rail['end'])"), "Vec2(4.0, 0.0) 5.0 10.0 Vec2(10.0, 0.0)");
+    EXPECT_EQ(lua("return m.segment3d({0, 0, 0}, {10, 0, 0}):distance({13, 4, 0})"), "5.0");
+    EXPECT_EQ(lua("return tostring(m.rect2dBounds({{3, 1}, {-2, 4}, {5, -1}})) .. ' ' .. tostring(m.rect2dBounds({}))"), "Rect2D(-2.0, -1.0, 7.0, 5.0) Rect2D(0.0, 0.0, 0.0, 0.0)");
+    EXPECT_NE(lua("return m.circle2d({0, 0}, 5):intersects({radius = 5})").find("Expected a point in field \"center\"."), std::string::npos);
+    EXPECT_NE(lua("return m.circle2d({0, 0}, -1)").find("A radius must be a finite number of 0 or more."), std::string::npos);
+    EXPECT_NE(lua("return m.segment2d({0, 0}, {1, 0}):intersection(5)").find("Segment2D or table with start and end expected"), std::string::npos);
 }
 
 TEST_F(MathTest, AnalyzesPolygons) {

@@ -845,8 +845,8 @@ TEST_F(Graphics2DTest, PlacesTintsAndClipsDraws) {
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.popTint()").find("The \"popTint\" call has no matching \"pushTint\"."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.pushClip({0, 0, 10, 10}, -2)").find("A clip needs a corner radius of zero or more."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.pushTransform({1, 2})").find("haylen.Transform2D"), std::string::npos);
-    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#000000'}) graphics2d.pushTransform(m.translation({4, 4})) graphics2d.drawLight({x = 0, y = 0, radius = 4})").find("Lights take the coordinates of the canvas."), std::string::npos);
-    EXPECT_NE(render("graphics2d.pushTransform(m.translation({4, 4}))").find("No canvas is active."), std::string::npos);
+    EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera(), {ambientLight = '#000000'}) graphics2d.pushTransform(m.transform2dFromTranslation({4, 4})) graphics2d.drawLight({x = 0, y = 0, radius = 4})").find("Lights take the coordinates of the canvas."), std::string::npos);
+    EXPECT_NE(render("graphics2d.pushTransform(m.transform2dFromTranslation({4, 4}))").find("No canvas is active."), std::string::npos);
 }
 
 // A frame that draws through every draw function and method of the module what the frame before it drew allocates nothing, whatever lists of points, outlines, vertices, sprites, colors and fields its tables hold.
