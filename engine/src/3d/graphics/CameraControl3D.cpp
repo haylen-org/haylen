@@ -5,6 +5,7 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <span>
 #include <stdexcept>
 
 #include "haylen/input/Input.hpp"
@@ -24,22 +25,26 @@ CameraControl3D::Input CameraControl3D::readInput(const input::Input& devices, c
 
     // A pointer that the UI holds belongs to the UI, so the controls read only the wheel, the keys and the gamepads then.
     if (!devices.isPointerCaptured()) {
-        // One finger rotates, and two fingers pan by the move of their middle and zoom by the change of their spread. The mouse steers only while no finger is down, since a finger drives the mouse too in an app that asks for `input.touchAsMouse`.
+        // One finger rotates, and two fingers pan by the move of their middle and zoom by the change of their spread. The mouse steers only while no finger is down, since a finger drives the mouse too in an app that asks for `input.touchAsMouse`. The frame in which the last finger or a button lets go still takes the way that it went, which is the whole of a quick swipe in an app of slow frames.
+        const std::span<const input::Touch> touches = devices.getTouches();
+        const bool lifted = std::ranges::none_of(touches, &input::Touch::isActive);
         std::array<const input::Touch*, 2> fingers{};
         std::size_t count = 0;
-        for (const input::Touch& touch : devices.getTouches()) {
-            if (touch.isActive() && count < fingers.size()) {
+        for (const input::Touch& touch : touches) {
+            const bool counts = touch.isActive() || (lifted && touch.phase == input::TouchPhase::Ended);
+            if (counts && count < fingers.size()) {
                 fingers[count] = &touch;
             }
-            count += touch.isActive() ? 1U : 0U;
+            count += counts ? 1U : 0U;
         }
 
         if (count == 0) {
             const math::Vec2 drag = devices.getMouseDelta();
-            if (options.rotateWithoutButton || devices.isMouseDown(input::MouseButton::Left)) {
+            const auto holds = [&devices](input::MouseButton button) { return devices.isMouseDown(button) || devices.isMouseReleased(button); };
+            if (options.rotateWithoutButton || holds(input::MouseButton::Left)) {
                 result.rotate = result.rotate + drag;
             }
-            if (devices.isMouseDown(input::MouseButton::Right) || devices.isMouseDown(input::MouseButton::Middle)) {
+            if (holds(input::MouseButton::Right) || holds(input::MouseButton::Middle)) {
                 result.pan = result.pan + drag;
             }
         } else if (count == 1) {

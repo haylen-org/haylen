@@ -122,6 +122,15 @@ TEST_F(CameraControl3DTest, ReadsAFingerThatDrivesTheMouseOnce) {
     const CameraControl3D::Input both = CameraControl3D::readInput(devices, {}, kFrame);
     EXPECT_EQ(both.rotate, math::Vec2());
     EXPECT_EQ(both.pan, math::Vec2(0.0F, 20.0F));
+
+    // A swipe that lands and lifts within one frame turns the control by its whole way.
+    touch(platform::Event::Type::TouchEnded, 1, {130.0F, 120.0F});
+    touch(platform::Event::Type::TouchEnded, 2, {230.0F, 120.0F});
+    devices.endFrame();
+    touch(platform::Event::Type::TouchBegan, 3, {100.0F, 100.0F});
+    touch(platform::Event::Type::TouchMoved, 3, {150.0F, 100.0F});
+    touch(platform::Event::Type::TouchEnded, 3, {160.0F, 100.0F});
+    EXPECT_EQ(CameraControl3D::readInput(devices, {}, kFrame).rotate, math::Vec2(60.0F, 0.0F));
 }
 
 TEST_F(CameraControl3DTest, OrbitZoomMovesTowardTheTarget) {
