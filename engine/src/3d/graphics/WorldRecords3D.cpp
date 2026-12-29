@@ -111,7 +111,7 @@ void WorldRecords3D::writeInstances(WorldBuffer3D& buffer, RenderWorld3D& world)
         writeLinks(buffer, world);
     }
 
-    writeRecords<InstanceRecord3D>(buffer.buffer, buffer.records);
+    writeRecords<InstanceRecord3D>(buffer.buffer, buffer.records, changedRecords);
     std::swap(buffer.moved, buffer.moving);
     world.clearChanged();
 }
@@ -308,7 +308,7 @@ void WorldRecords3D::writeStream(RecordStream3D& stream, const WorldBuffer3D& bu
         changedRecords.push_back(static_cast<std::uint32_t>(index));
     }
 
-    writeRecords<InstanceRecord3D>(stream.buffer, stream.records);
+    writeRecords<InstanceRecord3D>(stream.buffer, stream.records, changedRecords);
     stream.places.assign(stream.runPlaces.begin(), stream.runPlaces.end());
     stream.writtenBatchRuns.assign(stream.batchRuns.begin(), stream.batchRuns.end());
 }
@@ -393,19 +393,19 @@ void WorldRecords3D::writeShells(RecordStream3D::ShellStream& stream, const Worl
         changedRecords.push_back(static_cast<std::uint32_t>(index));
     }
 
-    writeRecords<RecordStream3D::ShellRecord>(stream.buffer, stream.records);
+    writeRecords<RecordStream3D::ShellRecord>(stream.buffer, stream.records, changedRecords);
 }
 
-// Writes the records at the indices of `changedRecords` in spans of the records next to each other, and joins two spans whose gap is narrower than the share of the records that `kRecordWrites` leaves, so the writes of a frame stay bounded however the changed records scatter.
-template <typename Record> void WorldRecords3D::writeRecords(const graphics::Buffer& buffer, std::span<const Record> records) {
-    std::ranges::sort(changedRecords);
+// Writes the records at the changed indices in spans of the records next to each other, and joins two spans whose gap is narrower than the share of the records that `kRecordWrites` leaves, so the writes of a frame stay bounded however the changed records scatter.
+template <typename Record> void WorldRecords3D::writeRecords(const graphics::Buffer& buffer, std::span<const Record> records, std::vector<std::uint32_t>& changed) {
+    std::ranges::sort(changed);
     const std::size_t gap = records.size() / kRecordWrites;
     std::size_t index = 0;
-    while (index < changedRecords.size()) {
-        const std::size_t first = changedRecords[index];
+    while (index < changed.size()) {
+        const std::size_t first = changed[index];
         std::size_t last = first;
-        while (index < changedRecords.size() && changedRecords[index] <= last + gap + 1) {
-            last = std::max<std::size_t>(last, changedRecords[index]);
+        while (index < changed.size() && changed[index] <= last + gap + 1) {
+            last = std::max<std::size_t>(last, changed[index]);
             ++index;
         }
 
@@ -443,7 +443,7 @@ std::span<const std::uint32_t> WorldRecords3D::assignRecords(const RenderWorld3D
     return copyRecords;
 }
 
-// Writes the records of the copies of the batch at the place, the mirrored ones after the others, each placed by the matrix of its instance and tinted by both tints, with the matrix that the record of the copy held as that of the frame before, or its own for a copy new to the buffer, and returns whether a copy moved. A place without a batch keeps no buffer.
+// Writes the records of the copies of the batch at the place, the mirrored ones after the others, each placed by the matrix of its instance and tinted by both tints, with the matrix that the record of the copy held as that of the frame before, or its own for a copy new to the buffer, and returns whether a copy moved. Only the records that differ from those that the buffer holds reach the GPU. A place without a batch keeps no buffer.
 bool WorldRecords3D::writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances, std::uint32_t place) {
     WorldBuffer3D::BatchBuffer& kept = buffer.batches[place];
     const RenderWorld3D::Batch& batch = instances.batches[place];
@@ -473,6 +473,7 @@ bool WorldRecords3D::writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Inst
         kept.transforms.clear();
     }
 
+    heldCopies.assign(kept.records.begin(), kept.records.end());
     kept.records.resize(batch.shown);
     if (batch.shown == 0) {
         kept.transforms.clear();
@@ -482,6 +483,7 @@ bool WorldRecords3D::writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Inst
     if (!kept.buffer.isValid() || kept.capacity < count) {
         kept.capacity = std::max({std::size_t{16}, count, kept.capacity * 2});
         kept.buffer = shared.device.createBuffer(kept.capacity * Renderer3D::kInstanceRecordSize, getRecordOptions("haylen-batch3d"));
+        heldCopies.clear();
         reserveIndices(kept.capacity);
     }
 
@@ -506,9 +508,14 @@ bool WorldRecords3D::writeBatch(WorldBuffer3D& buffer, const RenderWorld3D::Inst
     }
 
     const bool moves = InstanceAssembly3D::writeCopies({.model = instances.transforms[place], .tint = buffer.tints.getLinear()[place], .instanceData = instances.customData[place], .transforms = copies.transforms, .tints = kept.tints.getLinear(), .customData = copies.customData, .records = recordsOfCopies, .placed = kept.transforms, .fresh = fresh}, kept.records);
-    const std::span<const InstanceRecord3D> written = kept.records;
-    shared.device.writeBuffer(kept.buffer, 0, std::as_bytes(written));
-    shared.stats.uploadedBytes += written.size_bytes();
+    changedCopies.clear();
+    for (std::uint32_t index = 0; index < kept.records.size(); ++index) {
+        if (index >= heldCopies.size() || heldCopies[index] != kept.records[index]) {
+            changedCopies.push_back(index);
+        }
+    }
+
+    writeRecords<InstanceRecord3D>(kept.buffer, kept.records, changedCopies);
     return moves;
 }
 

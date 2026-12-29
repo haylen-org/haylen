@@ -52,7 +52,7 @@ class WorldRecords3D final {
     static void followOrigin(WorldBuffer3D& buffer, const RenderWorld3D& world);
     void writeAllInstances(WorldBuffer3D& buffer, const RenderWorld3D& world);
     void writeLinks(WorldBuffer3D& buffer, const RenderWorld3D& world);
-    template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records);
+    template <typename Record> void writeRecords(const graphics::Buffer& buffer, std::span<const Record> records, std::vector<std::uint32_t>& changed);
     void collectChangedRecords(WorldBuffer3D& buffer, const RenderWorld3D& world);
     void assembleRecords(WorldBuffer3D& buffer, const RenderWorld3D::Instances& instances);
     [[nodiscard]] static std::uint32_t getBlocksGeneration(const RenderWorld3D::Instances& instances, std::uint32_t place) noexcept;
@@ -67,6 +67,10 @@ class WorldRecords3D final {
     std::vector<std::uint32_t> changedRecords;
     std::vector<std::uint8_t> recordMarks;
     std::vector<std::uint32_t> copyRecords;
+
+    // The records that the buffer of a batch holds while the batch writes its new ones, and the indices of those that differ.
+    std::vector<InstanceRecord3D> heldCopies;
+    std::vector<std::uint32_t> changedCopies;
     std::uint64_t recordRevision = 0;
 };
 

@@ -1348,10 +1348,12 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfTheLensThatTheCameraNamesInOrder) {
 TEST_F(Renderer3DTest, DrawsNothingMoreForAnEffectThatChangesNothing) {
     static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
     renderWorldEachFrame();
+    // clang-format off
     const auto countPasses = [this] {
         fixture.frames(3);
         return getGpu().getLastFrame().passes.size();
     };
+    // clang-format on
     const std::size_t plain = countPasses();
 
     struct Case {
@@ -1660,6 +1662,34 @@ TEST_F(Renderer3DTest, SendsScatteredChangesInFewWrites) {
     fixture.frames(1);
     EXPECT_LE(getGpu().getLastFrame().bufferWrites, 40);
     EXPECT_GE(getRenderer().getStats().uploadedBytes, 999 * Renderer3D::kInstanceRecordSize);
+}
+
+// A batch hands the GPU the copies that changed alone: none for the copies that it already holds, and the one that moved, in the frame of its move and in the frame after it, which takes the matrix of the frame before along.
+TEST_F(Renderer3DTest, SendsTheCopiesOfABatchThatChangedAlone) {
+    std::vector<math::Mat4> copies;
+    for (int index = 0; index < 100; ++index) {
+        copies.push_back(placedAt({static_cast<float>(index % 10) * 0.2F - 1.0F, static_cast<float>(index / 10) * 0.2F - 1.0F, 0.0F}));
+    }
+
+    const MeshInstance3D batch = addAt({0.0F, 0.0F, 0.0F}, Material3D::create());
+    world->setBatch(batch, copies);
+    renderWorldEachFrame();
+    fixture.frames(3);
+    ASSERT_EQ(getRenderer().getStats().uploadedBytes, 0U);
+
+    world->setBatch(batch, copies);
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, Renderer3D::kInstanceRecordSize) << "The record of the instance alone.";
+
+    copies[50] = placedAt({0.05F, 0.0F, 0.0F});
+    world->setBatch(batch, copies);
+    for (int frame = 0; frame < 2; ++frame) {
+        fixture.frames(1);
+        EXPECT_EQ(getRenderer().getStats().uploadedBytes, 2 * Renderer3D::kInstanceRecordSize) << frame;
+    }
+
+    fixture.frames(1);
+    EXPECT_EQ(getRenderer().getStats().uploadedBytes, 0U);
 }
 
 // The record of an instance holds its world matrix of the frame before, which a move leaves behind for one frame, and an instance new to a place, such as the last one that a removal moves into it, starts without motion.
@@ -2778,10 +2808,12 @@ TEST_F(Renderer3DTest, DrawsTheShadowMapsOfASunOnlyWhileTheyShow) {
     const lighting3d::Light3D day{.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true};
     const LightInstance3D sun = world->addLight(day);
     renderWorldEachFrame();
+    // clang-format off
     const auto countMaps = [this] {
         fixture.frames(3);
         return std::ranges::count(getGpu().getLastFrame().passes, "haylen-shadows3d-pass", &gpu::NullDevice::PassRecord::label);
     };
+    // clang-format on
     EXPECT_EQ(countMaps(), 1);
 
     std::array<lighting3d::Light3D, 3> hidden{day, day, day};
