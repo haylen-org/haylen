@@ -109,7 +109,7 @@ RecognizersService::Added& RecognizersService::require(HaylenHandle recognizer) 
 void RecognizersService::Reader::update(const input::Input& input) {
     fingers.clear();
     for (const input::Touch& touch : input.getTouches()) {
-        const input::RecognizerClient::Finger finger{.id = touch.id, .position = touch.position, .start = touch.startPosition, .phase = touch.phase, .duration = touch.duration};
+        const input::RecognizerClient::Finger finger{.id = touch.id, .position = touch.position, .start = touch.startPosition, .phase = touch.phase, .duration = touch.duration, .travel = touch.travel};
         fingers.push_back(input::RecognizerClient::Finger::toC(finger));
     }
 

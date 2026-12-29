@@ -11,6 +11,7 @@
 #include "haylen/input/ControlPath.hpp"
 #include "haylen/input/GestureRecognizer.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/InputClock.hpp"
 
 namespace haylen::input {
 
@@ -93,6 +94,10 @@ void Input::handleEvent(const platform::Event& event, const graphics::Viewport& 
         mouseReported = true;
         mousePosition = viewport.toDesign(event.position);
         lastDevice = InputDevice::KeyboardMouse;
+        if (event.mouseButton == MouseButton::Left) {
+            mousePress = land(0, mousePosition, event);
+        }
+
         break;
     case platform::Event::Type::MouseUp:
         mouseDown.reset(buttonIndex(event.mouseButton));
@@ -100,6 +105,11 @@ void Input::handleEvent(const platform::Event& event, const graphics::Viewport& 
         mouseFramebufferPosition = event.position;
         mouseReported = true;
         mousePosition = viewport.toDesign(event.position);
+        if (event.mouseButton == MouseButton::Left && mousePress && mousePress->isActive()) {
+            follow(*mousePress, mousePosition, event);
+            lift(*mousePress, TouchPhase::Ended);
+        }
+
         break;
     case platform::Event::Type::MouseMove: {
         // A move without a delta of its own counts from the last position only while the pointer stayed inside a window that did not change, so a pointer that comes back elsewhere does not jump.
@@ -115,6 +125,10 @@ void Input::handleEvent(const platform::Event& event, const graphics::Viewport& 
 
         mouseRawDelta += event.rawDelta;
         mouseInside = true;
+        if (mousePress && mousePress->isActive()) {
+            follow(*mousePress, mousePosition, event);
+        }
+
         break;
     }
     case platform::Event::Type::MouseScroll:
@@ -155,7 +169,7 @@ void Input::handleTouches(const platform::Event& event, const graphics::Viewport
         if (event.type == platform::Event::Type::TouchBegan) {
             if (found == nullptr) {
                 std::vector<Touch>& owner = isOnControl(position) ? controlTouches : touches;
-                owner.push_back({.id = point.id, .position = position, .startPosition = position, .previousPosition = position});
+                owner.push_back(land(point.id, position, event));
             }
 
             continue;
@@ -166,17 +180,32 @@ void Input::handleTouches(const platform::Event& event, const graphics::Viewport
         }
 
         // The previous position stays where the frame started, so every move of the frame adds up in the delta, and starts over at the first report after the window changed.
-        found->position = position;
+        follow(*found, position, event);
         if (!std::exchange(found->reported, true)) {
             found->previousPosition = position;
         }
 
-        if (event.type == platform::Event::Type::TouchMoved) {
-            found->phase = found->phase == TouchPhase::Began ? TouchPhase::Began : TouchPhase::Moved;
-        } else {
-            found->phase = event.type == platform::Event::Type::TouchEnded ? TouchPhase::Ended : TouchPhase::Cancelled;
+        if (event.type != platform::Event::Type::TouchMoved) {
+            lift(*found, event.type == platform::Event::Type::TouchEnded ? TouchPhase::Ended : TouchPhase::Cancelled);
         }
     }
+}
+
+Touch Input::land(std::uint64_t id, math::Vec2 position, const platform::Event& event) noexcept {
+    const std::uint64_t time = event.time != 0 ? event.time : platform::InputClock::now();
+    return {.id = id, .position = position, .startPosition = position, .previousPosition = position, .startTime = time, .time = time};
+}
+
+void Input::follow(Touch& touch, math::Vec2 position, const platform::Event& event) noexcept {
+    touch.position = position;
+    touch.travel = std::max(touch.travel, math::Vec2::distance(touch.startPosition, position));
+    touch.time = event.time != 0 ? event.time : platform::InputClock::now();
+    touch.phase = touch.phase == TouchPhase::Began ? TouchPhase::Began : TouchPhase::Moved;
+}
+
+void Input::lift(Touch& touch, TouchPhase phase) noexcept {
+    touch.duration = static_cast<float>(platform::InputClock::toSeconds(std::max(touch.time, touch.startTime) - touch.startTime));
+    touch.phase = phase;
 }
 
 Touch* Input::findActiveTouch(std::uint64_t id) noexcept {
@@ -268,12 +297,14 @@ bool Input::hasGamepadPress(std::size_t index) const noexcept {
     return false;
 }
 
+// The frame that a finger lands in may have begun long before it, so its time starts to count in the next one.
 void Input::advance(float seconds) noexcept {
     frameSeconds = seconds;
-    for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
-        for (Touch& touch : *owner) {
-            touch.duration += seconds;
-        }
+    const auto count = [seconds](Touch& touch) { touch.duration += touch.isActive() && touch.phase != TouchPhase::Began ? seconds : 0.0F; };
+    std::ranges::for_each(touches, count);
+    std::ranges::for_each(controlTouches, count);
+    if (mousePress) {
+        count(*mousePress);
     }
 }
 
@@ -283,6 +314,9 @@ void Input::releaseAll() noexcept {
     mouseReleased |= mouseDown;
     mouseDown.reset();
     modifiers = {};
+    if (mousePress) {
+        mousePress->phase = TouchPhase::Cancelled;
+    }
 
     for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
         for (Touch& touch : *owner) {
@@ -297,12 +331,19 @@ void Input::followViewport(const graphics::Viewport& previous, const graphics::V
 
     for (std::vector<Touch>* owner : {&touches, &controlTouches}) {
         for (Touch& touch : *owner) {
-            for (math::Vec2* point : {&touch.position, &touch.startPosition, &touch.previousPosition}) {
-                *point = viewport.toDesign(previous.toFramebuffer(*point));
-            }
-
+            place(touch, previous, viewport);
             touch.reported = false;
         }
+    }
+
+    if (mousePress) {
+        place(*mousePress, previous, viewport);
+    }
+}
+
+void Input::place(Touch& touch, const graphics::Viewport& previous, const graphics::Viewport& viewport) noexcept {
+    for (math::Vec2* point : {&touch.position, &touch.startPosition, &touch.previousPosition}) {
+        *point = viewport.toDesign(previous.toFramebuffer(*point));
     }
 }
 
@@ -341,10 +382,20 @@ void Input::endFrame() {
         std::erase_if(*owner, [](const Touch& touch) { return !touch.isActive(); });
 
         for (Touch& touch : *owner) {
-            touch.phase = TouchPhase::Stationary;
-            touch.previousPosition = touch.position;
+            settle(touch);
         }
     }
+
+    if (mousePress && !mousePress->isActive()) {
+        mousePress.reset();
+    } else if (mousePress) {
+        settle(*mousePress);
+    }
+}
+
+void Input::settle(Touch& touch) noexcept {
+    touch.phase = TouchPhase::Stationary;
+    touch.previousPosition = touch.position;
 }
 
 bool Input::isKeyDown(Key key) const noexcept {

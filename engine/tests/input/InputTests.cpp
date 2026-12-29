@@ -189,7 +189,9 @@ TEST_F(InputTest, TouchesMoveThroughPhases) {
     input.advance(0.5F);
     input.endFrame();
     EXPECT_EQ(touchOf(input, 1).phase, TouchPhase::Stationary);
-    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.5F);
+    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.0F);
+    input.advance(0.25F);
+    EXPECT_FLOAT_EQ(touchOf(input, 1).duration, 0.25F);
 
     input.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, 1, haylen::math::Vec2(30.0F, 10.0F)), viewport);
     EXPECT_EQ(touchOf(input, 1).phase, TouchPhase::Moved);

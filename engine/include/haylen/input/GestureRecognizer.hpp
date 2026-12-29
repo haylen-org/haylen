@@ -56,7 +56,7 @@ class GestureRecognizer final {
     }
 
     // Recognizes the gestures of a frame, whose clicks of the mouse pair within the double click interval of the system unless the settings name one.
-    void update(const Input& input, float deltaSeconds, float systemInterval = PressSeries::kMouse.interval);
+    void update(const Input& input, float systemInterval = PressSeries::kMouse.interval);
 
     // Drops every finger, the mouse press and the pinch in progress without recognizing them, which the engine does together with `Input::releaseAll` when the app loses focus or leaves the foreground.
     void cancel() noexcept;
@@ -84,10 +84,16 @@ class GestureRecognizer final {
         bool travelled = false;
     };
 
+    // A tap at the moment that the system took its end, in seconds, by a finger or by the mouse.
+    struct Tap {
+        double time = 0.0;
+        math::Vec2 position;
+        bool finger = true;
+    };
+
     static const Settings kDefaultSettings;
 
-    void moveTo(Pointer& pointer, math::Vec2 position) const noexcept;
-    void finish(const Pointer& pointer, const PressSeries::Limits& limits);
+    void finish(const Pointer& pointer, const Tap& tap, const PressSeries::Limits& limits);
     void recognizePinch(const Input& input);
 
     const Input* followed = nullptr;
@@ -98,10 +104,9 @@ class GestureRecognizer final {
     std::vector<Gesture> gestures;
     std::map<std::uint64_t, Pointer> pointers;
     std::optional<Pointer> mouse;
-    std::optional<std::pair<double, math::Vec2>> lastTap;
+    std::optional<Tap> lastTap;
     std::optional<PinchMotion> pinch;
     std::vector<const Touch*> fingers;
-    double time = 0.0;
 };
 
 } // namespace haylen::input

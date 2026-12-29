@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `0f2d1b992e5cbd59dc47a565eef879e321a7df20ec69d9179a5a9029c3895b1a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f55d16befe6c71b11297f266f7122c162c18074468551dfe9882b1d45e767425`.
 #pragma once
 
 #include <array>
@@ -62,6 +62,7 @@ class RecognizerClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "start", [&] { result.start = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::input::TouchPhase>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "duration", [&] { result.duration = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "travel", [&] { result.travel = haylen::lua::Stack::read<float>(L, -1); });
         return result;
     }
 

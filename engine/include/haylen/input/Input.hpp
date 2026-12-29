@@ -160,6 +160,11 @@ class Input final {
     }
     [[nodiscard]] const Touch* findTouch(std::uint64_t id) const noexcept;
 
+    // The press of the left button of the mouse told as a finger, from the frame it goes down in to the frame it lets go in, or null.
+    [[nodiscard]] const Touch* findMousePress() const noexcept {
+        return mousePress ? &*mousePress : nullptr;
+    }
+
     // The fingers that landed on a touch control and belong to the touch controls until they lift.
     [[nodiscard]] std::span<const Touch> getControlTouches() const noexcept {
         return controlTouches;
@@ -304,6 +309,13 @@ class Input final {
     void handleTouches(const platform::Event& event, const graphics::Viewport& viewport);
     void addDisplayScroll(const std::string& display, math::Vec2 scroll);
     [[nodiscard]] Touch* findActiveTouch(std::uint64_t id) noexcept;
+    [[nodiscard]] static Touch land(std::uint64_t id, math::Vec2 position, const platform::Event& event) noexcept;
+    static void follow(Touch& touch, math::Vec2 position, const platform::Event& event) noexcept;
+    static void lift(Touch& touch, TouchPhase phase) noexcept;
+    static void settle(Touch& touch) noexcept;
+
+    // Moves the places of a finger to where they lie after the window changed.
+    static void place(Touch& touch, const graphics::Viewport& previous, const graphics::Viewport& viewport) noexcept;
     void findPresses(std::size_t index) noexcept;
     void hideButtons(std::size_t index) noexcept;
     [[nodiscard]] bool hasGamepadPress(std::size_t index) const noexcept;
@@ -320,6 +332,7 @@ class Input final {
     std::vector<char32_t> text;
     std::vector<Touch> touches;
     std::vector<Touch> controlTouches;
+    std::optional<Touch> mousePress;
     std::vector<math::Rect2D> controlAreas;
     std::array<GamepadState, kMaxGamepads> gamepads{};
     std::array<GamepadState, kMaxGamepads> previousGamepads{};

@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <cmath>
+#include <cstdint>
 #include <limits>
 #include <numbers>
 #include <stdexcept>
@@ -27,6 +28,7 @@ class GestureTest : public ::testing::Test {
     void touch(haylen::platform::Event::Type type, std::initializer_list<std::pair<std::uint64_t, haylen::math::Vec2>> points) {
         haylen::platform::Event event;
         event.type = type;
+        event.time = clock;
         for (const auto& [id, position] : points) {
             event.touches[event.touchCount++] = {.id = id, .position = position, .changed = true};
         }
@@ -37,14 +39,21 @@ class GestureTest : public ::testing::Test {
     void mouse(haylen::platform::Event::Type type, haylen::math::Vec2 position) {
         haylen::platform::Event event;
         event.type = type;
+        event.time = clock;
         event.position = position;
         input.handleEvent(event, viewport);
     }
 
+    // Lets the clock of the system go on, with the input that comes meanwhile in the same frame.
+    void pass(double seconds) {
+        clock += static_cast<std::uint64_t>(seconds * 1e9);
+    }
+
     // Runs one frame and returns the names of what was recognized.
     std::vector<std::string> frame(float seconds = 0.05F, float systemInterval = PressSeries::kMouse.interval) {
+        pass(seconds);
         input.advance(seconds);
-        gestures.update(input, seconds, systemInterval);
+        gestures.update(input, systemInterval);
         std::vector<std::string> names;
         for (const Gesture& gesture : gestures.getGestures()) {
             names.emplace_back(gesture.type);
@@ -65,6 +74,7 @@ class GestureTest : public ::testing::Test {
     haylen::graphics::Viewport viewport;
     Input input;
     GestureRecognizer gestures;
+    std::uint64_t clock = 1'000'000'000;
 };
 
 TEST_F(GestureTest, RecognizesTapsAndDoubleTaps) {
@@ -91,6 +101,38 @@ TEST_F(GestureTest, RecognizesTapsAndDoubleTaps) {
     touch(haylen::platform::Event::Type::TouchBegan, {{4, {300.0F, 300.0F}}});
     touch(haylen::platform::Event::Type::TouchEnded, {{4, {300.0F, 300.0F}}});
     EXPECT_EQ(frame(), Names{"tap"});
+}
+
+// A frame that takes long changes no gesture: the taps count by the times of the system, and what a finger or the mouse does between two frames counts from where it went down.
+TEST_F(GestureTest, ReadsTheGesturesOfSlowFramesByTheTimesOfTheSystem) {
+    using Type = haylen::platform::Event::Type;
+    touch(Type::TouchBegan, {{1, {100.0F, 100.0F}}});
+    EXPECT_EQ(frame(1.0F), Names{}) << "A finger that just landed is no long press.";
+    pass(-0.9);
+    touch(Type::TouchEnded, {{1, {100.0F, 100.0F}}});
+    EXPECT_EQ(frame(1.0F), Names{"tap"});
+
+    frame(1.0F);
+    touch(Type::TouchBegan, {{2, {100.0F, 100.0F}}});
+    pass(0.1);
+    touch(Type::TouchEnded, {{2, {100.0F, 100.0F}}});
+    pass(0.1);
+    touch(Type::TouchBegan, {{3, {100.0F, 100.0F}}});
+    pass(0.1);
+    touch(Type::TouchEnded, {{3, {100.0F, 100.0F}}});
+    EXPECT_EQ(frame(1.0F), (Names{"tap", "tap", "doubleTap"}));
+
+    frame(1.0F);
+    touch(Type::TouchBegan, {{4, {100.0F, 100.0F}}});
+    touch(Type::TouchMoved, {{4, {400.0F, 100.0F}}});
+    touch(Type::TouchEnded, {{4, {100.0F, 100.0F}}});
+    EXPECT_EQ(frame(1.0F), Names{}) << "A finger that went away and came back is no tap.";
+
+    mouse(Type::MouseDown, {100.0F, 100.0F});
+    pass(0.1);
+    mouse(Type::MouseMove, {500.0F, 100.0F});
+    mouse(Type::MouseUp, {500.0F, 100.0F});
+    EXPECT_EQ(frame(1.0F), Names{"swipe"});
 }
 
 // The clicks of the mouse pair within the time that the person set in the system, or within the one of the app, and only in one place.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `88789e60922e34afa527355bdf911c20b9aef101088e7ab9395f22452887c11e`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2706b86deda803ff33f44d91242ca99e90d7b8e82e61a6f678d5efd5cf1a5e8e`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -94,6 +94,7 @@ typedef struct HaylenInputRecognizerFinger {
     HaylenVec2 start;
     uint32_t phase;
     float duration;
+    float travel;
 } HaylenInputRecognizerFinger;
 
 // The id of the type of `HaylenInputRecognizerFinger`, the hash of `haylen.input.Recognizer.Finger`.

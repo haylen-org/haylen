@@ -26,7 +26,7 @@ void GesturesPlugin::start(core::Engine& engine) {
     // clang-format off
     Recognizers::Recognizer recognizer{
         .update = [this, &engine, &list](const Input& state) {
-            gestures.update(state, state.getFrameSeconds(), engine.getAccessibility().getSettings().doubleClickInterval);
+            gestures.update(state, engine.getAccessibility().getSettings().doubleClickInterval);
             for (const Gesture& gesture : gestures.getGestures()) {
                 list.emit(gesture);
             }

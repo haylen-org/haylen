@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `00722f93186be9574e7139d434b14eaf5fe61dbd80e2dc23552bef64f5efa2fc`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `54640ee146f1238569532ca312bd6035dd4e9ee1809c577efab30d4d7bf2c238`.
 #pragma once
 
 #include <cstdint>
@@ -27,6 +27,7 @@ class RecognizerClient final {
         haylen::math::Vec2 start{};
         TouchPhase phase{};
         float duration{};
+        float travel{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputRecognizerFinger toC(const Finger& value) noexcept {
@@ -38,6 +39,7 @@ class RecognizerClient final {
             result.start = haylen::core::ContractValues::toC(value.start);
             result.phase = static_cast<std::uint32_t>(value.phase);
             result.duration = value.duration;
+            result.travel = value.travel;
             return result;
         }
         [[nodiscard]] static Finger fromC(const HaylenInputRecognizerFinger& value) noexcept {
@@ -47,6 +49,7 @@ class RecognizerClient final {
             result.start = haylen::core::ContractValues::fromC(value.start);
             result.phase = static_cast<TouchPhase>(value.phase);
             result.duration = value.duration;
+            result.travel = value.travel;
             result.next = value.header.next;
             return result;
         }

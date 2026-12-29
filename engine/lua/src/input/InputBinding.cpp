@@ -244,6 +244,8 @@ void InputBinding::pushTouch(lua_State* L, const haylen::input::Touch& finger) {
     lua_setfield(L, -2, "phase");
     lua::Stack::push(L, finger.duration);
     lua_setfield(L, -2, "duration");
+    lua::Stack::push(L, finger.travel);
+    lua_setfield(L, -2, "travel");
     lua::Stack::push(L, finger.reported);
     lua_setfield(L, -2, "reported");
 }

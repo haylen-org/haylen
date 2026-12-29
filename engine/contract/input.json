@@ -474,7 +474,12 @@
             {
               "name": "duration",
               "type": "f32",
-              "documentation": "The seconds since the finger touched the screen."
+              "documentation": "The seconds since the frame in which the finger touched the screen, and the seconds that it stayed down once it lifted."
+            },
+            {
+              "name": "travel",
+              "type": "f32",
+              "documentation": "The farthest that the finger was from where it touched the screen, also between two frames, in the units of the design of the app."
             }
           ]
         },

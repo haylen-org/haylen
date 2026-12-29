@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8557648eb79784a05ab2f263b38fe40348f1be50fc76ab3bd026689372eb59df`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e8391ecf9c12aa62887c7ab1a9b429357a966f061f6326328dc93e472fd85fd3`.
 #pragma once
 
 #include <cstddef>
@@ -50,7 +50,7 @@ class ScriptedRecognizerProvider final : public haylen::input::RecognizerProvide
 
   private:
     static void pushInputRecognizerFinger(lua_State* L, const haylen::input::RecognizerClient::Finger& value) {
-        lua_createtable(L, 0, 5);
+        lua_createtable(L, 0, 6);
         haylen::lua::Stack::push(L, value.id);
         lua_setfield(L, -2, "id");
         haylen::lua::Stack::push(L, value.position);
@@ -61,6 +61,8 @@ class ScriptedRecognizerProvider final : public haylen::input::RecognizerProvide
         lua_setfield(L, -2, "phase");
         haylen::lua::Stack::push(L, value.duration);
         lua_setfield(L, -2, "duration");
+        haylen::lua::Stack::push(L, value.travel);
+        lua_setfield(L, -2, "travel");
     }
 
     static void pushInputRecognizerFingerList(lua_State* L, std::span<const HaylenInputRecognizerFinger> items) {

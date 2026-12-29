@@ -9,6 +9,7 @@
 
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Settings.hpp"
+#include "haylen/platform/InputClock.hpp"
 
 namespace haylen::input {
 
@@ -74,11 +75,10 @@ GestureRecognizer::Settings GestureRecognizer::getSettings() const {
     return acting;
 }
 
-void GestureRecognizer::update(const Input& input, float deltaSeconds, float systemInterval) {
+void GestureRecognizer::update(const Input& input, float systemInterval) {
     gestures.clear();
     settings = getSettings();
     const PressSeries series = settings.getPressSeries(systemInterval);
-    time += deltaSeconds;
 
     // Long presses fire while the pointer is still down, so a menu can open under the finger.
     // clang-format off
@@ -91,39 +91,37 @@ void GestureRecognizer::update(const Input& input, float deltaSeconds, float sys
     // clang-format on
 
     // A finger can land and lift within one frame, so a new pointer always starts from where the touch began. Touches keep the order they began in, so an id the platform reuses within one frame ends its old pointer before the new one starts.
-    for (const Touch& touch : input.getTouches()) {
-        Pointer& pointer = pointers.try_emplace(touch.id, Pointer{.start = touch.startPosition}).first->second;
-        moveTo(pointer, touch.position);
+    // clang-format off
+    const auto read = [this, &pressLong](const Touch& touch, Pointer& pointer, const PressSeries::Limits& limits, bool finger) {
+        pointer.position = touch.position;
         pointer.duration = touch.duration;
+        pointer.travelled = pointer.travelled || touch.travel > settings.tapMaxMovement;
         if (touch.isActive()) {
             pressLong(pointer);
-            continue;
+            return true;
         }
 
         // A cancelled touch was taken away from the app, so it never ends as a tap or a swipe.
         if (touch.phase == TouchPhase::Ended) {
-            finish(pointer, series.finger);
+            finish(pointer, {.time = platform::InputClock::toSeconds(touch.time), .position = touch.position, .finger = finger}, limits);
         }
 
-        pointers.erase(touch.id);
-    }
-
-    if (settings.mouse && input.getTouches().empty()) {
-        if (input.isMousePressed(MouseButton::Left)) {
-            mouse = Pointer{.start = input.getMousePosition(), .position = input.getMousePosition(), .duration = 0.0F, .longPressed = false};
-        } else if (mouse) {
-            moveTo(*mouse, input.getMousePosition());
-            mouse->duration += deltaSeconds;
+        return false;
+    };
+    // clang-format on
+    for (const Touch& touch : input.getTouches()) {
+        if (!read(touch, pointers.try_emplace(touch.id, Pointer{.start = touch.startPosition}).first->second, series.finger, true)) {
+            pointers.erase(touch.id);
         }
     }
 
-    if (mouse) {
-        if (input.isMouseReleased(MouseButton::Left)) {
-            finish(*mouse, series.mouse);
-            mouse.reset();
-        } else {
-            pressLong(*mouse);
-        }
+    const Touch* press = input.findMousePress();
+    if (settings.mouse && input.getTouches().empty() && press != nullptr && input.isMousePressed(MouseButton::Left)) {
+        mouse = Pointer{.start = press->startPosition};
+    }
+
+    if (mouse && (press == nullptr || !read(*press, *mouse, series.mouse, false))) {
+        mouse.reset();
     }
 
     recognizePinch(input);
@@ -135,13 +133,8 @@ void GestureRecognizer::cancel() noexcept {
     pinch.reset();
 }
 
-// A pointer that once went farther than a tap moves stays a drag, even when it comes back to where it began.
-void GestureRecognizer::moveTo(Pointer& pointer, math::Vec2 position) const noexcept {
-    pointer.position = position;
-    pointer.travelled = pointer.travelled || math::Vec2::distance(pointer.start, position) > settings.tapMaxMovement;
-}
-
-void GestureRecognizer::finish(const Pointer& pointer, const PressSeries::Limits& limits) {
+// The taps of a finger and the clicks of the mouse never pair with each other.
+void GestureRecognizer::finish(const Pointer& pointer, const Tap& tap, const PressSeries::Limits& limits) {
     if (pointer.shared) {
         return;
     }
@@ -150,12 +143,12 @@ void GestureRecognizer::finish(const Pointer& pointer, const PressSeries::Limits
     const float moved = delta.getLength();
     if (!pointer.longPressed && !pointer.travelled && pointer.duration <= settings.tapMaxDuration) {
         gestures.push_back({.type = Gesture::kTap, .position = pointer.position});
-        const bool twice = lastTap && limits.joins(time - lastTap->first, pointer.position - lastTap->second);
+        const bool twice = lastTap && lastTap->finger == tap.finger && limits.joins(tap.time - lastTap->time, tap.position - lastTap->position);
         if (twice) {
             gestures.push_back({.type = Gesture::kDoubleTap, .position = pointer.position});
             lastTap.reset();
         } else {
-            lastTap = std::pair{time, pointer.position};
+            lastTap = tap;
         }
 
         return;
