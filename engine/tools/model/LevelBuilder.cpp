@@ -302,7 +302,7 @@ float LevelBuilder::findMovedTextures(const graphics3d::MeshData3D& mesh, const 
     for (const Sample& sample : surface.samples) {
         const std::optional<Look> before = look(mesh, surface.shape, sample, distance);
         const std::optional<Look> after = look(mesh, level, sample, distance);
-        moved += before && after && before->part == after->part && math::Vec2::distance(before->uv, after->uv) > kSlide + before->uvPerMeter * distance * 4.0F ? 1 : 0;
+        moved += before && after && before->part == after->part && math::Vec2::distance(before->uv, after->uv) > kSlide + before->uvPerMeter * distance * 4.0F ? 1U : 0U;
     }
 
     return static_cast<float>(moved) / static_cast<float>(std::max<std::size_t>(surface.samples.size(), 1));

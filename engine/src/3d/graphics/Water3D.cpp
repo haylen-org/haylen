@@ -475,9 +475,9 @@ bool Water3D::State::isInSight(const RenderWorld3D::View& view) {
     const math::Frustum3D frustum = math::Frustum3D::fromMatrix(viewProjection, math::Mat4::DepthRange::ZeroToOne);
     // clang-format off
     return std::ranges::any_of(places, [&instances, &camera, &frustum](std::size_t place) {
-        const bool shown = instances.visible[place] != 0 && (instances.layers[place] & camera.layers) != 0;
+        const bool drawn = instances.visible[place] != 0 && (instances.layers[place] & camera.layers) != 0;
         const bool reached = instances.culled[place] == 0 || frustum.classify(instances.bounds[place]) != math::Frustum3D::Containment::Outside;
-        return shown && reached;
+        return drawn && reached;
     });
     // clang-format on
 }

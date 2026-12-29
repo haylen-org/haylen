@@ -163,7 +163,7 @@ TEST_F(RemoteFileTest, GivesEveryReaderItsBytesThroughACacheThatTheyShare) {
                     const std::size_t offset = (done + reader * kFileSize / kReaders) % kFileSize;
                     const std::size_t count = remote->read(offset, piece);
                     const std::string_view read(reinterpret_cast<const char*>(piece.data()), count);
-                    mistakes += read == std::string_view(file).substr(offset, kStep) ? 0 : 1;
+                    mistakes += read == std::string_view(file).substr(offset, kStep) ? 0U : 1U;
                 }
 
                 return mistakes;
