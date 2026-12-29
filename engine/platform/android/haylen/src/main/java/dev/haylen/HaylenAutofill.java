@@ -71,6 +71,8 @@ final class HaylenAutofill extends View {
         setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_YES);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         setFocusable(false);
+        // Android counts every view that may draw as painted, and this one covers the whole surface, so without the flag the system would blend the empty window of the activity over the app in every frame.
+        setWillNotDraw(true);
     }
 
     // Takes the fields on the screen, of which only those that hold a value of the service reach it, and keeps the field that edits while it scrolls out of sight. The service hears which fields come and go, so it knows when a form left the screen.
