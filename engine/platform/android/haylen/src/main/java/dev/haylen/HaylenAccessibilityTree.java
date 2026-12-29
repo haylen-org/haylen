@@ -397,6 +397,13 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         latest = elements;
         output = number;
         manager = view.getContext().getSystemService(AccessibilityManager.class);
+
+        // The focus of the UI often moves while a native view or a text field still holds the input focus, so the virtual views follow it once the surface has the input focus back.
+        view.setOnFocusChangeListener((focusedView, gained) -> {
+            if (gained) {
+                followInputFocus(latest.getVirtualId(focused));
+            }
+        });
     }
 
     private static State state() {
@@ -591,7 +598,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
         return !followed.isEmpty();
     }
 
-    // The node of the control that holds the focus of the UI reads as focused, as the node of a native control that holds the input focus does, so services and UI tests see where the focus is. Each update of the elements moves it, and the virtual views take the input focus only while the surface holds the focus of its window, since a native view that edits a field holds it then.
+    // The node of the control that holds the focus of the UI reads as focused, as the node of a native control that holds the input focus does, so services and UI tests see where the focus is. Each update of the elements moves it, and so does the input focus that comes back to the surface, since the virtual views take it only while the surface holds the focus of its window and not while a native view or a field that edits holds it.
     private void followInputFocus(@Nullable Integer virtualId) {
         if (!view.isFocused()) {
             return;

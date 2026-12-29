@@ -178,6 +178,31 @@ public class HaylenAccessibilityTreeTest {
         assertEquals(List.of("TYPE_WINDOW_CONTENT_CHANGED Play", "TYPE_VIEW_FOCUSED Options"), told);
     }
 
+    // A person leaves a native view with the directional pad: the UI moves its focus to a control first and the surface takes the input focus from the view afterwards, without another update of the elements.
+    @Test
+    public void tellsTheFocusedControlOnceTheSurfaceHasTheInputFocusBack() {
+        turnServicesOn();
+        List<String> told = new ArrayList<>();
+        instrumentation.runOnMainSync(() -> {
+            listenTo(told);
+            View nativeView = new View(instrumentation.getTargetContext());
+            nativeView.setFocusable(true);
+            nativeView.setFocusableInTouchMode(true);
+            ((ViewGroup) view.getParent()).addView(nativeView);
+            nativeView.layout(0, 0, 100, 100);
+            assertTrue(nativeView.requestFocus());
+        });
+
+        focused = 8;
+        replace(button(7, 0, "Play", 0, 0), button(8, 1, "Options", 60, 0));
+        assertFalse(node(virtualViewOf("Options")).isFocused());
+
+        told.clear();
+        instrumentation.runOnMainSync(() -> assertTrue(view.requestFocus()));
+        assertTrue(node(virtualViewOf("Options")).isFocused());
+        assertTrue(told.contains("TYPE_VIEW_FOCUSED Options"));
+    }
+
     // A view that tells its node whether it takes the focus, as every view does once a window holds it, which no test here has.
     private static final class SurfaceStandIn extends View {
         SurfaceStandIn(Context context) {
