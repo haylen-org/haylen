@@ -231,7 +231,7 @@
                 "reload": {"enum": ["module", "restart"]},
                 "collector": {"enum": ["engine", "app"]},
                 "executionBudget": {"type": "number", "minimum": 0.1, "maximum": 600},
-                "memoryBudget": {"type": "number", "minimum": 16, "maximum": 4096},
+                "memoryBudget": {"type": "integer", "minimum": 16777216, "maximum": 4294967296},
                 "hashSeed": {"type": "integer", "minimum": 0, "maximum": 4294967295}
             }
         },

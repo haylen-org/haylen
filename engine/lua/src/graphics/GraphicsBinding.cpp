@@ -462,22 +462,22 @@ int GraphicsBinding::trim(lua_State* L) {
     return 0;
 }
 
-// Sets the most memory that the levels of the streamed textures and meshes take with `graphics.setStreaming({budget})`, in megabytes.
+// Sets the most memory that the levels of the streamed textures and meshes take with `graphics.setStreaming({budget})`, in bytes.
 int GraphicsBinding::setStreaming(lua_State* L) {
-    double budget = static_cast<double>(haylen::graphics::Device::kStreamingBudget) / kMegabyte;
+    std::size_t budget = haylen::graphics::Device::kStreamingBudget;
     lua::Options(L, 1, {kStreamingFields}).read("budget", budget);
-    if (!(budget >= 0.0) || budget > kMaxStreamingBudget) {
-        throw std::invalid_argument(std::format("The \"budget\" of the streamed textures and meshes must be from 0 to {} megabytes.", kMaxStreamingBudget));
+    if (budget > kMaxStreamingBudget) {
+        throw std::invalid_argument(std::format("The \"budget\" of the streamed textures and meshes must be from 0 to {} bytes.", kMaxStreamingBudget));
     }
 
-    lua::Runtime::getEngine(L).getGraphics().setStreamingBudget(static_cast<std::size_t>(budget * kMegabyte));
+    lua::Runtime::getEngine(L).getGraphics().setStreamingBudget(budget);
     return 0;
 }
 
 int GraphicsBinding::streaming(lua_State* L) {
     const haylen::graphics::Device::StreamingStats stats = lua::Runtime::getEngine(L).getGraphics().getStreaming();
     lua_createtable(L, 0, 8);
-    lua::Stack::push(L, static_cast<double>(stats.budget) / kMegabyte);
+    lua::Stack::push(L, stats.budget);
     lua_setfield(L, -2, "budget");
     lua::Stack::push(L, stats.bytes);
     lua_setfield(L, -2, "bytes");

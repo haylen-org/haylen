@@ -165,12 +165,12 @@ Sets how the [streamed textures and meshes](../graphics/rendering.md#streaming) 
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `budget` | number | `256` | The most memory that the levels of the streamed textures and meshes take, in megabytes, from 0 to 1048576. The smallest levels of every one always stay. |
+| `budget` | integer | `268435456` | The most bytes that the levels of the streamed textures and meshes take, 256 MB by default, from 0 to 1099511627776. The smallest levels of every one always stay. |
 
 ```lua
 local graphics = require('haylen.graphics')
 
-graphics.setStreaming({budget = 384})
+graphics.setStreaming({budget = 384 * 1024 * 1024})
 ```
 
 #### graphics.streaming()
@@ -179,7 +179,7 @@ Returns a table with what the streamed textures and meshes hold and need.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `budget` | number | The budget in megabytes. |
+| `budget` | integer | The budget in bytes. |
 | `bytes` | integer | The bytes of the levels that they hold, with the ones on their way and the ones that the GPU still reads. |
 | `wantedBytes` | integer | The bytes that they would hold with every level that the last frames asked for. A value above the budget means that some draw softer or simpler. |
 | `textures` | integer | The count of the streamed textures. |
@@ -2550,7 +2550,7 @@ These messages come from the functions and methods of the module.
 | --- | --- |
 | `The app is in the background, where this system runs no work on the GPU, and <count> passes or <count> megabytes of writes wait already. Stop stepping simulations, dispatching compute programs and writing buffers and images when the app hears "appBackground", and go on when it hears "appActive".` | A step, a dispatch, a copy or a write passed the bound of the [work that waits in the background](../graphics/shaders.md#work-in-updates-that-draw-nothing). |
 | `Texture dimensions must be positive.` | A texture or render target has a size of 0 or less. |
-| `The "budget" of the streamed textures and meshes must be from 0 to 1048576 megabytes.` | The `budget` of `graphics.setStreaming` is out of range. |
+| `The "budget" of the streamed textures and meshes must be from 0 to 1099511627776 bytes.` | The `budget` of `graphics.setStreaming` is out of range. |
 | `The pixels that a texture covers on the screen must be more than 0.` | The `pixels` of `texture:requestLevels` are 0 or less. |
 | `A texture that streams its levels has no views, since its image changes with the levels that it holds. Load it without "stream" to make views of it.` | The method `texture:view` got a streamed texture. |
 | `The texture "<path>" streams its levels and holds them from the level <first> on, so the level <level> cannot be read. Ask for it with "requestLevels" in every frame until it arrived.` | A read of a streamed texture names a level that it does not hold. |

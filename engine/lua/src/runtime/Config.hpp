@@ -58,9 +58,9 @@ struct Config {
     static constexpr double kMinExecutionBudget = 0.1;
     static constexpr double kMaxExecutionBudget = 600.0;
 
-    // The bounds of `lua.memoryBudget` in megabytes.
-    static constexpr double kMinMemoryBudget = 16.0;
-    static constexpr double kMaxMemoryBudget = 4096.0;
+    // The bounds of `lua.memoryBudget` in bytes.
+    static constexpr double kMinMemoryBudget = 16.0 * 1024.0 * 1024.0;
+    static constexpr double kMaxMemoryBudget = 4096.0 * 1024.0 * 1024.0;
 
     // Reads every present field of the section and validates it. Throws `std::invalid_argument` with the offending field on bad values.
     [[nodiscard]] static Config fromJson(const haylen::core::Json& section);

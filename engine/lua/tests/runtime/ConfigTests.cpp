@@ -41,7 +41,7 @@ class ConfigTest : public ::testing::Test {
 };
 
 TEST_F(ConfigTest, ReadsTheLuaSectionOfTheApp) {
-    const haylen::core::AppConfig app = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"lua": {"autoloads": ["state.player"], "reload": "restart", "collector": "app", "executionBudget": 2.5, "memoryBudget": 64, "hashSeed": 4294967295}})"), kSections);
+    const haylen::core::AppConfig app = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"lua": {"autoloads": ["state.player"], "reload": "restart", "collector": "app", "executionBudget": 2.5, "memoryBudget": 67108864, "hashSeed": 4294967295}})"), kSections);
     const Config config = Config::fromConfig(app);
 
     EXPECT_EQ(config.autoloads, std::vector<std::string>{"state.player"});
@@ -68,7 +68,7 @@ TEST_F(ConfigTest, RefusesWrongValuesWithTheirKey) {
     EXPECT_EQ(refusal(R"({"reload": "always"})"), "The key \"lua.reload\" of \"haylen.json\" needs \"module\" or \"restart\", not \"always\".");
     EXPECT_EQ(refusal(R"({"executionBudget": 0.05})"), "The key \"lua.executionBudget\" of \"haylen.json\" needs a number of seconds from 0.1 to 600, not 0.05.");
     EXPECT_EQ(refusal(R"({"executionBudget": "5"})"), "The key \"lua.executionBudget\" of \"haylen.json\" needs a number, not \"5\".");
-    EXPECT_EQ(refusal(R"({"memoryBudget": 8192})"), "The key \"lua.memoryBudget\" of \"haylen.json\" needs a number of megabytes from 16 to 4096, not 8192.");
+    EXPECT_EQ(refusal(R"({"memoryBudget": 256})"), "The key \"lua.memoryBudget\" of \"haylen.json\" needs a number of bytes from 16777216 to 4294967296, not 256.");
     EXPECT_EQ(refusal(R"({"hashSeed": 4294967296})"), "The key \"lua.hashSeed\" of \"haylen.json\" needs a whole number from 0 to 4294967295, not 4294967296.");
     EXPECT_EQ(refusal(R"({"hashSeed": -1})"), "The key \"lua.hashSeed\" of \"haylen.json\" needs a whole number from 0 to 4294967295, not -1.");
     EXPECT_EQ(refusal(R"({"hashSeed": 1.5})"), "The key \"lua.hashSeed\" of \"haylen.json\" needs a whole number, not 1.5.");
@@ -81,8 +81,8 @@ TEST_F(ConfigTest, TheApplicationValidatesTheSectionAndScriptsReadIt) {
     Application application;
     EXPECT_THROW(application.configure(wrong), std::invalid_argument);
 
-    test::LuaFixture fixture({{"haylen.json", R"({"name": "Lua Config", "identifier": "com.haylen.app.tests", "lua": {"memoryBudget": 256}})"}, {"source/main.lua", ""}});
-    EXPECT_EQ(fixture.lua("local lua = require('haylen').config.lua return lua.memoryBudget .. ' ' .. lua.reload .. ' ' .. #lua.autoloads"), "256.0 module 0");
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Lua Config", "identifier": "com.haylen.app.tests", "lua": {"memoryBudget": 268435456}})"}, {"source/main.lua", ""}});
+    EXPECT_EQ(fixture.lua("local lua = require('haylen').config.lua return lua.memoryBudget .. ' ' .. lua.reload .. ' ' .. #lua.autoloads"), "268435456 module 0");
 }
 
 // The seed of the hashes of strings sets the order that `pairs` visits string keys in, which is the same on every platform, and another seed visits them in another order.

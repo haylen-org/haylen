@@ -54,7 +54,6 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
     const std::filesystem::path path(lua::Stack::read<std::string_view>(L, 1));
     EmbeddedRuntime::Options options;
     std::optional<double> seconds;
-    std::optional<double> megabytes;
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kRuntimeOptions});
     if (fields) {
         fields->read("width", options.size.x);
@@ -64,7 +63,7 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
         fields->read("arguments", options.arguments);
         fields->read("nativeAccess", options.nativeAccess);
         fields->read("executionBudget", seconds);
-        fields->read("memoryBudget", megabytes);
+        fields->read("memoryBudget", options.budget.memory);
         fields->read("bus", options.bus);
         fields->read("developmentServer", options.developmentServer);
         fields->read("console", options.console);
@@ -72,10 +71,6 @@ int EmbeddedRuntimeBinding::newRuntime(lua_State* L) {
 
     if (seconds) {
         options.budget.time = std::chrono::milliseconds(std::llround(*seconds * 1000.0));
-    }
-
-    if (megabytes) {
-        options.budget.memory = static_cast<std::uint64_t>(std::llround(*megabytes * 1024.0 * 1024.0));
     }
 
     const int owner = lua::Owners::pushOwner(L, fields);

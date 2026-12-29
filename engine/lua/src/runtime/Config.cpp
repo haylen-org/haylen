@@ -23,8 +23,8 @@ Config Config::fromJson(const haylen::core::Json& section) {
         config.executionBudget = std::chrono::milliseconds(std::llround(readWithin(*seconds, kMinExecutionBudget, kMaxExecutionBudget, "seconds") * 1000.0));
     }
 
-    if (const std::optional<haylen::core::JsonReader> megabytes = reader.find("memoryBudget")) {
-        config.memoryBudget = static_cast<std::uint64_t>(std::llround(readWithin(*megabytes, kMinMemoryBudget, kMaxMemoryBudget, "megabytes") * 1024.0 * 1024.0));
+    if (const std::optional<haylen::core::JsonReader> bytes = reader.find("memoryBudget")) {
+        config.memoryBudget = static_cast<std::uint64_t>(std::llround(readWithin(*bytes, kMinMemoryBudget, kMaxMemoryBudget, "bytes")));
     }
 
     reader.readInto("reload", config.reload);
@@ -39,7 +39,7 @@ Config Config::fromConfig(const haylen::core::AppConfig& config) {
 }
 
 haylen::core::Json Config::toJson() const {
-    haylen::core::Json json{{"autoloads", autoloads}, {"reload", haylen::core::EnumNames<haylen::lua::Config::Reload>::name(reload)}, {"collector", haylen::core::EnumNames<haylen::lua::Config::Collector>::name(collector)}, {"executionBudget", static_cast<double>(executionBudget.count()) / 1000.0}, {"memoryBudget", static_cast<double>(memoryBudget) / (1024.0 * 1024.0)}};
+    haylen::core::Json json{{"autoloads", autoloads}, {"reload", haylen::core::EnumNames<haylen::lua::Config::Reload>::name(reload)}, {"collector", haylen::core::EnumNames<haylen::lua::Config::Collector>::name(collector)}, {"executionBudget", static_cast<double>(executionBudget.count()) / 1000.0}, {"memoryBudget", memoryBudget}};
     if (hashSeed) {
         json["hashSeed"] = *hashSeed;
     }

@@ -37,6 +37,7 @@ StreamedDetail.walk = {height = 1.55, from = 4, to = -10.4, seconds = 14}
 -- The pixels along each side of a whole glaze, and the megabytes of the budget at the start.
 StreamedDetail.texels = 512
 StreamedDetail.budget = 8
+StreamedDetail.megabyte = 1024 * 1024
 
 StreamedDetail.claim = 'The vase beside the visitor shows all of its detail'
 
@@ -46,7 +47,7 @@ function StreamedDetail:enter()
     self.appBudget = graphics.streaming().budget
     self.budget = StreamedDetail.budget
     self.time, self.place, self.byHand, self.lines = 0, 0, false, true
-    graphics.setStreaming({budget = self.budget})
+    graphics.setStreaming({budget = self.budget * StreamedDetail.megabyte})
 
     local world = scene.world(self)
     self.world = graphics3d.renderWorld(world)
@@ -130,7 +131,7 @@ end
 
 function StreamedDetail:setBudget(value)
     self.budget = value
-    graphics.setStreaming({budget = value})
+    graphics.setStreaming({budget = value * StreamedDetail.megabyte})
     self:showCode()
 end
 
@@ -143,7 +144,7 @@ end
 -- The code card shows the calls with the budget that the person set.
 function StreamedDetail:showCode()
     self:setCode(string.format([[
-graphics.setStreaming({budget = %.1f}) -- Megabytes for every streamed texture and mesh.
+graphics.setStreaming({budget = %.1f * 1024 * 1024}) -- Bytes for every streamed texture and mesh.
 local vases = assets.load('%s', nil, {stream = true})
 vases:instantiate(tree)
 for _, mesh in ipairs(vases.meshes) do
@@ -176,8 +177,8 @@ function StreamedDetail:update(dt)
         self:showDetail(entry)
     end
     local streaming = graphics.streaming()
-    local megabyte = 1024 * 1024
-    self:status(string.format('Holds %.1f MB of %.1f MB, the view wants %.1f MB, loading %d', streaming.bytes / megabyte, streaming.budget, streaming.wantedBytes / megabyte, streaming.loading))
+    local megabyte = StreamedDetail.megabyte
+    self:status(string.format('Holds %.1f MB of %.1f MB, the view wants %.1f MB, loading %d', streaming.bytes / megabyte, streaming.budget / megabyte, streaming.wantedBytes / megabyte, streaming.loading))
 end
 
 -- Writes what a vase holds on its tag once it changes.

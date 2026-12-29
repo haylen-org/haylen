@@ -20,7 +20,7 @@ Makes an [`EmbeddedRuntime`](#embeddedruntime) for the app package at a path of 
 | `arguments` | list of strings | `{}` | The launch arguments of the app, which it reads with `haylen.launchArguments()`. |
 | `nativeAccess` | boolean | `false` | Whether the app reaches native code through `ffi`, `process` and `haylen.native`. It does only when the app around it reaches native code too. |
 | `executionBudget` | number | `5` | The seconds that the code of the app may run each time the engine enters it, such as for one frame, from 0.1 to 600, before the app stops with an error. |
-| `memoryBudget` | number | `256` | The megabytes that the Lua state of the app may hold, from 16 to 4096, before the app stops with an error. |
+| `memoryBudget` | integer | `268435456` | The bytes that the Lua state of the app may hold, from 16 to 4096 megabytes, before the app stops with an error. |
 | `bus` | string | `'master'` | The bus of the mixer of [`haylen.audio`](audio.md) that the sound of the app plays through. |
 | `developmentServer` | string | `''` | The address of a development server, starting with `ws://` or `wss://`, which gives the app a development session of its own with hot reload and the Lua debugger, as the [embedded apps guide](../platform/embedded-apps.md#development-and-plugins) explains. |
 | `console` | boolean | the console of the app around it | Whether the [developer console](debug.md#console) of the app runs the lines of [`runtime:runCommandAsync`](#runtimeruncommandasyncline-options). Without the option it does while the console of the app around it takes lines, in development runs and with `debug.console` of its `haylen.json`. |

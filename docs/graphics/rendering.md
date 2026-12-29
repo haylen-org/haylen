@@ -632,7 +632,7 @@ A texture of 4096 by 4096 pixels takes about 22 MB in a compressed format, and m
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 
-graphics.setStreaming({budget = 384})
+graphics.setStreaming({budget = 384 * 1024 * 1024})
 local wall = assets.texture('textures/wall.ktx2', {filter = 'linear', wrap = 'repeat', stream = true})
 local city = assets.load('models/city.glb', nil, {stream = true})
 ```

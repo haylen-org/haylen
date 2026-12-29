@@ -24,8 +24,7 @@ class GraphicsBinding final {
 
   private:
     // The memory of the streamed textures crosses in megabytes, up to one terabyte.
-    static constexpr double kMegabyte = 1024.0 * 1024.0;
-    static constexpr double kMaxStreamingBudget = 1024.0 * 1024.0;
+    static constexpr std::size_t kMaxStreamingBudget = std::size_t{1} << 40U;
 
     static constexpr std::array<std::string_view, 8> kTextureContentFields{"fill", "pixels", "dynamic", "kind", "layers", "depth", "keepContent", "announcesLoss"};
     static constexpr std::array<std::string_view, 3> kImageTextureFields{"dynamic", "keepContent", "announcesLoss"};

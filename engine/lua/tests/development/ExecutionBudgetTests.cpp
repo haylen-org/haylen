@@ -231,7 +231,7 @@ TEST_F(ExecutionBudgetTest, CancelsAnAppThatTakesMoreMemoryThanItsBudget) {
     for (const std::string& attempt : attempts) {
         SCOPED_TRACE(attempt);
         fixture.reset();
-        fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 32)", "require('haylen.scene').push({update = function() " + attempt + " end})"), nullptr, test::LuaFixture::Options{.development = true});
+        fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 33554432)", "require('haylen.scene').push({update = function() " + attempt + " end})"), nullptr, test::LuaFixture::Options{.development = true});
         runUntilCancelled();
         EXPECT_EQ(error().getCode(), haylen::core::AppError::Code::Memory);
         EXPECT_NE(error().getMessage().find("took more than 32 MB of Lua memory in \"update\""), std::string::npos);
@@ -240,7 +240,7 @@ TEST_F(ExecutionBudgetTest, CancelsAnAppThatTakesMoreMemoryThanItsBudget) {
 
 // The engine hands the app its values outside any protected call, where a refusal of memory would end the process, so the app whose memory they fill stops with the error of its budget all the same.
 TEST_F(ExecutionBudgetTest, CancelsAnAppWhoseMemoryTheValuesOfTheEngineFill) {
-    fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 32)", "kept = {}"), nullptr, test::LuaFixture::Options{.development = true});
+    fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 33554432)", "kept = {}"), nullptr, test::LuaFixture::Options{.development = true});
     lua_State* L = fixture->lua();
     lua_getglobal(L, "kept");
     for (int index = 1; lua_gc(L, LUA_GCCOUNT) < 33 * 1024; ++index) {
@@ -257,7 +257,7 @@ TEST_F(ExecutionBudgetTest, CancelsAnAppWhoseMemoryTheValuesOfTheEngineFill) {
 // The code that stops an app whose memory ran out runs with its whole time and room for a share of the memory budget, so the unload of its scene ends what it holds.
 TEST_F(ExecutionBudgetTest, LetsTheStopOfAnAppWhoseMemoryRanOutRun) {
     const std::string main = "kept = {} require('haylen.scene').push({update = function() while os.clock() < budgetDeadline do kept[#kept + 1] = string.rep('x', 4096) .. #kept end end, unload = function() local made = {} for index = 1, 2000 do made[index] = string.rep('u', 512) .. index end print('Unloaded with ' .. #made .. ' texts.') end})";
-    fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 32)", main), nullptr, test::LuaFixture::Options{.development = true});
+    fixture = std::make_unique<test::LuaFixture>(makeApp(R"("executionBudget": 30, "memoryBudget": 33554432)", main), nullptr, test::LuaFixture::Options{.development = true});
     runUntilCancelled();
     ASSERT_EQ(error().getCode(), haylen::core::AppError::Code::Memory);
 
@@ -270,7 +270,7 @@ TEST_F(ExecutionBudgetTest, LetsTheStopOfAnAppWhoseMemoryRanOutRun) {
 
 // Garbage that a full collection frees never runs the budget out, however much the app allocated in total. The app makes a million small tables while it starts, which a loaded machine under a sanitizer takes longer than the default time budget for, so the app takes the longest time budget that `haylen.json` allows and only the memory budget can stop it.
 TEST_F(ExecutionBudgetTest, CountsOnlyTheMemoryThatStaysAfterACollection) {
-    std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {"executionBudget": 600, "memoryBudget": 32}})"}, {"source/main.lua", "for round = 1, 20 do local scratch = {} for index = 1, 50000 do scratch[index] = {index} end end done = true"}};
+    std::map<std::string, std::string> files{{"haylen.json", R"({"name": "Budget", "identifier": "com.haylen.app.budget", "lua": {"executionBudget": 600, "memoryBudget": 33554432}})"}, {"source/main.lua", "for round = 1, 20 do local scratch = {} for index = 1, 50000 do scratch[index] = {index} end end done = true"}};
     fixture = std::make_unique<test::LuaFixture>(std::move(files), nullptr, test::LuaFixture::Options{.development = true});
     EXPECT_EQ(fixture->engine().getError(), nullptr) << fixture->engine().getError()->what();
     EXPECT_EQ(fixture->lua("return done"), "true");

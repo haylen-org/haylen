@@ -55,7 +55,7 @@ A large model takes most of its memory for detail that shows only from close by.
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 
-graphics.setStreaming({budget = 384})
+graphics.setStreaming({budget = 384 * 1024 * 1024})
 local city = assets.load('models/city.glb', nil, {stream = true})
 city:instantiate(tree)
 ```
