@@ -171,8 +171,11 @@ class GpuPathTracer3DTest : public test::Renderer3DFixture {
         return sum * (1.0F / static_cast<float>(side * side));
     }
 
-    // Expects both images to hold the same colors away from the edges of the surfaces, which the paths of a pixel blend and the raster cuts.
-    static void expectSameSurfaces(const graphics::Device::TargetLight& traced, const graphics::Device::TargetLight& drawn, std::string_view what) {
+    // Traces the view and then draws its surfaces, and expects both images to hold the same colors away from the edges of the surfaces, which the paths of a pixel blend and the raster cuts.
+    void expectSameSurfaces(std::string_view what) {
+        const graphics::Device::TargetLight traced = trace({.samples = 4, .denoise = false});
+        const graphics::Device::TargetLight drawn = drawSurfaces();
+
         int compared = 0;
         int different = 0;
         for (int y = 1; y < kSize - 1; ++y) {
@@ -214,15 +217,15 @@ TEST_P(GpuPathTracer3DTest, ShowsTheSurfacesWhereTheRasterDrawsThem) {
     static_cast<void>(add(Primitives3D::sphere({.radius = 0.6F}), {.model = Material3D::Model::Unlit, .baseColor = {0.2F, 0.8F, 0.3F, 1.0F}}, placedAt({0.6F, 0.3F, -0.5F})));
     static_cast<void>(add(Primitives3D::box({.size = {2.4F, 0.3F, 0.3F}}), {.model = Material3D::Model::Normal}, placedAt({0.0F, 0.1F, 0.0F})));
 
-    expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The perspective");
+    expectSameSurfaces("The perspective");
 
     camera.projection = Camera3D::Projection::Orthographic;
     camera.orthographicSize = 4.0F;
-    expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The orthographic view");
+    expectSameSurfaces("The orthographic view");
 
     camera.projection = Camera3D::Projection::Frustum;
     camera.edges = {.left = -0.7F, .right = 0.3F, .bottom = -0.4F, .top = 0.6F};
-    expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The frustum");
+    expectSameSurfaces("The frustum");
 }
 
 // A texture projected on the planes of the world or of a mesh shows on every side of a box as the raster shows it, also on a mirrored box in a world whose origin moved.
@@ -246,7 +249,7 @@ TEST_P(GpuPathTracer3DTest, ProjectsTexturesAsTheRasterDoes) {
             camera.position = {side * 1.6F, side * 1.8F, side * 2.6F};
             camera.rotation = math::Quat::lookRotation(camera.position * -1.0F, math::Vec3::up());
             static_cast<void>(add(Primitives3D::box({.size = {2.0F, 2.0F, 2.0F}}), {.model = Material3D::Model::Unlit, .baseColorTexture = quarters, .projection = projection, .projectionScale = 0.45F}, math::Mat4::compose({}, math::Quat::identity(), {side, 1.0F, 1.0F})));
-            expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), side > 0.0F ? "The front, the right and the top" : "The back, the left and the bottom");
+            expectSameSurfaces(side > 0.0F ? "The front, the right and the top" : "The back, the left and the bottom");
         }
     }
 }
@@ -260,11 +263,11 @@ TEST_P(GpuPathTracer3DTest, LaysTheFogOfTheViewOverTheImage) {
     static_cast<void>(add(Primitives3D::box({}), {.model = Material3D::Model::Unlit, .baseColor = {0.9F, 0.2F, 0.1F, 1.0F}}, placedAt({-0.7F, 0.0F, 0.0F})));
     static_cast<void>(add(Primitives3D::sphere({.radius = 0.6F}), {.model = Material3D::Model::Unlit, .baseColor = {0.2F, 0.8F, 0.3F, 1.0F}}, placedAt({0.6F, 0.3F, -0.5F})));
 
-    expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The perspective");
+    expectSameSurfaces("The perspective");
 
     camera.projection = Camera3D::Projection::Orthographic;
     camera.orthographicSize = 4.0F;
-    expectSameSurfaces(trace({.samples = 4, .denoise = false}), drawSurfaces(), "The orthographic view");
+    expectSameSurfaces("The orthographic view");
 }
 
 // A white matte ball, a white metal one and a white glossy one send back all the light of an even sky, so none shows before it.
