@@ -1,4 +1,10 @@
 {
   "version": 48,
-  "digest": "a0bd49c6672c239f471c2c662b24d2fe90e243cd77944c36f3c355372b488271"
+  "digest": "a0bd49c6672c239f471c2c662b24d2fe90e243cd77944c36f3c355372b488271",
+  "fields": {
+    "haylen.test.Commissions.Finished": 1,
+    "haylen.test.Commissions.Order": 2,
+    "haylen.test.Painter.Stroke": 1,
+    "haylen.test.Painters.Record": 2
+  }
 }

@@ -24,7 +24,7 @@ class ContractRules:
     OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains", "getInner", "getInnerObject", "findMissing", "findMismatch"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
     # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
-    SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider", "fails": "failure without the function"}
+    SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider", "zero": "meaning of zero", "fails": "failure without the function"}
     # The kinds of numbers, by the Python types of a value of each.
     NUMBERS: ClassVar[dict[str, type]] = {**dict.fromkeys(("i32", "u32", "i64", "u64"), int), **dict.fromkeys(("f32", "f64"), (int, float))}
     # The kinds of the first parameter that names the object of a registration, a handle or the number of a node tree.
@@ -38,6 +38,7 @@ class ContractRules:
     def problems(self) -> list[str]:
         found: list[str] = []
         found += self.unique_problems()
+        found += self.zero_problems()
         for file, document in self.description.contexts:
             found += self.type_problems(file, document)
             found += self.kernel_problems(file, document)
@@ -327,6 +328,16 @@ class ContractRules:
                         if name not in optional
                     ]
         return found
+
+    def zero_problems(self) -> list[str]:
+        """A plugin that does not know a field that joined a struct later leaves it at zero, so each such field says what its zero means, which is what the struct meant without the field."""
+        return [
+            f'The file `{entry.file}` adds the field "{field["name"]}" to {entry.described()}, which plugins that do not know the field leave at zero, without the key "zero". Give the zero the meaning that the struct has without the field, and say it in "zero" with a sentence, such as "With 0, the sound keeps its own pitch.".'
+            for name, first in self.description.first_fields().items()
+            for entry in [self.description.entries[name]]
+            for field in entry.data["fields"][first:]
+            if "zero" not in field
+        ]
 
     def capability_problems(self, file: str, document: dict[str, Any]) -> list[str]:
         """A capability is a boolean field of the struct that its interface names, with the words that say what a backend without it lacks."""

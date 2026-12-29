@@ -56,6 +56,10 @@
         "type": {"$ref": "#/$defs/type"},
         "optional": {"$ref": "#/$defs/optional"},
         "taken": {"$ref": "#/$defs/taken"},
+        "zero": {
+          "$ref": "#/$defs/documentation",
+          "description": "What the zero of the field means, `false`, an empty text or nothing for a field of another kind, which every field that joins a struct later gives, since a plugin that does not know the field leaves it at zero."
+        },
         "lacks": {
           "type": "string",
           "minLength": 1,

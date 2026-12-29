@@ -202,9 +202,17 @@ An object with the function `release` that a call returns belongs to the caller,
 "returns": {"type": "object<Peer>", "borrowed": true, "documentation": "The peer, which the caller never releases and which stays valid while it is shared."}
 ```
 
-Every struct starts with a `HaylenStruct` header with its type, its flags and `next`, a chain of extension structs, so a struct gains fields in a later version without breaking a plugin built against an earlier one. The type of a struct is the FNV-1a hash of its qualified name, such as `haylen.core.Memory.Usage`, in the constant `HAYLEN_CORE_MEMORY_USAGE_TYPE`, which the struct of the client holds as `kType` with the name in `kTypeName`.
+Every struct starts with a `HaylenStruct` header with its type, its flags and `next`, a chain of extension structs, in which a call carries what the struct itself does not hold.
 
-No side reads a struct of another type, in every build. The generated provider refuses a call that passes one with `invalid` and a sentence that names the struct, before the provider runs. The arguments of a callback and the items of a sink arrive by a pointer that tells nothing of the struct behind it, so the C++ layer reads them with `core::ContractStruct::read`, which throws a `ContractError` with `HAYLEN_RESULT_INVALID` for another struct: a callback of `ContractCallback::make` checks its arguments with it, and a sink reads each item with it. The header holds no size, since a struct grows only through its chain.
+A struct grows by a new field at its end. The source of a plugin that does not know the field compiles as before and leaves it at zero, so the zero of a new field always means what the struct meant without it. Such a field says so in the key `zero`, a sentence that the reference shows after its documentation, and the generator refuses a field that joined its struct later and has none. The file `contract.json` records how many fields each struct had when it joined the contract, and that is how the generator tells.
+
+```json
+{"name": "pitch", "type": "f32", "zero": "With 0, the sound keeps its own pitch.", "documentation": "The pitch, 1 for the one of the sound."}
+```
+
+The type of a struct is the FNV-1a hash of its qualified name, such as `haylen.core.Memory.Usage`, in the constant `HAYLEN_CORE_MEMORY_USAGE_TYPE`, which the struct of the client holds as `kType` with the name in `kTypeName`.
+
+No side reads a struct of another type, in every build. The generated provider refuses a call that passes one with `invalid` and a sentence that names the struct, before the provider runs. The arguments of a callback and the items of a sink arrive by a pointer that tells nothing of the struct behind it, so the C++ layer reads them with `core::ContractStruct::read`, which throws a `ContractError` with `HAYLEN_RESULT_INVALID` for another struct: a callback of `ContractCallback::make` checks its arguments with it, and a sink reads each item with it. The header holds no size, since a plugin runs only on the version of the contract that built it, so both sides hold the same struct.
 
 A struct that nobody filled means the same in C and in C++. The structs of the clients start with the zeros that a struct of C starts with, so a color is transparent, even though `math::Color{}` is white, and a plugin of C++ sets the color of what it draws as one of C does. A quaternion of only zeros is no rotation, so it stands for no turn.
 
@@ -249,8 +257,9 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - A registration says with the key `registration` what it belongs to, `object` only where its first parameter names an object and `service` only where it names none, and names the errors `invalid` and `stale`.
 - A function of an interface or of a service may be `optional`, and `release` never is. Its answer is a value of its type, one that returns something says what an app sees then, one with `fails` names the error `unsupported`, and one that returns a variant takes only `fails`. The lists `requiresOne` and `together` name optional functions alone.
 - A capability of a function is a field of the struct that `capabilities` of its interface names, whose type is `bool` and which gives `lacks`.
+- A field that joined its struct after the struct joined the contract says in `zero` what its zero means, which is what the struct means without the field.
 - A service with `absent` names the error `unsupported` in every function that can fail, which its client throws where no plugin provides the service.
-- Every documentation, and the sentences of `absent` and `fails`, is a sentence that starts with a capital letter or a backtick and ends with a period.
+- Every documentation, and the sentences of `absent`, `zero` and `fails`, is a sentence that starts with a capital letter or a backtick and ends with a period.
 - Every field of an event takes a kind that a property of the type registry holds: `bool`, `i32`, `u32`, `i64`, `u64`, `f32`, `f64`, `string`, `vec2`, `vec3`, `vec4`, `dvec3`, `quat` or `color`.
 - No two events of the description share a name, which names one type of the type registry, and no two contexts name one Lua module.
 
@@ -419,7 +428,7 @@ The folder `engine/tests/data/contract/description` holds a description of the t
 
 ## The version and the checks
 
-The file `engine/contract/contract.json` holds the version of the contract and the digest of the contract, the SHA-256 of every file of the description and of the hand-written headers that every engine part compiles in: `HaylenContract.h`, the headers `haylen/core/Contract*.hpp` and what they include, such as `Variant.hpp` and the vectors of `haylen/math/`. It also covers the C headers and the clients and providers that the generator writes, so a generator that writes other code grows the version too, while one that writes the same code does not. A prebuilt part carries their inline code and their layouts, so it runs only on an engine that holds the same ones. The command `haylen engine contract` grows the version when the digest changed, writes the generated files, formats them with `clang-format` and removes the generated files that no entry names anymore.
+The file `engine/contract/contract.json` holds the version of the contract, the number of fields that each struct had when it joined it, and the digest of the contract, the SHA-256 of every file of the description and of the hand-written headers that every engine part compiles in: `HaylenContract.h`, the headers `haylen/core/Contract*.hpp` and what they include, such as `Variant.hpp` and the vectors of `haylen/math/`. It also covers the C headers and the clients and providers that the generator writes, so a generator that writes other code grows the version too, while one that writes the same code does not. A prebuilt part carries their inline code and their layouts, so it runs only on an engine that holds the same ones. The command `haylen engine contract` grows the version when the digest changed, writes the generated files, formats them with `clang-format` and removes the generated files that no entry names anymore.
 
 ```sh
 haylen engine contract

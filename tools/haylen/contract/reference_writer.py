@@ -187,5 +187,5 @@ class ReferenceWriter:
     def struct(self, context: str, owner: str | None, struct: dict[str, Any], word: str = "struct") -> list[str]:
         local = f"{owner}.{struct['name']}" if owner else struct["name"]
         lines = ["", f"#### The {word} `{local}` of {context}", "", struct["documentation"], "", "| Field | Type | Description |", "| --- | --- | --- |"]
-        lines += [f"| `{field['name']}` | `{ReferenceWriter.value_type(field)}` | {field['documentation']} |" for field in struct["fields"]]
+        lines += [f"| `{field['name']}` | `{ReferenceWriter.value_type(field)}` | {field['documentation']}{f' {field["zero"]}' if 'zero' in field else ''} |" for field in struct["fields"]]
         return lines

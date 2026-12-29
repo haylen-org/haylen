@@ -137,6 +137,17 @@ Each platform decides on its own when a person grants a capability, such as the 
 - An error message is a complete sentence that says what was wrong and what is expected. The messages that a reference page lists are part of the API.
 - Every failure that apps tell apart takes one shape, the table `{code, message, data}`, whose stable `code`, such as `unsupported` or `timeout`, apps compare instead of the message. The errors of the bridge, the rejections of promises and the `error` events share it. A failure that nothing tells apart from the others takes the code `failed`, so every rejection has a code to read. An error that a function raises at once is a string with the line of the script that called it, such as for a wrong argument. Only a failure that the script may act on, such as an algorithm that this device cannot run, raises the table, which a binding does by throwing a `lua::CodedError` and which `tostring` reads as its message.
 
+### The plugin contract
+
+The services, interfaces and structs of the [plugin contract](contract.md) grow so that the source of every plugin goes on as it is:
+
+- A service or an interface gains a function with the key `optional`, which says what a call does where the provider lacks the function. The compiler, the plugin file of Lua and the engine ask no provider for it, and a provider of C++ or Lua that wraps a service hands it to the provider inside.
+- A struct gains a field at its end, whose zero means what the struct meant without it, as its key `zero` says. The generator refuses such a field without the key.
+- A function without a struct among its parameters gains no parameter. What it cannot take enters as a new function that takes options.
+- An enum, an event, a service, a registry and a stage are new names.
+
+The promise covers the source of a plugin, a closed plugin included, and not its binaries. A [prebuilt engine part](distribution.md#prebuilt-engine-parts) holds the layouts of the one version of the contract that built it, so its author packages it again with the SDK of each engine from the same source, and the preparation of an app names both versions when they differ.
+
 ## One vocabulary
 
 Every language of Haylen names one idea with one word, so a person who knows the C++ API reads the Lua API, the contract and the native parts of plugins without a dictionary.

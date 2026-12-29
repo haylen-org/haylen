@@ -184,6 +184,33 @@ class ContractGeneratorTest:
             'The file `test.json` names "paint" in "requiresOne" of the interface "Painter", which is no function that a provider may leave out. Name functions with the key "optional".',
         ]
 
+    def test_a_field_that_joins_a_struct_later_says_what_its_zero_means(self, tmp_path):
+        document = ContractFixture.document()
+        folder = ContractFixture.folder(tmp_path, [document])
+        generator = ContractGenerator.repository(tmp_path, BuildTools.CLANG_FORMAT.require())
+        (tmp_path / "docs" / "reference").mkdir(parents=True)
+        process = ToolingFixture(tmp_path).context.process
+        generator.generate(process)
+
+        struct = document["services"][0]["structs"][0]
+        first = len(struct["fields"])
+        struct["fields"].append({"name": "late", "type": "f32", "documentation": "The lateness."})
+        (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
+        with pytest.raises(InvalidManifestError) as raised:
+            generator.generate(process)
+        assert f'adds the field "late" to the struct "Shapes.{struct["name"]}", which plugins that do not know the field leave at zero, without the key "zero".' in raised.value.message
+
+        struct["fields"][-1]["zero"] = "With 0, the shape is on time."
+        (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
+        assert generator.generate(process)["version"] == 4
+        assert json.loads((folder / "contract.json").read_text(encoding="utf-8"))["fields"][f"haylen.test.Shapes.{struct['name']}"] == first
+        assert "| `late` | `f32` | The lateness. With 0, the shape is on time. |" in (tmp_path / "docs" / "reference" / "contract.md").read_text(encoding="utf-8")
+
+        # A struct that joins with all of its fields asks for nothing.
+        document["services"][0]["structs"].append({"name": "Fresh", "documentation": "A new struct.", "fields": [{"name": "size", "type": "f32", "documentation": "The size."}]})
+        (folder / "test.json").write_text(json.dumps(document), encoding="utf-8")
+        assert generator.generate(process)["version"] == 5
+
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):
         folder = ContractFixture.folder(tmp_path, [{"context": "Wrong", "documentation": "A context."}])
         with pytest.raises(InvalidManifestError) as raised:

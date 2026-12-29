@@ -23,7 +23,7 @@ from haylen.core.process import Process
 
 
 class ContractGenerator:
-    """Generates the C headers and the C++ layer of the plugin contract and its reference page from the description, or checks with `check` that the tree holds exactly what the description generates, that the description follows the rules of its entries, and that the version grew with every change of the description. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a test finds a file edited by hand without running the generator. The description of the tests of the engine in `engine/tests/data/contract` adds contexts to the contract of the engine, so its generator writes their layers into a folder of the tests and writes neither the version header nor the reference page."""
+    """Generates the C headers and the C++ layer of the plugin contract and its reference page from the description, or checks with `check` that the tree holds exactly what the description generates, that the description follows the rules of its entries, and that the version grew with every change of the description. The version stands in `contract.json` next to the number of fields that each struct had when it joined the contract, by which the rules know the fields that joined it later. Every generated C and C++ file starts with a line that names its description and the digest of the rest of the file, so a test finds a file edited by hand without running the generator. The description of the tests of the engine in `engine/tests/data/contract` adds contexts to the contract of the engine, so its generator writes their layers into a folder of the tests and writes neither the version header nor the reference page."""
 
     STAMP = re.compile(r'^// The command "haylen engine contract" generates this file from `([^`]+)`, and the digest of the rest of the file is `([0-9a-f]{64})`\.$')
 
@@ -100,10 +100,12 @@ class ContractGenerator:
         """Grows the version when the digest of the contract changed, writes every generated file and removes the generated files that the description no longer names."""
         description = self.load()
         digest = self.digest(description)
-        if digest != description.recorded:
-            description.version += 1
+        fields = description.first_fields()
+        if digest != description.recorded or fields != description.fields:
+            description.version += digest != description.recorded
             description.recorded = digest
-            record = {"version": description.version, "digest": digest}
+            description.fields = fields
+            record = {"version": description.version, "digest": digest, "fields": fields}
             (self.paths.description / ContractDescription.VERSION_FILE).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
         outputs = self.outputs(process, description)
         written = []
@@ -120,7 +122,7 @@ class ContractGenerator:
     def check(self, process: Process) -> dict[str, object]:
         description = self.load()
         problems = []
-        if self.digest(description) != description.recorded:
+        if self.digest(description) != description.recorded or description.first_fields() != description.fields:
             problems.append(
                 f'The description in `{self.shown(self.paths.description)}` or a header that engine parts compile in changed since version {description.version} of the contract. Run "haylen engine contract", which grows the version and generates the layers again.'
             )
