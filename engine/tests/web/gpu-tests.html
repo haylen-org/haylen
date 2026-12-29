@@ -40,6 +40,8 @@
         const output = parameters.get("output") ?? "";
         return {
           arguments: ["--gtest_color=no"],
+          // The tests run without the runtime of the engine, so the page answers what the GPU devices ask it: the machine of the tests is no phone, tablet or headset.
+          haylenRuntime: { page: { isHandheld: () => false } },
           preRun: [() => {
             ENV.HAYLEN_TEST_GRAPHICS_API = api;
             if (parameters.has("shards")) {
