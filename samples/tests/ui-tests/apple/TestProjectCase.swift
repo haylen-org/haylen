@@ -52,6 +52,41 @@ class TestProjectCase: HaylenUiTestCase {
     }
 #endif
 
+#if os(iOS) || os(tvOS)
+    // Waits until the element with the label holds the focus of UIKit, and names the element that holds it instead when it never does.
+    func waitForFocus(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR identifier == %@) AND hasFocus == true", label, label)).firstMatch
+        let focused = app.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
+        waitUntil("The element \"\(label)\" does not hold the focus of UIKit, while \"\(focused.exists ? focused.label : "nothing")\" does.", file: file, line: line) {
+            target.exists
+        }
+    }
+#endif
+
+#if os(tvOS)
+    // How long a press of the remote has to show that it acts only once, and an app that nobody touches that nothing moves.
+    static let restTime: TimeInterval = 2
+
+    func rest() {
+        RunLoop.current.run(until: Date().addingTimeInterval(Self.restTime))
+    }
+
+    // Waits until the element holds the focus of UIKit, and checks that it still does after a moment without a press.
+    func waitForRestingFocus(_ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        waitForFocus(label, file: file, line: line)
+        rest()
+        let target = app.descendants(matching: .any).matching(NSPredicate(format: "(label == %@ OR identifier == %@) AND hasFocus == true", label, label)).firstMatch
+        XCTAssertTrue(target.exists, "The element \"\(label)\" held the focus of UIKit and lost it without a press.", file: file, line: line)
+    }
+
+    // Waits until an element has a label that matches the regular expression, and checks that it still does after a moment without a press.
+    func waitForRestingLabel(_ pattern: String, file: StaticString = #filePath, line: UInt = #line) {
+        let target = waitFor(element(matching: pattern), file: file, line: line)
+        rest()
+        XCTAssertTrue(target.exists, "The element \"\(pattern)\" showed and changed without a press.", file: file, line: line)
+    }
+#endif
+
     // The card of the check with the name, in whatever state it is.
     func check(_ name: String) -> XCUIElement {
         let pattern = "(?s)(Waiting|Pass|Fail|Info|N/A): \(NSRegularExpression.escapedPattern(for: name))\\..*"

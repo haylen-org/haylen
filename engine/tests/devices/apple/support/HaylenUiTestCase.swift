@@ -203,20 +203,40 @@ class HaylenUiTestCase: XCTestCase {
     static let focusMoves = 24
     static let focusMoveTimeout: TimeInterval = 2
 
-    // Moves the focus of UIKit onto an element of the app, a control of a GUI or a native view, or of the system UI over it, pressing the arrow that points from the element that holds the focus toward it.
+    // Moves the focus of UIKit onto an element of the app, a control of a GUI or a native view, or of the system UI over it, pressing the arrow that points from the element that holds the focus toward it. An element that its area scrolled out of sight has no area, and the arrow goes down to it when a person reads it after the focused element and up otherwise.
     func focus(_ target: XCUIElement, in root: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let remote = XCUIRemote.shared
         for _ in 0..<Self.focusMoves where !target.hasFocus {
             let from = focusedFrame(in: root)
             let dx = target.frame.midX - from.midX
             let dy = target.frame.midY - from.midY
-            let direction: XCUIRemote.Button = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
+            let across: XCUIRemote.Button = abs(dx) > abs(dy) ? (dx > 0 ? .right : .left) : (dy > 0 ? .down : .up)
+            let direction = target.frame.isEmpty ? (isReadAfterFocus(target, in: root) ? .down : .up) : across
             remote.press(direction)
             let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in target.hasFocus || self.focusedFrame(in: root) != from }, object: nil)
             _ = XCTWaiter.wait(for: [moved], timeout: Self.focusMoveTimeout)
         }
         let holder = root.descendants(matching: .any).matching(NSPredicate(format: "hasFocus == true")).firstMatch
         XCTAssertTrue(target.hasFocus, "The focus does not reach \(target.description) after \(Self.focusMoves) presses of the arrows, while \(holder.exists ? "\"\(holder.label)\"" : "nothing") holds it.", file: file, line: line)
+    }
+
+    // Whether the element comes after the one that holds the focus of UIKit in the order of reading.
+    func isReadAfterFocus(_ target: XCUIElement, in root: XCUIApplication) -> Bool {
+        guard let tree = try? root.snapshot(), let goal = try? target.snapshot() else {
+            return true
+        }
+
+        var pending: [XCUIElementSnapshot] = [tree]
+        while let node = pending.popLast() {
+            if node.hasFocus {
+                return true
+            }
+            if node.label == goal.label && node.elementType == goal.elementType {
+                return false
+            }
+            pending.append(contentsOf: node.children.reversed())
+        }
+        return true
     }
 
     // The frame of the element of the app or of the system UI that holds the focus of UIKit, or an empty frame while none does.
