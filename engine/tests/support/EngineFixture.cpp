@@ -240,7 +240,7 @@ void EngineFixture::handleEvent(platform::Event event) {
 bool EngineFixture::readPackages3D() {
     const graphics3d::Shaders3D& shaders = engine().getService<graphics3d::Graphics3DPlugin>().getShaders();
     shaders.preload();
-    return frameUntil([&shaders] { return shaders.isLoaded(); });
+    return frameUntil([&shaders] { return shaders.isLoaded(); }, kCompileTimeout);
 }
 
 // Only views of the modern tier run compute programs. The handles of the programs share their pipelines with those of the renderer, which come from the same packages.
