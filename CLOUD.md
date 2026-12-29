@@ -37,7 +37,7 @@ Last updated: 2026-12-29 08:52, with a fourth Linux machine until 15:00 and the 
 
 | Status | Session | Platform | Machine type | Market | Region | Started | Ends at | What it runs | Price per hour | Cost so far |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | On demand | eastus2 | 2026-12-28 18:10 | 13:00 of 2026-12-29, by Azure | Main under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D, Vulkan and OpenGL and the Release SDK with its installer | US$0.64 | At most US$12.10 at its end |
+| 🟢 | haylen-batch-windows | 🪟 Windows, 🎮 GPU | Standard_NG8ads_V620_v1, the prepared VM with a Radeon V620 | On demand | eastus2 | 2026-12-28 18:10 | 16:00 of 2026-12-29, by Azure | Main under MSVC with warnings as errors, both test programs, the GPU tests on Direct3D, Vulkan and OpenGL and the Release SDK with its installer | US$0.64 | At most US$12.10 at its end |
 
 ### 🏠 Own Machines
 
