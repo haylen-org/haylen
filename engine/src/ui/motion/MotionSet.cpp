@@ -6,6 +6,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "haylen/math/Easing.hpp"
 #include "haylen/ui/Component.hpp"
@@ -17,7 +18,7 @@
 
 namespace haylen::ui {
 
-// The numbers of a property that moves again start from the look on the screen, and a spring takes over the speed of the numbers it moved before when their count stays the same.
+// The numbers of a property that moves again start from the look on the screen, and a spring takes over the speed of the numbers it moved before when their count stays the same. A property that already moves to the target it has now goes on in its own time, whatever else the new style changes.
 bool MotionSet::moveStyle(Component& node, const ResolvedStyle& onScreen, const ResolvedStyle& target, bool reduced) {
     Slot& slot = acquire(node);
     if (onScreen.getParts().size() != target.getParts().size()) {
@@ -25,16 +26,18 @@ bool MotionSet::moveStyle(Component& node, const ResolvedStyle& onScreen, const 
         return false;
     }
 
+    const bool goesOn = slot.styleMoving && &onScreen == &slot.shown;
     if (&onScreen != &slot.from) {
         slot.from = onScreen;
     }
 
-    slot.previous = slot.channels;
-    slot.previousVelocity = slot.velocity;
+    slot.previous.swap(slot.channels);
+    slot.previousStart.swap(slot.start);
+    slot.previousEnd.swap(slot.end);
+    slot.previousValue.swap(slot.value);
+    slot.previousVelocity.swap(slot.velocity);
+    slot.goesOn = goesOn;
     const bool heard = node.isListening(Component::Notice::TransitionEnd);
-    if (heard) {
-        slot.previousEnd = slot.end;
-    }
 
     slot.channels.clear();
     slot.start.clear();
@@ -182,11 +185,17 @@ void MotionSet::addPropertyChannels(Slot& slot, std::size_t part, bool reduced) 
 void MotionSet::addChannel(Slot& slot, Channel channel, std::span<const float> from, std::span<const float> to) {
     channel.first = static_cast<std::uint32_t>(slot.start.size());
     channel.count = static_cast<std::uint32_t>(from.size());
-    slot.start.insert(slot.start.end(), from.begin(), from.end());
     slot.end.insert(slot.end.end(), to.begin(), to.end());
-    slot.value.insert(slot.value.end(), from.begin(), from.end());
 
     const auto previous = std::ranges::find_if(slot.previous, [&channel](const Channel& entry) { return entry.part == channel.part && entry.property == channel.property && entry.styleProperty == channel.styleProperty && entry.count == channel.count; });
+    const bool morphs = channel.property == Transition::Property::Radius && !channel.styleProperty && slot.from.getParts()[channel.part].morph != nullptr;
+    if (slot.goesOn && !morphs && previous != slot.previous.end() && previous->progress.running && std::ranges::equal(std::span<const float>(slot.previousEnd).subspan(previous->first, previous->count), to)) {
+        goOn(slot, *previous, channel);
+        return;
+    }
+
+    slot.start.insert(slot.start.end(), from.begin(), from.end());
+    slot.value.insert(slot.value.end(), from.begin(), from.end());
     if (previous != slot.previous.end()) {
         const std::span<const float> carried = std::span<const float>(slot.previousVelocity).subspan(previous->first, previous->count);
         slot.velocity.insert(slot.velocity.end(), carried.begin(), carried.end());
@@ -194,6 +203,19 @@ void MotionSet::addChannel(Slot& slot, Channel channel, std::span<const float> f
         slot.velocity.insert(slot.velocity.end(), from.size(), 0.0F);
     }
 
+    slot.channels.push_back(channel);
+    scatterChannel(slot, slot.channels.back());
+}
+
+void MotionSet::goOn(Slot& slot, const Channel& previous, Channel channel) {
+    for (const auto& [before, now] : {std::pair{&slot.previousStart, &slot.start}, std::pair{&slot.previousValue, &slot.value}, std::pair{&slot.previousVelocity, &slot.velocity}}) {
+        const std::span<const float> numbers = std::span<const float>(*before).subspan(previous.first, previous.count);
+        now->insert(now->end(), numbers.begin(), numbers.end());
+    }
+
+    channel.transition = previous.transition;
+    channel.elapsed = previous.elapsed;
+    channel.progress = previous.progress;
     slot.channels.push_back(channel);
     scatterChannel(slot, slot.channels.back());
 }

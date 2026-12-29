@@ -162,11 +162,16 @@ class MotionSet final {
         std::vector<float> end;
         std::vector<float> value;
         std::vector<float> velocity;
-        std::vector<float> previousVelocity;
+        std::vector<float> previousStart;
         std::vector<float> previousEnd;
+        std::vector<float> previousValue;
+        std::vector<float> previousVelocity;
         LayoutMotion layout;
         std::optional<Flight> flight;
         bool styleMoving = false;
+
+        // The style that comes starts from the look of the motion that runs, so the properties whose target stays go on in their own time.
+        bool goesOn = false;
 
         // The node appeared in the frame before, whose time went to building it, so the next step of its motion shows it where it starts.
         bool appearing = false;
@@ -199,6 +204,9 @@ class MotionSet final {
     void addStyleChannels(Slot& slot, std::size_t part, bool reduced);
     void addPropertyChannels(Slot& slot, std::size_t part, bool reduced);
     static void addChannel(Slot& slot, Channel channel, std::span<const float> from, std::span<const float> to);
+
+    // Carries a motion on where the last style left it.
+    static void goOn(Slot& slot, const Channel& previous, Channel channel);
     [[nodiscard]] static Progress step(const Transition& transition, float& elapsed, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept;
     [[nodiscard]] static Progress stepCurve(const Transition& transition, float active, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept;
     [[nodiscard]] static SpringStep makeSpringStep(const Theme::SpringValues& spring, double time) noexcept;

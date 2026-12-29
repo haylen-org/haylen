@@ -90,6 +90,24 @@ TEST_F(MotionTest, ReturnsFromTheLookOnTheScreenWhenAPressEndsHalfway) {
     EXPECT_EQ(gui->getMotionCount(), 0U);
 }
 
+// A press that moves the button while its hover still fades it lets the fade end in its own time.
+TEST_F(MotionTest, EndsAMotionInItsTimeWhenAnotherPropertyChanges) {
+    auto gui = mountButton(std::string(kLinear) + R"(, "hovered": {"opacity": 0.4}, "pressed": {"transform": {"translateX": 30}})");
+    frames(2);
+    const math::Vec2 center = getBounds(*gui, "play").getCenter();
+    pointer(platform::Event::Type::MouseMove, center);
+    frames(7);
+    const float halfway = getOpacity(*gui, "play");
+    ASSERT_GT(halfway, 0.6F);
+    ASSERT_LT(halfway, 0.8F);
+
+    pointer(platform::Event::Type::MouseDown, center);
+    frames(7);
+    EXPECT_FLOAT_EQ(getOpacity(*gui, "play"), 0.4F);
+    EXPECT_GT(getTranslateX(*gui, "play"), 10.0F);
+    EXPECT_LT(getTranslateX(*gui, "play"), 29.0F);
+}
+
 // A spring that changes its target keeps the speed it has, so the node first goes on the way it moved before it turns.
 TEST_F(MotionTest, KeepsTheSpeedOfASpringWhoseTargetChangesTwice) {
     constexpr std::string_view kSpring = R"("transition": {"spring": {"stiffness": 100, "damping": 10}})";
@@ -180,7 +198,7 @@ TEST_F(MotionTest, TellsTheEndOfEveryTransition) {
     frames(2);
     EXPECT_EQ(getEnds(), std::vector<std::string>{"opacity:cancelled"});
     frames(kSettleFrames);
-    EXPECT_EQ(getEnds(), (std::vector<std::string>{"opacity:cancelled", "opacity:finished", "transform:finished"}));
+    EXPECT_EQ(getEnds(), (std::vector<std::string>{"opacity:cancelled", "transform:finished", "opacity:finished"}));
 
     clearEvents();
     getFixture().device().setAccessibilitySettings({.reducedMotion = true});
