@@ -3,7 +3,7 @@ import Foundation
 #if os(iOS) || os(visionOS)
 import UIKit
 
-// The view `rows` of the demo, a long list in a scroll view of UIKit, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way it went in heights of the view and the seconds that the first nine tenths of that way took.
+// The view `rows` of the demo, a long list in a scroll view of UIKit, which shows only in the `layered` mode. Once a fling of a finger rests, the view sends the event `rested` with the way that the finger and the fling moved the list in heights of the view, and the seconds after the finger lifted in which it covered nine tenths of that way.
 @MainActor
 final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     private static let rows = 400
@@ -17,6 +17,8 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     private let request: HaylenViewRequest
     private let scroll = UIScrollView()
     private var samples: [Sample] = []
+    // When the finger lifted and the list went on by itself, or nothing while the finger drags it.
+    private var lifted: TimeInterval?
 
     private init(request: HaylenViewRequest) {
         self.request = request
@@ -64,12 +66,12 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         samples = []
+        lifted = nil
+        add(scrollView)
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
-        if decelerate {
-            add(scrollView)
-        }
+        lifted = decelerate ? CACurrentMediaTime() : nil
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -79,13 +81,13 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
     }
 
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
-        guard let first = samples.first, let last = samples.last, scrollView.bounds.height > 0 else {
+        guard let first = samples.first, let last = samples.last, let lifted, scrollView.bounds.height > 0 else {
             return
         }
         let distance = abs(last.offset - first.offset)
         let reached = samples.first { abs($0.offset - first.offset) >= distance * Self.part } ?? last
         samples = []
-        request.send("rested", data: ["heights": distance / scrollView.bounds.height, "seconds": reached.time - first.time])
+        request.send("rested", data: ["heights": distance / scrollView.bounds.height, "seconds": max(0, reached.time - lifted)])
     }
 
     private func add(_ scrollView: UIScrollView) {
