@@ -14,7 +14,7 @@ Json VariantJson::toJson(const Variant& value) {
     switch (value.getKind()) {
     case Variant::Kind::Null:
         return nullptr;
-    case Variant::Kind::Bool:
+    case Variant::Kind::Boolean:
         return value.getBool();
     case Variant::Kind::Integer:
         return value.getInteger();

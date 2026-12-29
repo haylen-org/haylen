@@ -14,7 +14,7 @@ namespace haylen::net {
 StateField::StateField(const StateSchema::Field& field, const std::string& type) : name(field.name), typeName(type), kind(field.kind), snapDistance(field.snapDistance) {
     wordCount = countComponents(kind);
     switch (kind) {
-    case Kind::Bool:
+    case Kind::Boolean:
         setRange(0.0, 1.0, 1.0);
         break;
     case Kind::Integer:
@@ -103,7 +103,7 @@ void StateField::refuse(const std::string& reason) const {
 
 StateField::Numbers StateField::toNumbers(const core::Variant& value, Kind kind) {
     switch (kind) {
-    case Kind::Bool:
+    case Kind::Boolean:
         return {value.getBool() ? 1.0 : 0.0, 0.0, 0.0, 0.0};
     case Kind::Integer:
         return {static_cast<double>(value.getInteger()), 0.0, 0.0, 0.0};
@@ -130,7 +130,7 @@ core::Variant StateField::toVariant(const Numbers& numbers) const {
     const auto z = static_cast<float>(numbers[2]);
     const auto w = static_cast<float>(numbers[3]);
     switch (kind) {
-    case Kind::Bool:
+    case Kind::Boolean:
         return core::Variant::fromBool(numbers[0] != 0.0);
     case Kind::Integer:
         return core::Variant::fromInteger(static_cast<std::int64_t>(numbers[0]));

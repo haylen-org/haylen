@@ -2255,7 +2255,7 @@ The editor of a row comes from the property editors of the engine: the newest ed
 
 | Type | Value | Editor |
 | --- | --- | --- |
-| `bool` | boolean | A toggle. |
+| `boolean` | boolean | A toggle. |
 | `integer` | integer | A number field of whole numbers. |
 | `number` | number | A slider over the range, when the property has one, and a number field. |
 | `string` | string | A text field. |

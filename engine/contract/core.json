@@ -829,7 +829,7 @@
           "documentation": "The kind of the values of a property.",
           "values": [
             {
-              "name": "bool",
+              "name": "boolean",
               "documentation": "A boolean."
             },
             {

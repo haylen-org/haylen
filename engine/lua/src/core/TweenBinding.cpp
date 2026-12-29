@@ -447,7 +447,7 @@ bool TweenBinding::writeNative(const std::vector<NativeField>& fields, const hay
         return field.property->write(field.storage, values);
     case haylen::core::Variant::Kind::String:
     case haylen::core::Variant::Kind::Null:
-    case haylen::core::Variant::Kind::Bool:
+    case haylen::core::Variant::Kind::Boolean:
     case haylen::core::Variant::Kind::Integer:
     case haylen::core::Variant::Kind::Vec4:
     case haylen::core::Variant::Kind::Dvec3:
@@ -501,7 +501,7 @@ haylen::core::Variant TweenBinding::readLike(lua_State* L, int index, const hayl
 
         return haylen::core::Variant::fromString(lua::Stack::read<std::string>(L, index));
     case haylen::core::Variant::Kind::Null:
-    case haylen::core::Variant::Kind::Bool:
+    case haylen::core::Variant::Kind::Boolean:
     case haylen::core::Variant::Kind::Integer:
     case haylen::core::Variant::Kind::Vec4:
     case haylen::core::Variant::Kind::Dvec3:

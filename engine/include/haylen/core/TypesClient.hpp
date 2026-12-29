@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `ba07edc4173890ca6701c8a107b21028ca6b9b965f7bf7a4683d6cd5536b6e5f`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3a527bd8dac7bfe7b97fd097be397907395f1806f9befa462f76420e3a1f8af0`.
 #pragma once
 
 #include <array>
@@ -27,7 +27,7 @@ class TypesClient final {
 
     // The kind of the values of a property.
     enum class Kind : std::uint32_t {
-        Bool,
+        Boolean,
         Integer,
         Number,
         String,
@@ -387,7 +387,7 @@ template <> struct EnumNames<haylen::core::TypesClient::Category> : EnumTable<ha
 };
 
 template <> struct EnumNames<haylen::core::TypesClient::Kind> : EnumTable<haylen::core::TypesClient::Kind> {
-    static constexpr std::array<Entry, 13> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}, {"dvec3", Value::Dvec3}, {"object", Value::Object}}};
+    static constexpr std::array<Entry, 13> kNames{{{"boolean", Value::Boolean}, {"integer", Value::Integer}, {"number", Value::Number}, {"string", Value::String}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"vec4", Value::Vec4}, {"quat", Value::Quat}, {"color", Value::Color}, {"list", Value::List}, {"map", Value::Map}, {"dvec3", Value::Dvec3}, {"object", Value::Object}}};
 };
 
 template <> struct EnumNames<haylen::core::TypesClient::Access> : EnumTable<haylen::core::TypesClient::Access> {

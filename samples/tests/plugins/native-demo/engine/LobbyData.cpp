@@ -31,7 +31,7 @@ bool LobbyData::holds(const Variant& data, const Variant& filter) {
 }
 
 bool LobbyData::isPlain(const Variant& value) noexcept {
-    return isNumber(value) || value.getKind() == Variant::Kind::Bool || value.getKind() == Variant::Kind::String;
+    return isNumber(value) || value.getKind() == Variant::Kind::Boolean || value.getKind() == Variant::Kind::String;
 }
 
 bool LobbyData::isNumber(const Variant& value) noexcept {

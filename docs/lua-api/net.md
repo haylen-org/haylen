@@ -493,7 +493,7 @@ Each table of `fields` describes one field:
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `name` | string | Required | The name of the field, which no other field of the type has. |
-| `kind` | string | `'number'` | What the field holds: `'bool'`, `'integer'`, `'number'`, `'vec2'`, `'vec3'`, `'quat'`, `'color'` or `'string'`. |
+| `kind` | string | `'number'` | What the field holds: `'boolean'`, `'integer'`, `'number'`, `'vec2'`, `'vec3'`, `'quat'`, `'color'` or `'string'`. |
 | `min`, `max` | number | None | The smallest and the largest value of an integer, a number or each component of a vector or a color. An integer without a range takes 32 bits with a sign, and a color without one goes from `0` to `1`. |
 | `precision` | number | None | The step between two values of a number or a component, and the largest error in radians of a rotation. A number with a range and no precision takes 16 bits, and one with neither travels as a float of 32 bits. |
 | `maxSize` | integer | `64` | The most bytes of a string, up to `255`. |

@@ -97,7 +97,7 @@ template <typename Options> Options CommandLine::takeOptions() {
         }
 
         const core::Variant::Kind kind = type.read(&result, property).getKind();
-        if (kind == core::Variant::Kind::Bool) {
+        if (kind == core::Variant::Kind::Boolean) {
             if (takeFlag(name)) {
                 type.write(&result, property, core::Variant::fromBool(true));
             }

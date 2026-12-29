@@ -1649,7 +1649,7 @@ bool AnimatorComponent3D::Animator::writes(Track3D::Type type, core::Variant::Ki
     case Track3D::Type::Color:
         return kind == core::Variant::Kind::Color;
     case Track3D::Type::Boolean:
-        return kind == core::Variant::Kind::Bool;
+        return kind == core::Variant::Kind::Boolean;
     case Track3D::Type::String:
         return kind == core::Variant::Kind::String;
     case Track3D::Type::Weights:
@@ -2245,7 +2245,7 @@ core::Variant AnimatorComponent3D::Animator::mixValue(const core::Variant& from,
     case core::Variant::Kind::Color:
         return core::Variant::fromColor(math::Color::lerp(from.getColor(), to.getColor(), share));
     case core::Variant::Kind::Null:
-    case core::Variant::Kind::Bool:
+    case core::Variant::Kind::Boolean:
     case core::Variant::Kind::String:
     case core::Variant::Kind::Object:
     case core::Variant::Kind::List:

@@ -63,7 +63,7 @@ core::Variant PropertyInspector::read(const core::TypeDescriptor::Property& prop
 
     const char* const last = text.data() + text.size();
     switch (property.getKind()) {
-    case core::Variant::Kind::Bool:
+    case core::Variant::Kind::Boolean:
         if (text != "true" && text != "false") {
             throw std::invalid_argument(std::format("The property \"{}\" takes \"true\" or \"false\", not \"{}\".", property.getName(), text));
         }
@@ -142,7 +142,7 @@ bool PropertyInspector::isEditable(const core::TypeDescriptor::Property& propert
     }
 
     switch (property.getKind()) {
-    case core::Variant::Kind::Bool:
+    case core::Variant::Kind::Boolean:
     case core::Variant::Kind::Integer:
     case core::Variant::Kind::Number:
     case core::Variant::Kind::String:
@@ -163,13 +163,13 @@ bool PropertyInspector::isEditable(const core::TypeDescriptor::Property& propert
     return false;
 }
 
-// A boolean takes the name that the inspector window shows as a check box, and an enum the name of its values.
+// An enum takes the name of its values, and every other value the name of its kind.
 std::string_view PropertyInspector::getTypeName(const core::TypeDescriptor::Property& property) noexcept {
     if (property.isEnum()) {
         return "enum";
     }
 
-    return property.getKind() == core::Variant::Kind::Bool ? std::string_view("boolean") : core::EnumNames<core::Variant::Kind>::name(property.getKind());
+    return core::EnumNames<core::Variant::Kind>::name(property.getKind());
 }
 
 // The names of an enum are copied into the strings that the entry keeps, so listing the same property again allocates nothing.
@@ -209,7 +209,7 @@ void PropertyInspector::appendValue(std::string& output, const core::Variant& va
     case core::Variant::Kind::Null:
         output += "null";
         break;
-    case core::Variant::Kind::Bool:
+    case core::Variant::Kind::Boolean:
         output += value.getBool() ? "true" : "false";
         break;
     case core::Variant::Kind::Integer:

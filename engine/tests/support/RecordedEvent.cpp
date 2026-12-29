@@ -27,7 +27,7 @@ RecordedEvent RecordedEvent::record(const ui::NodeEvent& event) {
 
 core::Json RecordedEvent::toJson(const core::Variant& value) {
     switch (value.getKind()) {
-    case core::Variant::Kind::Bool:
+    case core::Variant::Kind::Boolean:
         return value.getBool();
     case core::Variant::Kind::Integer:
         return value.getInteger();

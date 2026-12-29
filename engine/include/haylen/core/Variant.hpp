@@ -36,7 +36,7 @@ class Variant final {
   public:
     enum class Kind : std::uint8_t {
         Null,
-        Bool,
+        Boolean,
         Integer,
         Number,
         String,
@@ -127,7 +127,7 @@ class Variant final {
         } else if constexpr (isMap<Plain>()) {
             return kindOf<typename Plain::mapped_type>().has_value() ? std::optional<Kind>(Kind::Map) : std::nullopt;
         } else if constexpr (std::is_same_v<Plain, bool>) {
-            return Kind::Bool;
+            return Kind::Boolean;
         } else if constexpr (std::is_floating_point_v<Plain>) {
             return Kind::Number;
         } else if constexpr (std::is_integral_v<Plain>) {
@@ -360,7 +360,7 @@ class Variant final {
 template <> struct EnumNames<haylen::core::Variant::Kind> : EnumTable<haylen::core::Variant::Kind> {
     static constexpr std::array<Entry, 14> kNames{{
         {"null", Value::Null},
-        {"bool", Value::Bool},
+        {"boolean", Value::Boolean},
         {"integer", Value::Integer},
         {"number", Value::Number},
         {"string", Value::String},
@@ -457,7 +457,7 @@ inline bool Variant::getBool() const {
         return *value;
     }
 
-    throwWrongKind(Kind::Bool);
+    throwWrongKind(Kind::Boolean);
 }
 
 // A number without a fraction reads as an integer, since scripts and files do not always tell the two apart.
@@ -597,7 +597,7 @@ inline HaylenVariant Variant::getContractValue() const noexcept {
     }
 
     switch (getKind()) {
-    case Kind::Bool:
+    case Kind::Boolean:
         result.kind = HAYLEN_VARIANT_BOOL;
         result.value.boolean = getBool();
         break;

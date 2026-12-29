@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `8aebc0610fb54d8437703968bdf113e009100778cc11ae57a5f5c7b14460b3bf`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `3bf23f984a6edcc15c594ba1a09a33af908bfa8136a1e423039345f07a75f5bc`.
 #pragma once
 
 #include <array>
@@ -148,7 +148,7 @@ class PaintersClient final {
                 haylen::core::TypesClient::Property::toC({.name = "painters", .kind = haylen::core::TypesClient::Kind::Integer, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "label", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "ratio", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadOnly}),
-                haylen::core::TypesClient::Property::toC({.name = "complete", .kind = haylen::core::TypesClient::Kind::Bool, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "complete", .kind = haylen::core::TypesClient::Kind::Boolean, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "position", .kind = haylen::core::TypesClient::Kind::Vec2, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "tint", .kind = haylen::core::TypesClient::Kind::Color, .access = haylen::core::TypesClient::Access::ReadOnly}),
             }};

@@ -22,7 +22,7 @@ Replica.flight = {
     {name = 'place', kind = 'vec2', min = -Replica.limit, max = Replica.limit, precision = 0.05, interpolate = true, snapDistance = 320},
     {name = 'angle', min = 0, max = m.tau, precision = 0.0005, interpolate = true, snapDistance = 3},
     {name = 'speed', min = 0, max = 16, precision = 0.005},
-    {name = 'boost', kind = 'bool'},
+    {name = 'boost', kind = 'boolean'},
     {name = 'shots', kind = 'integer', min = 0, max = 255},
 }
 
@@ -43,7 +43,7 @@ Replica.fate = {
 Replica.prediction = {
     {name = 'turn', min = -0.06, max = 0.06, precision = 0.00002, audience = 'owner'},
     {name = 'fuel', kind = 'integer', min = 0, max = Plane.fuel, audience = 'owner'},
-    {name = 'dry', kind = 'bool', audience = 'owner'},
+    {name = 'dry', kind = 'boolean', audience = 'owner'},
     {name = 'pause', kind = 'integer', min = 0, max = 15, audience = 'owner'},
     {name = 'step', kind = 'integer', min = 0, max = 0x7FFFFFFF, audience = 'owner'},
 }

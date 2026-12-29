@@ -33,7 +33,7 @@ class TypesService final : public TypesProvider {
 
   private:
     // The kind of the values of a property by the place of its kind in the contract.
-    static constexpr std::array<Variant::Kind, 13> kKinds{Variant::Kind::Bool, Variant::Kind::Integer, Variant::Kind::Number, Variant::Kind::String, Variant::Kind::Vec2, Variant::Kind::Vec3, Variant::Kind::Vec4, Variant::Kind::Quat, Variant::Kind::Color, Variant::Kind::List, Variant::Kind::Map, Variant::Kind::Dvec3, Variant::Kind::Object};
+    static constexpr std::array<Variant::Kind, 13> kKinds{Variant::Kind::Boolean, Variant::Kind::Integer, Variant::Kind::Number, Variant::Kind::String, Variant::Kind::Vec2, Variant::Kind::Vec3, Variant::Kind::Vec4, Variant::Kind::Quat, Variant::Kind::Color, Variant::Kind::List, Variant::Kind::Map, Variant::Kind::Dvec3, Variant::Kind::Object};
 
     // The accessors of a type that a plugin registered, the registry that holds it, the id of the type and the place of one of its properties or methods, which the readers, writers and methods of its descriptor receive as their context.
     struct Accessor {

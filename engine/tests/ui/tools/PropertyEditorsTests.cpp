@@ -61,7 +61,7 @@ class PropertyEditorsTest : public ::testing::Test, public test::ComponentFixtur
 };
 
 TEST_F(PropertyEditorsTest, ShowsEveryKindOfValueInAControl) {
-    const core::Json flag = show({.name = "visible", .type = "bool"}, core::Variant::fromBool(true));
+    const core::Json flag = show({.name = "visible", .type = "boolean"}, core::Variant::fromBool(true));
     EXPECT_EQ(flag["value"], true);
 
     const core::Json count = show({.name = "lanes", .type = "integer", .range = core::TypeDescriptor::Range{.min = 1.0, .max = 64.0}}, core::Variant::fromInteger(3));

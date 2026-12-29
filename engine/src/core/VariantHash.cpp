@@ -13,7 +13,7 @@ void VariantHash::mix(Fnv1a<std::uint64_t>& hash, const Variant& value) {
     case Variant::Kind::Null:
     case Variant::Kind::Object:
         break;
-    case Variant::Kind::Bool:
+    case Variant::Kind::Boolean:
         hash.mix(value.getBool() ? 1U : 0U);
         break;
     case Variant::Kind::Integer:

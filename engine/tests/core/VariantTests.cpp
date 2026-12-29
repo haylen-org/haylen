@@ -21,7 +21,7 @@ namespace haylen::core {
 
 TEST(VariantTest, HoldsOneValueOfEachKind) {
     EXPECT_TRUE(Variant().isNil());
-    EXPECT_EQ(Variant::of(true).getKind(), Variant::Kind::Bool);
+    EXPECT_EQ(Variant::of(true).getKind(), Variant::Kind::Boolean);
     EXPECT_EQ(Variant::of(7).getInteger(), 7);
     EXPECT_EQ(Variant::of(0.5F).getNumber(), 0.5);
     EXPECT_EQ(Variant::of(std::string("text")).getString(), "text");

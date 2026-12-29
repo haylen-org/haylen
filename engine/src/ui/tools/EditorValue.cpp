@@ -32,7 +32,7 @@ std::optional<core::Variant> EditorValue::read(const core::Json& value, std::str
     }
 
     switch (*kind) {
-    case Kind::Bool:
+    case Kind::Boolean:
         if (!value.is_boolean()) {
             return std::nullopt;
         }

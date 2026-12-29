@@ -69,7 +69,7 @@ void Catalog::appendArgument(std::string& text, const core::Variant& value) {
     case core::Variant::Kind::Number:
         appendNumber(text, value.getNumber());
         return;
-    case core::Variant::Kind::Bool:
+    case core::Variant::Kind::Boolean:
         text.append(value.getBool() ? "true" : "false");
         return;
     default:
@@ -471,7 +471,7 @@ void Catalog::appendText(std::string& text, std::string_view key, const core::Va
     if (const std::optional<double> count = findCount(arguments)) {
         const double value = *count;
         const core::Variant* ordinal = findArgument(arguments, "ordinal");
-        const bool ranks = ordinal != nullptr && ordinal->getKind() == core::Variant::Kind::Bool && ordinal->getBool();
+        const bool ranks = ordinal != nullptr && ordinal->getKind() == core::Variant::Kind::Boolean && ordinal->getBool();
         const PluralRuleClient::Category category = ranks ? selectOrdinal(*entryLanguage, value) : selectPlural(*entryLanguage, value);
         if (value == 0.0 && !ranks && entry->contains("zero")) {
             form = "zero";

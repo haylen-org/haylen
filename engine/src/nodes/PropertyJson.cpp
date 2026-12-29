@@ -74,7 +74,7 @@ core::Variant PropertyJson::readKind(const Subject& subject, core::Variant::Kind
     using Kind = core::Variant::Kind;
     const core::TypeDescriptor::Property& property = subject.property;
     switch (kind) {
-    case Kind::Bool:
+    case Kind::Boolean:
         if (value.is_boolean()) {
             return core::Variant::fromBool(value.get<bool>());
         }
@@ -205,7 +205,7 @@ void PropertyJson::refuse(const Subject& subject, core::Variant::Kind kind) {
     using Kind = core::Variant::Kind;
     std::string expected = "a value it can hold";
     switch (kind) {
-    case Kind::Bool:
+    case Kind::Boolean:
         expected = "true or false";
         break;
     case Kind::Integer:
@@ -252,7 +252,7 @@ core::Json PropertyJson::writeValue(const core::TypeDescriptor::Property& proper
     switch (value.getKind()) {
     case Kind::Null:
         return nullptr;
-    case Kind::Bool:
+    case Kind::Boolean:
         return value.getBool();
     case Kind::Integer:
         if (property.isEnum()) {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `f47d9f952302ba532cfeb7b5fbce37de116d3bb025b5ee1504ae43cc468a8e31`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `86dad773c536f80e5984bd8e884019bb338f6716223eba9bdb4d6ee8a5cc4437`.
 #pragma once
 
 #include <array>
@@ -107,7 +107,7 @@ class Origins3DClient final {
                 haylen::core::TypesClient::Property::toC({.name = "world", .kind = haylen::core::TypesClient::Kind::Integer, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "origin", .kind = haylen::core::TypesClient::Kind::Dvec3, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "offset", .kind = haylen::core::TypesClient::Kind::Dvec3, .access = haylen::core::TypesClient::Access::ReadOnly}),
-                haylen::core::TypesClient::Property::toC({.name = "restored", .kind = haylen::core::TypesClient::Kind::Bool, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "restored", .kind = haylen::core::TypesClient::Kind::Boolean, .access = haylen::core::TypesClient::Access::ReadOnly}),
             }};
             static Accessors& accessors = *new Accessors();
             return types.add({.name = kName, .category = haylen::core::TypesClient::Category::Event, .properties = properties, .methods = {}}, accessors.getClient());

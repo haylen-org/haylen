@@ -30,7 +30,7 @@ void VariantConverter::push(lua_State* L, const haylen::core::Variant& value) {
     case haylen::core::Variant::Kind::Null:
         lua_pushnil(L);
         return;
-    case haylen::core::Variant::Kind::Bool:
+    case haylen::core::Variant::Kind::Boolean:
         lua_pushboolean(L, value.getBool() ? 1 : 0);
         return;
     case haylen::core::Variant::Kind::Integer:

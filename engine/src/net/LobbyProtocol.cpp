@@ -62,7 +62,7 @@ class LobbyProtocol::Writing final {
     void entry(const core::Variant& value) {
         writer.writeInteger(static_cast<std::uint8_t>(value.getKind()));
         switch (value.getKind()) {
-        case core::Variant::Kind::Bool:
+        case core::Variant::Kind::Boolean:
             writer.writeInteger(static_cast<std::uint8_t>(value.getBool() ? 1 : 0));
             return;
         case core::Variant::Kind::Integer:
@@ -166,7 +166,7 @@ class LobbyProtocol::Reading final {
   private:
     [[nodiscard]] core::Variant entry() {
         switch (static_cast<core::Variant::Kind>(reader.readInteger<std::uint8_t>())) {
-        case core::Variant::Kind::Bool:
+        case core::Variant::Kind::Boolean:
             return core::Variant::fromBool(reader.readInteger<std::uint8_t>() != 0);
         case core::Variant::Kind::Integer:
             return core::Variant::fromInteger(reader.readSignedVarint());
@@ -360,7 +360,7 @@ bool LobbyProtocol::isPlain(const core::Variant& value) {
     const core::Variant::Kind kind = value.getKind();
     const bool finite = kind == core::Variant::Kind::Number && std::isfinite(value.getNumber());
     const bool readable = kind == core::Variant::Kind::String && core::Utf8::isValid(value.getString());
-    return finite || readable || kind == core::Variant::Kind::Bool || kind == core::Variant::Kind::Integer;
+    return finite || readable || kind == core::Variant::Kind::Boolean || kind == core::Variant::Kind::Integer;
 }
 
 bool LobbyProtocol::matches(const core::Variant& data, const core::Variant& filter) {

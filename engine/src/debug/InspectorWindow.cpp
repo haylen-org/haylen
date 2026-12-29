@@ -298,7 +298,7 @@ core::Json InspectorWindow::describeField(const Inspector::Entry& entry, const s
 
 std::string_view InspectorWindow::getFieldType(const Inspector::Entry& entry) noexcept {
     if (entry.type == "boolean") {
-        return "bool";
+        return "boolean";
     }
 
     if (entry.type == "number" || entry.type == "integer") {
@@ -330,7 +330,7 @@ std::size_t InspectorWindow::getAxisCount(std::string_view type) noexcept {
 
 // A number that does not read back as a finite number, such as one too large to write in full, leaves its editor empty, as a vector or a color with such a number does.
 std::optional<core::Json> InspectorWindow::readField(const Inspector::Entry& entry, std::string_view type) {
-    if (type == "bool") {
+    if (type == "boolean") {
         return core::Json(entry.value == "true");
     }
 

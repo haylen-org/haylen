@@ -47,7 +47,7 @@ class StateSchemaTest : public ::testing::Test {
 };
 
 TEST_F(StateSchemaTest, CarriesTheValuesOfEveryKind) {
-    EXPECT_TRUE(carry({.name = "alive", .kind = Kind::Bool}, core::Variant::fromBool(true)).getBool());
+    EXPECT_TRUE(carry({.name = "alive", .kind = Kind::Boolean}, core::Variant::fromBool(true)).getBool());
     EXPECT_EQ(carry({.name = "score", .kind = Kind::Integer}, core::Variant::fromInteger(-123456)).getInteger(), -123456);
     EXPECT_EQ(carry({.name = "score", .kind = Kind::Integer}, core::Variant::fromInteger(std::numeric_limits<std::int32_t>::max())).getInteger(), std::numeric_limits<std::int32_t>::max());
     EXPECT_EQ(carry({.name = "health", .kind = Kind::Integer, .min = 0.0, .max = 100.0}, core::Variant::fromInteger(100)).getInteger(), 100);
@@ -90,7 +90,7 @@ TEST_F(StateSchemaTest, StartsFromTheInitialValues) {
     };
     // clang-format on
 
-    EXPECT_FALSE(start({.name = "alive", .kind = Kind::Bool}).getBool());
+    EXPECT_FALSE(start({.name = "alive", .kind = Kind::Boolean}).getBool());
     EXPECT_EQ(start({.name = "level", .kind = Kind::Integer, .min = 1.0, .max = 9.0}).getInteger(), 1);
     EXPECT_EQ(start({.name = "color", .kind = Kind::Color}).getColor(), math::Color::white());
     EXPECT_EQ(start({.name = "rotation", .kind = Kind::Quat}).getQuat(), math::Quat::identity());
@@ -121,7 +121,7 @@ TEST_F(StateSchemaTest, RefusesValuesThatTheFieldDoesNotTake) {
 
 TEST_F(StateSchemaTest, RefusesFieldsThatDoNotFitTheirKind) {
     expectRefused({.name = ""});
-    expectRefused({.name = "alive", .kind = Kind::Bool, .min = 0.0, .max = 1.0});
+    expectRefused({.name = "alive", .kind = Kind::Boolean, .min = 0.0, .max = 1.0});
     expectRefused({.name = "speed", .min = 0.0});
     expectRefused({.name = "speed", .min = 5.0, .max = 5.0});
     expectRefused({.name = "speed", .min = 0.0, .max = 1e9, .precision = 0.001});

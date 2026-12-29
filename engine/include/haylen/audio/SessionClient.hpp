@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9e5d29b12f3d11071468729fa290554acf279a44abed9c934d29d07cd391ff66`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `3399121159653e44e4531a844f86b7fc7fc216e23b4a75bb243793611d76ed6d`.
 #pragma once
 
 #include <array>
@@ -153,11 +153,11 @@ class SessionClient final {
         // Registers the type of the event through `haylen.core.Types`, which its publisher does once in its start before it emits the event, and returns the id of the type, which `emit` and the listeners take.
         [[nodiscard]] static std::uint32_t addType(const haylen::core::TypesClient& types) {
             static const std::array<HaylenCoreTypesProperty, 6> properties{{
-                haylen::core::TypesClient::Property::toC({.name = "active", .kind = haylen::core::TypesClient::Kind::Bool, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "active", .kind = haylen::core::TypesClient::Kind::Boolean, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "category", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
-                haylen::core::TypesClient::Property::toC({.name = "record", .kind = haylen::core::TypesClient::Kind::Bool, .access = haylen::core::TypesClient::Access::ReadOnly}),
-                haylen::core::TypesClient::Property::toC({.name = "voice", .kind = haylen::core::TypesClient::Kind::Bool, .access = haylen::core::TypesClient::Access::ReadOnly}),
-                haylen::core::TypesClient::Property::toC({.name = "mixWithOthers", .kind = haylen::core::TypesClient::Kind::Bool, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "record", .kind = haylen::core::TypesClient::Kind::Boolean, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "voice", .kind = haylen::core::TypesClient::Kind::Boolean, .access = haylen::core::TypesClient::Access::ReadOnly}),
+                haylen::core::TypesClient::Property::toC({.name = "mixWithOthers", .kind = haylen::core::TypesClient::Kind::Boolean, .access = haylen::core::TypesClient::Access::ReadOnly}),
                 haylen::core::TypesClient::Property::toC({.name = "yield", .kind = haylen::core::TypesClient::Kind::String, .access = haylen::core::TypesClient::Access::ReadOnly}),
             }};
             static Accessors& accessors = *new Accessors();

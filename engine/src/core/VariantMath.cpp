@@ -11,7 +11,7 @@
 namespace haylen::core {
 
 bool VariantMath::isAnimatable(Variant::Kind kind) noexcept {
-    return kind != Variant::Kind::Null && kind != Variant::Kind::Bool && kind != Variant::Kind::Object && kind != Variant::Kind::List && kind != Variant::Kind::Map;
+    return kind != Variant::Kind::Null && kind != Variant::Kind::Boolean && kind != Variant::Kind::Object && kind != Variant::Kind::List && kind != Variant::Kind::Map;
 }
 
 void VariantMath::requireSameKind(const Variant& first, const Variant& second) {
@@ -89,7 +89,7 @@ Variant VariantMath::mix(const Variant& from, const Variant& to, float t, Interp
     case Variant::Kind::Quat:
         return Variant::fromQuat(math::Quat::slerp(from.getQuat(), to.getQuat(), t));
     case Variant::Kind::Null:
-    case Variant::Kind::Bool:
+    case Variant::Kind::Boolean:
     case Variant::Kind::Object:
     case Variant::Kind::List:
     case Variant::Kind::Map:
@@ -132,7 +132,7 @@ Variant VariantMath::add(const Variant& value, const Variant& offset, float time
     }
     case Variant::Kind::String:
     case Variant::Kind::Null:
-    case Variant::Kind::Bool:
+    case Variant::Kind::Boolean:
     case Variant::Kind::Object:
     case Variant::Kind::List:
     case Variant::Kind::Map:
@@ -167,7 +167,7 @@ Variant VariantMath::difference(const Variant& end, const Variant& start) {
         return Variant::fromQuat(end.getQuat() * start.getQuat().getInverse());
     case Variant::Kind::String:
     case Variant::Kind::Null:
-    case Variant::Kind::Bool:
+    case Variant::Kind::Boolean:
     case Variant::Kind::Object:
     case Variant::Kind::List:
     case Variant::Kind::Map:
@@ -206,7 +206,7 @@ float VariantMath::distance(const Variant& from, const Variant& to, Interpolatio
     case Variant::Kind::Quat:
         return math::Quat::angleBetween(from.getQuat(), to.getQuat());
     case Variant::Kind::Null:
-    case Variant::Kind::Bool:
+    case Variant::Kind::Boolean:
     case Variant::Kind::Object:
     case Variant::Kind::List:
     case Variant::Kind::Map:

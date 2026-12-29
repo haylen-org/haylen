@@ -16,7 +16,7 @@ class CppLayerWriter:
     BY_REFERENCE: ClassVar[frozenset[str]] = frozenset({"struct", "mat3", "mat4", *ContractType.VARIANTS})
     # The kind of the property of the type registry that each kind of the field of an event becomes, with the function of `core::Variant` that holds its value.
     PROPERTIES: ClassVar[dict[str, tuple[str, str]]] = {
-        "bool": ("Bool", "fromBool"),
+        "bool": ("Boolean", "fromBool"),
         "i32": ("Integer", "fromInteger"),
         "u32": ("Integer", "fromInteger"),
         "i64": ("Integer", "fromInteger"),

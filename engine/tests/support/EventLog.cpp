@@ -33,7 +33,7 @@ core::Json EventLog::describe(const core::TypeDescriptor& type, const void* valu
         for (const core::TypeDescriptor::Property& property : level->getProperties()) {
             const core::Variant field = type.read(value, property);
             switch (field.getKind()) {
-            case core::Variant::Kind::Bool:
+            case core::Variant::Kind::Boolean:
                 fields[property.getName()] = field.getBool();
                 break;
             case core::Variant::Kind::Integer:

@@ -35,7 +35,7 @@ void BuiltInEditors::addKinds(PropertyEditors& editors) {
     number["bind"].update({{"min", "min"}, {"max", "max"}, {"step", "step"}});
     const core::Json slider{{"kind", "slider"}, {"grow", 1}, {"showValue", false}, {"bind", {{"value", "value"}, {"min", "sliderMin"}, {"max", "sliderMax"}, {"step", "step"}, {"visible", "ranged"}}}};
 
-    editors.add({.type = "bool", .property = {}}, {.cell = {{"kind", "toggle"}, {"bind", {{"checked", "value"}}}}, .show = &showBool, .read = &readBool, .accepts = &acceptsBool}, {});
+    editors.add({.type = "boolean", .property = {}}, {.cell = {{"kind", "toggle"}, {"bind", {{"checked", "value"}}}}, .show = &showBool, .read = &readBool, .accepts = &acceptsBool}, {});
     editors.add({.type = "integer", .property = {}}, {.cell = std::move(integer), .show = &showInteger, .read = &readInteger, .accepts = &acceptsInteger}, {});
     editors.add({.type = "number", .property = {}}, {.cell = makeRow({slider, number}), .show = &showNumber, .read = &readNumber, .accepts = &acceptsNumber}, {});
     editors.add({.type = "string", .property = {}}, {.cell = makeTextField("value", ""), .show = &showString, .read = &readString, .accepts = &acceptsString}, {});
@@ -211,7 +211,7 @@ bool BuiltInEditors::hasOnlyKeys(const core::Variant& map, std::span<const std::
 }
 
 bool BuiltInEditors::acceptsBool(const Field&, const core::Variant& value) {
-    return value.getKind() == Kind::Bool;
+    return value.getKind() == Kind::Boolean;
 }
 
 void BuiltInEditors::showBool(const Field&, const core::Variant& value, core::Json& fields) {
@@ -515,7 +515,7 @@ bool BuiltInEditors::acceptsShadow(const Field&, const core::Variant& value) {
     const core::Variant* inset = value.find("inset");
     const core::Variant* color = value.find("color");
     const bool numbers = std::ranges::all_of(kShadowNumbers, [&](std::string_view key) { return value.find(key) == nullptr || isNumber(*value.find(key)); });
-    return numbers && (inset == nullptr || inset->getKind() == Kind::Bool) && (color == nullptr || color->getKind() == Kind::String);
+    return numbers && (inset == nullptr || inset->getKind() == Kind::Boolean) && (color == nullptr || color->getKind() == Kind::String);
 }
 
 void BuiltInEditors::showShadow(const Field&, const core::Variant& value, core::Json& fields) {

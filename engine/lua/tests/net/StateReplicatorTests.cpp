@@ -31,7 +31,7 @@ class StateReplicatorTest : public ::testing::Test {
                             {name = 'ammunition', kind = 'integer', audience = 'owner'},
                         },
                     },
-                    {name = 'door', fields = {{name = 'open', kind = 'bool'}}},
+                    {name = 'door', fields = {{name = 'open', kind = 'boolean'}}},
                 }
                 local self = setmetatable({step = 0}, Match)
                 self.server = net.newStateReplicator({types = types, authority = true})

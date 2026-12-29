@@ -21,7 +21,7 @@ class StateSchema final {
     static constexpr std::size_t kMaxFields = 64;
     static constexpr std::size_t kMaxTextSize = 255;
 
-    enum class FieldKind : std::uint8_t { Bool, Integer, Number, Vec2, Vec3, Quat, Color, String };
+    enum class FieldKind : std::uint8_t { Boolean, Integer, Number, Vec2, Vec3, Quat, Color, String };
 
     // Who receives a field: everyone, only the owner of the object, such as its ammunition, or everyone but the owner.
     enum class Audience : std::uint8_t { Everyone, Owner, Others };
@@ -98,7 +98,7 @@ class StateSchema final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::StateSchema::FieldKind> : EnumTable<haylen::net::StateSchema::FieldKind> {
-    static constexpr std::array<Entry, 8> kNames{{{"bool", Value::Bool}, {"integer", Value::Integer}, {"number", Value::Number}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"quat", Value::Quat}, {"color", Value::Color}, {"string", Value::String}}};
+    static constexpr std::array<Entry, 8> kNames{{{"boolean", Value::Boolean}, {"integer", Value::Integer}, {"number", Value::Number}, {"vec2", Value::Vec2}, {"vec3", Value::Vec3}, {"quat", Value::Quat}, {"color", Value::Color}, {"string", Value::String}}};
 };
 
 template <> struct EnumNames<haylen::net::StateSchema::Audience> : EnumTable<haylen::net::StateSchema::Audience> {
