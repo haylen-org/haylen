@@ -621,6 +621,25 @@ local function drawFire(flames, x, y)
 end
 ```
 
+## Particles that nobody sees
+
+An emitter of a node whose `cycle` is `'endless'` or `'loop'`, such as a torch, a waterfall or the smoke of a chimney, pauses while no view shows it, so a level with hundreds of torches costs only the ones on the screen. As it leaves every view, it first runs on until its particles took their whole room once, which takes its `delay`, its cycle and the longest life of its particles. The engine learns from that where the particles would show, so nobody sets an area by hand. As that room comes near a view again, the emitter goes on where it stopped, with all of its particles. A node that moved meanwhile has them around its new place.
+
+Some particles never pause:
+
+- Those that end by themselves, such as an explosion with the `cycle` `'once'`, and those of an emitter that the app stopped. They run to their end wherever they are.
+- A burst that code asks for, which keeps its emitter running until the burst is over.
+- Those of an emitter with the `simulation` `'gpu'`, whose places the CPU does not know.
+- Those of an emitter that the app updates itself, without a node, since the app decides when it runs.
+
+A dedicated server draws nothing, so the endless particles of its nodes pause too.
+
+Set `pauseOffscreen` of the component to `false` for particles that the game reads or that do something besides showing, such as a module of a plugin that counts them:
+
+```lua
+tree:add({name = 'geyser', components = {particles2d = {effect = 'effects/geyser.particles', pauseOffscreen = false}}})
+```
+
 ## Performance
 
 - An emitter costs its live particles. The optional features cost only the emitters that use them. Turbulence samples noise twice for each particle, every attractor and collision type tests each particle, and world collision casts a ray for each moving particle.

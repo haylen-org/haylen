@@ -94,6 +94,14 @@ class ParticleSystem2D final {
 
     // Places the emitters without spawning anything along the way they went while the system rested.
     void hold();
+
+    // Places the emitters after a rest that nobody saw, with the particles that each had around it.
+    void carry() noexcept;
+
+    // Whether every emitter that still plays goes on until the app stops it, the seconds in which the particles take their whole room and the bursts that code asked for.
+    [[nodiscard]] bool isEndless() const noexcept;
+    [[nodiscard]] float getSettleSeconds() const noexcept;
+    [[nodiscard]] std::uint64_t getAskedBursts() const noexcept;
     void advance(float deltaSeconds, core::JobSystem* jobs);
 
     math::Vec2 position{};

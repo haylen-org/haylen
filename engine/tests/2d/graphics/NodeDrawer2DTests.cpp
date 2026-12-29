@@ -152,6 +152,59 @@ TEST_F(NodeDrawer2DTest, LeavesOutTheParticlesThatNobodySees) {
     EXPECT_EQ(result.culled, 2U);
 }
 
+// Endless particles that no view shows run until they took their room once and then hold still, and go on with their whole plume where their node stands before a view shows them again. Particles that end run to their end, and so do a burst that code asks for and particles told to run everywhere.
+TEST_F(NodeDrawer2DTest, PausesTheEndlessParticlesThatNobodySees) {
+    const std::shared_ptr<nodes::World> world = getNodes().createWorld();
+    const std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
+    const particles2d::Particles2DPlugin& plugin = fixture.engine().getService<particles2d::Particles2DPlugin>();
+    const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4));
+    using Cycle = particles2d::EmitterConfig2D::Cycle;
+    // clang-format off
+    const auto light = [&](const nodes2d::Node2D& node, Cycle cycle, const core::Json& values = core::Json::object()) {
+        const nodes::Component particles = add(node, "particles2d", values);
+        plugin.setEmitter(particles, {.texture = texture, .rate = 200.0F, .cycle = cycle, .duration = 0.2F, .lifetime = {0.2F, 0.2F}, .speed = {100.0F, 100.0F}});
+        return plugin.getEmitter(particles);
+    };
+    const auto play = [&](int frames) {
+        for (int frame = 0; frame < frames; ++frame) {
+            static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine&) {
+                fixture.engine().getService<Renderer2D>().beginWorld(Camera2D());
+                static_cast<void>(getGraphics().drawTree(*tree));
+            }));
+        }
+    };
+    // clang-format on
+    nodes2d::Node2D torch = tree->add({.position = {9000.0F, 0.0F}});
+    const auto endless = light(torch, Cycle::Endless);
+    const auto once = light(tree->add({.position = {9000.0F, 0.0F}}), Cycle::Once);
+    const auto everywhere = light(tree->add({.position = {9000.0F, 0.0F}}), Cycle::Endless, {{"pauseOffscreen", false}});
+    const auto shown = light(tree->add({}), Cycle::Endless);
+    play(60);
+    EXPECT_LT(endless->getCycleTime(), 0.3);
+    EXPECT_GT(endless->getCount(), 20U);
+    EXPECT_FALSE(once->isAlive());
+    EXPECT_GT(everywhere->getCycleTime(), 0.9);
+    EXPECT_GT(shown->getCycleTime(), 0.9);
+
+    const std::size_t steady = endless->getCount();
+    endless->burst(50);
+    EXPECT_EQ(endless->getCount(), steady + 50);
+    play(30);
+    EXPECT_LT(endless->getCount(), steady + 10);
+
+    const double held = endless->getCycleTime();
+    torch.setPosition({100.0F, 0.0F});
+    play(1);
+    EXPECT_DOUBLE_EQ(endless->getCycleTime(), held);
+    EXPECT_GT(endless->getCount(), 20U);
+    for (const math::Vec2 position : endless->getPositions()) {
+        EXPECT_LT(math::Vec2::distance(position, {100.0F, 0.0F}), 25.0F);
+    }
+
+    play(10);
+    EXPECT_NEAR(endless->getCycleTime(), held + 10.0 / 60.0, 1e-3);
+}
+
 // A node just outside the view still draws while the glow of its sprite or the shadow of its text reaches into the view. The offset of a shadow keeps its length on the canvas when the node scales. A pick takes the sprite alone, without its glow.
 TEST_F(NodeDrawer2DTest, KeepsTheNodesWhoseGlowOrShadowReachesIntoTheView) {
     const std::shared_ptr<nodes::World> world = getNodes().createWorld();

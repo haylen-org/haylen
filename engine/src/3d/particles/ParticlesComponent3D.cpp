@@ -11,6 +11,8 @@
 #include "haylen/3d/physics/PhysicsWorld3D.hpp"
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/JobSystem.hpp"
+#include "haylen/math/Frustum3D.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/nodes/ComponentStore.hpp"
 
 namespace haylen::particles3d {
@@ -21,6 +23,7 @@ void ParticlesComponent3D::Settings::describe(core::TypeBuilder<Settings>& type)
     type.name("ParticlesComponent3D");
     type.defaults();
     type.field<&Settings::effect>("effect", {.flags = {.serialize = true, .inspect = true, .asset = true}});
+    type.field<&Settings::pauseOffscreen>("pauseOffscreen", {.flags = {.serialize = true, .inspect = true}});
 }
 
 ParticlesComponent3D::Pool& ParticlesComponent3D::poolOf(const nodes::Component& component, std::size_t& index) {
@@ -54,7 +57,7 @@ std::unique_ptr<nodes::ComponentPool> ParticlesComponent3D::createPool(nodes::No
     return std::make_unique<Pool>(*this, static_cast<nodes3d::NodeTree3D&>(tree));
 }
 
-ParticlesComponent3D::Pool::Pool(const ParticlesComponent3D& particlesType, nodes3d::NodeTree3D& owner) : ComponentPool(particlesType), services(particlesType.services), tree(owner) {
+ParticlesComponent3D::Pool::Pool(const ParticlesComponent3D& particlesType, nodes3d::NodeTree3D& owner) : ComponentPool(particlesType), services(particlesType.services), tree(owner), sight(std::make_shared<Sight>(*this)) {
     // clang-format off
     shifted = tree.originShifted.connect([this](const nodes3d::OriginShift3D& shift) {
         for (const Entry& entry : entries) {
@@ -69,6 +72,9 @@ ParticlesComponent3D::Pool::Pool(const ParticlesComponent3D& particlesType, node
 
 ParticlesComponent3D::Pool::~Pool() {
     releaseAll();
+    if (attached) {
+        attached->removePart(*sight);
+    }
 }
 
 void ParticlesComponent3D::Pool::add(const nodes::Node& node) {
@@ -200,7 +206,14 @@ void ParticlesComponent3D::Pool::follow() {
     std::shared_ptr<graphics3d::RenderWorld3D> world = services.graphics.findTreeWorld(tree);
     if (world != attached) {
         releaseAll();
+        if (attached) {
+            attached->removePart(*sight);
+        }
+
         attached = std::move(world);
+        if (attached) {
+            attached->addPart(sight);
+        }
     }
 
     std::shared_ptr<physics3d::PhysicsWorld3D> found = services.physics.findTreeWorld(tree);
@@ -215,25 +228,81 @@ void ParticlesComponent3D::Pool::follow() {
 }
 
 // Particles have one scale, so a node with a scale of its own on each axis gives them the one that keeps its volume.
-template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& particles, const nodes3d::Node3D& node, bool rested) {
+template <typename Particles> void ParticlesComponent3D::Pool::place(Particles& particles, const nodes3d::Node3D& node, Arrival arrival) {
     const math::Vec3 scale = node.getWorldScale();
     particles.setPosition(node.getWorldPosition());
     particles.setRotation(node.getWorldRotation());
     particles.setScale(std::cbrt(std::fabs(scale.x * scale.y * scale.z)));
 
-    if (rested) {
+    if (arrival == Arrival::Unseen) {
+        particles.carry();
+    } else if (arrival == Arrival::Rested) {
         particles.hold();
+    }
+}
+
+void ParticlesComponent3D::Pool::place(const Entry& entry, Arrival arrival) {
+    if (entry.system) {
+        place(*entry.system, entry.node, arrival);
+    } else if (entry.emitter) {
+        place(*entry.emitter, entry.node, arrival);
+    }
+}
+
+void ParticlesComponent3D::Pool::Sight::prepare(graphics3d::RenderWorld3D&) {}
+
+void ParticlesComponent3D::Pool::Sight::leave(graphics3d::RenderWorld3D&) noexcept {}
+
+void ParticlesComponent3D::Pool::Sight::see(const graphics3d::RenderWorld3D::View& view) {
+    if (!view.hidden) {
+        pool.see(view);
+    }
+}
+
+// A box near a corner of the view may count as seen though it lies outside, as in the culling of the meshes.
+void ParticlesComponent3D::Pool::see(const graphics3d::RenderWorld3D::View& view) {
+    const math::Rect2D area = view.camera.getViewArea(view.destination);
+    if (entries.empty() || !(area.width > 0.0F && area.height > 0.0F)) {
+        return;
+    }
+
+    const math::Frustum3D frustum = view.camera.getFrustum(area, view.destination);
+    for (Entry& entry : entries) {
+        const std::optional<math::Box3D> box = getPart(entry) ? getBox(entry) : std::nullopt;
+        if (!box || frustum.classify(*box) == math::Frustum3D::Containment::Outside) {
+            continue;
+        }
+
+        entry.pause.see();
+        if (entry.pause.isPaused()) {
+            place(entry, Arrival::Unseen);
+        }
+    }
+}
+
+// Paused particles come along with their node, so their room stands there, with half of its size more around it, where they go on before a view shows them.
+std::optional<math::Box3D> ParticlesComponent3D::Pool::getBox(const Entry& entry) {
+    if (!entry.pause.isPaused()) {
+        return entry.shown;
+    }
+
+    const math::Box3D room = entry.pause.getRoom().value_or(math::Box3D{});
+    const math::Vec3 size = room.getSize();
+    const math::Vec3 at = entry.node.getWorldPosition();
+    return math::Box3D{room.min + at, room.max + at}.expanded(std::max({size.x, size.y, size.z, kLeastRoom}) * 0.5F);
+}
+
+void ParticlesComponent3D::Pool::measure(Entry& entry) {
+    entry.shown = entry.system ? entry.system->getShownBox() : entry.emitter->getShownBox();
+    if (entry.shown && entry.pause.isSettling()) {
+        const math::Vec3 at = entry.system ? entry.system->getPosition() : entry.emitter->getPosition();
+        entry.pause.take({entry.shown->min - at, entry.shown->max - at});
     }
 }
 
 const ParticlesComponent3D::Entry& ParticlesComponent3D::Pool::placeAtNode(std::size_t index) {
     const Entry& entry = entries[index];
-    if (entry.system) {
-        place(*entry.system, entry.node, false);
-    } else if (entry.emitter) {
-        place(*entry.emitter, entry.node, false);
-    }
-
+    place(entry, entry.pause.isPaused() ? Arrival::Unseen : Arrival::Moving);
     return entry;
 }
 
@@ -259,12 +328,17 @@ void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             attached->addPart(part);
         }
 
-        const bool rested = std::exchange(entry.rested, false);
-        if (entry.system) {
-            place(*entry.system, entry.node, rested);
-        } else {
-            place(*entry.emitter, entry.node, rested);
+        // Particles that end by themselves run to their end wherever they are, so none of them waits for a view to show the rest of its life.
+        const bool unseen = entry.pause.isPaused();
+        const bool endless = entry.system ? entry.system->isEndless() : entry.emitter->isEndless();
+        const float settle = entry.system ? entry.system->getSettleSeconds() : entry.emitter->getSettleSeconds();
+        const std::uint64_t asked = entry.system ? entry.system->getAskedBursts() : entry.emitter->getAskedBursts();
+        if (!entry.pause.advance(batch.deltaSeconds, entry.settings.pauseOffscreen && endless, settle, asked)) {
+            continue;
         }
+
+        const bool rested = std::exchange(entry.rested, false);
+        place(entry, unseen ? Arrival::Unseen : (rested ? Arrival::Rested : Arrival::Moving));
 
         playing.push_back({.system = entry.system, .emitter = entry.emitter});
     }
@@ -278,12 +352,17 @@ void ParticlesComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
     }
 
     playing.clear();
+    for (Entry& entry : entries) {
+        if (entry.settings.pauseOffscreen && !entry.pause.isPaused() && getPart(entry)) {
+            measure(entry);
+        }
+    }
 }
 
 bool ParticlesComponent3D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const Entry& entry = entries[index];
-        if (active[index] != 0 && ((entry.system && entry.system->isAlive()) || (entry.emitter && entry.emitter->isAlive()))) {
+        if (active[index] != 0 && !entry.pause.isPaused() && ((entry.system && entry.system->isAlive()) || (entry.emitter && entry.emitter->isAlive()))) {
             return true;
         }
     }

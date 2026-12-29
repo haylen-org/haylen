@@ -67,6 +67,36 @@ void ParticleSystem2D::hold() {
     }
 }
 
+void ParticleSystem2D::carry() noexcept {
+    place();
+
+    for (const Part& part : parts) {
+        part.emitter->carry();
+    }
+}
+
+bool ParticleSystem2D::isEndless() const noexcept {
+    return std::ranges::all_of(parts, [](const Part& part) { return part.emitter->isEndless() || !part.emitter->isAlive(); });
+}
+
+float ParticleSystem2D::getSettleSeconds() const noexcept {
+    float longest = 0.0F;
+    for (const Part& part : parts) {
+        longest = std::max(longest, part.emitter->getSettleSeconds());
+    }
+
+    return longest;
+}
+
+std::uint64_t ParticleSystem2D::getAskedBursts() const noexcept {
+    std::uint64_t asked = 0;
+    for (const Part& part : parts) {
+        asked += part.emitter->askedBursts;
+    }
+
+    return asked;
+}
+
 void ParticleSystem2D::update(float deltaSeconds) {
     advance(deltaSeconds, nullptr);
 }

@@ -42,6 +42,46 @@ void ParticleSystem3D::hold() {
     }
 }
 
+void ParticleSystem3D::carry() {
+    place();
+    for (const Placed& placed : emitters) {
+        placed.emitter->carry();
+    }
+}
+
+bool ParticleSystem3D::isEndless() const noexcept {
+    return std::ranges::all_of(emitters, [](const Placed& placed) { return placed.emitter->isEndless() || !placed.emitter->isAlive(); });
+}
+
+float ParticleSystem3D::getSettleSeconds() const noexcept {
+    float longest = 0.0F;
+    for (const Placed& placed : emitters) {
+        longest = std::max(longest, placed.emitter->getSettleSeconds());
+    }
+
+    return longest;
+}
+
+std::uint64_t ParticleSystem3D::getAskedBursts() const noexcept {
+    std::uint64_t asked = 0;
+    for (const Placed& placed : emitters) {
+        asked += placed.emitter->getAskedBursts();
+    }
+
+    return asked;
+}
+
+std::optional<math::Box3D> ParticleSystem3D::getShownBox() const {
+    std::optional<math::Box3D> box;
+    for (const Placed& placed : emitters) {
+        if (const std::optional<math::Box3D> shown = placed.emitter->getShownBox()) {
+            box = box ? box->merged(*shown) : *shown;
+        }
+    }
+
+    return box;
+}
+
 void ParticleSystem3D::setPosition(math::Vec3 value) {
     if (!value.isFinite()) {
         throw std::invalid_argument("The position of a particle system must be finite.");

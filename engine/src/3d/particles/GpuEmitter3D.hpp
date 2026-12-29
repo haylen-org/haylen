@@ -145,6 +145,9 @@ class GpuEmitter3D final {
         return revision;
     }
 
+    // The box in the world that holds the copies of the particles that may live, with the emitter at the place.
+    [[nodiscard]] math::Box3D getBounds(const EmitterPlace3D& place) const;
+
   private:
     // The uniform block of a dispatch, as `particles3d_params` lays it out.
     struct Block {
@@ -280,9 +283,8 @@ class GpuEmitter3D final {
     // Joins a box of the space of the particles with where the surfaces and the bounds of the emitter at the place set down what it holds.
     [[nodiscard]] math::Box3D addSurfaces(const math::Box3D& moved, const EmitterPlace3D& place) const;
 
-    // The boxes in the world of the particles that may live, with their whole way from their birth on, and of their copies, with the emitter at the place.
+    // The box in the world of the particles that may live, with their whole way from their birth on, with the emitter at the place.
     [[nodiscard]] math::Box3D getPlaces(const EmitterPlace3D& place) const;
-    [[nodiscard]] math::Box3D getBounds(const EmitterPlace3D& place) const;
     [[nodiscard]] bool isBoundless() const noexcept;
 
     // The box in the world of particles that nothing but the bounds of the emitter holds, with the reach around each one.

@@ -27,6 +27,12 @@ class EmissionClock3D final {
     // Moves the clock by the seconds of a step in which the emitter moved the distance, emitting at the rate, and ends the emission of a cycle that plays once by clearing `emitting`. A step that spans several loops fires the bursts of each, the whole loops inside it with the average count of their bursts.
     [[nodiscard]] Emission plan(const EmitterConfig3D& config, float deltaSeconds, float distance, float rate, bool& emitting, math::Random& random);
 
+    // The seconds from the start of the emission until everything that its cycle emits came once.
+    [[nodiscard]] float getCycleSeconds(const EmitterConfig3D& config) const noexcept {
+        const float last = firings.empty() ? 0.0F : firings.back().time;
+        return config.delay + (config.cycle == EmitterConfig3D::Cycle::Endless ? last : config.duration);
+    }
+
     [[nodiscard]] double getTime() const noexcept {
         return time;
     }

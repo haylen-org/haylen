@@ -266,6 +266,24 @@ The component `particles3d` of a [3D node](nodes.md) plays an effect file at the
 tree:add({name = 'torch', position = {2, 1.5, 0}, components = {particles3d = {effect = 'effects/torch.particles3d'}}})
 ```
 
+## Particles that nobody sees
+
+An emitter of a node whose `cycle` is `'endless'` or `'loop'`, such as a torch, a waterfall or the smoke of a chimney, pauses while no view shows it, so a level with hundreds of torches costs only the ones on the screen. As it leaves every view, it first runs on until its particles took their whole room once, which takes its `delay`, its cycle and the longest life of its particles. The engine learns from that where the particles would show, so nobody sets an area by hand. As that room comes near a view again, the emitter goes on where it stopped, with all of its particles. A node that moved meanwhile has them around its new place.
+
+Some particles never pause:
+
+- Those that end by themselves, such as an explosion with the `cycle` `'once'`, and those of an emitter that the app stopped. They run to their end wherever they are.
+- A burst that code asks for, which keeps its emitter running until the burst is over.
+- Those of an emitter that the app updates itself, without a node, since the app decides when it runs.
+
+A dedicated server draws nothing, so the endless particles of its nodes pause too.
+
+Set `pauseOffscreen` of the component to `false` for particles that the game reads or that do something besides showing, such as a module of a plugin that counts them, or an observer that plays a sound:
+
+```lua
+tree:add({name = 'geyser', components = {particles3d = {effect = 'effects/geyser.particles3d', pauseOffscreen = false}}})
+```
+
 ## Trails
 
 A `Trail3D` is the streak that a moving point leaves behind, such as the swing of a sword, a comet, the wake of a boat or the marks of tires. The app moves its `position` and updates it. The trail keeps a point for every `minDistance` meters of the way, each point lives `lifetime` seconds, and the width and the colors go over that life. The width goes from `widthStart` to `widthEnd` by the `widthCurve`, whose `points` give it any shape, such as a streak that is thin at both ends and wide in the middle. The `colors` are as many as the trail needs, spread evenly over the life or each at its time of `colorTimes`.

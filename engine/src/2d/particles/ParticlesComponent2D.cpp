@@ -1,5 +1,6 @@
 #include "2d/particles/ParticlesComponent2D.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <stdexcept>
@@ -22,6 +23,7 @@ void ParticlesComponent2D::Settings::describe(core::TypeBuilder<Settings>& type)
     type.name("ParticlesComponent2D");
     type.defaults();
     type.field<&Settings::effect>("effect", {.flags = {.serialize = true, .inspect = true, .asset = true}});
+    type.field<&Settings::pauseOffscreen>("pauseOffscreen", {.flags = {.serialize = true, .inspect = true}});
 }
 
 ParticlesComponent2D::Pool& ParticlesComponent2D::poolOf(const nodes::Component& component, std::size_t& index) {
@@ -124,7 +126,7 @@ void ParticlesComponent2D::Pool::setEmitter(std::size_t index, const EmitterConf
     entry.loaded.clear();
 }
 
-void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform2D& world, bool rested) {
+void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform2D& world, Arrival arrival) {
     const nodes2d::NodePlacement2D placement = nodes2d::NodePlacement2D::of(world);
     const float scale = std::sqrt(std::fabs(world.getDeterminant()));
 
@@ -136,7 +138,9 @@ void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform
         entry.system->setRotation(rotation);
         entry.system->setMirrored(mirrored);
         entry.system->setScale(scale);
-        if (rested) {
+        if (arrival == Arrival::Unseen) {
+            entry.system->carry();
+        } else if (arrival == Arrival::Rested) {
             entry.system->hold();
         }
     } else if (entry.emitter) {
@@ -144,7 +148,9 @@ void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform
         entry.emitter->rotation = rotation;
         entry.emitter->mirrored = mirrored;
         entry.emitter->scale = scale;
-        if (rested) {
+        if (arrival == Arrival::Unseen) {
+            entry.emitter->carry();
+        } else if (arrival == Arrival::Rested) {
             entry.emitter->hold();
         }
     }
@@ -153,7 +159,7 @@ void ParticlesComponent2D::Pool::place(const Entry& entry, const math::Transform
 const ParticlesComponent2D::Entry& ParticlesComponent2D::Pool::placeAtNode(std::size_t index) {
     const Entry& entry = entries[index];
     if (entry.system || entry.emitter) {
-        place(entry, entry.node.getWorldTransform(), false);
+        place(entry, entry.node.getWorldTransform(), entry.pause.isPaused() ? Arrival::Unseen : Arrival::Moving);
     }
 
     return entry;
@@ -169,7 +175,13 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
             continue;
         }
 
-        place(entry, tree.getWorldState(batch.nodes[index].getIndex()).transform, std::exchange(entry.rested, false));
+        const bool unseen = entry.pause.isPaused();
+        if (!advancePause(entry, batch.deltaSeconds)) {
+            continue;
+        }
+
+        const bool rested = std::exchange(entry.rested, false);
+        place(entry, tree.getWorldState(batch.nodes[index].getIndex()).transform, unseen ? Arrival::Unseen : (rested ? Arrival::Rested : Arrival::Moving));
         playing.push_back({.system = entry.system, .emitter = entry.emitter});
     }
 
@@ -182,12 +194,42 @@ void ParticlesComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     }
 
     playing.clear();
+    for (std::size_t index = 0; index < entries.size(); ++index) {
+        if (batch.active[index] != 0 && entries[index].pause.isSettling()) {
+            measureRoom(entries[index]);
+        }
+    }
+}
+
+// Particles that end by themselves run to their end wherever they are, so none of them waits for a view to show the rest of its life.
+bool ParticlesComponent2D::Pool::advancePause(Entry& entry, float deltaSeconds) noexcept {
+    const bool pauses = entry.settings.pauseOffscreen;
+    if (entry.system) {
+        return entry.pause.advance(deltaSeconds, pauses && entry.system->isEndless(), entry.system->getSettleSeconds(), entry.system->getAskedBursts());
+    }
+
+    if (entry.emitter) {
+        return entry.pause.advance(deltaSeconds, pauses && entry.emitter->isEndless(), entry.emitter->getSettleSeconds(), entry.emitter->askedBursts);
+    }
+
+    return false;
+}
+
+std::optional<math::Rect2D> ParticlesComponent2D::Pool::getDrawnArea(const Entry& entry) {
+    return entry.system ? entry.system->getDrawnArea() : entry.emitter->getDrawnArea();
+}
+
+void ParticlesComponent2D::Pool::measureRoom(Entry& entry) {
+    const std::optional<math::Rect2D> area = getDrawnArea(entry);
+    if (area && !area->isEmpty()) {
+        entry.pause.take(area->translated(-(entry.system ? entry.system->getPosition() : entry.emitter->position)));
+    }
 }
 
 bool ParticlesComponent2D::Pool::isAnimating(std::span<const std::uint8_t> active) const {
     for (std::size_t index = 0; index < entries.size(); ++index) {
         const Entry& entry = entries[index];
-        if (active[index] != 0 && ((entry.system && entry.system->isAlive()) || (entry.emitter && entry.emitter->isAlive()))) {
+        if (active[index] != 0 && !entry.pause.isPaused() && ((entry.system && entry.system->isAlive()) || (entry.emitter && entry.emitter->isAlive()))) {
             return true;
         }
     }
@@ -202,9 +244,15 @@ std::optional<graphics2d::DrawablePool2D::Bounds> ParticlesComponent2D::Pool::ge
         return std::nullopt;
     }
 
-    const std::optional<math::Rect2D> area = entry.system ? entry.system->getDrawnArea() : entry.emitter->getDrawnArea();
+    std::optional<math::Rect2D> area = getDrawnArea(entry);
     if (!area) {
         return std::nullopt;
+    }
+
+    // Paused particles come along with their node, so their room stands there, with half of its size more around it, where they go on before a view shows them.
+    if (entry.pause.isPaused()) {
+        const math::Rect2D room = entry.pause.getRoom().value_or(math::Rect2D{});
+        area = room.translated(world.transform.getTranslation()).expanded(std::max({room.width, room.height, kLeastRoom}) * 0.5F);
     }
 
     const math::Transform2D inverse = world.transform.getInverse();
@@ -214,7 +262,12 @@ std::optional<graphics2d::DrawablePool2D::Bounds> ParticlesComponent2D::Pool::ge
 
 // The particles take the layer of their node, which a layer offset adds to the layers of their own draws.
 void ParticlesComponent2D::Pool::draw(graphics2d::Renderer2D& renderer, std::size_t index, const nodes2d::WorldState2D& world) {
-    const Entry& entry = entries[index];
+    Entry& entry = entries[index];
+    entry.pause.see();
+    if (entry.pause.isPaused()) {
+        place(entry, world.transform, Arrival::Unseen);
+    }
+
     if (world.layer != 0) {
         renderer.pushLayerOffset(world.layer);
     }

@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -12,6 +13,7 @@
 #include "haylen/3d/particles/ParticleEmitter3D.hpp"
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec3.hpp"
@@ -98,6 +100,15 @@ class ParticleSystem3D final : public graphics3d::RenderWorld3D::Part {
 
     // Places the emitters without spawning anything along the way they went while the system rested.
     void hold();
+
+    // Goes on after a rest that nobody saw from where it stands, with the particles that it had around it.
+    void carry();
+
+    // Whether what still plays goes on until the app stops it, the seconds in which the particles take their whole room, the bursts that code asked for and the box in the world that holds what shows.
+    [[nodiscard]] bool isEndless() const noexcept;
+    [[nodiscard]] float getSettleSeconds() const noexcept;
+    [[nodiscard]] std::uint64_t getAskedBursts() const noexcept;
+    [[nodiscard]] std::optional<math::Box3D> getShownBox() const;
     void step(float deltaSeconds, core::JobSystem* jobs);
     [[nodiscard]] const Placed& at(std::size_t index) const;
 

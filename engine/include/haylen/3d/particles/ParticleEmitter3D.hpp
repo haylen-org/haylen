@@ -13,6 +13,7 @@
 #include "haylen/3d/particles/PlacedDistanceField3D.hpp"
 #include "haylen/3d/particles/PlacedVectorField3D.hpp"
 #include "haylen/core/Signal.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/Quat.hpp"
@@ -147,6 +148,15 @@ class ParticleEmitter3D final : public graphics3d::RenderWorld3D::Part {
 
     // Goes on after a rest from where the emitter stands, so the way it went meanwhile spawns nothing and gives no velocity.
     void hold();
+
+    // Goes on after a rest that nobody saw from where it stands, with the particles that it had around it.
+    void carry();
+
+    // Whether what still plays goes on until the app stops it, the seconds in which the particles take their whole room, the bursts that code asked for and the box in the world that holds what shows.
+    [[nodiscard]] bool isEndless() const noexcept;
+    [[nodiscard]] float getSettleSeconds() const noexcept;
+    [[nodiscard]] std::uint64_t getAskedBursts() const noexcept;
+    [[nodiscard]] std::optional<math::Box3D> getShownBox() const;
 
     std::shared_ptr<ParticleKit3D> kit;
     std::unique_ptr<EmitterSimulation3D> simulation;

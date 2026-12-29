@@ -20,9 +20,11 @@
 #include "haylen/2d/particles/ParticleSystem2D.hpp"
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/core/TypeRegistry.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Transform2D.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "particles/OffscreenPause.hpp"
 
 namespace haylen::assets {
 class Manager;
@@ -34,17 +36,18 @@ class JobSystem;
 
 namespace haylen::particles2d {
 
-// The `particles2d` component type of 2D nodes: the particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The drawer leaves them out by where they flew and not by where their node is.
+// The `particles2d` component type of 2D nodes: the particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The drawer leaves them out by where they flew and not by where their node is, and those that go on until the app stops them pause while no view shows them.
 class ParticlesComponent2D final : public nodes::ComponentType {
   public:
-    // The values of the particles: the package path of the `.particles` effect file that they play, empty for particles made in code.
+    // The values of the particles: the package path of the `.particles` effect file that they play, empty for particles made in code, and whether endless ones pause while no view shows them.
     struct Settings {
         std::string effect{};
+        bool pauseOffscreen = true;
 
         static void describe(core::TypeBuilder<Settings>& type);
     };
 
-    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, and whether it rested because its node was off.
+    // One set of particles: its node, its settings, the path its effect loaded from, the effect that made them, so a clone makes its own, the system or the emitter that plays, whether it rested because its node was off, and the pause while no view shows it.
     struct Entry {
         nodes2d::Node2D node{};
         Settings settings{};
@@ -53,6 +56,7 @@ class ParticlesComponent2D final : public nodes::ComponentType {
         std::shared_ptr<ParticleSystem2D> system{};
         std::shared_ptr<ParticleEmitter2D> emitter{};
         bool rested = false;
+        particles::OffscreenPause<math::Rect2D> pause{};
     };
 
     class Pool final : public graphics2d::DrawablePool2D {
@@ -94,8 +98,23 @@ class ParticlesComponent2D final : public nodes::ComponentType {
             std::shared_ptr<ParticleEmitter2D> emitter{};
         };
 
-        // Places what the entry plays by the world transform of its node, and after a rest without the way that the node went meanwhile.
-        static void place(const Entry& entry, const math::Transform2D& world, bool rested);
+        // How the particles come to their node: along the way that it went, or after a rest without that way, where those that nobody saw resting come along.
+        enum class Arrival : std::uint8_t {
+            Moving,
+            Rested,
+            Unseen,
+        };
+
+        // Places what the entry plays by the world transform of its node.
+        static void place(const Entry& entry, const math::Transform2D& world, Arrival arrival);
+
+        // Whether the particles of the entry run in an update of the seconds, and the room that they take while they run unseen.
+        [[nodiscard]] static bool advancePause(Entry& entry, float deltaSeconds) noexcept;
+        static void measureRoom(Entry& entry);
+        [[nodiscard]] static std::optional<math::Rect2D> getDrawnArea(const Entry& entry);
+
+        // The room in world units of paused particles that showed nothing yet.
+        static constexpr float kLeastRoom = 2.0F;
 
         nodes2d::NodeTree2D& tree;
         assets::Manager& assets;

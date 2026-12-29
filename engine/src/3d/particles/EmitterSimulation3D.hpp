@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "haylen/debug/ObjectCounter.hpp"
 #include "haylen/debug/TrackedCount.hpp"
 #include "haylen/debug/TrackedObject.hpp"
+#include "haylen/math/Box3D.hpp"
 #include "haylen/math/Color.hpp"
 #include "haylen/math/DVec3.hpp"
 #include "haylen/math/FloatRange.hpp"
@@ -72,6 +74,21 @@ class EmitterSimulation3D final {
 
     // Keeps the particles and the emission cycle as they are for an update of the seconds that waits for a program, while the emitter still moves, so the bursts asked for meanwhile inherit its velocity.
     void hold(float deltaSeconds);
+
+    // Goes on after a rest that nobody saw from where the emitter stands, with the particles that it had around it.
+    void carry();
+
+    // Whether the emission goes on until the app stops it, the seconds in which the particles take their whole room with those of the children, and the bursts that code asked for.
+    [[nodiscard]] bool isEndless() const noexcept {
+        return emitting && config.cycle != EmitterConfig3D::Cycle::Once;
+    }
+    [[nodiscard]] float getSettleSeconds() const noexcept;
+    [[nodiscard]] std::uint64_t getAskedBursts() const noexcept {
+        return askedBursts;
+    }
+
+    // The box in the world that holds what the emitter and its children show and light, or nothing while they show nothing.
+    [[nodiscard]] std::optional<math::Box3D> getShownBox() const;
 
     // Runs the bursts that the emitter held, the prewarm time that is still due and then the step.
     void update(float deltaSeconds, core::JobSystem* jobs, Sink& sink);
@@ -206,6 +223,9 @@ class EmitterSimulation3D final {
     // Gives the children the place of this emitter, so their forces and their directions turn and scale with it.
     void placeChildren();
 
+    // Moves the particles that live in the world, with those of the children.
+    void moveParticles(const math::DVec3& offset);
+
     // Takes the velocity of the emitter from the way it moved in the seconds since the update before.
     void measureVelocity(float deltaSeconds) noexcept;
     void step(float deltaSeconds, core::JobSystem* jobs, Sink* sink);
@@ -280,6 +300,7 @@ class EmitterSimulation3D final {
     PlacedVectorField3D vectorField;
 
     std::vector<HeldBurst> heldBursts;
+    std::uint64_t askedBursts = 0;
 
     // The emitter of a sub-emitter that inherits the color of its parent tints every particle it spawns.
     bool inheritsColor = false;

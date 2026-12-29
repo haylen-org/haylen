@@ -394,6 +394,73 @@ void EmitterSimulation3D::hold(float deltaSeconds) {
     previousPosition = place.position;
 }
 
+void EmitterSimulation3D::carry() {
+    placeChildren();
+    moveParticles(math::DVec3::fromVec3(previousPosition) - math::DVec3::fromVec3(place.position));
+    hold(0.0F);
+}
+
+// Particles in the space of the emitter come along with it already.
+void EmitterSimulation3D::moveParticles(const math::DVec3& offset) {
+    if (offset.isZero()) {
+        return;
+    }
+
+    if (gpu) {
+        gpu->shiftOrigin(offset);
+    } else if (!place.local) {
+        store.shiftOrigin(offset);
+    }
+
+    ++revision;
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        child->moveParticles(offset);
+    }
+}
+
+float EmitterSimulation3D::getSettleSeconds() const noexcept {
+    float below = 0.0F;
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        below = std::max(below, child->getSettleSeconds());
+    }
+
+    return clock.getCycleSeconds(config) + config.lifetime.max + (config.trail.length > 0 ? config.trail.lifetime : 0.0F) + below;
+}
+
+std::optional<math::Box3D> EmitterSimulation3D::getShownBox() const {
+    std::optional<math::Box3D> box;
+    const auto cover = [&box](const math::Box3D& other) { box = box ? box->merged(other) : other; };
+    if (gpu) {
+        if (gpu->mayHaveParticles()) {
+            cover(gpu->getBounds(place));
+        }
+    } else {
+        const float ribbon = std::max(config.trail.widthStart, config.trail.widthEnd) * 0.5F * place.scale;
+        const float light = config.particleLights ? config.particleLights->radius * place.scale : 0.0F;
+        const std::size_t length = store.features.trailLength;
+        for (std::size_t index = 0; index < store.size(); ++index) {
+            const float reach = std::max({ParticleLook3D::getExtent(config, store, index).getLength() * 0.5F, ribbon, light});
+            cover(math::Box3D::fromCenter(place.toWorld(store.positions[index]), math::Vec3{reach, reach, reach} * 2.0F));
+            for (std::size_t point = 0; length > 0 && point < store.trailCounts[index]; ++point) {
+                cover(math::Box3D::fromCenter(place.toWorld(store.trails[index * length + point]), math::Vec3{ribbon, ribbon, ribbon} * 2.0F));
+            }
+        }
+    }
+
+    if (config.light && hasParticles()) {
+        const float reach = config.light->radius * place.scale;
+        cover(math::Box3D::fromCenter(place.position + place.getRotation().rotate(config.light->offset) * place.scale, math::Vec3{reach, reach, reach} * 2.0F));
+    }
+
+    for (const std::shared_ptr<EmitterSimulation3D>& child : children) {
+        if (const std::optional<math::Box3D> below = child->getShownBox()) {
+            cover(*below);
+        }
+    }
+
+    return box;
+}
+
 void EmitterSimulation3D::measureVelocity(float deltaSeconds) noexcept {
     velocity = deltaSeconds > 0.0F ? (place.position - previousPosition) / deltaSeconds : math::Vec3{};
 }
@@ -664,6 +731,7 @@ void EmitterSimulation3D::spawn(std::size_t count, const Birth& birth) {
 }
 
 void EmitterSimulation3D::burst(std::size_t count) {
+    ++askedBursts;
     const HeldBurst asked{.count = count, .position = place.position, .velocity = velocity};
     if (count > 0 && isWaiting()) {
         heldBursts.push_back(asked);

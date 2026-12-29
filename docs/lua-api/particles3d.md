@@ -248,7 +248,7 @@ A file whose only key is `emitters` describes a composite effect: a list of emit
 
 ### Particles of nodes
 
-The `particles3d` component of [3D nodes](nodes3d.md) plays the particles of the `.particles3d` file that its property `effect` names, a package path, at the place of its node, turned and scaled with it. The engine advances them after the scenes update while their node is on, and a clone of the node plays particles of its own. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. The components of a tree take their seeds in the order they were added, so two torches of one effect never burn alike. A component of another type raises `This call needs a component of the type "particles3d".`
+The `particles3d` component of [3D nodes](nodes3d.md) plays the particles of the `.particles3d` file that its property `effect` names, a package path, at the place of its node, turned and scaled with it. The engine advances them after the scenes update while their node is on, and a clone of the node plays particles of its own. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. The components of a tree take their seeds in the order they were added, so two torches of one effect never burn alike. The value `pauseOffscreen` of the component, `true` by default, pauses [endless particles that nobody sees](../3d/particles.md#particles-that-nobody-sees). A component of another type raises `This call needs a component of the type "particles3d".`
 
 ```lua
 local nodes3d = require('haylen.nodes3d')

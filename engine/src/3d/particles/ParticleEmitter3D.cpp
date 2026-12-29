@@ -63,6 +63,26 @@ void ParticleEmitter3D::hold() {
     simulation->hold(0.0F);
 }
 
+void ParticleEmitter3D::carry() {
+    simulation->carry();
+}
+
+bool ParticleEmitter3D::isEndless() const noexcept {
+    return simulation->isEndless();
+}
+
+float ParticleEmitter3D::getSettleSeconds() const noexcept {
+    return simulation->getSettleSeconds();
+}
+
+std::uint64_t ParticleEmitter3D::getAskedBursts() const noexcept {
+    return simulation->getAskedBursts();
+}
+
+std::optional<math::Box3D> ParticleEmitter3D::getShownBox() const {
+    return simulation->getShownBox();
+}
+
 void ParticleEmitter3D::burst(std::size_t count) {
     simulation->burst(count);
 }

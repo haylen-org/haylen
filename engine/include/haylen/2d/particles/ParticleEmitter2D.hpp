@@ -230,6 +230,17 @@ class ParticleEmitter2D final {
 
     // Keeps the emitter as it is for an update that waits for a program or as it goes on after a rest, so the way it went meanwhile spawns nothing and gives no velocity.
     void hold() noexcept;
+
+    // Goes on after a rest that nobody saw from where the emitter stands, with the particles that it had around it.
+    void carry() noexcept;
+    void moveParticles(math::Vec2 offset) noexcept;
+
+    // Whether the emission goes on until the app stops it, and the seconds in which the particles take their whole room, with those of the sub-emitters.
+    [[nodiscard]] bool isEndless() const noexcept {
+        return emitting && config.cycle != EmitterConfig2D::Cycle::Once;
+    }
+    [[nodiscard]] float getSettleSeconds() const noexcept;
+
     void requireStep(float deltaSeconds) const;
     void advance(float deltaSeconds, core::JobSystem* jobs);
     void prewarm();
@@ -359,6 +370,9 @@ class ParticleEmitter2D final {
     float delayLeft = 0.0F;
     particles::TrailClock trailClock;
     std::size_t nextBurst = 0;
+
+    // The bursts that code asked for.
+    std::uint64_t askedBursts = 0;
     std::size_t spawned = 0;
     std::size_t peakCount = 0;
     math::Vec2 previousPosition{};

@@ -119,6 +119,7 @@ The particles of an effect or of one emitter, born at the place of their node, t
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `effect` | string | `''` | The package path of the `.particles` effect file, empty for particles that code gave. |
+| `pauseOffscreen` | boolean | `true` | Whether endless particles pause while no view shows them, as [Particles that nobody sees](../2d/particles.md#particles-that-nobody-sees) explains. With `false` they always run. |
 
 #### light2d
 

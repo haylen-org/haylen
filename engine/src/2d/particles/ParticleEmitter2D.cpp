@@ -809,6 +809,7 @@ void ParticleEmitter2D::spawnParticle(math::Vec2 origin, math::Vec2 inherited, m
 }
 
 void ParticleEmitter2D::burst(std::size_t count) {
+    ++askedBursts;
     placeChildren();
     if (gpuParticles) {
         const HeldBurst burst{.count = count, .position = position, .velocity = velocity};
@@ -890,6 +891,36 @@ bool ParticleEmitter2D::isWaiting() {
 
 void ParticleEmitter2D::hold() noexcept {
     previousPosition = position;
+}
+
+// The particles of a local space stand relative to the emitter already, and those of an emitter on the GPU stay where they are.
+void ParticleEmitter2D::moveParticles(math::Vec2 offset) noexcept {
+    if (!config.localSpace) {
+        for (std::vector<math::Vec2>* points : {&particles.positions, &particles.trails}) {
+            for (math::Vec2& point : *points) {
+                point += offset;
+            }
+        }
+    }
+
+    for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
+        child->moveParticles(offset);
+    }
+}
+
+void ParticleEmitter2D::carry() noexcept {
+    moveParticles(position - previousPosition);
+    hold();
+}
+
+float ParticleEmitter2D::getSettleSeconds() const noexcept {
+    float below = 0.0F;
+    for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
+        below = std::max(below, child->getSettleSeconds());
+    }
+
+    const float cycle = config.cycle == EmitterConfig2D::Cycle::Endless ? (firings.empty() ? 0.0F : firings.back().time) : config.duration;
+    return config.delay + cycle + config.lifetime.max + (config.trail.length > 0 ? config.trail.lifetime : 0.0F) + below;
 }
 
 void ParticleEmitter2D::requireStep(float deltaSeconds) const {
