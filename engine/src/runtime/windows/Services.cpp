@@ -41,6 +41,7 @@
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/WindowService.hpp"
 #include "runtime/sdl/windows/Messages.hpp"
+#include "runtime/sdl/windows/SessionEnd.hpp"
 #include "runtime/windows/Accessibility.hpp"
 #include "runtime/windows/AccessibilitySettings.hpp"
 #include "runtime/windows/AudioRoute.hpp"
@@ -156,6 +157,7 @@ void Services::provide(RuntimePlugin& runtime) {
     runtime.addObserver(std::make_unique<AccessibilitySettings>(messages));
     runtime.addObserver(std::make_unique<Network>());
     runtime.addObserver(std::make_unique<Memory>());
+    runtime.addCapability(std::make_shared<sdl::windows::SessionEnd>(messages));
 }
 
 std::shared_ptr<io::Package> Services::openBundledPackage() {
