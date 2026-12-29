@@ -23,6 +23,7 @@
 #include "content/ShaderStripper.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/AppConfig.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
@@ -310,11 +311,15 @@ void ContentTool::runCompact(common::CommandLine& arguments) {
     output << std::format("Removed {} manifests that no channel reaches within its last {} generations, {} releases and {} packs that nothing else names, {} bytes in all. {} releases stay with every pack that they name.\n", compaction.manifests, keep, compaction.releases, compaction.packs, compaction.bytes, compaction.keptReleases);
 }
 
-// The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read.
+// The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read. An app that leaves the 3D renderer out of its plugins draws nothing in 3D, whatever its features say.
 graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& app) {
     const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
     const core::Json document = core::JsonValidator::parse(source->readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
     const core::AppConfig config = core::AppConfig::fromJsonKeepingSections(document);
+    if (!core::Engine::findPluginRemoval(config.engine.remove, kRenderer3D).empty()) {
+        return graphics3d::Features3D::readSection({{"features", core::Json::array()}});
+    }
+
     const auto section = config.sections.find(graphics3d::Graphics3DPlugin::kSection);
     return section != config.sections.end() ? graphics3d::Features3D::readSection(section->second) : graphics3d::Features3D{};
 }

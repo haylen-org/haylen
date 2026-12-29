@@ -549,6 +549,9 @@ class Engine final {
     // Makes the plugin set of an engine of an app: the built-ins with the optional built-ins that the program links, then the plugins of the contract that the app links in or loads, through their entries, then the plugins that the application adds in `Application::configurePlugins`, which reads the package of the app through `PluginSet::findPackage`, then the additions, removals and choices of the `engine` section of `haylen.json`, which `AppConfig::readEnginePlugins` reads. The sections of `haylen.json` that the plugins read, which `AppConfig::fromPackage` keeps, come from `PluginSet::getConfigSections`. Throws `std::invalid_argument` for a removal of a plugin that the set does not hold and that is no optional built-in, which the program leaves out once the app removes it, for an addition of a plugin that is not off by default or that the program does not link, and `PluginSet::Error` for an entry that fails.
     [[nodiscard]] static PluginSet createPlugins(const Setup& setup, Application& application, std::span<const AppPlugins::BuiltIn> builtIns, const AppConfig::EnginePlugins& engine = {}, std::span<const AppPlugins::Entry> appPlugins = {}, std::shared_ptr<const io::Package> package = nullptr);
 
+    // Returns the plugin among those of the list `engine.remove` of `haylen.json` that takes a plugin of the engine out of an app, which is the plugin itself or one that it builds on, such as `haylen.gltf` for `haylen.graphics3d`, or an empty name for a plugin that no removal takes.
+    [[nodiscard]] static std::string findPluginRemoval(std::span<const std::string> removed, std::string_view plugin);
+
     // Whether every engine provides the service to the plugins of its set, such as `haylen.core.Types`, which no plugin of the process reaches since it starts before any engine.
     [[nodiscard]] static bool provides(std::string_view service) noexcept;
 

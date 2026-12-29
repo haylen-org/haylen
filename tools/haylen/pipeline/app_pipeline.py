@@ -10,6 +10,7 @@ from haylen.content.model_tool import ModelTool
 from haylen.content.package_assets import PackageAssets
 from haylen.content.release_package import ReleasePackage
 from haylen.content.shader_packages import ShaderPackages
+from haylen.content.unused_3d import Unused3D
 from haylen.core.errors.incompatible_sdk_error import IncompatibleSdkError
 from haylen.core.errors.missing_toolchain_error import MissingToolchainError
 from haylen.core.errors.unsupported_target_error import UnsupportedTargetError
@@ -140,7 +141,7 @@ class AppPipeline:
         self.context.terminal.step(f'Preparing the project of "{product.app.name}" for "{product.target_name}" in the "{product.configuration.value}" configuration')
         prepared = backend.prepare(product, ProductFolders.of(product.app.folder, product.identity))
         if prepared.changed:
-            for note in EmptyRules.notes(product.app, product.package):
+            for note in (*EmptyRules.notes(product.app, product.package), *Unused3D.notes(product.app, product.package)):
                 self.context.terminal.note(note)
         return prepared
 

@@ -55,7 +55,7 @@ Four things make every picture of 3D, and each has its guide:
 - The [camera](cameras.md) says where the eye stands and where it looks.
 - The function [`graphics3d.render`](rendering.md#views) draws the world through the camera. It belongs in the `render` hook of the scene.
 
-The app that `haylen app new` creates starts in 2D, and its `haylen.json` leaves 3D out with an empty list `graphics3d.features`. Remove that key before you draw in 3D. The app then carries every feature of 3D, and the [rendering guide](rendering.md#features-of-3d) shows how to keep only those that it uses.
+The command `haylen app new my-game --dimension 3d` makes an app that starts in 3D. Without the option it makes an app of 2D, whose `haylen.json` leaves the plugins of 3D out with `"engine": {"remove": ["haylen.gltf", "haylen.navigation3d"]}`, and removing the key `engine` turns it into an app of 3D. An app of 3D carries every feature of 3D, and the [rendering guide](rendering.md#features-of-3d) shows how to keep only those that it uses.
 
 ## How to read the guides
 

@@ -118,6 +118,10 @@ PluginSet Engine::createPlugins(const Setup& setup, Application& application, st
     return set;
 }
 
+std::string Engine::findPluginRemoval(std::span<const std::string> removed, std::string_view plugin) {
+    return plugins::BuiltInPlugins::findRemoval(removed, plugin);
+}
+
 bool Engine::provides(std::string_view service) noexcept {
     static constexpr std::array<std::string_view, 23> kServices{kService, AppClient::kName, PluginsClient::kName, AppConfigClient::kName, TypesClient::kName, EventsClient::kName, JobsClient::kName, FramesClient::kName, ProfilerClient::kName, StartHoldsClient::kName, SnapshotsClient::kName, SnapshotStoresClient::kName, StageHooksClient::kName, ErrorScreensClient::kName, io::FileSystemsClient::kName, io::FilesClient::kName, io::MountsClient::kName, assets::TypesClient::kName, assets::AssetsClient::kName, content::PackSourcesClient::kName, platform::DisplaysClient::kName, platform::SafeAreaClient::kName, graphics::PresenterClient::kName};
     return std::ranges::find(kServices, service) != kServices.end();

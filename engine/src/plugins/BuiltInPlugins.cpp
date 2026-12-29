@@ -197,6 +197,21 @@ std::vector<std::string> BuiltInPlugins::withDependents(std::span<const std::str
     return taken;
 }
 
+std::string BuiltInPlugins::findRemoval(std::span<const std::string> removed, std::string_view id) {
+    if (std::ranges::find(removed, id) != removed.end()) {
+        return std::string(id);
+    }
+
+    for (const std::string& removal : removed) {
+        const std::vector<std::string> taken = withDependents(std::span(&removal, 1));
+        if (std::ranges::find(taken, id) != taken.end()) {
+            return removal;
+        }
+    }
+
+    return {};
+}
+
 // An optional plugin joins the set at its place among the built-ins only when the program links it, so a plugin that the app removes in the "engine" section of "haylen.json" is not in the program at all.
 void BuiltInPlugins::addLinked(core::PluginSet& set, std::span<const core::AppPlugins::BuiltIn> linked, std::string_view id) {
     for (const core::AppPlugins::BuiltIn& builtIn : linked) {

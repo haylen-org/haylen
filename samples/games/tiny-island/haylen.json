@@ -25,7 +25,7 @@
         "folder": "locale",
         "fallback": "en"
     },
-    "graphics3d": {
-        "features": []
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
     }
 }

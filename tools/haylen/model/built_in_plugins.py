@@ -118,6 +118,16 @@ class BuiltInPlugins:
         Plugin("haylen.net.webrtc", "haylen::net::WebRtcPlugin", "haylen/net/WebRtcPlugin.hpp", (), ()),
     )
 
+    # The plugin that draws in 3D, and the plugins that everything of 3D builds on, whose removal leaves an app of 2D without any of it.
+    RENDERER_3D = "haylen.graphics3d"
+    ROOTS_3D = ("haylen.gltf", "haylen.navigation3d")
+
+    @staticmethod
+    def draws_3d(app: AppManifest) -> bool:
+        """Whether the app draws in 3D, so its package carries the shaders of 3D: it keeps the 3D renderer, and `graphics3d.features` of its `haylen.json` is no empty list."""
+        features = app.section("graphics3d").get("features")
+        return BuiltInPlugins.RENDERER_3D not in BuiltInPlugins.removed(app) and (features is None or len(features) > 0)
+
     @staticmethod
     def removed(app: AppManifest) -> frozenset[str]:
         """The optional plugins that the app leaves out: the ones that the `remove` of the `engine` section of its `haylen.json` names and the ones that build on any of them."""

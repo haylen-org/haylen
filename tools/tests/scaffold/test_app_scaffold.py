@@ -9,6 +9,7 @@ from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.repository import Repository
 from haylen.model.app_kind import AppKind
 from haylen.model.app_manifest import AppManifest
+from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.scaffold.app_scaffold import AppScaffold
 from tests.support.tooling_fixture import ToolingFixture
 
@@ -43,6 +44,20 @@ class AppScaffoldTest:
         assert (app / code).read_bytes() == (layer / code).read_bytes()
         assert all((app / name).read_bytes() == (AppScaffoldTest.COMMON / name).read_bytes() for name in AppScaffoldTest.SETTINGS)
         assert AppManifest.load(app).kind is kind
+
+    def test_a_new_app_leaves_3d_out_unless_it_starts_in_3d(self, tmp_path: Path):
+        for kind, code in ((AppKind.LUA, "source/main.lua"), (AppKind.CPP, "src/App.cpp")):
+            flat = AppManifest.load(AppScaffoldTest.new(tmp_path, [str(tmp_path / f"flat-{kind.value}"), "--kind", kind.value]))
+            kept = {plugin.id for plugin in BuiltInPlugins.kept(flat)}
+            assert not [plugin for plugin in kept if "3d" in plugin or "gltf" in plugin]
+            assert {"haylen.physics2d.box2d", "haylen.particles2d", "haylen.navigation2d", "haylen.audio.vorbis"} <= kept
+            assert not BuiltInPlugins.draws_3d(flat)
+
+            solid = AppManifest.load(AppScaffoldTest.new(tmp_path, [str(tmp_path / f"solid-{kind.value}"), "--kind", kind.value, "--dimension", "3d"]))
+            assert "engine" not in solid.document
+            assert BuiltInPlugins.draws_3d(solid)
+            assert (solid.folder / code).read_bytes() == (Repository.TEMPLATES / f"{kind.value}-3d" / code).read_bytes()
+            assert solid.document["plugins"] == flat.document["plugins"]
 
     def test_the_lobby_server_is_a_lua_app_without_native_code_and_refuses_another_kind(self, tmp_path: Path):
         app = AppScaffoldTest.new(tmp_path, [str(tmp_path / "lobbies"), "--starter", "lobby-server"])

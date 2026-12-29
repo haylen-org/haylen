@@ -406,6 +406,19 @@ TEST_F(AppPluginTest, LeavesOutTheModulesOfThePluginsThatTheSetLacks) {
     EXPECT_EQ(fixture.lua("return require('game.counter').updates()"), "0");
 }
 
+// An app of 2D leaves 3D out with two plugins that everything of 3D builds on, and requiring a module of 3D names the one to take out of the list, which the script would not find by the name of the module.
+TEST_F(AppPluginTest, NamesTheRemovalThatTookAModuleOf3DAlong) {
+    test::LuaFixture fixture({{"haylen.json", R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.gltf", "haylen.navigation3d"]}})"}});
+    for (const std::string_view module : {"haylen.graphics3d", "haylen.physics3d", "haylen.animation3d", "haylen.procedural3d", "haylen.particles3d", "haylen.terrain3d"}) {
+        const std::string name(module);
+        EXPECT_EQ(fixture.lua("local ok, message = pcall(require, '" + name + "') return tostring(ok) .. ' ' .. message"), "false The Lua module \"" + name + "\" needs the plugin \"" + name + "\", which builds on \"haylen.gltf\", and this app leaves both out. Take \"haylen.gltf\" out of \"engine.remove\" in \"haylen.json\".");
+    }
+
+    const std::string navigation = fixture.lua("local ok, message = pcall(require, 'haylen.navigation3d') return message");
+    EXPECT_NE(navigation.find("Take \"haylen.navigation3d\" out of \"engine.remove\""), std::string::npos) << navigation;
+    EXPECT_EQ(fixture.lua("return type(require('haylen.graphics2d')) .. type(require('haylen.physics2d'))"), "tabletable");
+}
+
 // The app removes the 3D renderer of the engine, and its scripts require the module of the same name from the plugin whose renderer draws the frames.
 TEST_F(AppPluginTest, DrawsWithTheRendererOfAPluginInThePlaceOfTheOneOfTheEngine) {
     const std::string config = R"({"name": "Test App", "identifier": "com.haylen.app.tests", "engine": {"remove": ["haylen.graphics3d"]}})";

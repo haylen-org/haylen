@@ -12,7 +12,7 @@ runs:
     - name: Create the starter apps
       shell: bash
       run: |
-        uv run --locked haylen --verbose app new build/starter --identifier com.haylen.app.starter --category game
+        uv run --locked haylen --verbose app new build/starter --dimension 3d --identifier com.haylen.app.starter --category game
         uv run --locked haylen --verbose app new build/starter-cpp --kind cpp --identifier com.haylen.app.startercpp --category game
 
     - name: Create a plugin for the starter app

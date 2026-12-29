@@ -4,6 +4,7 @@ from haylen.cmake.shader_stages import ShaderStages
 from haylen.core.host import Host
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.app_manifest import AppManifest
+from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.package_layout import PackageLayout
 from haylen.shaders.app_shaders import AppShaders
 from haylen.toolchains.shader_compiler import ShaderCompiler
@@ -30,12 +31,12 @@ class HlslBytecode:
             )
             return
 
-        if "features" not in app.section("graphics3d"):
+        if BuiltInPlugins.draws_3d(app) and "features" not in app.section("graphics3d"):
             engine = package / PackageLayout.SHADERS
             graphs = [shader for shader in shaders if HlslBytecode.is_unlisted_graph(shader, layout.prepared / shader.relative_to(package))]
             named = f" and the material graphs {', '.join(f'"{graph.relative_to(package).with_suffix("").as_posix()}"' for graph in graphs)}" if graphs else ""
             self.context.terminal.note(
-                f'The shaders of 3D of the engine{named} go without the bytecode of Direct3D 11, since they carry the variants of every feature of 3D, so Direct3D 11 compiles each one the first time the app draws with it. List the features that the app draws with in "graphics3d.features" of `haylen.json`, or [] for an app without 3D.'
+                f'The shaders of 3D of the engine{named} go without the bytecode of Direct3D 11, since they carry the variants of every feature of 3D, so Direct3D 11 compiles each one the first time the app draws with it. List the features that the app draws with in "graphics3d.features" of `haylen.json`.'
             )
             shaders = [shader for shader in shaders if shader not in graphs and not shader.is_relative_to(engine)]
         if not shaders:

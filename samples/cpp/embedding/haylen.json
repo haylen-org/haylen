@@ -19,6 +19,6 @@
     },
     "clearColor": "#FF1B1E2B",
     "engine": {
-        "remove": ["haylen.graphics3d"]
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
     }
 }

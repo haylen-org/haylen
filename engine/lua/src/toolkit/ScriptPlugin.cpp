@@ -242,6 +242,11 @@ int ScriptPlugin::refuseModule(lua_State* L) {
         }
     }
 
+    const std::string removal = haylen::core::Engine::findPluginRemoval(Runtime::getEngine(L).getConfig().engine.remove, plugin);
+    if (!removal.empty() && removal != plugin) {
+        throw std::runtime_error("The Lua module \"" + std::string(name) + "\" needs the plugin \"" + plugin + "\", which builds on \"" + removal + "\", and this app leaves both out. Take \"" + removal + "\" out of \"engine.remove\" in \"haylen.json\".");
+    }
+
     if (!plugin.empty()) {
         throw std::runtime_error("The Lua module \"" + std::string(name) + "\" needs the plugin \"" + plugin + "\", which this app leaves out. Take \"" + plugin + "\" out of \"engine.remove\" in \"haylen.json\", or add the plugin in the application.");
     }

@@ -198,6 +198,7 @@ class DesktopProjectTest:
             ({}, VerificationCheck.Outcome.FAILED),
             ({"graphics3d": {"features": ["shadows"]}}, VerificationCheck.Outcome.FAILED),
             ({"graphics3d": {"features": []}}, VerificationCheck.Outcome.PASSED),
+            ({"engine": {"remove": ["haylen.gltf"]}}, VerificationCheck.Outcome.PASSED),
         ):
             product = fixture.resolve(fixture.app(document, "shapes"), "linux", Configuration.RELEASE)
             folders = DesktopFixture.folders(product)

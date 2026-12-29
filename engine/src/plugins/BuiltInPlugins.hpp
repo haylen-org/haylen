@@ -27,6 +27,9 @@ class BuiltInPlugins final {
     // Returns the plugins that a removal takes out: the ones it names and the optional plugins that build on any of them, such as `haylen.physics2d.box2d` with `haylen.physics2d`.
     [[nodiscard]] static std::vector<std::string> withDependents(std::span<const std::string> removed);
 
+    // Returns the removal among those of an app that takes a plugin out, which is the plugin itself or one that it builds on, such as `haylen.gltf` for `haylen.graphics3d`, or an empty name when none does.
+    [[nodiscard]] static std::string findRemoval(std::span<const std::string> removed, std::string_view id);
+
   private:
     // A built-in plugin that a program of an app may leave out, with the optional plugins that it does not run without, and whether it stays off until the app adds it.
     struct Optional {

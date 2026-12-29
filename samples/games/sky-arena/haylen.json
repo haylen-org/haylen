@@ -24,8 +24,8 @@
         "folder": "locale",
         "fallback": "en"
     },
-    "graphics3d": {
-        "features": []
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
     },
     "platforms": {
         "ios": {"infoPlist": {"NSLocalNetworkUsageDescription": "Haylen Aces plays with a server on your network."}},

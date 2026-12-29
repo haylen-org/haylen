@@ -33,7 +33,7 @@ The view draws the world as it is when the frame ends. A change to the world aft
 
 ## Features of 3D
 
-The shaders of 3D compile into many variants, one for each mix of what a surface reads, such as its textures, its vertex colors, its mask, its shadows and the light of the screen. An app declares the features of 3D it draws with in `graphics3d.features` of `haylen.json`, and it carries only the variants that those features need. An app without the key carries every variant, and an empty list leaves 3D out of the app, as the 2D samples and the templates declare.
+The shaders of 3D compile into many variants, one for each mix of what a surface reads, such as its textures, its vertex colors, its mask, its shadows and the light of the screen. An app declares the features of 3D it draws with in `graphics3d.features` of `haylen.json`, and it carries only the variants that those features need. An app without the key carries every variant, and an empty list carries none, as an app does that simulates in 3D and draws in 2D. An app of 2D needs no key: it leaves the [plugins of 3D](../core/plugins.md#optional-built-in-plugins) out, and their shaders with them.
 
 ```json
 {

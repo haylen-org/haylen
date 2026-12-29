@@ -25,7 +25,7 @@ class ShaderPackages:
         report = self.report(product, ["--output", folder])
         if not report["declared"]:
             self.context.terminal.note(
-                f'The app carries every variant of the shaders of 3D, {ShaderPackages.size(report["fullBytes"])}. List the features of 3D it draws with in "graphics3d.features" of `haylen.json`, or [] for an app without 3D, to carry only what they need.'
+                f'The app carries every variant of the shaders of 3D, {ShaderPackages.size(report["fullBytes"])}. List the features of 3D it draws with in "graphics3d.features" of `haylen.json` to carry only what they need.'
             )
         return report
 

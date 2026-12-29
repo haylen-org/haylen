@@ -33,6 +33,9 @@ class ContentTool final {
     // A compaction keeps the current generation of every channel and the one before it, which apps that are still downloading it need.
     static constexpr std::uint64_t kDefaultKeep = 2;
 
+    // The plugin that draws in 3D, without which an app carries no shader of 3D.
+    static constexpr std::string_view kRenderer3D = "haylen.graphics3d";
+
     void dispatch(std::span<const std::string> arguments);
     void runKeys(common::CommandLine& arguments);
     void runBuild(common::CommandLine& arguments);

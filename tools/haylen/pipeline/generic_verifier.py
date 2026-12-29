@@ -1,5 +1,6 @@
 from haylen.core.repository import Repository
 from haylen.model.build_product import BuildProduct
+from haylen.model.built_in_plugins import BuiltInPlugins
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
 
@@ -43,10 +44,9 @@ class GenericVerifier:
 
     @staticmethod
     def shaders(product: BuildProduct) -> VerificationCheck:
-        """The package of an app carries its shader packages of 3D unless `graphics3d.features` of `haylen.json` is an empty list, which leaves 3D out of it."""
+        """The package of an app carries its shader packages of 3D unless the app draws nothing in 3D, since it leaves the 3D renderer out or its `graphics3d.features` of `haylen.json` is an empty list."""
         resolved = product.prepared.product
-        features = resolved.app.section("graphics3d").get("features")
-        if features is not None and len(features) == 0:
+        if not BuiltInPlugins.draws_3d(resolved.app):
             return VerificationCheck.passed("shaders", "The app leaves 3D out, so its package carries no shader package of 3D.", GenericVerifier.SOURCE)
         if GenericVerifier.MESH_PACKAGE not in resolved.package.files():
             return VerificationCheck.failed(

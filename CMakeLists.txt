@@ -8,6 +8,7 @@ set(HAYLEN_BUILD_TESTS ON CACHE BOOL "Build the engine tests.")
 set(HAYLEN_BUILD_BENCHMARKS ON CACHE BOOL "Build the engine benchmarks.")
 set(HAYLEN_BUILD_TOOLS ON CACHE BOOL "Build the content tool \"haylen-content\".")
 set(HAYLEN_CPP_TEMPLATE "${CMAKE_CURRENT_LIST_DIR}/templates/cpp/src/App.cpp" CACHE FILEPATH "The source of the starter C++ app of \"haylen app new\", which the engine tests build.")
+set(HAYLEN_CPP_TEMPLATE_3D "${CMAKE_CURRENT_LIST_DIR}/templates/cpp-3d/src/App.cpp" CACHE FILEPATH "The source of the starter C++ app that draws in 3D of \"haylen app new\", which the engine tests build.")
 
 # Tests are registered from the engine folder, so ctest needs testing enabled at the workspace root to find them.
 enable_testing()

@@ -1,5 +1,8 @@
 {
     "name": "Haylen Match Server",
     "identifier": "com.haylen.app.matchserver",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
+    }
 }

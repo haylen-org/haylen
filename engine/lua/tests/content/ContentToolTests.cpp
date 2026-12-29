@@ -297,6 +297,8 @@ TEST_F(ContentToolTest, TellsTheFeaturesOfTheShadersOf3DThatAnAppLeavesOut) {
     }
 
     EXPECT_FALSE(features(R"(, "graphics3d": {"features": []})").at("draws3d").get<bool>());
+    EXPECT_FALSE(features(R"(, "engine": {"remove": ["haylen.gltf"]})").at("draws3d").get<bool>()) << "The 3D renderer builds on the plugin that the app removes.";
+    EXPECT_TRUE(features(R"(, "engine": {"remove": ["haylen.physics3d"]})").at("draws3d").get<bool>());
 }
 
 // The source folder of an app lacks the plugins that come from a path or a repository, which only the staged package holds, and the shaders of 3D need only its `haylen.json`.

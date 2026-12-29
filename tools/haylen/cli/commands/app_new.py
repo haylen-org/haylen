@@ -6,6 +6,7 @@ from haylen.cli.command import Command
 from haylen.cli.command_session import CommandSession
 from haylen.core.repository import Repository
 from haylen.model.app_category import AppCategory
+from haylen.model.app_dimension import AppDimension
 from haylen.model.app_kind import AppKind
 from haylen.model.app_starter import AppStarter
 from haylen.scaffold.app_scaffold import AppScaffold
@@ -30,6 +31,12 @@ class AppNewCommand(Command):
             help='What the app starts as: "app", an app with a first screen, or "lobby-server", the server where the players of a game meet, which "haylen app run <folder> --target server" runs. "app" by default.',
         )
         parser.add_argument(
+            "--dimension",
+            default=AppDimension.TWO.value,
+            choices=[dimension.value for dimension in AppDimension],
+            help='What the app draws in: "2d", whose "haylen.json" leaves the plugins of 3D out of the app, or "3d", which draws in 3D and in 2D. "2d" by default.',
+        )
+        parser.add_argument(
             "--category",
             choices=[category.value for category in AppCategory],
             help="The category that the stores and the app menus show the app in. An app without one leaves it out of every generated project.",
@@ -46,7 +53,7 @@ class AppNewCommand(Command):
         kind = AppKind(arguments.kind)
         starter = AppStarter(arguments.starter)
         category = AppCategory(arguments.category) if arguments.category else None
-        manifest = AppScaffold.create(folder, kind, category, arguments.name, arguments.identifier, arguments.orientation, starter)
+        manifest = AppScaffold.create(folder, kind, category, arguments.name, arguments.identifier, arguments.orientation, starter, AppDimension(arguments.dimension))
         words = AppScaffold.KIND_WORDS[kind]
         if manifest.identifier_generated:
             session.terminal.success(

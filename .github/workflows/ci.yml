@@ -284,7 +284,7 @@ jobs:
         with:
           outcome: ${{ steps.shaders.outcome }}
       - name: Programs of the tests, the players and the tools
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-tests --cmake-target haylen-lua-tests --cmake-target haylen-gpu-tests --cmake-target haylen-cpp-template --cmake-target haylen --cmake-target haylen-headless --cmake-target haylen-server --cmake-target haylen-content --cmake-target haylen-model
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-tests --cmake-target haylen-lua-tests --cmake-target haylen-gpu-tests --cmake-target haylen-cpp-template --cmake-target haylen-cpp-template-3d --cmake-target haylen --cmake-target haylen-headless --cmake-target haylen-server --cmake-target haylen-content --cmake-target haylen-model
       - name: Hand over the programs
         uses: ./.github/actions/test-programs
         with:
@@ -394,7 +394,7 @@ jobs:
           outcome: ${{ steps.shaders.outcome }}
       - name: Programs of the tests, the players and the tools
         id: programs
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-tests --cmake-target haylen-lua-tests --cmake-target haylen-gpu-tests --cmake-target haylen-cpp-template --cmake-target haylen --cmake-target haylen-headless --cmake-target haylen-server --cmake-target haylen-content --cmake-target haylen-model
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine build --keep-going --cmake-target haylen-tests --cmake-target haylen-lua-tests --cmake-target haylen-gpu-tests --cmake-target haylen-cpp-template --cmake-target haylen-cpp-template-3d --cmake-target haylen --cmake-target haylen-headless --cmake-target haylen-server --cmake-target haylen-content --cmake-target haylen-model
       - name: GPU tests on Metal
         timeout-minutes: 60
         run: uv run --locked haylen --verbose engine test --gpu --run-only --graphics-api metal

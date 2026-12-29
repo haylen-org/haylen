@@ -34,7 +34,7 @@
     "plugins": {
         "rides-car": {}
     },
-    "graphics3d": {
-        "features": []
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
     }
 }

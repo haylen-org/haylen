@@ -41,7 +41,7 @@ The targets of each backend, with their architectures and the systems they build
 ### app new
 
 ```sh
-haylen app new <folder> [--kind lua|cpp] [--starter app|lobby-server] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
+haylen app new <folder> [--kind lua|cpp] [--starter app|lobby-server] [--dimension 2d|3d] [--category <category>] [--name <name>] [--identifier <identifier>] [--orientation landscape|portrait|any]
 ```
 
 Creates an app in a folder that does not exist or is empty: `haylen.json`, the logo under `content/`, the starter code, the local plugin `app` in `plugins/app/` with the native code of every platform, which the `plugins` of `haylen.json` lists, and the `.gitignore`, `.editorconfig` and `.clang-format` of an app. A Lua app starts with `source/main.lua`, and a C++ app with `src/App.cpp`, which `cpp.sources` names. The plugin `app` comes from the template of `haylen plugin new`, with the identifier of the app followed by `.app` as its Kotlin package, or `com.haylen.plugins.app` for an app without an identifier. The app holds no platform project.
@@ -50,6 +50,7 @@ Creates an app in a folder that does not exist or is empty: `haylen.json`, the l
 | --- | --- |
 | `--kind` | `lua`. The value `cpp` makes an app whose C++ code compiles against the engine SDK. |
 | `--starter` | `app`, an app with a first screen and the local plugin `app`. The value `lobby-server` makes the [lobby server](../network/dedicated-server.md#a-lobby-server) where the players of a game meet, a Lua app without a plugin that `haylen app run <folder> --target server` runs. |
+| `--dimension` | `2d`, an app whose `haylen.json` leaves the plugins of 3D out with `"engine": {"remove": ["haylen.gltf", "haylen.navigation3d"]}`. The value `3d` makes an app that draws in 3D and in 2D and starts with a scene of 3D. |
 | `--category` | None, so the app names no category. The category that the stores and the app menus show the app in: `game`, `entertainment`, `education`, `productivity`, `utility`, `graphics`, `music`, `video`, `social` or `developer`, as [category](../tools/distribution.md#category) maps them. |
 | `--name` | The display name, made from the folder name. |
 | `--identifier` | None, so the app takes the identifier that the tooling generates for its folder until a Release build, a device or a store needs one of yours, as [identifier](../tools/distribution.md#identifier) describes. It is also the Java package of the app on Android, so no part of it may be a word that Java reserves, such as `new`. |

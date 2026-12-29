@@ -53,7 +53,7 @@ scene.push(Yard)
 - The ground is `static`, so it never moves. The crates are `dynamic`, so they fall and push each other.
 - The hook `fixedUpdate` steps the [world](#worlds) at a fixed rate, and `interpolate` keeps the crates [smooth](#smooth-drawing-between-fixed-steps) on a display with another rate.
 
-A new app of `haylen app new` draws in 3D once you remove the empty list `graphics3d.features` from its `haylen.json`, as the [first scene](README.md#a-first-scene) says.
+Make the app with `haylen app new <folder> --dimension 3d`, as the [first scene](README.md#a-first-scene) says, since a new app leaves 3D out without it.
 
 ## Worlds
 

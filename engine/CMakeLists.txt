@@ -29,6 +29,7 @@ option(HAYLEN_BUILD_FUZZERS "Build the fuzzer of the content formats with the te
 set(HAYLEN_SANITIZERS "OFF" CACHE STRING "Sanitizers of builds for this machine without MSVC, a desktop or a port that builds with the compiler of this machine: OFF, ADDRESS for AddressSanitizer and UndefinedBehaviorSanitizer, or THREAD for ThreadSanitizer.")
 set_property(CACHE HAYLEN_SANITIZERS PROPERTY STRINGS OFF ADDRESS THREAD)
 set(HAYLEN_CPP_TEMPLATE "" CACHE FILEPATH "The source of a starter C++ app, which the tests build as the program haylen-cpp-template of the headless player with the settings of the engine, or empty for none.")
+set(HAYLEN_CPP_TEMPLATE_3D "" CACHE FILEPATH "The source of a starter C++ app that draws in 3D, which the tests build as the program haylen-cpp-template-3d the same way, or empty for none.")
 set(HAYLEN_SHADERC "" CACHE FILEPATH "Path to a build of the Haylen shader compiler haylen-shaderc, or empty for the pinned compiler that the build downloads or builds.")
 if(DEFINED ENV{HAYLEN_DEBUG_INFO})
   set(haylen_debug_info "$ENV{HAYLEN_DEBUG_INFO}")

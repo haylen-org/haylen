@@ -50,7 +50,8 @@ The other hooks of a scene are `load`, `fixedUpdate(step)` for physics, `lateUpd
 ## Commands
 
 ```sh
-haylen app new my-app             # Makes an app. Put your code in its source/main.lua.
+haylen app new my-app             # Makes a 2D app. Put your code in its source/main.lua.
+haylen app new my-app --dimension 3d   # Makes an app that also draws in 3D.
 haylen app run my-app             # Plays it in a window, reloads each file that you save and prints its log.
 haylen app run my-app --target web --open
 haylen app build my-app --target android --config Release
@@ -91,7 +92,7 @@ Input:
 - `flipX`. A sprite has `flipHorizontal`.
 
 3D:
-- Keeping `"graphics3d": {"features": []}`, which `haylen app new` writes into `haylen.json`. Remove the key `graphics3d`, or no view of 3D draws.
+- Drawing in 3D in a 2D app, whose `haylen.json` leaves 3D out with `"engine": {"remove": ["haylen.gltf", "haylen.navigation3d"]}`. Make a 3D app with `--dimension 3d`, or remove the key `engine`.
 - A larger `z` for ahead. In 3D `y` points up, a camera looks along negative `z`, and one unit is one meter.
 - Heavy models. Phones and TVs need low-poly ones: a prop has a few hundred triangles, a character about 2,000 and a whole view up to 200,000, as 3d/performance.md explains. How to give them a face, layers and good colors is in 3d/art-styles.md.
 - A world without light, which draws black. Give it `view.environment` and a light, as every 3D recipe does.

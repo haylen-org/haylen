@@ -1180,14 +1180,23 @@ include("${CMAKE_CURRENT_LIST_DIR}/cmake/test-paths.cmake")
 haylen_write_test_paths(haylen-tests ${haylen_test_paths})
 haylen_write_test_paths(haylen-lua-tests ${haylen_test_paths} docs "${haylen_checkout_dir}/docs")
 
-# The starter C++ app that the project names builds as a program of the headless player in the scope of the engine, with its compile settings and its pool of links, so a change of the public API that breaks the app fails the build of the tests.
-if(HAYLEN_CPP_TEMPLATE)
+# The starter C++ apps that the project names, of 2D and of 3D, build as programs of the headless player in the scope of the engine, with its compile settings and its pool of links, so a change of the public API that breaks one fails the build of the tests.
+foreach(haylen_template IN ITEMS haylen-cpp-template haylen-cpp-template-3d)
+  set(haylen_template_source "${HAYLEN_CPP_TEMPLATE}")
+  if(haylen_template STREQUAL "haylen-cpp-template-3d")
+    set(haylen_template_source "${HAYLEN_CPP_TEMPLATE_3D}")
+  endif()
+
+  if(NOT haylen_template_source)
+    continue()
+  endif()
+
   # The generated project of an app writes the plugins and the native libraries that it links in, and the program of the template links no plugin of an app and no native library, and every optional plugin of the build, as the players of the SDK.
-  add_executable(haylen-cpp-template "${HAYLEN_CPP_TEMPLATE}" "${HAYLEN_ENGINE_DIR}/src/core/AppPlugins.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/native/AppNativeLibraries.cpp")
-  target_link_libraries(haylen-cpp-template PRIVATE haylen::headless-player haylen-built-in-plugins)
-  set_target_properties(haylen-cpp-template PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
-  haylen_enable_warnings(haylen-cpp-template)
-endif()
+  add_executable(${haylen_template} "${haylen_template_source}" "${HAYLEN_ENGINE_DIR}/src/core/AppPlugins.cpp" "${HAYLEN_ENGINE_DIR}/src/platform/native/AppNativeLibraries.cpp")
+  target_link_libraries(${haylen_template} PRIVATE haylen::headless-player haylen-built-in-plugins)
+  set_target_properties(${haylen_template} PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/$<0:>")
+  haylen_enable_warnings(${haylen_template})
+endforeach()
 
 # The links of a Ninja build run in the pool of links, which the memory of the machine sizes, so a build that links many large programs at once never runs the machine out of memory.
 if(CMAKE_GENERATOR STREQUAL "Ninja")

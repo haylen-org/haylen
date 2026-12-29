@@ -20,7 +20,7 @@
         "background": "#FF020712"
     },
     "clearColor": "#FF020712",
-    "graphics3d": {
-        "features": []
+    "engine": {
+        "remove": ["haylen.gltf", "haylen.navigation3d"]
     }
 }

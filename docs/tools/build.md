@@ -210,7 +210,7 @@ haylen_open_shader_files(haylen-tests haylen-shader-files haylen-test-shaders)
 | Target | Packages that it waits for |
 | --- | --- |
 | `haylen` and `haylen-server` | `haylen-shader-files` |
-| `haylen-headless-player`, and through it `haylen-headless`, `haylen-cpp-template` and the program of any project that links it | `haylen-shader-files` |
+| `haylen-headless-player`, and through it `haylen-headless`, `haylen-cpp-template`, `haylen-cpp-template-3d` and the program of any project that links it | `haylen-shader-files` |
 | `haylen-tests`, `haylen-lua-tests` | `haylen-shader-files` and `haylen-test-shaders` |
 | `haylen-gpu-tests`, `haylen-gltf-tests` and the benchmarks | `haylen-shader-files` |
 | `haylen-sdk` and `haylen-framework` | `haylen-shader-files` |
@@ -651,6 +651,7 @@ The tooling sets these cache variables for you. A project that adds the engine i
 | `HAYLEN_BUILD_TESTS` | on when the engine is the top-level project | Builds the tests on desktop, and the GPU tests alone on the web, Android, iOS and tvOS. |
 | `HAYLEN_BUILD_BENCHMARKS` | on when the engine is the top-level project | Builds the benchmarks of [`engine bench`](#engine-bench) on the desktops, on Android, on iOS and on tvOS, where the sprite and content benchmarks build on the desktops alone. |
 | `HAYLEN_CPP_TEMPLATE` | empty, and `templates/cpp/src/App.cpp` in the root project | The source of a starter C++ app, which the tests build as the program `haylen-cpp-template` of the headless player with the compile settings and the pool of links of the engine, so a change of the public API that breaks the app fails the build of the tests. |
+| `HAYLEN_CPP_TEMPLATE_3D` | empty, and `templates/cpp-3d/src/App.cpp` in the root project | The source of a starter C++ app that draws in 3D, which the tests build as the program `haylen-cpp-template-3d` in the same way. |
 | `HAYLEN_BUILD_TOOLS` | on when the engine is the top-level project | On desktop hosts, builds the content tool `haylen-content` with its libraries `haylen-content-releases` and `haylen-content-tool` and the model tool `haylen-model` with its library `haylen-model-tool`. The tests link those libraries, so they build them too. |
 | `HAYLEN_PLUGIN_<ID>` | on | Builds the [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) of the id as a static library of its own, such as `HAYLEN_PLUGIN_PHYSICS3D_JOLT` for `haylen.physics3d.jolt` into `haylen-physics3d-jolt`. A plugin whose option is on while the option of a plugin it builds on or whose code it calls is off stops the configuration with both options, and the tests, the GPU tests and the benchmarks need every option on, while the content tool needs `HAYLEN_PLUGIN_GLTF`, `HAYLEN_PLUGIN_GRAPHICS3D`, `HAYLEN_PLUGIN_PHYSICS3D` and `HAYLEN_PLUGIN_PHYSICS3D_JOLT`. The objects `haylen-built-in-plugins` and `haylen-built-in-modules` define the lists of every plugin that the build holds for its players, tests and benchmarks, and the engine library of an SDK merges every plugin library of the build. |
 | `HAYLEN_BUILD_SDK` | off | Merges the engine into the SDK that `cmake --install --component haylen-sdk` installs, which the engine ports turn on. |
