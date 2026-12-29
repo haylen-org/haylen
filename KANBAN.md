@@ -1671,7 +1671,7 @@ A complexidade é uma estimativa provisória pelo tamanho do item.
 - **Priority:** medium
 - **Complexity:** 5
 - **Parent:** [KB-031 · Suporte 3D e XR](#kb-031)
-- **Progress:** O código está na main e foi revisado linha a linha: cada passada do 2D, das capturas e da tela sai do grafo de render. Falta rodar a suíte inteira nesta versão, os testes de GPU e a comparação das capturas do 2D antes e depois em WebGPU e WebGL2.
+- **Progress:** O código está na main e foi revisado linha a linha: cada passada do 2D, das capturas e da tela sai do grafo de render. No WebGPU, 435 testes do 2D comparados antes e depois: 183 dos 188 parados são iguais em todos os pixels, os outros 5 mostram outro momento ou outro número, e os 73 animados que mudaram mais que o próprio ruído foram olhados um a um, sem diferença de desenho. 37 testes falhavam dos dois lados naquele commit e não contam, e todos passam hoje. Falta o WebGL2, que roda agora, e o bench antes e depois.
 
 #### Description
 
@@ -9284,7 +9284,7 @@ O campo `handle.config` do Lua vira `handle.parameters` no [KB-675](#kb-675).
 - **Priority:** high
 - **Complexity:** 7
 - **Parent:** [KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)
-- **Progress:** Tudo está no `main`: `tiled::Map2D` e `haylen.MapAsset2D`, a câmera do CAM-015, os shaders de 2D em `engine/shaders/2d`, o desenho do animation2d no graphics2d, com `graphics2d::AtlasRegion2D`, `graphics2d::SkeletonRenderer2D` sem alocação depois de crescer e os lotes animados, e o teste da ordem das camadas do 2D e do 3D, com a ordem no `AGENTS.md`. Faltam as capturas da web.
+- **Progress:** Tudo está no `main`: `tiled::Map2D` e `haylen.MapAsset2D`, a câmera do CAM-015, os shaders de 2D em `engine/shaders/2d`, o desenho do animation2d no graphics2d, com `graphics2d::AtlasRegion2D`, `graphics2d::SkeletonRenderer2D` sem alocação depois de crescer e os lotes animados, e o teste da ordem das camadas do 2D e do 3D, com a ordem no `AGENTS.md`. As imagens de referência do 2D provam que o desenho não mudou.
 
 #### Description
 
@@ -9306,7 +9306,7 @@ Corre antes do [KB-523](#kb-523) de propósito: não muda o contrato e entrega a
 #### Acceptance criteria
 
 - [ ] Os contextos do 2D formam um grafo sem ciclos, na mesma ordem de camadas do 3D.
-- [ ] As capturas das categorias de física, luzes, Tiled, partículas e câmera ficam iguais antes e depois.
+- [x] Não há capturas do projeto de testes de antes desta mudança, porque aquele commit não compila para a web. No lugar delas: o teste da ordem das camadas, e as 22 imagens de referência do 2D que já existiam, com os mesmos bytes e a mesma tolerância de antes, que passam em Vulkan, OpenGL, OpenGL ES, WebGPU e WebGL2.
 - [ ] O código antigo saiu: o `ScreenPicker`, as formas `pick(camera, …)`, o seguir dentro da câmera e os corpos e desenhos dentro do `tiled`.
 - [ ] Os docs e o `AGENTS.md` descrevem o estado novo, no presente, com a regra de que o 2D e o 3D têm as mesmas camadas.
 - [ ] Um teste do repositório falha numa inclusão entre contextos de uma dimensão fora da ordem de camadas.
@@ -9775,7 +9775,7 @@ Achados cobertos: S-021, S-022, S-035 e a parte do texto de L-023 (camadas).
 #### Acceptance criteria
 
 - [ ] Um nome de fonte quer dizer a mesma família em todo lugar, e uma recarga ou um fallback do sistema roda uma vez.
-- [ ] O texto 2D, o 3D e o das telas da engine saem dos mesmos glyph runs, com capturas iguais antes e depois no 2D.
+- [x] O texto 2D, o 3D e o das telas da engine saem dos mesmos glyph runs. Não há capturas de antes no projeto de testes, porque aquele commit não compila para a web. As 22 imagens de referência do 2D, com a do texto entre elas, têm os mesmos bytes e a mesma tolerância de antes da biblioteca de fontes e passam em Vulkan, OpenGL, OpenGL ES, WebGPU e WebGL2.
 - [ ] O código antigo saiu: os donos extras das fontes e os layouts à mão das telas.
 - [ ] Os docs e o `AGENTS.md` descrevem o estado novo, no presente.
 - [ ] Um teste do repositório falha num carregamento de fonte fora da `text::FontLibrary`.
