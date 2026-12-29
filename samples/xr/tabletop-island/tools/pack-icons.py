@@ -3,6 +3,8 @@
 The sheet holds twelve icons on flat magenta in four columns and three rows, painted by the `codex` command line in the look that the README of the sample gives the interface. Run it from the repository with the sheet as its argument:
 
 `uv run samples/xr/tabletop-island/tools/pack-icons.py <sheet.png>`
+
+An icon that has a picture of its own, such as `sound-off`, takes its name after the picture.
 """
 
 import sys
@@ -28,13 +30,20 @@ class IconPacker:
     @staticmethod
     def main() -> None:
         sheet = Image.read(Path(sys.argv[1]))
-        cell = sheet.width // IconPacker.COLUMNS
         IconPacker.FOLDER.mkdir(parents=True, exist_ok=True)
+        if len(sys.argv) > 2:
+            IconPacker.write(sheet, sys.argv[2])
+            return
+
+        cell = sheet.width // IconPacker.COLUMNS
         for index, name in enumerate(IconPacker.NAMES):
             left, top = index % IconPacker.COLUMNS * cell, index // IconPacker.COLUMNS * cell
-            icon = IconPacker.icon(sheet.crop(left, top, cell, cell))
-            icon.write(IconPacker.FOLDER / f"{name}.png")
-            print(f"Wrote `{name}.png`.")
+            IconPacker.write(sheet.crop(left, top, cell, cell), name)
+
+    @staticmethod
+    def write(cell: Image, name: str) -> None:
+        IconPacker.icon(cell).write(IconPacker.FOLDER / f"{name}.png")
+        print(f"Wrote `{name}.png`.")
 
     @staticmethod
     def icon(cell: Image) -> Image:

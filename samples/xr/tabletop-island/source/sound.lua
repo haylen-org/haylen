@@ -3,6 +3,8 @@ local assets = require('haylen.assets')
 local audio = require('haylen.audio')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local preferences = require('haylen.preferences')
+local storage = require('haylen.storage')
 
 local Sound = haylen.class('Sound')
 
@@ -13,6 +15,7 @@ Sound.loops = {'sea', 'birds', 'crickets', 'rain', 'earth'}
 Sound.effects = {grab = 0.5, seed = 0.5, sow = 0.6, lift = 0.7, drop = 0.6, splash = 0.6, sheep = 0.55, duck = 0.5, spout = 0.5, build = 0.6, welcome = 0.7}
 
 function Sound:init()
+    audio.setBusMuted('master', not Sound.isOn())
     self.voices, self.levels = {}, {}
     for _, name in ipairs(Sound.loops) do
         self.levels[name] = 0
@@ -43,10 +46,18 @@ function Sound:update(dt, darkness, rain)
     end
 end
 
--- Turns every sound off or on again, and answers whether it plays.
-function Sound:toggle()
-    audio.setBusMuted('master', not audio.busMuted('master'))
-    return not audio.busMuted('master')
+-- Whether the person wants to hear the island, which the preferences keep for the next visit.
+function Sound.isOn()
+    return preferences.get('sound', true)
+end
+
+-- Turns every sound on or off and keeps the choice, besides in a visit that keeps nothing, as in a second tab of a browser.
+function Sound:choose(on)
+    audio.setBusMuted('master', not on)
+    preferences.set('sound', on)
+    if not storage.refusal() then
+        preferences.save()
+    end
 end
 
 return Sound

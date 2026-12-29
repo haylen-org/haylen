@@ -96,7 +96,7 @@ function Atoll:enter()
     self.orbit = graphics3d.newOrbitControl(self.camera, {target = view.target, minDistance = view.nearest, maxDistance = view.farthest, minPitch = -1.35, maxPitch = -0.12})
     self.on = function(what, at, thing) self:hear(what, at, thing) end
     self.sound = Sound()
-    self.hud = Hud(self, Visit.features, self.island.residents.met, function() self.sound:toggle() end)
+    self.hud = Hud(self, Visit.features, self.island.residents.met, self.sound)
     self.screen = Screen(self.world, self.island, self.things, self.cloud, self.camera, self.orbit, self.block.heightField, function() return self.hud.tool end, self.on)
     self.visit = Visit(self, self)
     events.on('residentActed', function(event) self:hear(event.what, event) end, {owner = self})

@@ -42,9 +42,9 @@ Hud.greetings = {
 Hud.low = 480
 Hud.barWidth = 500
 
--- The set `met` holds the kinds that live here already, and the function `on` hears what the person asks of the bar: `sound` turns the sound on or off.
-function Hud:init(owner, features, met, on)
-    self.owner, self.features, self.met, self.on = owner, features, met, on
+-- The set `met` holds the kinds that live here already, and `sound` is what the button in the corner turns on and off.
+function Hud:init(owner, features, met, sound)
+    self.owner, self.features, self.met, self.sound = owner, features, met, sound
     self.tool = 'raise'
     self.tried, self.ways = {}, {}
     self:fit()
@@ -72,6 +72,7 @@ function Hud:fit()
         self.gui:set(id, {visible = shown})
     end
     self:pick(self.tool)
+    self:showSound()
 end
 
 -- The parts that both shapes show, each on its own.
@@ -87,7 +88,7 @@ function Hud:parts()
     return {
         stage = ui.playArea{id = 'stage', anchor = 'stretch', anchorTo = 'screen', autofocus = true, accessibilityLabel = 'The island on its table. Press the land to use the tool, and drag beside it to turn the table.'},
         faces = ui.row{anchor = 'topLeft', margin = space.s, ui.card{id = 'faces', ui.row{gap = space.xs, children = faces}}},
-        sound = ui.button{id = 'sound', icon = 'ui/sound.png', iconColor = false, accessibilityLabel = 'Sound', onClick = function() self.on('sound') end},
+        sound = ui.button{id = 'sound', iconColor = false, onClick = function() self:toggleSound() end},
         hint = ui.card{id = 'hint-card', ui.label{id = 'hint', text = '', textAlign = 'center'}},
         ways = ui.row{gap = space.s, justify = 'center', self:wayIn('vr', 'immersiveVr', 'Enter in VR'), self:wayIn('ar', 'immersiveAr', 'Put it on my table')},
         tools = tools,
@@ -168,6 +169,17 @@ function Hud:done(id)
         end
     end
     self:say(nil)
+end
+
+-- Shows on the button whether the island sounds.
+function Hud:showSound()
+    local isOn = self.sound.isOn()
+    self.gui:set('sound', {icon = isOn and 'ui/sound.png' or 'ui/sound-off.png', accessibilityLabel = isOn and 'Turn the sound off' or 'Turn the sound on'})
+end
+
+function Hud:toggleSound()
+    self.sound:choose(not self.sound.isOn())
+    self:showSound()
 end
 
 -- Shows a line over the bar, or none for nil.

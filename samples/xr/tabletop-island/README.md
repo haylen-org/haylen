@@ -89,7 +89,7 @@ Blender writes the models from the scripts of `tools/`, the painted icons come f
 | Command | What it writes |
 | --- | --- |
 | `PYTHONPATH=tools:samples/xr/tabletop-island/tools /Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup --python-use-system-env --python samples/xr/tabletop-island/tools/write-plants.py` | The plants. The scripts `write-residents.py` and `write-things.py` run the same way and write the animals and everything else. |
-| `uv run samples/xr/tabletop-island/tools/pack-icons.py <sheet.png>` | The icons, cut from the painted sheet. |
+| `uv run samples/xr/tabletop-island/tools/pack-icons.py <sheet.png>` | The icons, cut from the painted sheet. With a name after a picture of one icon, such as `sound-off`, it writes that icon alone. |
 | `uv run --with numpy --with soundfile samples/xr/tabletop-island/tools/write-sounds.py` | The loops and the sounds. |
 
 ## Verify
