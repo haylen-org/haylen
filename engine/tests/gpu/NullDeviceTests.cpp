@@ -328,12 +328,16 @@ TEST_F(NullDeviceTest, ActsTheSameWayOnEveryCallOnceLost) {
 // The driver of a GPU that hung may never tell, so the wait for a frame that never finishes ends and loses the device.
 TEST_F(NullDeviceTest, CountsAsLostOnceItsGpuFinishesNoMoreFrames) {
     NullDevice device;
-    drawFrame(device, {});
+    device.beginPass({});
+    device.endPass();
+    device.commit();
     device.waitForDisplay();
     EXPECT_FALSE(device.isLost());
 
     device.fallSilent();
-    drawFrame(device, {});
+    device.beginPass({});
+    device.endPass();
+    device.commit();
     EXPECT_FALSE(device.isLost());
     device.waitForDisplay();
     EXPECT_TRUE(device.isLost());
