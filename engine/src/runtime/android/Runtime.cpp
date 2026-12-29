@@ -259,12 +259,13 @@ int Runtime::onMessages(int, int, void* data) {
     // clang-format on
 }
 
-// The Choreographer stamps the frame with the monotonic clock, which the ticks of a paused app read too.
+// The Choreographer stamps the frame with the monotonic clock, which the ticks of a paused app read too. The looper may call the frame before the queue when both are ready, so the frame takes the input that already waits first, and a message among it may stop the app or take its window.
 void Runtime::onFrameCallback(std::int64_t frameNanoseconds, void* data) {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         Runtime& runtime = *static_cast<Runtime*>(data);
         runtime.frameRequested = false;
+        runtime.handleMessages();
         if (runtime.stopping || !runtime.pacer.isDrawing()) {
             return;
         }
