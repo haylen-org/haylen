@@ -18,6 +18,8 @@ class CityPlan:
     SEA = -1.2
     FLOOR = -4.2
     CROSSWALK = (4.4, 6.6)
+    # How far a traffic light stands from the middle of its crossing along both streets: behind the crosswalks, where the wheels of a car that cuts the corner do not reach it and nobody who crosses walks into it.
+    SIGNAL = 7.0
     SQUARES = ((-120, -120), (120, -120), (-120, 120))
 
     # The meadow of the park takes four blocks, with a pond in it and three hills, each a place, a height and the radius of the ball that it is the top of.
@@ -376,7 +378,7 @@ class CityPlan:
             if abs(x) == 240 or abs(z) == 240:
                 continue
             dx, dz = (x - lane["start"][0]) / 80, (z - lane["start"][1]) / 80
-            self.place("props/signal", x - dx * 4.8 - dz * 4.8, z - dz * 4.8 + dx * 4.8, yaw=math.atan2(-dx, -dz), tags=("signal-x" if dx else "signal-z",))
+            self.place("props/signal", x - (dx + dz) * CityPlan.SIGNAL, z - (dz - dx) * CityPlan.SIGNAL, yaw=math.atan2(-dx, -dz), tags=("signal-x" if dx else "signal-z",))
 
     # The ground.
 

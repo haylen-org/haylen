@@ -23,13 +23,13 @@ class CityWriter:
 
     CONTENT = Path(__file__).resolve().parents[1] / "content"
 
-    # The solid shapes of the props, each a shape, a size and the height of its middle.
+    # The solid shapes of the props, each a shape, a size and the height of its middle, as wide as what one sees at the height of a car, such as the pole of a lamp and not its foot.
     SOLIDS: ClassVar[dict[str, tuple]] = {
         "oak": ("cylinder", (0.5, 3.0, 0.5), 1.5),
         "cypress": ("cylinder", (0.7, 4.0, 0.7), 2.0),
         "palm": ("cylinder", (0.4, 4.6, 0.4), 2.3),
-        "lamp": ("cylinder", (0.32, 5.0, 0.32), 2.5),
-        "signal": ("cylinder", (0.32, 3.9, 0.32), 1.95),
+        "lamp": ("cylinder", (0.16, 5.0, 0.16), 2.5),
+        "signal": ("cylinder", (0.16, 3.9, 0.16), 1.95),
         "bench": ("box", (1.9, 0.5, 0.5), 0.25),
         "hydrant": ("cylinder", (0.4, 0.8, 0.4), 0.4),
         "mailbox": ("box", (0.56, 1.2, 0.5), 0.6),
