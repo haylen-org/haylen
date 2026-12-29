@@ -174,13 +174,13 @@ void ClipPlayer3DBinding::pushValue(lua_State* L, const Clip3D& clip, std::span<
     Track3DBinding::pushValue(L, track, values.subspan(clip.getValueOffset(*found), track.getComponentCount()));
 }
 
-// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the player passes and of the end of a clip that plays once. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('event' or 'complete', listener, {owner})`, called with the table of every event the player passes and of the end of a clip that plays once. A listener ends with its owner, and without one it takes the default owner, or else the object itself.
 int ClipPlayer3DBinding::on(lua_State* L) {
     using Kind = lua::animation::AnimationEvents::Kind;
     ClipPlayer3D& player = check(L);
     static constexpr std::array<Kind, 2> kKinds{Kind::Event, Kind::Complete};
     const Kind kind = lua::animation::AnimationEvents::readKind(L, "clip player", kKinds);
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Signal<const haylen::animation::Event&>& signal = kind == Kind::Event ? player.eventFired : player.completed;
 

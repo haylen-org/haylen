@@ -310,13 +310,13 @@ int Timeline3DBinding::update(lua_State* L) {
     return 0;
 }
 
-// Listens with `on('event', 'complete' or 'cameraCut', listener, {owner})`, called with the table of every event the player passes, of the end of a sequence that plays once and of every change of the camera. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('event', 'complete' or 'cameraCut', listener, {owner})`, called with the table of every event the player passes, of the end of a sequence that plays once and of every change of the camera. A listener ends with its owner, and without one it takes the default owner, or else the object itself.
 int Timeline3DBinding::on(lua_State* L) {
     using Kind = lua::animation::AnimationEvents::Kind;
     TimelinePlayer3D& player = check(L);
     static constexpr std::array<Kind, 3> kKinds{Kind::Event, Kind::Complete, Kind::CameraCut};
     const Kind kind = lua::animation::AnimationEvents::readKind(L, "timeline player", kKinds);
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     if (kind == Kind::CameraCut) {
         lua::Owners::pushConnection(L, listener, listenForCuts(L, player, listener));
         return 1;

@@ -47,7 +47,7 @@ Every animation object listens with `object:on(event, listener, {owner})` and ca
 | `frame` | integer | The frame of a sprite animation, counted from 1, absent for the clips of skeletons and of 3D. |
 | `camera` | Node3D | The camera node of the `cameraCut` of a [timeline player](animation3d.md#timelineplayer3d), absent for every other event. |
 
-The listener ends with its `owner`, or with the default owner without one, and the call returns a [`Connection`](signal.md#connection). Listeners run inside the update of the object that passed the event, so an error of a listener reaches the code that updates it.
+The listener ends with its `owner`, or with the default owner without one. The listeners of a sprite animator, an animated batch, a clip player, a timeline player and a state graph player belong to that object when there is neither, so a listener that refers to the scene of its object never keeps the scene alive. The call returns a [`Connection`](signal.md#connection). Listeners run inside the update of the object that passed the event, so an error of a listener reaches the code that updates it.
 
 ```lua
 local animation2d = require('haylen.animation2d')

@@ -155,7 +155,7 @@ int ClipPlayer2DBinding::on(lua_State* L) {
     haylen::animation2d::ClipPlayer2D& player = check(L);
     static constexpr std::array<Kind, 2> kKinds{Kind::Event, Kind::Complete};
     const Kind kind = lua::animation::AnimationEvents::readKind(L, "clip player", kKinds);
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Signal<const haylen::animation::Event&>& signal = kind == Kind::Event ? player.eventFired : player.completed;
 

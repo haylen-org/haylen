@@ -68,6 +68,9 @@ int StateGraphBinding::newPlayer(lua_State* L) {
     lua_pop(L, 1);
     std::shared_ptr<haylen::animation::StateGraphPlayer::Target> target = make(L, 2, 3);
     lua::Userdata::emplace<haylen::animation::StateGraphPlayer>(L, std::make_shared<haylen::animation::StateGraphPlayer>(graph, std::move(target)));
+
+    // The player moves the object for as long as it plays, so it keeps the Lua value of the object with the listeners of its events.
+    lua::Userdata::setField(L, lua_gettop(L), "object", 2);
     return 1;
 }
 
@@ -181,7 +184,7 @@ int StateGraphBinding::clip(lua_State* L) {
     return 1;
 }
 
-// Listens with `on('stateChanged', function, {owner = owner})`, called with the state left and the state entered, or with `on('update', function, {owner = owner})`, called with the seconds of each update before the update reads a parameter. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('stateChanged', function, {owner = owner})`, called with the state left and the state entered, or with `on('update', function, {owner = owner})`, called with the seconds of each update before the update reads a parameter. A listener ends with its owner, and without one it takes the default owner, or else the object itself.
 int StateGraphBinding::on(lua_State* L) {
     haylen::animation::StateGraphPlayer& player = lua::Userdata::check<haylen::animation::StateGraphPlayer>(L, 1);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
@@ -190,7 +193,7 @@ int StateGraphBinding::on(lua_State* L) {
         throw std::runtime_error(std::format("The state graph player has no event \"{}\". Its events are \"stateChanged\" and \"update\".", name));
     }
 
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Connection connection;
     if (event == Event::Update) {

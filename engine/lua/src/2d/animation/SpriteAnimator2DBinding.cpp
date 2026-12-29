@@ -214,13 +214,13 @@ int SpriteAnimator2DBinding::finished(lua_State* L) {
     return 1;
 }
 
-// Listens with `on(event, listener[, {owner}])` to `frame`, called with `{name, time, frame}` for every frame the time enters, `event`, called with `{name, time, frame}` for every event of such a frame, and `complete`, called with `{name, time}` once an animation that plays once ends, where `name` is the animation, or the event for `event`. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on(event, listener[, {owner}])` to `frame`, called with `{name, time, frame}` for every frame the time enters, `event`, called with `{name, time, frame}` for every event of such a frame, and `complete`, called with `{name, time}` once an animation that plays once ends, where `name` is the animation, or the event for `event`. A listener ends with its owner, and without one it takes the default owner, or else the object itself.
 int SpriteAnimator2DBinding::on(lua_State* L) {
     using Kind = lua::animation::AnimationEvents::Kind;
     haylen::animation2d::SpriteAnimator2D& animator = check(L);
     static constexpr std::array<Kind, 3> kKinds{Kind::Frame, Kind::Event, Kind::Complete};
     const Kind kind = lua::animation::AnimationEvents::readKind(L, "sprite animator", kKinds);
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Connection connection;
 

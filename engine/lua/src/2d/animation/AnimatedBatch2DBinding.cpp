@@ -278,7 +278,7 @@ void AnimatedBatch2DBinding::callEnded(const lua::Owners::Function& function, lu
     lua_call(state, 1, 0);
 }
 
-// Listens with `on('complete', function, {owner = owner})`, called with the list of the sprites whose one-shot animation ended in an update. A listener ends with its owner, and without one it takes the default owner.
+// Listens with `on('complete', function, {owner = owner})`, called with the list of the sprites whose one-shot animation ended in an update. A listener ends with its owner, and without one it takes the default owner, or else the batch itself.
 int AnimatedBatch2DBinding::on(lua_State* L) {
     haylen::graphics2d::AnimatedBatch2D& batch = check(L);
     const std::string_view name = lua::Stack::read<std::string_view>(L, 2);
@@ -286,7 +286,7 @@ int AnimatedBatch2DBinding::on(lua_State* L) {
         throw std::runtime_error(std::format("The animated batch has no event \"{}\". Its only event is \"complete\".", name));
     }
 
-    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4);
+    const lua::Owners::Listener listener = lua::Owners::readListener(L, 3, 4, 1);
     lua_State* main = lua::Runtime::getMainThread(L);
 
     // clang-format off
