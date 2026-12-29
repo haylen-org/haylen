@@ -136,6 +136,7 @@ class ExternalPortTest:
                     "runtime": "host-c++",
                     "minimumSystemVersion": "1.0",
                     "graphicsApis": ["port"],
+                    "shaderLanguages": ["port"],
                     "xrRuntimes": ["inline", "simulator"],
                     "capabilities": ["dynamicLibraries"],
                     "linkage": "static",

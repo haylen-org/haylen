@@ -334,6 +334,17 @@ class ShaderPackage final {
     [[nodiscard]] std::size_t getChunkCount() const noexcept {
         return chunks.size();
     }
+    [[nodiscard]] const std::vector<Chunk>& getChunks() const noexcept {
+        return chunks;
+    }
+    [[nodiscard]] const std::vector<Part>& getDictionaries() const noexcept {
+        return dictionaries;
+    }
+
+    // Reads a chunk or a dictionary as the file holds it, still compressed, for the tools that copy it into another package.
+    [[nodiscard]] std::vector<std::uint8_t> readPacked(const Part& part) const {
+        return readRange(chunkArea + part.offset, part.size);
+    }
 
     // Reads and decodes the chunk of the source the first time one of its sources is asked for. Throws `ShaderPackageError` for a chunk that does not decompress to the size it declares.
     [[nodiscard]] SourceBytes getSource(std::size_t index) const;

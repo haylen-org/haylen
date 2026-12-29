@@ -57,6 +57,7 @@ class AndroidFixture:
                 "runtime": "c++_static",
                 "minimumSystemVersion": "27",
                 "graphicsApis": ["vulkan", "openGlEs"],
+                "shaderLanguages": ["spirv", "glsl300es", "glsl310es"],
                 "xrRuntimes": list(AndroidPlatform.XR_RUNTIMES),
                 "capabilities": ["dynamicLibraries", "executableMemory", "processes"],
                 "linkage": "static",

@@ -19,6 +19,7 @@
 #include "content/ReleaseBuilder.hpp"
 #include "content/ReleasePackage.hpp"
 #include "content/ReleaseStager.hpp"
+#include "content/ShaderLanguages.hpp"
 #include "content/ShaderStripper.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/core/AppConfig.hpp"
@@ -61,10 +62,12 @@ void ContentTool::dispatch(std::span<const std::string> arguments) {
         runBootstrap(rest);
     } else if (command == "shaders") {
         runShaders(rest);
+    } else if (command == "trim") {
+        runTrim(rest);
     } else if (command == "features") {
         runFeatures(rest);
     } else {
-        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\" and \"features\".");
+        throw std::invalid_argument("The command \"" + command + "\" is unknown. The commands are \"keys\", \"build\", \"verify\", \"stage\", \"inspect\", \"diff\", \"publish\", \"compact\", \"bootstrap\", \"shaders\", \"trim\" and \"features\".");
     }
 }
 
@@ -321,11 +324,12 @@ void ContentTool::runShaders(common::CommandLine& arguments) {
     const std::filesystem::path app = arguments.takeOption("app");
     const std::filesystem::path sdk = arguments.takeOption("sdk");
     const std::optional<std::filesystem::path> target = arguments.takeOptional("output");
+    const std::optional<std::vector<std::uint8_t>> targets = takeTargets(arguments);
     const bool json = arguments.takeFlag("json");
     arguments.finish();
 
     const graphics3d::Features3D features = readFeatures(app);
-    const std::vector<ShaderStripper::Package> packages = ShaderStripper::strip(sdk, features, target);
+    const std::vector<ShaderStripper::Package> packages = ShaderStripper::strip(sdk, features, targets, target);
     core::Json report = core::Json::array();
     std::uint64_t bytes = 0;
     std::uint64_t fullBytes = 0;
@@ -345,6 +349,40 @@ void ContentTool::runShaders(common::CommandLine& arguments) {
     }
 
     output << std::format("The shaders of 3D of the app take {} of {} bytes.\n", bytes, fullBytes);
+}
+
+// Leaves out of every shader package of a folder of a release the languages that the app never reads, such as those of the shaders of the app and its plugins, which their build compiled for every platform.
+void ContentTool::runTrim(common::CommandLine& arguments) {
+    const std::filesystem::path folder = arguments.takePositional("folder");
+    const std::optional<std::vector<std::uint8_t>> targets = takeTargets(arguments);
+    arguments.finish();
+
+    for (const std::filesystem::directory_entry& entry : std::filesystem::recursive_directory_iterator(folder)) {
+        if (entry.is_regular_file() && entry.path().extension() == ".shader") {
+            ShaderStripper::trim(entry.path(), targets);
+        }
+    }
+}
+
+// A package numbers its languages in the order that the engine names them after none.
+std::optional<std::vector<std::uint8_t>> ContentTool::takeTargets(common::CommandLine& arguments) {
+    const std::optional<std::string> list = arguments.takeOptional("languages");
+    if (!list) {
+        return std::nullopt;
+    }
+
+    std::vector<std::uint8_t> targets;
+    for (const auto part : std::views::split(*list, ',')) {
+        const std::string_view name(part.begin(), part.end());
+        const std::optional<gpu::Language> language = ShaderLanguages::fromName(name);
+        if (!language) {
+            throw std::invalid_argument(std::format("The option \"--languages\" takes the names of shader languages joined by commas, such as \"spirv,glsl300es\", not \"{}\".", name));
+        }
+
+        targets.push_back(static_cast<std::uint8_t>(static_cast<std::uint32_t>(*language) - 1));
+    }
+
+    return targets;
 }
 
 // Prints whether an app draws in 3D and the features of the shaders of 3D that the features of its `haylen.json` leave out, which the compiler of its surface and raw shaders takes, as JSON with `--json`.

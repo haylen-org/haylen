@@ -46,7 +46,7 @@ class DesktopVerifier:
         checks = DesktopVerifier.checks(resolved.platform, app, layout, resolved.configuration, HostNativeLibraries.folder(folders), ProductFiles.folder(folders))
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)
-            checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
+            checks += ReleaseTool.of(self.context, resolved).inspection(source, resolved.platform).checks(ReleaseEntry.of_folder(product.path), layout.package)
             checks += self.symbols(product, layout)
             if resolved.platform == "windows":
                 engine = resolved.request.engine_configuration

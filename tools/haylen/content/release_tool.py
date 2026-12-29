@@ -10,6 +10,7 @@ from haylen.content.package_assets import PackageAssets
 from haylen.content.protected_release import ProtectedRelease
 from haylen.content.release_inspection import ReleaseInspection
 from haylen.content.release_package import ReleasePackage
+from haylen.content.shader_packages import ShaderPackages
 from haylen.core.errors.missing_release_error import MissingReleaseError
 from haylen.core.folders import Folders
 from haylen.core.repository import Repository
@@ -75,7 +76,7 @@ class ReleaseTool:
     def build(self, source: ReleasePackage, profile: str, previous: Path | None = None) -> ProtectedRelease:
         """Builds the protected release of a package for a content profile and warns when it is larger than the store of the profile accepts. The release follows the one that `previous` names, such as the release that shipped last, which continuous integration keeps, or else the last release of the build folder that the same identifier and keys signed. The release of a variant of the app lives under the name of its profile followed by the name of the variant, such as `apple-clip`."""
         app = source.app
-        name = profile if source.variant is None else f"{profile}-{source.variant}"
+        name = ReleaseTool.release_name(source, profile)
         PackageAssets(self.context, self.tool, self.model_tool).update(source.package)
         key_folder = self.key_folder(app)
         keys = key_folder.ensure(self.tool)
@@ -120,11 +121,19 @@ class ReleaseTool:
         return ProtectedRelease(profile, folder, shipped, ReleaseTool.pack_folders(packs))
 
     def stage(self, source: ReleasePackage, name: str) -> Path:
-        """Brings the copy of a package that its release is built from up to date, by the name of the release, with the bytecode of its HLSL for Windows."""
-        package = source.package.stage(ReleaseTool.root(source.app) / f"{name}.package")
+        """Brings the copy of a package that its release is built from up to date, by the name of the release, with the bytecode of its HLSL for Windows and without the shader code that no device of its target reads."""
+        package = source.package.stage(ReleaseTool.staged(source.app, name))
         if source.package.platform == HlslBytecode.SYSTEM:
             HlslBytecode(self.context).add(source.app, source.package, package)
+        needs = ShaderPackages.needs(source.shader_languages)
+        if needs:
+            self.tool.run(["trim", package, *needs])
         return package
+
+    @staticmethod
+    def staged(app: AppManifest, name: str) -> Path:
+        """The copy of the package of an app that its release of that name is built from."""
+        return ReleaseTool.root(app) / f"{name}.package"
 
     @staticmethod
     def pack_folders(packs: Path) -> MappingProxyType[str, Path]:
@@ -169,9 +178,16 @@ class ReleaseTool:
         self.tool.run(["bootstrap", "--keys", self.keys(app), "--profile", profile, "--build", app.build, "--output", file])
         return file.read_bytes()
 
-    def inspection(self, source: ReleasePackage) -> ReleaseInspection:
-        """Returns the inspection of the built products of a package, which knows the keys of the app."""
-        return ReleaseInspection(source, KeyFolder.of(source.app.require_identifier(ReleaseTool.KEYS_IDENTIFIER), self.context.environment).secrets())
+    def inspection(self, source: ReleasePackage, profile: str) -> ReleaseInspection:
+        """Returns the inspection of the built products of a package and a content profile, which knows the keys of the app and the copy of the package that the release was built from."""
+        name = ReleaseTool.release_name(source, profile)
+        secrets = KeyFolder.of(source.app.require_identifier(ReleaseTool.KEYS_IDENTIFIER), self.context.environment).secrets()
+        return ReleaseInspection(source, secrets, ReleaseTool.folder(source.app, name), ReleaseTool.staged(source.app, name))
+
+    @staticmethod
+    def release_name(source: ReleasePackage, profile: str) -> str:
+        """The name of the release of a package for a content profile: the profile, or the profile and the variant of the app."""
+        return profile if source.variant is None else f"{profile}-{source.variant}"
 
     def verify(self, app: AppManifest, release: Path) -> str:
         """Authenticates every chunk of a release and returns the report of the tool."""

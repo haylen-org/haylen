@@ -1,23 +1,28 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "content/ReleaseInspector.hpp"
 #include "content/ReleasePackage.hpp"
+#include "graphics/ShaderPackage.hpp"
+#include "graphics/ShaderPackageWriter.hpp"
 #include "haylen/io/MemoryPackage.hpp"
 #include "support/MarkingModuleCompiler.hpp"
 #include "support/ReleaseFiles.hpp"
 #include "support/ReleaseFixture.hpp"
+#include "support/ShaderPackages.hpp"
 #include "support/TestFiles.hpp"
 
 namespace haylen::content {
 
-// The release scenarios that a shipped app goes through: a small offline game and a game of many shards that changes one file.
+// The release scenarios that a shipped app goes through: a small offline game, a game of many shards that changes one file and a shader that changes one stage.
 class ReleaseAcceptanceTest : public ::testing::Test {
   protected:
     using Files = std::map<std::string, std::vector<std::uint8_t>>;
@@ -94,6 +99,36 @@ TEST_F(ReleaseAcceptanceTest, SplitsALargeGameIntoShardsAndPatchesOnlyWhatChange
     EXPECT_LT(difference.downloadBytes, kMegabyte / 2) << "An update downloads the chunks around the change, never the game.";
     EXPECT_EQ(difference.changedFiles, std::vector<std::string>{"content/world/region5.bin"});
     EXPECT_EQ(release.open()->readAsset("world/region5.bin"), game.at("content/world/region5.bin"));
+}
+
+// The shaders of a release hold the languages of their platform alone, in the chunks that the shader compiler wrote, so an update that changes one stage downloads the code around it and the app reads the new code beside the old.
+TEST_F(ReleaseAcceptanceTest, PatchesATrimmedShaderByTheChunkThatChanged) {
+    constexpr std::string_view kShader = "content/shaders/island.shader";
+    graphics::ShaderPackageWriter::Contents shader = test::ShaderPackages::withStages(2048);
+    // clang-format off
+    const auto trim = [&shader] {
+        const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(test::ShaderPackages::write(shader));
+        return graphics::ShaderPackageWriter::strip(*full, [](const graphics::ShaderPackage::Program&) { return true; }, std::vector{test::ShaderPackages::kGlsl430});
+    };
+    // clang-format on
+    Files game = makeGame();
+    game[std::string(kShader)] = trim();
+    release.build(io::MemoryPackage("source", game));
+    const tools::content::ReleaseInspector::Report base = makeInspector().inspect(release.getFolder());
+
+    std::vector<std::byte>& changed = shader.sources.back().code;
+    changed.back() = std::byte{'!'};
+    game[std::string(kShader)] = trim();
+    release.build(io::MemoryPackage("source", game));
+    const tools::content::ReleaseInspector::Report update = makeInspector().inspect(release.getFolder());
+    const tools::content::ReleaseInspector::Difference difference = tools::content::ReleaseInspector::compare(base.content, update.content);
+    EXPECT_EQ(difference.changedFiles, std::vector<std::string>{std::string(kShader)});
+    EXPECT_LT(difference.downloadBytes, game.at(std::string(kShader)).size() / 2);
+
+    const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(release.open()->readAsset("shaders/island.shader"));
+    EXPECT_EQ(read->getTargets(), std::vector{test::ShaderPackages::kGlsl430});
+    EXPECT_TRUE(std::ranges::equal(read->getSource(read->getSources().size() - 1).code, changed));
+    EXPECT_TRUE(std::ranges::equal(read->getSource(read->getSources().size() - 2).code, shader.sources[shader.sources.size() - 2].code));
 }
 
 } // namespace haylen::content

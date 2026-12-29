@@ -21,7 +21,7 @@
 
 namespace haylen::tools::content {
 
-// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, stage, inspect, compare, publish and compact their protected releases with the format library of the engine, to write the bootstrap that a release build compiles in and the shader packages of 3D of an app, and to tell the features of the shaders of 3D that an app leaves out. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
+// The command line of `haylen-content`, the host tool that the tooling runs from the desktop SDK to create the keys of apps, to build, verify, stage, inspect, compare, publish and compact their protected releases with the format library of the engine, to write the bootstrap that a release build compiles in and the shader packages of 3D of an app, to leave out of its other shader packages what its platform never reads, and to tell the features of the shaders of 3D that an app leaves out. Every command of releases takes the key folder of the app it works on, and nothing it prints holds a key.
 class ContentTool final {
   public:
     ContentTool(std::ostream& output, std::ostream& errors);
@@ -44,6 +44,7 @@ class ContentTool final {
     void runCompact(common::CommandLine& arguments);
     void runBootstrap(common::CommandLine& arguments);
     void runShaders(common::CommandLine& arguments);
+    void runTrim(common::CommandLine& arguments);
     void runFeatures(common::CommandLine& arguments);
 
     void printKeys(const KeyStore& store);
@@ -55,6 +56,8 @@ class ContentTool final {
     // The delivery rules of the app folder, with the rules that name preload groups replaced by the entries of the groups.
     [[nodiscard]] static core::AppConfig::Content readDeliveryRules(const std::filesystem::path& app);
     [[nodiscard]] static graphics3d::Features3D readFeatures(const std::filesystem::path& app);
+    // Reads the languages that an app needs of its shader packages from `--languages`, the names of the shader compiler joined by commas, as the numbers of their targets, or nothing for every language.
+    [[nodiscard]] static std::optional<std::vector<std::uint8_t>> takeTargets(common::CommandLine& arguments);
     // Reads the suffixes of compiled code of `--compiled-code`.
     [[nodiscard]] static std::vector<std::string> readSuffixes(std::string_view list);
 

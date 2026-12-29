@@ -29,6 +29,9 @@ class ShaderPackages final {
     // The package `small` with a third target, whose stages share one source of the code.
     [[nodiscard]] static graphics::ShaderPackageWriter::Contents withTarget(std::uint8_t target, std::vector<std::byte> code, std::vector<graphics::ShaderPackage::Binding> bindings);
 
+    // The package `small` with more programs, `stage_0` and on, each for desktop GLSL with a fragment stage of its own of 4 KiB that no compression makes smaller.
+    [[nodiscard]] static graphics::ShaderPackageWriter::Contents withStages(std::size_t count);
+
     // A material whose every variant of `Material::kVariants` has the reflection of the layout with code of GLSL 4.30 that does nothing, as a shader of another version of the shader library would be.
     [[nodiscard]] static graphics::ShaderPackageWriter::Contents material(std::string_view name, const graphics::ShaderPackage::Layout& layout);
 

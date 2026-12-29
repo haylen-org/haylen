@@ -115,7 +115,7 @@ class AppleVerifier:
         if resolved.configuration is Configuration.RELEASE:
             releases = ReleaseTool.of(self.context, resolved)
             folder = bundle.package.relative_to(product.path).as_posix()
-            checks += releases.inspection(ReleasePackage.of(resolved)).checks(ReleaseEntry.of_folder(product.path), folder)
+            checks += releases.inspection(ReleasePackage.of(resolved), XcodeTarget.RELEASE_PROFILE).checks(ReleaseEntry.of_folder(product.path), folder)
             dsym = product.prepared.folders.symbols / f"{product.path.name}.dSYM"
             symbols = DsymSymbols(self.context)
             checks += [SymbolResolution.verify(symbols.resolve(dsym, bundle.executable.name, architecture), dsym, AppleVerifier.SOURCE) for architecture in sorted(built)]
@@ -163,7 +163,7 @@ class AppleVerifier:
 
         minimum = str(resolved.primary.minimum_system_version.value)
         source = ReleasePackage.of(resolved).of_variant(AppClip.VARIANT, AppClip(contribution, minimum).content)
-        checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(path), bundle.package.name)
+        checks += ReleaseTool.of(self.context, resolved).inspection(source, XcodeTarget.RELEASE_PROFILE).checks(ReleaseEntry.of_folder(path), bundle.package.name)
         limit = AppClip.limit(contribution, minimum)
         size = AppClip.size(path)
         within = f"The App Clip `{shown}` holds {size} bytes, within the {limit} bytes that the App Store accepts for it."

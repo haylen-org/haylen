@@ -233,7 +233,7 @@ class AndroidVerifier:
         """Inspects the protected release that the APK holds, and checks that the APK and the bundle hold every shard of the asset packs of the project."""
         resolved = product.prepared.product
         source = ReleasePackage.of(resolved)
-        checks = list(ReleaseTool.of(self.context, product.prepared.product).inspection(source).checks(ReleaseEntry.of_archive(product.path), "assets/app"))
+        checks = list(ReleaseTool.of(self.context, product.prepared.product).inspection(source, AndroidPlatform.RELEASE_PROFILE).checks(ReleaseEntry.of_archive(product.path), "assets/app"))
         compressed = apk.compressed(ProtectedRelease.SHARD_SUFFIX)
         if compressed:
             checks.append(VerificationCheck.failed("shards", f'The APK holds the shard "{compressed[0]}" compressed, while the runtime reads shards in place.', AndroidVerifier.SOURCE))

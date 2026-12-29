@@ -28,12 +28,18 @@ class ReleasePackage:
     package: PackageLayout
     plugins: tuple[ResolvedPlugin, ...] = ()
     contributions: tuple[MergedContribution, ...] = ()
+    # The shader languages that the devices of the target read, which are all that the shader packages of its release carry, or none for a release that keeps every language.
+    shader_languages: tuple[str, ...] = ()
     # The name of the variant of the app whose release this is, such as `clip`, or none for the release of the app.
     variant: str | None = None
 
     @staticmethod
     def of(product: ResolvedProduct) -> ReleasePackage:
-        return ReleasePackage(product.app, product.package, product.primary.plugins, product.primary.contributions)
+        """The package of a resolved product. The shards of an app with a content server serve every kind of device of its platform, so such a release keeps every language of its shaders."""
+        source = ReleasePackage(product.app, product.package, product.primary.plugins, product.primary.contributions)
+        if source.content_server is not None:
+            return source
+        return dataclasses.replace(source, shader_languages=product.primary.sdk.slice.shader_languages)
 
     def of_variant(self, variant: str, kept: Sequence[str]) -> ReleasePackage:
         """The package of a variant of the app, which keeps the assets that `kept` names and builds its release under the name of the variant."""

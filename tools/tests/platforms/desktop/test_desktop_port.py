@@ -129,6 +129,7 @@ class DesktopPortTest:
             "libstdc++",
             "2.39",
             ("vulkan",),
+            ("spirv",),
             XrRuntime.WINDOW,
             frozenset(),
             MappingProxyType({SdkSlice.ENGINE: "lib/libhaylen.a", SdkSlice.LUA: "lib/libhaylen-lua.a"}),

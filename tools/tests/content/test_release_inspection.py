@@ -1,4 +1,5 @@
 import base64
+import dataclasses
 import zipfile
 
 from haylen.content.release_entry import ReleaseEntry
@@ -8,6 +9,7 @@ from haylen.model.app_manifest import AppManifest
 from haylen.model.merged_contribution import MergedContribution
 from haylen.model.package_layout import PackageLayout
 from haylen.model.verification_check import VerificationCheck
+from tests.support.shader_package_fixture import ShaderPackageFixture
 from tests.support.tooling_fixture import ToolingFixture
 
 
@@ -22,7 +24,7 @@ class ReleaseInspectionTest:
         (app / "content" / "images" / "hero.png").write_bytes(b"a hero image that only the package holds")
         (app / "content" / "images" / "logo.png").write_bytes(b"the splash logo that platforms show")
         source = ReleasePackage(AppManifest.load(app), PackageLayout.of(app, {}, True))
-        return ReleaseInspection(source, {'the content key "1234"': ReleaseInspectionTest.KEY})
+        return ReleaseInspection(source, {'the content key "1234"': ReleaseInspectionTest.KEY}, tmp_path / "release", tmp_path / "staged")
 
     @staticmethod
     def entry(path: str, data: bytes) -> ReleaseEntry:
@@ -89,7 +91,7 @@ class ReleaseInspectionTest:
         app = ToolingFixture(tmp_path).app({})
         fields = {"kind": "tiny", "folder": "source/tiny", "extensions": [".tiny"], "entry": "source/tiny/main.tiny", "modes": ["interpreted"]}
         runtime = MergedContribution("languageRuntime", fields, ("tiny",), ("plugin.json",), (app,))
-        inspection = ReleaseInspection(ReleasePackage(AppManifest.load(app), PackageLayout.of(app, {}, True), (), (runtime,)), {})
+        inspection = ReleaseInspection(ReleasePackage(AppManifest.load(app), PackageLayout.of(app, {}, True), (), (runtime,)), {}, tmp_path / "release", tmp_path / "staged")
 
         problems = inspection.problems([ReleaseInspectionTest.entry("app/app.hmanifest", b"manifest"), ReleaseInspectionTest.entry("source/tiny/main.tiny", b"log Hello")], "app")
 
@@ -101,13 +103,31 @@ class ReleaseInspectionTest:
         (app / "source" / "tiny" / "main.tiny").write_text("log Hello", encoding="utf-8")
         fields = {"kind": "tiny", "folder": "source/tiny", "extensions": [".tiny"], "entry": "source/tiny/main.tiny", "modes": ["interpreted"]}
         runtime = MergedContribution("languageRuntime", fields, ("tiny",), ("plugin.json",), (app,))
-        inspection = ReleaseInspection(ReleasePackage(AppManifest.load(app), PackageLayout.of(app, {}, True), (), (runtime,)), {})
+        inspection = ReleaseInspection(ReleasePackage(AppManifest.load(app), PackageLayout.of(app, {}, True), (), (runtime,)), {}, tmp_path / "release", tmp_path / "staged")
 
         problems = inspection.problems([ReleaseInspectionTest.entry("app/app.hmanifest", b"manifest")], "app")
 
         assert problems == [
             'The protected release holds "source/tiny/main.tiny", a source of the language runtime "tiny", which a release ships only as the code of its compiler. Name the compiler of the runtime in its "languageRuntime" contribution.'
         ]
+
+    def test_the_code_of_a_shader_language_that_no_device_of_the_target_reads_fails(self, tmp_path):
+        inspection = ReleaseInspectionTest.inspection(tmp_path)
+        (tmp_path / "release").mkdir()
+        (tmp_path / "release" / "app.hmanifest").write_bytes(b"manifest")
+        (tmp_path / "staged" / "haylen-shaders").mkdir(parents=True)
+        (tmp_path / "staged" / "haylen-shaders" / "mesh3d.shader").write_bytes(ShaderPackageFixture.package("mesh3d", "mesh"))
+        entries = [ReleaseInspectionTest.entry("app/app.hmanifest", b"manifest")]
+        found = {}
+        for languages in ((), ("wgsl", "glsl300es"), ("wgsl",)):
+            inspection.source = dataclasses.replace(inspection.source, shader_languages=languages)
+            found[languages] = inspection.problems(entries, "app")
+
+        assert found[()] == [] and found[("wgsl", "glsl300es")] == []
+        assert found[("wgsl",)] == [
+            'The protected release holds the shaders "haylen-shaders/mesh3d.shader" in "glsl300es", which no device of the target reads. Build the app again with "haylen app build".'
+        ]
+        assert inspection.problems([ReleaseInspectionTest.entry("app/app.hmanifest", b"the release of another target")], "app") == []
 
     def test_the_entries_of_a_folder_and_an_archive_name_their_paths_inside_the_product(self, tmp_path):
         (tmp_path / "bundle" / "app").mkdir(parents=True)

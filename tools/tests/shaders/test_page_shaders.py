@@ -1,7 +1,6 @@
 import json
 import re
 import struct
-from compression import zstd
 from pathlib import Path
 
 import pytest
@@ -10,29 +9,11 @@ from haylen.core.errors.build_error import BuildError
 from haylen.core.repository import Repository
 from haylen.shaders.page_shaders import PageShaders
 from haylen.shaders.shader_package_code import ShaderPackageCode
+from tests.support.shader_package_fixture import ShaderPackageFixture
 
 
 class PageShadersTest:
     """The files of the shader packages of 3D that a page downloads for a project that brings none: the index answers for every package before its code arrives and names where the ranges of each package lie, and the files hold the code of one graphics API alone."""
-
-    @staticmethod
-    def text(value: str) -> bytes:
-        return struct.pack("<H", len(value)) + value.encode()
-
-    @staticmethod
-    def package(name: str, code: str, chunk: int = 0, dictionary: int = 1) -> bytes:
-        """A package as the compiler writes it up to its sources: a feature and a property with a range, the code of both languages of the web, and a dictionary that the code of WebGPU needs."""
-        text = PageShadersTest.text
-        feature = text("fog") + struct.pack("<B", 1) + text("FOG") + text("fog_on")
-        ranged = text("speed") + struct.pack("<B2fB", ShaderPackageCode.RANGE, 0.0, 1.0, 1) + text("fast") + text("m") + text("Motion")
-        parts = [f"dictionary of {code}".encode(), f"wgsl {code}".encode(), f"glsl {code}".encode()]
-        places = [struct.pack("<3I", sum(len(part) for part in parts[:place]), len(part), 1000) for place, part in enumerate(parts)]
-        languages = ShaderPackageCode.LANGUAGES
-        index = text(name) + struct.pack("<B", 1) + feature + struct.pack("<H", 1) + ranged + struct.pack("<QB", 0, 0) + struct.pack("<3B", 2, languages["glsl300es"], languages["wgsl"])
-        index += struct.pack("<B", 1) + places[0] + struct.pack("<I", 2) + places[1] + struct.pack("<B", dictionary) + places[2] + b"\x00"
-        index += struct.pack("<I", 2) + struct.pack("<B4I", languages["wgsl"], chunk, 0, 8, 0) + struct.pack("<B4I", languages["glsl300es"], 1, 0, 8, 0)
-        packed = zstd.compress(index)
-        return ShaderPackageCode.HEADER.pack(ShaderPackageCode.MAGIC, ShaderPackageCode.VERSION, len(packed), len(index)) + packed + b"".join(parts)
 
     @staticmethod
     def write(folder: Path, packages: dict[str, bytes], api: str = "webGpu") -> Path:
@@ -53,7 +34,7 @@ class PageShadersTest:
 
     @pytest.mark.parametrize(("api", "kept", "left"), [("webGpu", (b"dictionary of", b"wgsl "), b"glsl "), ("webGl2", (b"glsl ",), b"wgsl ")])
     def test_the_index_leads_to_the_head_and_to_the_code_of_the_graphics_api_alone(self, tmp_path: Path, api: str, kept: tuple[bytes, ...], left: bytes):
-        packages = {name: PageShadersTest.package(name, name) for name in ("bloom3d", "mesh3d", "water3d")}
+        packages = {name: ShaderPackageFixture.package(name, name) for name in ("bloom3d", "mesh3d", "water3d")}
         player = PageShadersTest.write(tmp_path, packages, api)
 
         index, heads = PageShadersTest.index(player, api)
@@ -81,7 +62,7 @@ class PageShadersTest:
         for code in ("one", "two"):
             folder = tmp_path / code
             folder.mkdir()
-            index, _ = PageShadersTest.index(PageShadersTest.write(folder, {"bloom3d": PageShadersTest.package("bloom3d", code)}), "webGpu")
+            index, _ = PageShadersTest.index(PageShadersTest.write(folder, {"bloom3d": ShaderPackageFixture.package("bloom3d", code)}), "webGpu")
             versions.add(index["bloom3d"]["version"])
         assert len(versions) == 2
 
@@ -97,7 +78,7 @@ class PageShadersTest:
     )
     def test_refuses_a_damaged_package_and_one_that_names_a_part_past_its_lists(self, tmp_path: Path, past: dict[str, int], damage):
         with pytest.raises(BuildError, match="haylen sdk build --target web"):
-            PageShadersTest.write(tmp_path, {"bloom3d": damage(PageShadersTest.package("bloom3d", "bloom", **past))})
+            PageShadersTest.write(tmp_path, {"bloom3d": damage(ShaderPackageFixture.package("bloom3d", "bloom", **past))})
 
     def test_every_surface_shader_of_the_engine_downloads_on_its_own(self):
         header = (Repository.ENGINE / "include" / "haylen" / "3d" / "graphics" / "Shaders3D.hpp").read_text(encoding="utf-8")

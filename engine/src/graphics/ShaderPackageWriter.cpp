@@ -5,8 +5,11 @@
 #include <bit>
 #include <format>
 #include <iterator>
+#include <limits>
+#include <map>
 #include <memory>
 #include <new>
+#include <set>
 #include <stdexcept>
 #include <unordered_map>
 #include <utility>
@@ -71,6 +74,142 @@ class ShaderPackageWriter::Digest final {
 
   private:
     std::unique_ptr<ZSTD_CDict, decltype(&ZSTD_freeCDict)> digest;
+};
+
+class ShaderPackageWriter::ChunkCopier final {
+  public:
+    ChunkCopier(const ShaderPackage& read, const std::vector<bool>& used) : package(read), usedSources(used), whole(read.getChunks().size(), true) {
+        for (std::size_t index = 0; index < usedSources.size(); ++index) {
+            if (!usedSources[index]) {
+                whole[package.getSources()[index].chunk] = false;
+            }
+        }
+    }
+
+    [[nodiscard]] Area copy() {
+        keepDictionaries();
+        for (std::size_t index = 0; index < usedSources.size(); ++index) {
+            if (!usedSources[index]) {
+                continue;
+            }
+
+            ShaderPackage::Source source = package.getSources()[index];
+            if (!whole[source.chunk]) {
+                join(index, source.target);
+                continue;
+            }
+
+            endJoined();
+            const auto [place, added] = copied.try_emplace(source.chunk, area.chunkDictionaries.size());
+            if (added) {
+                const ShaderPackage::Chunk& chunk = package.getChunks()[source.chunk];
+                addChunk(package.readPacked(chunk.part), chunk.part.length, chunk.dictionary == 0 ? std::uint8_t{0} : dictionaries.at(chunk.dictionary));
+            }
+
+            source.chunk = toWord(place->second);
+            area.sources.push_back(source);
+        }
+
+        endJoined();
+        return std::move(area);
+    }
+
+  private:
+    // What stays of the partly kept chunks of a target.
+    struct Joined {
+        std::uint8_t dictionary = 0;
+        std::size_t sources = 0;
+        std::size_t bytes = 0;
+    };
+
+    // A dictionary stays while a whole chunk needs it. Without such a chunk it stays while the joined sources of its target span more than one chunk and hold enough bytes for it, as the dictionary of every package does.
+    void keepDictionaries() {
+        std::set<std::uint8_t> needed;
+        std::map<std::uint8_t, Joined> joinedSources;
+        for (std::size_t index = 0; index < usedSources.size(); ++index) {
+            const ShaderPackage::Source& source = package.getSources()[index];
+            const std::uint8_t dictionary = package.getChunks()[source.chunk].dictionary;
+            if (!usedSources[index] || dictionary == 0) {
+                continue;
+            }
+
+            if (whole[source.chunk]) {
+                needed.insert(dictionary);
+                continue;
+            }
+
+            Joined& target = joinedSources[source.target];
+            target.dictionary = dictionary;
+            ++target.sources;
+            target.bytes += std::size_t{source.size} + source.librarySize;
+        }
+
+        for (const auto& [target, sources] : joinedSources) {
+            if (sources.sources > chunkSourcesOf(target) && sources.bytes >= kDictionaryShare * package.getDictionaries()[sources.dictionary - 1U].length) {
+                needed.insert(sources.dictionary);
+            }
+        }
+
+        for (const std::uint8_t dictionary : needed) {
+            const ShaderPackage::Part& part = package.getDictionaries()[dictionary - 1U];
+            area.packed.push_back(package.readPacked(part));
+            area.lengths.push_back(part.length);
+            dictionaries.emplace(dictionary, static_cast<std::uint8_t>(++area.dictionaryCount));
+        }
+    }
+
+    void join(std::size_t index, std::uint8_t target) {
+        if (joinedCount > 0 && (joinedTarget != target || joinedCount == chunkSourcesOf(target))) {
+            endJoined();
+        }
+
+        const std::uint8_t dictionary = package.getChunks()[package.getSources()[index].chunk].dictionary;
+        if (const auto kept = dictionaries.find(dictionary); kept != dictionaries.end()) {
+            joinedDictionary = kept->second;
+            if (!digests.contains(joinedDictionary)) {
+                digests.emplace(joinedDictionary, Digest(toBytes(*package.getSourceDictionary(index))));
+            }
+        }
+
+        const ShaderPackage::SourceBytes bytes = package.getSource(index);
+        area.sources.push_back(append(joined, target, area.chunkDictionaries.size(), bytes.code, bytes.library));
+        joinedTarget = target;
+        ++joinedCount;
+    }
+
+    void endJoined() {
+        if (joinedCount == 0) {
+            return;
+        }
+
+        const std::uint8_t dictionary = std::exchange(joinedDictionary, std::uint8_t{0});
+        addChunk(dictionary == 0 ? compress(joined) : compress(joined, digests.at(dictionary)), joined.size(), dictionary);
+        joined.clear();
+        joinedCount = 0;
+    }
+
+    void addChunk(std::vector<std::uint8_t> bytes, std::size_t length, std::uint8_t dictionary) {
+        area.packed.push_back(std::move(bytes));
+        area.lengths.push_back(length);
+        area.chunkDictionaries.push_back(dictionary);
+    }
+
+    const ShaderPackage& package;
+    const std::vector<bool>& usedSources;
+    // Whether every source of a chunk stays.
+    std::vector<bool> whole;
+    Area area;
+
+    // The numbers that the kept dictionaries and the copied chunks take, by those that they have in the package.
+    std::map<std::uint8_t, std::uint8_t> dictionaries;
+    std::map<std::uint32_t, std::size_t> copied;
+    std::map<std::uint8_t, Digest> digests;
+
+    // The chunk that the sources of partly kept chunks fill.
+    std::vector<std::uint8_t> joined;
+    std::uint8_t joinedTarget = 0;
+    std::uint8_t joinedDictionary = 0;
+    std::size_t joinedCount = 0;
 };
 
 // The distinct entries of a table by their bytes, numbered in the order that they are first placed.
@@ -156,6 +295,72 @@ class ShaderPackageWriter::LayoutTables final {
 };
 
 std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
+    return assemble(contents, pack(contents.sources, contents.dictionaries));
+}
+
+// The sources split into chunks of consecutive sources of one target, at most `chunkSourcesOf` their target each, and every chunk holds the code of its sources, each followed by its library.
+ShaderPackageWriter::Area ShaderPackageWriter::pack(const std::vector<Source>& sources, const std::map<std::uint8_t, std::vector<std::byte>>& dictionaries) {
+    Area area;
+    std::vector<std::vector<std::uint8_t>> chunks;
+    std::vector<std::uint8_t> chunkTargets;
+    std::size_t inChunk = 0;
+    for (std::size_t place = 0; place < sources.size(); ++place) {
+        const Source& source = sources[place];
+        if (chunks.empty() || inChunk == chunkSourcesOf(source.target) || sources[place - 1].target != source.target) {
+            chunks.emplace_back();
+            chunkTargets.push_back(source.target);
+            inChunk = 0;
+        }
+
+        area.sources.push_back(append(chunks.back(), source.target, chunks.size() - 1, source.code, source.library));
+        ++inChunk;
+    }
+
+    // The chunks of a target compress with its dictionary while the target spans more than one chunk and its sources hold at least `kDictionaryShare` times the bytes of the dictionary.
+    std::vector<Digest> digests;
+    area.chunkDictionaries.assign(chunks.size(), 0);
+    for (std::size_t first = 0; first < chunks.size();) {
+        const std::uint8_t target = chunkTargets[first];
+        std::size_t end = first;
+        std::size_t plainSize = 0;
+        while (end < chunks.size() && chunkTargets[end] == target) {
+            plainSize += chunks[end].size();
+            ++end;
+        }
+
+        const auto dictionary = dictionaries.find(target);
+        if (dictionary != dictionaries.end() && end - first > 1 && plainSize >= kDictionaryShare * dictionary->second.size()) {
+            const std::span<const std::uint8_t> bytes = toBytes(dictionary->second);
+            area.packed.push_back(compress(bytes));
+            area.lengths.push_back(bytes.size());
+            digests.emplace_back(bytes);
+            std::fill(area.chunkDictionaries.begin() + static_cast<std::ptrdiff_t>(first), area.chunkDictionaries.begin() + static_cast<std::ptrdiff_t>(end), static_cast<std::uint8_t>(digests.size()));
+        }
+
+        first = end;
+    }
+
+    area.dictionaryCount = digests.size();
+    for (std::size_t chunk = 0; chunk < chunks.size(); ++chunk) {
+        const std::uint8_t dictionary = area.chunkDictionaries[chunk];
+        area.packed.push_back(dictionary == 0 ? compress(chunks[chunk]) : compress(chunks[chunk], digests[dictionary - 1U]));
+        area.lengths.push_back(chunks[chunk].size());
+    }
+
+    return area;
+}
+
+ShaderPackage::Source ShaderPackageWriter::append(std::vector<std::uint8_t>& chunk, std::uint8_t target, std::size_t number, std::span<const std::byte> code, std::span<const std::byte> library) {
+    const ShaderPackage::Source source{.target = target, .chunk = toWord(number), .offset = toWord(chunk.size()), .size = toWord(code.size()), .librarySize = toWord(library.size())};
+    for (const std::span<const std::byte> part : {code, library}) {
+        const std::span<const std::uint8_t> bytes = toBytes(part);
+        chunk.insert(chunk.end(), bytes.begin(), bytes.end());
+    }
+
+    return source;
+}
+
+std::vector<std::uint8_t> ShaderPackageWriter::assemble(const Contents& contents, const Area& area) {
     Bytes index;
     index.writeString(contents.name);
     index.writeCount(contents.features.size(), 1);
@@ -200,84 +405,31 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
         index.writeByte(target);
     }
 
-    // The sources split into chunks of consecutive sources of one target, at most `chunkSourcesOf` their target each, and every chunk holds the code of its sources, each followed by its library.
-    std::vector<std::vector<std::uint8_t>> chunks;
-    std::vector<std::uint8_t> chunkTargets;
-    std::vector<std::pair<std::size_t, std::size_t>> places;
-    std::size_t inChunk = 0;
-    for (std::size_t place = 0; place < contents.sources.size(); ++place) {
-        const Source& source = contents.sources[place];
-        if (chunks.empty() || inChunk == chunkSourcesOf(source.target) || contents.sources[place - 1].target != source.target) {
-            chunks.emplace_back();
-            chunkTargets.push_back(source.target);
-            inChunk = 0;
-        }
-
-        std::vector<std::uint8_t>& chunk = chunks.back();
-        places.emplace_back(chunks.size() - 1, chunk.size());
-        for (const std::vector<std::byte>* part : {&source.code, &source.library}) {
-            for (const std::byte value : *part) {
-                chunk.push_back(static_cast<std::uint8_t>(value));
-            }
-        }
-
-        ++inChunk;
-    }
-
-    // The chunks of a target compress with its dictionary while the target spans more than one chunk and its sources hold at least `kDictionaryShare` times the bytes of the dictionary.
-    std::vector<const std::vector<std::byte>*> dictionaries;
-    std::vector<std::uint8_t> chunkDictionaries(chunks.size(), 0);
-    for (std::size_t first = 0; first < chunks.size();) {
-        const std::uint8_t target = chunkTargets[first];
-        std::size_t end = first;
-        std::size_t plainSize = 0;
-        while (end < chunks.size() && chunkTargets[end] == target) {
-            plainSize += chunks[end].size();
-            ++end;
-        }
-
-        const auto dictionary = contents.dictionaries.find(target);
-        if (dictionary != contents.dictionaries.end() && end - first > 1 && plainSize >= kDictionaryShare * dictionary->second.size()) {
-            dictionaries.push_back(&dictionary->second);
-            std::fill(chunkDictionaries.begin() + static_cast<std::ptrdiff_t>(first), chunkDictionaries.begin() + static_cast<std::ptrdiff_t>(end), static_cast<std::uint8_t>(dictionaries.size()));
-        }
-
-        first = end;
-    }
-
     // The dictionaries come first in the area after the index, each compressed on its own, and the chunks follow them.
-    std::vector<std::vector<std::uint8_t>> packed;
-    std::vector<Digest> digests;
     std::size_t offset = 0;
-    index.writeCount(dictionaries.size(), 1);
-    for (const std::vector<std::byte>* dictionary : dictionaries) {
-        const std::span<const std::uint8_t> bytes(reinterpret_cast<const std::uint8_t*>(dictionary->data()), dictionary->size());
-        packed.push_back(compress(bytes));
-        digests.emplace_back(bytes);
+    index.writeCount(area.dictionaryCount, 1);
+    for (std::size_t part = 0; part < area.packed.size(); ++part) {
+        if (part == area.dictionaryCount) {
+            index.writeCount(area.chunkDictionaries.size(), 4);
+        }
+
         index.writeCount(offset, 4);
-        index.writeCount(packed.back().size(), 4);
-        index.writeCount(bytes.size(), 4);
-        offset += packed.back().size();
+        index.writeCount(area.packed[part].size(), 4);
+        index.writeCount(area.lengths[part], 4);
+        if (part >= area.dictionaryCount) {
+            index.writeByte(area.chunkDictionaries[part - area.dictionaryCount]);
+        }
+
+        offset += area.packed[part].size();
     }
 
-    index.writeCount(chunks.size(), 4);
-    for (std::size_t chunk = 0; chunk < chunks.size(); ++chunk) {
-        const std::uint8_t dictionary = chunkDictionaries[chunk];
-        packed.push_back(dictionary == 0 ? compress(chunks[chunk]) : compress(chunks[chunk], digests[dictionary - 1U]));
-        index.writeCount(offset, 4);
-        index.writeCount(packed.back().size(), 4);
-        index.writeCount(chunks[chunk].size(), 4);
-        index.writeByte(dictionary);
-        offset += packed.back().size();
-    }
-
-    index.writeCount(contents.sources.size(), 4);
-    for (std::size_t source = 0; source < contents.sources.size(); ++source) {
-        index.writeByte(contents.sources[source].target);
-        index.writeCount(places[source].first, 4);
-        index.writeCount(places[source].second, 4);
-        index.writeCount(contents.sources[source].code.size(), 4);
-        index.writeCount(contents.sources[source].library.size(), 4);
+    index.writeCount(area.sources.size(), 4);
+    for (const ShaderPackage::Source& source : area.sources) {
+        index.writeByte(source.target);
+        index.writeCount(source.chunk, 4);
+        index.writeCount(source.offset, 4);
+        index.writeCount(source.size, 4);
+        index.writeCount(source.librarySize, 4);
     }
 
     LayoutTables layouts;
@@ -294,7 +446,7 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
 
     index.writeCount(contents.programs.size(), 4);
     for (const ShaderPackage::Program& program : contents.programs) {
-        writeProgram(index, program, contents);
+        writeProgram(index, program, contents, area.sources.size());
     }
 
     const std::vector<std::uint8_t> packedIndex = compress(index.get());
@@ -307,7 +459,7 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
     file.writeCount(packedIndex.size(), 4);
     file.writeCount(index.get().size(), 4);
     file.writeBytes(packedIndex);
-    for (const std::vector<std::uint8_t>& part : packed) {
+    for (const std::vector<std::uint8_t>& part : area.packed) {
         file.writeBytes(part);
     }
 
@@ -315,7 +467,7 @@ std::vector<std::uint8_t> ShaderPackageWriter::write(const Contents& contents) {
 }
 
 // A program holds the code of some of the targets of the package, each in the order of the targets.
-void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Program& program, const Contents& contents) {
+void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Program& program, const Contents& contents, std::size_t sourceCount) {
     const bool render = program.kind == ShaderPackage::kRenderKind;
     if (program.kind > ShaderPackage::kComputeKind || program.codes.empty() || program.codes.size() > contents.targets.size()) {
         throw std::invalid_argument(std::format("The program \"{}\" holds the code of a number of targets that the package does not hold.", program.name));
@@ -336,7 +488,7 @@ void ShaderPackageWriter::writeProgram(Bytes& index, const ShaderPackage::Progra
 
         next = found + 1;
         const std::vector<std::size_t> sources = render ? std::vector<std::size_t>{code.vertex, code.fragment} : std::vector<std::size_t>{code.compute};
-        const bool known = std::ranges::all_of(sources, [&contents](std::size_t source) { return source < contents.sources.size(); });
+        const bool known = std::ranges::all_of(sources, [sourceCount](std::size_t source) { return source < sourceCount; });
         if (!known || code.layout >= contents.layouts.size() || code.interfaceIndex >= contents.interfaces.size()) {
             throw std::invalid_argument(std::format("The program \"{}\" names a source, a layout or an interface that the package does not hold.", program.name));
         }
@@ -547,6 +699,19 @@ std::vector<std::uint8_t> ShaderPackageWriter::compress(std::span<const std::uin
     return packed;
 }
 
+std::span<const std::uint8_t> ShaderPackageWriter::toBytes(std::span<const std::byte> value) noexcept {
+    return {reinterpret_cast<const std::uint8_t*>(value.data()), value.size()};
+}
+
+std::uint32_t ShaderPackageWriter::toWord(std::size_t value) {
+    constexpr std::size_t kLimit = std::numeric_limits<std::uint32_t>::max();
+    if (value > kLimit) {
+        throw std::invalid_argument(std::format("A shader package counts at most {} in 4 bytes, and these contents hold {}.", kLimit, value));
+    }
+
+    return static_cast<std::uint32_t>(value);
+}
+
 // The places that the kept items of a list take, in their order.
 std::vector<std::size_t> ShaderPackageWriter::renumber(const std::vector<bool>& used) {
     std::vector<std::size_t> places(used.size());
@@ -563,8 +728,46 @@ std::vector<std::size_t> ShaderPackageWriter::renumber(const std::vector<bool>& 
 
 // The kept items keep their order, so the codes of each target stay together, and only the chunks that hold the kept sources decode.
 ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& package, const std::function<bool(const ShaderPackage::Program& program)>& accepts) {
+    auto [kept, usedSources] = select(package, accepts, std::nullopt);
+
+    // Each target keeps the dictionary of the chunk of its first kept source, which the writer uses while the kept sources still hold enough bytes for it.
+    for (std::size_t index = 0; index < usedSources.size(); ++index) {
+        if (!usedSources[index]) {
+            continue;
+        }
+
+        const std::uint8_t target = package.getSources()[index].target;
+        const ShaderPackage::SourceBytes bytes = package.getSource(index);
+        kept.sources.push_back({.target = target, .code = {bytes.code.begin(), bytes.code.end()}, .library = {bytes.library.begin(), bytes.library.end()}});
+        if (kept.dictionaries.contains(target)) {
+            continue;
+        }
+
+        const std::shared_ptr<const std::vector<std::byte>> dictionary = package.getSourceDictionary(index);
+        if (dictionary) {
+            kept.dictionaries.emplace(target, *dictionary);
+        }
+    }
+
+    return std::move(kept);
+}
+
+std::vector<std::uint8_t> ShaderPackageWriter::strip(const ShaderPackage& package, const std::function<bool(const ShaderPackage::Program& program)>& accepts, const std::optional<std::vector<std::uint8_t>>& targets) {
+    const auto [kept, usedSources] = select(package, accepts, targets);
+    return assemble(kept, ChunkCopier(package, usedSources).copy());
+}
+
+std::pair<ShaderPackageWriter::Contents, std::vector<bool>> ShaderPackageWriter::select(const ShaderPackage& package, const std::function<bool(const ShaderPackage::Program& program)>& accepts, const std::optional<std::vector<std::uint8_t>>& targets) {
+    const auto isLeftOut = [&targets](std::uint8_t target) { return targets && std::ranges::find(*targets, target) == targets->end(); };
     Contents kept{.name = std::string(package.getName()), .features = package.getFeatures(), .properties = package.getProperties(), .taken = package.getTaken(), .graphFeatures = package.getGraphFeatures(), .targets = package.getTargets()};
-    std::ranges::copy_if(package.getPrograms(), std::back_inserter(kept.programs), accepts);
+    std::erase_if(kept.targets, isLeftOut);
+    for (ShaderPackage::Program program : package.getPrograms()) {
+        std::erase_if(program.codes, [&isLeftOut](const ShaderPackage::Code& code) { return isLeftOut(code.target); });
+        if (!program.codes.empty() && accepts(program)) {
+            kept.programs.push_back(std::move(program));
+        }
+    }
+
     if (kept.programs.empty()) {
         throw std::invalid_argument(std::format("The shader package \"{}\" keeps no program.", kept.name));
     }
@@ -599,25 +802,6 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
         }
     }
 
-    // Each target keeps the dictionary of the chunk of its first kept source, which the writer uses while the kept sources still hold enough bytes for it.
-    for (std::size_t index = 0; index < usedSources.size(); ++index) {
-        if (!usedSources[index]) {
-            continue;
-        }
-
-        const std::uint8_t target = package.getSources()[index].target;
-        const ShaderPackage::SourceBytes bytes = package.getSource(index);
-        kept.sources.push_back({.target = target, .code = {bytes.code.begin(), bytes.code.end()}, .library = {bytes.library.begin(), bytes.library.end()}});
-        if (kept.dictionaries.contains(target)) {
-            continue;
-        }
-
-        const std::shared_ptr<const std::vector<std::byte>> dictionary = package.getSourceDictionary(index);
-        if (dictionary) {
-            kept.dictionaries.emplace(target, *dictionary);
-        }
-    }
-
     for (std::size_t index = 0; index < usedLayouts.size(); ++index) {
         if (usedLayouts[index]) {
             kept.layouts.push_back(package.getLayout(index));
@@ -630,7 +814,7 @@ ShaderPackageWriter::Contents ShaderPackageWriter::keep(const ShaderPackage& pac
         }
     }
 
-    return kept;
+    return {std::move(kept), std::move(usedSources)};
 }
 
 } // namespace haylen::graphics

@@ -67,6 +67,27 @@ class ShaderTest : public ::testing::Test {
         return std::nullopt;
     }
 
+    // Checks that every program of a package holds the code and the libraries that it holds in the package it came from.
+    static void expectSameCode(const graphics::ShaderPackage& package, const graphics::ShaderPackage& full) {
+        for (const graphics::ShaderPackage::Program& program : package.getPrograms()) {
+            const auto original = std::ranges::find(full.getPrograms(), program.name, &graphics::ShaderPackage::Program::name);
+            ASSERT_NE(original, full.getPrograms().end());
+            for (const graphics::ShaderPackage::Code& code : program.codes) {
+                const auto from = std::ranges::find(original->codes, code.target, &graphics::ShaderPackage::Code::target);
+                ASSERT_NE(from, original->codes.end());
+                std::vector<std::pair<std::size_t, std::size_t>> stages{{code.vertex, from->vertex}, {code.fragment, from->fragment}};
+                if (program.kind == graphics::ShaderPackage::kComputeKind) {
+                    stages = {{code.compute, from->compute}};
+                }
+
+                for (const auto& [source, place] : stages) {
+                    EXPECT_TRUE(std::ranges::equal(package.getSource(source).code, full.getSource(place).code)) << program.name;
+                    EXPECT_TRUE(std::ranges::equal(package.getSource(source).library, full.getSource(place).library)) << program.name;
+                }
+            }
+        }
+    }
+
     // Writes the small shader with a change and returns the rule that the package breaks, or nothing when it reads.
     template <typename Change> [[nodiscard]] static std::optional<Problem> changeError(Change change) {
         Contents contents = test::ShaderPackages::small();
@@ -834,11 +855,10 @@ TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     const std::string_view first = full->getPrograms().front().name;
     const std::string_view last = full->getPrograms().back().name;
     // clang-format off
-    const Contents kept = graphics::ShaderPackageWriter::keep(*full, [&first, &last](const graphics::ShaderPackage::Program& program) {
+    const std::vector<std::uint8_t> written = graphics::ShaderPackageWriter::strip(*full, [&first, &last](const graphics::ShaderPackage::Program& program) {
         return program.name == first || program.name == last;
-    });
+    }, std::nullopt);
     // clang-format on
-    const std::vector<std::uint8_t> written = graphics::ShaderPackageWriter::write(kept);
     ASSERT_GT(full->getChunkCount(), 4U * full->getTargets().size()) << "A package of so few chunks shows nothing.";
     EXPECT_GT(full->getDecodedChunkCount(), 0U);
     EXPECT_LE(full->getDecodedChunkCount(), 2U * full->getTargets().size() * 2U);
@@ -861,16 +881,48 @@ TEST_F(ShaderTest, KeepsProgramsByDecodingOnlyTheChunksOfTheirCode) {
     ASSERT_EQ(read->getPrograms().size(), 2U);
     EXPECT_EQ(read->getSources().size(), sources.size());
     EXPECT_EQ(read->getReflections().size(), layouts.size());
-    for (const graphics::ShaderPackage::Program& program : read->getPrograms()) {
-        const auto original = std::ranges::find(full->getPrograms(), program.name, &graphics::ShaderPackage::Program::name);
-        ASSERT_NE(original, full->getPrograms().end());
-        for (std::size_t target = 0; target < program.codes.size(); ++target) {
-            for (const auto& [source, from] : {std::pair(program.codes[target].vertex, original->codes[target].vertex), std::pair(program.codes[target].fragment, original->codes[target].fragment)}) {
-                EXPECT_TRUE(std::ranges::equal(read->getSource(source).code, full->getSource(from).code)) << program.name;
-                EXPECT_TRUE(std::ranges::equal(read->getSource(source).library, full->getSource(from).library)) << program.name;
-            }
-        }
+    expectSameCode(*read, *full);
+}
+
+// Leaving languages out, as every build of an app does, copies the chunks of the others as they are, so it decodes nothing, never makes a package larger and gives the same bytes each time, and a package without a language of the app is refused.
+TEST_F(ShaderTest, CopiesTheChunksOfTheLanguagesThatStay) {
+    const std::vector<std::uint8_t> bytes = test::TestFiles::read(test::TestPaths::getShaders() / "haylen-shaders" / "water3d.shader");
+    const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
+    const auto every = [](const graphics::ShaderPackage::Program&) { return true; };
+    for (const std::uint8_t target : full->getTargets()) {
+        const std::vector<std::uint8_t> written = graphics::ShaderPackageWriter::strip(*full, every, std::vector{target});
+        const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(written);
+        EXPECT_LE(written.size(), bytes.size());
+        EXPECT_EQ(read->getTargets(), std::vector{target});
+        EXPECT_TRUE(std::ranges::all_of(read->getSources(), [target](const graphics::ShaderPackage::Source& source) { return source.target == target; }));
+        EXPECT_EQ(graphics::ShaderPackageWriter::strip(*read, every, std::vector{target}), written);
+        EXPECT_EQ(read->getDecodedChunkCount(), 0U);
+        expectSameCode(*read, *full);
     }
+
+    const std::shared_ptr<const graphics::ShaderPackage> untouched = graphics::ShaderPackage::read(bytes);
+    const std::vector<std::uint8_t> whole = graphics::ShaderPackageWriter::strip(*untouched, every, std::nullopt);
+    EXPECT_EQ(untouched->getDecodedChunkCount(), 0U);
+    EXPECT_LE(whole.size(), bytes.size());
+    expectSameCode(*graphics::ShaderPackage::read(whole), *untouched);
+    EXPECT_THROW(static_cast<void>(graphics::ShaderPackageWriter::strip(*full, every, std::vector{test::ShaderPackages::kPort})), std::invalid_argument);
+}
+
+// Leaving one program out decodes only the chunk that held its code beside the code of others, and copies every other chunk.
+TEST_F(ShaderTest, CompressesOnlyTheChunksThatLoseAProgram) {
+    const Contents contents = test::ShaderPackages::withStages(64);
+    const std::vector<std::uint8_t> bytes = test::ShaderPackages::write(contents);
+    const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
+    ASSERT_GE(full->getChunkCount(), 4U);
+    const std::vector<std::uint8_t> written = graphics::ShaderPackageWriter::strip(*full, [](const graphics::ShaderPackage::Program& program) { return program.name != "stage_20"; }, std::nullopt);
+    EXPECT_EQ(full->getDecodedChunkCount(), 1U);
+    EXPECT_LT(written.size(), bytes.size());
+
+    const std::shared_ptr<const graphics::ShaderPackage> read = graphics::ShaderPackage::read(written);
+    EXPECT_EQ(read->getChunkCount(), full->getChunkCount());
+    EXPECT_EQ(read->getPrograms().size(), full->getPrograms().size() - 1);
+    EXPECT_EQ(read->getSources().size(), full->getSources().size() - 1);
+    expectSameCode(*read, *full);
 }
 
 // The renderer makes each of its programs the first time a draw needs it, so starting an engine compiles no shader and a frame of sprites compiles only the sprite program.

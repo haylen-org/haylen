@@ -35,6 +35,7 @@ class HostToolsFixture:
                     "runtime": "host",
                     "minimumSystemVersion": "1.0",
                     "graphicsApis": [],
+                    "shaderLanguages": [],
                     "xrRuntimes": [],
                     "capabilities": [],
                     "linkage": "static",

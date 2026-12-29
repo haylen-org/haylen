@@ -1,3 +1,4 @@
+import dataclasses
 import json
 from pathlib import Path
 
@@ -62,6 +63,17 @@ class ReleaseToolTest:
         assert command[command.index("--build") + 1] == "7"
         assert command[command.index("--profile") + 1] == "fake"
         assert command[command.index("--shard-target") + 1] == "1024"
+
+    def test_a_release_leaves_out_the_shader_code_that_no_device_of_its_target_reads(self, tmp_path, monkeypatch):
+        fixture = ContentFixture(tmp_path, monkeypatch)
+        source = fixture.source()
+
+        fixture.releases.build(source, "fake")
+        fixture.releases.build(dataclasses.replace(source, shader_languages=("msl-ios",)), "fake")
+        fixture.releases.build(dataclasses.replace(source, shader_languages=("spirv", "glsl300es")), "fake")
+
+        package = str(ReleaseTool.staged(source.app, "fake"))
+        assert fixture.commands("trim") == [["trim", package, "--languages", "msl-ios"], ["trim", package, "--languages", "spirv,glsl300es"]]
 
     def test_a_release_holds_the_code_of_the_compilers_of_language_runtimes_as_compiled_code(self, tmp_path, monkeypatch):
         fixture = ContentFixture(tmp_path, monkeypatch)

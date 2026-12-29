@@ -50,7 +50,7 @@ class ServerVerifier:
 
         if resolved.configuration is Configuration.RELEASE:
             source = ReleasePackage.of(resolved)
-            checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), ServerVerifier.PACKAGE)
+            checks += ReleaseTool.of(self.context, resolved).inspection(source, resolved.platform).checks(ReleaseEntry.of_folder(product.path), ServerVerifier.PACKAGE)
             checks += self.symbols(product, executable)
         return VerificationReport(checks=tuple(checks))
 

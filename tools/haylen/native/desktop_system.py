@@ -40,7 +40,7 @@ class DesktopSystem:
                 "clang",
                 "libc++",
                 ("metal",),
-                ("msl-macos", "msl-ios", "msl-ios-simulator"),
+                ("msl-macos",),
                 XrRuntime.WINDOW,
             ),
             DesktopSystem(

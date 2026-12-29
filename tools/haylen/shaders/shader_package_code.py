@@ -12,7 +12,19 @@ class ShaderPackageCode:
     VERSION = 18
     HEADER = struct.Struct("<8s3I")
     # The number of each language in a package.
-    LANGUAGES: ClassVar[dict[str, int]] = {"glsl300es": 6, "wgsl": 8}
+    LANGUAGES: ClassVar[dict[str, int]] = {
+        "msl-macos": 0,
+        "msl-ios": 1,
+        "msl-ios-simulator": 2,
+        "hlsl5": 3,
+        "dxil": 4,
+        "glsl430": 5,
+        "glsl300es": 6,
+        "glsl310es": 7,
+        "wgsl": 8,
+        "spirv": 9,
+        "port": 10,
+    }
     # The mark of a property that has a range, whose two numbers follow it.
     RANGE = 2
 
@@ -31,6 +43,12 @@ class ShaderPackageCode:
 
     def damaged(self) -> BuildError:
         return BuildError(f'The shader package "{self.name}" of the engine build is damaged. Build the SDK again with "haylen sdk build --target web".')
+
+    @property
+    def languages(self) -> tuple[str, ...]:
+        """The names of the languages that the package holds code of, in the order of the package format."""
+        held = {target for target, _ in self.sources}
+        return tuple(name for name, number in ShaderPackageCode.LANGUAGES.items() if number in held)
 
     def ranges(self, language: str) -> list[tuple[int, int]]:
         """The ranges of the package that hold the code of the language with the dictionaries that it needs, each with its start and its size, in their order and joined where they touch."""

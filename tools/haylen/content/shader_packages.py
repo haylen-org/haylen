@@ -13,7 +13,7 @@ from haylen.model.sdk_slice import SdkSlice
 
 @dataclass(frozen=True)
 class ShaderPackages:
-    """Writes the shader packages of 3D of a product with the content tool, from the full packages of the SDK of its target, into the folder of the product that its package carries as `haylen-shaders`: every package that the features of `graphics3d.features` of `haylen.json` need, each with the variants that those features keep, or every package as it is for an app without the key. Debug and Release builds write them alike, and `project inspect` measures them without writing anything."""
+    """Writes the shader packages of 3D of a product with the content tool, from the full packages of the SDK of its target, into the folder of the product that its package carries as `haylen-shaders`: every package that the features of `graphics3d.features` of `haylen.json` need, each with the variants that those features keep, or every variant for an app without the key, in the languages that the devices of the target read. Debug and Release builds write them alike, and `project inspect` measures them without writing anything."""
 
     context: ToolingContext
     tool: ContentTool
@@ -35,7 +35,13 @@ class ShaderPackages:
 
     def report(self, product: ResolvedProduct, output: list[object]) -> dict[str, object]:
         sdk = ShaderPackages.sdk_folder(product)
-        return json.loads(self.tool.capture(["shaders", "--app", product.app.folder, "--sdk", sdk, *output, "--json"]))
+        needs = ShaderPackages.needs(product.primary.sdk.slice.shader_languages)
+        return json.loads(self.tool.capture(["shaders", "--app", product.app.folder, "--sdk", sdk, *output, *needs, "--json"]))
+
+    @staticmethod
+    def needs(languages: tuple[str, ...]) -> list[object]:
+        """The options of the content tool that leave every language out of shader packages that no device of a target reads. A slice that names no language, such as one of a port, keeps everything."""
+        return ["--languages", ",".join(languages)] if languages else []
 
     @staticmethod
     def sdk_folder(product: ResolvedProduct) -> Path:

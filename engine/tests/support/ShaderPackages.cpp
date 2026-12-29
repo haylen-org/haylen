@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include <zstd.h>
 
 #include "haylen/2d/graphics/Material2D.hpp"
+#include "support/TestFiles.hpp"
 
 namespace haylen::test {
 
@@ -42,6 +45,21 @@ graphics::ShaderPackageWriter::Contents ShaderPackages::withTarget(std::uint8_t 
     contents.interfaces.push_back({.vertex = {.entry = "main"}, .fragment = {.entry = "main"}, .blocks = {bindings[0]}, .textures = {bindings[1]}, .samplers = {bindings[2]}});
     const std::size_t source = contents.sources.size() - 1;
     contents.programs[0].codes.push_back({.target = target, .vertex = source, .fragment = source, .interfaceIndex = contents.interfaces.size() - 1});
+    return contents;
+}
+
+graphics::ShaderPackageWriter::Contents ShaderPackages::withStages(std::size_t count) {
+    constexpr std::size_t kStageBytes = 4096;
+    graphics::ShaderPackageWriter::Contents contents = small();
+    for (std::size_t stage = 0; stage < count; ++stage) {
+        const std::vector<std::uint8_t> code = TestFiles::randomBytes(kStageBytes, stage + 1);
+        const std::span<const std::byte> bytes = std::as_bytes(std::span(code));
+        contents.sources.push_back({.target = kGlsl430, .code = {bytes.begin(), bytes.end()}});
+        graphics::ShaderPackage::Program program{.name = contents.names.emplace_back("stage_" + std::to_string(stage)), .program = "sprite"};
+        program.codes.push_back({.target = kGlsl430, .vertex = 1, .fragment = contents.sources.size() - 1, .interfaceIndex = 1});
+        contents.programs.push_back(std::move(program));
+    }
+
     return contents;
 }
 
