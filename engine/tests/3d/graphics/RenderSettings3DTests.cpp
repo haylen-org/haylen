@@ -101,7 +101,7 @@ TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
     }
 }
 
-// The pace that the app asks for is no sign of a slow GPU: 30 frames in a second by its own cap, or frames that draw only what changed. The same rare frames without that wish shrink the views.
+// The pace that the app asks for is no sign of a slow GPU: 30 frames in a second by its own cap, or frames that draw only what changed. The same rare frames without that wish shrink the views, until the whole size comes back because no smaller one brought the null device a better pace.
 TEST_F(RenderSettings3DTest, HoldsThePaceOfTheFramesAgainstTheOneThatTheAppAsksFor) {
     struct Case {
         const char* window = "";
@@ -111,10 +111,16 @@ TEST_F(RenderSettings3DTest, HoldsThePaceOfTheFramesAgainstTheOneThatTheAppAsksF
 
     for (const Case& sample : {Case{R"({"frameRate": 30})", 1.0 / 30.0, false}, Case{R"({"redraw": "onChange"})", 1.0 / 60.0, false}, Case{"{}", 1.0 / 30.0, true}}) {
         test::EngineFixture fixture({{"haylen.json", std::string(R"({"window": )") + sample.window + "}"}});
-        fixture.frames(200, sample.seconds);
-        const std::optional<QualityAdaptation3D> adaptation = fixture.engine().getService<Renderer3D>().getQualityAdaptation();
-        ASSERT_TRUE(adaptation.has_value());
-        EXPECT_EQ(adaptation->resolutionScale < 1.0F, sample.shrinks) << sample.window << ' ' << sample.seconds;
+        const Renderer3D& renderer = fixture.engine().getService<Renderer3D>();
+        bool shrank = false;
+        for (int frame = 0; frame < 200; ++frame) {
+            fixture.frames(1, sample.seconds);
+            const std::optional<QualityAdaptation3D> adaptation = renderer.getQualityAdaptation();
+            ASSERT_TRUE(adaptation.has_value());
+            shrank = shrank || adaptation->resolutionScale < 1.0F;
+        }
+
+        EXPECT_EQ(shrank, sample.shrinks) << sample.window << ' ' << sample.seconds;
     }
 }
 
