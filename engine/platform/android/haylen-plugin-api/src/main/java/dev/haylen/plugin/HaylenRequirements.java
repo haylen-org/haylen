@@ -135,7 +135,7 @@ public interface HaylenRequirements {
     boolean hasProvider(String authority);
 
     // Whether an activity of the app opens links with the scheme.
-    boolean handlesScheme(String scheme);
+    boolean hasUrlScheme(String scheme);
 
     // Throws a `HaylenFailure` with the code `unsupported` when the app lacks any of the requirements, whose data lists each missing one in `missing` as `{kind, name, file, snippet}`, and logs each missing one once.
     void require(Requirement... requirements) throws HaylenFailure;

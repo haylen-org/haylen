@@ -28,7 +28,7 @@ enum NativeDemoSheet {
         for choice in choices {
             alert.addButton(withTitle: choice.title)
         }
-        screen.cancelHandler = { [weak window, weak screen] in
+        screen.onCancel { [weak window, weak screen] in
             window?.endSheet(alert.window)
             screen?.fail("The app gave the screen up.", code: "cancelled", data: nil)
         }
@@ -47,7 +47,7 @@ enum NativeDemoSheet {
                 picked(choice.cancels ? nil : choice.id)
             })
         }
-        screen.cancelHandler = { [weak alert, weak screen] in
+        screen.onCancel { [weak alert, weak screen] in
             alert?.dismiss(animated: true)
             screen?.fail("The app gave the screen up.", code: "cancelled", data: nil)
         }

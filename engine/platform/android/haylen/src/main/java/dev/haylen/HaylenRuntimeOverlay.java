@@ -11,7 +11,7 @@ import dev.haylen.plugin.HaylenOverlay;
 import dev.haylen.plugin.HaylenPlacement;
 import java.nio.charset.StandardCharsets;
 
-// The overlay of a plugin, whose panels join the overlay layer of the running activity.
+// The overlay of a plugin, whose items join the overlay layer of the running activity.
 final class HaylenRuntimeOverlay implements HaylenOverlay {
     private final String id;
     private int serial;
@@ -21,7 +21,7 @@ final class HaylenRuntimeOverlay implements HaylenOverlay {
     }
 
     @Override
-    public Panel add(View view, HaylenPlacement placement) {
+    public Item add(View view, HaylenPlacement placement) {
         requireMainThread();
         HaylenActivity activity = HaylenBridge.activity();
         if (activity == null) {
@@ -29,9 +29,9 @@ final class HaylenRuntimeOverlay implements HaylenOverlay {
         }
 
         HaylenOverlayLayer layer = activity.overlays();
-        Panel panel = new Panel(layer, id + "#" + ++serial, view, copy(placement));
-        layer.add(panel);
-        return panel;
+        Item item = new Item(layer, id + "#" + ++serial, view, copy(placement));
+        layer.add(item);
+        return item;
     }
 
     static void requireMainThread() {
@@ -43,15 +43,15 @@ final class HaylenRuntimeOverlay implements HaylenOverlay {
     // The overlay keeps a copy of a placement, so the plugin may change its own afterwards.
     static HaylenPlacement copy(HaylenPlacement placement) {
         HaylenPlacement copy = new HaylenPlacement(placement.anchor);
-        copy.marginDp = placement.marginDp;
+        copy.margin = placement.margin;
         copy.insideSafeArea = placement.insideSafeArea;
         copy.reserve = placement.reserve;
-        copy.widthDp = placement.widthDp;
-        copy.heightDp = placement.heightDp;
+        copy.width = placement.width;
+        copy.height = placement.height;
         return copy;
     }
 
-    static final class Panel implements HaylenOverlay.Panel {
+    static final class Item implements HaylenOverlay.Item {
         private final HaylenOverlayLayer owner;
         private final byte[] key;
         private final View view;
@@ -65,7 +65,7 @@ final class HaylenRuntimeOverlay implements HaylenOverlay {
         private int height;
         private Insets reserved;
 
-        Panel(HaylenOverlayLayer owner, String key, View view, HaylenPlacement placement) {
+        Item(HaylenOverlayLayer owner, String key, View view, HaylenPlacement placement) {
             this.owner = owner;
             this.key = key.getBytes(StandardCharsets.UTF_8);
             this.view = view;
@@ -127,8 +127,8 @@ final class HaylenRuntimeOverlay implements HaylenOverlay {
             }
 
             float density = owner.getActivity().getResources().getDisplayMetrics().density;
-            int viewWidthPixels = placement.widthDp == HaylenPlacement.MEASURED ? viewWidth : Math.round(placement.widthDp * density);
-            int viewHeightPixels = placement.heightDp == HaylenPlacement.MEASURED ? viewHeight : Math.round(placement.heightDp * density);
+            int viewWidthPixels = placement.width == HaylenPlacement.MEASURED ? viewWidth : Math.round(placement.width * density);
+            int viewHeightPixels = placement.height == HaylenPlacement.MEASURED ? viewHeight : Math.round(placement.height * density);
             view.setLayoutParams(place(viewWidthPixels, viewHeightPixels, density));
             view.setVisibility(visible ? View.VISIBLE : View.GONE);
             reserve();
@@ -137,7 +137,7 @@ final class HaylenRuntimeOverlay implements HaylenOverlay {
         // The layout places the view by gravity and keeps it away from the anchored edges with its margins, while it moves a centered view by the difference of its margins, so a centered axis puts its offset into one of them.
         private FrameLayout.LayoutParams place(int viewWidthPixels, int viewHeightPixels, float density) {
             Insets insets = placement.insideSafeArea ? owner.getSafeArea() : Insets.NONE;
-            int margin = Math.round(placement.marginDp * density);
+            int margin = Math.round(placement.margin * density);
             int horizontal = placement.anchor.horizontal;
             int vertical = placement.anchor.vertical;
             int gravity = (horizontal < 0 ? Gravity.LEFT : horizontal > 0 ? Gravity.RIGHT : Gravity.CENTER_HORIZONTAL) | (vertical < 0 ? Gravity.TOP : vertical > 0 ? Gravity.BOTTOM : Gravity.CENTER_VERTICAL);
@@ -164,7 +164,7 @@ final class HaylenRuntimeOverlay implements HaylenOverlay {
             Insets value = null;
             if (visible && !removed && placement.reserve && height > 0) {
                 Insets insets = placement.insideSafeArea ? owner.getSafeArea() : Insets.NONE;
-                int margin = Math.round(placement.marginDp * owner.getActivity().getResources().getDisplayMetrics().density);
+                int margin = Math.round(placement.margin * owner.getActivity().getResources().getDisplayMetrics().density);
                 int horizontal = placement.anchor.horizontal;
                 int vertical = placement.anchor.vertical;
                 if (vertical < 0) {

@@ -37,6 +37,10 @@ using haylen::platform::ScreenRelay;
     std::optional<haylen::platform::apple::Bridge::Encoded> ending;
     BOOL succeeded;
     BOOL relayed;
+
+    // What the plugin does once the app gives the screen up, and whether the app did.
+    NSMutableArray<HaylenCancel>* cancelListeners;
+    BOOL cancelled;
 #if TARGET_OS_OSX
     BOOL inSheet;
     id closing;
@@ -51,6 +55,7 @@ using haylen::platform::ScreenRelay;
     plugin = @(request.plugin.c_str());
     screenName = @(request.screen.c_str());
     screenOpaque = request.opaque;
+    cancelListeners = [NSMutableArray array];
     return self;
 }
 
@@ -128,16 +133,26 @@ using haylen::platform::ScreenRelay;
     }
 }
 
-- (void)cancel {
-    void (^handler)(void) = self.cancelHandler;
-    self.cancelHandler = nil;
+- (void)onCancel:(HaylenCancel)listener {
+    if (cancelled) {
+        listener();
+        return;
+    }
 
-    if (shown != nil || handler == nil) {
+    [cancelListeners addObject:[listener copy]];
+}
+
+- (void)cancel {
+    NSArray<HaylenCancel>* listeners = [cancelListeners copy];
+    [cancelListeners removeAllObjects];
+    cancelled = YES;
+
+    if (shown != nil || listeners.count == 0) {
         [self endWithCode:@"cancelled" message:@"The app gave the screen up."];
     }
 
-    if (handler != nil) {
-        handler();
+    for (HaylenCancel listener in listeners) {
+        listener();
     }
 }
 

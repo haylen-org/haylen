@@ -10,6 +10,8 @@
 #import <UIKit/UIKit.h>
 #endif
 
+#import "haylen/platform/apple/HaylenHandler.h"
+
 NS_ASSUME_NONNULL_BEGIN
 
 @class HaylenScreen;
@@ -26,8 +28,8 @@ NS_SWIFT_UI_ACTOR
 // Whether the app asked for a screen that hides it completely. A controller whose presentation style is automatic presents full screen for an opaque screen, and as a sheet over the app otherwise.
 @property(nonatomic, readonly, getter=isOpaque) BOOL opaque;
 
-// Runs once when the app gives the screen up, through a cancel or a timeout, after the runtime began to dismiss the UI it shows, so a screen whose UI an SDK shows by itself closes it and ends. A screen that shows nothing through the runtime and has no cancel handler ends with the code `cancelled` at once.
-@property(nonatomic, copy, nullable) void (^cancelHandler)(void);
+// Adds a listener that runs once when the app gives the screen up, through a cancel or a timeout, after the runtime began to dismiss the UI it shows, so a screen whose UI an SDK shows by itself closes it and ends. A listener that comes after the app gave the screen up runs at once. A screen that shows nothing through the runtime and has no listener ends with the code `cancelled` at once.
+- (void)onCancel:(HaylenCancel)listener NS_SWIFT_NAME(onCancel(_:));
 
 #if TARGET_OS_OSX
 // The window of the app, which owns the sheets and the windows of screens.

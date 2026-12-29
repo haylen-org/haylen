@@ -999,7 +999,7 @@ The method `addScreen:opener:` of the context of a plugin class, `addScreen(_:op
 | `presenter`, `window` | The topmost presented controller on iOS, iPadOS, Mac Catalyst, tvOS and visionOS, and the window of the app on macOS, for SDKs that present their UI themselves. |
 | `finishWithResult:`, `finish(_:)` | Ends the screen with its result, any value that `NSJSONSerialization` accepts, with `NSData` values that cross as bytes. |
 | `failWithMessage:code:data:`, `fail(_:code:data:)` | Ends the screen with a failure, whose code and data the call keeps. |
-| `cancelHandler` | Runs when the app gives the screen up, after the runtime began to dismiss the UI it shows, so the UI of an SDK that presents itself closes too. A screen that shows nothing through the runtime and has no cancel handler ends as `cancelled` at once. |
+| `onCancel:`, `onCancel(_:)` in Swift | Adds a listener that runs when the app gives the screen up, after the runtime began to dismiss the UI it shows, so the UI of an SDK that presents itself closes too. A screen that shows nothing through the runtime and has no listener ends as `cancelled` at once. |
 
 The first end counts. The runtime then dismisses the UI it shows, and hands the end to the engine once the UI is gone, so the cover lasts exactly as long as the UI. UI that goes away before the screen ended ends it with the code `cancelled`. That covers the swipe of the person, which the delegate of the presentation hears, the Menu button of a TV remote and the close button of a window. It also covers a dismissal by the controller itself, by the `dismiss` action of SwiftUI or by an SDK, which the disappearance of the container shows.
 
@@ -1128,7 +1128,7 @@ The function `context.requirements()` of an Android plugin returns its `dev.hayl
 | `hasMetaData(name)` | Whether the `<application>` of the merged manifest has the meta-data entry. |
 | `hasActivity(className)`, `hasService(className)` | Whether the merged manifest declares the component. |
 | `hasProvider(authority)` | Whether the merged manifest declares a provider with the authority. |
-| `handlesScheme(scheme)` | Whether an activity of the app opens the links with the scheme. |
+| `hasUrlScheme(scheme)` | Whether an activity of the app opens the links with the scheme. |
 | `require(requirements...)` | Throws a `HaylenFailure` with the code `unsupported` and the data `{missing}` when the project lacks any of the requirements, after it logged each missing one once with the tag `haylen`. A handler that lets it through fails its call with it. |
 
 `HaylenRequirements.Requirement` makes the requirements that `require` takes, each with the file and the snippet that add it:
@@ -1933,24 +1933,24 @@ class NewsRefreshWorker(context: Context, parameters: WorkerParameters) : Worker
 
 ### Android overlays
 
-The function `context.overlay().add(view, placement)` places a native view over the app, such as a banner, and returns a `HaylenOverlay.Panel`:
+The function `context.overlay().add(view, placement)` places a native view over the app, such as a banner, and returns a `HaylenOverlay.Item`:
 
 | Member | Meaning |
 | --- | --- |
 | `update(placement)` | Places the view again with another placement. |
 | `setVisible(visible)` | Shows or hides the view. The view reserves its edge only while it shows. |
 | `bounds()` | The frame of the view in the pixels of the activity window, or `null` while it does not show. |
-| `remove()` | Takes the view off the app and gives its edge back, so the plugin may place the view again. A removed panel ignores later updates. |
+| `remove()` | Takes the view off the app and gives its edge back, so the plugin may place the view again. A removed item ignores later updates. |
 
 A `HaylenPlacement` has the fields of the placements of the [web overlay](#web-overlays), in dp:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `anchor` | `HaylenPlacement.Anchor.BOTTOM` | Where the view sits: `TOP`, `BOTTOM`, `LEFT`, `RIGHT`, `TOP_LEFT`, `TOP_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT` or `CENTER`. The view is centered along every axis that its anchor leaves free. |
-| `marginDp` | `0` | The distance from the edges that the anchor names. |
+| `margin` | `0` | The distance from the edges that the anchor names. |
 | `insideSafeArea` | `true` | Whether the view stays inside the safe area of the device, the one that the app sees without reservations, clear of cutouts and of the system bars that stay on screen. |
 | `reserve` | `false` | Whether the view reserves the edge that its anchor names, from the edge of the window to its far side, while it shows. A centered view reserves nothing. |
-| `widthDp`, `heightDp` | `HaylenPlacement.MEASURED` | The size of the view. `MEASURED` keeps the size of the layout parameters that the view had when it was added, or its measured size when it had none. |
+| `width`, `height` | `HaylenPlacement.MEASURED` | The size of the view. `MEASURED` keeps the size of the layout parameters that the view had when it was added, or its measured size when it had none. |
 
 The overlay adds each view to the layout of the surface of the app, above the surface. So the view draws, takes the touches inside its frame and may take the focus and the keyboard, such as the fields of a form or a web view. Every other touch reaches the app, and several fingers split between the views and the app. The overlay places its views again when the safe area, the orientation, the density or the size of the window changes, such as in multi-window mode. The views leave with the activity, so a plugin places them again for a new activity, such as from `onActivityCreated` or when the app asks for them again.
 
@@ -1960,9 +1960,9 @@ Keys go to the view that has the focus first, and the keys that it leaves reach 
 // Shows a banner at the bottom of the safe area, which the UI of the app anchored to the safe area moves above.
 HaylenPlacement placement = new HaylenPlacement(HaylenPlacement.Anchor.BOTTOM);
 placement.reserve = true;
-placement.widthDp = 320;
-placement.heightDp = 50;
-HaylenOverlay.Panel banner = context.overlay().add(bannerView, placement);
+placement.width = 320;
+placement.height = 50;
+HaylenOverlay.Item banner = context.overlay().add(bannerView, placement);
 
 // Later, the banner moves to the top, and finally goes away.
 banner.update(new HaylenPlacement(HaylenPlacement.Anchor.TOP));

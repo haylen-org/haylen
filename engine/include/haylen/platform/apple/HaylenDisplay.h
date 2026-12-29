@@ -21,7 +21,7 @@ typedef NS_ENUM(NSInteger, HaylenScrollPhase) {
 NS_SWIFT_UI_ACTOR
 @interface HaylenDisplay : NSObject
 
-@property(nonatomic, readonly, copy) NSString* identifier;
+@property(nonatomic, readonly, copy) NSString* identifier NS_SWIFT_NAME(id);
 
 // The part of the view that nothing covers, in its points, such as the map of a car display without the panels that the system draws over it. It is the whole view until the plugin sets it.
 @property(nonatomic) CGRect workArea;

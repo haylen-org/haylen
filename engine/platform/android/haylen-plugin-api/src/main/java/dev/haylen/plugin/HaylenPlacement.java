@@ -28,14 +28,15 @@ public final class HaylenPlacement {
     public static final int MEASURED = -1;
 
     public Anchor anchor = Anchor.BOTTOM;
-    // The distance from the anchored edges.
-    public float marginDp;
+    // The distance from the anchored edges in dp.
+    public float margin;
     // Whether the view stays inside the safe area of the device, clear of cutouts and visible system bars.
     public boolean insideSafeArea = true;
     // Whether the view reserves the edge its anchor names, from the edge of the window to its far side, which widens the safe area of the app by it. A centered view reserves nothing.
     public boolean reserve;
-    public int widthDp = MEASURED;
-    public int heightDp = MEASURED;
+    // The size of the view in dp.
+    public int width = MEASURED;
+    public int height = MEASURED;
 
     public HaylenPlacement() {}
 

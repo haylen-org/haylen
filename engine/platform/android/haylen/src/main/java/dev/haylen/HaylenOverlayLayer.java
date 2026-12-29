@@ -9,7 +9,7 @@ import java.util.List;
 final class HaylenOverlayLayer {
     private final HaylenActivity activity;
     private final FrameLayout content;
-    private final List<HaylenRuntimeOverlay.Panel> panels = new ArrayList<>();
+    private final List<HaylenRuntimeOverlay.Item> items = new ArrayList<>();
     private Insets safeArea = Insets.NONE;
 
     HaylenOverlayLayer(HaylenActivity activity, FrameLayout content) {
@@ -29,13 +29,13 @@ final class HaylenOverlayLayer {
         return safeArea;
     }
 
-    void add(HaylenRuntimeOverlay.Panel panel) {
-        panels.add(panel);
-        panel.refresh();
+    void add(HaylenRuntimeOverlay.Item item) {
+        items.add(item);
+        item.refresh();
     }
 
-    void forget(HaylenRuntimeOverlay.Panel panel) {
-        panels.remove(panel);
+    void forget(HaylenRuntimeOverlay.Item item) {
+        items.remove(item);
     }
 
     // The safe area of the device in the pixels of the activity window, the same one the engine uses.
@@ -48,15 +48,15 @@ final class HaylenOverlayLayer {
 
     // Places every view again, such as after a change of the density, whose dp sizes and margins then take other pixels.
     void refresh() {
-        for (HaylenRuntimeOverlay.Panel panel : new ArrayList<>(panels)) {
-            panel.refresh();
+        for (HaylenRuntimeOverlay.Item item : new ArrayList<>(items)) {
+            item.refresh();
         }
     }
 
     // The edges that the views reserve go back to the app before the activity goes away.
     void removeAll() {
-        for (HaylenRuntimeOverlay.Panel panel : new ArrayList<>(panels)) {
-            panel.remove();
+        for (HaylenRuntimeOverlay.Item item : new ArrayList<>(items)) {
+            item.remove();
         }
     }
 

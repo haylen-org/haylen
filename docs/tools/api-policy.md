@@ -162,7 +162,7 @@ Every language of Haylen names one idea with one word, so a person who knows the
 
 - `register` is never a verb, since it is a keyword of C++ and does not say which registry. A registration is an `add` of the thing it adds, such as `addHandler` or `addDisplay`, and `remove` takes it out.
 - Every registration has an owner, and it ends when its owner ends, or earlier through the `Connection` or the handle that it returns.
-- Options come last, as a struct or a table, and a cancellation is an option, never a second function.
+- Options come last, as a struct or a table, and a cancellation is an option, never a second function. The one exception is the handler of a call in Kotlin and Java, such as `addHandler(method, options, handler)`, which stands after the options, so Kotlin takes it as the block behind the call.
 
 No public name takes a word outside these, such as `registerType`, `init`, `onLoad` or `endHold`. The initializers of Objective-C and Swift keep the name `init` of their languages, and the methods of the delegates of a system keep the names that the system gives them.
 

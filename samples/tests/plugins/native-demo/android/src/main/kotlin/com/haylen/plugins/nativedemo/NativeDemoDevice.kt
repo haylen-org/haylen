@@ -51,7 +51,7 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
     private var closingCameras = 0
     private var waitingCamera: CameraRequest? = null
     private var microphone: Microphone? = null
-    private var map: HaylenOverlay.Panel? = null
+    private var map: HaylenOverlay.Item? = null
 
     fun register() {
         registerCamera()
@@ -203,9 +203,9 @@ class NativeDemoDevice(private val context: HaylenPluginContext, private val acc
             }
             val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val placement = HaylenPlacement(anchor)
-            placement.widthDp = 360
-            placement.heightDp = 220
-            placement.marginDp = 16f
+            placement.width = 360
+            placement.height = 220
+            placement.margin = 16f
             val latitude = json.getDouble("latitude")
             val longitude = json.getDouble("longitude")
             map?.remove()

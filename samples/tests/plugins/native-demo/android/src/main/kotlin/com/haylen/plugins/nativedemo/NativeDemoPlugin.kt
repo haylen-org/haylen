@@ -278,8 +278,8 @@ class NativeDemoPlugin : HaylenPlugin() {
             }
             val placement = HaylenPlacement(anchor)
             placement.reserve = json.getBoolean("reserve")
-            placement.widthDp = NativeDemoBanner.WIDTH_DP
-            placement.heightDp = NativeDemoBanner.HEIGHT_DP
+            placement.width = NativeDemoBanner.WIDTH_DP
+            placement.height = NativeDemoBanner.HEIGHT_DP
             val activity = context.activity() ?: throw HaylenFailure("The app has no activity yet.", "noWindow", null)
             val current = banner
             if (current == null) {

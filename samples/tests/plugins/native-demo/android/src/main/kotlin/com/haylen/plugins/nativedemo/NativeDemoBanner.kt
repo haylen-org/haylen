@@ -13,7 +13,7 @@ import dev.haylen.plugin.HaylenPlacement
 
 // The native banner of the demo: a colored bar with the greeting and a Tap button, which the overlay of the plugin places over the app. Touches outside the bar reach the app.
 class NativeDemoBanner(activity: Activity, text: String, color: Int, overlay: HaylenOverlay, placement: HaylenPlacement, tapped: () -> Unit) {
-    private val panel: HaylenOverlay.Panel
+    private val panel: HaylenOverlay.Item
 
     var isVisible = true
         set(value) {

@@ -107,7 +107,7 @@ final class HaylenRuntimeRequirements implements HaylenRequirements {
     }
 
     @Override
-    public boolean handlesScheme(String scheme) {
+    public boolean hasUrlScheme(String scheme) {
         Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(scheme + "://")).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(context.getPackageName());
         return !queryActivities(view).isEmpty();
     }
@@ -164,7 +164,7 @@ final class HaylenRuntimeRequirements implements HaylenRequirements {
             case ACTIVITY -> hasActivity(requirement.name());
             case SERVICE -> hasService(requirement.name());
             case PROVIDER -> hasProvider(requirement.name());
-            case URL_SCHEME -> handlesScheme(requirement.name());
+            case URL_SCHEME -> hasUrlScheme(requirement.name());
         };
     }
 
