@@ -211,6 +211,9 @@ class Editing final {
     };
 
     [[nodiscard]] static bool isWordCharacter(char32_t codePoint) noexcept;
+
+    // Tells whether the character at a position belongs to a word.
+    [[nodiscard]] static bool isInWord(CharacterWalk& walk, const Document& content, std::size_t position);
     [[nodiscard]] static std::size_t stepCharacter(const Document& content, std::size_t position, bool forward);
     [[nodiscard]] static std::size_t stepWord(const Document& content, std::size_t position, bool forward, bool toWordEnd);
     [[nodiscard]] static std::size_t skipForward(CharacterWalk& walk, const Document& content, std::size_t position, bool word);

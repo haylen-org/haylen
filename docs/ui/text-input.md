@@ -238,7 +238,7 @@ Neither platform has a native field, so the UI edits the text itself, and the en
 - Windows types through the text input of SDL, which turns `WM_CHAR` and the text that the input method commits into text events.
 - Linux types through the text input of SDL, which reads the characters of the keyboard layout and the text that input methods such as IBus and Fcitx commit, such as Japanese, Chinese or Korean. On X11 they reach the app through XIM, by the variable `XMODIFIERS` that the desktop sets, also when the input method starts, or starts again, while the app runs. On Wayland they reach it through the text input of the compositor, or over D-Bus where the compositor has none.
 - The input method composes in a window of its own. The text input of SDL, `platform::sdl::TextInput`, hands SDL the line of the caret of the focused field with `SDL_SetTextInputArea`, so the composition window opens at the caret and the candidate list below the line, and the input method never covers the text being typed.
-- The UI edits with Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z. It moves by word with Ctrl and the arrows, and to the ends of the row with Home and End, which a second press takes on to the ends of the whole line.
+- The UI edits with Ctrl+A, Ctrl+C, Ctrl+X, Ctrl+V, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z. It moves by word with Ctrl and the arrows, where the spaces and the punctuation of every script end a word and an apostrophe between two letters does not, and to the ends of the row with Home and End, which a second press takes on to the ends of the whole line.
 
 ## Complex scripts and right-to-left text
 

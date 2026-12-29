@@ -3,6 +3,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "haylen/text/Selection.hpp"
 #include "haylen/text/Transaction.hpp"
@@ -109,6 +110,30 @@ TEST_F(EditingTest, MovesAndDeletesByWords) {
     EXPECT_EQ(getText(), "open the file.txt ");
     run(Command::DeleteWordBackward);
     EXPECT_EQ(getText(), "open the file.");
+}
+
+// The punctuation of every script ends a word, so a delete by word takes no paragraph of Chinese and a double click leaves curly quotes and dashes alone, while an apostrophe, an underscore and an emoji stay what they are to a word.
+TEST_F(EditingTest, EndsWordsAtThePunctuationOfEveryScript) {
+    struct Case {
+        std::string text;
+        std::string word;
+        std::string left;
+    };
+
+    // The word that a double click inside it selects, and what a delete by word from the end leaves.
+    const std::vector<Case> cases{
+        {"\u201Cword\u201D", "word", "\u201C"}, {"\u6E2F\u53E3\u3002\u706F\u5854", "\u706F\u5854", "\u6E2F\u53E3\u3002"}, {"\u300C\u6E2F\u300D\u3001\u706F\u53F0", "\u706F\u53F0", "\u300C\u6E2F\u300D\u3001"}, {"pier\u2014tide", "tide", "pier\u2014"}, {"\u00BFlisto", "listo", "\u00BF"}, {"we don\u2019t", "don\u2019t", "we "}, {"we don't", "don't", "we "}, {"old_pier", "old_pier", ""}, {"tide \U0001F41F", "\U0001F41F", "tide "},
+    };
+
+    for (const Case& each : cases) {
+        editing.reset(each.text);
+        const std::size_t start = each.text.rfind(each.word);
+        editing.press({start}, 2, false);
+        EXPECT_EQ(editing.getSelection().getMain(), (Selection::Range{.anchor = start, .head = start + each.word.size()})) << each.text;
+        run(Command::MoveDocumentEnd);
+        run(Command::DeleteWordBackward);
+        EXPECT_EQ(getText(), each.left) << each.text;
+    }
 }
 
 // A pasted token is one long word, whose line a double click and a delete split into characters a few times and not once for each letter.

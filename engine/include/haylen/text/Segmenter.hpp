@@ -49,6 +49,9 @@ class Segmenter final {
     // Tells whether a code point is a symbol or a separator of Unicode, such as a currency sign or a space, which the spacing of currencies keeps beside digits without a space of its own.
     [[nodiscard]] static bool isSymbolOrSeparator(char32_t codePoint) noexcept;
 
+    // Tells whether a code point is a punctuation mark or a sign that stands between words in any script, such as a quote, a dash, the ideographic full stop or a currency sign. The underscore and the other connectors join the letters around them, and pictographs such as emojis are no signs.
+    [[nodiscard]] static bool isPunctuation(char32_t codePoint) noexcept;
+
     // Tells whether a code point ends a paragraph by the Unicode Bidirectional Algorithm: a line feed, a carriage return, next line, the paragraph separator or an information separator from U+001C to U+001E.
     [[nodiscard]] static bool isParagraphSeparator(char32_t codePoint) noexcept;
 

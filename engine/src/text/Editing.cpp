@@ -257,14 +257,20 @@ Editing::Result Editing::drag(CaretPlace target) {
     return place(Selection({{.anchor = dragOrigin.first, .head = std::max(reached.second, dragOrigin.second), .endsRow = endsRow}}));
 }
 
-// A word is a run of characters that are no space and no punctuation of ASCII, so a dot or a slash ends a word as a space does.
+// A word is a run of characters that are no space and no punctuation of any script, so a dot, a curly quote or an ideographic full stop ends a word as a space does.
 bool Editing::isWordCharacter(char32_t codePoint) noexcept {
-    if (Segmenter::isSpace(codePoint) || codePoint == U'\n') {
-        return false;
+    return !Segmenter::isSpace(codePoint) && codePoint != U'\n' && !Segmenter::isPunctuation(codePoint);
+}
+
+// An apostrophe between two letters belongs to their word, as in "don't", as the word boundaries of Unicode have it.
+bool Editing::isInWord(CharacterWalk& walk, const Document& content, std::size_t position) {
+    const char32_t codePoint = content.getCodePoint(position);
+    if (codePoint != U'\'' && codePoint != U'\U00002019') {
+        return isWordCharacter(codePoint);
     }
 
-    const bool punctuation = (codePoint >= U'!' && codePoint <= U'/') || (codePoint >= U':' && codePoint <= U'@') || (codePoint >= U'[' && codePoint <= U'`' && codePoint != U'_') || (codePoint >= U'{' && codePoint <= U'~');
-    return !punctuation;
+    const std::size_t next = walk.step(position, true);
+    return position > 0 && next < content.size() && isWordCharacter(content.getCodePoint(walk.step(position, false))) && isWordCharacter(content.getCodePoint(next));
 }
 
 std::pair<std::size_t, std::size_t> Editing::findWord(const Document& content, std::size_t position) {
@@ -273,14 +279,14 @@ std::pair<std::size_t, std::size_t> Editing::findWord(const Document& content, s
     std::size_t end = begin;
     while (begin > 0) {
         const std::size_t previous = walk.step(begin, false);
-        if (!isWordCharacter(content.getCodePoint(previous))) {
+        if (!isInWord(walk, content, previous)) {
             break;
         }
 
         begin = previous;
     }
 
-    while (end < content.size() && isWordCharacter(content.getCodePoint(end))) {
+    while (end < content.size() && isInWord(walk, content, end)) {
         end = walk.step(end, true);
     }
 
@@ -341,7 +347,7 @@ std::size_t Editing::stepWord(const Document& content, std::size_t position, boo
     for (const bool word : {false, true}) {
         while (at > 0) {
             const std::size_t previous = walk.step(at, false);
-            if (isWordCharacter(content.getCodePoint(previous)) != word) {
+            if (isInWord(walk, content, previous) != word) {
                 break;
             }
 
@@ -354,7 +360,7 @@ std::size_t Editing::stepWord(const Document& content, std::size_t position, boo
 
 std::size_t Editing::skipForward(CharacterWalk& walk, const Document& content, std::size_t position, bool word) {
     std::size_t at = position;
-    while (at < content.size() && isWordCharacter(content.getCodePoint(at)) == word) {
+    while (at < content.size() && isInWord(walk, content, at) == word) {
         at = walk.step(at, true);
     }
 
