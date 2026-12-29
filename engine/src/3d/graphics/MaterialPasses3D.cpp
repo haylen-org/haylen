@@ -10,6 +10,7 @@
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ShaderValues.hpp"
 #include "haylen/graphics/TextureResource.hpp"
+#include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
 
@@ -263,7 +264,7 @@ void MaterialPasses3D::draw(const Frame& frame, const graphics::ShaderValues& va
 
         const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(frame.composer, shader, name, drawn.format, drawn.channels, views);
         const bool whole = drawn.channels == gpu::Device::ColorMask::All;
-        const gpu::Device::ColorAttachment color{.image = drawn.image, .load = whole ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep};
+        const gpu::Device::ColorAttachment color{.image = drawn.image, .load = whole ? gpu::Device::Load::DontCare : drawn.load, .clear = math::Color::white()};
         ScreenPass3D::drawUniforms(device, frame.composer, color, drawn.width, drawn.height, pipeline, bindings, uniforms, label, views);
         read = drawn.image;
     }

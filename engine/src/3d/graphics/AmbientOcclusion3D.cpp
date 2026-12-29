@@ -331,7 +331,7 @@ bool AmbientOcclusion3D::render(const Surfaces& surfaces) {
     upsample.textures[State::kHalfDepthSlot] = half.depth.get();
     upsample.textures[State::kHalfSlot] = half.blurred.get();
     upsample.samplers[State::kHalfSlot] = nearest;
-    const gpu::Device::ColorAttachment occlusion{.image = surfaces.occlusion, .load = gpu::Device::Load::Keep};
+    const gpu::Device::ColorAttachment occlusion = surfaces.openOcclusion();
     ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, current.getPipeline(surfaces.composer, State::kUpsampleProgram, kOcclusionFormat, gpu::Device::ColorMask::Red, views), upsample, settings, "haylen-occlusion3d-upsample-pass", views);
     return horizons && current.denoiser->isSettling(surfaces);
 }

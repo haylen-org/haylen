@@ -17,6 +17,7 @@
 #include "haylen/3d/graphics/ViewTile3D.hpp"
 #include "haylen/core/EnumTable.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "haylen/math/Color.hpp"
 #include "haylen/math/Mat4.hpp"
 #include "haylen/math/Vec3.hpp"
 
@@ -144,6 +145,12 @@ class ViewEffect3D {
         float pixelsPerPoint = 1.0F;
         ViewTile3D tile{};
         const Parameters3D& parameters;
+
+        // How a pass that writes some channels of the occlusion image opens it: it keeps what the effects before it wrote, and the first one starts every channel at full light, since the image holds nothing of this frame and a view reads all of its channels.
+        [[nodiscard]] gpu::Device::ColorAttachment openOcclusion() const noexcept {
+            const bool first = written.occlusion == gpu::Device::ColorMask::None;
+            return {.image = occlusion, .load = first ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = math::Color::white()};
+        }
     };
 
     // The formats of the image of normals and roughness, with the world normal folded onto an octahedron in its red and green channels, the roughness in its blue one and the identity of the instance in its alpha, one of 254 bytes that tells it from the instances around it, or 1 for a raw shader, which writes none, of the motion image, of the occlusion image and of the images of reflections and indirect light, which hold light without exposure in their red, green and blue channels, premultiplied by the share in their alpha that replaces the light of the sky. Every effect writes them that way, reflections as radiance and indirect light as illuminance, since the effects that share an image blend their light over or under each other by that share, so a pixel without a share holds no light.

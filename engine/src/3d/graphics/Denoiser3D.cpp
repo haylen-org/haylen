@@ -16,6 +16,7 @@
 #include "haylen/graphics/GpuObject.hpp"
 #include "haylen/graphics/Shader.hpp"
 #include "haylen/graphics/Texture.hpp"
+#include "haylen/math/Color.hpp"
 
 namespace haylen::graphics3d {
 
@@ -201,7 +202,7 @@ void Denoiser3D::State::drawPass(const ViewEffect3D::Surfaces& surfaces, Program
     const auto index = static_cast<std::size_t>(program);
     const gpu::Device::Pipeline pipeline = ScreenPass3D::getPipeline(surfaces.composer, *shader, getProgram(program, views), target.format, target.channels, views);
     const bool whole = target.channels == gpu::Device::ColorMask::All;
-    const gpu::Device::ColorAttachment color{.image = target.image, .load = whole ? gpu::Device::Load::DontCare : gpu::Device::Load::Keep};
+    const gpu::Device::ColorAttachment color{.image = target.image, .load = whole ? gpu::Device::Load::DontCare : target.load, .clear = math::Color::white()};
     if (views == 1) {
         ScreenPass3D::draw(device, surfaces.composer, color, width, height, pipeline, bindings, std::as_bytes(std::span(&block, 1)), kLabels[index]);
         return;

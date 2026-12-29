@@ -70,6 +70,9 @@ class MaterialPasses3D final {
         int height = 1;
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
+
+        // How a pass that writes some channels finds the others: as they are, or at 1 where nothing wrote the image in this frame.
+        gpu::Device::Load load = gpu::Device::Load::Keep;
     };
 
     // The bindings of `haylen/3d/post3d.glsl`: the image that a pass reads and the image of the view, which the passes bind themselves, and the depth, normals and motion of its G-buffer.

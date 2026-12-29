@@ -5348,6 +5348,27 @@ TEST_F(Renderer3DTest, DrawsThroughTheToneMappingThatItsCameraNames) {
     }
 }
 
+// A surface reads every channel of the occlusion image, so the first effect that writes some of them starts the others at full light, and the effects after it keep what they find.
+TEST_F(Renderer3DTest, StartsTheOcclusionImageOfAFrameAtFullLight) {
+    static_cast<void>(addAt({}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Directional, .castsShadows = false, .contactShadows = true}));
+    drawEachFrame([&](core::Engine&) { getRenderer().render(world, camera); });
+    const std::array<std::pair<std::string_view, std::string_view>, 2> writers{{{"ambientOcclusion", "haylen-occlusion3d-upsample-pass"}, {"contactShadows", "haylen-contact3d-apply-pass"}}};
+    for (const std::size_t first : {0U, 1U}) {
+        camera.effects = {std::string(writers[first].first), std::string(writers[1 - first].first)};
+        fixture.frames(3);
+        std::map<std::string, const gpu::NullDevice::PassRecord*, std::less<>> passes;
+        for (const gpu::NullDevice::PassRecord& pass : getGpu().getLastFrame().passes) {
+            passes.emplace(pass.label, &pass);
+        }
+
+        const gpu::NullDevice::PassRecord& opening = *passes.at(std::string(writers[first].second));
+        EXPECT_EQ(opening.load, gpu::Device::Load::Clear) << writers[first].first;
+        EXPECT_EQ(opening.clear, math::Color::white()) << writers[first].first;
+        EXPECT_EQ(passes.at(std::string(writers[1 - first].second))->load, gpu::Device::Load::Keep) << writers[1 - first].first;
+    }
+}
+
 // The built-in effects of the screen, the ambient occlusion alone in one view and every effect with a light of contact shadows in another, run in a frame that repeats them without allocating more than an empty frame.
 TEST_F(Renderer3DTest, RunsTheAmbientOcclusionInAFrameThatRepeatsWithoutAllocating) {
     for (int index = 0; index < 10; ++index) {

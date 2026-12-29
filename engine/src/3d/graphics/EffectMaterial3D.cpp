@@ -140,7 +140,7 @@ Denoiser3D::Target EffectMaterial3D::State::getOutput(const Surfaces& surfaces) 
         break;
     }
 
-    return {.image = surfaces.occlusion, .format = kOcclusionFormat, .channels = gpu::Device::ColorMask::Red, .empty = 1.0F};
+    return {.image = surfaces.occlusion, .format = kOcclusionFormat, .channels = gpu::Device::ColorMask::Red, .empty = 1.0F, .load = surfaces.openOcclusion().load};
 }
 
 // The surfaces have no light yet, so the first pass reads a white image, and the light of the frame before reaches the shader without exposure. The images between the passes keep half floats where the device draws and filters them.
@@ -253,7 +253,7 @@ bool EffectMaterial3D::render(const Surfaces& surfaces) {
     const bool changed = current.takeChange(surfaces);
     const Denoiser3D::Target output = current.getOutput(surfaces);
     if (!current.options.denoise) {
-        current.draw(surfaces, {.image = output.image, .width = surfaces.width, .height = surfaces.height, .format = output.format, .channels = output.channels});
+        current.draw(surfaces, {.image = output.image, .width = surfaces.width, .height = surfaces.height, .format = output.format, .channels = output.channels, .load = output.load});
         return changed || (current.passes.declares(State::kPreviousLightSlot) && current.slots[surfaces.view].still < kNoiseFrames);
     }
 

@@ -272,7 +272,7 @@ bool ContactShadows3D::render(const Surfaces& surfaces) {
     gpu::Device::Bindings apply;
     apply.textures[State::kSharesSlot] = result;
     apply.samplers[State::kSharesSlot] = nearest;
-    const gpu::Device::ColorAttachment occlusion{.image = surfaces.occlusion, .load = gpu::Device::Load::Keep};
+    const gpu::Device::ColorAttachment occlusion = surfaces.openOcclusion();
     const ViewEffect3D::Outputs outputs = getOutputs(surfaces.tier, current.device.getGpu().getCapabilities());
     const gpu::Device::Pipeline applying = current.getPipeline(surfaces.composer, 1, kOcclusionFormat, outputs.occlusion, views);
     ScreenPass3D::draw(current.device, surfaces.composer, occlusion, surfaces.width, surfaces.height, applying, apply, settings, "haylen-contact3d-apply-pass", views);

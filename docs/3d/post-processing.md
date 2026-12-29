@@ -583,7 +583,7 @@ An effect of the screen is a step that a view runs on what it sees before its su
 
 Each effect reads the G-buffer and writes the light of the screen of the view, which every lit surface of the G-buffer then reads at its pixel:
 
-- The occlusion image keeps in its red channel the share of the light of the sky, the ambient and hemisphere lights, that reaches each pixel, and in its green, blue and alpha channels the share of the direct light of each of the first three lights of the view that ask for `contactShadows`.
+- The occlusion image keeps in its red channel the share of the light of the sky, the ambient and hemisphere lights, that reaches each pixel, and in its green, blue and alpha channels the share of the direct light of each of the first three lights of the view that ask for `contactShadows`. The first effect that writes the image in a frame starts all of its channels at full light, and the effects after it keep what they find. An effect of C++ opens the image for that with `openOcclusion` of `ViewEffect3D::Surfaces`.
 - The image of reflections keeps the light that the surfaces mirror, which replaces their reflection of the sky by the share that the effect found.
 - The image of indirect light keeps the light that other surfaces bounce onto each pixel, which the surfaces add to their diffuse light, taking the light of the sky only for the share that found nothing.
 

@@ -30,6 +30,9 @@ class Denoiser3D final {
         gpu::Device::PixelFormat format = gpu::Device::PixelFormat::Rgba16Float;
         gpu::Device::ColorMask channels = gpu::Device::ColorMask::All;
         float empty = 0.0F;
+
+        // How a pass that writes some channels finds the others: as they are, or at 1 where nothing wrote the image in this frame.
+        gpu::Device::Load load = gpu::Device::Load::Keep;
     };
 
     // Throws `std::invalid_argument` for options that `Options::check` refuses and for a format that the device does not draw into and filter.
