@@ -59,6 +59,8 @@ Run the test project with `haylen app run samples/tests --target <target>`. Star
 | Apple Vision Pro | `haylen engine test --gpu --target visionos --device <name or UDID>` |
 | Android phone or tablet | `haylen engine test --gpu --target android --device <serial>` |
 
+A change of a shader lands only after these tests passed on a modest Android phone, such as one with the Adreno 610, on Vulkan and on OpenGL ES. The driver of such a phone refuses programs that every desktop, simulator and emulator links, and `GpuShaderPackageTest.MakesEveryProgramOfTheRenderer` makes the programs of every shader package of 2D on it and names each one that the driver refuses, while the scenes of `GpuRenderer3DReferenceTest` draw with those of 3D.
+
 Each run installs a signed test app, runs it, copies the results back and uninstalls it.
 
 #### Plugins on real devices
