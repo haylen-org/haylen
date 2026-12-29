@@ -115,7 +115,7 @@ TEST_F(SlowFrameTest, MovesWhatAPressDrags) {
     swipe(title, title + math::Vec2{80.0F, 40.0F}, false);
     EXPECT_NEAR(getBounds(*bag, "bag").x, window.x + 80.0F, 1.0F);
     EXPECT_NEAR(getBounds(*bag, "bag").y, window.y + 40.0F, 1.0F);
-    EXPECT_EQ(countEvents("bag:move"), 1U);
+    EXPECT_EQ(countEvents("bag:reposition"), 1U);
 }
 
 TEST_F(SlowFrameTest, SelectsTextAndDropsWhatTheMouseDragged) {
