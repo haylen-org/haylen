@@ -6,6 +6,7 @@
 #include "gpu/metal/WindowLayer.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/Player.hpp"
+#include "runtime/sdl/KnownGamepads.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/sdl/apple/FramePacer.hpp"
 
@@ -56,6 +57,7 @@ Runtime::Parts Application::getRuntimeParts() {
     parts.isTextFieldFocused = &Application::isTextFieldFocused;
 #endif
 #if TARGET_OS_OSX
+    parts.mapGamepads = &KnownGamepads::add;
     parts.readsWheel = false;
     parts.followOutputWindow = [this](std::uint32_t output, const sdl::OutputWindows::Followed& window) { followOutputWindow(output, (__bridge NSWindow*)window.handle); };
     parts.releaseOutputWindow = [this](std::uint32_t output) { releaseOutputWindow(output); };

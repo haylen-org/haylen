@@ -56,6 +56,9 @@ class EmbeddedFiles final {
     // The plural rules of the languages of the CLDR, which `localization::PluralRuleTable` reads.
     [[nodiscard]] static std::span<const std::uint8_t> getPluralRules();
 
+    // The mappings of the controllers of the desktop that the list of SDL lacks, one line for each controller of the system of the build, which only the runtime of a desktop embeds.
+    [[nodiscard]] static std::span<const std::uint8_t> getGamepadMappings();
+
     // The highlight rules of Lua, JSON and the Haylen shader language, which `text::HighlightRules::getBuiltIn` reads.
     [[nodiscard]] static std::span<const std::uint8_t> getLuaHighlightRules();
     [[nodiscard]] static std::span<const std::uint8_t> getJsonHighlightRules();

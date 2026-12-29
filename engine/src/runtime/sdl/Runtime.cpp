@@ -309,6 +309,10 @@ SDL_AppResult Runtime::initialize(int argc, char** argv) {
         return SDL_APP_SUCCESS;
     }
 
+    if (getLayer().parts.mapGamepads) {
+        getLayer().parts.mapGamepads();
+    }
+
     posted.start();
     heldModifiers.start();
     if (getLayer().parts.initialize) {

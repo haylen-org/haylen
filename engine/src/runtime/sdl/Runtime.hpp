@@ -58,6 +58,8 @@ class Runtime final {
         bool playsOnAfterReturn = false;
         // Hears what the player does with its apps, such as the frame pacer of Apple platforms and the web page.
         std::function<void(const core::EmbeddingClient::Report& report)> hearPlayer{};
+        // Hands SDL the mappings of the controllers that its list lacks once it started, on the desktops, whose systems map no controller themselves.
+        std::function<void()> mapGamepads{};
         // Follows the runtime once SDL started, before the window opens, such as the frame pacer of Apple platforms.
         std::function<void(Runtime& runtime)> initialize{};
         // Takes the options of an app before its window opens, such as the orientations of an iPhone or iPad app.

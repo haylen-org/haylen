@@ -194,7 +194,7 @@ Every dependency is pinned with a SHA-256 hash in `engine/cmake/haylen-dependenc
 
 | Part | Packages |
 | --- | --- |
-| The platforms | SDL, GameActivity on Android and the loader of OpenXR. |
+| The platforms | SDL with the list of controllers of SDL_GameControllerDB on the desktops, GameActivity on Android and the loader of OpenXR. |
 | The GPU devices | The headers of Vulkan, volk and the Vulkan Memory Allocator for Vulkan, and the port of Dawn for WebGPU on the web. |
 | Images | stb, NanoSVG, libwebp and Basis Universal. |
 | Text | HarfBuzz, msdfgen, SheenBidi, libunibreak, PCRE2 and the Thai model of BudouX. |

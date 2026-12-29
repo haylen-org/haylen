@@ -1,18 +1,26 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
+#include <span>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include <SDL3/SDL_gamepad.h>
+#include <SDL3/SDL_guid.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_joystick.h>
+#include <SDL3/SDL_stdinc.h>
 
+#include "core/EmbeddedFiles.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EventBus.hpp"
 #include "haylen/input/ActionMap.hpp"
@@ -21,6 +29,7 @@
 #include "haylen/input/Input.hpp"
 #include "runtime/headless/Device.hpp"
 #include "runtime/sdl/Gamepads.hpp"
+#include "runtime/sdl/KnownGamepads.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/EventLog.hpp"
 
@@ -129,6 +138,22 @@ class SdlGamepadsTest : public ::testing::Test {
     std::array<input::GamepadState, input::Input::kMaxGamepads> states{};
     std::vector<SDL_Joystick*> joysticks;
 };
+
+// SDL reads the buttons of a controller only through a mapping, so it takes every line of the list for the system that runs, among them controllers that its own list lacks.
+TEST_F(SdlGamepadsTest, KnowsTheControllersThatPlayersMapped) {
+    const std::span<const std::uint8_t> list = core::EmbeddedFiles::getGamepadMappings();
+    std::istringstream lines(std::string(list.begin(), list.end()));
+    std::vector<SDL_GUID> controllers;
+    for (std::string line; std::getline(lines, line);) {
+        controllers.push_back(SDL_StringToGUID(line.substr(0, line.find(',')).c_str()));
+    }
+
+    const auto isUnknown = [](SDL_GUID controller) { return std::unique_ptr<char, decltype(&SDL_free)>(SDL_GetGamepadMappingForGUID(controller), &SDL_free) == nullptr; };
+    ASSERT_GT(std::ranges::count_if(controllers, isUnknown), 0);
+
+    KnownGamepads::add();
+    EXPECT_EQ(std::ranges::count_if(controllers, isUnknown), 0);
+}
 
 TEST_F(SdlGamepadsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
     SDL_Joystick* first = attach("First Controller", 0x045E, 0x0B12);

@@ -285,6 +285,24 @@ if(NOT ANDROID AND NOT HAYLEN_PORT_PLATFORM)
   haylen_license(sdl NAME "SDL" SPDX "Zlib AND BSD-3-Clause" FILES "${SDL3_SOURCE_DIR}/LICENSE.txt" "${SDL3_SOURCE_DIR}/src/hidapi/LICENSE-bsd.txt" "${SDL3_SOURCE_DIR}/src/video/yuv2rgb/LICENSE" TARGETS SDL3-static SDL3_Headers PACKAGES SDL3)
   haylen_disable_warnings(SDL3-static)
 
+  # The list of controllers that the players of many apps mapped holds hundreds that the list of SDL lacks, whose buttons SDL leaves unread without a mapping. The desktops embed the lines of their own system, while the systems of phones, televisions and browsers map their controllers themselves.
+  set(haylen_gamepad_system_windows "Windows")
+  set(haylen_gamepad_system_linux "Linux")
+  set(haylen_gamepad_system_macos "Mac OS X")
+  if(DEFINED haylen_gamepad_system_${HAYLEN_PLATFORM})
+    CPMAddPackage(
+      NAME gamepad_mappings
+      URL "https://github.com/mdqinc/SDL_GameControllerDB/archive/ad9777100860e892d4970b7061e0efddd08f9f8a.tar.gz"
+      URL_HASH SHA256=0357b7f1c80406c9f46ad581b54e4c44daf8664864c871ae94fc134c870f2a40
+      DOWNLOAD_ONLY YES
+    )
+    haylen_license(gamepad-mappings NAME "SDL_GameControllerDB" SPDX Zlib FILES "${gamepad_mappings_SOURCE_DIR}/LICENSE" TARGETS haylen-runtime PACKAGES gamepad_mappings)
+    file(STRINGS "${gamepad_mappings_SOURCE_DIR}/gamecontrollerdb.txt" haylen_gamepad_lines REGEX "platform:${haylen_gamepad_system_${HAYLEN_PLATFORM}},$" ENCODING UTF-8)
+    list(JOIN haylen_gamepad_lines "\n" haylen_gamepad_lines)
+    set(HAYLEN_GAMEPAD_MAPPINGS "${CMAKE_CURRENT_BINARY_DIR}/generated/gamepad-mappings.txt")
+    file(CONFIGURE OUTPUT "${HAYLEN_GAMEPAD_MAPPINGS}" CONTENT "${haylen_gamepad_lines}\n" @ONLY NEWLINE_STYLE UNIX)
+  endif()
+
   # SDL compiles every source with a precompiled header of its own, which holds its build configuration. A compiler cache refuses every compile of MSVC that uses or makes one, and with GCC it finds an object by a hash that leaves the configuration in the header out, so an object built with other options of SDL would come back. So SDL builds without it, and the hash of each of its sources covers every header and option.
   set_property(TARGET SDL3-static PROPERTY DISABLE_PRECOMPILE_HEADERS ON)
 

@@ -16,6 +16,7 @@
 #include "runtime/PluginViews.hpp"
 #include "runtime/Process.hpp"
 #include "runtime/RuntimeCapabilities.hpp"
+#include "runtime/sdl/KnownGamepads.hpp"
 #include "runtime/sdl/Layer.hpp"
 #include "runtime/sdl/Runtime.hpp"
 #include "runtime/windows/Accessibility.hpp"
@@ -32,7 +33,7 @@ int Main::run(int argc, char** argv) {
         return EXIT_FAILURE;
     }
 
-    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare, .followOutputWindow = &Main::followOutputWindow, .releaseOutputWindow = &Main::releaseOutputWindow, .raiseWindow = &Desktop::raise}});
+    const auto layer = std::make_shared<sdl::Layer>(sdl::Layer{.parts = {.prepare = &Main::prepare, .mapGamepads = &sdl::KnownGamepads::add, .followOutputWindow = &Main::followOutputWindow, .releaseOutputWindow = &Main::releaseOutputWindow, .raiseWindow = &Desktop::raise}});
     // clang-format off
     const auto provide = [layer](RuntimePlugin& runtime) {
         runtime.addCapability(layer);
