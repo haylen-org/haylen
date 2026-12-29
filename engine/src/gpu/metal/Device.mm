@@ -266,9 +266,11 @@ struct Device::Native {
 
     // Lets go of the objects of a device that went away once the GPU finished its last frame, on the main thread, where the device lived.
     static void releaseAbandoned(const std::shared_ptr<Signals>& state);
-    static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
+    static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame, CFTimeInterval committed);
     [[nodiscard]] static std::uint64_t toNanoseconds(CFTimeInterval seconds) noexcept;
-    static void reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work);
+
+    // Tells of work that the GPU failed, with the time since its commit.
+    static void reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work, CFTimeInterval committed);
     static void receivePipeline(Compilations& landing, CompiledPipeline compiled, NSError* error);
 
     [[nodiscard]] static NSArray<id<MTLTexture>>* makeLevels(id<MTLTexture> texture);
@@ -565,7 +567,7 @@ std::uint64_t Device::Native::toNanoseconds(CFTimeInterval seconds) noexcept {
 }
 
 // Runs on a thread of Metal once the GPU finished the frame. Command buffers of one queue finish in the order they were committed.
-void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame) {
+void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame, CFTimeInterval committed) {
     state.failed[static_cast<std::size_t>(frame % kFramesInFlight)].store(commands.status != MTLCommandBufferStatusCompleted, std::memory_order_relaxed);
     if (commands.status == MTLCommandBufferStatusCompleted) {
         const std::array<std::uint64_t, 2> span{toNanoseconds(commands.GPUStartTime), toNanoseconds(commands.GPUEndTime)};
@@ -574,7 +576,7 @@ void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std
             state.gpuTime = {.seconds = *seconds, .frame = frame};
         }
     } else if (commands.status == MTLCommandBufferStatusError) {
-        reportFailure(state, commands, "a frame");
+        reportFailure(state, commands, "a frame", committed);
     }
 
     state.frames.finish(frame);
@@ -612,10 +614,10 @@ void Device::Native::releaseAbandoned(const std::shared_ptr<Signals>& state) {
     }
 }
 
-void Device::Native::reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work) {
+void Device::Native::reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work, CFTimeInterval committed) {
     const NSInteger code = commands.error.code;
     const CommandFailure::Entry& failure = CommandFailure::find(code);
-    std::string message = std::format("The GPU did not finish {}. {} {}", work, failure.reason, describeError(commands));
+    std::string message = std::format("The GPU did not finish {} that it got {:.2f} seconds before. {} {}", work, CACurrentMediaTime() - committed, failure.reason, describeError(commands));
     if (failure.loses && !state.lost.exchange(true)) {
         message += " The GPU stopped working, so the app goes on with a new device.";
     }
@@ -2717,11 +2719,12 @@ void Device::submitTransfers() {
 
     [native->transferBlit endEncoding];
     const std::shared_ptr<Native::Signals> signals = native->signals;
+    const CFTimeInterval committed = CACurrentMediaTime();
     // clang-format off
     [native->transfer addCompletedHandler:^(id<MTLCommandBuffer> commands) {
         platform::BoundaryGuard::run("addCompletedHandler", [&] {
             if (commands.status == MTLCommandBufferStatusError) {
-                Native::reportFailure(*signals, commands, "the copy of new buffers and textures");
+                Native::reportFailure(*signals, commands, "a copy of new buffers and textures", committed);
             }
         });
     }];
@@ -2789,11 +2792,12 @@ void Device::commit() {
 
     const std::shared_ptr<Native::Signals> signals = native->signals;
     const std::uint64_t frame = native->frameNumber;
+    const CFTimeInterval committed = CACurrentMediaTime();
     @autoreleasepool {
         // clang-format off
         [native->commands addCompletedHandler:^(id<MTLCommandBuffer> commands) {
             platform::BoundaryGuard::run("addCompletedHandler", [&] {
-                Native::complete(*signals, commands, frame);
+                Native::complete(*signals, commands, frame, committed);
                 Native::releaseAbandoned(signals);
             });
         }];
