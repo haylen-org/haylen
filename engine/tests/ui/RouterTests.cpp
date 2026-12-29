@@ -333,7 +333,7 @@ TEST_F(RouterTest, KeepsTheStateWhenItsTabsCloseFirstAndClosesWhenItFailsToBuild
 // A screen that a route presented belongs to the router, so it leaves with it instead of staying over what the app shows next, while the state keeps its location and the stacks and what the app presented itself stay.
 TEST_F(RouterTest, TakesTheScreensItPresentedAlongAsItCloses) {
     const std::shared_ptr<NavigationTabs> tabs = createTabs();
-    const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .restores = true});
+    const std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .restore = true});
     const std::shared_ptr<Presentation> own = getNavigation().present(make("own"), {});
     router->push("artist/42");
     router->push("player");
