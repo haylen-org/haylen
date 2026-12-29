@@ -27,29 +27,45 @@ void TextPainter2D::clear() noexcept {
     }
 
     batchCount = 0;
+    layerStart = 0;
 }
 
 // A glyph that fills its shape alone draws with the program of plain glyphs, which skips the work of outlines, synthetic bold and softness.
-void TextPainter2D::add(Program2D requested, const graphics::Texture& texture, const GpuInstance2D& instance) {
+// The first glyph of a layer goes on with the last batch of the layer under it where it can. The glyphs of a layer that lie on several pages, or in several fonts, join the batch of their page while the program stays the same, so a paragraph whose glyphs change between them costs a draw for each page and not one for each change.
+TextPainter2D::Batch& TextPainter2D::add(Program2D requested, const graphics::Texture& texture, const GpuInstance2D& instance) {
     const Program2D program = requested == Program2D::Text && instance.isPlainGlyph() ? Program2D::PlainText : requested;
-    if (batchCount == 0 || batches[batchCount - 1].program != program || batches[batchCount - 1].texture != texture) {
-        if (batchCount == batches.size()) {
-            FrameStorage2D::append(batches, {});
-        }
-
-        Batch& next = batches[batchCount++];
-        next.program = program;
-        next.texture = texture;
-        next.instances.clear();
+    if (layerStart == batchCount && batchCount > 0) {
+        --layerStart;
     }
 
-    FrameStorage2D::append(batches[batchCount - 1].instances, instance);
+    for (std::size_t index = batchCount; index > layerStart && batches[index - 1].program == program; --index) {
+        if (batches[index - 1].texture == texture) {
+            FrameStorage2D::append(batches[index - 1].instances, instance);
+            return batches[index - 1];
+        }
+    }
+
+    if (batchCount == batches.size()) {
+        FrameStorage2D::append(batches, {});
+    }
+
+    Batch& next = batches[batchCount++];
+    next.program = program;
+    next.texture = texture;
+    next.instances.clear();
+    FrameStorage2D::append(next.instances, instance);
+    return next;
+}
+
+GpuInstance2D TextPainter2D::makeGlyph(const text::Font::Place& at, SpriteInstance2D instance, const GpuInstance2D::TextParameters& parameters) {
+    instance.source = at.source;
+    return GpuInstance2D::makeGlyph(*at.page->getResource(), instance, parameters);
 }
 
 // A glyph with a gradient takes the record of its gradient right after its own.
 void TextPainter2D::addGradientGlyph(const graphics::Texture& page, const GpuInstance2D& glyph, const GpuInstance2D& gradient) {
-    add(Program2D::GradientText, page, glyph);
-    FrameStorage2D::append(batches[batchCount - 1].instances, gradient);
+    Batch& batch = add(Program2D::GradientText, page, glyph);
+    FrameStorage2D::append(batch.instances, gradient);
 }
 
 // A gradient runs across the box of the line of the glyph, or across the block for a glyph outside every line, and reaches 0 and 1 at the corners furthest along its direction. The position along it is linear in the point of the layout, so it is linear in the point of the canvas too, through the inverse of the scale and the rotation that place the glyph.
@@ -116,6 +132,7 @@ void TextPainter2D::paintPlainLayers(const text::Layout& layout, const text::Sty
 
 // A synthetic bold bitmap glyph draws a second copy a native pixel to the right. Only distance field glyphs have outlines, and color glyphs fill with their own colors in the alpha of the text.
 void TextPainter2D::paintPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer) {
+    layerStart = batchCount;
     std::size_t line = 0;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         // Every line lands on a pixel column of its own, since a centered or right-aligned line may start half a pixel from the others.
@@ -164,22 +181,26 @@ void TextPainter2D::paintPlainGlyphs(const text::Layout& layout, const text::Sty
             parameters.outline = outline;
         }
 
-        const graphics::Texture& page = look.font->getPage(glyph.page);
+        const text::Font::Place at = look.font->place(glyph);
+        if (at.page == nullptr) {
+            continue;
+        }
+
         SpriteInstance2D instance = placeGlyph(glyph, {}, color, flash);
         instance.position += moved;
         if (layer == Layer::Fill && field && style.gradient) {
             const GpuInstance2D gradient = makeGradient(layout, glyph, *style.gradient);
-            addGradientGlyph(page, GpuInstance2D::makeGlyph(*page.getResource(), instance, parameters), gradient);
+            addGradientGlyph(*at.page, makeGlyph(at, instance, parameters), gradient);
             continue;
         }
 
         const Program2D program = field ? Program2D::Text : Program2D::Sprite;
-        add(program, page, GpuInstance2D::makeGlyph(*page.getResource(), instance, parameters));
+        add(program, *at.page, makeGlyph(at, instance, parameters));
 
         if (look.emboldenOffset > 0.0F) {
             SpriteInstance2D copy = placeGlyph(glyph, {look.emboldenOffset, 0.0F}, color, flash);
             copy.position += moved;
-            add(program, page, GpuInstance2D::makeGlyph(*page.getResource(), copy, parameters));
+            add(program, *at.page, makeGlyph(at, copy, parameters));
         }
     }
 }
@@ -285,6 +306,7 @@ void TextPainter2D::paintRichLayers(const text::Layout& layout) {
     paintGlows(layout);
     paintShadows(layout);
 
+    layerStart = batchCount;
     for (const text::Layout::Image& image : layout.images) {
         const float middle = image.rect.getCenter().x;
         if (image.visible && isOnPath(middle)) {
@@ -300,6 +322,7 @@ void TextPainter2D::paintRichLayers(const text::Layout& layout) {
 }
 
 void TextPainter2D::paintBoxes(const text::Layout& layout, bool underText, math::Color tint) {
+    layerStart = batchCount;
     using Kind = text::Layout::Box::Kind;
     for (const text::Layout::Box& box : layout.boxes) {
         const bool under = box.kind == Kind::Background || box.kind == Kind::CellBackground;
@@ -350,6 +373,7 @@ void TextPainter2D::paintBoxOnPath(const math::Rect2D& rect, math::Color color) 
 
 // A glow is the outline of the glyph grown by half the glow width and softened over the other half, so it fades out a glow width away from the edge of the outline. Only the glyphs of distance fields glow.
 void TextPainter2D::paintGlows(const text::Layout& layout) {
+    layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         const text::Layout::Look& look = layout.looks[glyph.look];
         if (!glyph.visible || !isOnPath(getMiddle(glyph)) || !look.glow || !look.font->isDistanceField() || glyph.image.isValid()) {
@@ -360,14 +384,19 @@ void TextPainter2D::paintGlows(const text::Layout& layout) {
         GpuInstance2D::TextParameters glow = getParameters(look, glyph);
         glow.outline = look.font->toDistance(look.outlineWidth + half, look.size);
         glow.softness = look.font->toDistance(half, look.size);
-        const graphics::Texture& page = look.font->getPage(glyph.page);
+        const text::Font::Place at = look.font->place(glyph);
+        if (at.page == nullptr) {
+            continue;
+        }
+
         const math::Color color = look.glow->color.withAlpha(look.glow->color.a * glyph.color.a);
         const SpriteInstance2D placed = placeGlyph(glyph, {}, math::Color::transparent(), color);
-        add(Program2D::Text, page, GpuInstance2D::makeGlyph(*page.getResource(), placed, glow));
+        add(Program2D::Text, *at.page, makeGlyph(at, placed, glow));
     }
 }
 
 void TextPainter2D::paintShadows(const text::Layout& layout) {
+    layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         const text::Layout::Look& look = layout.looks[glyph.look];
         if (!glyph.visible || !isOnPath(getMiddle(glyph)) || !look.shadow) {
@@ -386,14 +415,19 @@ void TextPainter2D::paintShadows(const text::Layout& layout) {
         GpuInstance2D::TextParameters shadow = getParameters(look, glyph);
         shadow.outline = outline;
         shadow.softness = look.font->toDistance(look.shadow->blur, look.size);
-        const graphics::Texture& page = look.font->getPage(glyph.page);
+        const text::Font::Place at = look.font->place(glyph);
+        if (at.page == nullptr) {
+            continue;
+        }
+
         const SpriteInstance2D placed = placeGlyph(glyph, look.shadow->offset, color, flash);
-        add(field ? Program2D::Text : Program2D::Sprite, page, GpuInstance2D::makeGlyph(*page.getResource(), placed, shadow));
+        add(field ? Program2D::Text : Program2D::Sprite, *at.page, makeGlyph(at, placed, shadow));
     }
 }
 
 // Every outline lies under every fill, so the outline of a letter never covers the letters next to it.
 void TextPainter2D::paintOutlines(const text::Layout& layout) {
+    layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         const text::Layout::Look& look = layout.looks[glyph.look];
         const float outline = look.font->toDistance(look.outlineWidth, look.size);
@@ -404,14 +438,19 @@ void TextPainter2D::paintOutlines(const text::Layout& layout) {
         const math::Color flash = look.outlineColor.withAlpha(look.outlineColor.a * glyph.color.a);
         GpuInstance2D::TextParameters parameters = getParameters(look, glyph);
         parameters.outline = outline;
-        const graphics::Texture& page = look.font->getPage(glyph.page);
+        const text::Font::Place at = look.font->place(glyph);
+        if (at.page == nullptr) {
+            continue;
+        }
+
         const SpriteInstance2D placed = placeGlyph(glyph, {}, math::Color::transparent(), flash);
-        add(Program2D::Text, page, GpuInstance2D::makeGlyph(*page.getResource(), placed, parameters));
+        add(Program2D::Text, *at.page, makeGlyph(at, placed, parameters));
     }
 }
 
 // A synthetic bold bitmap glyph draws a second copy a native pixel to the right, and a color glyph draws in its own colors with the alpha of its color.
 void TextPainter2D::paintGlyphs(const text::Layout& layout) {
+    layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         if (!glyph.visible || !isOnPath(getMiddle(glyph))) {
             continue;
@@ -424,19 +463,23 @@ void TextPainter2D::paintGlyphs(const text::Layout& layout) {
 
         const text::Layout::Look& look = layout.looks[glyph.look];
         const GpuInstance2D::TextParameters parameters = getParameters(look, glyph);
-        const graphics::Texture& page = look.font->getPage(glyph.page);
-        const GpuInstance2D placed = GpuInstance2D::makeGlyph(*page.getResource(), placeGlyph(glyph, {}, glyph.color, math::Color::transparent()), parameters);
+        const text::Font::Place at = look.font->place(glyph);
+        if (at.page == nullptr) {
+            continue;
+        }
+
+        const GpuInstance2D placed = makeGlyph(at, placeGlyph(glyph, {}, glyph.color, math::Color::transparent()), parameters);
         if (look.gradient && look.font->isDistanceField()) {
-            addGradientGlyph(page, placed, makeGradient(layout, glyph, *look.gradient));
+            addGradientGlyph(*at.page, placed, makeGradient(layout, glyph, *look.gradient));
             continue;
         }
 
         const Program2D program = look.font->isDistanceField() ? Program2D::Text : Program2D::Sprite;
-        add(program, page, placed);
+        add(program, *at.page, placed);
 
         if (look.emboldenOffset > 0.0F) {
             const SpriteInstance2D copy = placeGlyph(glyph, {look.emboldenOffset, 0.0F}, glyph.color, math::Color::transparent());
-            add(program, page, GpuInstance2D::makeGlyph(*page.getResource(), copy, parameters));
+            add(program, *at.page, makeGlyph(at, copy, parameters));
         }
     }
 }

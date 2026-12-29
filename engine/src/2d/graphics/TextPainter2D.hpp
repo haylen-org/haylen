@@ -15,6 +15,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/text/ColorRun.hpp"
+#include "haylen/text/Font.hpp"
 #include "haylen/text/Layout.hpp"
 #include "haylen/text/Style.hpp"
 
@@ -91,7 +92,9 @@ class TextPainter2D final {
     // Returns the weight, the width and the skew of a glyph in the units of the distance field of its font, without an outline or a softness.
     [[nodiscard]] static GpuInstance2D::TextParameters getParameters(const text::Layout::Look& look, const text::Layout::Glyph& glyph) noexcept;
 
-    void add(Program2D requested, const graphics::Texture& texture, const GpuInstance2D& instance);
+    // The instance of a glyph that shows the place where its image lies now.
+    [[nodiscard]] static GpuInstance2D makeGlyph(const text::Font::Place& at, SpriteInstance2D instance, const GpuInstance2D::TextParameters& parameters);
+    Batch& add(Program2D requested, const graphics::Texture& texture, const GpuInstance2D& instance);
     void addGradientGlyph(const graphics::Texture& page, const GpuInstance2D& glyph, const GpuInstance2D& gradient);
     [[nodiscard]] GpuInstance2D makeGradient(const text::Layout& layout, const text::Layout::Glyph& glyph, const text::Gradient& gradient) const noexcept;
     void paintPlainLayers(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors);
@@ -111,6 +114,9 @@ class TextPainter2D final {
     Target target;
     std::vector<Batch> batches;
     std::size_t batchCount = 0;
+
+    // The first batch of the layer that paints, such as the outlines of a text, among whose batches a glyph may join an earlier one.
+    std::size_t layerStart = 0;
     math::Vec2 blockPosition{};
     math::Vec2 blockOrigin{};
     math::Vec2 blockScale{1.0F, 1.0F};

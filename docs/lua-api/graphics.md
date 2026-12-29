@@ -1768,7 +1768,7 @@ A `Font` is a TrueType or OpenType font drawn through a signed distance field, o
 
 The function `assets.font(path, options)` of [`haylen.assets`](assets.md#assetsfontpath-options) loads either kind by the extension of the file:
 
-- A `.ttf` or `.otf` file takes `bakeSize`, the em size of the glyphs in the atlas, 48 by default. It takes `spread`, how far the distance field reaches past a glyph in pixels at the bake size, 8 by default, which bounds outlines, glows and blurred shadows. It takes `atlasSize`, the first size of the atlas, 512 by default. It takes `face`, the index from 0 of the face of a collection, a `.ttc` file, 0 by default. Each one must be positive and at most the maximum texture size of the device, or it raises an error such as `The bake size of a TrueType font must be positive and at most the maximum texture size of 4096.`.
+- A `.ttf` or `.otf` file takes `bakeSize`, the em size of the glyphs in the atlas, 48 by default. It takes `spread`, how far the distance field reaches past a glyph in pixels at the bake size, 8 by default, which bounds outlines, glows and blurred shadows. It takes `atlasSize`, the first size of a page of the atlas, 512 by default. It takes `face`, the index from 0 of the face of a collection, a `.ttc` file, 0 by default. Each one must be positive and at most the maximum texture size of the device, or it raises an error such as `The bake size of a TrueType font must be positive and at most the maximum texture size of 4096.`.
 - A `.fnt` BMFont file takes the `filter` and `wrap` of its page textures.
 - A file of a [font format of a plugin](../graphics/text.md#font-formats-of-plugins) takes the options of a `.ttf` file.
 
@@ -1815,7 +1815,7 @@ local digits = graphics.newGridFont(assets.texture('fonts/digits.png', {filter =
 | --- | --- | --- | --- |
 | `nativeSize` | number | read | The size the glyph images were made for: the bake size of a TrueType font or the size of a bitmap font. |
 | `distanceField` | boolean | read | The value is `true` for TrueType fonts, whose text takes outlines, glows, blurs and synthetic styles. |
-| `pageCount` | integer | read | The number of textures that hold the glyphs. |
+| `pageCount` | integer | read | The number of the last page. A TrueType font of many glyphs may have let go of earlier ones. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -1920,7 +1920,7 @@ print(glyph.index, glyph.advance, glyph.offset.y, glyph.source.height, glyph.ink
 
 ### font:glyphByIndex(index)
 
-Returns the glyph with an index that `font:shape` gave, as the same table as `font:glyph`. This is how an app draws shaped text from the atlas itself. The index of a glyph of a bitmap font is its code point. A negative index raises a `bad argument` error that ends with `expected a glyph index`. A TrueType font raises `The font has no glyph with index <index>.` for an index it does not have. A glyph too large for any atlas the device allows raises `The glyph is larger than the largest font atlas the device can hold.`, and a full atlas that cannot grow raises `The font atlas exceeded the maximum texture size.` every time it is used.
+Returns the glyph with an index that `font:shape` gave, as the same table as `font:glyph`. This is how an app draws shaped text from the atlas itself. The index of a glyph of a bitmap font is its code point. A negative index raises a `bad argument` error that ends with `expected a glyph index`. A TrueType font raises `The font has no glyph with index <index>.` for an index it does not have. A glyph too large for any atlas the device allows raises `The glyph is larger than the largest font atlas the device can hold.` every time it is used.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1965,7 +1965,7 @@ print(#assets.font('fonts/serif.ttf'):shape('office'))
 
 ### font:page(index)
 
-Returns the texture of a page, counted from 1, with the glyphs used so far uploaded. An index out of range raises a `bad argument` error that ends with `page out of range`. The atlas of a TrueType font becomes a new, larger texture when it grows. So a page read earlier keeps only the glyphs of its time, and an app that draws from the page reads it again after using new glyphs.
+Returns the texture of a page, counted from 1, with the glyphs used so far uploaded. An index out of range raises a `bad argument` error that ends with `page out of range`. A page of a TrueType font becomes a new, larger texture when it grows. So a page read earlier keeps only the glyphs of its time, and an app that draws from the page reads it again after using new glyphs. A font of many glyphs [lets go of pages](../graphics/text.md#pages-of-an-atlas) that nothing drew for a while, and asking for one raises `The font let go of page <page>, which nothing drew for a while. Ask for its glyphs again to find the page that holds them now.`. An app that draws from the pages itself asks for its glyphs with `font:glyph` or `font:glyphByIndex` in each frame.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2674,7 +2674,7 @@ These messages come from the functions and methods of the module.
 | `The "<property>" of <owner> must be a color of finite numbers.` | A color of a text style or of a stop of a gradient holds a number that is not finite. |
 | `The font has no glyph with index <index>.` | The index of `font:glyphByIndex` is past the glyphs of a TrueType font. |
 | `The glyph is larger than the largest font atlas the device can hold.` | A glyph cannot fit any atlas. |
-| `The font atlas exceeded the maximum texture size.` | The atlas of a TrueType font is full and cannot grow. |
+| `The font let go of page <page>, which nothing drew for a while. Ask for its glyphs again to find the page that holds them now.` | `font:page` asks for a page that a TrueType font of many glyphs let go of. |
 | `The graphics API "<api>" of this device draws into no texture of the format "<format>", which the state "<state>" of the simulation takes. ...` | The device does not draw into the format of a state of `graphics.newTextureSimulation`, an error with the code `unsupported`. |
 | `The "states" of "graphics.newTextureSimulation" name each state with a table of its options, such as {position = {}, velocity = {}}.` | The `states` are missing or hold something else. |
 | `The shader "<shader>" holds no program "<program>", which steps a state of the simulation. ...` | A state or a step names a program that the shader lacks. |

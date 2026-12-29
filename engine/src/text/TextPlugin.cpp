@@ -34,6 +34,7 @@
 #include "haylen/graphics/TextureResource.hpp"
 #include "haylen/io/Package.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/text/Font.hpp"
 #include "haylen/text/FontAssetOptions.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -132,7 +133,7 @@ void TextPlugin::start(core::Engine& engine) {
     assets::Manager& manager = engine.getAssets();
     graphics::Device& device = engine.getGraphics();
     appShown = false;
-    glyphFields = std::make_shared<GlyphFields>(engine.getJobs());
+    glyphFields = std::make_shared<GlyphFields>(engine.getJobs(), GlyphFields::chooseBudget(engine.getSystem().getInfo().memoryBytes));
     engine.getFrameComposer().addSource(*glyphFields);
     library.getTypesetter()->setGlyphFields(glyphFields);
     // clang-format off

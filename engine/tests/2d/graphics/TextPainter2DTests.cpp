@@ -253,6 +253,47 @@ TEST_F(TextPainter2DTest, DrawsBitmapGlyphsAsSprites) {
     EXPECT_EQ(smooth.getBatches()[1].instances[0].parameters[3], 0U);
 }
 
+// The glyphs of a text that change between two pages draw in one batch for each page and each layer, so the text costs as many draws as it has pages, and a text on one page keeps the order of its glyphs.
+TEST_F(TextPainter2DTest, GathersTheGlyphsOfEachPage) {
+    graphics::Device& device = fixture.engine().getGraphics();
+    const std::vector<graphics::Texture> pages{device.createTexture(graphics::Image(16, 8, math::Color::white())), device.createTexture(graphics::Image(16, 8, math::Color::white()))};
+    text::BitmapFont::Description description = text::BitmapFont::describeGrid({.characters = "AB", .cellWidth = 8.0F, .cellHeight = 8.0F}, {16.0F, 8.0F});
+    ASSERT_EQ(description.characters.size(), 2U);
+    description.pages.resize(2);
+    description.characters[1].page = 1;
+    text::BitmapFont font(description, pages);
+
+    TextPainter2D painter = makePainter();
+    const text::Style style{.size = 8.0F, .shadowOffset = {1.0F, 1.0F}, .shadowColor = math::Color::black()};
+    painter.paintText(*font.layout("ABABAB", style), {}, style, {}, {});
+    const std::span<const TextPainter2D::Batch> batches = painter.getBatches();
+    ASSERT_EQ(batches.size(), 3U);
+    EXPECT_EQ(batches[0].texture, pages[0]);
+    EXPECT_EQ(batches[0].instances.size(), 3U);
+    EXPECT_EQ(batches[1].texture, pages[1]);
+    EXPECT_EQ(batches[1].instances.size(), 6U);
+    EXPECT_EQ(batches[2].texture, pages[0]);
+    EXPECT_EQ(batches[2].instances.size(), 3U);
+    EXPECT_LT(batches[2].instances[0].position[0], batches[2].instances[2].position[0]);
+}
+
+// A paragraph that mixes Latin and Japanese letters draws each script in one batch, however often it changes between them.
+TEST_F(TextPainter2DTest, DrawsAMixedParagraphOnceForEachFont) {
+    const auto japanese = std::make_shared<text::TrueTypeFont>(fixture.engine().getGraphics(), test::FontCollection::read("noto-sans-cjk-regular.otf"));
+    text::FontFamily family({.regular = fixture.engine().getService<text::FontLibrary>().getDefaultFont(), .fallbacks = {japanese}});
+    const text::Style style{.size = 16.0F, .maxWidth = 320.0F};
+    const std::shared_ptr<const text::Layout> layout = family.layout("Haylen \u3072\u3089 2D \u306A 3D \u3089\u306A Lua \u3072 C++ \u306A\u3072 GPU \u3089 UI \u3072\u306A API", style);
+    std::size_t changes = 0;
+    for (std::size_t index = 1; index < layout->glyphs.size(); ++index) {
+        changes += layout->looks[layout->glyphs[index].look].font != layout->looks[layout->glyphs[index - 1].look].font ? 1U : 0U;
+    }
+
+    TextPainter2D painter = makePainter();
+    painter.paintText(*layout, {}, style, {}, {});
+    EXPECT_GT(changes, 10U);
+    EXPECT_EQ(painter.getBatches().size(), 2U);
+}
+
 // A color glyph draws the raster of its vector image through the sprite program in its own colors with the alpha of the text, its shadow is its silhouette, and it takes no outline.
 TEST_F(TextPainter2DTest, DrawsColorGlyphsAsRastersInTheirOwnColors) {
     const std::shared_ptr<text::FontFamily> family = makeEmojiFamily();

@@ -38,7 +38,7 @@ struct Layout {
         std::optional<Gradient> gradient{};
     };
 
-    // A glyph with its index in its font, the top-left and size of its quad, its baseline, which effects and the skew move it around, and the page region it shows. The code point is the first one of its character. A color glyph shows the vector image of its colors in its quad instead, with the alpha of its color and without the rest of it.
+    // A glyph with its index in its font, the top-left and size of its quad, its baseline, which effects and the skew move it around, and the page region it had as the text was laid out, whose place now `Font::place` tells. The code point is the first one of its character. A color glyph shows the vector image of its colors in its quad instead, with the alpha of its color and without the rest of it.
     struct Glyph {
         std::size_t look = 0;
         std::size_t style = 0;
@@ -49,7 +49,7 @@ struct Layout {
         math::Vec2 size{};
         float baseline = 0.0F;
         math::Rect2D source{};
-        std::uint16_t page = 0;
+        std::uint32_t page = 0;
         math::Color color = math::Color::white();
         bool visible = true;
         graphics::VectorImage image;
