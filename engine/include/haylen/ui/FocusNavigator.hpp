@@ -224,6 +224,11 @@ class FocusNavigator final {
         return focusAnswered;
     }
 
+    // Whether nothing has the focus and a direction takes it back into a GUI that had it before.
+    [[nodiscard]] bool answersDirections() const noexcept {
+        return returnAnswered;
+    }
+
     [[nodiscard]] Owner getOwner() const noexcept;
 
     // Whether an item was being edited when the frame ended, such as a text field or a dragged slider.
@@ -387,6 +392,13 @@ class FocusNavigator final {
         TargetId overlay = 0;
     };
 
+    // The control of a GUI that had the focus last and where it was.
+    struct Holder {
+        const Gui* gui = nullptr;
+        TargetId item = 0;
+        math::Rect2D bounds;
+    };
+
     // An area that scrolls with the end of its targets, and the GUI, the focus scope and the overlay that it lies in.
     struct Area {
         ScrollArea place;
@@ -524,6 +536,9 @@ class FocusNavigator final {
     void parkHistory();
     void focusNearest(const Gui* gui, const math::Rect2D& from);
     bool resumeFocus(const KeyState& keys);
+    bool returnFocus(const KeyState& keys, bool accept);
+    [[nodiscard]] const Holder* findReturn() const noexcept;
+    void keepHolder();
     void unpark();
     void enterSought();
     void focusOverlay();
@@ -540,6 +555,12 @@ class FocusNavigator final {
 
     // The control that had the focus in each GUI that stopped drawing its controls, such as the GUI of a covered scene.
     std::vector<std::pair<const Gui*, TargetId>> parked;
+
+    // The last control of each GUI that had the focus of a player who navigates, the GUI that had it last at the end.
+    std::vector<Holder> holders;
+
+    // Whether the app took the focus away and no control has it since, so the directions stay with the app.
+    bool keptByApp = false;
 
     // Where the focus was when the GUI that held it left the GUIs that share the focus with it and nothing took the focus, so the next direction goes on from there.
     std::optional<math::Rect2D> lostPlace;
@@ -628,6 +649,7 @@ class FocusNavigator final {
     bool cancelAnswered = false;
     bool acceptAnswered = false;
     bool focusAnswered = false;
+    bool returnAnswered = false;
     bool menuPressed = false;
     bool suspended = false;
     std::function<bool()> backHandler;

@@ -842,6 +842,7 @@ bool Ui::answers(ui::NavigationInput::Action action) const {
     case Action::Right:
     case Action::Up:
     case Action::Down:
+        return control || keys.answersDirections();
     case Action::Menu:
     case Action::PagePrevious:
     case Action::PageNext:

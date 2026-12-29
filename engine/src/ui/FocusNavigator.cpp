@@ -130,7 +130,7 @@ void FocusNavigator::update(const NavigationInput& navigation, const KeyState& k
         cancel(current);
     }
 
-    if (current == nullptr && resumeFocus(keys)) {
+    if (current == nullptr && (resumeFocus(keys) || returnFocus(keys, accept))) {
         return;
     }
 
@@ -174,6 +174,51 @@ bool FocusNavigator::resumeFocus(const KeyState& keys) {
     ringVisible = true;
     focusNearest(nullptr, from);
     return true;
+}
+
+// A direction or accept that starts from nothing goes back to the GUI that had the focus last and still shows, at the control that had it or at the one nearest to where it was, so a focus that got lost never leaves a player who navigates without a way on. A GUI that never had it, such as the HUD of a game that reads the directions itself, and the keys of a player with a pointer stay out of it.
+bool FocusNavigator::returnFocus(const KeyState& keys, bool accept) {
+    const Holder* holder = findReturn();
+    const bool directed = accept || std::ranges::any_of(kDirectionActions, [&keys](const auto& entry) { return keys.isPressed(entry.first); });
+    if (holder == nullptr || !directed) {
+        return false;
+    }
+
+    ringVisible = true;
+    navigated = true;
+    if (const Target* last = find(drawn, holder->item)) {
+        apply(*last);
+    } else {
+        focusNearest(holder->gui, holder->bounds);
+    }
+
+    return true;
+}
+
+const FocusNavigator::Holder* FocusNavigator::findReturn() const noexcept {
+    if (keptByApp || !ringVisible || focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play)) {
+        return nullptr;
+    }
+
+    const auto shows = [this](const Holder& holder) { return std::ranges::any_of(drawn.targets, [this, &holder](const Target& target) { return target.navigable && drawn.nodes[target.node].gui == holder.gui; }); };
+    const auto last = std::ranges::find_if(holders.rbegin(), holders.rend(), shows);
+    return last != holders.rend() ? &*last : nullptr;
+}
+
+// Keeps the control that holds the focus as the last one of its GUI, with the GUI that held the focus last at the end.
+void FocusNavigator::keepHolder() {
+    keptByApp = false;
+    if (focusedGui == nullptr || focusedPlay || !ringVisible) {
+        return;
+    }
+
+    const auto known = std::ranges::find(holders, focusedGui, &Holder::gui);
+    if (known != holders.end()) {
+        std::rotate(known, known + 1, holders.end());
+        holders.pop_back();
+    }
+
+    holders.push_back({.gui = focusedGui, .item = focusedItem, .bounds = focusedBounds});
 }
 
 // A direction or accept while the focused control lies outside the clip of its pane, such as an item that the wheel scrolled away, brings it back into view instead of moving or pressing.
@@ -569,8 +614,13 @@ void FocusNavigator::hold(const Target* focused) {
     focusedPart.assign(node != nullptr ? std::string_view(node->part) : std::string_view());
     focusedPane = focused != nullptr ? focused->pane : std::nullopt;
     focusedBounds = focused != nullptr ? focused->bounds : math::Rect2D{};
+    if (focused != nullptr) {
+        keepHolder();
+    }
+
+    returnAnswered = findReturn() != nullptr;
     cancelAnswered = editing || focusedItem != 0 || !overlays.isEmpty() || drag.isActive() || std::ranges::find(cancelPanes, focusedPane) != cancelPanes.end();
-    acceptAnswered = editing || (focusedItem != 0 && !focusedPlay);
+    acceptAnswered = editing || returnAnswered || (focusedItem != 0 && !focusedPlay);
     focusAnswered = focusedItem != 0 || std::ranges::any_of(drawn.targets, &Target::play);
 }
 
@@ -621,6 +671,7 @@ void FocusNavigator::focusPressed(TargetId item, const math::Rect2D& bounds) {
 
 void FocusNavigator::forget(const Gui& gui) {
     std::erase_if(parked, [&gui](const auto& entry) { return entry.first == &gui; });
+    std::erase_if(holders, [&gui](const Holder& holder) { return holder.gui == &gui; });
     if (sought == &gui) {
         sought = nullptr;
     }
@@ -679,6 +730,7 @@ void FocusNavigator::seekFocus(const Gui& gui) noexcept {
 void FocusNavigator::clear() {
     focusId = 0;
     cleared = true;
+    keptByApp = true;
     sought = nullptr;
     history.clear();
 }
