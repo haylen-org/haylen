@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `34df6efc5ab69dbec13ea0f149916c32d881af0d2071cfeafee5636909518e92`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e08dda18ed82f0ee2581b6467e2d0c398e3e12d7ee0fc0e487ecdd25491c991e`.
 #pragma once
 
 #include <array>
@@ -66,7 +66,7 @@ class RecordingClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::audio::RecordingClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto result = client.getFailure();
-            haylen::lua::Stack::push(L, result);
+            pushAudioRecordingFailure(L, result);
             return 1;
         });
         // clang-format on
@@ -81,6 +81,14 @@ class RecordingClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    static void pushAudioRecordingFailure(lua_State* L, const haylen::audio::RecordingClient::Failure& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::Stack::push(L, value.code);
+        lua_setfield(L, -2, "code");
+        haylen::lua::Stack::push(L, value.message);
+        lua_setfield(L, -2, "message");
     }
 
     static void pushAudioRecordingFormat(lua_State* L, const haylen::audio::RecordingClient::Format& value) {

@@ -1635,7 +1635,7 @@ An `AudioCapture`, named `haylen.AudioCapture` in messages, is a recording that 
 | `stream` | [`AudioStream`](#audiostream) | The stream that the samples arrive in, which the app reads or plays, and which keeps the samples that arrived once the input closed. |
 | `sampleRate` | integer | The sample rate of the recording in hertz. |
 | `channels` | integer | The channels of the recording. |
-| `failure` | string | The sentence that says why the recording stopped working, such as a microphone that the person unplugged or an input that writes samples that are not finite numbers, or an empty string while it works. |
+| `failure` | table or `nil` | Why the recording stopped working, as `{code, message, data}`, such as a microphone that the person unplugged or an input that writes samples that are not finite numbers, or `nil` while it works. The `code` is the one of the plugin of the microphone, such as `denied` for a permission that the person took back, or `failed`. |
 | `closed` | boolean | `true` once the input closed, by `close`, its owner or the end of the app. |
 
 ### input:close()

@@ -8,6 +8,7 @@
 #include "audio/AudioStreamBinding.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/Stack.hpp"
@@ -56,7 +57,13 @@ int CaptureBinding::getChannels(lua_State* L) {
 }
 
 int CaptureBinding::getFailure(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::audio::Capture>(L, 1).getFailure());
+    const std::optional<haylen::core::Failure> failure = lua::Userdata::check<haylen::audio::Capture>(L, 1).getFailure();
+    if (failure) {
+        lua::CodedError::push(L, failure->code, failure->message, failure->data);
+    } else {
+        lua_pushnil(L);
+    }
+
     return 1;
 }
 

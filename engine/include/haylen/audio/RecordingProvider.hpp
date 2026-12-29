@@ -1,15 +1,13 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `11e13aa7ae9727191d474d27d87f76eeae18a1b6fbd1f1e933a67e9c53c63442`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `ffe0257112a16e38a5c1c63ca3a30f856573295123d793840d33d22b440f8dbe`.
 #pragma once
 
 #include <cstdint>
 #include <span>
-#include <string_view>
 
 #include "haylen/audio/RecordingClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/core/ContractValues.hpp"
 
 namespace haylen::audio {
 
@@ -43,7 +41,7 @@ class RecordingProvider {
     [[nodiscard]] virtual RecordingClient::Format getFormat() noexcept = 0;
     virtual void start() noexcept = 0;
     virtual void stop() noexcept = 0;
-    [[nodiscard]] virtual std::string_view getFailure() noexcept = 0;
+    [[nodiscard]] virtual RecordingClient::Failure getFailure() noexcept = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -62,8 +60,8 @@ class RecordingProvider {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, RecordingClient::kName, "stop", {}}, [&]() noexcept { static_cast<RecordingProvider*>(self)->stop(); });
     }
 
-    static HaylenString getFailureEntry(void* self) noexcept {
-        return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, RecordingClient::kName, "getFailure", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<RecordingProvider*>(self)->getFailure()); });
+    static void getFailureEntry(void* self, HaylenAudioRecordingFailure* result) noexcept {
+        haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, RecordingClient::kName, "getFailure", {}}, [&]() noexcept { *result = RecordingClient::Failure::toC(static_cast<RecordingProvider*>(self)->getFailure()); });
     }
 
     static void releaseEntry(void* self) noexcept {

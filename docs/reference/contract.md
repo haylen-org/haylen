@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 559 of the contract.
+The engine follows version 560 of the contract.
 
 ## The context ai
 
@@ -1924,8 +1924,17 @@ In Lua: the module `haylen.audio` reaches it.
 | `getFormat()` | `struct<Format>` | `frame` | None | Returns what the recording writes, the request where the input takes it and its own rate and channels otherwise. |
 | `start()` | Nothing | `frame` | None | Starts writing the samples of the input into the sink. |
 | `stop()` | Nothing | `frame` | None | Stops writing into the sink, which no call of the recording writes into after it returns. |
-| `getFailure()` | `string` | `frame` | None | Returns the sentence that says why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back. |
+| `getFailure()` | `struct<Failure>` | `frame` | None | Returns why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back. |
 | `release()` | Nothing | `frame` | None | Closes the recording, which writes into its sink no more. |
+
+#### The struct `Recording.Failure` of audio
+
+Why a recording stopped working.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `code` | `string` | The code that apps compare, such as `denied` for a permission that the person took back, or an empty text for `failed`. |
+| `message` | `string` | The sentence that says why, or an empty text while the recording works. |
 
 #### The struct `Recording.Format` of audio
 

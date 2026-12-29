@@ -311,6 +311,14 @@
       "lua": {"module": "haylen.audio"},
       "structs": [
         {
+          "name": "Failure",
+          "documentation": "Why a recording stopped working.",
+          "fields": [
+            {"name": "code", "type": "string", "documentation": "The code that apps compare, such as `denied` for a permission that the person took back, or an empty text for `failed`."},
+            {"name": "message", "type": "string", "documentation": "The sentence that says why, or an empty text while the recording works."}
+          ]
+        },
+        {
           "name": "Format",
           "documentation": "What a recording writes into its sink.",
           "fields": [
@@ -323,7 +331,7 @@
         {"name": "getFormat", "documentation": "Returns what the recording writes, the request where the input takes it and its own rate and channels otherwise.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Format>", "documentation": "The format of the recording."}},
         {"name": "start", "documentation": "Starts writing the samples of the input into the sink.", "thread": "frame", "errors": [], "parameters": []},
         {"name": "stop", "documentation": "Stops writing into the sink, which no call of the recording writes into after it returns.", "thread": "frame", "errors": [], "parameters": []},
-        {"name": "getFailure", "documentation": "Returns the sentence that says why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "string", "documentation": "The sentence, or an empty text while the recording works."}},
+        {"name": "getFailure", "documentation": "Returns why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "struct<Failure>", "documentation": "The failure, with empty texts while the recording works."}},
         {"name": "release", "documentation": "Closes the recording, which writes into its sink no more.", "thread": "frame", "errors": [], "parameters": []}
       ]
     },

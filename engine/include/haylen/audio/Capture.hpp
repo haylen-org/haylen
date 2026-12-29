@@ -3,14 +3,15 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
-#include <string>
 
 #include "haylen/audio/InputClient.hpp"
 #include "haylen/audio/RecordingClient.hpp"
 #include "haylen/audio/SinkProvider.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/platform/AudioStream.hpp"
@@ -60,8 +61,8 @@ class Capture final : public SinkProvider {
         return recording.isPresent();
     }
 
-    // The sentence that says why the recording stopped working, or an empty text while it works or after it closed.
-    [[nodiscard]] std::string getFailure() const;
+    // Why the recording stopped working, or none while it works or after it closed.
+    [[nodiscard]] std::optional<core::Failure> getFailure() const;
 
     // Stops and releases the recording and ends its request of the audio session. Closing a closed capture does nothing.
     void close() noexcept;

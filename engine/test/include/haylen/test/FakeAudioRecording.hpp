@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `196eb6c5fef70cf5934119e91ea1546b4f8c41b263ff2d68600997121630f4f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `ee9ccad2c4813edfc63b3d1097bf500f320c5df2262d6cf4f114bd54160faa6e`.
 #pragma once
 
 #include <functional>
@@ -16,7 +16,7 @@ class FakeAudioRecording final : public haylen::audio::RecordingProvider {
         std::function<haylen::audio::RecordingClient::Format()> getFormat;
         std::function<void()> start;
         std::function<void()> stop;
-        std::function<std::string_view()> getFailure;
+        std::function<haylen::audio::RecordingClient::Failure()> getFailure;
         std::function<void()> release;
     };
 
@@ -45,7 +45,7 @@ class FakeAudioRecording final : public haylen::audio::RecordingProvider {
         }
     }
 
-    [[nodiscard]] std::string_view getFailure() noexcept override {
+    [[nodiscard]] haylen::audio::RecordingClient::Failure getFailure() noexcept override {
         calls.emplace_back("getFailure");
         if (answers.getFailure) {
             return answers.getFailure();

@@ -11,6 +11,7 @@
 #include "haylen/audio/Session.hpp"
 #include "haylen/audio/SessionClient.hpp"
 #include "haylen/core/ContractError.hpp"
+#include "haylen/core/ContractFailure.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
@@ -75,21 +76,22 @@ Capture::~Capture() {
     close();
 }
 
-std::string Capture::getFailure() const {
+std::optional<core::Failure> Capture::getFailure() const {
     if (!recording.isPresent()) {
-        return {};
+        return std::nullopt;
     }
 
     switch (fault.load(std::memory_order_relaxed)) {
     case Fault::Misshapen:
-        return "The audio input wrote samples that are no whole frames of 32-bit floats, so the app drops them.";
+        return core::Failure{.message = "The audio input wrote samples that are no whole frames of 32-bit floats, so the app drops them."};
     case Fault::NotFinite:
-        return "The audio input wrote samples that are not finite numbers, so the app drops them.";
+        return core::Failure{.message = "The audio input wrote samples that are not finite numbers, so the app drops them."};
     case Fault::None:
         break;
     }
 
-    return std::string(recording.getFailure());
+    const RecordingClient::Failure told = recording.getFailure();
+    return core::ContractFailure::isGiven(told.code, told.message) ? std::optional(core::ContractFailure::read(told.code, std::string(told.message))) : std::nullopt;
 }
 
 void Capture::close() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d0fb2fc61f830f1a99471a8f771d5c15384163a9ca146c3fc6f8a5cf320e3b83`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f935af989c416c258764c99ea3812d05bc59db1a7e68633ee575e02b487ed1dd`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -166,6 +166,16 @@ typedef struct HaylenAudioPlaybackFormat {
 
 // The id of the type of `HaylenAudioPlaybackFormat`, the hash of `haylen.audio.Playback.Format`.
 static const uint64_t HAYLEN_AUDIO_PLAYBACK_FORMAT_TYPE = 0xE5523B121F6A5E90ULL;
+
+// Why a recording stopped working.
+typedef struct HaylenAudioRecordingFailure {
+    HaylenStruct header;
+    HaylenString code;
+    HaylenString message;
+} HaylenAudioRecordingFailure;
+
+// The id of the type of `HaylenAudioRecordingFailure`, the hash of `haylen.audio.Recording.Failure`.
+static const uint64_t HAYLEN_AUDIO_RECORDING_FAILURE_TYPE = 0x9D82549036DBC2E5ULL;
 
 // What a recording writes into its sink.
 typedef struct HaylenAudioRecordingFormat {
@@ -503,8 +513,8 @@ typedef struct HaylenAudioRecordingTable {
     void (*start)(void* self);
     // Stops writing into the sink, which no call of the recording writes into after it returns.
     void (*stop)(void* self);
-    // Returns the sentence that says why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back.
-    HaylenString (*getFailure)(void* self);
+    // Returns why the recording stopped working, such as a microphone that the person unplugged or a permission that the person took back.
+    void (*getFailure)(void* self, HaylenAudioRecordingFailure* result);
     // Closes the recording, which writes into its sink no more.
     void (*release)(void* self);
 } HaylenAudioRecordingTable;

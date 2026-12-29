@@ -54,14 +54,15 @@ class AudioCaptureTest : public ::testing::Test {
             started = false;
         }
 
-        [[nodiscard]] std::string_view getFailure() noexcept override {
-            return {};
+        [[nodiscard]] RecordingClient::Failure getFailure() noexcept override {
+            return failure;
         }
 
         void release() noexcept override {
             released = true;
         }
 
+        RecordingClient::Failure failure{};
         bool started = false;
         bool released = false;
     };
@@ -131,9 +132,12 @@ TEST_F(AudioCaptureTest, RecordsTheInputOfAPluginWhileItsOwnerLives) {
     const std::array<float, 160> samples{};
     EXPECT_EQ(microphone->sink.write(std::as_bytes(std::span(samples))), 160U);
     EXPECT_EQ(capture->getStream()->getBufferedFrames(), 160U);
-    EXPECT_TRUE(capture->getFailure().empty());
+    EXPECT_FALSE(capture->getFailure().has_value());
+    microphone->recording.failure = {.code = "denied", .message = "The person took the microphone back."};
+    EXPECT_EQ(capture->getFailure().value().code, "denied");
+    microphone->recording.failure = {};
     EXPECT_EQ(microphone->sink.write(std::as_bytes(std::span(samples)).first(6)), 0U);
-    EXPECT_FALSE(capture->getFailure().empty());
+    EXPECT_TRUE(capture->getFailure().has_value());
 
     const core::Lifetime ended = owner.getLifetime();
     owner.end();
@@ -186,7 +190,7 @@ TEST_F(AudioCaptureTest, RefusesASampleThatIsNotFiniteOnEveryWayIntoTheMix) {
         {.name = "live stream", .enter = [&](const std::vector<float>& samples) { static_cast<void>(live.push(samples)); }, .sentence = "The samples of an audio stream must be finite numbers"},
         {.name = "recording", .enter = [&](const std::vector<float>& samples) {
             if (microphone->sink.write(std::as_bytes(std::span(samples))) == 0) {
-                throw std::runtime_error(capture->getFailure());
+                throw std::runtime_error(capture->getFailure().value().message);
             }
         }, .sentence = "The audio input wrote samples that are not finite numbers"},
     }};

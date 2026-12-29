@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ed46231394a85805c28f8ae5cbd3360571c962b1937a5368cd45cfda3ade2858`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8458abb76a26ea3697842d39e51e21efc4c907f967071160dac9a3e915506cfe`.
 #pragma once
 
 #include <exception>
@@ -68,14 +68,14 @@ class ScriptedRecordingProvider final : public haylen::audio::RecordingProvider,
         }
     }
 
-    [[nodiscard]] std::string_view getFailure() noexcept override {
+    [[nodiscard]] haylen::audio::RecordingClient::Failure getFailure() noexcept override {
         results.clear();
-        std::string_view result{};
+        haylen::audio::RecordingClient::Failure result{};
         try {
             // clang-format off
             runMethod("getFailure", [&](lua_State* L) {
                 callMethod(L, 0, 1);
-                result = results.keepText(haylen::lua::Stack::read<std::string_view>(L, -1));
+                result = readAudioRecordingFailure(L, -1, results);
             });
             // clang-format on
         } catch (const std::exception& failure) {
@@ -100,6 +100,15 @@ class ScriptedRecordingProvider final : public haylen::audio::RecordingProvider,
     }
 
   private:
+    [[nodiscard]] static haylen::audio::RecordingClient::Failure readAudioRecordingFailure(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::audio::RecordingClient::Failure result;
+        haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
     [[nodiscard]] static haylen::audio::RecordingClient::Format readAudioRecordingFormat(lua_State* L, int index) {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
