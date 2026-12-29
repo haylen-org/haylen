@@ -5346,7 +5346,7 @@ Draws one quad over the area of the field that shows, from the back: the shadows
 | `glowColor` | Color | `'#00000000'` | The color of the glow outside the shapes, which fades with the square of the distance. |
 | `glowRadius` | number | `0` | How far the glow reaches in world units. |
 | `light` | Vec2 | none | The point in the world that casts the shadows of the shapes. Without it the draw has no shadows. |
-| `shadowColor` | Color | `'#00000099'` | The color of the shadows. |
+| `shadowColor` | Color | `'#99000000'` | The color of the shadows. |
 | `softness` | number | `8` | How soft the edges of the shadows are, where larger values give harder shadows. |
 
 A field that never built raises `A distance field draws once its texture is on the device. Upload the field after it builds.`, a negative outline width or glow radius raises `The outline width and the glow radius of a distance field draw must be zero or more.`, and a softness that is not positive raises `The softness of the shadows of a distance field draw must be positive.`.
