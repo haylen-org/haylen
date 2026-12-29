@@ -1,5 +1,6 @@
 #include "runtime/android/Jni.hpp"
 
+#include <array>
 #include <format>
 #include <stdexcept>
 #include <string>
@@ -24,7 +25,7 @@ Jni::Jni(JavaVM& value) : vm(value) {
     }
 }
 
-// A thread that this class attached keeps its attachment, which the key ends when the thread exits, so no call pays for attaching and every attachment is released. A thread that Java refuses to attach cannot call into Java, which is an error of the call.
+// A thread that this class attached keeps its attachment, which the key ends when the thread exits, so no call pays for attaching and every attachment is released. A thread that Java refuses to attach cannot call into Java, which is an error of the call. Java renames a thread that attaches without a name, so each thread hands over the one that it has, which traces show.
 JNIEnv& Jni::getEnv() {
     JNIEnv* env = nullptr;
     const jint state = vm.GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
@@ -36,7 +37,10 @@ JNIEnv& Jni::getEnv() {
         throw std::runtime_error(std::format("Java refused the environment of this thread with the code {}, so the thread cannot call into Java.", state));
     }
 
-    const jint attached = vm.AttachCurrentThread(&env, nullptr);
+    std::array<char, kThreadNameSize> name{};
+    pthread_getname_np(pthread_self(), name.data(), name.size());
+    JavaVMAttachArgs arguments{.version = JNI_VERSION_1_6, .name = name.data(), .group = nullptr};
+    const jint attached = vm.AttachCurrentThread(&env, &arguments);
     if (attached != JNI_OK) {
         throw std::runtime_error(std::format("Java could not attach this thread, which failed with the code {}, so the thread cannot call into Java.", attached));
     }
