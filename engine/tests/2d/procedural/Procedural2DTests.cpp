@@ -111,12 +111,12 @@ TEST_F(Procedural2DTest, ScatterRefusesSettingsThatNeverFinish) {
     poisson.densityMap = [](math::Vec2) { return 0.5F; };
     try {
         static_cast<void>(Scatter2D::generate(area, poisson, random));
-        FAIL() << "A density map without \"maximumSpacing\" was accepted.";
+        FAIL() << "A density map without \"maxSpacing\" was accepted.";
     } catch (const std::invalid_argument& error) {
-        EXPECT_STREQ(error.what(), "Poisson scattering with a density map needs a finite \"maximumSpacing\" of at least the spacing.");
+        EXPECT_STREQ(error.what(), "Poisson scattering with a density map needs a finite \"maxSpacing\" of at least the spacing.");
     }
 
-    poisson.maximumSpacing = 20.0F;
+    poisson.maxSpacing = 20.0F;
     EXPECT_FALSE(Scatter2D::generate(area, poisson, random).empty());
 }
 
@@ -127,7 +127,7 @@ TEST_F(Procedural2DTest, BiomeLayersAndDensityMapsShapeTheScatter) {
 
     Scatter2D::Options options{.density = 0.01F};
     options.biome = [&noise](math::Vec2 point) { return noise.fractal(point.x * 0.01F, point.y * 0.01F, {}); };
-    options.layers = {{.minimum = -1.0F, .maximum = 0.0F, .weights = {1.0F, 0.0F}}, {.minimum = 0.2F, .maximum = 1.0F, .weights = {0.0F, 1.0F}}};
+    options.layers = {{.min = -1.0F, .max = 0.0F, .weights = {1.0F, 0.0F}}, {.min = 0.2F, .max = 1.0F, .weights = {0.0F, 1.0F}}};
     for (const Scatter2D::Point& point : Scatter2D::generate(area, options, random)) {
         const float value = options.biome(point.position);
         EXPECT_TRUE(value <= 0.0F || value >= 0.2F);
@@ -143,7 +143,7 @@ TEST_F(Procedural2DTest, BiomeLayersAndDensityMapsShapeTheScatter) {
 
     dense.method = Scatter2D::Method::Poisson;
     dense.spacing = 10.0F;
-    dense.maximumSpacing = 40.0F;
+    dense.maxSpacing = 40.0F;
     const std::vector<Scatter2D::Point> spaced = Scatter2D::generate(area, dense, random);
     const auto crowded = std::count_if(spaced.begin(), spaced.end(), [](const Scatter2D::Point& point) { return point.position.x < 200.0F; });
     EXPECT_GT(crowded, static_cast<std::ptrdiff_t>(spaced.size()) - crowded);
@@ -230,14 +230,14 @@ TEST_F(Procedural2DTest, DungeonsJoinEveryRoom) {
     }
 
     math::Random random(1);
-    EXPECT_THROW(static_cast<void>(Dungeon2D::generate({.minimumRoomSize = 6, .maximumRoomSize = 4}, random)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Dungeon2D::generate({.minimumRoomSize = 9, .minimumLeafSize = 10}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Dungeon2D::generate({.minRoomSize = 6, .maxRoomSize = 4}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Dungeon2D::generate({.minRoomSize = 9, .minLeafSize = 10}, random)), std::invalid_argument);
 }
 
 // The most rooms that a dungeon takes join in a moment, although each one looks for the closest room of the others.
 TEST_F(Procedural2DTest, JoinsThousandsOfRooms) {
     math::Random random(9);
-    const Dungeon2D::Result dungeon = Dungeon2D::generate({.method = DungeonMethod2D::Placement, .width = 1024, .height = 1024, .maximumRooms = Dungeon2D::kMaxRooms, .roomAttempts = 100000}, random);
+    const Dungeon2D::Result dungeon = Dungeon2D::generate({.method = DungeonMethod2D::Placement, .width = 1024, .height = 1024, .maxRooms = Dungeon2D::kMaxRooms, .roomAttempts = 100000}, random);
     EXPECT_EQ(dungeon.rooms.size(), static_cast<std::size_t>(Dungeon2D::kMaxRooms));
     EXPECT_EQ(dungeon.connections.size(), dungeon.rooms.size() - 1);
     EXPECT_EQ(countFloorRegions(dungeon.grid), 1U);

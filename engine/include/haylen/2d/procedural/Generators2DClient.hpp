@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `abbcbcda8a9e1296fcd5f22803feb2dd95ac38ca72a5ee35346c640d465d416b`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `8626208a00b517f37ce87491345f6b52894e6b70aa6ef1c00a685c42c3766486`.
 #pragma once
 
 #include <cstdint>
@@ -136,10 +136,10 @@ class Generators2DClient final {
         DungeonMethod2D method{};
         std::int32_t width{};
         std::int32_t height{};
-        std::int32_t minimumRoomSize{};
-        std::int32_t maximumRoomSize{};
-        std::int32_t minimumLeafSize{};
-        std::int32_t maximumRooms{};
+        std::int32_t minRoomSize{};
+        std::int32_t maxRoomSize{};
+        std::int32_t minLeafSize{};
+        std::int32_t maxRooms{};
         std::int32_t roomAttempts{};
         std::int32_t padding{};
         std::uint64_t seed{};
@@ -152,10 +152,10 @@ class Generators2DClient final {
             result.method = static_cast<std::uint32_t>(value.method);
             result.width = value.width;
             result.height = value.height;
-            result.minimumRoomSize = value.minimumRoomSize;
-            result.maximumRoomSize = value.maximumRoomSize;
-            result.minimumLeafSize = value.minimumLeafSize;
-            result.maximumRooms = value.maximumRooms;
+            result.minRoomSize = value.minRoomSize;
+            result.maxRoomSize = value.maxRoomSize;
+            result.minLeafSize = value.minLeafSize;
+            result.maxRooms = value.maxRooms;
             result.roomAttempts = value.roomAttempts;
             result.padding = value.padding;
             result.seed = value.seed;
@@ -166,10 +166,10 @@ class Generators2DClient final {
             result.method = static_cast<DungeonMethod2D>(value.method);
             result.width = value.width;
             result.height = value.height;
-            result.minimumRoomSize = value.minimumRoomSize;
-            result.maximumRoomSize = value.maximumRoomSize;
-            result.minimumLeafSize = value.minimumLeafSize;
-            result.maximumRooms = value.maximumRooms;
+            result.minRoomSize = value.minRoomSize;
+            result.maxRoomSize = value.maxRoomSize;
+            result.minLeafSize = value.minLeafSize;
+            result.maxRooms = value.maxRooms;
             result.roomAttempts = value.roomAttempts;
             result.padding = value.padding;
             result.seed = value.seed;

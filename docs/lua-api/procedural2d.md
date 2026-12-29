@@ -88,14 +88,14 @@ Places points over a region and gives each one a type. It keeps the points out o
 | `method` | string | `'random'` | How to place the points. The method `'random'` places the area times `density` points at random. The method `'grid'` places one point per cell of `spacing` size, moved at random by up to `jitter` times half the spacing. The method `'poisson'` keeps every point at least `spacing` away from the others and fills every part of the region that is at least `spacing` wide, also parts that `exclude` keeps far from each other. |
 | `density` | number | `0.001` | Points per square unit for `'random'`. |
 | `spacing` | number | `32` | The cell size for `'grid'`, and the smallest distance between points for `'poisson'`. |
-| `maximumSpacing` | number | required with `'poisson'` and a density map | The largest distance for `'poisson'`, used where the density map is 0. It is at least `spacing`. |
+| `maxSpacing` | number | required with `'poisson'` and a density map | The largest distance for `'poisson'`, used where the density map is 0. It is at least `spacing`. |
 | `jitter` | number | `1` | The share of half the spacing that a grid point may move. |
 | `attempts` | integer | `30` | The candidates tried around each Poisson point, from `1` to `1000`. Another count raises `Poisson sampling needs between 1 and 1000 attempts.` |
-| `densityMap` | function or noise table | none | A value from 0 to 1 at each point. With `'random'` and `'grid'`, each point stays with that chance. With `'poisson'`, the distance between points goes from `spacing` where the map is 1 to `maximumSpacing` where it is 0. |
+| `densityMap` | function or noise table | none | A value from 0 to 1 at each point. With `'random'` and `'grid'`, each point stays with that chance. With `'poisson'`, the distance between points goes from `spacing` where the map is 1 to `maxSpacing` where it is 0. |
 | `exclude` | list of regions | `{}` | Regions that get no points. |
 | `weights` | list of numbers | `{}` | The weight of each type. The type of a point is drawn in proportion to the weights. Without weights, every point has type 1. |
 | `biome` | function or noise table | none | A value at each point that picks the layer. It needs `layers`. |
-| `layers` | list | `{}` | A list of `{minimum, maximum, weights}` tables. A point takes the weights of the first layer whose range holds its biome value. A point outside every layer is dropped. Layers need a `biome`. |
+| `layers` | list | `{}` | A list of `{min, max, weights}` tables. A point takes the weights of the first layer whose range holds its biome value. A point outside every layer is dropped. Layers need a `biome`. |
 | `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
 
 A map is a function or a noise table. A function receives the point as a `Vec2` and returns a number. A noise table is `{seed = 0, frequency = 0.01, octaves = 4, gain = 0.5}`, with those defaults and `octaves` from `1` to `16`, and it samples the fractal noise of [`noise:fractal`](math.md#noisefractalx-y-options) at the point times `frequency`. Noise goes from -1 to 1, and a density map rescales it to 0 to 1, while a biome keeps it as it is.
@@ -107,13 +107,13 @@ local forest = procedural2d.scatter({
     region = {0, 0, 2048, 2048},
     method = 'poisson',
     spacing = 24,
-    maximumSpacing = 96,
+    maxSpacing = 96,
     densityMap = {seed = 3, frequency = 0.004},
     exclude = {{center = {1024, 1024}, radius = 200}},
     biome = {seed = 11, frequency = 0.002},
     layers = {
-        {minimum = -1, maximum = -0.2, weights = {1, 0, 0}},
-        {minimum = -0.2, maximum = 1, weights = {2, 3, 1}},
+        {min = -1, max = -0.2, weights = {1, 0, 0}},
+        {min = -0.2, max = 1, weights = {2, 3, 1}},
     },
     seed = 42,
 })
@@ -126,7 +126,7 @@ These errors come from wrong options:
 - A noise table whose `octaves` are outside `1` to `16` raises `The octaves must be a whole number from 1 to 16.`
 - A density below 0 or not finite, or a spacing that is not positive and finite, raises `Scattering needs a finite density of at least zero and a finite positive spacing.`
 - A region with an edge that is not finite raises `Scattering needs a region whose edges are finite.`
-- A `'poisson'` scatter with a density map and without a finite `maximumSpacing` of at least `spacing` raises `Poisson scattering with a density map needs a finite "maximumSpacing" of at least the spacing.`
+- A `'poisson'` scatter with a density map and without a finite `maxSpacing` of at least `spacing` raises `Poisson scattering with a density map needs a finite "maxSpacing" of at least the spacing.`
 - Layers without a `biome` raise `Scatter layers need a biome function.`
 - A `biome` without `layers` raises `The biome of a scatter picks a layer, so it needs "layers".`
 - A region that would take more than 16777216 points raises `Scattering over this region would need more than 16777216 points, so the density must be lower or the spacing larger.`. A Poisson scatter whose sampling grid would need more cells than that raises `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.`
@@ -357,9 +357,9 @@ The method `'bsp'` splits the map in two again and again, puts one room in each 
 | --- | --- | --- | --- |
 | `method` | string | `'bsp'` | `'bsp'` or `'placement'`. |
 | `width`, `height` | integer | `64`, `48` | The size of the map in cells. |
-| `minimumRoomSize`, `maximumRoomSize` | integer | `4`, `10` | The shortest and longest side of a room. |
-| `minimumLeafSize` | integer | `10` | With `'bsp'`, a part smaller than twice this size stops splitting. |
-| `maximumRooms` | integer | `12` | With `'placement'`, the most rooms, up to 4096. |
+| `minRoomSize`, `maxRoomSize` | integer | `4`, `10` | The shortest and longest side of a room. |
+| `minLeafSize` | integer | `10` | With `'bsp'`, a part smaller than twice this size stops splitting. |
+| `maxRooms` | integer | `12` | With `'placement'`, the most rooms, up to 4096. |
 | `roomAttempts` | integer | `200` | With `'placement'`, how many spots to try, up to 1048576. More rooms or attempts raise `A dungeon takes at most 1048576 room attempts and 4096 rooms.` |
 | `padding` | integer | `1` | The wall cells kept around each room. |
 | `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
@@ -391,7 +391,7 @@ local async = require('async')
 local procedural2d = require('haylen.procedural2d')
 
 async.spawn(function()
-    local dungeon = procedural2d.dungeonAsync({method = 'placement', width = 200, height = 120, maximumRooms = 40, seed = 5}):await()
+    local dungeon = procedural2d.dungeonAsync({method = 'placement', width = 200, height = 120, maxRooms = 40, seed = 5}):await()
     print(#dungeon.rooms)
 end)
 ```
@@ -975,7 +975,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `Asynchronous scattering takes a noise table for "densityMap" instead of a function.` | A map of `procedural2d.scatterAsync` is a function. The same message names `biome`. |
 | `Scattering needs a finite density of at least zero and a finite positive spacing.` | The `density` or the `spacing` of a scatter is out of range. |
 | `Scattering needs a region whose edges are finite.` | The `region` of a scatter holds a number that is not finite. |
-| `Poisson scattering with a density map needs a finite "maximumSpacing" of at least the spacing.` | A Poisson scatter with a density map has no valid `maximumSpacing`. |
+| `Poisson scattering with a density map needs a finite "maxSpacing" of at least the spacing.` | A Poisson scatter with a density map has no valid `maxSpacing`. |
 | `Poisson sampling needs between 1 and 1000 attempts.` | The `attempts` of a scatter are out of range. |
 | `Scatter layers need a biome function.` | A scatter has `layers` but no `biome`. |
 | `The biome of a scatter picks a layer, so it needs "layers".` | A scatter has a `biome` but no `layers`. |
@@ -985,8 +985,8 @@ These messages come from the functions and methods of the module. Messages that 
 | `A cellular automaton takes from 0 to 1000 steps.` | The `steps` of a cave are outside 0 to 1000. |
 | `A drunkard walk takes at most 4096 walkers and 67108864 steps.` | The `walkers` or `maxSteps` of a drunkard walk are too many. |
 | `Dungeon rooms need a positive minimum size, a maximum size of at least the minimum and a padding of at least zero.` | The room sizes or the padding of a dungeon are out of range. |
-| `A dungeon takes at most 1048576 room attempts and 4096 rooms.` | The `roomAttempts` or `maximumRooms` of a dungeon are too many. |
-| `The dungeon and its leaves must fit the smallest room with its padding.` | The map or `minimumLeafSize` is too small for one room. |
+| `A dungeon takes at most 1048576 room attempts and 4096 rooms.` | The `roomAttempts` or `maxRooms` of a dungeon are too many. |
+| `The dungeon and its leaves must fit the smallest room with its padding.` | The map or `minLeafSize` is too small for one room. |
 | `A maze needs at least one cell on each side and a tile grid of at most 16777216 cells.` | A side of a maze is below 1, or the maze is too large. |
 | `The cell is outside the maze.` | A method of a maze got a cell outside it. |
 | `Only walls between two cells of the maze can open.` | The method `maze:open` got a wall on the edge or a value that is not one side. |

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c553fd8b640db608ef206f2af437486831f457ae430531343ac2ced8dcbc1186`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `144feeaeb469dbb9f9c88f874682b306e839b9cd627d0a857ed88728a565d79a`.
 #pragma once
 
 #include <cstddef>
@@ -177,14 +177,14 @@ class ScriptedGenerators2DProvider final : public haylen::procedural2d::Generato
         lua_setfield(L, -2, "width");
         haylen::lua::Stack::push(L, value.height);
         lua_setfield(L, -2, "height");
-        haylen::lua::Stack::push(L, value.minimumRoomSize);
-        lua_setfield(L, -2, "minimumRoomSize");
-        haylen::lua::Stack::push(L, value.maximumRoomSize);
-        lua_setfield(L, -2, "maximumRoomSize");
-        haylen::lua::Stack::push(L, value.minimumLeafSize);
-        lua_setfield(L, -2, "minimumLeafSize");
-        haylen::lua::Stack::push(L, value.maximumRooms);
-        lua_setfield(L, -2, "maximumRooms");
+        haylen::lua::Stack::push(L, value.minRoomSize);
+        lua_setfield(L, -2, "minRoomSize");
+        haylen::lua::Stack::push(L, value.maxRoomSize);
+        lua_setfield(L, -2, "maxRoomSize");
+        haylen::lua::Stack::push(L, value.minLeafSize);
+        lua_setfield(L, -2, "minLeafSize");
+        haylen::lua::Stack::push(L, value.maxRooms);
+        lua_setfield(L, -2, "maxRooms");
         haylen::lua::Stack::push(L, value.roomAttempts);
         lua_setfield(L, -2, "roomAttempts");
         haylen::lua::Stack::push(L, value.padding);

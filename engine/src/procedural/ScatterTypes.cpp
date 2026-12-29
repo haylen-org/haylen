@@ -12,7 +12,7 @@ ScatterTypes::ScatterTypes(std::span<const float> weights, std::span<const Layer
     }
 
     for (const Layer& layer : layerList) {
-        layers.push_back({.minimum = layer.minimum, .maximum = layer.maximum, .choice = math::WeightedChoice(layer.weights)});
+        layers.push_back({.min = layer.min, .max = layer.max, .choice = math::WeightedChoice(layer.weights)});
     }
 }
 
@@ -21,7 +21,7 @@ std::optional<std::uint32_t> ScatterTypes::pick(float value, math::Random& rando
         return plain ? static_cast<std::uint32_t>(plain->pick(random)) : 0U;
     }
 
-    const auto layer = std::ranges::find_if(layers, [value](const Range& range) { return value >= range.minimum && value <= range.maximum; });
+    const auto layer = std::ranges::find_if(layers, [value](const Range& range) { return value >= range.min && value <= range.max; });
     if (layer == layers.end()) {
         return std::nullopt;
     }

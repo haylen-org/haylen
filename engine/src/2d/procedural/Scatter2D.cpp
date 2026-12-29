@@ -75,8 +75,8 @@ std::vector<math::Vec2> Scatter2D::placePoisson(const Region2D& region, const Op
     math::PoissonDisk2D::Options poisson{.area = region.getBounds(), .minDistance = options.spacing, .attempts = options.attempts};
     poisson.accept = [&](math::Vec2 point) { return region.contains(point) && !isExcluded(options, point); };
     if (options.densityMap) {
-        poisson.maxDistance = options.maximumSpacing;
-        poisson.distance = [&](math::Vec2 point) { return math::Math::lerp(options.maximumSpacing, options.spacing, math::Math::saturate(options.densityMap(point))); };
+        poisson.maxDistance = options.maxSpacing;
+        poisson.distance = [&](math::Vec2 point) { return math::Math::lerp(options.maxSpacing, options.spacing, math::Math::saturate(options.densityMap(point))); };
     }
 
     return math::PoissonDisk2D::sample(poisson, random);
@@ -105,8 +105,8 @@ std::vector<Scatter2D::Point> Scatter2D::generate(const Region2D& region, const 
         throw std::invalid_argument("Scattering needs a region whose edges are finite.");
     }
 
-    if (options.method == Method::Poisson && options.densityMap && !(options.maximumSpacing >= options.spacing && std::isfinite(options.maximumSpacing))) {
-        throw std::invalid_argument("Poisson scattering with a density map needs a finite \"maximumSpacing\" of at least the spacing.");
+    if (options.method == Method::Poisson && options.densityMap && !(options.maxSpacing >= options.spacing && std::isfinite(options.maxSpacing))) {
+        throw std::invalid_argument("Poisson scattering with a density map needs a finite \"maxSpacing\" of at least the spacing.");
     }
 
     if (!options.layers.empty() && !options.biome) {

@@ -36,15 +36,15 @@ class Dungeon2D final {
         }
     };
 
-    // Rooms keep `padding` wall cells from their part or from other rooms. The method `Bsp` stops splitting parts smaller than twice `minimumLeafSize`, and `Placement2D` tries `roomAttempts` positions for up to `maximumRooms` rooms.
+    // Rooms keep `padding` wall cells from their part or from other rooms. The method `Bsp` stops splitting parts smaller than twice `minLeafSize`, and `Placement2D` tries `roomAttempts` positions for up to `maxRooms` rooms.
     struct Options {
         DungeonMethod2D method = DungeonMethod2D::Bsp;
         int width = 64;
         int height = 48;
-        int minimumRoomSize = 4;
-        int maximumRoomSize = 10;
-        int minimumLeafSize = 10;
-        int maximumRooms = 12;
+        int minRoomSize = 4;
+        int maxRoomSize = 10;
+        int minLeafSize = 10;
+        int maxRooms = 12;
         int roomAttempts = 200;
         int padding = 1;
     };

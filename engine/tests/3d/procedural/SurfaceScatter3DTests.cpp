@@ -102,7 +102,7 @@ TEST_F(SurfaceScatter3DTest, KeepsOutOfMasksAndZones) {
         ASSERT_FALSE(instance.position.x > 15.0F && instance.position.z < 5.0F);
     }
 
-    options = {.method = SurfaceScatter3D::Method::Poisson, .spacing = 0.5F, .maximumSpacing = 2.0F};
+    options = {.method = SurfaceScatter3D::Method::Poisson, .spacing = 0.5F, .maxSpacing = 2.0F};
     options.densityMap = [](math::Vec3 point) { return point.x < 10.0F ? 1.0F : 0.01F; };
     const Instances forest = generate(ground, options);
     const auto dense = std::ranges::count_if(forest, [](const SurfaceScatter3D::Instance& tree) { return tree.position.x < 10.0F; });

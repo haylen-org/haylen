@@ -100,7 +100,7 @@ local tiled = require('haylen.tiled')
 
 local width, height = 80, 50
 local random = m.random(2026)
-local dungeon = procedural2d.dungeon({width = width, height = height, minimumRoomSize = 5, random = random})
+local dungeon = procedural2d.dungeon({width = width, height = height, minRoomSize = 5, random = random})
 
 -- The walls of the dungeon become the blocked cells of a navigation grid.
 local grid = navigation2d.newGrid(width, height)
@@ -231,7 +231,7 @@ local forest = procedural2d.scatter({
     region = {0, 0, 2400, 1800},
     method = 'poisson',
     spacing = 40,
-    maximumSpacing = 160,
+    maxSpacing = 160,
     densityMap = {seed = 5, frequency = 0.003},
     exclude = {village, road},
     weights = {6, 3, 1},

@@ -29,7 +29,7 @@ class Destruction2DBinding final {
   private:
     static constexpr std::array<std::string_view, 9> kTerrainFields{"columns", "rows", "cellSize", "position", "chunkSize", "simplifyTolerance", "category", "mask", "group"};
     static constexpr std::array<std::string_view, 6> kExplosionFields{"center", "radius", "impulse", "falloff", "occlusion", "mask"};
-    static constexpr std::array<std::string_view, 4> kFractureFields{"pieces", "impact", "seed", "minimumArea"};
+    static constexpr std::array<std::string_view, 4> kFractureFields{"pieces", "impact", "seed", "minPieceArea"};
 
     [[nodiscard]] static haylen::physics2d::Terrain2D& checkTerrain(lua_State* L);
 

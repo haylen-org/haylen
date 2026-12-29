@@ -59,7 +59,7 @@ TEST_F(Generators2DServiceTest, MakesCavesWalksDungeonsAndMazesThatTheSeedRepeat
     EXPECT_EQ(resultOf([&] { static_cast<void>(generators.generateWalk({.width = 2, .height = 20, .coverage = 0.3F, .walkers = 1, .maxSteps = 10, .seed = 0, .next = nullptr})); }), HAYLEN_RESULT_INVALID);
 
     std::vector<Generators2DClient::Room> rooms;
-    const Generators2DClient::DungeonOptions layout{.method = DungeonMethod2D::Bsp, .width = 60, .height = 40, .minimumRoomSize = 4, .maximumRoomSize = 8, .minimumLeafSize = 10, .maximumRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr};
+    const Generators2DClient::DungeonOptions layout{.method = DungeonMethod2D::Bsp, .width = 60, .height = 40, .minRoomSize = 4, .maxRoomSize = 8, .minLeafSize = 10, .maxRooms = 8, .roomAttempts = 100, .padding = 1, .seed = 9, .next = nullptr};
     const Generators2DClient::Grid dungeon = generators.generateDungeon(HaylenSink{.write = &Generators2DServiceTest::collectRoom, .user = &rooms}, layout);
     ASSERT_FALSE(rooms.empty());
     const Generators2DClient::Room& room = rooms.front();

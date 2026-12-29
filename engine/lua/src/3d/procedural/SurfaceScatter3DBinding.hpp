@@ -24,9 +24,9 @@ class SurfaceScatter3DBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 21> kFields{"mesh", "ground", "method", "density", "spacing", "maximumSpacing", "attempts", "mask", "densityMap", "exclude", "weights", "biome", "layers", "maxSlope", "minScale", "maxScale", "alignToNormal", "offset", "regionSize", "seed", "random"};
+    static constexpr std::array<std::string_view, 21> kFields{"mesh", "ground", "method", "density", "spacing", "maxSpacing", "attempts", "mask", "densityMap", "exclude", "weights", "biome", "layers", "maxSlope", "minScale", "maxScale", "alignToNormal", "offset", "regionSize", "seed", "random"};
     static constexpr std::array<std::string_view, 5> kGroundFields{"heights", "width", "depth", "spacing", "origin"};
-    static constexpr std::array<std::string_view, 3> kLayerFields{"minimum", "maximum", "weights"};
+    static constexpr std::array<std::string_view, 3> kLayerFields{"min", "max", "weights"};
     static constexpr std::array<std::string_view, 2> kNoiseFields{"seed", "frequency"};
 
     // What a scatter reads, which a job keeps for itself.

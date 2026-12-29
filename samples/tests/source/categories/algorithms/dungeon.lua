@@ -17,7 +17,7 @@ local Runner = require('categories.algorithms.runner')
 local Dungeon = haylen.class('Dungeon', AlgorithmTest)
 
 Dungeon.code = [[
-local options = {method = '%s', width = 64, height = 34, minimumRoomSize = 5, maximumRoomSize = %d, minimumLeafSize = %d, maximumRooms = 18, seed = %d}
+local options = {method = '%s', width = 64, height = 34, minRoomSize = 5, maxRoomSize = %d, minLeafSize = %d, maxRooms = 18, seed = %d}
 local dungeon = procedural2d.dungeonAsync(options):await()
 local wall = dungeon.grid:get(10, 20) == 1  -- Floors are 0 and walls are 1.
 local room = dungeon.rooms[1]  -- A table of x, y, width and height.
@@ -67,7 +67,7 @@ function Dungeon:generate()
     local options = self.options
     self.request = (self.request or 0) + 1
     local request, started = self.request, haylen.elapsed()
-    local description = {method = options.method, width = kColumns, height = kRows, minimumRoomSize = 5, maximumRoomSize = math.tointeger(options.size), minimumLeafSize = math.tointeger(options.size) + 2, maximumRooms = 18, seed = options.seed}
+    local description = {method = options.method, width = kColumns, height = kRows, minRoomSize = 5, maxRoomSize = math.tointeger(options.size), minLeafSize = math.tointeger(options.size) + 2, maxRooms = 18, seed = options.seed}
     haylen.spawn(function()
         local dungeon, failure = procedural2d.dungeonAsync(description):await()
         if request ~= self.request then

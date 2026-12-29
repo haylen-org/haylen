@@ -83,10 +83,10 @@ haylen::procedural2d::Dungeon2D::Options MapGenerators2DBinding::readDungeon(lua
     fields.read("method", options.method);
     fields.read("width", options.width);
     fields.read("height", options.height);
-    fields.read("minimumRoomSize", options.minimumRoomSize);
-    fields.read("maximumRoomSize", options.maximumRoomSize);
-    fields.read("minimumLeafSize", options.minimumLeafSize);
-    fields.read("maximumRooms", options.maximumRooms);
+    fields.read("minRoomSize", options.minRoomSize);
+    fields.read("maxRoomSize", options.maxRoomSize);
+    fields.read("minLeafSize", options.minLeafSize);
+    fields.read("maxRooms", options.maxRooms);
     fields.read("roomAttempts", options.roomAttempts);
     fields.read("padding", options.padding);
     return options;

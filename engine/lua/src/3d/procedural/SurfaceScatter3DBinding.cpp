@@ -74,8 +74,8 @@ void SurfaceScatter3DBinding::readLayers(lua_State* L, const lua::Options& field
         static constexpr float kEndless = std::numeric_limits<float>::infinity();
         const lua::Options layer(L, index, {kLayerFields});
         SurfaceScatter3D::Layer& entry = work.options.layers.emplace_back(-kEndless, kEndless);
-        layer.read("minimum", entry.minimum);
-        layer.read("maximum", entry.maximum);
+        layer.read("min", entry.min);
+        layer.read("max", entry.max);
         layer.read("weights", entry.weights);
     });
     // clang-format on
@@ -153,7 +153,7 @@ SurfaceScatter3DBinding::Work SurfaceScatter3DBinding::readWork(lua_State* L, bo
     fields.read("method", options.method);
     fields.read("density", options.density);
     fields.read("spacing", options.spacing);
-    fields.read("maximumSpacing", options.maximumSpacing);
+    fields.read("maxSpacing", options.maxSpacing);
     fields.read("attempts", options.attempts);
     fields.read("weights", options.weights);
     fields.read("maxSlope", options.maxSlope);

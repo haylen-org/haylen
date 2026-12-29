@@ -256,7 +256,7 @@ TEST_F(Destruction2DTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) 
 
 TEST_F(Destruction2DTest, FracturesSplitShapesIntoCoveringPieces) {
     const std::vector<std::vector<math::Vec2>> square{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}};
-    const auto pieces = Fracture2D::split(square, {.pieces = 12, .impact = math::Vec2{20.0F, 30.0F}, .seed = 3, .minimumArea = 0.0F});
+    const auto pieces = Fracture2D::split(square, {.pieces = 12, .impact = math::Vec2{20.0F, 30.0F}, .seed = 3, .minPieceArea = 0.0F});
     ASSERT_GE(pieces.size(), 10U);
     float area = 0.0F;
     for (const auto& piece : pieces) {

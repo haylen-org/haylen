@@ -97,12 +97,12 @@ std::pair<std::size_t, std::size_t> Dungeon2D::findClosest(const std::vector<Roo
 
 // Splits the leaf until its parts are small and gives each part a room, joining the closest rooms of the two halves of every split.
 void Dungeon2D::splitLeaf(const Leaf& leaf, const Options& options, math::Random& random, Result& result) {
-    const bool splitsAcross = leaf.width / 2 >= options.minimumLeafSize;
-    const bool splitsDown = leaf.height / 2 >= options.minimumLeafSize;
+    const bool splitsAcross = leaf.width / 2 >= options.minLeafSize;
+    const bool splitsDown = leaf.height / 2 >= options.minLeafSize;
     if (!splitsAcross && !splitsDown) {
-        const int room = options.minimumRoomSize;
-        const int width = random.range(room, std::min(options.maximumRoomSize, leaf.width - options.padding * 2));
-        const int height = random.range(room, std::min(options.maximumRoomSize, leaf.height - options.padding * 2));
+        const int room = options.minRoomSize;
+        const int width = random.range(room, std::min(options.maxRoomSize, leaf.width - options.padding * 2));
+        const int height = random.range(room, std::min(options.maxRoomSize, leaf.height - options.padding * 2));
         const int x = leaf.x + options.padding + random.range(0, leaf.width - options.padding * 2 - width);
         const int y = leaf.y + options.padding + random.range(0, leaf.height - options.padding * 2 - height);
         result.rooms.push_back({x, y, width, height});
@@ -119,12 +119,12 @@ void Dungeon2D::splitLeaf(const Leaf& leaf, const Options& options, math::Random
     Leaf first = leaf;
     Leaf second = leaf;
     if (across) {
-        const int at = random.range(options.minimumLeafSize, leaf.width - options.minimumLeafSize);
+        const int at = random.range(options.minLeafSize, leaf.width - options.minLeafSize);
         first.width = at;
         second.x = leaf.x + at;
         second.width = leaf.width - at;
     } else {
-        const int at = random.range(options.minimumLeafSize, leaf.height - options.minimumLeafSize);
+        const int at = random.range(options.minLeafSize, leaf.height - options.minLeafSize);
         first.height = at;
         second.y = leaf.y + at;
         second.height = leaf.height - at;
@@ -140,9 +140,9 @@ void Dungeon2D::splitLeaf(const Leaf& leaf, const Options& options, math::Random
 }
 
 void Dungeon2D::placeRooms(const Options& options, math::Random& random, Result& result) {
-    for (int attempt = 0; attempt < options.roomAttempts && static_cast<int>(result.rooms.size()) < options.maximumRooms; ++attempt) {
-        const int width = random.range(options.minimumRoomSize, std::min(options.maximumRoomSize, options.width - options.padding * 2));
-        const int height = random.range(options.minimumRoomSize, std::min(options.maximumRoomSize, options.height - options.padding * 2));
+    for (int attempt = 0; attempt < options.roomAttempts && static_cast<int>(result.rooms.size()) < options.maxRooms; ++attempt) {
+        const int width = random.range(options.minRoomSize, std::min(options.maxRoomSize, options.width - options.padding * 2));
+        const int height = random.range(options.minRoomSize, std::min(options.maxRoomSize, options.height - options.padding * 2));
         const Room room{random.range(options.padding, options.width - options.padding - width), random.range(options.padding, options.height - options.padding - height), width, height};
 
         // clang-format off
@@ -185,16 +185,16 @@ void Dungeon2D::joinRooms(math::Random& random, Result& result) {
 }
 
 Dungeon2D::Result Dungeon2D::generate(const Options& options, math::Random& random) {
-    if (options.minimumRoomSize < 1 || options.maximumRoomSize < options.minimumRoomSize || options.padding < 0) {
+    if (options.minRoomSize < 1 || options.maxRoomSize < options.minRoomSize || options.padding < 0) {
         throw std::invalid_argument("Dungeon rooms need a positive minimum size, a maximum size of at least the minimum and a padding of at least zero.");
     }
 
-    if (options.roomAttempts > kMaxRoomAttempts || options.maximumRooms > kMaxRooms) {
+    if (options.roomAttempts > kMaxRoomAttempts || options.maxRooms > kMaxRooms) {
         throw std::invalid_argument("A dungeon takes at most " + std::to_string(kMaxRoomAttempts) + " room attempts and " + std::to_string(kMaxRooms) + " rooms.");
     }
 
-    const std::int64_t smallest = std::int64_t{options.minimumRoomSize} + std::int64_t{options.padding} * 2;
-    if (options.width < smallest || options.height < smallest || (options.method == DungeonMethod2D::Bsp && options.minimumLeafSize < smallest)) {
+    const std::int64_t smallest = std::int64_t{options.minRoomSize} + std::int64_t{options.padding} * 2;
+    if (options.width < smallest || options.height < smallest || (options.method == DungeonMethod2D::Bsp && options.minLeafSize < smallest)) {
         throw std::invalid_argument("The dungeon and its leaves must fit the smallest room with its padding.");
     }
 

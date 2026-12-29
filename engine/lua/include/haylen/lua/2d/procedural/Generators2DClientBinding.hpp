@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3297f4fd4ba41599e5b94684491b86c8c0bd9ed2b1a526b47b7639345709f1cb`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `da965d508596cda4926b55608932f7f066a0bec874afc8830fb27733f6e96ab3`.
 #pragma once
 
 #include <array>
@@ -203,10 +203,10 @@ class Generators2DClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "method", [&] { result.method = haylen::lua::Stack::read<haylen::procedural2d::DungeonMethod2D>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "width", [&] { result.width = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "height", [&] { result.height = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "minimumRoomSize", [&] { result.minimumRoomSize = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maximumRoomSize", [&] { result.maximumRoomSize = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "minimumLeafSize", [&] { result.minimumLeafSize = haylen::lua::Stack::read<std::int32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maximumRooms", [&] { result.maximumRooms = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "minRoomSize", [&] { result.minRoomSize = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxRoomSize", [&] { result.maxRoomSize = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "minLeafSize", [&] { result.minLeafSize = haylen::lua::Stack::read<std::int32_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "maxRooms", [&] { result.maxRooms = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "roomAttempts", [&] { result.roomAttempts = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "padding", [&] { result.padding = haylen::lua::Stack::read<std::int32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "seed", [&] { result.seed = haylen::lua::Stack::read<std::uint64_t>(L, -1); });

@@ -53,7 +53,7 @@ function Terrain:scatterOptions(chunkX, chunkY)
         region = {chunkX * size, chunkY * size, size, size},
         method = 'poisson',
         spacing = 34,
-        maximumSpacing = 150,
+        maxSpacing = 150,
         densityMap = {seed = self.seed + 2, frequency = 0.0012, octaves = 3},
         weights = {2, 1, 1},
         seed = (self.seed * 7919 + chunkX * 92821 + chunkY * 68917) % 2147483647,

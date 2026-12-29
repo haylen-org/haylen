@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 579 of the contract.
+The engine follows version 580 of the contract.
 
 ## The context ai
 
@@ -19192,10 +19192,10 @@ How a dungeon lays out rooms joined by corridors, so every room reaches every ot
 | `method` | `enum<DungeonMethod2D>` | How the rooms are laid out. |
 | `width` | `i32` | The columns of the map. |
 | `height` | `i32` | The rows of the map. |
-| `minimumRoomSize` | `i32` | The smallest side of a room. |
-| `maximumRoomSize` | `i32` | The largest side of a room. |
-| `minimumLeafSize` | `i32` | The smallest side of a part, so `bsp` splits no side shorter than twice this size. |
-| `maximumRooms` | `i32` | The most rooms that `placement` drops. |
+| `minRoomSize` | `i32` | The smallest side of a room. |
+| `maxRoomSize` | `i32` | The largest side of a room. |
+| `minLeafSize` | `i32` | The smallest side of a part, so `bsp` splits no side shorter than twice this size. |
+| `maxRooms` | `i32` | The most rooms that `placement` drops. |
 | `roomAttempts` | `i32` | The positions that `placement` tries. |
 | `padding` | `i32` | The wall cells that keep a room from its part and from other rooms. |
 | `seed` | `u64` | The seed of the random numbers. |

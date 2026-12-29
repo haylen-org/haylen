@@ -29,15 +29,15 @@ class Scatter2D final {
         Poisson,
     };
 
-    // A layer gives its type weights to the points whose biome value lies between its minimum and maximum. Points outside every layer are dropped.
+    // A layer gives its type weights to the points whose biome value lies between its `min` and its `max`. Points outside every layer are dropped.
     using Layer = procedural::ScatterTypes::Layer;
 
-    // The density map returns 0 to 1 at a point. The methods `Random` and `Grid` keep each point with that probability, and `Poisson` spaces points from `spacing` where the map is 1 to `maximumSpacing` where it is 0, so `Poisson` with a density map needs a `maximumSpacing` of at least the spacing. Layers need a biome function, such as fractal noise.
+    // The density map returns 0 to 1 at a point. The methods `Random` and `Grid` keep each point with that probability, and `Poisson` spaces points from `spacing` where the map is 1 to `maxSpacing` where it is 0, so `Poisson` with a density map needs a `maxSpacing` of at least the spacing. Layers need a biome function, such as fractal noise.
     struct Options {
         Method method = Method::Random;
         float density = 0.001F;
         float spacing = 32.0F;
-        float maximumSpacing = 0.0F;
+        float maxSpacing = 0.0F;
         float jitter = 1.0F;
         int attempts = 30;
         std::function<float(math::Vec2)> densityMap{};
@@ -52,7 +52,7 @@ class Scatter2D final {
         std::uint32_t type = 0;
     };
 
-    // Throws `std::invalid_argument` for a density that is negative or not finite, a spacing that is not positive and finite, a region whose edges are not finite, a Poisson density map without a `maximumSpacing` of at least the spacing, a region that would need more than 16777216 points or Poisson grid cells, layers without a biome function, a biome function without layers, or weights that `math::WeightedChoice` rejects.
+    // Throws `std::invalid_argument` for a density that is negative or not finite, a spacing that is not positive and finite, a region whose edges are not finite, a Poisson density map without a `maxSpacing` of at least the spacing, a region that would need more than 16777216 points or Poisson grid cells, layers without a biome function, a biome function without layers, or weights that `math::WeightedChoice` rejects.
     [[nodiscard]] static std::vector<Point> generate(const Region2D& region, const Options& options, math::Random& random);
 
   private:

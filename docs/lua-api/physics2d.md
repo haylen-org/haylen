@@ -194,7 +194,7 @@ Cells that meet near the impact point can leave slivers thinner than the simulat
 | `pieces` | integer | `8` | Number of cells. A value outside 1 to 1024 raises `A fracture makes from 1 to 1024 pieces.`. |
 | `impact` | Vec2 | `nil` | Point in world units where the pieces get smaller. |
 | `seed` | integer | `0` | Seed of the random points. |
-| `minimumArea` | number | `4` | Pieces smaller than this are dropped. |
+| `minPieceArea` | number | `4` | Pieces smaller than this are dropped. |
 
 ```lua
 local physics2d = require('haylen.physics2d')

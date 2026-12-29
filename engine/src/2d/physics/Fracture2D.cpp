@@ -67,7 +67,7 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
                 }
             }
 
-            if (math::Polygon2D::getArea(piece) >= options.minimumArea) {
+            if (math::Polygon2D::getArea(piece) >= options.minPieceArea) {
                 pieces.push_back(std::move(piece));
             }
         }

@@ -13,10 +13,10 @@ local Scatter = haylen.class('Scatter', AlgorithmTest)
 
 Scatter.code = [[
 local points = procedural2d.scatterAsync({  -- Points of x, y and a type from 1.
-    region = {polygon = island}, method = 'poisson', spacing = 22, maximumSpacing = 90, weights = {3, 2, 1, 2},
+    region = {polygon = island}, method = 'poisson', spacing = 22, maxSpacing = 90, weights = {3, 2, 1, 2},
     densityMap = {seed = 1, frequency = 0.004}, biome = {seed = 8, frequency = 0.003},
     exclude = {{center = {-300, -60}, radius = 110}, {60, -200, 220, 150}},
-    layers = {{minimum = -1, maximum = 0, weights = {5, 3, 0, 0}}, {minimum = 0, maximum = 1, weights = {0, 1, 2, 4}}},
+    layers = {{min = -1, max = 0, weights = {5, 3, 0, 0}}, {min = 0, max = 1, weights = {0, 1, 2, 4}}},
 }):await()]]
 
 local kIsland = {{-700, -120}, {-560, -340}, {-200, -390}, {160, -330}, {520, -380}, {720, -160}, {640, 160}, {700, 330}, {300, 390}, {-120, 330}, {-480, 380}, {-720, 200}}
@@ -73,7 +73,7 @@ function Scatter:describe()
         description.jitter = 0.8
     else
         description.spacing = 22 / math.sqrt(options.density)
-        description.maximumSpacing = 90 / math.sqrt(options.density)
+        description.maxSpacing = 90 / math.sqrt(options.density)
         description.densityMap = {seed = options.seed, frequency = 0.004}
     end
     if options.exclude then
@@ -81,7 +81,7 @@ function Scatter:describe()
     end
     if options.biomes then
         description.biome = {seed = options.seed + 7, frequency = 0.003, octaves = 3}
-        description.layers = {{minimum = -1, maximum = 0, weights = {5, 3, 0, 0}}, {minimum = 0, maximum = 1, weights = {0, 1, 2, 4}}}
+        description.layers = {{min = -1, max = 0, weights = {5, 3, 0, 0}}, {min = 0, max = 1, weights = {0, 1, 2, 4}}}
     end
     return description
 end

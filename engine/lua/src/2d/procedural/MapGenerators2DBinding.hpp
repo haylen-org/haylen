@@ -27,7 +27,7 @@ class MapGenerators2DBinding final {
   private:
     static constexpr std::array<std::string_view, 9> kCaveFields{"width", "height", "fillChance", "steps", "birthLimit", "survivalLimit", "solidBorder", "seed", "random"};
     static constexpr std::array<std::string_view, 7> kWalkFields{"width", "height", "coverage", "walkers", "maxSteps", "seed", "random"};
-    static constexpr std::array<std::string_view, 11> kDungeonFields{"method", "width", "height", "minimumRoomSize", "maximumRoomSize", "minimumLeafSize", "maximumRooms", "roomAttempts", "padding", "seed", "random"};
+    static constexpr std::array<std::string_view, 11> kDungeonFields{"method", "width", "height", "minRoomSize", "maxRoomSize", "minLeafSize", "maxRooms", "roomAttempts", "padding", "seed", "random"};
     static constexpr std::array<std::string_view, 5> kMazeFields{"width", "height", "algorithm", "seed", "random"};
     static constexpr std::array<std::string_view, 12> kCollapseFields{"tiles", "weights", "allow", "sample", "periodicSample", "width", "height", "periodic", "attempts", "fixed", "seed", "random"};
     static constexpr std::array<std::string_view, 5> kRulesFields{"tiles", "weights", "allow", "sample", "periodicSample"};

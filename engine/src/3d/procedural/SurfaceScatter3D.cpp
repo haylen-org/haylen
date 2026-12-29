@@ -263,8 +263,8 @@ void SurfaceScatter3D::check(const Surface& surface, const Options& options) {
     if (!(options.density >= 0.0F) || !std::isfinite(options.density) || !(options.spacing > 0.0F) || !std::isfinite(options.spacing)) {
         throw std::invalid_argument("Scattering needs a finite density of at least zero and a finite positive spacing.");
     }
-    if (options.maximumSpacing != 0.0F && (!(options.maximumSpacing >= options.spacing) || !std::isfinite(options.maximumSpacing))) {
-        throw std::invalid_argument("The \"maximumSpacing\" of a scatter must be finite and at least its spacing.");
+    if (options.maxSpacing != 0.0F && (!(options.maxSpacing >= options.spacing) || !std::isfinite(options.maxSpacing))) {
+        throw std::invalid_argument("The \"maxSpacing\" of a scatter must be finite and at least its spacing.");
     }
     if (options.biome && options.layers.empty()) {
         throw std::invalid_argument("The biome of a scatter picks a layer, so it needs \"layers\".");
@@ -302,7 +302,7 @@ std::vector<SurfaceScatter3D::Instance> SurfaceScatter3D::generate(const Surface
 
     std::vector<Spots::Spot> kept;
     if (isPoisson) {
-        const float largest = std::max(options.spacing, options.maximumSpacing);
+        const float largest = std::max(options.spacing, options.maxSpacing);
         const auto candidates = static_cast<std::uint64_t>(expected) * static_cast<std::uint64_t>(options.attempts);
         Neighbors neighbors(options.spacing, largest, expected);
         for (std::uint64_t candidate = 0; candidate < candidates; ++candidate) {
@@ -311,7 +311,7 @@ std::vector<SurfaceScatter3D::Instance> SurfaceScatter3D::generate(const Surface
                 continue;
             }
 
-            const float distance = options.maximumSpacing > 0.0F ? math::Math::lerp(largest, options.spacing, spot->share) : options.spacing;
+            const float distance = options.maxSpacing > 0.0F ? math::Math::lerp(largest, options.spacing, spot->share) : options.spacing;
             if (neighbors.isFree(spot->position, distance)) {
                 neighbors.add(spot->position, distance);
                 kept.push_back(*spot);
@@ -328,7 +328,7 @@ std::vector<SurfaceScatter3D::Instance> SurfaceScatter3D::generate(const Surface
         }
     }
 
-    const bool isThinned = !isPoisson || options.maximumSpacing == 0.0F;
+    const bool isThinned = !isPoisson || options.maxSpacing == 0.0F;
     std::vector<Instance> instances;
     for (const Spots::Spot& spot : kept) {
         if (isThinned && spot.share < 1.0F && !random.chance(spot.share)) {

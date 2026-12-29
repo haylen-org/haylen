@@ -261,8 +261,8 @@ function Forest.plant(renderWorld, terrain, side, spacing, kinds)
         local half = (side - 1) * spacing / 2
         local batches = procedural3d.scatterAsync({
             ground = {heights = terrain:heights(), width = side, depth = side, spacing = spacing, origin = {-half, 0, -half}},
-            method = 'poisson', spacing = 3, maximumSpacing = 12, densityMap = {seed = 5, frequency = 0.02},
-            layers = {{maximum = 25, weights = {3, 1}}, {minimum = 25, maximum = 45, weights = {0, 0, 1}}},
+            method = 'poisson', spacing = 3, maxSpacing = 12, densityMap = {seed = 5, frequency = 0.02},
+            layers = {{max = 25, weights = {3, 1}}, {min = 25, max = 45, weights = {0, 0, 1}}},
             maxSlope = math.rad(35), minScale = 0.8, maxScale = 1.3, regionSize = 64, seed = 5,
         }):await()
         for _, batch in ipairs(batches) do

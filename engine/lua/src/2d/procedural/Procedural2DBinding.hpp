@@ -34,8 +34,8 @@ class Procedural2DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 3> kCircleFields{"center", "radius", "innerRadius"};
-    static constexpr std::array<std::string_view, 14> kScatterFields{"region", "method", "density", "spacing", "maximumSpacing", "jitter", "attempts", "densityMap", "exclude", "weights", "biome", "layers", "seed", "random"};
-    static constexpr std::array<std::string_view, 3> kLayerFields{"minimum", "maximum", "weights"};
+    static constexpr std::array<std::string_view, 14> kScatterFields{"region", "method", "density", "spacing", "maxSpacing", "jitter", "attempts", "densityMap", "exclude", "weights", "biome", "layers", "seed", "random"};
+    static constexpr std::array<std::string_view, 3> kLayerFields{"min", "max", "weights"};
     static constexpr std::array<std::string_view, 4> kNoiseFields{"seed", "frequency", "octaves", "gain"};
     static constexpr std::array<std::string_view, 4> kKinds{"rect", "circle", "ring", "polygon"};
 

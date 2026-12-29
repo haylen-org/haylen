@@ -233,7 +233,7 @@ int Destruction2DBinding::explode(lua_State* L) {
     return 1;
 }
 
-// Breaks a body with `fracture(body, {pieces, impact, seed, minimumArea})` and returns its pieces.
+// Breaks a body with `fracture(body, {pieces, impact, seed, minPieceArea})` and returns its pieces.
 int Destruction2DBinding::fracture(lua_State* L) {
     const haylen::physics2d::Body2D body = lua::Userdata::check<ScriptedHandle2D<haylen::physics2d::Body2D>>(L, 1).handle;
     haylen::physics2d::Fracture2D::Options options;
@@ -243,7 +243,7 @@ int Destruction2DBinding::fracture(lua_State* L) {
         fields.read("pieces", options.pieces);
         fields.read("impact", options.impact);
         fields.read("seed", options.seed);
-        fields.read("minimumArea", options.minimumArea);
+        fields.read("minPieceArea", options.minPieceArea);
     }
 
     const std::vector<haylen::physics2d::Body2D> pieces = haylen::physics2d::Fracture2D::shatter(body, options);
@@ -260,7 +260,7 @@ int Destruction2DBinding::splitPolygon(lua_State* L) {
         fields.read("pieces", options.pieces);
         fields.read("impact", options.impact);
         fields.read("seed", options.seed);
-        fields.read("minimumArea", options.minimumArea);
+        fields.read("minPieceArea", options.minPieceArea);
     }
 
     lua::Stack::push(L, haylen::physics2d::Fracture2D::split(lua::math::Polygon2DBinding::readShape(L, 1), options));

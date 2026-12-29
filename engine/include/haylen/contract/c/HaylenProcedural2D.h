@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `f5ee41299d0235c6f18d20fe98d11d8920f7ebe89bd28258dc14eabe441f8cfe`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `86e7751f17b4179e37e04bf56e007d986eb2cba0c01e8c68a9cef76c4f03e2c6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -63,10 +63,10 @@ typedef struct HaylenProcedural2DGenerators2DDungeonOptions {
     uint32_t method;
     int32_t width;
     int32_t height;
-    int32_t minimumRoomSize;
-    int32_t maximumRoomSize;
-    int32_t minimumLeafSize;
-    int32_t maximumRooms;
+    int32_t minRoomSize;
+    int32_t maxRoomSize;
+    int32_t minLeafSize;
+    int32_t maxRooms;
     int32_t roomAttempts;
     int32_t padding;
     uint64_t seed;

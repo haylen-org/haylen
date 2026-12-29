@@ -557,13 +557,13 @@ Spreads things such as trees, stones and grass over a surface, evenly by its are
 | `method` | string | `'random'` | The method `'random'` places `density` things on each square meter at random. The method `'poisson'` keeps them at least `spacing` meters apart, in a straight line, until few gaps stay. |
 | `density` | number | `1` | Things on each square meter for `'random'`. |
 | `spacing` | number | `1` | The smallest distance for `'poisson'`, in meters. |
-| `maximumSpacing` | number | `0` | The distance for `'poisson'` where the share of the `mask` and the `densityMap` is close to 0. Without it, the share thins the things as it does for `'random'`. |
+| `maxSpacing` | number | `0` | The distance for `'poisson'` where the share of the `mask` and the `densityMap` is close to 0. Without it, the share thins the things as it does for `'random'`. |
 | `attempts` | integer | `30` | How hard `'poisson'` looks for gaps, from 1 to 1000. |
 | `mask` | FloatBuffer or list | none | A share from 0 to 1 for each vertex of the mesh or each height of the ground, such as a painted path. |
 | `densityMap` | function or noise table | none | A share from 0 to 1 at each place. |
 | `exclude` | list | `{}` | The `Box3D` and `Sphere3D` zones that stay empty. |
 | `weights` | list of numbers | `{}` | The weight of each type. Without weights, everything has type 1. |
-| `layers` | list | `{}` | A list of `{minimum, maximum, weights}` tables. A thing takes the weights of the first layer that holds its height, and nothing stands outside every layer. A layer without a `minimum` or a `maximum` has no end there. |
+| `layers` | list | `{}` | A list of `{min, max, weights}` tables. A thing takes the weights of the first layer that holds its height, and nothing stands outside every layer. A layer without a `min` or a `max` has no end there. |
 | `biome` | function or noise table | none | A value at each place that picks the layer, in place of the height. It needs `layers`. |
 | `maxSlope` | number | `math.pi / 2` | The steepest ground that carries something, in radians from the level ground. The value `math.pi` also takes ceilings. |
 | `minScale`, `maxScale` | number | `1` | The range of the scale of each thing. |
@@ -1476,7 +1476,7 @@ A `MeshData3D` whose attributes, indices or submeshes do not fit together raises
 | `The spacing of the ground of a scatter must be above 0 and finite.` | A `spacing` of the `ground` that is not above 0. |
 | `The surface of a scatter needs an area above 0 and finite places.` | A mesh without triangles, or a height that is not finite. |
 | `Scattering needs a finite density of at least zero and a finite positive spacing.` | A `density` below 0 or a `spacing` that is not above 0. |
-| `The "maximumSpacing" of a scatter must be finite and at least its spacing.` | A `maximumSpacing` below the `spacing`. |
+| `The "maxSpacing" of a scatter must be finite and at least its spacing.` | A `maxSpacing` below the `spacing`. |
 | `Poisson sampling needs between 1 and 1000 attempts.` | An `attempts` out of its range. |
 | `Poisson sampling draws up to 1073741824 places over a surface, so it needs fewer attempts or a larger spacing.` | Too many `attempts` for the area. |
 | `Scattering over this surface would need more than 16777216 points, so the density must be lower or the spacing larger.` | Too many things for one call. |

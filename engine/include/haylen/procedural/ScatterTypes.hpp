@@ -16,10 +16,10 @@ namespace haylen::procedural {
 // Picks what stands at each point of a scatter by weight, optionally with the weights of the layer that holds a value of the point, such as a biome or a height, for the scatters of both dimensions.
 class ScatterTypes final {
   public:
-    // A layer gives its weights to the points whose value lies between its minimum and maximum.
+    // A layer gives its weights to the points whose value lies between its `min` and its `max`.
     struct Layer {
-        float minimum = -1.0F;
-        float maximum = 1.0F;
+        float min = -1.0F;
+        float max = 1.0F;
         std::vector<float> weights{};
     };
 
@@ -31,8 +31,8 @@ class ScatterTypes final {
 
   private:
     struct Range {
-        float minimum = 0.0F;
-        float maximum = 0.0F;
+        float min = 0.0F;
+        float max = 0.0F;
         math::WeightedChoice choice;
     };
 

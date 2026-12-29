@@ -66,7 +66,7 @@ TEST_F(Procedural2DTest, ScattersPointsWithTypesAndMaps) {
             seed = 2,
             biome = {seed = 4, frequency = 0.01},
             densityMap = function(point) return point.x < 200 and 1 or 0 end,
-            layers = {{minimum = -1, maximum = 0, weights = {1, 0}}, {minimum = 0, maximum = 1, weights = {0, 1}}},
+            layers = {{min = -1, max = 0, weights = {1, 0}}, {min = 0, max = 1, weights = {0, 1}}},
         })
         right = 0
         for _, point in ipairs(biomes) do
@@ -82,7 +82,7 @@ TEST_F(Procedural2DTest, ScattersPointsWithTypesAndMaps) {
     EXPECT_NE(lua("procedural2d.scatter({region = {0, 0, 10, 10}, densityMap = 0.5})").find("The \"densityMap\" option takes a function or a noise table."), std::string::npos);
     EXPECT_NE(lua("procedural2d.scatterAsync({region = {0, 0, 10, 10}, biome = 'forest'})").find("The \"biome\" option takes a function or a noise table."), std::string::npos);
     EXPECT_NE(lua("procedural2d.scatter({region = {0, 0, 10, 10}, densityMap = {octaves = 1000000000}})").find("The octaves must be a whole number from 1 to 16."), std::string::npos);
-    EXPECT_NE(lua("procedural2d.scatter({region = {0, 0, 100, 100}, method = 'poisson', spacing = 10, densityMap = {seed = 1}})").find("maximumSpacing"), std::string::npos);
+    EXPECT_NE(lua("procedural2d.scatter({region = {0, 0, 100, 100}, method = 'poisson', spacing = 10, densityMap = {seed = 1}})").find("maxSpacing"), std::string::npos);
     EXPECT_NE(lua("procedural2d.scatter({region = {0, 0, 100, 100}, method = 'grid', spacing = 0 / 0})").find("finite positive spacing"), std::string::npos);
 
     await("procedural2d.scatterAsync({region = {0, 0, 100, 100}, density = 0.01, seed = 5, densityMap = {seed = 1}})");

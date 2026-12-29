@@ -67,12 +67,12 @@ class SurfaceScatter3D final {
     using Layer = procedural::ScatterTypes::Layer;
     using Exclusion = std::variant<math::Sphere3D, math::Box3D>;
 
-    // The mask holds a share from 0 to 1 for each vertex, and the density map returns one at a point. Together they thin the points: `Random` keeps each one with that probability, and `Poisson` spaces points from `spacing` where the share is 1 to `maximumSpacing` where it is close to 0, or keeps them by it without a `maximumSpacing`. Nothing stands where the share is 0. The layers take their value from the biome function, or from the height of the point without one. The slope runs in radians from the ground that faces up, and an instance leans with the surface or stands up, moved along its own up axis by the offset in meters.
+    // The mask holds a share from 0 to 1 for each vertex, and the density map returns one at a point. Together they thin the points: `Random` keeps each one with that probability, and `Poisson` spaces points from `spacing` where the share is 1 to `maxSpacing` where it is close to 0, or keeps them by it without a `maxSpacing`. Nothing stands where the share is 0. The layers take their value from the biome function, or from the height of the point without one. The slope runs in radians from the ground that faces up, and an instance leans with the surface or stands up, moved along its own up axis by the offset in meters.
     struct Options {
         Method method = Method::Random;
         float density = 1.0F;
         float spacing = 1.0F;
-        float maximumSpacing = 0.0F;
+        float maxSpacing = 0.0F;
         int attempts = 30;
         std::span<const float> mask{};
         std::function<float(math::Vec3)> densityMap{};

@@ -144,7 +144,7 @@ haylen::procedural2d::Scatter2D::Options Procedural2DBinding::readScatter(lua_St
     indexFields.read("method", options.method);
     indexFields.read("density", options.density);
     indexFields.read("spacing", options.spacing);
-    indexFields.read("maximumSpacing", options.maximumSpacing);
+    indexFields.read("maxSpacing", options.maxSpacing);
     indexFields.read("jitter", options.jitter);
     indexFields.read("attempts", options.attempts);
     indexFields.read("weights", options.weights);
@@ -192,8 +192,8 @@ haylen::procedural2d::Scatter2D::Options Procedural2DBinding::readScatter(lua_St
             lua::Table::requireItemType(L, "layers", layer, LUA_TTABLE);
             const lua::Options layerFields(L, -1, {kLayerFields});
             haylen::procedural2d::Scatter2D::Layer& entry = options.layers.emplace_back();
-            layerFields.read("minimum", entry.minimum);
-            layerFields.read("maximum", entry.maximum);
+            layerFields.read("min", entry.min);
+            layerFields.read("max", entry.max);
             layerFields.read("weights", entry.weights);
             lua_pop(L, 1);
         }

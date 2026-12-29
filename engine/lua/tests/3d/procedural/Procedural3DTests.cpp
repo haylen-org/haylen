@@ -186,7 +186,7 @@ TEST_F(Procedural3DTest, ScattersOverAGroundAndOverAMesh) {
         heights = {}
         for z = 0, 20 do for x = 0, 20 do heights[#heights + 1] = x * 0.25 end end
         house = m.box3d({6, -10, 6}, {10, 10, 10})
-        wood = {ground = {heights = heights, width = 21, depth = 21, origin = {0, 1, 0}}, method = 'poisson', spacing = 0.8, layers = {{maximum = 3, weights = {1}}, {minimum = 3, weights = {0, 1}}}, exclude = {house, m.sphere3d({0, 1, 0}, 2)}, regionSize = 10, seed = 4}
+        wood = {ground = {heights = heights, width = 21, depth = 21, origin = {0, 1, 0}}, method = 'poisson', spacing = 0.8, layers = {{max = 3, weights = {1}}, {min = 3, weights = {0, 1}}}, exclude = {house, m.sphere3d({0, 1, 0}, 2)}, regionSize = 10, seed = 4}
         batches = procedural3d.scatter(wood)
         later = procedural3d.scatterAsync(wood)
         inside, wrong, total = 0, 0, 0

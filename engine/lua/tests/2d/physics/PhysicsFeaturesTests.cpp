@@ -169,7 +169,7 @@ TEST_F(PhysicsFeatures2DTest, CarvesTerrainAndBreaksBodies) {
     fixture.runLua(R"(
         glass = world:addBody({position = {300, -200}, shape = physics2d.newBox({60, 40})})
         pieces = physics2d.fracture(glass, {pieces = 6, impact = {310, -200}, seed = 3})
-        parts = physics2d.splitPolygon({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {pieces = 5, seed = 2, minimumArea = 0})
+        parts = physics2d.splitPolygon({{0, 0}, {100, 0}, {100, 100}, {0, 100}}, {pieces = 5, seed = 2, minPieceArea = 0})
         area = 0
         for _, part in ipairs(parts) do area = area + require('haylen.math').polygon.area(part) end
     )");

@@ -14,12 +14,12 @@ namespace haylen::physics2d {
 class Fracture2D final {
   public:
     static constexpr int kMaxPieces = 1024;
-    // The cells grow around random points inside the shape, which gather around the impact point when there is one. Pieces smaller than `minimumArea` are dropped.
+    // The cells grow around random points inside the shape, which gather around the impact point when there is one. Pieces smaller than `minPieceArea` are dropped.
     struct Options {
         int pieces = 8;
         std::optional<math::Vec2> impact{};
         std::uint64_t seed = 0;
-        float minimumArea = 4.0F;
+        float minPieceArea = 4.0F;
     };
 
     // Splits a shape, given as outlines like `math::Polygon2D` takes them, into pieces that together cover it. Each piece is a shape of its own. Throws `std::invalid_argument` when `pieces` is below 1.

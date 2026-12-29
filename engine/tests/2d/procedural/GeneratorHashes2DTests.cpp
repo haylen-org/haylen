@@ -90,7 +90,7 @@ class GeneratorHashes2DTest : public ::testing::Test {
         const math::Noise2D noise(4);
         math::Random random(12);
         const auto share = [noise](math::Vec2 point) { return noise.fractal(point.x * 0.01F, point.y * 0.01F, {.octaves = 3}) * 0.5F + 0.5F; };
-        const std::vector<Scatter2D::Point> points = Scatter2D::generate(Region2D::polygon(outline), {.method = Scatter2D::Method::Poisson, .spacing = 14.0F, .maximumSpacing = 40.0F, .densityMap = share, .exclusions = {Region2D::ring({400.0F, 300.0F}, 50.0F, 90.0F)}, .weights = {3.0F, 1.0F}}, random);
+        const std::vector<Scatter2D::Point> points = Scatter2D::generate(Region2D::polygon(outline), {.method = Scatter2D::Method::Poisson, .spacing = 14.0F, .maxSpacing = 40.0F, .densityMap = share, .exclusions = {Region2D::ring({400.0F, 300.0F}, 50.0F, 90.0F)}, .weights = {3.0F, 1.0F}}, random);
         core::Fnv1a<std::uint64_t> hash;
         for (const Scatter2D::Point& point : points) {
             mix(hash, point.position);
