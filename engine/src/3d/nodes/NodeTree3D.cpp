@@ -429,9 +429,9 @@ void NodeTree3D::moveSlot(std::uint32_t index, std::int32_t parent, bool keepWor
     const math::Vec3 worldScale = moving.worldScale;
     if (keepWorld && parent != kNone) {
         const Slot& holder = slots[static_cast<std::size_t>(parent)];
-        const bool placed = !moving.inheritance.position || (holder.world.isInvertible() && holder.world.getAffineInverse().apply(worldPosition).isFinite());
-        const bool sized = !moving.inheritance.scale || (worldScale / holder.worldScale).isFinite();
-        if (!placed || !sized) {
+        const bool keepsPosition = !moving.inheritance.position || (holder.world.isInvertible() && holder.world.getAffineInverse().apply(worldPosition).isFinite());
+        const bool keepsScale = !moving.inheritance.scale || (worldScale / holder.worldScale).isFinite();
+        if (!keepsPosition || !keepsScale) {
             throw std::invalid_argument("A node cannot keep its place in the world under a parent scaled to nothing.");
         }
     }

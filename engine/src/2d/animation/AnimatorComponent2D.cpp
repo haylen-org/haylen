@@ -572,14 +572,14 @@ void AnimatorComponent2D::Entry::setBlend(std::optional<Animator2D::Blend> value
 }
 
 void AnimatorComponent2D::Entry::queueTracks() const {
-    const std::span<const math::Vec4> values = pose->getChannels();
+    const std::span<const math::Vec4> channels = pose->getChannels();
     for (std::size_t index = 0; index < tracks->size(); ++index) {
         const animation::AnimationPlugin::Track& track = (*tracks)[index];
         if (track.lifetime.isEnded()) {
             throw std::logic_error(std::format("The animation track \"{}\" left its registry while the animator of \"{}\" still played it. Remove a track once the animators that play it ended.", track.name, node.getPath()));
         }
 
-        queue->trackValues.push_back({.listeners = listeners, .node = node, .skeleton = skeleton, .tracks = tracks, .channel = index, .value = values[index]});
+        queue->trackValues.push_back({.listeners = listeners, .node = node, .skeleton = skeleton, .tracks = tracks, .channel = index, .value = channels[index]});
     }
 }
 
