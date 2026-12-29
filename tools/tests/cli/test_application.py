@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -9,6 +10,7 @@ from haylen.cli.application import Application
 from haylen.cli.commands.plugin_list import PluginListCommand
 from haylen.cli.terminated import Terminated
 from haylen.core.errors.invalid_option_error import InvalidOptionError
+from haylen.core.host import Host
 from haylen.core.repository import Repository
 
 
@@ -37,15 +39,25 @@ class ApplicationTest:
             raise PermissionError(13, "Permission denied", "haylen.lock")
 
         monkeypatch.setattr(PluginListCommand, "run", refused)
-        monkeypatch.setattr(Repository, "LOGS", tmp_path)
-        monkeypatch.setattr(Terminated, "install", lambda: None)
-        monkeypatch.setattr(sys, "argv", ["haylen", *words])
-        monkeypatch.setattr(sys.stdout, "reconfigure", lambda **_: None, raising=False)
-        monkeypatch.setattr(sys.stderr, "reconfigure", lambda **_: None, raising=False)
-
         with pytest.raises(SystemExit) as ended:
-            Application.main()
+            self.start(words, tmp_path, monkeypatch)
         assert ended.value.code == status
         printed = json.loads(capsys.readouterr().out)
         assert printed["ok"] is False
         assert printed["error"]["code"] == code
+
+    @pytest.mark.parametrize(("system", "jobs"), [("linux", "-j3"), ("windows", None)])
+    def test_the_make_of_openssl_takes_the_jobs_of_the_build(self, system: str, jobs: str | None, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        monkeypatch.setattr(os, "environ", {"CMAKE_BUILD_PARALLEL_LEVEL": "64"})
+        monkeypatch.setattr(Host, "system", lambda: system)
+        monkeypatch.setattr(PluginListCommand, "run", lambda *_: {})
+        self.start(["--jobs", "3", "--json", "plugin", "list", "."], tmp_path, monkeypatch)
+        assert os.environ == ({"MAKEFLAGS": jobs} if jobs else {})
+
+    def start(self, words: list[str], logs: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(Repository, "LOGS", logs)
+        monkeypatch.setattr(Terminated, "install", lambda: None)
+        monkeypatch.setattr(sys, "argv", ["haylen", *words])
+        monkeypatch.setattr(sys.stdout, "reconfigure", lambda **_: None, raising=False)
+        monkeypatch.setattr(sys.stderr, "reconfigure", lambda **_: None, raising=False)
+        Application.main()

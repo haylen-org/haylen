@@ -41,8 +41,10 @@ class Application:
         terminal = Terminal(sys.stdout, sys.stderr, os.environ, Repository.LOGS / f"{'-'.join(command.PATH)}.log", structured=arguments.json)
         terminal.verbose = arguments.verbose
         terminal.log.unlink(missing_ok=True)
-        # The OpenSSL build that Varn adds runs as many jobs as `CMAKE_BUILD_PARALLEL_LEVEL` named when its tree was configured, so every build keeps to its `--jobs` without it.
+        # OpenSSL builds with its own `make` as one step of the build, which takes the jobs of `--jobs` from `MAKEFLAGS` when it runs. The variable `CMAKE_BUILD_PARALLEL_LEVEL` would write a number of jobs into the tree instead, and another number would build OpenSSL again. The `nmake` of Windows knows no jobs.
         os.environ.pop("CMAKE_BUILD_PARALLEL_LEVEL", None)
+        if Host.system() != "windows":
+            os.environ["MAKEFLAGS"] = f"-j{arguments.jobs}"
         clock = Clock()
         session = CommandSession(ToolingContext(terminal, Process(terminal, clock), clock, arguments.jobs, os.environ, arguments.keep_going), arguments.json)
 
