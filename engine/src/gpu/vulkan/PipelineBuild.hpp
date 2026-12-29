@@ -19,12 +19,13 @@ class PipelineCache;
 // A graphics pipeline ready to be created: its description and what the device resolved for it on the frame thread, its shader modules, its layout and the attachments it draws into. It holds a copy of all it reads, so any thread creates the pipeline while the device keeps the modules, the layout and the render pass.
 class PipelineBuild final {
   public:
-    // The modules of the stages with their entry points, and the specialization constants that both take.
+    // The modules of the stages with their entry points and the name of their program, and the specialization constants that both take.
     struct Stages {
         VkShaderModule vertex = VK_NULL_HANDLE;
         VkShaderModule fragment = VK_NULL_HANDLE;
         std::string vertexEntry;
         std::string fragmentEntry;
+        std::string program;
         std::vector<VkSpecializationMapEntry> constants;
         std::vector<VkBool32> constantValues;
     };

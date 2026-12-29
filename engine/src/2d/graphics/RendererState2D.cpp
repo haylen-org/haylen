@@ -1395,7 +1395,7 @@ RendererState2D::Targets RendererState2D::describeTargets(std::uint8_t blend, Pa
 }
 
 // Every input of the layout reads the vertex attribute of the program that has its name, wherever the compiler placed it.
-graphics::GpuObject<gpu::Device::Pipeline> RendererState2D::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::string_view label, std::uint8_t features) {
+graphics::GpuObject<gpu::Device::Pipeline> RendererState2D::makePipeline(const graphics::Shader& package, std::string_view programName, gpu::Device::Program made, Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& passLayout, std::uint8_t features) {
     const Layout layout = describeLayout(program, features);
     const Targets targets = describeTargets(blend, target, passLayout);
     std::array<gpu::Device::VertexAttribute, gpu::Device::kMaxAttributes> attributes{};
@@ -1412,6 +1412,7 @@ graphics::GpuObject<gpu::Device::Pipeline> RendererState2D::makePipeline(const g
     }
 
     const bool swapchain = target == PassTarget2D::Swapchain || target == PassTarget2D::TransparentSwapchain;
+    const std::string label = std::format("{}/{}", package.getName(), programName);
     return device.makePipeline({
         .program = made,
         .buffers = std::span(layout.buffers.data(), layout.bufferCount),
@@ -1521,7 +1522,7 @@ gpu::Device::Pipeline RendererState2D::addPipeline(Program2D program, std::uint8
     const bool lit = target == PassTarget2D::LitScene;
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];
     const graphics::Shader::Program& made = getProgram(program, lit, features);
-    graphics::GpuObject<gpu::Device::Pipeline> created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, "haylen-pipeline", features);
+    graphics::GpuObject<gpu::Device::Pipeline> created = makePipeline(packages[source.package], getProgramName(program, lit, features), made.program.get(), program, blend, target, layout, features);
     return pipelines.insert_or_assign(pipelineKey(program, blend, target, layout, features), std::move(created)).first->second.get();
 }
 
@@ -1590,8 +1591,7 @@ gpu::Device::Pipeline RendererState2D::getMaterialPipeline(MaterialResource2D& m
 
     const std::string& programName = material.getProgram(materialVariant(program, target));
     const graphics::Shader::Program& made = getMaterialProgram(material, program, target);
-    const std::string label = std::format("{}/{}", shader.getName(), programName);
-    return shader.keepPipeline(key, makePipeline(shader, programName, made.program.get(), program, blend, target, layout, label));
+    return shader.keepPipeline(key, makePipeline(shader, programName, made.program.get(), program, blend, target, layout));
 }
 
 // The buffer it grows from goes to the graveyard of the device, since the frames in flight may still read it.

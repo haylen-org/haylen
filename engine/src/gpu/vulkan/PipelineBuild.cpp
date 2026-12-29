@@ -102,7 +102,7 @@ VkPipeline PipelineBuild::create(PipelineCache& cache) const {
         .basePipelineIndex = 0,
     };
     VkPipeline pipeline = VK_NULL_HANDLE;
-    Context::check(cache.make(info, pipeline), std::format("make the pipeline \"{}\"", desc.label));
+    Context::check(cache.make(info, pipeline), std::format("make the pipeline \"{}\" of the program \"{}\"", desc.label, stages.program));
     return pipeline;
 }
 

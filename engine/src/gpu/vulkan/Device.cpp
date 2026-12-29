@@ -2021,7 +2021,7 @@ PipelineBuild Device::prepareBuild(std::shared_ptr<const StoredPipeline> stored,
         targets.renderPass = renderPasses.getRenderPass(key);
     }
 
-    PipelineBuild::Stages stages{.vertex = program.vertex, .fragment = program.fragment, .vertexEntry = program.vertexEntry, .fragmentEntry = program.fragmentEntry, .constants = program.constants, .constantValues = program.constantValues};
+    PipelineBuild::Stages stages{.vertex = program.vertex, .fragment = program.fragment, .vertexEntry = program.vertexEntry, .fragmentEntry = program.fragmentEntry, .program = program.label, .constants = program.constants, .constantValues = program.constantValues};
     return {std::move(stored), std::move(stages), targets, layout, capabilities.independentBlend};
 }
 
