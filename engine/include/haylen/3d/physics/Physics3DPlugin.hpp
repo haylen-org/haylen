@@ -102,7 +102,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     // The physics world of a world of nodes while it is not destroyed, or null.
     [[nodiscard]] std::shared_ptr<PhysicsWorld3D> findWorld(const nodes::World& world) const;
 
-    // Makes a shape with the selected backend. Throws as `Backend3D::createShape` does.
+    // Makes a shape with the selected backend, on the frame thread, which alone may ask which backend is selected. A decoder or a job, which runs on a worker, takes the backend there first with `getBackends().getSelected().shared_from_this()`, holds it and calls its `Backend3D::createShape`, which is safe on any thread. Throws as that does.
     [[nodiscard]] std::shared_ptr<const CollisionShape3D> createShape(const CollisionShape3D::Settings& settings) const;
 
     // Makes a shape with the selected backend, or with a backend of `getBackends`, on the task pool, which suits meshes, hulls and heightfields, and hands the shape or the sentence of its failure to the completion on the frame thread, unless the owner ended by then.
@@ -110,7 +110,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
     void createShapeAsync(CollisionShape3D::Settings settings, ShapeCompletion completion, core::Lifetime owner = {}) const;
     void createShapeAsync(CollisionShape3D::Settings settings, const Backend3D& backend, ShapeCompletion completion, core::Lifetime owner = {}) const;
 
-    // Makes a template of soft bodies with the selected backend at once, or with the selected backend or a backend of `getBackends` on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread, unless the owner ended by then. Throws as `Backend3D::createSoftBodyShape` does.
+    // Makes a template of soft bodies with the selected backend at once, on the frame thread as `createShape` does, or with the selected backend or a backend of `getBackends` on the task pool, which suits a large cloth, and hands the template or the sentence of its failure to the completion on the frame thread, unless the owner ended by then. Throws as `Backend3D::createSoftBodyShape` does.
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> createSoftBodyShape(const SoftBodyShape3D::Settings& settings) const;
     using SoftBodyShapeCompletion = std::function<void(core::Result<std::shared_ptr<const SoftBodyShape3D>>)>;
     void createSoftBodyShapeAsync(SoftBodyShape3D::Settings settings, SoftBodyShapeCompletion completion, core::Lifetime owner = {}) const;
