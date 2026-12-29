@@ -24370,7 +24370,7 @@ Na Apple TV da sala, com o app Haylen Tests, a imagem para por uns 5 segundos e 
 
 #### Description
 
-O dono sente tudo lento no iPad, até páginas simples como a PRT-013, que engasga. A página faz um passe, 50 desenhos e envia 59 KB por quadro, então o peso não explica o engasgo. O tempo entre os quadros mostrados é medido no iPad com o caminho de hoje e com o do card KB-866.
+O dono sente tudo lento no iPad, até páginas simples como a PRT-013, que engasga. A página faz um passe, 50 desenhos e envia 59 KB por quadro, então o peso não explica o engasgo. A causa está medida no iPad: a página carrega o atlas no `draw`, nada o segura entre os quadros, e cada coleta do Lua o joga fora cinco vezes por segundo, então o quadro seguinte abre o PNG de novo por 50 ms. O gerenciador de assets passa a guardar o que volta a ser pedido, até um limite. No iPad, os quadros atrasados da PRT-013 em 60 segundos caem de 360 para nenhum.
 
 #### Acceptance criteria
 
@@ -24423,13 +24423,14 @@ No celular Android do dono, com o OpenGL ES, toda vista em 3D aparece de cabeça
 
 #### Description
 
-O dono perguntou se um jogo escolhe o modo gráfico por plataforma. A engine escolhe o nível dos recursos pela placa de vídeo e a qualidade inicial pelo tipo de aparelho, mas a chave `quality` da seção `graphics3d` do `haylen.json` tem um valor só para todas as plataformas. A chave passa a aceitar valores por plataforma e por tipo de aparelho, com o que não foi escrito seguindo a escolha automática. O 3D leve para celulares simples entra como parte dessa escolha, e a engine só o escolhe sozinha se as medições no celular mostrarem que vale.
+O dono perguntou se um jogo escolhe o modo gráfico por plataforma. A engine escolhe o nível dos recursos pela placa de vídeo e a qualidade inicial pelo tipo de aparelho, mas a chave `quality` da seção `graphics3d` do `haylen.json` tem um valor só para todas as plataformas. A chave passa a aceitar valores por plataforma e por tipo de aparelho, com o que não foi escrito seguindo a escolha automática. O 3D leve para celulares simples entra como parte dessa escolha, e a engine só o escolhe sozinha se as medições no celular mostrarem que vale. A qualidade que o jogador escolhe num menu também fica guardada entre uma partida e outra, como já ficam o volume, a tela cheia e os botões.
 
 #### Acceptance criteria
 
 - [ ] O `haylen.json` aceita uma qualidade para cada plataforma, e um valor só continua valendo para todas.
 - [ ] Um app sem a chave segue com a escolha automática, e o guia mostra a tabela do que cada aparelho recebe.
 - [ ] A escolha do 3D leve em celulares simples está decidida por números medidos no aparelho.
+- [ ] A qualidade que o jogador escolheu volta quando o jogo abre de novo.
 
 <!-- KANBAN:CARDS:END -->
 
