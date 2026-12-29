@@ -67,6 +67,7 @@ function Mouse:exit()
     Mouse.super.exit(self)
     input.setTouchAsMouse(false)
     input.setScrollSpeed(self.scrollSpeed)
+    self:endAim()
     window.setCursor('default')
     window.setMouseModeAsync('normal')
 end
@@ -104,12 +105,16 @@ function Mouse:aim()
     self.aiming = {window.addMouseMode('confined', {owner = self}), window.addCursor('crosshair', {owner = self})}
     self.journal:add('The aim holds the mouse and shows the crosshair.', Test.warm)
     timer.after(kAim, function()
-        for _, request in ipairs(self.aiming) do
-            request:disconnect()
-        end
-        self.aiming = nil
+        self:endAim()
         self.journal:add('The aim ended, and the mouse is free.', Test.green)
     end, {owner = self})
+end
+
+function Mouse:endAim()
+    for _, request in ipairs(self.aiming or {}) do
+        request:disconnect()
+    end
+    self.aiming = nil
 end
 
 function Mouse.currentChoice()
