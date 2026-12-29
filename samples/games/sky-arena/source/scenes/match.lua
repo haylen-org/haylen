@@ -1,5 +1,6 @@
 -- A match from its first connection to the last fall. It plays bots on this device or an online match through its entry, and draws all of them alike.
 local graphics2d = require('haylen.graphics2d')
+local haylen = require('haylen')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
 local ui = require('haylen.ui')
@@ -37,6 +38,9 @@ function Match:enter()
     if self.request.way == 'practice' then
         self.match = Practice.new(self.request.mode, preferences.profile())
     else
+        -- The others fly on while the player looks away, so an online match never stands still on one device.
+        self.halt = haylen.lifecycle().halt
+        haylen.setLifecycle({halt = 'background'})
         self.entry = Entry.new(self.request, preferences.server(), preferences.profile(), self)
     end
 end
@@ -180,6 +184,7 @@ function Match:exit()
     sound.engine(nil)
     if self.entry then
         self.entry:close()
+        haylen.setLifecycle({halt = self.halt})
     else
         self.match:close()
     end

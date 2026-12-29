@@ -38,6 +38,8 @@ HAYLEN_SERVER_TICK_RATE=60 haylen app run samples/games/sky-arena --target web -
 
 The settings of the game hold the address of the server, which is `127.0.0.1` until the player changes it. That address is right for apps on the machine of the server. Another device takes the address of that machine in the local network, such as `192.168.1.20`. When no server answers, the game says so and offers the same sky with bots.
 
+A match against bots stands still while the app is not active, such as under a call or the app switcher. An online match flies on, because the other players do.
+
 To play a duel or a match with friends, one player opens the mode and invites, which shows a code. The other one opens a mode, types the code and joins. The lobby knows its mode, so a code works from both screens.
 
 ### Start a match from the command line

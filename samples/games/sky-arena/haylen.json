@@ -16,6 +16,9 @@
         "height": 1080,
         "scaling": "expand"
     },
+    "lifecycle": {
+        "halt": "inactive"
+    },
     "clearColor": "#FF27A7C7",
     "localization": {
         "folder": "locale",
