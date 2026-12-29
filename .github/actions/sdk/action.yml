@@ -1,5 +1,5 @@
 name: SDK
-description: Hands an engine SDK that one job of the run built to the other jobs of the same run through an artifact of the run, which no release and no other run reads and which GitHub deletes after a day. With "upload" the job that built the SDK hands over its folder, and without it a job takes every SDK whose artifact matches the name into the folder it was built in.
+description: Hands an engine SDK that one job of the run built to the other jobs of the same run through an artifact of the run, which no release and no other run reads besides the publication of the site of Haylen and which GitHub deletes after a day. With "upload" the job that built the SDK hands over its folder, and without it a job takes every SDK whose artifact matches the name into the folder it was built in.
 
 inputs:
   name:
