@@ -192,6 +192,11 @@ bool Swapchain::configure(const Settings& settings) {
         return false;
     }
 
+    // Android 10 takes the window away from a swapchain that another one replaced and still turns the timestamps of that window off as the swapchain goes, which ends the app. So a swapchain that measures its display goes before the next one comes, and the GPU finished its frames by now.
+    if (context->hasDisplayTiming()) {
+        destroySwapchain();
+    }
+
     turns = toTurns(transform);
     presentedExtent = chosen;
     extent = chosen;
