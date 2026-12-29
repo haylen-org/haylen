@@ -68,6 +68,8 @@ The UI keeps the only history of a field, on every platform. The native field ke
 - Letters typed without a pause are one step. The guide of the [text editor](text-editor.md) describes the steps of an editor with several carets.
 - The steps are the same at every frame rate. A frame that takes long applies every edit that came during it, one after the other, so letters and a deletion typed within one frame are still two steps.
 - What an input method composes is one step, however long the person takes. An undo in the middle takes the whole composition back, and a composition that the person cancels leaves no step.
+- A composition that only adds letters counts as typing them. Many keyboards compose each letter, or take the word at the caret into a composition after the person typed it, and those letters join the step before them as any other letters do. A composition that replaces what it composed, such as kana that became a word, is always a step of its own.
+- The caret may come after its letter, since some platforms report the two apart. A caret that comes to the end of the last edit belongs to that edit and ends no step.
 - A `secretField`, and every field with the content type `password` or `newPassword`, forgets its history once its editing ends, so nothing typed there comes back.
 - The engine also keeps the history of a field that the app draws itself with [`input.editText`](../lua-api/input.md#inputedittextoptions). An undo or a redo reaches the app as a `textEdited` event, and a text that the app changed itself starts a new history. An app that gives `canUndo` or `canRedo` keeps its own history, and hears the actions `undo` and `redo` as `textAction` events.
 

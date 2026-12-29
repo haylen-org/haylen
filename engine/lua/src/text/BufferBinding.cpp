@@ -195,6 +195,21 @@ int BufferBinding::breakGroup(lua_State* L) {
     return 0;
 }
 
+int BufferBinding::beginComposition(lua_State* L) {
+    lua::Userdata::check<haylen::text::Buffer>(L, 1).getHistory().beginComposition();
+    return 0;
+}
+
+int BufferBinding::endComposition(lua_State* L) {
+    lua::Userdata::check<haylen::text::Buffer>(L, 1).getHistory().endComposition();
+    return 0;
+}
+
+int BufferBinding::completeSelection(lua_State* L) {
+    lua::Userdata::check<haylen::text::Buffer>(L, 1).completeSelection(DocumentBinding::readSelection(L, 2));
+    return 0;
+}
+
 // Listens with `on('change', function[, {owner}])`, called with `{changes, kind, source, before, after}` after every change of the text. A listener ends with its owner, and without one it takes the default owner or the buffer itself.
 int BufferBinding::on(lua_State* L) {
     haylen::text::Buffer& buffer = lua::Userdata::check<haylen::text::Buffer>(L, 1);
@@ -303,6 +318,9 @@ void BufferBinding::install(lua_State* L) {
         .function("beginGroup", &lua::Binding::native<&beginGroup>)
         .function("endGroup", &lua::Binding::native<&endGroup>)
         .function("breakGroup", &lua::Binding::native<&breakGroup>)
+        .function("beginComposition", &lua::Binding::native<&beginComposition>)
+        .function("endComposition", &lua::Binding::native<&endComposition>)
+        .function("completeSelection", &lua::Binding::native<&completeSelection>)
         .function("on", &lua::Binding::native<&on>)
         .install();
     // clang-format on

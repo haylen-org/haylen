@@ -45,6 +45,9 @@ class Buffer final {
     // Moves the selection without changing the text, which ends the group of typing that the history keeps.
     void setSelection(Selection value);
 
+    // Puts the selection where the last edit left it, for an editor that hears of the caret after the text. It ends no group, and a redo of the edit brings this selection back.
+    void completeSelection(Selection value);
+
     [[nodiscard]] History& getHistory() noexcept;
     [[nodiscard]] const History& getHistory() const noexcept;
 
@@ -73,6 +76,7 @@ class Buffer final {
         Source source = Source::Edit;
     };
 
+    void requireFit(const Selection& value) const;
     void commit(const Transaction& transaction, Document after, Source source);
     void announce(const Change& change);
 

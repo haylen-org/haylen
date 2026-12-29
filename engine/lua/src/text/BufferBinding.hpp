@@ -80,6 +80,9 @@ class BufferBinding final {
     static int beginGroup(lua_State* L);
     static int endGroup(lua_State* L);
     static int breakGroup(lua_State* L);
+    static int beginComposition(lua_State* L);
+    static int endComposition(lua_State* L);
+    static int completeSelection(lua_State* L);
     static int on(lua_State* L);
 
     [[nodiscard]] static double now() noexcept;

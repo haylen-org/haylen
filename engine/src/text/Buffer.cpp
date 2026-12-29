@@ -23,12 +23,21 @@ const Selection& Buffer::getSelection() const noexcept {
 }
 
 void Buffer::setSelection(Selection value) {
+    requireFit(value);
+    selection = std::move(value);
+    history.breakGroup();
+}
+
+void Buffer::completeSelection(Selection value) {
+    requireFit(value);
+    selection = std::move(value);
+    history.completeLast(selection);
+}
+
+void Buffer::requireFit(const Selection& value) const {
     if (!value.fits(document)) {
         throw std::invalid_argument(std::format("A selection must lie inside the text of {} bytes and on the start of characters.", document.size()));
     }
-
-    selection = std::move(value);
-    history.breakGroup();
 }
 
 History& Buffer::getHistory() noexcept {

@@ -62,6 +62,38 @@ TEST_F(BufferTest, EndsStepsAtMovesKindsAndGroups) {
     EXPECT_THROW(buffer.getHistory().endGroup(), std::logic_error);
 }
 
+// A composition that only typed joins the typing around it by the pauses, one that wrote nothing ends no step, and one that replaced what it composed stays a step of its own, however long either took.
+TEST_F(BufferTest, CountsACompositionThatOnlyTypedAsTyping) {
+    History& history = buffer.getHistory();
+    buffer.setSelection(Selection::cursor(5));
+    type("a", 1.0);
+    history.beginComposition();
+    history.endComposition();
+    history.beginComposition();
+    type("b", 1.2);
+    type("c", 9.0);
+    history.endComposition();
+    type("d", 9.1);
+    EXPECT_EQ(history.getUndoCount(), 1U);
+
+    history.beginComposition();
+    type("k", 9.2);
+    buffer.replace(9, 10, "ka", Transaction::Kind::Typing, 9.3);
+    history.endComposition();
+    type("e", 9.4);
+    EXPECT_EQ(buffer.getDocument().getText(), "helloabcdkae");
+    EXPECT_EQ(history.getUndoCount(), 3U);
+
+    ASSERT_TRUE(buffer.undo());
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getDocument().getText(), "helloabcd");
+    ASSERT_TRUE(buffer.undo());
+    EXPECT_EQ(buffer.getDocument().getText(), "hello");
+    ASSERT_TRUE(buffer.redo());
+    EXPECT_EQ(buffer.getDocument().getText(), "helloabcd");
+    EXPECT_THROW(history.endComposition(), std::logic_error);
+}
+
 // An undo inside a group takes back what the group did so far, so the edits after it make a step of their own and never join the step before the group. A text that is replaced inside a group leaves the group open for its end.
 TEST_F(BufferTest, KeepsTheStepBeforeAGroupThatUndoes) {
     buffer.replace(5, 5, "!");

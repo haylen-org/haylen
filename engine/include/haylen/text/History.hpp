@@ -46,6 +46,13 @@ class History final {
     void beginGroup();
     void endGroup();
 
+    // Joins every edit of an input method into one group until the matching end, however long the person takes. A composition that only typed or only deleted, such as a keyboard that composes each letter or the word at the caret, then counts as typing: it joins the step before it by the pause, and the edits after it join it. A composition that rewrote what it composed, such as kana that became a word, stays a step of its own, and one without an edit ends no step.
+    void beginComposition();
+    void endComposition();
+
+    // Gives the newest step the selection that it left, for an editor that hears where the caret went after the text, and ends no step.
+    void completeLast(const Selection& after);
+
     // Makes the next edit start a group of its own.
     void breakGroup() noexcept;
 
@@ -83,7 +90,17 @@ class History final {
         std::size_t beside = 0;
     };
 
+    // What the edits of the composition that runs did so far.
+    struct Composition {
+        // Whether its first edit follows the step before it as typing does.
+        bool follows = false;
+
+        // Whether every edit typed or every edit deleted, so none replaced what stood there.
+        bool plain = true;
+    };
+
     static void requireOptions(const Options& value);
+    [[nodiscard]] static bool isJoinable(Transaction::Kind kind) noexcept;
     [[nodiscard]] static std::size_t measure(const Entry& entry) noexcept;
 
     // Measures the newest group again, once an edit made it or joined it, and lets the oldest groups go past the bounds of the options.
@@ -91,6 +108,11 @@ class History final {
     void dropOldest();
     void startOver() noexcept;
     [[nodiscard]] bool joinsLast(const Transaction& transaction) const noexcept;
+    [[nodiscard]] bool followsLast(const Transaction& transaction) const noexcept;
+    void noteComposed(const Transaction& transaction) noexcept;
+
+    // Joins the newest group to the one before it.
+    void joinNewest();
 
     Options options;
     std::deque<Entry> undone;
@@ -100,6 +122,7 @@ class History final {
     std::uint64_t baseRevision = 0;
     std::uint64_t savedRevision = 0;
     std::size_t groupDepth = 0;
+    std::optional<Composition> composition;
     bool groupStarted = false;
     bool broken = true;
 };

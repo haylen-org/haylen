@@ -157,9 +157,9 @@ class Editing final {
     }
 
     // Drops every step of undo and redo, as a secret field does once its editing ends, so nothing that the person typed there comes back.
-    void forgetHistory() noexcept;
+    void forgetHistory();
 
-    // Tells that an input method composes in the text or that it stopped. The edits of a composition join into one step of undo, so no step leaves half of a word that the person never typed, and every edit but those of the platform ends the composition.
+    // Tells that an input method composes in the text or that it stopped. The edits of a composition join into one step of undo, so no step leaves half of a word that the person never typed, while a composition that only adds letters or only deletes them counts as typing them, as `History::endComposition` tells. Every edit but those of the platform ends the composition.
     void setComposing(bool value);
     [[nodiscard]] bool isComposing() const noexcept {
         return composing;
@@ -271,6 +271,9 @@ class Editing final {
     History history;
     History::Options historyOptions;
     bool composing = false;
+
+    // Where the last edit of the platform ended in the text while the selection is still the one that came with it, since some platforms report the caret of an edit after its text.
+    std::optional<std::size_t> typedEnd;
     Unit dragUnit = Unit::Character;
     std::pair<std::size_t, std::size_t> dragOrigin{};
     std::optional<Goals> goals;

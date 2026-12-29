@@ -57,6 +57,10 @@ void History::add(const Transaction& transaction, const Document& before) {
         return;
     }
 
+    if (composition) {
+        noteComposed(transaction);
+    }
+
     redone.clear();
     ChangeSet inverse = transaction.changes.invert(before);
     if (joinsLast(transaction)) {
@@ -132,6 +136,66 @@ void History::endGroup() {
     breakGroup();
 }
 
+void History::beginComposition() {
+    if (groupDepth == 0) {
+        composition = Composition{};
+    }
+
+    beginGroup();
+}
+
+// A composition inside a group belongs to the step of the group.
+void History::endComposition() {
+    if (groupDepth == 0) {
+        throw std::logic_error("The \"endComposition\" call has no matching \"beginComposition\".");
+    }
+
+    const Composition ended = groupDepth == 1 && composition ? *std::exchange(composition, std::nullopt) : Composition{.plain = false};
+    if (!ended.plain) {
+        endGroup();
+        return;
+    }
+
+    --groupDepth;
+    if (std::exchange(groupStarted, false) && ended.follows && undone.size() > 1) {
+        joinNewest();
+    }
+}
+
+void History::noteComposed(const Transaction& transaction) noexcept {
+    const bool first = !groupStarted;
+    if (first) {
+        composition->follows = followsLast(transaction);
+    }
+
+    const bool replaces = std::ranges::any_of(transaction.changes.getChanges(), [](const ChangeSet::Change& change) { return change.from != change.to && !change.text.empty(); });
+    const bool alike = first || transaction.kind == undone.back().kind;
+    composition->plain = composition->plain && !replaces && alike && isJoinable(transaction.kind);
+}
+
+// The changes of a group take back the edits of the ones after it first, and the selection, the time and the revision are those that the newest one left.
+void History::joinNewest() {
+    Entry newest = std::move(undone.back());
+    undone.pop_back();
+    memory -= newest.memory;
+    Entry& last = undone.back();
+    last.changes = newest.changes.compose(last.changes);
+    last.selectionAfter = std::move(newest.selectionAfter);
+    last.time = newest.time;
+    last.revision = newest.revision;
+    last.beside = newest.beside;
+    settleLast();
+}
+
+void History::completeLast(const Selection& after) {
+    if (undone.empty()) {
+        return;
+    }
+
+    undone.back().selectionAfter = after;
+    settleLast();
+}
+
 void History::breakGroup() noexcept {
     broken = true;
     if (groupDepth == 0) {
@@ -183,13 +247,15 @@ bool History::joinsLast(const Transaction& transaction) const noexcept {
         return false;
     }
 
-    if (groupDepth > 0) {
-        return groupStarted;
-    }
+    return groupDepth > 0 ? groupStarted : followsLast(transaction);
+}
 
-    const Entry& last = undone.back();
-    const bool joinable = transaction.kind == Transaction::Kind::Typing || transaction.kind == Transaction::Kind::Deleting || transaction.kind == Transaction::Kind::Backspacing;
-    return !broken && joinable && transaction.kind == last.kind && transaction.time - last.time <= options.pause;
+bool History::followsLast(const Transaction& transaction) const noexcept {
+    return !broken && !undone.empty() && isJoinable(transaction.kind) && transaction.kind == undone.back().kind && transaction.time - undone.back().time <= options.pause;
+}
+
+bool History::isJoinable(Transaction::Kind kind) noexcept {
+    return kind == Transaction::Kind::Typing || kind == Transaction::Kind::Deleting || kind == Transaction::Kind::Backspacing;
 }
 
 std::uint64_t History::getRevision() const noexcept {

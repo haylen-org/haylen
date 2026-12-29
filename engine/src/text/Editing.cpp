@@ -32,7 +32,7 @@ bool Editing::reset(std::string_view value) {
 Editing::State Editing::save() const {
     State state{.document = document, .selection = selection, .history = history};
     if (composing) {
-        state.history.endGroup();
+        state.history.endComposition();
     }
 
     return state;
@@ -45,6 +45,7 @@ void Editing::restore(State value) {
     history = std::move(value.history);
     history.setOptions(historyOptions);
     composing = false;
+    typedEnd.reset();
     dragUnit = Unit::Character;
 }
 
@@ -53,9 +54,10 @@ void Editing::setHistoryOptions(const History::Options& value) {
     historyOptions = value;
 }
 
-void Editing::forgetHistory() noexcept {
+void Editing::forgetHistory() {
+    setComposing(false);
     history.clear();
-    composing = false;
+    typedEnd.reset();
 }
 
 void Editing::setComposing(bool value) {
@@ -65,9 +67,9 @@ void Editing::setComposing(bool value) {
 
     composing = value;
     if (composing) {
-        history.beginGroup();
+        history.beginComposition();
     } else {
-        history.endGroup();
+        history.endComposition();
     }
 }
 
@@ -203,11 +205,20 @@ Editing::Result Editing::take(std::string_view value, std::size_t selectionStart
             return {};
         }
 
+        // A caret that comes after its text, at the end of what the last edit typed there, completes that edit and moves nowhere.
+        if (anchor == head && typedEnd == head) {
+            selection = std::move(after);
+            history.completeLast(selection);
+            return {.selectionChanged = true};
+        }
+
         return place(backward ? Selection({{.anchor = head, .head = anchor}}) : std::move(after));
     }
 
     const Transaction::Kind kind = change.text.empty() ? Transaction::Kind::Deleting : Transaction::Kind::Typing;
-    return commit(ChangeSet(document.size(), {change}), std::move(after), kind, time);
+    Result result = commit(ChangeSet(document.size(), {change}), std::move(after), kind, time);
+    typedEnd = change.from + change.text.size();
+    return result;
 }
 
 Editing::Result Editing::select(const Selection& value) {
@@ -664,6 +675,7 @@ Editing::Result Editing::travel(bool undo) {
     document = step->changes.apply(document);
     ++textRevision;
     selection = step->selectionAfter;
+    typedEnd.reset();
     return {.textChanged = true, .selectionChanged = true, .changes = step->changes};
 }
 
@@ -674,6 +686,7 @@ Editing::Result Editing::commit(ChangeSet changes, Selection after, Transaction:
 
     const bool moved = after != selection;
     selection = std::move(after);
+    typedEnd.reset();
     dragUnit = Unit::Character;
     const bool textChanged = !changes.empty();
     if (textChanged) {
@@ -689,6 +702,7 @@ Editing::Result Editing::place(Selection value) {
     }
 
     selection = std::move(value);
+    typedEnd.reset();
     history.breakGroup();
     return {.selectionChanged = true};
 }

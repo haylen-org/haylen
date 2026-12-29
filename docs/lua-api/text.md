@@ -330,6 +330,18 @@ Ends the group that `buffer:beginGroup` started. A call without a group raises `
 
 Makes the next edit start a step of its own, even when it is typing that comes within the pause.
 
+### buffer:beginComposition()
+
+Joins every edit of an input method until the matching `buffer:endComposition` into one step of undo, however long the person takes. An editor that takes the text of the event [`textEdited`](input.md#inputedittextoptions) calls it when a composition starts.
+
+### buffer:endComposition()
+
+Ends the composition that `buffer:beginComposition` started. A composition that only typed letters, or only deleted them, then counts as typing, so letters that a keyboard composes one by one are one step like any other letters without a pause. A composition that replaced what it composed, such as kana that became a word, stays a step of its own. A call without a composition raises `The "endComposition" call has no matching "beginComposition".`.
+
+### buffer:completeSelection(selection)
+
+Puts the [selection](#selections) where the last edit left it, for an editor that hears of the caret after the text. It ends no step of typing, as setting `selection` does, and `buffer:redo` brings the selection back with the edit. A selection that does not fit the text raises the same error as one that `selection` takes.
+
 ### buffer:on(event, listener, options)
 
 Listens to `'change'`, which calls the listener after every change of the text with the table `{changes, kind, source, before, after}`: the list of `{from, to, text}` changes in the offsets of the text before the change, the kind of the edit, what made it, `'edit'`, `'undo'`, `'redo'` or `'reset'`, and the `TextDocument` before it and after it. A listener may edit the buffer, such as one that closes a bracket. Every listener then hears that edit after the change it hears now, so the document of the buffer may hold more edits than `after`, and all listeners hear the changes in the order they were made. It returns a `Connection`. The optional table `options` takes `owner`. Without one the listener belongs to the [default owner](events.md#owners), or without that to the buffer, so a listener that refers to the buffer never keeps it alive. Another event raises `The text buffer has no event "<event>". Its only event is "change".`.
@@ -487,6 +499,7 @@ print(first, heights:top(first), heights.total)
 | `The text of a document must be valid UTF-8.` | Raised by `text.newDocument`, as its section explains. |
 | `The memory beside a step of undo is a count of bytes of zero or more.` | Raised by `buffer:noteMemory`, as its section explains. |
 | `The "endGroup" call has no matching "beginGroup".` | Raised by `buffer:endGroup`, as its section explains. |
+| `The "endComposition" call has no matching "beginComposition".` | Raised by `buffer:endComposition`, as its section explains. |
 | `The text buffer has no event "<event>". Its only event is "change".` | Raised by `buffer:on`, as its section explains. |
 | `Line <line> lies outside the <count> lines of the text. Lines count from 1.` | A method of a [`TextDocument`](#textdocument) got a line that the text does not have. |
 | `Columns count from 1.` | The method `document:rectangle` got a column below 1. |
