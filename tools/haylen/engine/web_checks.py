@@ -176,7 +176,6 @@ class WebChecks:
         "rounds the speakers down to a layout of the mixer",
         "rounds the speakers down to a layout of the mixer in its layout",
         "tells headphones of the same speakers",
-        "queues more sound than a long frame takes",
         "plays along with other apps",
         "takes the session of a music player",
         "hears an interruption",
@@ -188,6 +187,7 @@ class WebChecks:
         "refuses the sound that a call keeps",
         "plays before it gives the sound back to an app that asks",
         "gives the sound back to an app that asks",
+        "queues more sound than a long frame takes",
         "waits for a resume that the browser holds back",
         "starts the sound that waits at a key",
     ]

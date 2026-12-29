@@ -116,8 +116,8 @@ class AudioRouteCheck {
             }
         }
 
-        await AudioRouteCheck.followLongFrames(session);
         await AudioRouteCheck.followSession(session);
+        await AudioRouteCheck.followLongFrames(session);
         await AudioRouteCheck.followHeldResume(session);
         DevtoolsSession.print(session.report());
     }
@@ -129,7 +129,7 @@ class AudioRouteCheck {
         session.step("starts the sound that waits at a key", await session.evaluate(AudioRouteCheck.kPlays, { awaitPromise: true, seconds: 10 }));
     }
 
-    // The engine mixes on the page or in the worker of the Worker mode, whose long frame must leave a queue that outlasts the next one.
+    // The sound plays by now, which the keys of the steps before started. The engine mixes on the page or in the worker of the Worker mode, whose long frame must leave a queue that outlasts the next one.
     static async followLongFrames(session) {
         for (const sessionId of [session.sessionId, ...session.workers]) {
             if (await session.evaluate("globalThis.Module?.haylenRuntime !== undefined", { sessionId })) {
