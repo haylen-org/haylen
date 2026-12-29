@@ -480,11 +480,11 @@ TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
     assets.preload("broken", {}, [&](std::vector<std::string> failures) { brokenErrors = failures; });
     ASSERT_TRUE(fixture.frameUntil([&] { return brokenErrors.size() == 2; }));
 
-    // A group whose assets failed loads them again, which fails the same way while their files stay as they are.
+    // A group whose assets failed loads them again, which fails the same way while their files stay as they are, in the order in which their loads end.
     std::vector<std::string> repeatedErrors;
     assets.preload("broken", {}, [&](std::vector<std::string> failures) { repeatedErrors = failures; });
     ASSERT_TRUE(fixture.frameUntil([&] { return !repeatedErrors.empty(); }));
-    EXPECT_EQ(repeatedErrors, brokenErrors);
+    EXPECT_TRUE(std::ranges::is_permutation(repeatedErrors, brokenErrors)) << ::testing::PrintToString(repeatedErrors);
 
     bool emptyDone = false;
     assets.preload("empty", {}, [&](std::vector<std::string>) { emptyDone = true; });
