@@ -40,6 +40,16 @@ class TileLayerCollision2DTest : public ::testing::Test {
         return result;
     }
 
+    // Returns the shapes of the children of the compound of the body.
+    [[nodiscard]] std::vector<const CollisionShape2D*> shapes() const {
+        std::vector<const CollisionShape2D*> result;
+        for (const CollisionShape2D::Child& child : std::get<CollisionShape2D::Compound>(floor.getShape()->getGeometry()).children) {
+            result.push_back(child.shape.get());
+        }
+
+        return result;
+    }
+
     void fillRow(int row, int first, int last) {
         for (int column = first; column <= last; ++column) {
             collision.setCell(column, row, {.full = true});
@@ -177,11 +187,13 @@ TEST_F(TileLayerCollision2DTest, MergesSlopesWithTheGround) {
 // A wide floor with a sensor at each end and pillars between them keeps every shape in its place while the player digs in its middle, whatever the order in which the shapes joined the body.
 TEST_F(TileLayerCollision2DTest, KeepsTheShapesOfTheOtherCellsWhileOneIsDug) {
     const CollisionShape2D::Child sensor{.shape = CollisionShape2D::make(CollisionShape2D::Box{{kCell, kCell}}), .sensor = true};
+    // clang-format off
     const auto placeSensor = [&](int column) {
         CollisionShape2D::Child placed = sensor;
         placed.position = {(static_cast<float>(column) + 0.5F) * kCell, 0.5F * kCell};
         collision.setCell(column, 0, {.parts = {placed}});
     };
+    // clang-format on
     placeSensor(0);
     fillRow(9, 0, 40);
     for (int column = 2; column < 40; column += 4) {
@@ -201,11 +213,13 @@ TEST_F(TileLayerCollision2DTest, KeepsTheShapesOfTheOtherCellsWhileOneIsDug) {
     collision.update();
     EXPECT_EQ(collision.getRegionCount(), 11U);
 
+    // clang-format off
     const auto holds = [&](int column, int row) {
         std::vector<Body2D> found;
         world.queryRect({(static_cast<float>(column) + 0.25F) * kCell, (static_cast<float>(row) - 0.25F) * kCell, kCell * 0.5F, kCell * 0.5F}, found);
         return !found.empty();
     };
+    // clang-format on
     EXPECT_FALSE(holds(6, 4));
     EXPECT_FALSE(holds(20, 9));
     EXPECT_TRUE(holds(19, 9));
@@ -217,6 +231,36 @@ TEST_F(TileLayerCollision2DTest, KeepsTheShapesOfTheOtherCellsWhileOneIsDug) {
     const std::vector<CollisionShape2D::Kind> kept = kinds();
     EXPECT_EQ(std::ranges::count(kept, CollisionShape2D::Kind::Box), 1);
     EXPECT_EQ(std::ranges::count(kept, CollisionShape2D::Kind::Chain), 11);
+}
+
+// Ground full of small caves takes one new shape for a tile that the player digs, and the shapes of the other caves stay with their contacts.
+TEST_F(TileLayerCollision2DTest, KeepsTheOutlinesThatADugTileLeavesAsTheyWere) {
+    constexpr int kSide = 21;
+    for (int row = 0; row < kSide; ++row) {
+        for (int column = 0; column < kSide; ++column) {
+            if (row % 4 != 2 || column % 4 != 2) {
+                collision.setCell(column, row, {.full = true});
+            }
+        }
+    }
+
+    collision.update();
+    ASSERT_EQ(collision.getRegionCount(), 1U);
+    const std::vector<const CollisionShape2D*> before = shapes();
+    ASSERT_EQ(before.size(), 26U);
+
+    collision.setCell(8, 8, {});
+    collision.update();
+    const std::vector<const CollisionShape2D*> after = shapes();
+    EXPECT_EQ(after.size(), 27U);
+    EXPECT_EQ(std::ranges::count_if(before, [&after](const CollisionShape2D* shape) { return std::ranges::find(after, shape) != after.end(); }), 26);
+
+    // A tile next to a cave makes that cave larger, which takes the place of its shape alone.
+    collision.setCell(7, 6, {});
+    collision.update();
+    const std::vector<const CollisionShape2D*> wider = shapes();
+    EXPECT_EQ(wider.size(), 27U);
+    EXPECT_EQ(std::ranges::count_if(after, [&wider](const CollisionShape2D* shape) { return std::ranges::find(wider, shape) != wider.end(); }), 26);
 }
 
 TEST_F(TileLayerCollision2DTest, RemovesTheSeparateChildrenOfACellThatChanges) {

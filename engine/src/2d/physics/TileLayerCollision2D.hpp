@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <unordered_map>
 #include <vector>
@@ -15,7 +16,7 @@
 
 namespace haylen::physics2d {
 
-// The collision of one tile layer on the compound of one static body, whose filter every part takes. The solid shapes of touching cells merge into one region whose outlines become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles. Changing a cell traces again only the regions it touches.
+// The collision of one tile layer on the compound of one static body, whose filter every part takes. The solid shapes of touching cells merge into one region whose outlines become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles. Changing a cell traces again only the regions it touches, and an outline that comes out as it was keeps its shape on the body with its contacts.
 class TileLayerCollision2D final {
   public:
     // What a cell holds: whether its collision covers the whole cell, the closed outlines of its other solid shapes in world units, which merge with the cells they touch, and the children that stay apart on the body, such as sensors, lines and one-way platforms.
@@ -48,10 +49,11 @@ class TileLayerCollision2D final {
     void update();
 
   private:
-    // A child of the compound of the body with the id that names it for as long as it is there and its index in the compound now.
+    // A child of the compound of the body with the id that names it for as long as it is there, its index in the compound now and its shape.
     struct Attached {
         std::uint64_t id = 0;
         std::uint32_t index = 0;
+        std::shared_ptr<const CollisionShape2D> shape;
     };
 
     // The children of the body that a region or a cell added, by their ids.
@@ -96,6 +98,11 @@ class TileLayerCollision2D final {
     void detach(std::vector<std::uint64_t>& children);
     void attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children);
     void gather(std::int64_t seed);
+
+    // Gives the region the shape of an outline: the one of a region that is traced again when it has the same points, and a new one otherwise.
+    void place(math::Polygon2D::Outline points, Region& region);
+    [[nodiscard]] static std::uint64_t hash(std::span<const math::Vec2> points) noexcept;
+    [[nodiscard]] static std::span<const math::Vec2> getPoints(const CollisionShape2D& shape);
     // Traces full cells into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
     [[nodiscard]] std::vector<math::Polygon2D::Outline> traceFullCells(std::span<const std::int64_t> full) const;
     void build(Region& region);
@@ -115,6 +122,9 @@ class TileLayerCollision2D final {
     // Every child that the layer added, in the order of their ids and of their indices alike.
     std::vector<Attached> attached;
     std::uint64_t nextChild = 1;
+
+    // The children of the regions that an update traces again, by the hashes of their points, which leave the body when no outline takes them.
+    std::unordered_multimap<std::uint64_t, std::uint64_t> leaving;
 };
 
 } // namespace haylen::physics2d

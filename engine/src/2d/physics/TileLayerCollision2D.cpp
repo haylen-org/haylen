@@ -1,9 +1,12 @@
 #include "2d/physics/TileLayerCollision2D.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <utility>
+#include <variant>
 
+#include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Geometry2D.hpp"
 
 namespace haylen::physics2d {
@@ -78,7 +81,7 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
 }
 
 void TileLayerCollision2D::attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children) {
-    attached.push_back({.id = nextChild, .index = static_cast<std::uint32_t>(body.addChild(child))});
+    attached.push_back({.id = nextChild, .index = static_cast<std::uint32_t>(body.addChild(child)), .shape = child.shape});
     children.push_back(nextChild++);
 }
 
@@ -123,11 +126,23 @@ void TileLayerCollision2D::update() {
     for (const std::int64_t seed : seeds) {
         gather(seed);
     }
+
+    std::vector<std::uint64_t> left;
+    for (const auto& [points, child] : leaving) {
+        left.push_back(child);
+    }
+
+    leaving.clear();
+    detach(left);
 }
 
 void TileLayerCollision2D::release(std::size_t index) {
     Region& region = regions[index];
-    detach(region.children);
+    for (const std::uint64_t child : region.children) {
+        leaving.emplace(hash(getPoints(*std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape)), child);
+    }
+
+    region.children.clear();
     for (const std::int64_t cell : region.cells) {
         regionOf.erase(cell);
     }
@@ -247,20 +262,49 @@ void TileLayerCollision2D::build(Region& region) {
         outlines = math::Polygon2D::unite(outlines, partial);
     }
 
-    // A chain loop needs four corners, so a lone triangle stays a polygon.
     for (const math::Polygon2D::Outline& outline : outlines) {
-        const math::Polygon2D::Outline points = math::Polygon2D::simplify(outline, kStraightness);
-        if (points.size() < 3) {
-            continue;
+        math::Polygon2D::Outline points = math::Polygon2D::simplify(outline, kStraightness);
+        if (points.size() >= 3) {
+            place(std::move(points), region);
         }
-
-        if (points.size() == 3) {
-            attach({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{.points = points})}, region.children);
-            continue;
-        }
-
-        attach({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = points, .loop = true})}, region.children);
     }
+}
+
+// An outline starts at the corner that the cells were gathered from, so it turns to its first corner from the top before it is compared.
+void TileLayerCollision2D::place(math::Polygon2D::Outline points, Region& region) {
+    std::ranges::rotate(points, std::ranges::min_element(points, [](math::Vec2 lhs, math::Vec2 rhs) { return lhs.y != rhs.y ? lhs.y < rhs.y : lhs.x < rhs.x; }));
+
+    const auto [first, last] = leaving.equal_range(hash(points));
+    for (auto kept = first; kept != last; ++kept) {
+        const std::uint64_t child = kept->second;
+        if (std::ranges::equal(getPoints(*std::ranges::lower_bound(attached, child, {}, &Attached::id)->shape), points)) {
+            region.children.push_back(child);
+            leaving.erase(kept);
+            return;
+        }
+    }
+
+    // A chain loop needs four corners, so a lone triangle stays a polygon.
+    if (points.size() == 3) {
+        attach({.shape = CollisionShape2D::make(CollisionShape2D::Polygon{.points = std::move(points)})}, region.children);
+    } else {
+        attach({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = std::move(points), .loop = true})}, region.children);
+    }
+}
+
+std::uint64_t TileLayerCollision2D::hash(std::span<const math::Vec2> points) noexcept {
+    core::Fnv1a<std::uint64_t> value;
+    for (const math::Vec2 point : points) {
+        value.mix(std::uint64_t{std::bit_cast<std::uint32_t>(point.x)} << 32U | std::bit_cast<std::uint32_t>(point.y));
+    }
+
+    return value.getValue();
+}
+
+std::span<const math::Vec2> TileLayerCollision2D::getPoints(const CollisionShape2D& shape) {
+    const CollisionShape2D::Geometry& geometry = shape.getGeometry();
+    const auto* chain = std::get_if<CollisionShape2D::Chain>(&geometry);
+    return chain != nullptr ? chain->points : std::get<CollisionShape2D::Polygon>(geometry).points;
 }
 
 } // namespace haylen::physics2d
