@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (18 tasks) | DOING (23 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (121 tasks) | DONE (584 tasks, 30 days) |
+| TODO (18 tasks) | DOING (24 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (121 tasks) | DONE (584 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-830 · Um passeio do Haylen Bolts parou uma vez com "The matrix has no inverse"](#kb-830)**<br>🟠 high · `bug` · 5/10 |
 | **[KB-010 · Estabilização do texto, da ferramenta, dos samples e revisão geral](#kb-010)**<br>🟠 high · `epic` · 9/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-829 · O ângulo de um degradê da interface usa radianos, como todo o resto do Lua](#kb-829)**<br>🟡 medium · `refactor` · 3/10 |
@@ -21,13 +21,13 @@
 | **[KB-004 · Recursos e problemas comuns de jogos 2D](#kb-004)**<br>🟢 low · `epic` · 9/10 | **[KB-852 · Nenhuma imagem dos samples e dos testes aparece esticada](#kb-852)**<br>🟠 high · `bug` · 4/10 | — | — | **[KB-020 · Revisar este grupo inteiro no fim, item por item, conferindo que cada pedido está feito, testado e documentado](#kb-020)**<br>🟠 high · `task` · 3/10 | **[KB-782 · Um recurso baixado sob demanda traz os arquivos que ele cita](#kb-782)**<br>🟠 high · `bug` · 3/10 |
 | **[KB-288 · Documentação final e repositório sem passado](#kb-288)**<br>🟢 low · `epic` · 9/10 | **[KB-853 · Todo componente da interface avisa o toque longo e o clique duplo](#kb-853)**<br>🟠 high · `feature` · 6/10 | — | — | **[KB-367 · Os contextos do 2D em camadas, sem ciclos, como os do 3D](#kb-367)**<br>🟠 high · `refactor` · 7/10 | **[KB-778 · Uma superfície `.glsl` sem `@variants` avisa quando a lista do app não tem um atributo que ela lê](#kb-778)**<br>🟡 medium · `bug` · 5/10 |
 | **[KB-289 · README.md final, revisto quando todo o resto estiver pronto](#kb-289)**<br>🟢 low · `docs` · 3/10 | **[KB-855 · Os bonecos de pano rodam lisos no iPad](#kb-855)**<br>🟠 high · `bug` · 6/10 | — | — | **[KB-375 · Nada silenciado, nenhuma mensagem fora do padrão e o clang-tidy ligado, em todo canal e em toda linguagem](#kb-375)**<br>🟠 high · `refactor` · 8/10 | **[KB-672 · Nomes curtos e identificadores com.haylen.app.<produto> em todos os apps do repositório](#kb-672)**<br>🟠 high · `refactor` · 5/10 |
-| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 |
-| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-666 · A oclusão de ambiente horizons muda de um quadro para o outro numa vista parada no WebGPU](#kb-666)**<br>🔴 critical · `bug` · 5/10 |
-| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | **[KB-664 · As plaquinhas de rótulo do palco 3D cortam o texto na escala de UI 1,25](#kb-664)**<br>🔴 critical · `bug` · 5/10 |
-| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
-| — | — | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
+| **[KB-844 · Os dois olhos de um óculos saem num desenho só onde a placa não tem um passe de duas vistas](#kb-844)**<br>🟢 low · `performance` · 7/10 | **[KB-859 · Uma máscara pequena custa pouco, e não duas passadas pela tela inteira](#kb-859)**<br>🟠 high · `performance` · 6/10 | — | — | **[KB-442 · A parte cinza da ferramenta do G3D-005 não pisca no modo com o mundo](#kb-442)**<br>🟠 high · `bug` · 3/10 | **[KB-667 · Uma vista 3D que limpa só a profundidade soma a luz aditiva e o brilho sobre o que está embaixo dela](#kb-667)**<br>🟠 high · `bug` · 6/10 |
+| — | **[KB-059 · Cache de pipelines](#kb-059)**<br>🟡 medium · `feature` · 7/10 | — | — | **[KB-460 · Revisar todos os testes e tirar os inúteis, repetidos e que não testam nada de verdade](#kb-460)**<br>🟠 high · `chore` · 7/10 | **[KB-666 · A oclusão de ambiente horizons muda de um quadro para o outro numa vista parada no WebGPU](#kb-666)**<br>🔴 critical · `bug` · 5/10 |
+| — | **[KB-815 · Samples e testes têm arte 2D e 3D de nível profissional](#kb-815)**<br>🟡 medium · `feature` · 10/10 | — | — | **[KB-537 · Contrato de plugins, bloco 21: a prova, os docs e o fechamento](#kb-537)**<br>🟠 high · `test` · 6/10 | **[KB-664 · As plaquinhas de rótulo do palco 3D cortam o texto na escala de UI 1,25](#kb-664)**<br>🔴 critical · `bug` · 5/10 |
+| — | **[KB-835 · Duas compilações na mesma máquina não apagam os shaders prontos uma da outra](#kb-835)**<br>🟡 medium · `performance` · 3/10 | — | — | **[KB-564 · Camada de multijogador com os três modelos de rede: rollback, servidor com predição e ressimulação, e replicação de estado](#kb-564)**<br>🟠 high · `epic` · 10/10 | **[KB-627 · Refazer os testes de graphics-3d no palco 3D](#kb-627)**<br>🔴 critical · `improvement` · 8/10 |
+| — | **[KB-845 · Uma superfície deixa fora do shader as partes que as suas opções desligam](#kb-845)**<br>🟡 medium · `performance` · 7/10 | — | — | **[KB-578 · Testes de rede de verdade: entre máquinas da nuvem, entre plataformas e com rede ruim](#kb-578)**<br>🟠 high · `test` · 5/10 | **[KB-624 · Palco 3D único e profissional para todos os testes 3D do projeto de testes](#kb-624)**<br>🔴 critical · `improvement` · 9/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-586 · Plugin colyseus em Lua no repositório de plugins, com os nomes do SDK oficial, para todas as plataformas e o playground](#kb-586)**<br>🟠 high · `feature` · 8/10 | **[KB-622 · Passo da física 3D com milhares de corpos acordados na web](#kb-622)**<br>🟠 high · `improvement` · 7/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-588 · Conformidade e compatibilidade do plugin colyseus: servidor real da versão mais nova, todas as plataformas, o playground e o sample](#kb-588)**<br>🟠 high · `test` · 5/10 | **[KB-621 · Sincronizar corpos da física 3D e malhas nativamente por componentes dos nós 3D](#kb-621)**<br>🟠 high · `feature` · 8/10 |
 | — | — | — | — | **[KB-605 · A leitura da primeira fatia de um render target de volume no Vulkan da NVIDIA MX110 devolve preto](#kb-605)**<br>🟠 high · `bug` · 4/10 | **[KB-617 · O STR-008 desenha quatro mil corpos 3D em poucas chamadas e roda liso na web](#kb-617)**<br>🔴 critical · `bug` · 6/10 |
 | — | — | — | — | **[KB-645 · A penumbra larga do PCSS sai granulada no WebGPU e no WebGL2](#kb-645)**<br>🟠 high · `bug` · 5/10 | **[KB-607 · Desenhar os alvos de renderização com a origem no topo em todas as APIs gráficas](#kb-607)**<br>🟠 high · `refactor` · 7/10 |
 | — | — | — | — | **[KB-681 · A ferramenta de conteúdo usa só a release anterior do mesmo app e mostra o erro em vez de abortar](#kb-681)**<br>🟠 high · `bug` · 4/10 | **[KB-581 · Arquitetura da rede em camadas: estudo da engine, documento de arquitetura e interfaces revisadas antes de implementar](#kb-581)**<br>🟠 high · `spike` · 6/10 |
@@ -24085,7 +24085,7 @@ Um objeto 3D ouve cliques, toque longo, passar por cima, arrastar e pinça pelo 
 - **Type:** bug
 - **Priority:** high
 - **Complexity:** 6
-- **Progress:** O dono confirmou que é o `PHY-007`, com três bonecos que caem na escada.
+- **Progress:** O dono confirmou que é o `PHY-007`, com três bonecos que caem na escada. A física é inocente: um passo com seis bonecos leva 0,06 ms antes e depois das mudanças recentes. A página desenhava cada uma das 45 pedras por uma máscara, e cada máscara passa duas vezes pela tela inteira, 90 passadas por quadro. Agora é uma só, com a mesma imagem, e o `PHY-027` e o `PHY-006` foram corrigidos junto. Falta medir no iPad.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
@@ -24178,6 +24178,29 @@ O dono empurra o analógico para a frente e o personagem vai para um lado ou par
 
 - None
 
+### KB-859
+
+- **Title:** Uma máscara pequena custa pouco, e não duas passadas pela tela inteira
+- **Status:** doing
+- **Type:** performance
+- **Priority:** high
+- **Complexity:** 6
+- **Parent:** [KB-010](#kb-010)
+
+#### Description
+
+Uma máscara ou um grupo do 2D desenha em duas imagens do tamanho da tela, por menor que seja a sua forma. Um teste com 45 pedras fazia 90 passadas por quadro e ficou muito lento no iPad. As imagens passam a cobrir só a caixa do que está dentro delas, para quem faz um jogo não cair nisso.
+
+#### Acceptance criteria
+
+- [ ] As imagens de uma máscara e de um grupo cobrem só a caixa do que guardam, cortada pela tela, e nenhuma imagem muda.
+- [ ] O tempo de placa de 45 máscaras pequenas está no card, antes e depois, num iPad ou no Moto.
+- [ ] A rodada do projeto de testes conta as passadas de cada página e falha numa que passa do seu limite sem motivo escrito.
+
+#### Attachments
+
+- None
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -24202,7 +24225,7 @@ O dono empurra o analógico para a frente e o personagem vai para um lado ou par
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-859. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-860. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
