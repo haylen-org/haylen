@@ -292,6 +292,25 @@ const std::optional<lighting3d::Environment3D>& ViewState3D::getOwnEnvironment(c
     return view.camera.environment ? view.camera.environment : view.world->getEnvironment();
 }
 
+// Nobody sees the shadows of a light without light, such as a sun at night, or shadows without strength. A preparation takes them all, since only what it compiles counts and the light may shine by the time that the world shows.
+bool ViewState3D::throwsShadows(const ViewState3D& view, const lighting3d::Light3D& light) noexcept {
+    const bool shows = light.getStandardIntensity() != 0.0F && light.color.getLuminance() != 0.0F && light.shadowIntensity > 0.0F;
+    return light.castsShadows && light.canCastShadows() && (shows || view.prepares);
+}
+
+void ViewState3D::releaseSurfaces() {
+    surfaceDepths = {};
+    surfaceNormals = {};
+    motion = {};
+    previousLight = {};
+    occlusion = {};
+    reflections = {};
+    indirect = {};
+    surfaceWidth = 0;
+    surfaceHeight = 0;
+    depthIndex = 0;
+}
+
 std::span<const lighting3d::Light3D> ViewState3D::getLights(const ViewState3D& view) noexcept {
     return view.dimsLights ? std::span<const lighting3d::Light3D>(view.dimmedLights) : view.world->getLights();
 }

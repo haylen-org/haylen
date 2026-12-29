@@ -175,6 +175,11 @@ void MotionBlur3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool MotionBlur3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, state->options);
+    return chosen.intensity > 0.0F && chosen.maxLength > 0.0F;
+}
+
 std::vector<std::string> MotionBlur3D::getTileChanges(int reach, const PostSettings3D&) const {
     if (reach <= 0) {
         return {};

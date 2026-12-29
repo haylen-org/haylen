@@ -243,6 +243,11 @@ void DepthOfField3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool DepthOfField3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, state->options);
+    return chosen.maxBlur > 0.0F;
+}
+
 std::vector<std::string> DepthOfField3D::getTileChanges(int reach, const PostSettings3D& settings) const {
     if (reach <= 0 || pickOptions(settings, state->options).maxBlur == 0.0F) {
         return {};

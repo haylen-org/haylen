@@ -101,6 +101,11 @@ void Lens3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool Lens3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, state->options);
+    return chosen.chromaticAberration != 0.0F || chosen.distortion != 0.0F || chosen.sharpen != 0.0F || chosen.vignette != 0.0F || chosen.grain != 0.0F;
+}
+
 std::vector<std::string> Lens3D::getTileChanges(int reach, const PostSettings3D& settings) const {
     const Options& options = pickOptions(settings, state->options);
     if (reach <= 0 || (options.distortion == 0.0F && options.chromaticAberration == 0.0F)) {

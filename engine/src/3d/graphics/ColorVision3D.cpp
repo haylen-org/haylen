@@ -54,6 +54,11 @@ void ColorVision3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool ColorVision3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, state->options);
+    return chosen.vision != graphics::ColorVision::Kind::Normal;
+}
+
 std::vector<std::string> ColorVision3D::getTileChanges(int, const PostSettings3D&) const {
     return {};
 }

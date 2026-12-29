@@ -84,7 +84,7 @@ void ViewReadiness3D::holdLights(ViewState3D& view, std::size_t taken) const {
     ViewState3D::LightTraits traits;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        if (!light.castsShadows || !light.canCastShadows()) {
+        if (!ViewState3D::throwsShadows(view, light)) {
             continue;
         }
 

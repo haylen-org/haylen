@@ -48,6 +48,11 @@ void EdgeLines3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool EdgeLines3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, options);
+    return chosen.color.a > 0.0F || chosen.background.a > 0.0F;
+}
+
 EdgeLines3D::Result EdgeLines3D::render(const Frame& frame) {
     const Options& chosen = pickOptions(frame.settings, options);
     PostMaterial3D& material = prepareMaterial(frame);

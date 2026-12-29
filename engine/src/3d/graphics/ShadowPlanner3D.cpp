@@ -145,6 +145,7 @@ void ShadowPlanner3D::begin(Plan& plan, const Camera3D& camera, const Quality3D:
     plan.localCount = 0;
     plan.requests.clear();
     plan.sun = false;
+    plan.sunCasts = false;
     plan.sunFollows = false;
     plan.pcss = false;
     plan.moments = false;
@@ -270,6 +271,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
         fillTile(tile, slot, light, filter, lens, lightView, getCascadePixels(cascade, texels), {texel, 0.0F, light.shadowBias, light.shadowNormalBias}, false);
         static_cast<void>(collectCasters(tile, world, math::Frustum3D::fromMatrix(tile.viewProjection, depth.depthRange)));
         markTransmittance(tile, slot);
+        plan.sunCasts = plan.sunCasts || !tile.casters.empty() || !tile.transparent.empty();
         setSlot(plan.block, cascade, slot);
         plan.block.splits[cascade] = end;
         from = end - (end - (cascade == 0 ? 0.0F : start)) * light.shadowCascadeBlend;
@@ -283,7 +285,7 @@ float ShadowPlanner3D::addSun(Plan& plan, const RenderWorld3D& world, const Came
     plan.momentsRefused += filter != shadows.filter ? 1 : 0;
     plan.block.forward[3] = static_cast<float>(cascades);
     plan.block.fade = {farDistance, 1.0F / (farDistance * std::max(light.shadowDistanceFade, kLeastShare)), 1.0F / std::max(light.shadowCascadeBlend, kLeastShare), 0.0F};
-    return 1.0F;
+    return plan.sunCasts ? 1.0F : 0.0F;
 }
 
 // A side of a cascade takes the smallest step that holds it, a step being the most it takes over a power of the fourth root of 2, so a side that changes a little keeps its size.

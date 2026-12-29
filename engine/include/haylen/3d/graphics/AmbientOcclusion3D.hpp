@@ -51,6 +51,7 @@ class AmbientOcclusion3D final : public ViewEffect3D {
     [[nodiscard]] Outputs getOutputs(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     bool render(const Surfaces& surfaces) override;
     [[nodiscard]] std::vector<std::string> getTileChanges(int reach) const override;
+    [[nodiscard]] bool changesView() const override;
 
   private:
     struct State;

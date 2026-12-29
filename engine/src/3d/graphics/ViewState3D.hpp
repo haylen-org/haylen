@@ -605,6 +605,7 @@ struct ViewState3D {
     int surfaceWidth = 0;
     int surfaceHeight = 0;
     int surfaceViews = 1;
+    int surfacesUnused = 0;
     gpu::Device::PixelFormat surfaceDepthFormat = gpu::Device::PixelFormat::Depth32Float;
 
     // The shading rates of the tiles of the view, whether its opaque lit surfaces follow them and whether the frame measured them, so its pass takes them.
@@ -799,6 +800,13 @@ struct ViewState3D {
 
     // The lights of the world of a view, with the sun and the moon as the air dims them for its eye.
     [[nodiscard]] static std::span<const lighting3d::Light3D> getLights(const ViewState3D& view) noexcept;
+
+    // Whether the light throws shadows that show in the view, through maps, volumes or onto a plane.
+    [[nodiscard]] static bool throwsShadows(const ViewState3D& view, const lighting3d::Light3D& light) noexcept;
+
+    // The frames that the images of the G-buffer and of the effects that read it stay after the last one that drew them.
+    static constexpr int kKeptSurfaceFrames = 120;
+    void releaseSurfaces();
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;
     [[nodiscard]] static int getViews(const ViewState3D& view) noexcept;
     [[nodiscard]] static bool isUntoned(const Material3D& material) noexcept;

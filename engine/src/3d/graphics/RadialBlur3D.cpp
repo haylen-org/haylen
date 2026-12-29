@@ -80,6 +80,11 @@ void RadialBlur3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool RadialBlur3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, state->options);
+    return chosen.strength != 0.0F;
+}
+
 std::vector<std::string> RadialBlur3D::getTileChanges(int reach, const PostSettings3D& settings) const {
     if (reach <= 0 || pickOptions(settings, state->options).strength == 0.0F) {
         return {};

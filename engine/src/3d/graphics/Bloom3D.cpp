@@ -206,6 +206,11 @@ void Bloom3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool Bloom3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, state->options);
+    return chosen.intensity > 0.0F || (chosen.dirt.isValid() && chosen.dirtIntensity > 0.0F);
+}
+
 std::vector<std::string> Bloom3D::getTileChanges(int reach, const PostSettings3D& settings) const {
     const Options& options = pickOptions(settings, state->options);
     const int levels = State::getReachedLevels(options, reach);

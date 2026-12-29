@@ -35,6 +35,11 @@ void ColorLook3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool ColorLook3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, options);
+    return (chosen.look != Look::None && chosen.strength > 0.0F) || chosen.fade.a > 0.0F;
+}
+
 ColorLook3D::Result ColorLook3D::render(const Frame& frame) {
     const Options& chosen = pickOptions(frame.settings, options);
     if ((chosen.look == Look::None || chosen.strength == 0.0F) && chosen.fade.a == 0.0F) {

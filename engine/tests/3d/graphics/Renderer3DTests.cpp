@@ -27,15 +27,20 @@
 #include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
 #include "gpu/NullDevice.hpp"
+#include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
 #include "haylen/3d/graphics/Antialiasing3D.hpp"
 #include "haylen/3d/graphics/Bloom3D.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/ClipPlanes3D.hpp"
+#include "haylen/3d/graphics/ColorLook3D.hpp"
 #include "haylen/3d/graphics/ColorVision3D.hpp"
 #include "haylen/3d/graphics/DecalInstance3D.hpp"
+#include "haylen/3d/graphics/DepthOfField3D.hpp"
+#include "haylen/3d/graphics/EyeDome3D.hpp"
 #include "haylen/3d/graphics/FlashReduction3D.hpp"
 #include "haylen/3d/graphics/FogVolumeInstance3D.hpp"
+#include "haylen/3d/graphics/Glitch3D.hpp"
 #include "haylen/3d/graphics/Graphics3DPlugin.hpp"
 #include "haylen/3d/graphics/ImageLayout3D.hpp"
 #include "haylen/3d/graphics/Lens3D.hpp"
@@ -53,6 +58,7 @@
 #include "haylen/3d/graphics/Points3D.hpp"
 #include "haylen/3d/graphics/PostEffect3D.hpp"
 #include "haylen/3d/graphics/PostSettings3D.hpp"
+#include "haylen/3d/graphics/Posterize3D.hpp"
 #include "haylen/3d/graphics/Primitives3D.hpp"
 #include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/ReflectionProbeInstance3D.hpp"
@@ -1322,6 +1328,41 @@ TEST_F(Renderer3DTest, RunsTheEffectsOfTheLensThatTheCameraNamesInOrder) {
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(refusal, "No effect of the lens of 3D views has the name \"missing\". Add the effect with \"addPostEffect\" before a camera names it.");
+}
+
+// An app keeps an effect named and moves its strength from 0. A view on the screen draws nothing for an effect that changes nothing, whatever stage it runs at and whatever it reads of the surfaces.
+TEST_F(Renderer3DTest, DrawsNothingMoreForAnEffectThatChangesNothing) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    const auto countPasses = [this] {
+        fixture.frames(3);
+        return getGpu().getLastFrame().passes.size();
+    };
+    const std::size_t plain = countPasses();
+
+    struct Case {
+        std::string name;
+        PostSettings3D resting;
+        PostSettings3D strong;
+    };
+    const std::vector<Case> cases{
+        {"bloom", PostSettings3D::of(Bloom3D::Options{.intensity = 0.0F}), PostSettings3D::of(Bloom3D::Options{.intensity = 0.5F})}, {"depthOfField", PostSettings3D::of(DepthOfField3D::Options{.maxBlur = 0.0F}), PostSettings3D::of(DepthOfField3D::Options{})}, {"lens", PostSettings3D::of(Lens3D::Options{}), PostSettings3D::of(Lens3D::Options{.vignette = 0.5F})}, {"posterize", PostSettings3D::of(Posterize3D::Options{.strength = 0.0F}), PostSettings3D::of(Posterize3D::Options{})}, {"glitch", PostSettings3D::of(Glitch3D::Options{.strength = 0.0F}), PostSettings3D::of(Glitch3D::Options{})}, {"eyeDome", PostSettings3D::of(EyeDome3D::Options{.strength = 0.0F}), PostSettings3D::of(EyeDome3D::Options{})}, {"colorLook", PostSettings3D::of(ColorLook3D::Options{}), PostSettings3D::of(ColorLook3D::Options{.look = ColorLook3D::Look::Sepia})},
+    };
+    for (const Case& tested : cases) {
+        camera.post.effects = {{.name = tested.name, .settings = tested.resting}};
+        EXPECT_EQ(countPasses(), plain) << tested.name;
+        camera.post.effects = {{.name = tested.name, .settings = tested.strong}};
+        EXPECT_GT(countPasses(), plain) << tested.name;
+    }
+
+    camera.post.effects.clear();
+    const auto occlusion = std::make_shared<AmbientOcclusion3D>(fixture.engine().getGraphics(), AmbientOcclusion3D::Options{.intensity = 0.0F});
+    const core::Connection connection = getRenderer().addEffect("corners", occlusion);
+    camera.effects = {"corners"};
+    EXPECT_EQ(countPasses(), plain);
+    occlusion->setOptions({.intensity = 1.0F});
+    EXPECT_GT(countPasses(), plain);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 // Each camera gives an effect of its post chain settings of its own or none, which the effect takes in the views of that camera, the built-in bloom draws the levels of the settings of the camera in place of its own, and a camera whose settings the effect refuses cannot draw, with the name of the effect in the sentence.
@@ -2689,6 +2730,36 @@ TEST_F(Renderer3DTest, DrawsTheShadowsOfTheLightsIntoOneAtlasBeforeTheView) {
     fixture.frames(1);
     EXPECT_EQ(getRenderer().getStats().shadowTiles, 0U);
     EXPECT_EQ(getRenderer().getStats().shadowTilesCached, 1U);
+}
+
+// The maps of a sun fill the whole atlas, so a view draws them only while they show: not for a sun without light, for shadows without strength or where nothing casts, and again as soon as one of them changes.
+TEST_F(Renderer3DTest, DrawsTheShadowMapsOfASunOnlyWhileTheyShow) {
+    const MeshInstance3D caster = addAt({0.0F, 0.0F, 0.0F}, Material3D::create());
+    const lighting3d::Light3D day{.direction = {0.0F, -1.0F, -1.0F}, .castsShadows = true};
+    const LightInstance3D sun = world->addLight(day);
+    renderWorldEachFrame();
+    const auto countMaps = [this] {
+        fixture.frames(3);
+        return std::ranges::count(getGpu().getLastFrame().passes, "haylen-shadows3d-pass", &gpu::NullDevice::PassRecord::label);
+    };
+    EXPECT_EQ(countMaps(), 1);
+
+    std::array<lighting3d::Light3D, 3> hidden{day, day, day};
+    hidden[0].intensity = 0.0F;
+    hidden[1].shadowIntensity = 0.0F;
+    hidden[2].color = math::Color{0.0F, 0.0F, 0.0F, 1.0F};
+    for (const lighting3d::Light3D& light : hidden) {
+        world->setLight(sun, light);
+        EXPECT_EQ(countMaps(), 0);
+        world->setLight(sun, day);
+        EXPECT_EQ(countMaps(), 1);
+    }
+
+    world->setCastsShadows(caster, false);
+    EXPECT_EQ(countMaps(), 0);
+    world->setCastsShadows(caster, true);
+    EXPECT_EQ(countMaps(), 1);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 // The shadow of a surface that a texture cuts draws again after each frame that draws into that texture, and the atlas keeps it in the frames between them.
@@ -4938,6 +5009,24 @@ TEST_F(Renderer3DTest, DrawsItsGBufferIntoItsOneDepthImageOnceItsEffectsStopRead
     EXPECT_FALSE(still->motion);
     EXPECT_FALSE(still->previousLight);
     EXPECT_TRUE(errors.empty()) << errors.front();
+}
+
+// A view whose last effect of the screen left draws as a view that never had one, without the copy of its light that the effect read in the next frame.
+TEST_F(Renderer3DTest, DrawsNoPassForTheEffectsThatItsCameraNamesNoMore) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    renderWorldEachFrame();
+    fixture.frames(3);
+    const std::size_t plain = getGpu().getLastFrame().passes.size();
+
+    const auto effect = std::make_shared<RecordingEffect>(ViewEffect3D::Outputs{.occlusion = gpu::Device::ColorMask::Red}, ViewEffect3D::Needs{.motion = true, .previousLight = true});
+    const core::Connection connection = getRenderer().addEffect("recorded", effect);
+    camera.effects = {"recorded"};
+    fixture.frames(3);
+    EXPECT_GT(getGpu().getLastFrame().passes.size(), plain);
+
+    camera.effects.clear();
+    fixture.frames(2);
+    EXPECT_EQ(getGpu().getLastFrame().passes.size(), plain);
 }
 
 // A camera that names an effect nobody added cannot draw, an effect whose owner ended leaves its name to the next one, and a blocked effect stays out of the views while its connection lasts.

@@ -40,6 +40,7 @@ class Lens3D final : public PostEffect3D {
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Stage getStage() const noexcept override;
     void checkSettings(const PostSettings3D& settings) const override;
+    [[nodiscard]] bool changesView(const PostSettings3D& settings) const override;
     Result render(const Frame& frame) override;
     [[nodiscard]] std::vector<std::string> getTileChanges(int reach, const PostSettings3D& settings) const override;
 

@@ -41,6 +41,11 @@ void Glitch3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool Glitch3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, options);
+    return chosen.strength > 0.0F;
+}
+
 std::vector<std::string> Glitch3D::getTileChanges(int reach, const PostSettings3D&) const {
     if (reach <= 0) {
         return {};

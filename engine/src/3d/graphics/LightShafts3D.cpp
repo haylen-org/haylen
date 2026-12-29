@@ -189,6 +189,11 @@ void LightShafts3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool LightShafts3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, state->options);
+    return chosen.intensity > 0.0F;
+}
+
 std::vector<std::string> LightShafts3D::getTileChanges(int reach, const PostSettings3D&) const {
     return {std::format("Light shafts gather the glow at most {} pixels toward the light, so a shaft whose length reaches farther ends there.", reach)};
 }

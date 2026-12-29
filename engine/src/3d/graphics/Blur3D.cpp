@@ -36,6 +36,11 @@ void Blur3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool Blur3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, options);
+    return chosen.radius > 0.0F;
+}
+
 std::vector<std::string> Blur3D::getTileChanges(int reach, const PostSettings3D& settings) const {
     if (reach <= 0 || pickOptions(settings, options).radius == 0.0F) {
         return {};

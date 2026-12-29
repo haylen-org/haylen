@@ -39,6 +39,11 @@ void Posterize3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool Posterize3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, options);
+    return chosen.strength > 0.0F;
+}
+
 Posterize3D::Result Posterize3D::render(const Frame& frame) {
     const Options& chosen = pickOptions(frame.settings, options);
     PostMaterial3D& material = prepareMaterial(frame);

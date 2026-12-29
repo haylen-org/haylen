@@ -41,7 +41,7 @@ void ShadowMaps3D::resizeAgain() {
     shadowMapSize = 0;
 }
 
-// The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows.
+// The lights of the view that cast shadows take tiles of the shadow atlas: the first directional light its cascades, and each spot light a tile and each point light six, which the shadow cache places once every view planned, while the others light without shadows. The lights block keeps the first tile of each light plus 1 in the third number of its extras, 0 for a light without shadows and for a sun without a caster in reach, whose cascades nothing draws and nothing reads.
 void ShadowMaps3D::planShadows(ViewState3D& view, std::size_t taken) const {
     const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     const Camera3D& sight = ViewState3D::getSightCamera(view);
@@ -54,7 +54,7 @@ void ShadowMaps3D::planShadows(ViewState3D& view, std::size_t taken) const {
 
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        if (!light.castsShadows || !light.canCastShadows() || light.shadowMethod != lighting3d::Light3D::ShadowMethod::Map) {
+        if (!ViewState3D::throwsShadows(view, light) || light.shadowMethod != lighting3d::Light3D::ShadowMethod::Map) {
             continue;
         }
 
@@ -323,7 +323,7 @@ void ShadowMaps3D::drawShadows(ViewState3D& view) {
     drawLocalShadows();
     const ViewState3D& leader = shared.views[view.leader];
     const ShadowPlanner3D::Plan& plan = leader.shadows;
-    if (plan.cascadeCount == 0 || shadowsHeld == view.leader + 1) {
+    if (plan.cascadeCount == 0 || !plan.sunCasts || shadowsHeld == view.leader + 1) {
         return;
     }
 

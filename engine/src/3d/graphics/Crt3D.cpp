@@ -39,6 +39,11 @@ void Crt3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool Crt3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, options);
+    return chosen.scanlines > 0.0F || chosen.phosphors > 0.0F || chosen.curvature > 0.0F || chosen.corners > 0.0F;
+}
+
 std::vector<std::string> Crt3D::getTileChanges(int reach, const PostSettings3D& settings) const {
     if (reach <= 0 || pickOptions(settings, options).curvature == 0.0F) {
         return {};

@@ -29,6 +29,7 @@ class EyeDome3D final : public ShaderEffect3D {
     void setOptions(const Options& value);
 
     void checkSettings(const PostSettings3D& settings) const override;
+    [[nodiscard]] bool changesView(const PostSettings3D& settings) const override;
     Result render(const Frame& frame) override;
 
   private:

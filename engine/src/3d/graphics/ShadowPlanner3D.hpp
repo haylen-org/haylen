@@ -162,6 +162,9 @@ class ShadowPlanner3D final {
         std::size_t localCount = 0;
         bool sun = false;
 
+        // Whether any cascade of the directional light holds a caster.
+        bool sunCasts = false;
+
         // Whether the directional light leaves the texels of its cascades to the quality.
         bool sunFollows = false;
         bool pcss = false;
@@ -226,7 +229,7 @@ class ShadowPlanner3D final {
     // Starts the plan of a view, which then holds no tile, with what the quality gives the lights that leave their values to it and the parts of their texels that they take.
     void begin(Plan& plan, const Camera3D& camera, const Quality3D::Shadows& quality, const Shares& shares) const noexcept;
 
-    // Plans the cascades of a directional light for a camera with its projection and its view matrix, and returns its first tile plus 1, which the lights block of the view keeps, or 0 when the plan holds a directional light already or the view lies past its shadows. The projection takes no jitter, whose steps would change the size of the texels in every frame.
+    // Plans the cascades of a directional light for a camera with its projection and its view matrix, and returns its first tile plus 1, which the lights block of the view keeps, or 0 when the plan holds a directional light already, the view lies past its shadows or nothing casts one into it. The projection takes no jitter, whose steps would change the size of the texels in every frame.
     [[nodiscard]] float addSun(Plan& plan, const RenderWorld3D& world, const Camera3D& camera, const math::Mat4& projection, const math::Mat4& viewMatrix, const lighting3d::Light3D& light) const;
 
     // Asks for the tile of a spot light, or the six tiles of a point light, at its place in the lights of the world and in the lights block of the view, each wanting a texel for each pixel of the view that the reach of the light covers, which the projection of the whole image, the up direction of the camera and the height of the whole image in pixels measure. Returns the place of its first tile in the block plus 1, or 0 when the plan has no room left for it, past `kMaxLocalTiles` tiles.

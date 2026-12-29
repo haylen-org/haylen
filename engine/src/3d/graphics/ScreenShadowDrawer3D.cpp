@@ -37,7 +37,8 @@ void ScreenShadowDrawer3D::assignContactShadows(ViewState3D& view, std::size_t t
     const std::span<const lighting3d::Light3D> lights = ViewState3D::getLights(view);
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        if (!light.contactShadows || !light.canCastShadows()) {
+        const bool shines = light.getStandardIntensity() != 0.0F && light.color.getLuminance() != 0.0F;
+        if (!light.contactShadows || !light.canCastShadows() || (!shines && !view.prepares)) {
             continue;
         }
 
@@ -71,7 +72,7 @@ void ScreenShadowDrawer3D::assignScreenShadows(ViewState3D& view, std::size_t ta
     std::size_t channels = view.contactCount;
     for (std::size_t index = 0; index < taken; ++index) {
         const lighting3d::Light3D& light = lights[view.lightCandidates[index].place];
-        if (!light.castsShadows || !light.canCastShadows() || light.shadowMethod == lighting3d::Light3D::ShadowMethod::Map) {
+        if (!ViewState3D::throwsShadows(view, light) || light.shadowMethod == lighting3d::Light3D::ShadowMethod::Map) {
             continue;
         }
 

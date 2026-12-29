@@ -111,6 +111,11 @@ class PostEffect3D {
     // Throws `std::invalid_argument` for settings that a camera may not give the effect: settings of another type than the options of the effect, or values that its options refuse. The renderer checks the settings of every effect that a camera names when a view of the camera starts.
     virtual void checkSettings(const PostSettings3D& settings) const = 0;
 
+    // Whether the effect changes the image with the settings of its camera, which a glow of intensity 0 does not. A view on the screen leaves out an effect that changes nothing, with every image and pass that it asks for, so an app keeps the effect named and moves its strength from 0. A view that nobody saw yet still draws it, so its programs compile before the effect first shows.
+    [[nodiscard]] virtual bool changesView(const PostSettings3D&) const {
+        return true;
+    }
+
     // Draws the effect on the light of the view and returns the image that holds the result.
     virtual Result render(const Frame& frame) = 0;
 

@@ -35,6 +35,11 @@ void EyeDome3D::checkSettings(const PostSettings3D& settings) const {
     checkOptions<Options>(settings);
 }
 
+bool EyeDome3D::changesView(const PostSettings3D& settings) const {
+    const Options& chosen = pickOptions(settings, options);
+    return chosen.strength > 0.0F;
+}
+
 EyeDome3D::Result EyeDome3D::render(const Frame& frame) {
     const Options& chosen = pickOptions(frame.settings, options);
     prepareMaterial(frame).set("shape", std::array{chosen.strength, chosen.radius, 0.0F, 0.0F});

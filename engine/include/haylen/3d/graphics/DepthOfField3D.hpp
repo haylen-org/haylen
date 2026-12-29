@@ -56,6 +56,7 @@ class DepthOfField3D final : public PostEffect3D {
     [[nodiscard]] Needs getNeeds(Tier3D tier, const gpu::Device::Capabilities& capabilities) const override;
     [[nodiscard]] Stage getStage() const noexcept override;
     void checkSettings(const PostSettings3D& settings) const override;
+    [[nodiscard]] bool changesView(const PostSettings3D& settings) const override;
 
     // Throws `std::invalid_argument` in the physical mode for a camera without a physical camera.
     Result render(const Frame& frame) override;

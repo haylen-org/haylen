@@ -372,7 +372,7 @@ void Renderer3D::State::loadShaders() {
     viewLights.loadLtcTable();
 }
 
-// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over.
+// A view whose camera names effects keeps a G-buffer of its size, a depth image and an image of normals and roughness of one sample, and the images of the light of the screen that its effects write, while an image that they do not write leaves. A view with transmissive surfaces keeps one too, whose depth they read to find where the light behind them comes from, on a device that samples the depth images it draws into. Where its effects read the motion, it keeps a second depth image for the frame before and the motion image, where the device draws half floats, and where they read the light of the frame before, an image of it. A view that makes any of them starts its history over, and one that draws no G-buffer any more lets go of them.
 void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     // The second eye of a pair that draws in one pass of two views runs no step of its own between its surfaces and its output, and the first eye makes the images of its steps again when it starts or stops drawing both.
     if (view.eyeLayer == 1) {
@@ -392,26 +392,29 @@ void Renderer3D::State::prepareSurfaces(ViewState3D& view) {
     screenShadowDrawer.prepareScreenShadows(view);
     debugViewDrawer.prepareDebugView(view);
     if (!ViewState3D::drawsGBuffer(view)) {
+        // The light of the frame before costs a pass in every frame that keeps it, so it goes at once, while the other images stay a while for a surface of glass that leaves the view and comes back.
+        view.previousLight = {};
+        ++view.surfacesUnused;
+        if (view.surfacesUnused == ViewState3D::kKeptSurfaceFrames) {
+            view.releaseSurfaces();
+        }
+
         return;
     }
 
+    // Images that no frame drew into for a while hold nothing of the frame before.
+    const bool resumes = std::exchange(view.surfacesUnused, 0) > 0;
     const int layers = ViewState3D::getViews(view);
     const bool resized = view.surfaceWidth != view.width || view.surfaceHeight != view.height || view.surfaceViews != layers || view.surfaceDepthFormat != view.depthFormat;
     if (resized) {
-        view.surfaceDepths = {};
-        view.surfaceNormals = {};
-        view.motion = {};
-        view.previousLight = {};
-        view.occlusion = {};
-        view.reflections = {};
-        view.indirect = {};
+        view.releaseSurfaces();
         view.surfaceWidth = view.width;
         view.surfaceHeight = view.height;
         view.surfaceViews = layers;
         view.surfaceDepthFormat = view.depthFormat;
     }
 
-    bool made = false;
+    bool made = resumes;
     // clang-format off
     const auto keep = [&](graphics::GpuObject<gpu::Device::Image>& image, bool wanted, gpu::Device::PixelFormat format, gpu::Device::ImageKind kind, std::string_view label) {
         if (!wanted || image.isValid()) {

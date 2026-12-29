@@ -177,6 +177,11 @@ class ViewEffect3D {
 
     // The sentences that say how the effect draws in the tiles of a capture, where it reads at most `reach` pixels away from a pixel, such as a reach that it cuts there, or none where it draws there as it draws a whole view.
     [[nodiscard]] virtual std::vector<std::string> getTileChanges(int reach) const = 0;
+
+    // Whether the effect changes the image with its options, which an occlusion of intensity 0 does not. A view on the screen leaves out an effect that changes nothing, with the G-buffer and the passes that it asks for, while a view that nobody saw yet still draws it, so its programs compile before the effect first shows.
+    [[nodiscard]] virtual bool changesView() const {
+        return true;
+    }
 };
 
 } // namespace haylen::graphics3d

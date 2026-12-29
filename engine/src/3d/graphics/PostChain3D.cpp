@@ -113,7 +113,7 @@ Antialiasing3D::Support PostChain3D::measureAntialiasing(const Antialiasing3D& a
     return support;
 }
 
-// The view takes the effects that its camera names in their order, past those whose connection is blocked and those that the device cannot run, as it runs none where it samples no depth image of the views, and gathers what they read and write. The log says once for each effect when it runs another way or not at all on the device.
+// The view takes the effects that its camera names in their order, past those whose connection is blocked, those that the device cannot run and, once it shows, those that change nothing, as it runs none where it samples no depth image of the views, and gathers what they read and write. The log says once for each effect when it runs another way or not at all on the device.
 // The names of the effects come from the camera that the view keeps for the frame, which the debug groups of the effects name.
 void PostChain3D::findEffects(ViewState3D& view) {
     view.effects.clear();
@@ -133,7 +133,7 @@ void PostChain3D::findEffects(ViewState3D& view) {
             noteSupport(Degradation3D::Kind::Effect, "effect", name, support.state == ViewEffect3D::Support::State::Fallback, support.reason);
         }
 
-        if (support.state == ViewEffect3D::Support::State::Unsupported) {
+        if (support.state == ViewEffect3D::Support::State::Unsupported || (view.shows && !effect.changesView())) {
             continue;
         }
 
@@ -273,7 +273,7 @@ void PostChain3D::findPostEffects(ViewState3D& view, const RenderWorld3D::View& 
     view.displays = view.displays || (view.antialiasing && view.antialiasingNeeds.color);
 }
 
-// Leaves out an effect that the device cannot run and one that reads the depth of the surfaces on a device that samples no depth image of the views. The log says once for each effect when it does not run as itself.
+// Leaves out an effect that the device cannot run, one that reads the depth of the surfaces on a device that samples no depth image of the views and, in a view that shows, one that changes nothing with its settings. The log says once for each effect when it does not run as itself.
 void PostChain3D::takePostEffect(ViewState3D& view, const Camera3D::PostEffect& effect, const std::shared_ptr<PostEffect3D>& value) {
     PostEffect3D::Support support = measurePostEffect(*value);
     const PostEffect3D::Needs needs = value->getNeeds(shared.deviceSupport.getTier(), shared.device.getGpu().getCapabilities());
@@ -285,7 +285,7 @@ void PostChain3D::takePostEffect(ViewState3D& view, const Camera3D::PostEffect& 
         noteSupport(Degradation3D::Kind::PostEffect, "effect of the lens", effect.name, support.state == PostEffect3D::Support::State::Fallback, support.reason);
     }
 
-    if (support.state == PostEffect3D::Support::State::Unsupported) {
+    if (support.state == PostEffect3D::Support::State::Unsupported || (view.shows && !value->changesView(effect.settings))) {
         return;
     }
 

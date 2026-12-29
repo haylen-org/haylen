@@ -270,6 +270,10 @@ ViewEffect3D::Outputs AmbientOcclusion3D::getOutputs(Tier3D, const gpu::Device::
 }
 
 // The radius of the horizons and the points of the hemisphere stop at the reach of a tile.
+bool AmbientOcclusion3D::changesView() const {
+    return state->options.intensity > 0.0F;
+}
+
 std::vector<std::string> AmbientOcclusion3D::getTileChanges(int reach) const {
     return {std::format("Ambient occlusion reads the surfaces at most {} pixels around each pixel, so its radius ends there where it covers more pixels.", reach)};
 }
