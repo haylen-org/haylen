@@ -17,6 +17,7 @@ class HaylenDevice {
         this.highContrast = matchMedia("(prefers-contrast: more)");
         this.reducedTransparency = matchMedia("(prefers-reduced-transparency: reduce)");
         this.forcedColors = matchMedia("(forced-colors: active)");
+        this.handheld = matchMedia("(hover: none) and (pointer: coarse)");
     }
 
     read() {
@@ -4630,7 +4631,7 @@ class HaylenOrientation {
     constructor(page) {
         this.page = page;
         this.wanted = 2;
-        this.handheld = matchMedia("(hover: none) and (pointer: coarse)");
+        this.handheld = page.device.handheld;
         this.turnShown = false;
     }
 
@@ -7267,7 +7268,7 @@ class HaylenWorkerBridge {
             release: options.release ? { ...options.release, address: new URL(options.release.address, document.baseURI).href } : undefined,
         };
         const moved = [launch.packageData, launch.wasmBinary].map(HaylenWorkerBridge.bytesOf).filter((bytes) => bytes !== null);
-        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), audioSession: page.audioSession.state(), gamepads: { revision: 0, pads: [] } };
+        const state = { ...this.pageState(), systemInfo: page.device.systemInfo(), handheld: page.isHandheld(), languages: page.device.languages(), contentStore: page.contentStoreAddress(), canvasSelector: page.canvasSelector(), audioSupported: page.audio.isSupported(), audioLocks: [], audioRoute: page.audio.getRoute(), audioSession: page.audioSession.state(), gamepads: { revision: 0, pads: [] } };
         this.heartbeat = performance.now();
         this.thread = new Worker(page.runtimeFile("haylen-worker.js"));
         this.thread.onmessage = (event) => this.receive(event.data);
@@ -7636,6 +7637,11 @@ class HaylenPage {
 
     systemInfo() {
         return this.device.systemInfo();
+    }
+
+    // Whether a finger is the main input of the page, as on a phone, a tablet or a headset, which tells the kind of device and not how fast it is.
+    isHandheld() {
+        return this.device.handheld.matches;
     }
 
     languages() {

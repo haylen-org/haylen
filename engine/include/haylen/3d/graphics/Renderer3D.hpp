@@ -403,9 +403,9 @@ class Renderer3D final : public graphics::FrameSource {
     // What the renderer takes away from the quality at the moment to keep the frames in their budget, or none while the `adaptive` of the quality is off.
     [[nodiscard]] std::optional<QualityAdaptation3D> getQualityAdaptation() const;
 
-    // How hot the device is and whether it saves power, and then the time of the last frame that the GPU finished, or none where the device does not measure it, with the seconds between two frames of the app, which the adaptive quality follows. The 3D plugin hands the renderer them in every frame.
+    // How hot the device is and whether it saves power, and then the time of the last frame that the GPU finished, or none where the device does not measure it, with the seconds between two frames of the app and those that the frame thread worked on the frame before, which the adaptive quality follows. The 3D plugin hands the renderer them in every frame.
     void setHeat(platform::ThermalState thermal, bool powerSaving) noexcept;
-    void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval);
+    void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval, double work);
 
     // How far the path traced image that the camera shows of the world is, or none for a camera without path tracing. The answer holds for the world and the camera as they are now, so it is `Preparing` without a sample as soon as either one changed, before a frame draws it.
     [[nodiscard]] std::optional<PathTracing3D::Progress> findPathTracing(const std::shared_ptr<RenderWorld3D>& world, const Camera3D& camera) const;

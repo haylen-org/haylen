@@ -19,12 +19,13 @@ struct QualityAdaptation3D {
         SunShadows,
     };
 
-    // Why the renderer took it: the GPU passed the budget of the app, or it passed the smaller one of a hot device or of a device that saves power.
+    // Why the renderer took it: the GPU passed the budget of the app, the frames of a device that does not measure its GPU came late or have not yet shown that larger views fit, or the GPU passed the smaller one of a hot device or of a device that saves power.
     enum class Reason : std::uint8_t {
         None,
         GpuTime,
         Thermal,
         PowerSaving,
+        Pace,
     };
 
     Step step = Step::None;
@@ -41,7 +42,7 @@ struct QualityAdaptation3D {
     // The faces that a frame draws for the reflection probes that leave them to the quality.
     int facesPerFrame = 1;
 
-    // Whether the device measures the time of the GPU. Without it only the heat and the power saving of the device take steps.
+    // Whether the device measures the time of the GPU. Without it the pace of the frames takes the steps.
     bool measured = false;
 };
 
@@ -54,7 +55,7 @@ template <> struct EnumNames<haylen::graphics3d::QualityAdaptation3D::Step> : En
 };
 
 template <> struct EnumNames<haylen::graphics3d::QualityAdaptation3D::Reason> : EnumTable<haylen::graphics3d::QualityAdaptation3D::Reason> {
-    static constexpr std::array<Entry, 4> kNames{{{"none", Value::None}, {"gpuTime", Value::GpuTime}, {"thermal", Value::Thermal}, {"powerSaving", Value::PowerSaving}}};
+    static constexpr std::array<Entry, 5> kNames{{{"none", Value::None}, {"gpuTime", Value::GpuTime}, {"thermal", Value::Thermal}, {"powerSaving", Value::PowerSaving}, {"pace", Value::Pace}}};
 };
 
 } // namespace haylen::core

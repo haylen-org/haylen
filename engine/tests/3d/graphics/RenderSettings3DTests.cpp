@@ -10,6 +10,7 @@
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/Camera3D.hpp"
 #include "haylen/3d/graphics/Quality3D.hpp"
+#include "haylen/3d/graphics/QualityAdaptation3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
@@ -75,8 +76,10 @@ TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
 
     Quality3D sharper = Quality3D::getPreset(Quality3D::Preset::Medium);
     sharper.samples = 4;
+    Quality3D whole = Quality3D::getPreset(Quality3D::Preset::Low);
+    whole.resolutionScale = 1.0F;
     const std::array cases{
-        Case{.mobile = false, .storage = false, .section = "{}", .expected = {}}, Case{.mobile = true, .storage = true, .section = "{}", .expected = Quality3D::getPreset(Quality3D::Preset::Medium)}, Case{.mobile = true, .storage = false, .section = "{}", .expected = Quality3D::getPreset(Quality3D::Preset::Low)}, Case{.mobile = true, .storage = true, .section = R"({"samples": 4})", .expected = sharper}, Case{.mobile = true, .storage = true, .section = R"({"quality": "high"})", .expected = Quality3D::getPreset(Quality3D::Preset::High)},
+        Case{.mobile = false, .storage = false, .section = "{}", .expected = {}}, Case{.mobile = true, .storage = true, .section = "{}", .expected = Quality3D::getPreset(Quality3D::Preset::Medium)}, Case{.mobile = true, .storage = false, .section = "{}", .expected = whole}, Case{.mobile = true, .storage = true, .section = R"({"samples": 4})", .expected = sharper}, Case{.mobile = true, .storage = true, .section = R"({"quality": "high"})", .expected = Quality3D::getPreset(Quality3D::Preset::High)},
     };
     for (const Case& sample : cases) {
         // clang-format off
@@ -95,6 +98,50 @@ TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
         Quality3D expected = sample.expected;
         expected.adaptive = Quality3D::Adaptive{};
         EXPECT_EQ(fixture.engine().getService<Renderer3D>().getQuality(), expected) << sample.section << ' ' << sample.mobile << ' ' << sample.storage;
+    }
+}
+
+// The pace that the app asks for is no sign of a slow GPU: 30 frames in a second by its own cap, or frames that draw only what changed. The same rare frames without that wish shrink the views.
+TEST_F(RenderSettings3DTest, HoldsThePaceOfTheFramesAgainstTheOneThatTheAppAsksFor) {
+    struct Case {
+        const char* window = "";
+        double seconds = 0.0;
+        bool shrinks = false;
+    };
+
+    for (const Case& sample : {Case{R"({"frameRate": 30})", 1.0 / 30.0, false}, Case{R"({"redraw": "onChange"})", 1.0 / 60.0, false}, Case{"{}", 1.0 / 30.0, true}}) {
+        test::EngineFixture fixture({{"haylen.json", std::string(R"({"window": )") + sample.window + "}"}});
+        fixture.frames(200, sample.seconds);
+        const std::optional<QualityAdaptation3D> adaptation = fixture.engine().getService<Renderer3D>().getQualityAdaptation();
+        ASSERT_TRUE(adaptation.has_value());
+        EXPECT_EQ(adaptation->resolutionScale < 1.0F, sample.shrinks) << sample.window << ' ' << sample.seconds;
+    }
+}
+
+// Nothing measures the GPU of these devices, so the views of a mobile one with a dense screen start small, unless the app names their size, and those of every other device start whole.
+TEST_F(RenderSettings3DTest, StartsTheViewsOfAnUnmeasuredMobileDeviceByItsDensity) {
+    struct Case {
+        bool mobile = false;
+        bool measures = false;
+        const char* section = "";
+        float expected = 1.0F;
+    };
+
+    for (const Case& sample : {Case{true, false, "{}", 0.5F}, Case{true, false, R"({"quality": {"shadows": {"distance": 30}}})", 0.5F}, Case{true, false, R"({"quality": "low"})", 1.0F}, Case{true, false, R"({"resolutionScale": 1})", 1.0F}, Case{true, true, "{}", 1.0F}, Case{false, false, "{}", 1.0F}}) {
+        // clang-format off
+        const auto makeDevice = [&sample] {
+            gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
+            capabilities.mobileGpu = sample.mobile;
+            capabilities.gpuTiming = sample.measures;
+            return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
+        };
+        // clang-format on
+        test::EngineFixture fixture({{"haylen.json", std::string(R"({"graphics3d": )") + sample.section + "}"}}, nullptr, test::EngineFixture::Options{.gpuDevice = makeDevice});
+        fixture.device().setDpiScale(3.0F);
+        fixture.frames(2);
+        const std::optional<QualityAdaptation3D> adaptation = fixture.engine().getService<Renderer3D>().getQualityAdaptation();
+        ASSERT_TRUE(adaptation.has_value());
+        EXPECT_FLOAT_EQ(adaptation->resolutionScale, sample.expected) << sample.section << ' ' << sample.mobile << ' ' << sample.measures;
     }
 }
 

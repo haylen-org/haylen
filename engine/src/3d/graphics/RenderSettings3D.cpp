@@ -45,6 +45,7 @@ RenderSettings3D RenderSettings3D::readSection(const core::JsonReader& section, 
 void RenderSettings3D::readQuality(const core::JsonReader& section) {
     if (const std::optional<core::JsonReader> chosen = section.find("quality")) {
         quality = Quality3D::read(*chosen, quality, lights);
+        sizeNamed = chosen->getValue().is_string() || chosen->find("preset") || chosen->find("resolutionScale");
     }
 
     if (const std::optional<core::JsonReader> antialiasing = section.find("antialiasing")) {
@@ -62,6 +63,7 @@ void RenderSettings3D::readQuality(const core::JsonReader& section) {
 
     if (const std::optional<core::JsonReader> scale = section.find("resolutionScale")) {
         quality.resolutionScale = Quality3D::readResolutionScale(*scale);
+        sizeNamed = true;
     }
 
     quality.check(features, lights);

@@ -1816,7 +1816,7 @@ Returns what the renderer takes away from the quality at the moment to keep the 
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `step` | string | The last step that the renderer took: `'none'`, `'resolution'`, `'clouds'`, `'reflectionProbes'`, `'localShadows'` or `'sunShadows'`. |
-| `reason` | string | Why it took it: `'none'`, `'gpuTime'`, `'thermal'` or `'powerSaving'`. |
+| `reason` | string | Why it took it: `'none'`, `'gpuTime'`, `'thermal'`, `'powerSaving'`, or `'pace'` on a device that does not measure the time of the GPU, whose frames came late or have not yet shown that larger views fit. |
 | `resolutionScale` | number | What multiplies the `resolutionScale` of the cameras, from `minimumScale` to 1. |
 | `localShadowScale` | number | What multiplies the texels on a side of the shadows of spot and point lights, 0.5 or 1. |
 | `sunShadowScale` | number | What multiplies the texels on a side of the shadows of directional lights, 0.5 or 1. |

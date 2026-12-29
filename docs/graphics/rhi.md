@@ -1296,7 +1296,7 @@ The matrix lists what each device reports. "From the GPU" means that the device 
 | Independent blend | Yes | Yes | Where the GPU has the feature | Yes | On OpenGL ES 3.2 or with an extension | No | Yes |
 | Depth resolves | `SampleZero`, `Min` and `Max` on the family Apple3 and later and on every Mac | `Min` and `Max` on Direct3D 12 with programmable sample positions, none on Direct3D 11 | `SampleZero`, and `Min` and `Max` where the GPU reports them | No | No | No | No |
 | Memoryless attachments | Every Apple GPU outside the simulators | No | Where the GPU has lazily allocated memory | No | No | No | No |
-| Mobile GPU | On iOS, iPadOS, tvOS and visionOS | No | Where the GPU has lazily allocated memory | No | Yes | Not told, so `false` | Not told, so `false` |
+| Mobile GPU | On iOS, iPadOS, tvOS and visionOS | No | Where the GPU has lazily allocated memory | No | Yes | On a page whose main input is a finger | On a page whose main input is a finger |
 | Anisotropic filtering | 16 | 16 | From the GPU, with the feature `samplerAnisotropy` | From the GPU, with its extension | From the GPU, with its extension | From the GPU, with its extension | 16 |
 | Bias of the level of detail | No | From -15.99 to 15.99 | From the GPU, as `maxSamplerLodBias` | From the GPU, as `GL_MAX_TEXTURE_LOD_BIAS` | No | No | No |
 | Border colors | From the A14 and M1 on, and on every Mac | Yes | Yes | Yes | On OpenGL ES 3.2 or with `GL_EXT_texture_border_clamp` | No | No |

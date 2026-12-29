@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string_view>
 
 #include "3d/graphics/QualityController3D.hpp"
 #include "3d/graphics/ReflectionProbes3D.hpp"
@@ -36,12 +37,16 @@ class QualityChanges3D final {
     void finishQualityChange();
     void setHeat(platform::ThermalState thermal, bool powerSaving) noexcept;
     [[nodiscard]] std::optional<QualityAdaptation3D> getQualityAdaptation() const;
-    void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval);
-    void startAdaptation();
+    void setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval, double work);
+    void startAdaptation(QualityController3D::Start from = QualityController3D::Start::Whole);
+
+    // The size that the views of the app start with, which suits the screen of a mobile device whose GPU nothing measures, unless the app names a size.
+    [[nodiscard]] QualityController3D::Start getStart(bool named) const noexcept;
     void noteUses() noexcept;
 
   private:
     void takeAdaptation();
+    [[nodiscard]] std::string_view describeReason() const noexcept;
 
     RendererState3D& shared;
     const ShadowPlanner3D& planner;

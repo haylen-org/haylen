@@ -1,4 +1,6 @@
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -77,6 +79,44 @@ class QualityController3DTest : public ::testing::Test {
         }
     };
 
+    // A device that does not measure its GPU, such as a page of a phone. Its display shows a frame at a refresh alone, so a frame that takes a little too long comes a whole refresh late.
+    struct Unmeasured {
+        double fixed = 0.0;
+        double pixels = 0.0;
+        double processor = 0.002;
+        double refresh = 1.0 / 60.0;
+        double interval = kPaceInterval;
+        float density = 1.0F;
+
+        // Whether the frame thread waits inside the driver until the GPU drew the frame.
+        bool blocks = false;
+
+        // Every frame of this count takes a quarter of a second longer, as a hitch does.
+        int hitch = 0;
+        int late = 0;
+
+        std::vector<std::string> draw(QualityController3D& quality, int frames, const QualityController3D::Uses& uses = {}) {
+            std::vector<std::string> changes;
+            for (int frame = 1; frame <= frames; ++frame) {
+                const double scale = static_cast<double>(quality.getAdaptation().resolutionScale);
+                const double gpu = fixed + pixels * scale * scale;
+                const double work = blocks ? processor + gpu : processor;
+                const bool hitches = hitch > 0 && frame % hitch == 0;
+                const double shown = (std::ceil(std::max(work, gpu) / refresh - 1e-9) * refresh) + (hitches ? 0.25 : 0.0);
+                late += shown > interval * 1.1 ? 1 : 0;
+
+                const std::string before = Gpu::describe(quality);
+                quality.addPace({.interval = interval, .passed = shown, .work = work, .density = density}, uses);
+                if (const std::string after = Gpu::describe(quality); after != before) {
+                    changes.push_back(after);
+                }
+            }
+
+            return changes;
+        }
+    };
+
+    static constexpr double kPaceInterval = 1.0 / 60.0;
     static constexpr std::size_t kLate = 3;
     static constexpr double kInterval = 0.02;
     static constexpr QualityController3D::Uses kEverything{.reflectionProbes = true, .localShadows = true, .sunShadows = true};
@@ -293,24 +333,151 @@ TEST_F(QualityController3DTest, KeepsASmallerPartOfTheBudgetOnAHotDevice) {
     }
 }
 
-TEST_F(QualityController3DTest, FollowsTheHeatAloneWithoutTheTimeOfTheGpu) {
+// Nothing tells how fast the GPU of a phone in a browser is, so its views start by the density of the screen, whose pixels a fast GPU gets back within seconds, while a quality that the app sets starts whole.
+TEST_F(QualityController3DTest, StartsByTheDensityOfTheScreenAndGrowsWithThePace) {
+    struct Case {
+        float density;
+        float scale;
+    };
+
+    for (const Case& given : {Case{1.0F, 1.0F}, Case{2.0F, 0.75F}, Case{2.625F, 0.55F}, Case{3.0F, 0.5F}, Case{4.0F, 0.5F}}) {
+        QualityController3D fresh;
+        fresh.start(Quality3D::Adaptive{}, QualityController3D::Start::Density);
+        Unmeasured phone{.pixels = 0.010, .density = given.density};
+        phone.draw(fresh, 1);
+        EXPECT_FLOAT_EQ(fresh.getAdaptation().resolutionScale, given.scale) << given.density;
+        EXPECT_EQ(fresh.getAdaptation().reason, given.scale < 1.0F ? Reason::Pace : Reason::None) << given.density;
+
+        phone.draw(fresh, 1200);
+        EXPECT_EQ(Gpu::describe(fresh), "none 100") << given.density;
+        EXPECT_EQ(phone.late, 0);
+    }
+
+    controller.start(Quality3D::Adaptive{}, QualityController3D::Start::Density);
+    Unmeasured phone{.pixels = 0.010, .density = 3.0F};
+    phone.draw(controller, 60);
+    ASSERT_LT(controller.getAdaptation().resolutionScale, 1.0F);
     controller.start(Quality3D::Adaptive{});
-    controller.followHeat();
     EXPECT_EQ(Gpu::describe(controller), "none 100");
+}
 
+// The views of a slow GPU shrink until their frames come in time, a GPU that is several times too slow within a second or two, and then hold still but for a try of the next size now and then, which gives way at once.
+TEST_F(QualityController3DTest, ShrinksTheViewsOfASlowGpuByThePaceAlone) {
+    struct Case {
+        double pixels;
+        int frames;
+        bool blocks;
+        float scale;
+    };
+
+    for (const Case& given : {Case{0.022, 240, false, 0.8F}, Case{0.050, 300, false, 0.5F}, Case{0.022, 600, true, 0.7F}}) {
+        QualityController3D fresh;
+        fresh.start(Quality3D::Adaptive{});
+        Unmeasured phone{.fixed = 0.002, .pixels = given.pixels, .blocks = given.blocks};
+        phone.draw(fresh, given.frames);
+        phone.late = 0;
+        phone.draw(fresh, 60);
+        EXPECT_EQ(phone.late, 0) << given.pixels << given.blocks;
+        EXPECT_EQ(fresh.getAdaptation().reason, Reason::Pace);
+
+        // Ten minutes show less than one late frame in a hundred and a handful of tries.
+        EXPECT_LE(phone.draw(fresh, 36000).size(), 16U) << given.pixels << given.blocks;
+        EXPECT_LT(phone.late, 360) << given.pixels << given.blocks;
+        EXPECT_GE(fresh.getAdaptation().resolutionScale, given.scale) << given.pixels << given.blocks;
+
+        phone.pixels = 0.010;
+        phone.draw(fresh, 18000);
+        EXPECT_EQ(Gpu::describe(fresh), "none 100") << given.pixels << given.blocks;
+    }
+}
+
+// Late frames that no smaller view brings back come from something else, such as a slow processor or a browser that saves power, so the picture returns to its whole size and stays there.
+TEST_F(QualityController3DTest, GivesThePictureBackWhereSmallerViewsBringNoBetterPace) {
+    for (const double processor : {0.004, 0.028}) {
+        QualityController3D fresh;
+        fresh.start(Quality3D::Adaptive{});
+        Unmeasured phone{.fixed = 0.030, .processor = processor};
+        const std::vector<std::string> changes = phone.draw(fresh, 900);
+        ASSERT_FALSE(changes.empty()) << processor;
+        EXPECT_EQ(changes.back(), "none 100") << processor;
+        EXPECT_TRUE(phone.draw(fresh, 36000).empty()) << processor;
+
+        // A pace that gets better again is the one to hold, so a GPU that turns out too slow for it still shrinks the views.
+        phone.fixed = 0.002;
+        phone.processor = 0.004;
+        phone.draw(fresh, 120);
+        phone.pixels = 0.022;
+        phone.draw(fresh, 600);
+        EXPECT_LT(fresh.getAdaptation().resolutionScale, 1.0F) << processor;
+    }
+}
+
+TEST_F(QualityController3DTest, KeepsTheQualityThroughHitchesAndAfterAPageComesBack) {
+    controller.start(Quality3D::Adaptive{});
+    Unmeasured phone{.pixels = 0.010, .hitch = 40};
+    EXPECT_TRUE(phone.draw(controller, 6000).empty());
+
+    // A processor that loads for two seconds holds the frames back without a word about the GPU.
+    Unmeasured loading{.pixels = 0.010, .processor = 0.090};
+    EXPECT_TRUE(loading.draw(controller, 20).empty());
+
+    // A page in the background plays no frame, and the first one after it takes no time.
+    controller.addPace({.interval = kPaceInterval, .passed = 0.0, .work = 0.002}, {});
+    EXPECT_TRUE(phone.draw(controller, 6000).empty());
+
+    // A display of 120 refreshes shows frames of 60 in a second in time.
+    Unmeasured fast{.fixed = 0.012, .refresh = 1.0 / 120.0};
+    EXPECT_TRUE(fast.draw(controller, 6000).empty());
+}
+
+// Frames that come as rarely as the app or the display asks for are in time, and a browser that shows 30 frames in a second whatever the app draws costs the picture its size for a moment once, not in every new world.
+TEST_F(QualityController3DTest, TakesARarePaceThatIsWantedForNoSignOfASlowGpu) {
+    for (const double refresh : {1.0 / 30.0, 1.0 / 60.0}) {
+        QualityController3D fresh;
+        fresh.start(Quality3D::Adaptive{});
+        Unmeasured capped{.fixed = 0.030, .refresh = refresh, .interval = 1.0 / 30.0};
+        EXPECT_TRUE(capped.draw(fresh, 6000).empty()) << refresh;
+    }
+
+    controller.start(Quality3D::Adaptive{});
+    Unmeasured throttled{.fixed = 0.002, .pixels = 0.004, .refresh = 1.0 / 30.0};
+    throttled.draw(controller, 900);
+    ASSERT_EQ(Gpu::describe(controller), "none 100");
+    constexpr std::array<int, 2> kWorlds{};
+    for (const int& world : kWorlds) {
+        EXPECT_TRUE(throttled.draw(controller, 6000, {.world = &world}).empty());
+    }
+}
+
+// A phone that is a little too slow for its whole screen grows once, step by step, and then holds still for long, so nobody sees the picture change over and over.
+TEST_F(QualityController3DTest, GrowsOnceAndRestsLongWhereTheWholeSizeDoesNotFit) {
+    controller.start(Quality3D::Adaptive{}, QualityController3D::Start::Density);
+    Unmeasured phone{.fixed = 0.002, .pixels = 0.022, .density = 3.0F};
+    phone.draw(controller, 1);
+    float last = controller.getAdaptation().resolutionScale;
+    int falls = 0;
+    for (int part = 0; part < 1200; ++part) {
+        phone.draw(controller, 1);
+        const float scale = controller.getAdaptation().resolutionScale;
+        falls += scale < last ? 1 : 0;
+        last = scale;
+    }
+
+    EXPECT_LE(falls, 1);
+    EXPECT_GE(last, 0.8F);
+    EXPECT_LE(phone.draw(controller, 36000).size(), 16U);
+}
+
+TEST_F(QualityController3DTest, ShrinksTheViewsOfAHotDeviceWithoutTheTimeOfTheGpu) {
+    controller.start(Quality3D::Adaptive{});
+    Unmeasured phone{.pixels = 0.010};
     controller.setHeat(platform::ThermalState::Serious, false);
-    controller.followHeat();
-    EXPECT_EQ(Gpu::describe(controller), "reflectionProbes 80");
-    EXPECT_EQ(controller.getAdaptation().localShadowScale, 1.0F);
-
-    controller.setHeat(platform::ThermalState::Critical, true);
-    controller.followHeat();
-    EXPECT_EQ(Gpu::describe(controller), "resolution 50");
-    EXPECT_EQ(controller.getAdaptation().sunShadowScale, 0.5F);
+    phone.draw(controller, 1200);
+    EXPECT_EQ(Gpu::describe(controller), "resolution 85");
     EXPECT_EQ(controller.getAdaptation().reason, Reason::Thermal);
 
     controller.setHeat(platform::ThermalState::Nominal, false);
-    controller.followHeat();
+    phone.draw(controller, 600);
     EXPECT_EQ(Gpu::describe(controller), "none 100");
 }
 

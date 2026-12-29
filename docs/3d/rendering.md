@@ -146,17 +146,19 @@ An app without the key `quality` starts with the values that suit its device:
 
 | Device | Start |
 | --- | --- |
-| Phones, tablets, televisions and headsets of the [modern tier](post-processing.md#tiers) | `medium` |
-| Phones, tablets and televisions of the portable tier, such as those of OpenGL ES 3.0 | `low` |
-| Desktops and every browser, those of WebGL2 included | The values of `high` without its antialiasing |
+| Phones, tablets, televisions and headsets of the [modern tier](post-processing.md#tiers), such as a page of WebGPU on a phone | `medium` |
+| Phones, tablets and televisions of the portable tier, such as those of OpenGL ES 3.0 and a page of WebGL2 on a phone | `low` |
+| Desktops, and pages on them | The values of `high` without its antialiasing |
 
-The capability `mobileGpu` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells the first two kinds apart from the third. An app on iOS, iPadOS, tvOS or visionOS always counts as mobile, whatever its GPU, so an Apple Vision Pro, an Apple TV and an iPad with an M chip start at `medium` too, and an app that wants more there raises it. A browser does not tell what GPU it runs on, so a page on a phone starts like one on a desktop, and an app for phones on the web picks its quality itself. One line picks `high` on every device:
+The capability `mobileGpu` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells the first two kinds apart from the third. An app on iOS, iPadOS, tvOS or visionOS always counts as mobile, whatever its GPU, so an Apple Vision Pro, an Apple TV and an iPad with an M chip start at `medium` too, and an app that wants more there raises it. A browser does not tell what GPU it runs on, so a page counts as mobile when a finger is its main input, as on a phone or a tablet. That tells the kind of device and not how fast it is, so a fast phone starts there too. One line picks `high` on every device:
 
 ```json
 {"graphics3d": {"quality": "high"}}
 ```
 
 So a camera on a phone, a tablet or a television starts with one sample, and on the modern tier with `fxaa`, since the GPU of such a device can pay several times over for a surface that blends over 4 samples, as the [measurements on an Apple TV](../graphics/rhi.md#blended-draws-over-several-samples) show. A camera that sets its `samples` keeps them, and an app that wants 4 on such a device, such as for a picture that the person picks, names the number.
+
+A mobile device whose GPU nothing measures, as the capability `gpuTiming` tells, starts its views smaller besides, such as WebGL2 on a phone. A dense screen has three pixels for each point on both sides, nine times the pixels of a plain one, and a slow GPU would choke on them in the first seconds. So such a device starts at 1.5 pixels for each point, half the size on each side of a screen of three, and grows its views step by step while the frames come in time, as [the adaptive quality](#adaptive-quality) describes. A fast phone reaches the whole size within about 15 seconds. Only the size grows back, while the shadows and the other values of `low` stay until the app picks others. An app that names a preset or a `resolutionScale` starts with that size on every device, and one that turns `adaptive` off draws the whole size from the first frame.
 
 An object without a `preset` starts from the values of the device and changes the ones that it names. A light or a reflection probe that sets a value itself, such as `shadowMapSize`, `shadowCascades`, `shadowDistance` or `shadowFilter` of a [light](lighting.md#lights-that-cast-shadows) or `facesPerFrame` of a probe, always keeps it, so the quality decides only what the scene leaves open.
 
@@ -730,7 +732,17 @@ A `budget` counts the time that the GPU reports, whatever its clock. A GPU that 
 
 A device whose [thermal state](../lua-api/system.md#systemthermalstate) is `serious` keeps eight tenths of the budget and one that is `critical` six tenths, and a device that saves power keeps eight tenths. Without a `budget` of the app, the views shrink at once to that share of their pixels as the device tells its state, before a frame comes late, stay at or below that size while it is hot, and grow again once it cooled. Windows, Linux, browsers and older versions of Android do not tell how hot the device is, so there only the time of the GPU counts.
 
-A device that does not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, follows the heat and the power saving alone: `serious` and power saving take the first three steps, and `critical` takes all of them.
+#### Without the time of the GPU
+
+Some devices do not measure the time of the GPU, as the capability `gpuTiming` of [`graphics.capabilities()`](../lua-api/graphics.md#graphicscapabilities) tells, such as WebGL2 in the browsers of phones and the OpenGL ES of some phones, the Mali-G57 among them. There the pace of the frames decides, in a browser and in an app alike, with the reason `'pace'`:
+
+- The renderer looks at the frames of about half a second at a time and leaves out the longest tenth of them, so a hitch or a page that comes back from the background changes nothing.
+- Frames are late only against the pace that the app asks for. An app that caps itself with [`window.frameRate`](../lua-api/window.md#windowframerate), one that draws only what changed and a display of 30 refreshes in a second keep their whole picture.
+- When the frames come late, the views draw fewer pixels. A display shows a frame only at its refreshes, so a GPU that is a little too slow already halves the pace. The views therefore shrink a little at a time, and far at once only for a pace that proves a GPU several times too slow.
+- Late frames do not tell whether the GPU or the processor is the slow one. While the frame thread works for most of the time, the views wait three seconds before they shrink. When even the smallest views bring no better pace, their pixels were not the cause, so the picture takes its whole size back and that pace counts as the one of the device. A browser that shows 30 frames in a second to save power is such a case.
+- While the frames come in time, the views grow by one step about every second, as long as each step keeps them in time. A step that makes them late goes back at once and waits 15 seconds for the next try, and twice as long after each further failure, up to two minutes.
+
+Such a device has no time to hold against a `budget`, so an app that names one gets the pace of its frame rate there too. The heat and the power saving shrink the views as on every other device.
 
 The function [`graphics3d.qualityAdaptation`](../lua-api/graphics3d.md#graphics3dqualityadaptation) tells the step of the moment with its reason, and the log names each kind of step as it comes. In C++, the member `adaptive` of `Quality3D` holds the options, and `Renderer3D::getQualityAdaptation` tells the step:
 

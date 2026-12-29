@@ -2138,6 +2138,10 @@ class HaylenPageLink {
         return this.state.systemInfo;
     }
 
+    isHandheld() {
+        return this.state.handheld;
+    }
+
     nativePlugins() {
         return this.state.nativePlugins;
     }

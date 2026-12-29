@@ -33,6 +33,9 @@ class RenderSettings3D final {
     int decalTextureSize = kDefaultDecalTextureSize;
     Quality3D quality{};
 
+    // Whether the app names a preset or a `resolutionScale`, whose size its views then start with on every device.
+    bool sizeNamed = false;
+
     // The most points that every `PointCloud3D` of the app draws together in a frame.
     std::size_t maxPoints = kDefaultPointBudget;
     Camera3D camera{};

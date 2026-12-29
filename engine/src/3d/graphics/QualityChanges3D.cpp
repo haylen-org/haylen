@@ -67,9 +67,14 @@ void QualityChanges3D::finishQualityChange() {
 }
 
 // The quality of now takes its options of the adaptation along, which a quality with the same ones goes on with.
-void QualityChanges3D::startAdaptation() {
-    qualityController.start(shared.quality.adaptive);
+void QualityChanges3D::startAdaptation(QualityController3D::Start from) {
+    qualityController.start(shared.quality.adaptive, from);
     takeAdaptation();
+}
+
+QualityController3D::Start QualityChanges3D::getStart(bool named) const noexcept {
+    const gpu::Device::Capabilities& capabilities = shared.device.getGpu().getCapabilities();
+    return !named && capabilities.mobileGpu && !capabilities.gpuTiming ? QualityController3D::Start::Density : QualityController3D::Start::Whole;
 }
 
 // The log names each kind of step once as it comes, and not every scale of the views.
@@ -84,6 +89,14 @@ void QualityChanges3D::takeAdaptation() {
         return;
     }
 
+    if (qualityController.isGrowing()) {
+        if (before.step == QualityAdaptation3D::Step::None) {
+            core::Log::info("The 3D views start with fewer pixels than the screen of this device, and grow while the frames come in time.");
+        }
+
+        return;
+    }
+
     std::string_view step = "the views draw fewer pixels";
     if (shared.adaptation.step == QualityAdaptation3D::Step::Clouds) {
         step = "the views march through the clouds in half the steps";
@@ -95,14 +108,23 @@ void QualityChanges3D::takeAdaptation() {
         step = "the shadows of directional lights take half their texels on a side";
     }
 
-    std::string_view reason = "the GPU takes longer for a frame than its budget";
-    if (shared.adaptation.reason == QualityAdaptation3D::Reason::Thermal) {
-        reason = "the device is hot";
-    } else if (shared.adaptation.reason == QualityAdaptation3D::Reason::PowerSaving) {
-        reason = "the device saves power";
+    core::Log::info("The adaptive quality of 3D is down to the step where {}, since {}.", step, describeReason());
+}
+
+std::string_view QualityChanges3D::describeReason() const noexcept {
+    switch (shared.adaptation.reason) {
+    case QualityAdaptation3D::Reason::Pace:
+        return "the frames come late";
+    case QualityAdaptation3D::Reason::Thermal:
+        return "the device is hot";
+    case QualityAdaptation3D::Reason::PowerSaving:
+        return "the device saves power";
+    case QualityAdaptation3D::Reason::None:
+    case QualityAdaptation3D::Reason::GpuTime:
+        break;
     }
 
-    core::Log::info("The adaptive quality of 3D is down to the step where {}, since {}.", step, reason);
+    return "the GPU takes longer for a frame than its budget";
 }
 
 // What the views of the frame drew by the values of the quality, which tells the next frame the steps that would save something. A tile of the smallest side has no texels to give.
@@ -137,13 +159,13 @@ void QualityChanges3D::setHeat(platform::ThermalState thermal, bool powerSaving)
     qualityController.setHeat(thermal, powerSaving);
 }
 
-void QualityChanges3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) {
+void QualityChanges3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval, double work) {
     shared.gpuTime = time;
     shared.frameInterval = interval;
     if (time) {
         qualityController.addFrame(*time, interval, static_cast<double>(shared.frameSeconds), qualityUses);
     } else if (!shared.device.getGpu().getCapabilities().gpuTiming) {
-        qualityController.followHeat();
+        qualityController.addPace({.interval = interval, .passed = static_cast<double>(shared.frameSeconds), .work = work, .density = shared.pixelsPerPoint}, qualityUses);
     }
 
     takeAdaptation();

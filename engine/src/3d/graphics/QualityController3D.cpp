@@ -2,13 +2,17 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
+#include <span>
+#include <utility>
 
 #include "haylen/3d/lighting/ReflectionProbe3D.hpp"
 
 namespace haylen::graphics3d {
 
-void QualityController3D::start(const std::optional<Quality3D::Adaptive>& value) {
-    if (options == value) {
+void QualityController3D::start(const std::optional<Quality3D::Adaptive>& value, Start from) {
+    const Growth before = std::exchange(growth, value && from == Start::Density ? Growth::Waiting : Growth::None);
+    if (options == value && before == growth) {
         return;
     }
 
@@ -35,6 +39,7 @@ void QualityController3D::start(const std::optional<Quality3D::Adaptive>& value)
 
     waitFrames = kFastFrames;
     trialFrames = 0;
+    trialWindows = 0;
     heatShare = 1.0;
     ceiling = 0;
     forgetFailures();
@@ -150,11 +155,7 @@ void QualityController3D::followBudget(double load, const Uses& uses) noexcept {
 
 // The time of a GPU that follows the pace with its clock tells no room, so slow frames that come in time take no step, and a step goes back for a try while the frames fit. The step before a try that did not fit is known to fit, and a size that failed waits long for its next try, while the smaller ones come back soon.
 void QualityController3D::followPace(double seconds, double interval, const Uses& uses) noexcept {
-    if (uses.world != world) {
-        world = uses.world;
-        forgetFailures();
-    }
-
+    followWorld(uses);
     restFrames = std::min(restFrames + 1, kMostRetryFrames);
     smoothSeconds = smoothSeconds > 0.0 ? smoothSeconds + (seconds - smoothSeconds) / kSmoothFrames : seconds;
     const bool fits = smoothSeconds <= interval * kFullShare;
@@ -200,9 +201,164 @@ void QualityController3D::followPace(double seconds, double interval, const Uses
     }
 }
 
+void QualityController3D::followWorld(const Uses& uses) noexcept {
+    if (uses.world != world) {
+        world = uses.world;
+        const double kept = heldPace <= bestPace * kLatePace ? heldPace : 0.0;
+        forgetFailures();
+        heldPace = kept;
+    }
+}
+
 void QualityController3D::forgetFailures() noexcept {
     failedLevel.reset();
     retryFrames = kRetryFrames;
+    retryWindows = kRetryWindows;
+    fallenFrom.reset();
+    heldPace = 0.0;
+}
+
+void QualityController3D::addPace(const Pace& pace, const Uses& uses) noexcept {
+    if (!options) {
+        return;
+    }
+
+    if (growth == Growth::Waiting) {
+        growth = Growth::Growing;
+        move(findDensityLevel(pace.density), QualityAdaptation3D::Reason::Pace);
+    }
+
+    followWorld(uses);
+    followShare(std::min(getThermalShare(), getPowerShare()), uses);
+
+    // A frame without time is the first one after the app stood still.
+    if (pace.passed <= 0.0) {
+        return;
+    }
+
+    if (settleFrames > 0) {
+        --settleFrames;
+        return;
+    }
+
+    paceSeconds[paceCount] = pace.passed;
+    ++paceCount;
+    windowSeconds += pace.passed;
+    windowWork += pace.work;
+    if (paceCount < kPaceFrames && (windowSeconds < kPaceSeconds || paceCount < kLeastPaceFrames)) {
+        return;
+    }
+
+    const double busy = windowWork / windowSeconds;
+    followWindow(takePace(), busy, pace.interval, uses);
+}
+
+double QualityController3D::takePace() noexcept {
+    const std::span<double> frames = std::span(paceSeconds).first(paceCount);
+    std::ranges::sort(frames);
+
+    const std::size_t kept = paceCount - (paceCount + 9) / 10;
+    const double pace = std::accumulate(frames.begin(), frames.begin() + static_cast<std::ptrdiff_t>(kept), 0.0) / static_cast<double>(kept);
+    paceCount = 0;
+    windowSeconds = 0.0;
+    windowWork = 0.0;
+    return pace;
+}
+
+void QualityController3D::followWindow(double pace, double busy, double interval, const Uses& uses) noexcept {
+    bestPace = bestPace > 0.0 ? std::min(bestPace, pace) : pace;
+
+    // A pace that got better than the one that nothing could change is the one to hold from now on.
+    if (pace < heldPace * kBetterPace) {
+        heldPace = pace > interval * kLatePace ? pace : 0.0;
+    }
+
+    const double expected = std::max(interval, heldPace);
+    restWindows = std::min(restWindows + 1, kMostRetryWindows);
+    if (pace <= expected * kLatePace) {
+        growInTime(uses);
+    } else {
+        shrinkLate(pace, busy, expected, uses);
+    }
+}
+
+// Frames in time do not tell how much room is left, so the views grow one step at a time, and a step that makes the frames late goes back at once.
+void QualityController3D::growInTime(const Uses& uses) noexcept {
+    lateWindows = 0;
+    fallenFrom.reset();
+    if (trialWindows > 0) {
+        --trialWindows;
+        return;
+    }
+
+    if (failedLevel && level <= *failedLevel && restWindows >= retryWindows) {
+        failedLevel.reset();
+        retryWindows = kRetryWindows;
+    }
+
+    const std::size_t next = findNext(uses);
+    fastWindows = next != level && next >= ceiling ? fastWindows + 1 : 0;
+    const bool rested = !failedLevel || next > *failedLevel || restWindows >= retryWindows;
+    if (fastWindows >= kFastWindows && rested) {
+        triedFrom = level;
+        restWindows = failedLevel ? 0 : restWindows;
+        move(next, reason);
+        trialWindows = kTrialWindows;
+    }
+}
+
+void QualityController3D::shrinkLate(double pace, double busy, double interval, const Uses& uses) noexcept {
+    fastWindows = 0;
+    ++lateWindows;
+    if (trialWindows > 0) {
+        growth = Growth::None;
+        trialWindows = 0;
+        noteFailure();
+        move(triedFrom, QualityAdaptation3D::Reason::Pace);
+        return;
+    }
+
+    if (!fallenFrom && lateWindows < (busy >= kWorkShare ? kBusyWindows : kLateWindows)) {
+        return;
+    }
+
+    growth = Growth::None;
+    if (!fallenFrom) {
+        fallenFrom = level;
+        fallenPace = pace;
+        noteFailure();
+    }
+
+    const std::size_t lower = findLower(level, std::max(pace / interval - 1.0, kLeastLoad), uses);
+    if (lower != level) {
+        failedLevel = level;
+        move(lower, QualityAdaptation3D::Reason::Pace);
+        return;
+    }
+
+    // Even the smallest views came as late as the ones before the fall, so something else than their pixels holds the frames back.
+    if (pace > fallenPace * kBetterPace) {
+        const std::size_t whole = std::max(*fallenFrom, ceiling);
+        forgetFailures();
+        heldPace = pace;
+        move(whole, whole == ceiling && ceiling > 0 ? getHeatReason() : QualityAdaptation3D::Reason::Pace);
+    }
+}
+
+void QualityController3D::noteFailure() noexcept {
+    retryWindows = failedLevel ? std::min(retryWindows * 2, kMostRetryWindows) : kRetryWindows;
+    failedLevel = level;
+    restWindows = 0;
+}
+
+std::size_t QualityController3D::findDensityLevel(float density) const noexcept {
+    const float wanted = kStartDensity / std::max(density, kStartDensity);
+    std::size_t found = 0;
+    for (std::size_t index = 0; index < ladder.size() && getScale(found) > wanted; ++index) {
+        found = index + 1;
+    }
+
+    return found;
 }
 
 void QualityController3D::followShare(double share, const Uses& uses) noexcept {
@@ -214,6 +370,7 @@ void QualityController3D::followShare(double share, const Uses& uses) noexcept {
     heatShare = share;
     ceiling = share < 1.0 ? findLower(coolLevel, kAim / share, uses) : 0;
     trialFrames = 0;
+    trialWindows = 0;
     forgetFailures();
     if (ceiling > level) {
         move(ceiling, getHeatReason());
@@ -276,26 +433,6 @@ bool QualityController3D::hasRoom(std::size_t next, double load, const Uses& use
     return growth > 1.0 ? load * growth * growth < kAim : load < kRoomyLoad;
 }
 
-// A device that does not measure its frames takes the steps up to those of the shadows while it is hot or saves power, and every step once it is critical.
-void QualityController3D::followHeat() noexcept {
-    if (!options) {
-        return;
-    }
-
-    std::size_t wanted = 0;
-    if (getThermalShare() == kCriticalShare) {
-        wanted = ladder.size();
-    } else if (std::min(getThermalShare(), getPowerShare()) < 1.0) {
-        while (wanted < ladder.size() && ladder[wanted].step != QualityAdaptation3D::Step::LocalShadows && ladder[wanted].scale >= std::max(kFirstScale, options->minimumScale)) {
-            ++wanted;
-        }
-    }
-
-    if (wanted != level) {
-        move(wanted, getHeatReason());
-    }
-}
-
 bool QualityController3D::isUsed(const Rung& rung, const Uses& uses) noexcept {
     switch (rung.step) {
     case QualityAdaptation3D::Step::Clouds:
@@ -333,6 +470,12 @@ void QualityController3D::move(std::size_t value, QualityAdaptation3D::Reason ca
     reason = level > 0 ? cause : QualityAdaptation3D::Reason::None;
     fastFrames = 0;
     smoothSeconds = 0.0;
+    paceCount = 0;
+    windowSeconds = 0.0;
+    windowWork = 0.0;
+    settleFrames = kSettleFrames;
+    lateWindows = 0;
+    fastWindows = 0;
     endStreak();
 }
 

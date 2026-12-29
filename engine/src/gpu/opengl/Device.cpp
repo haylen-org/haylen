@@ -19,6 +19,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/MobilePage.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/opengl/GlxConfig.hpp"
 #include "gpu/opengl/Staging.hpp"
@@ -241,7 +242,7 @@ void Device::readCapabilities() {
     // OpenGL resolves depth through blits in a manner of the driver that no mode of the contract names, and keeps no attachment in the memory of tiles, so a transient image is an ordinary one that its passes invalidate.
     capabilities.depthResolves = 0;
     capabilities.memorylessAttachments = false;
-    capabilities.mobileGpu = !gl.isDesktop() && !gl.isWeb();
+    capabilities.mobileGpu = gl.isWeb() ? MobilePage::isShowing() : !gl.isDesktop();
     capabilities.externalImages = true;
     capabilities.externalFramebuffers = true;
 

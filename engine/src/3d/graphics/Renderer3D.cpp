@@ -278,7 +278,7 @@ Renderer3D::State::State(graphics::Device& graphics, core::JobSystem& workers, g
     };
     // clang-format on
     shared.device.follow({.released = [this](gpu::Device&) { forgetImages(); }, .refill = refill}, reading.getLifetime());
-    qualityChanges.startAdaptation();
+    qualityChanges.startAdaptation(qualityChanges.getStart(settings.sizeNamed));
 }
 
 // Runs before a lost GPU device goes, whose images and buffers held the frames so far. The views and the worlds start as new ones do, without a history, and a capture measures its whole view again before it goes on with the tile it was at.
@@ -1902,8 +1902,8 @@ void Renderer3D::setHeat(platform::ThermalState thermal, bool powerSaving) noexc
     state->qualityChanges.setHeat(thermal, powerSaving);
 }
 
-void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval) {
-    state->qualityChanges.setGpuTime(time, interval);
+void Renderer3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval, double work) {
+    state->qualityChanges.setGpuTime(time, interval, work);
 }
 
 void Renderer3D::setParameters(std::string_view collection, std::string_view uniform, std::span<const float> numbers) {

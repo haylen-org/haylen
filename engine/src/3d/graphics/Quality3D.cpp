@@ -56,6 +56,9 @@ Quality3D Quality3D::getDefault(const gpu::Device::Capabilities& device) {
     Quality3D quality;
     if (device.mobileGpu) {
         quality = getPreset(DeviceSupport3D(device).getTier() == Tier3D::Modern ? Preset::Medium : Preset::Low);
+
+        // Where nothing measures the GPU, the size of the views starts from the density of the screen and grows with the pace of the frames.
+        quality.resolutionScale = device.gpuTiming ? quality.resolutionScale : 1.0F;
     }
 
     quality.adaptive = Adaptive{};

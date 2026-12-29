@@ -220,7 +220,7 @@ class WebChecks:
     # The fullscreen check: each promise settles once the window reports its mode, and a change that a newer one replaces fails with the code `denied`.
     FULLSCREEN_STEPS: ClassVar[list[str]] = ["ready", "entered", "heard", "left", "replaced", "replacing", "ends windowed"]
     # The orientation check: a phone held in portrait shows the turn screen of the page over an app that takes landscape while the app runs on, the screen goes away once the phone turns, and the lock of the app replaces the orientation of `haylen.json`.
-    ORIENTATION_STEPS: ClassVar[list[str]] = ["ready", "shown in portrait", "runs under it", "hidden in landscape", "shown for the lock", "hidden for any"]
+    ORIENTATION_STEPS: ClassVar[list[str]] = ["ready", "counts as mobile", "shown in portrait", "runs under it", "hidden in landscape", "shown for the lock", "hidden for any"]
     # The plugin check: a page whose permissions policy governs one feature that its plugin requires, with an error of the page, a plugin whose web module imports the module of the plugin it depends on, the script of an SDK, a method that needs an input of the person and a push message that the service worker of the site hands over, on the page and in the Worker mode, and a page whose server answers the script of the SDK with other content than its hash.
     PLUGIN_STEPS: ClassVar[list[str]] = [
         "checked",

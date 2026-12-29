@@ -814,11 +814,11 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     cloudKit->beginFrame();
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     renderer.setHeat(engine.getSystem().getThermalState(), engine.getSystem().getPowerSaving().value_or(false));
-    renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine));
+    renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
+    renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine), engine.getProfiler().getLastFrameMilliseconds() / 1000.0);
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);
-    renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
     renderer.setScreenHeadroom(extendedRange ? engine.getDisplays().getWindowDisplay().headroom : 1.0F);
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
     nodePointers->beginFrame(engine.getClock().getUnscaledDelta(), gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}, engine.getAccessibility().getSettings().doubleClickInterval, engine.getWindow().getDpiScale());

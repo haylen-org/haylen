@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -12,7 +13,7 @@
 
 namespace haylen::graphics3d {
 
-// Picks what the views give up from the time that the GPU takes for the frames and from the heat and the power saving of the device, so a heavy moment draws less instead of dropping frames. The steps lie on a ladder, whose first ones show least. The controller goes down the ladder after a few frames in a row over the budget, of which some came late where the app names no budget, and up one step after many in a row with room, and a step given back that did not fit waits longer before the next try, so the picture never swings between two steps. It moves only between two frames, so every view of a frame, both eyes of a headset included, draws by one step.
+// Picks what the views give up from the time that the GPU takes for the frames, or from the pace of the frames on a device that does not measure it, and from the heat and the power saving of the device, so a heavy moment draws less instead of dropping frames. The steps lie on a ladder, whose first ones show least. The controller goes down the ladder after a few frames in a row over the budget, of which some came late where the app names no budget, and up one step after many in a row with room, and a step given back that did not fit waits longer before the next try, so the picture never swings between two steps. It moves only between two frames, so every view of a frame, both eyes of a headset included, draws by one step.
 class QualityController3D final {
   public:
     // What the last frame drew by the values of the quality, so a step that would change nothing is passed over.
@@ -26,8 +27,22 @@ class QualityController3D final {
         const void* world = nullptr;
     };
 
-    // Follows the budget of the options from the whole quality, goes on from the step of now where the options are the ones of before, or ends with none.
-    void start(const std::optional<Quality3D::Adaptive>& value);
+    // What tells how a device draws that does not measure the time of the GPU: the seconds that a frame of the app should fit in, those that passed since the frame before, those that the frame thread worked on it, and the pixels of the screen in a point.
+    struct Pace {
+        double interval = 0.0;
+        double passed = 0.0;
+        double work = 0.0;
+        float density = 1.0F;
+    };
+
+    // The size that the views start with: the whole one, or the one that suits the density of the screen, from which the pace of the frames lets them grow.
+    enum class Start : std::uint8_t {
+        Whole,
+        Density,
+    };
+
+    // Follows the budget of the options from the start, goes on from the step of now where the options are the ones of before, or ends with none. Views that still grow from a smaller start take the whole size at once.
+    void start(const std::optional<Quality3D::Adaptive>& value, Start from = Start::Whole);
 
     // Hears how hot the device is and whether it saves power.
     void setHeat(platform::ThermalState state, bool saving) noexcept;
@@ -35,8 +50,8 @@ class QualityController3D final {
     // Hears the time of the last frame that the GPU finished, which counts once however many frames of the app it stays the last one, the seconds that a frame of the app should fit in and those that passed since the frame before.
     void addFrame(const gpu::Device::GpuFrameTime& time, double interval, double passed, const Uses& uses) noexcept;
 
-    // Moves by the heat and the power saving alone, for a device that does not measure the time of the GPU.
-    void followHeat() noexcept;
+    // Hears the pace of the last frame of a device that does not measure the time of the GPU. Late frames do not tell what holds them back, so the views shrink as far as the lateness proves, and take their size back when even the smallest one brought no better pace.
+    void addPace(const Pace& pace, const Uses& uses) noexcept;
 
     // What the views give up, with the most faces of the reflection probes that the step leaves to a frame.
     [[nodiscard]] QualityAdaptation3D getAdaptation() const noexcept;
@@ -45,7 +60,18 @@ class QualityController3D final {
         return options.has_value();
     }
 
+    // Whether the views still grow from the size that the density of the screen gave them.
+    [[nodiscard]] bool isGrowing() const noexcept {
+        return growth == Growth::Growing;
+    }
+
   private:
+    enum class Growth : std::uint8_t {
+        None,
+        Waiting,
+        Growing,
+    };
+
     // A step of the ladder, with the scale of the views for a step of the resolution.
     struct Rung {
         QualityAdaptation3D::Step step = QualityAdaptation3D::Step::Resolution;
@@ -95,6 +121,33 @@ class QualityController3D final {
     static constexpr double kAim = 0.9;
     static constexpr double kRoomyLoad = 0.7;
 
+    // The pace is the mean of the frames of about half a second without the longest tenth of them, so a hitch or a page that came back from the background tells nothing. The frames right after a step draw images that were just made.
+    static constexpr std::size_t kPaceFrames = 60;
+    static constexpr std::size_t kLeastPaceFrames = 6;
+    static constexpr double kPaceSeconds = 0.5;
+    static constexpr int kSettleFrames = 8;
+
+    // The pace against the interval that counts as late, and the least load that late frames prove. A display that shows a frame only at its refreshes doubles the pace of a GPU that is a little too slow, so a pace proves one interval less.
+    static constexpr double kLatePace = 1.15;
+    static constexpr double kLeastLoad = 1.1;
+
+    // The late windows in a row that start a fall, since one alone may hold the end of a load. A frame thread that works for most of the time holds the frames back itself, or waits inside the driver of a GPU that does, so the views then wait for more of them.
+    static constexpr int kLateWindows = 2;
+    static constexpr double kWorkShare = 0.75;
+    static constexpr int kBusyWindows = 6;
+
+    // The windows in time that let the views grow, those of the trial of a larger size, and those before the next try of a size that did not fit, which double with every failure until one that failed held as long.
+    static constexpr int kFastWindows = 1;
+    static constexpr int kTrialWindows = 1;
+    static constexpr int kRetryWindows = 30;
+    static constexpr int kMostRetryWindows = 240;
+
+    // The part of the pace before the first step that the smallest views must reach to be worth their pixels.
+    static constexpr double kBetterPace = 0.9;
+
+    // The pixels of a view in a point of the screen that a mobile device starts with where nothing measures its GPU, since three for each point on both sides are nine times the work of one.
+    static constexpr float kStartDensity = 1.5F;
+
     std::optional<Quality3D::Adaptive> options{};
     std::vector<Rung> ladder{};
     std::size_t level = 0;
@@ -119,6 +172,23 @@ class QualityController3D final {
     int restFrames = 0;
     const void* world = nullptr;
 
+    // The frames of the window of now, the windows in a row, the level and the pace before the first step of a fall, the pace that no step could better, which counts as in time from then on, and the best pace so far, where 0 means none.
+    Growth growth = Growth::None;
+    std::array<double, kPaceFrames> paceSeconds{};
+    std::size_t paceCount = 0;
+    double windowSeconds = 0.0;
+    double windowWork = 0.0;
+    int settleFrames = 0;
+    int lateWindows = 0;
+    int fastWindows = 0;
+    int trialWindows = 0;
+    int restWindows = 0;
+    int retryWindows = kRetryWindows;
+    std::optional<std::size_t> fallenFrom{};
+    double fallenPace = 0.0;
+    double heldPace = 0.0;
+    double bestPace = 0.0;
+
     // The share of its budget that the heat of the device leaves the GPU, the level of the cool device before, and the highest level that a hot one climbs back to.
     double heatShare = 1.0;
     std::size_t coolLevel = 0;
@@ -129,6 +199,17 @@ class QualityController3D final {
     // Follow the budget of the app, or the pace of the frames for an app that names none.
     void followBudget(double load, const Uses& uses) noexcept;
     void followPace(double seconds, double interval, const Uses& uses) noexcept;
+
+    // Judges a whole window of frames by its pace and the part of its time that the frame thread worked.
+    void followWindow(double pace, double busy, double interval, const Uses& uses) noexcept;
+    void growInTime(const Uses& uses) noexcept;
+    void shrinkLate(double pace, double busy, double interval, const Uses& uses) noexcept;
+    void noteFailure() noexcept;
+    [[nodiscard]] double takePace() noexcept;
+    [[nodiscard]] std::size_t findDensityLevel(float density) const noexcept;
+
+    // Another world costs another time, so what failed before tells nothing about it. A pace that no world ever bettered belongs to the display or the browser, such as one that shows 30 frames in a second to save power, and stays.
+    void followWorld(const Uses& uses) noexcept;
 
     // Takes the size that suits a hotter device at once, before its frames come late, and lets the views grow again as it cools.
     void followShare(double share, const Uses& uses) noexcept;

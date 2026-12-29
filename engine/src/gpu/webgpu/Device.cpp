@@ -15,6 +15,7 @@
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
+#include "gpu/MobilePage.hpp"
 #include "gpu/ObjectRules.hpp"
 #include "gpu/SurfaceRules.hpp"
 #include "gpu/webgpu/Conversions.hpp"
@@ -157,6 +158,7 @@ gpu::Device::Capabilities Device::describeCapabilities(const Connection& connect
     result.independentBlend = true;
     result.depthResolves = 0;
     result.memorylessAttachments = false;
+    result.mobileGpu = MobilePage::isShowing();
     result.externalImages = true;
     if (haylen_js_webgpu_has_video_frames() != 0) {
         result.frameImports = static_cast<std::uint8_t>(1U << static_cast<unsigned>(FrameKind::VideoFrame));

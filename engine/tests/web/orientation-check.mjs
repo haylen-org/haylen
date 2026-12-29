@@ -36,6 +36,7 @@ class OrientationCheck {
         await session.navigate(url);
 
         if (await session.stepOnLine("ready", "The orientation check is ready", { seconds: 60 })) {
+            await session.stepOnLine("counts as mobile", 'The capability "mobileGpu" is true');
             await OrientationCheck.screenState(session, "shown in portrait", true, "landscape");
             await session.stepOnLine("runs under it", "The orientation check drew");
             await OrientationCheck.hold(session, "landscape");
