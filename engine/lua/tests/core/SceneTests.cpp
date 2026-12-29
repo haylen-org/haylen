@@ -731,7 +731,7 @@ TEST(SceneTest, PreloadsAndGivesUpPreloads) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_NE(fixture.lua("scene.preloadAsync({}, {parameter = 1})").find("Unknown option \"parameter\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loading = 3})").find("error: "), std::string::npos);
-    EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameter\""), std::string::npos);
+    EXPECT_NE(fixture.lua("scene.pop({parameters = 1})").find("Unknown option \"parameters\""), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingDelay = -1})").find("cannot be negative"), std::string::npos);
     EXPECT_NE(fixture.lua("scene.push({}, {loadingFadeOut = -0.5})").find("the loading fade-out cannot be negative"), std::string::npos);
 }

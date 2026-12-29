@@ -471,7 +471,7 @@ TEST_F(ComponentTypesServiceTest, RefusesATypeWithoutDimensionsPhasesOrRegistere
     EXPECT_EQ(resultOf([&] { componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kNoPhase}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { componentTypes.add("spinner2d", {.type = spinner.type, .dimensions = kTwoD}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(resultOf([&] { componentTypes.add("spinner2d", {.type = 1'000'000U, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_NOT_FOUND);
-    EXPECT_EQ(resultOf([&] { componentTypes.add("sprite2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { componentTypes.add("haylen.spinner2d", {.type = spinner.type, .dimensions = kTwoD, .phases = kUpdate}, spinner.getClient(), test::Owners::make(fixture.engine())); }), HAYLEN_RESULT_INVALID);
 }
 
 } // namespace haylen::nodes

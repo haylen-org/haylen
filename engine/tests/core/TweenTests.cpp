@@ -553,7 +553,7 @@ TEST(TweenManagerTest, CallbacksThatCancelTheTweenStopItWhereItIs) {
     timeline->getCallbacks().loop = [&loops](int) { ++loops; };
     rig.tweens.add(timeline);
 
-    // A complete callback that cancels the tween ends it once.
+    // A complete callback that cancels the tween ends it without a word of a cancellation, since the tween completed.
     TweenRig::Box finishing;
     int cancels = 0;
     auto completing = rig.tweenX(finishing, 1.0F, TweenProperty::to(Variant::fromNumber(10.0)));
@@ -577,7 +577,7 @@ TEST(TweenManagerTest, CallbacksThatCancelTheTweenStopItWhereItIs) {
     EXPECT_EQ(loops, 0);
     EXPECT_FALSE(timeline->isActive());
     EXPECT_DOUBLE_EQ(finishing.x, 10.0);
-    EXPECT_EQ(cancels, 1);
+    EXPECT_EQ(cancels, 0);
     EXPECT_FALSE(completing->isActive());
     EXPECT_EQ(rig.tweens.size(), 0U);
 }

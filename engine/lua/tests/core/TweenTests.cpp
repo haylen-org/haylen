@@ -479,7 +479,7 @@ TEST(TweenTest, TiesTweensToTargetsOwnersAndTags) {
     fixture.frames(2, 0.125);
     EXPECT_EQ(fixture.lua("return other.v"), "0.5");
     EXPECT_EQ(fixture.lua("told = false local quiet = tween.to({x = 0}, 1, {x = 1}, {tag = 'quiet', autoRemove = false, onComplete = function() told = true end}) tween.completeTag('quiet', {callbacks = false}) quiet:restart() quiet:complete({callbacks = false}) return tostring(told) .. ' ' .. tostring(quiet.completed)"), "false true");
-    EXPECT_NE(fixture.lua("tween.to({x = 0}, 1, {x = 1}):complete(false)").find("table expected"), std::string::npos);
+    EXPECT_NE(fixture.lua("quiet = tween.to({x = 0}, 1, {x = 1}, {tag = 'quiet'}) quiet:complete(false)").find("table expected"), std::string::npos);
     fixture.runLua("tween.cancelTag('quiet') tween.resumeTag('hud') tween.completeTag('hud')");
     EXPECT_EQ(fixture.lua("return other.v .. ' ' .. tostring(tagged.active)"), "1.0 false");
     fixture.runLua("tween.cancelTag('none') tween.cancelTarget(box)");

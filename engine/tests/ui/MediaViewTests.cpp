@@ -289,7 +289,7 @@ TEST_F(MediaViewTest, TellsWhichPicturesArrivedAndWhichFailed) {
             EXPECT_EQ(event.value, (core::Json{{"path", "art/wide.png"}, {"width", 40.0F}, {"height", 20.0F}}));
         } else if (event.name == "fail") {
             EXPECT_EQ(event.value.at("path"), "art/none.png");
-            EXPECT_EQ(event.value.at("code"), "missing");
+            EXPECT_EQ(event.value.at("code"), "notFound");
             EXPECT_FALSE(event.value.at("message").get<std::string>().empty());
         }
     }

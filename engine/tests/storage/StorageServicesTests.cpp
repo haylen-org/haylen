@@ -168,7 +168,7 @@ TEST_F(StorageServicesTest, ASectionAddsAndRemovesOthersWhileTheSettingsApply) {
     first.add(sections, test::Owners::make(fixture.engine()));
     leaving.add(sections, test::Owners::make(fixture.engine()));
     last.add(sections, test::Owners::make(fixture.engine()));
-    for (const std::string key : {"first", "leaving", "last", "added"}) {
+    for (const std::string key : {"haylen.first", "haylen.leaving", "haylen.last", "haylen.added"}) {
         getPreferences().set(key, core::Json{{"kept", true}});
     }
 
@@ -225,7 +225,7 @@ TEST_F(StorageServicesTest, NamesThePreferenceThatHoldsAValueOfTheWrongType) {
     camera.remove();
 }
 
-// A section that captures text that is no JSON object fails the capture with the key it was added under.
+// A section that captures text that is no JSON object fails the capture with the key of the preferences that keeps it.
 TEST_F(StorageServicesTest, RefusesASectionThatCapturesNoObject) {
     fixture.frames(1);
     ListSection section;
@@ -235,7 +235,7 @@ TEST_F(StorageServicesTest, RefusesASectionThatCapturesNoObject) {
         sections.capture();
         FAIL() << "The capture took a section that is not an object.";
     } catch (const core::ContractError& error) {
-        EXPECT_STREQ(error.what(), "The text that the settings section \"list\" captured is not a JSON object.");
+        EXPECT_STREQ(error.what(), "The text that the settings section \"haylen.list\" captured is not a JSON object.");
     }
 
     sections.remove(handle);

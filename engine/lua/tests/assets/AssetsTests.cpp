@@ -272,7 +272,7 @@ TEST_F(AssetsTest, LoadsAssetsWithPromises) {
     // clang-format on
     ASSERT_TRUE(waitFor("done"));
     EXPECT_EQ(lua("return result"), "8 3 nil");
-    EXPECT_EQ(lua("return rejected"), "missing images/missing.png true");
+    EXPECT_EQ(lua("return rejected"), "notFound images/missing.png true");
     EXPECT_NE(lua("return reason").find("images/missing.png"), std::string::npos);
 }
 
@@ -346,7 +346,7 @@ TEST_F(AssetsTest, GivesUpAPreloadAndItsProgressFunctionWithItsOwner) {
     EXPECT_EQ(lua("return calls .. ' ' .. tostring(next(tracker))"), "0 nil");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 
-    EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', nil, {ownr = {}}))"), "Unknown option \"ownr\". Did you mean \"owner\"?");
+    EXPECT_EQ(lua("return select(2, pcall(assets.preloadAsync, 'world', {ownr = {}}))"), "Unknown option \"ownr\". Did you mean \"owner\"?");
     EXPECT_NE(lua("assets.preloadAsync('world', {onProgress = 'progress'})").find("The option \"onProgress\" must be a function, not string."), std::string::npos);
     EXPECT_NE(lua("assets.preloadAsync('world', {owner = 3})").find("An owner must be a table or a userdata, not number."), std::string::npos);
 }
