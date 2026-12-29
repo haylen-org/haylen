@@ -107,7 +107,10 @@ function Entry:watchServer()
         self:fail('server', 'The WebSocket to the server closed.')
     end
     for _, notice in ipairs(self.session and self.session:receive() or {}) do
-        self:fail('server', notice.text)
+        -- A datagram that the system refused to send, such as between two networks, has the code "failed", and the session goes on.
+        if notice.code ~= 'failed' then
+            self:fail('server', notice.text)
+        end
     end
 end
 

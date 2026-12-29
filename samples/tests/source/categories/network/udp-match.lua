@@ -98,8 +98,11 @@ function UdpMatch:play(host, port, count)
     self.results:set('messages', 'waiting', 'Messages in order', 'Waiting for the first message.')
     while match.heard < count do
         for _, item in ipairs(session:receive()) do
-            self:check('joined', 'A player of the match', false, item.text)
-            return
+            -- A datagram that the system refused to send, such as between two networks, has the code "failed", and the session goes on.
+            if item.code ~= 'failed' then
+                self:check('joined', 'A player of the match', false, item.text)
+                return
+            end
         end
         for _, event in ipairs(peer:receive()) do
             if not self:hear(match, peer, event) then
