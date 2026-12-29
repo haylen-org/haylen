@@ -451,7 +451,7 @@ int PhysicsWorld3DBinding::isDestroyed(lua_State* L) {
     return 1;
 }
 
-// Returns `{bodies, softBodies, activeBodies, stepThreads, stepMilliseconds, temporaryMemory, temporaryMemoryPeak}`.
+// Returns `{bodies, softBodies, activeBodies, stepThreads, stepTime, temporaryMemory, temporaryMemoryPeak}`.
 int PhysicsWorld3DBinding::stats(lua_State* L) {
     const haylen::physics3d::WorldStats3D stats = check(L).getStats();
     lua_createtable(L, 0, 7);
@@ -463,8 +463,8 @@ int PhysicsWorld3DBinding::stats(lua_State* L) {
     lua_setfield(L, -2, "activeBodies");
     lua::Stack::push(L, stats.stepThreads);
     lua_setfield(L, -2, "stepThreads");
-    lua::Stack::push(L, stats.stepMilliseconds);
-    lua_setfield(L, -2, "stepMilliseconds");
+    lua::Stack::push(L, stats.stepTime);
+    lua_setfield(L, -2, "stepTime");
     lua_pushinteger(L, static_cast<lua_Integer>(stats.temporaryMemory));
     lua_setfield(L, -2, "temporaryMemory");
     lua_pushinteger(L, static_cast<lua_Integer>(stats.temporaryMemoryPeak));

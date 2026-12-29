@@ -227,7 +227,7 @@ TEST_F(PhysicsFeatures2DTest, FluidsExposePositionsInBulk) {
         water:readPositions(floats, 3)
     )");
     // clang-format on
-    EXPECT_EQ(lua("return added .. ' ' .. tostring(spawned) .. ' ' .. water.count .. ' ' .. water.radius .. ' ' .. #buffer .. ' ' .. #velocities .. ' ' .. tostring(water.stepMilliseconds >= 0)"), "50 true 51 4.0 102 102 true");
+    EXPECT_EQ(lua("return added .. ' ' .. tostring(spawned) .. ' ' .. water.count .. ' ' .. water.radius .. ' ' .. #buffer .. ' ' .. #velocities .. ' ' .. tostring(water.stepTime >= 0)"), "50 true 51 4.0 102 102 true");
     EXPECT_EQ(lua("return tostring(floats:get(3) == buffer[1]) .. ' ' .. tostring(floats:get(4) == buffer[2]) .. ' ' .. tostring(buffer[2] < 200)"), "true true true");
     EXPECT_EQ(lua("water:remove(1) water:readPositions(buffer) return water.count .. ' ' .. #buffer .. ' ' .. tostring(buffer[101])"), "50 100 nil");
     EXPECT_NE(lua("water:readPositions(require('haylen.collections').newFloatBuffer(1))").find("the buffer needs two values for each particle"), std::string::npos);
@@ -284,7 +284,7 @@ TEST_F(PhysicsFeatures2DTest, TunesWorldsAndReadsTheirState) {
     EXPECT_EQ(lua("return tuned.subSteps .. ' ' .. tuned.threads .. ' ' .. tostring(tuned.continuous) .. ' ' .. tostring(tuned.sleepEnabled) .. ' ' .. tostring(tuned.interpolate)"), "6 2 false false true");
     EXPECT_EQ(lua("return tuned.contactHertz .. ' ' .. tuned.contactDampingRatio .. ' ' .. math.floor(tuned.contactPushSpeed + 0.5) .. ' ' .. math.floor(tuned.maxLinearSpeed + 0.5) .. ' ' .. math.floor(tuned.restitutionThreshold + 0.5) .. ' ' .. math.floor(tuned.hitThreshold + 0.5)"), "40.0 5.0 300 50000 10 20");
     EXPECT_EQ(lua("tuned.subSteps = 2 tuned.continuous = true tuned.sleepEnabled = true tuned.maxLinearSpeed = 20000 tuned.contactHertz = 30 tuned.contactDampingRatio = 10 tuned.contactPushSpeed = 192 tuned.restitutionThreshold = 64 tuned.hitThreshold = 64 return tuned.subSteps .. ' ' .. tostring(tuned.continuous) .. ' ' .. math.floor(tuned.maxLinearSpeed + 0.5)"), "2 true 20000");
-    EXPECT_EQ(lua("local stats = tuned:stats() return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. tostring(stats.stepMilliseconds >= 0) .. ' ' .. tostring(stats.contacts >= 1) .. ' ' .. tuned.activeBodyCount"), "2 1 true true 1");
+    EXPECT_EQ(lua("local stats = tuned:stats() return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. tostring(stats.stepTime >= 0) .. ' ' .. tostring(stats.contacts >= 1) .. ' ' .. tuned.activeBodyCount"), "2 1 true true 1");
     EXPECT_EQ(lua("local hash = tuned:stateHash() return math.type(hash) .. ' ' .. tostring(hash == tuned:stateHash())"), "integer true");
     EXPECT_EQ(lua("local position, rotation = crate:renderTransform() return tostring(math.abs(position.y - crate.y) < 20) .. ' ' .. tostring(rotation ~= nil)"), "true true");
     EXPECT_EQ(lua("local buffer = require('haylen.collections').newFloatBuffer(3) tuned:readTransforms(tuned:newBodyList({crate}), buffer, 1, {interpolated = true}) return tostring(math.abs(buffer:get(2) - crate.y) < 20)"), "true");

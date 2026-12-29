@@ -280,7 +280,7 @@ class Simulation3D final : public physics3d::Simulation3D {
     int collisionSteps = 1;
     float subStep = 0.0F;
     int stepThreads = 0;
-    float stepMilliseconds = 0.0F;
+    float stepTime = 0.0F;
 };
 
 } // namespace haylen::physics3d::jolt

@@ -713,7 +713,7 @@ Physics games meet the same problems again and again. Each problem below names t
 
 A body that moves farther in one step than a wall is thick can end the step on the far side of the wall. This is called tunneling.
 
-The world option `continuous` is on by default. It sweeps every fast dynamic body against static shapes along its path. So balls, characters and debris stop at thin walls, floors and terrain. The sweep skips dynamic and kinematic shapes. A projectile reaches those with the body option `bullet = true`. A bullet sweeps against every body, so it stops at a thin moving door or a thin dynamic plank. Each bullet costs a sweep, which [`world:stats()`](../lua-api/physics2d.md#worldstats) reports as `continuousMilliseconds`. So give `bullet` only to small fast bodies, such as arrows and bullets.
+The world option `continuous` is on by default. It sweeps every fast dynamic body against static shapes along its path. So balls, characters and debris stop at thin walls, floors and terrain. The sweep skips dynamic and kinematic shapes. A projectile reaches those with the body option `bullet = true`. A bullet sweeps against every body, so it stops at a thin moving door or a thin dynamic plank. Each bullet costs a sweep, which [`world:stats()`](../lua-api/physics2d.md#worldstats) reports as `continuousTime`. So give `bullet` only to small fast bodies, such as arrows and bullets.
 
 The sweep runs only for a body that moves far enough in one step to risk passing through a surface. The body option `continuousThreshold` sets how far, as a share of the distance at which the body could pass through, 0.5 by default. A lower value, such as 0.1, also sweeps a slower body, which keeps a small coin from sinking into a thin floor. It costs a sweep in more steps. Static sensors catch fast bodies too. A fast body that crosses a static sensor within one step still raises its begin event, and its end event follows. A bullet does the same with the sensors of moving bodies.
 
@@ -1103,7 +1103,7 @@ How a fluid behaves:
 - More `iterations` compress a deep liquid less. More `viscosity` calms it sooner.
 - The method [`fluid:draw`](../lua-api/physics2d.md#fluiddrawoptions) draws the particles as metaballs, straight from the arrays.
 
-A fluid costs about as much as the step of a few thousand boxes. A tank of 1800 particles with six crates steps in 0.57 milliseconds, 4000 particles in 1.0 and 8000 in 1.45. The property `fluid.stepMilliseconds` tells what a fluid takes in your scene.
+A fluid costs about as much as the step of a few thousand boxes. A tank of 1800 particles with six crates steps in 0.57 milliseconds, 4000 particles in 1.0 and 8000 in 1.45. The property `fluid.stepTime` tells what a fluid takes in your scene.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1197,7 +1197,7 @@ The second command shows from how many bodies the threads pay on a machine. The 
 
 ### A frame of thousands of bodies
 
-The test Many bodies (`STR-002`) of the test project shows what a whole frame of a physics game costs. For these numbers it holds a bin of 8000 toys of four shapes, each one a Box2D body, with about 27,000 contacts. A blast every three seconds keeps them awake. One sprite batch, filled by `world:readTransforms` with interpolation, draws them under the UI of the test. A small driver in a copy of the test project sets the load through the methods of the test, lets the toys settle for 8 seconds once the chutes poured them, and then samples 3 seconds, with the Release engine of each platform. The physics step is the average of `world:stats().stepMilliseconds` over those seconds, and the average frame comes from `debug.frame().time`, the time the engine spends on a frame. Each platform ran the load three times, and the table gives the middle run. The [numbers of the stress tests](../../samples/tests/README.md#numbers-of-the-stress-tests) describe the driver and give the other loads of the test.
+The test Many bodies (`STR-002`) of the test project shows what a whole frame of a physics game costs. For these numbers it holds a bin of 8000 toys of four shapes, each one a Box2D body, with about 27,000 contacts. A blast every three seconds keeps them awake. One sprite batch, filled by `world:readTransforms` with interpolation, draws them under the UI of the test. A small driver in a copy of the test project sets the load through the methods of the test, lets the toys settle for 8 seconds once the chutes poured them, and then samples 3 seconds, with the Release engine of each platform. The physics step is the average of `world:stats().stepTime` over those seconds, and the average frame comes from `debug.frame().time`, the time the engine spends on a frame. Each platform ran the load three times, and the table gives the middle run. The [numbers of the stress tests](../../samples/tests/README.md#numbers-of-the-stress-tests) describe the driver and give the other loads of the test.
 
 | Platform | Physics step | Average frame | Notes |
 | --- | --- | --- | --- |

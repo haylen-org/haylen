@@ -92,7 +92,7 @@ function Liquids:update(dt)
             self.water:spawn({pointer.worldX + self.random:range(-12, 12), pointer.worldY + self.random:range(-12, 12)}, {self.random:range(-40, 40), 120})
         end
     end
-    self:status(string.format('%d drops of water of %d, simulated in %.1f ms of a physics step of %.1f ms.', self.water.count, Liquids.maxParticles, self.water.stepMilliseconds, self:stepTime()))
+    self:status(string.format('%d drops of water of %d, simulated in %.1f ms of a physics step of %.1f ms.', self.water.count, Liquids.maxParticles, self.water.stepTime * 1000, self:stepTime()))
 end
 
 function Liquids:fixedUpdate(step)

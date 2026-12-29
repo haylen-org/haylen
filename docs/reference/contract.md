@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 587 of the contract.
+The engine follows version 588 of the contract.
 
 ## The context ai
 
@@ -13004,12 +13004,12 @@ What a world holds and how long its last step took.
 | `contacts` | `i32` | The contacts. |
 | `joints` | `i32` | The joints. |
 | `islands` | `i32` | The groups of bodies that touch or join. |
-| `stepMilliseconds` | `f32` | The time of the last step. |
-| `collideMilliseconds` | `f32` | The time of the collisions of the last step. |
-| `solveMilliseconds` | `f32` | The time of the solver of the last step. |
-| `continuousMilliseconds` | `f32` | The time of the sweeps of the last step. |
-| `sleepMilliseconds` | `f32` | The time of the sleep of the last step. |
-| `hookMilliseconds` | `f32` | The time of the step hooks of the last step, which the world measures. |
+| `stepTime` | `f32` | The seconds that the last step took. |
+| `collideTime` | `f32` | The seconds that the collisions of the last step took. |
+| `solveTime` | `f32` | The seconds that the solver of the last step took. |
+| `continuousTime` | `f32` | The seconds that the sweeps of the last step took. |
+| `sleepTime` | `f32` | The seconds that putting islands to sleep took in the last step. |
+| `hookTime` | `f32` | The seconds that the step hooks of the last step took, which the world measures. |
 
 #### The struct `Simulation2D.BodyTransform` of physics2d
 
@@ -15020,7 +15020,7 @@ What a world holds and what its last step cost.
 | `softBodies` | `i32` | The soft bodies. |
 | `activeBodies` | `i32` | The bodies that are awake. |
 | `stepThreads` | `i32` | The threads of the last step. |
-| `stepMilliseconds` | `f32` | The milliseconds of the last step. |
+| `stepTime` | `f32` | The seconds that the last step took. |
 | `temporaryMemory` | `u64` | The bytes of the memory of steps. |
 | `temporaryMemoryPeak` | `u64` | The most bytes that a step took. |
 

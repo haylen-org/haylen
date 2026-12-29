@@ -65,8 +65,8 @@ class Fluid2D final : public WorldHelper2D {
         return options;
     }
     // How long the last fluid pass took, in milliseconds.
-    [[nodiscard]] float getStepMilliseconds() const noexcept {
-        return stepMilliseconds;
+    [[nodiscard]] float getStepTime() const noexcept {
+        return stepTime;
     }
 
     void saveState(std::vector<std::byte>& bytes) const override;
@@ -115,7 +115,7 @@ class Fluid2D final : public WorldHelper2D {
     float particleMass = 0.0F;
     float restDensity = 1.0F;
     float clumpKernel = 1.0F;
-    float stepMilliseconds = 0.0F;
+    float stepTime = 0.0F;
     core::Connection hook;
     std::vector<math::Vec2> positions;
     std::vector<math::Vec2> previous;

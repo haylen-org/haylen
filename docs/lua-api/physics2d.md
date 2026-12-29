@@ -464,7 +464,7 @@ print(platforms[2].position.x) -- 600.0
 
 ### world:stats()
 
-Returns a table with the counts of the world and the times, in milliseconds, of the parts of its last step. A debug panel shows them while you tune a scene.
+Returns a table with the counts of the world and the times, in seconds, of the parts of its last step. A debug panel shows them while you tune a scene.
 
 | Field | Meaning |
 | --- | --- |
@@ -474,12 +474,12 @@ Returns a table with the counts of the world and the times, in milliseconds, of 
 | `contacts` | Contacts that the simulation tracks between shapes whose bounds overlap, touching or not. |
 | `joints` | Joints in the world. |
 | `islands` | Islands, the groups of bodies joined by contacts and joints that sleep and wake together. |
-| `stepMilliseconds` | Time of the whole step of the simulation. |
-| `collideMilliseconds` | Time spent finding and updating contacts. |
-| `solveMilliseconds` | Time spent solving contacts and joints and moving the bodies. |
-| `continuousMilliseconds` | Part of the solve spent sweeping bullets. |
-| `sleepMilliseconds` | Part of the solve spent putting islands to sleep. |
-| `hookMilliseconds` | Time that the vehicles, force fields and fluids of the world took in the step, outside the step of the simulation. |
+| `stepTime` | Seconds that the whole step of the simulation took. |
+| `collideTime` | Seconds spent finding and updating contacts. |
+| `solveTime` | Seconds spent solving contacts and joints and moving the bodies. |
+| `continuousTime` | Seconds of the solve spent sweeping bullets. |
+| `sleepTime` | Seconds of the solve spent putting islands to sleep. |
+| `hookTime` | Seconds that the vehicles, force fields and fluids of the world took in the step, outside the step of the simulation. |
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -498,7 +498,7 @@ scene.push({
     render = function(self)
         local stats = world:stats()
         graphics2d.beginScreen()
-        graphics2d.drawText(nil, string.format('Bodies %d, awake %d, step %.2f ms', stats.bodies, stats.activeBodies, stats.stepMilliseconds), 40, 40, {size = 28})
+        graphics2d.drawText(nil, string.format('Bodies %d, awake %d, step %.2f ms', stats.bodies, stats.activeBodies, stats.stepTime * 1000), 40, 40, {size = 28})
     end,
 })
 ```
@@ -4265,7 +4265,7 @@ print(water.valid) -- false
 | --- | --- | --- | --- |
 | `count` | integer | read | Number of particles. |
 | `radius` | number | read | Radius of the particles. |
-| `stepMilliseconds` | number | read | Time the fluid took in the last step, in milliseconds. The [guide](../2d/physics.md#the-physics-benchmark) lists what fluids of several sizes cost. |
+| `stepTime` | number | read | Seconds that the fluid took in the last step. The [guide](../2d/physics.md#the-physics-benchmark) lists what fluids of several sizes cost. |
 | `valid` | boolean | read | The value is `false` once the fluid was destroyed. |
 
 Every member except `valid` and `destroy` raises `The fluid was destroyed.` once the fluid is destroyed.
@@ -4279,7 +4279,7 @@ local world = physics2d.world(nodesWorld)
 local water = world:addFluid({radius = 5})
 water:fill({0, 0, 80, 80})
 world:step(1 / 60)
-print(water.count, water.radius, water.stepMilliseconds)
+print(water.count, water.radius, water.stepTime)
 ```
 
 ## Grabber2D

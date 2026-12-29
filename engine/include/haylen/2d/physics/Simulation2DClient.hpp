@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b51c2e4f28f0e3b07a2869e677622095e390a1908e785f4f44102a997329e23b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `145677d52eb6f477594b2719c775730b600dc7bc3899427191306a0ccf19ace0`.
 #pragma once
 
 #include <array>
@@ -212,12 +212,12 @@ class Simulation2DClient final {
         std::int32_t contacts{};
         std::int32_t joints{};
         std::int32_t islands{};
-        float stepMilliseconds{};
-        float collideMilliseconds{};
-        float solveMilliseconds{};
-        float continuousMilliseconds{};
-        float sleepMilliseconds{};
-        float hookMilliseconds{};
+        float stepTime{};
+        float collideTime{};
+        float solveTime{};
+        float continuousTime{};
+        float sleepTime{};
+        float hookTime{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenPhysics2DSimulation2DStats toC(const Stats& value) noexcept {
@@ -230,12 +230,12 @@ class Simulation2DClient final {
             result.contacts = value.contacts;
             result.joints = value.joints;
             result.islands = value.islands;
-            result.stepMilliseconds = value.stepMilliseconds;
-            result.collideMilliseconds = value.collideMilliseconds;
-            result.solveMilliseconds = value.solveMilliseconds;
-            result.continuousMilliseconds = value.continuousMilliseconds;
-            result.sleepMilliseconds = value.sleepMilliseconds;
-            result.hookMilliseconds = value.hookMilliseconds;
+            result.stepTime = value.stepTime;
+            result.collideTime = value.collideTime;
+            result.solveTime = value.solveTime;
+            result.continuousTime = value.continuousTime;
+            result.sleepTime = value.sleepTime;
+            result.hookTime = value.hookTime;
             return result;
         }
         [[nodiscard]] static Stats fromC(const HaylenPhysics2DSimulation2DStats& value) noexcept {
@@ -246,12 +246,12 @@ class Simulation2DClient final {
             result.contacts = value.contacts;
             result.joints = value.joints;
             result.islands = value.islands;
-            result.stepMilliseconds = value.stepMilliseconds;
-            result.collideMilliseconds = value.collideMilliseconds;
-            result.solveMilliseconds = value.solveMilliseconds;
-            result.continuousMilliseconds = value.continuousMilliseconds;
-            result.sleepMilliseconds = value.sleepMilliseconds;
-            result.hookMilliseconds = value.hookMilliseconds;
+            result.stepTime = value.stepTime;
+            result.collideTime = value.collideTime;
+            result.solveTime = value.solveTime;
+            result.continuousTime = value.continuousTime;
+            result.sleepTime = value.sleepTime;
+            result.hookTime = value.hookTime;
             result.next = value.header.next;
             return result;
         }

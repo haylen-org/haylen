@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f06cfdbca85777c68f2d272f380ed5c9e5187e18c0e663d21f2dd6f0adb32537`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `83c639a2d8453ac7cd750e509768e597e92c07b01e79d94703eb61737e23ee20`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -191,12 +191,12 @@ typedef struct HaylenPhysics2DSimulation2DStats {
     int32_t contacts;
     int32_t joints;
     int32_t islands;
-    float stepMilliseconds;
-    float collideMilliseconds;
-    float solveMilliseconds;
-    float continuousMilliseconds;
-    float sleepMilliseconds;
-    float hookMilliseconds;
+    float stepTime;
+    float collideTime;
+    float solveTime;
+    float continuousTime;
+    float sleepTime;
+    float hookTime;
 } HaylenPhysics2DSimulation2DStats;
 
 // The id of the type of `HaylenPhysics2DSimulation2DStats`, the hash of `haylen.physics2d.Simulation2D.Stats`.

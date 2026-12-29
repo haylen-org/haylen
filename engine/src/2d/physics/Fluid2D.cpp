@@ -823,7 +823,7 @@ void Fluid2D::smooth(std::size_t begin, std::size_t end) {
 void Fluid2D::step(float deltaSeconds) {
     const std::size_t count = positions.size();
     if (count == 0 || deltaSeconds <= 0.0F) {
-        stepMilliseconds = 0.0F;
+        stepTime = 0.0F;
         return;
     }
 
@@ -875,7 +875,7 @@ void Fluid2D::step(float deltaSeconds) {
     // clang-format on
     forEachRange([this](std::size_t begin, std::size_t end) { smooth(begin, end); });
     velocities.swap(scratch);
-    stepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    stepTime = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
 }
 
 // Each step starts its positions of the step before from the particles, so the state holds the particles alone, whose count the app changes.

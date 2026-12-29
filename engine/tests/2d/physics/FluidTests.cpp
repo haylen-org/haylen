@@ -84,12 +84,12 @@ TEST_F(Fluid2DTest, SpreadsAndSettlesInsideItsContainer) {
 
     // The clock of a web page moves in whole milliseconds, so a short step may measure none and a later one shows that the fluid measures its steps.
     int steps = 0;
-    while (fluid.getStepMilliseconds() <= 0.0F && steps < 1000) {
+    while (fluid.getStepTime() <= 0.0F && steps < 1000) {
         world.step(1.0F / 60.0F);
         ++steps;
     }
 
-    EXPECT_GT(fluid.getStepMilliseconds(), 0.0F);
+    EXPECT_GT(fluid.getStepTime(), 0.0F);
 
     fluid.remove(0);
     EXPECT_EQ(fluid.getCount(), 299U);

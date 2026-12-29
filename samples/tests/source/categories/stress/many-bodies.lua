@@ -181,7 +181,7 @@ function ManyBodies:fixedUpdate(step)
     self.bin:spawnRows()
     self.bin:step(step)
     self.hitCount = self.hitCount + self.bin.world:readHits(self.hits)
-    self.stepTotal = self.stepTotal + self.bin.world:stats().stepMilliseconds
+    self.stepTotal = self.stepTotal + self.bin.world:stats().stepTime * 1000
     self.steps = self.steps + 1
 end
 

@@ -33,7 +33,7 @@ TEST(Physics3DTest, MakesAndStepsWorldsInMeters) {
     EXPECT_EQ(fixture.lua("return tostring(world.gravity == math3d.vec3(0, -math3d.standardGravity, 0))"), "true");
     EXPECT_EQ(fixture.lua("return world.velocitySteps .. ' ' .. world.positionSteps .. ' ' .. world.collisionSteps .. ' ' .. tostring(world.sleepEnabled)"), "10 2 1 true");
     EXPECT_EQ(fixture.lua("return world.maxBodies .. ' ' .. world.maxBodyPairs .. ' ' .. world.maxContactConstraints"), "10240 65536 20480");
-    EXPECT_EQ(fixture.lua("return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. world.bodyCount .. ' ' .. type(stats.stepMilliseconds) .. ' ' .. math.type(world:stateHash()) .. ' ' .. tostring(roomy.temporaryMemory > stats.temporaryMemory)"), "0 0 0 number integer true");
+    EXPECT_EQ(fixture.lua("return stats.bodies .. ' ' .. stats.activeBodies .. ' ' .. world.bodyCount .. ' ' .. type(stats.stepTime) .. ' ' .. math.type(world:stateHash()) .. ' ' .. tostring(roomy.temporaryMemory > stats.temporaryMemory)"), "0 0 0 number integer true");
 }
 
 // The body of a query and of an event is the very value that made it, so a table finds what a script keeps under a body. A body that takes the place of one that went is another key, also once the ids of that place came back.

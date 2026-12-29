@@ -341,7 +341,7 @@ class Physics2DBenchmark final {
             const auto start = std::chrono::steady_clock::now();
             world.step(kStep);
             milliseconds.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
-            passes.push_back(fluid.getStepMilliseconds());
+            passes.push_back(fluid.getStepTime() * 1000.0);
         }
 
         const std::string name = "Fluid of " + std::to_string(fluid.getCount()) + " particles";

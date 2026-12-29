@@ -429,7 +429,7 @@ class PhysicsWorld2D final {
     std::unique_ptr<Simulation2D> simulation;
     std::uint64_t key = 0;
     float lastStep = 0.0F;
-    float hookMilliseconds = 0.0F;
+    float hookTime = 0.0F;
     std::unique_ptr<WorldQueries2D> queries;
     mutable Events events;
     std::vector<JointBreak> jointBreaks;

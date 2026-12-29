@@ -10,12 +10,12 @@ struct WorldStats2D {
     int contacts = 0;
     int joints = 0;
     int islands = 0;
-    float stepMilliseconds = 0.0F;
-    float collideMilliseconds = 0.0F;
-    float solveMilliseconds = 0.0F;
-    float continuousMilliseconds = 0.0F;
-    float sleepMilliseconds = 0.0F;
-    float hookMilliseconds = 0.0F;
+    float stepTime = 0.0F;
+    float collideTime = 0.0F;
+    float solveTime = 0.0F;
+    float continuousTime = 0.0F;
+    float sleepTime = 0.0F;
+    float hookTime = 0.0F;
 };
 
 } // namespace haylen::physics2d

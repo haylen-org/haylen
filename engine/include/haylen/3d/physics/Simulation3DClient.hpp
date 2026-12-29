@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `30aae4a4b50d70a6c72b12f3afebcfc1e691dec18e333e6dd5e4cc03ec858fe6`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `17800daa4c192f26ec0fe2c5e6c98d5709cb4740017f53493d90314cca052667`.
 #pragma once
 
 #include <array>
@@ -309,7 +309,7 @@ class Simulation3DClient final {
         std::int32_t softBodies{};
         std::int32_t activeBodies{};
         std::int32_t stepThreads{};
-        float stepMilliseconds{};
+        float stepTime{};
         std::uint64_t temporaryMemory{};
         std::uint64_t temporaryMemoryPeak{};
         const HaylenStruct* next = nullptr;
@@ -322,7 +322,7 @@ class Simulation3DClient final {
             result.softBodies = value.softBodies;
             result.activeBodies = value.activeBodies;
             result.stepThreads = value.stepThreads;
-            result.stepMilliseconds = value.stepMilliseconds;
+            result.stepTime = value.stepTime;
             result.temporaryMemory = value.temporaryMemory;
             result.temporaryMemoryPeak = value.temporaryMemoryPeak;
             return result;
@@ -333,7 +333,7 @@ class Simulation3DClient final {
             result.softBodies = value.softBodies;
             result.activeBodies = value.activeBodies;
             result.stepThreads = value.stepThreads;
-            result.stepMilliseconds = value.stepMilliseconds;
+            result.stepTime = value.stepTime;
             result.temporaryMemory = value.temporaryMemory;
             result.temporaryMemoryPeak = value.temporaryMemoryPeak;
             result.next = value.header.next;

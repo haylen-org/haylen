@@ -173,13 +173,13 @@ int Fluid2DBinding::radius(lua_State* L) {
     return 1;
 }
 
-int Fluid2DBinding::stepMilliseconds(lua_State* L) {
-    lua::Stack::push(L, check(L).getStepMilliseconds());
+int Fluid2DBinding::stepTime(lua_State* L) {
+    lua::Stack::push(L, check(L).getStepTime());
     return 1;
 }
 
 void Fluid2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::Fluid2D>>(L).function("destroy", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::destroy>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::isValid>).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("readPositions", &lua::Binding::native<&readPositions>).function("readVelocities", &lua::Binding::native<&readVelocities>).function("draw", &lua::Binding::native<&draw>).property("count", &lua::Binding::native<&count>).property("radius", &lua::Binding::native<&radius>).property("stepMilliseconds", &lua::Binding::native<&stepMilliseconds>).install();
+    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::Fluid2D>>(L).function("destroy", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::destroy>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Fluid2D>::isValid>).function("spawn", &lua::Binding::native<&spawn>).function("fill", &lua::Binding::native<&fill>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("readPositions", &lua::Binding::native<&readPositions>).function("readVelocities", &lua::Binding::native<&readVelocities>).function("draw", &lua::Binding::native<&draw>).property("count", &lua::Binding::native<&count>).property("radius", &lua::Binding::native<&radius>).property("stepTime", &lua::Binding::native<&stepTime>).install();
 }
 
 } // namespace haylen::lua::physics2d

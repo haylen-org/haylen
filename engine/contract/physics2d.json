@@ -980,34 +980,34 @@
               "documentation": "The groups of bodies that touch or join."
             },
             {
-              "name": "stepMilliseconds",
+              "name": "stepTime",
               "type": "f32",
-              "documentation": "The time of the last step."
+              "documentation": "The seconds that the last step took."
             },
             {
-              "name": "collideMilliseconds",
+              "name": "collideTime",
               "type": "f32",
-              "documentation": "The time of the collisions of the last step."
+              "documentation": "The seconds that the collisions of the last step took."
             },
             {
-              "name": "solveMilliseconds",
+              "name": "solveTime",
               "type": "f32",
-              "documentation": "The time of the solver of the last step."
+              "documentation": "The seconds that the solver of the last step took."
             },
             {
-              "name": "continuousMilliseconds",
+              "name": "continuousTime",
               "type": "f32",
-              "documentation": "The time of the sweeps of the last step."
+              "documentation": "The seconds that the sweeps of the last step took."
             },
             {
-              "name": "sleepMilliseconds",
+              "name": "sleepTime",
               "type": "f32",
-              "documentation": "The time of the sleep of the last step."
+              "documentation": "The seconds that putting islands to sleep took in the last step."
             },
             {
-              "name": "hookMilliseconds",
+              "name": "hookTime",
               "type": "f32",
-              "documentation": "The time of the step hooks of the last step, which the world measures."
+              "documentation": "The seconds that the step hooks of the last step took, which the world measures."
             }
           ]
         },

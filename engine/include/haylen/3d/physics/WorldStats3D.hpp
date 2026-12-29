@@ -10,7 +10,7 @@ struct WorldStats3D {
     int softBodies = 0;
     int activeBodies = 0;
     int stepThreads = 0;
-    float stepMilliseconds = 0.0F;
+    float stepTime = 0.0F;
     std::size_t temporaryMemory = 0;
     std::size_t temporaryMemoryPeak = 0;
 };

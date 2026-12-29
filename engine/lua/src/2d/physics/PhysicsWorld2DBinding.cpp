@@ -460,7 +460,7 @@ int PhysicsWorld2DBinding::isDestroyed(lua_State* L) {
     return 1;
 }
 
-// Returns `{bodies, activeBodies, shapes, contacts, joints, islands, stepMilliseconds, collideMilliseconds, solveMilliseconds, continuousMilliseconds, sleepMilliseconds, hookMilliseconds}`.
+// Returns `{bodies, activeBodies, shapes, contacts, joints, islands, stepTime, collideTime, solveTime, continuousTime, sleepTime, hookTime}`.
 int PhysicsWorld2DBinding::stats(lua_State* L) {
     const haylen::physics2d::WorldStats2D stats = check(L).getStats();
     lua_createtable(L, 0, 12);
@@ -476,12 +476,12 @@ int PhysicsWorld2DBinding::stats(lua_State* L) {
     set("contacts", stats.contacts);
     set("joints", stats.joints);
     set("islands", stats.islands);
-    set("stepMilliseconds", stats.stepMilliseconds);
-    set("collideMilliseconds", stats.collideMilliseconds);
-    set("solveMilliseconds", stats.solveMilliseconds);
-    set("continuousMilliseconds", stats.continuousMilliseconds);
-    set("sleepMilliseconds", stats.sleepMilliseconds);
-    set("hookMilliseconds", stats.hookMilliseconds);
+    set("stepTime", stats.stepTime);
+    set("collideTime", stats.collideTime);
+    set("solveTime", stats.solveTime);
+    set("continuousTime", stats.continuousTime);
+    set("sleepTime", stats.sleepTime);
+    set("hookTime", stats.hookTime);
     return 1;
 }
 

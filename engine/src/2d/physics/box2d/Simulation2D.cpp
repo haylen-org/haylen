@@ -309,6 +309,8 @@ void Simulation2D::wakeAll() {
 
 WorldStats2D Simulation2D::getStats() const {
     const b2Counters counters = b2World_GetCounters(world);
+    // Box2D measures milliseconds.
+    constexpr float kSeconds = 0.001F;
     const b2Profile profile = b2World_GetProfile(world);
     return {
         .bodies = counters.bodyCount - 1,
@@ -317,11 +319,11 @@ WorldStats2D Simulation2D::getStats() const {
         .contacts = counters.contactCount,
         .joints = counters.jointCount,
         .islands = counters.islandCount,
-        .stepMilliseconds = profile.step,
-        .collideMilliseconds = profile.collide,
-        .solveMilliseconds = profile.solve,
-        .continuousMilliseconds = profile.bullets,
-        .sleepMilliseconds = profile.sleepIslands,
+        .stepTime = profile.step * kSeconds,
+        .collideTime = profile.collide * kSeconds,
+        .solveTime = profile.solve * kSeconds,
+        .continuousTime = profile.bullets * kSeconds,
+        .sleepTime = profile.sleepIslands * kSeconds,
     };
 }
 

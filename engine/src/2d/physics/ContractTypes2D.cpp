@@ -62,12 +62,12 @@ Simulation2DClient::Stats ContractTypes2D::toContract(const WorldStats2D& value)
         .contacts = value.contacts,
         .joints = value.joints,
         .islands = value.islands,
-        .stepMilliseconds = value.stepMilliseconds,
-        .collideMilliseconds = value.collideMilliseconds,
-        .solveMilliseconds = value.solveMilliseconds,
-        .continuousMilliseconds = value.continuousMilliseconds,
-        .sleepMilliseconds = value.sleepMilliseconds,
-        .hookMilliseconds = value.hookMilliseconds,
+        .stepTime = value.stepTime,
+        .collideTime = value.collideTime,
+        .solveTime = value.solveTime,
+        .continuousTime = value.continuousTime,
+        .sleepTime = value.sleepTime,
+        .hookTime = value.hookTime,
     };
 }
 
@@ -79,12 +79,12 @@ WorldStats2D ContractTypes2D::fromContract(const Simulation2DClient::Stats& valu
         .contacts = value.contacts,
         .joints = value.joints,
         .islands = value.islands,
-        .stepMilliseconds = value.stepMilliseconds,
-        .collideMilliseconds = value.collideMilliseconds,
-        .solveMilliseconds = value.solveMilliseconds,
-        .continuousMilliseconds = value.continuousMilliseconds,
-        .sleepMilliseconds = value.sleepMilliseconds,
-        .hookMilliseconds = value.hookMilliseconds,
+        .stepTime = value.stepTime,
+        .collideTime = value.collideTime,
+        .solveTime = value.solveTime,
+        .continuousTime = value.continuousTime,
+        .sleepTime = value.sleepTime,
+        .hookTime = value.hookTime,
     };
 }
 

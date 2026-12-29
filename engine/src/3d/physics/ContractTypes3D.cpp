@@ -82,7 +82,7 @@ Simulation3DClient::Stats ContractTypes3D::toContract(const WorldStats3D& value)
         .softBodies = value.softBodies,
         .activeBodies = value.activeBodies,
         .stepThreads = value.stepThreads,
-        .stepMilliseconds = value.stepMilliseconds,
+        .stepTime = value.stepTime,
         .temporaryMemory = value.temporaryMemory,
         .temporaryMemoryPeak = value.temporaryMemoryPeak,
     };
@@ -94,7 +94,7 @@ WorldStats3D ContractTypes3D::fromContract(const Simulation3DClient::Stats& valu
         .softBodies = value.softBodies,
         .activeBodies = value.activeBodies,
         .stepThreads = value.stepThreads,
-        .stepMilliseconds = value.stepMilliseconds,
+        .stepTime = value.stepTime,
         .temporaryMemory = static_cast<std::size_t>(value.temporaryMemory),
         .temporaryMemoryPeak = static_cast<std::size_t>(value.temporaryMemoryPeak),
     };

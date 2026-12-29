@@ -86,7 +86,7 @@ Simulation3D::StepReport Simulation3D::step(float deltaSeconds) {
     joints.endStep();
     recorder.endStep(system);
     allocator.fit();
-    stepMilliseconds = std::chrono::duration<float, std::milli>(std::chrono::steady_clock::now() - start).count();
+    stepTime = std::chrono::duration<float>(std::chrono::steady_clock::now() - start).count();
 
     const auto has = [errors](JPH::EPhysicsUpdateError error) { return (errors & error) != JPH::EPhysicsUpdateError::None; };
     return {
@@ -109,7 +109,7 @@ WorldStats3D Simulation3D::getStats() const {
         .softBodies = static_cast<int>(softBodies.getCount()),
         .activeBodies = static_cast<int>(system.GetNumActiveBodies(JPH::EBodyType::RigidBody) + system.GetNumActiveBodies(JPH::EBodyType::SoftBody)),
         .stepThreads = stepThreads,
-        .stepMilliseconds = stepMilliseconds,
+        .stepTime = stepTime,
         .temporaryMemory = allocator.getSize(),
         .temporaryMemoryPeak = allocator.getPeak(),
     };

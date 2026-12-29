@@ -40,7 +40,7 @@ class Fluid2DBinding final {
     static int draw(lua_State* L);
     static int count(lua_State* L);
     static int radius(lua_State* L);
-    static int stepMilliseconds(lua_State* L);
+    static int stepTime(lua_State* L);
 };
 
 } // namespace haylen::lua::physics2d

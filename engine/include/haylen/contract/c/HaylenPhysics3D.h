@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `37c3f545e7e87e5447e235d7b82f0c6a28c40c9bc4b1980654588e45ddd7c631`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `478819a3afadd40fbd7e0c20f8ff1afc449102d147fa621c4da45cdf04bd9ad4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -536,7 +536,7 @@ typedef struct HaylenPhysics3DSimulation3DStats {
     int32_t softBodies;
     int32_t activeBodies;
     int32_t stepThreads;
-    float stepMilliseconds;
+    float stepTime;
     uint64_t temporaryMemory;
     uint64_t temporaryMemoryPeak;
 } HaylenPhysics3DSimulation3DStats;

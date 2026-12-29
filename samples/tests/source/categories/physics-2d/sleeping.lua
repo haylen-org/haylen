@@ -19,7 +19,7 @@ local block = world:addBody({position = {0, 345}, sleepVelocity = 3.2})
 local asleep = not block.awake
 world:wakeAll()
 local stats = world:stats()
-print(stats.activeBodies, stats.stepMilliseconds)]]
+print(stats.activeBodies, stats.stepTime)]]
 
 Sleeping.rows = 22
 Sleeping.size = 24
@@ -130,7 +130,7 @@ end
 function Sleeping:fixedUpdate(step)
     for _, half in ipairs(self.halves) do
         self:simulate(half.world, step)
-        half.total = half.total + half.world:stats().stepMilliseconds
+        half.total = half.total + half.world:stats().stepTime * 1000
         half.steps = half.steps + 1
     end
 end

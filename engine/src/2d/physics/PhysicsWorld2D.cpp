@@ -308,7 +308,7 @@ void PhysicsWorld2D::step(float deltaSeconds) {
     releaseBrokenChains();
     const auto hooksStart = std::chrono::steady_clock::now();
     beforeHooks.emit(deltaSeconds);
-    auto hookTime = std::chrono::steady_clock::now() - hooksStart;
+    auto hooked = std::chrono::steady_clock::now() - hooksStart;
 
     // A hook that destroyed the world ends the step.
     if (isDestroyed()) {
@@ -335,8 +335,8 @@ void PhysicsWorld2D::step(float deltaSeconds) {
 
     const auto afterStart = std::chrono::steady_clock::now();
     afterHooks.emit(deltaSeconds);
-    hookTime += std::chrono::steady_clock::now() - afterStart;
-    hookMilliseconds = std::chrono::duration<float, std::milli>(hookTime).count();
+    hooked += std::chrono::steady_clock::now() - afterStart;
+    hookTime = std::chrono::duration<float>(hooked).count();
 }
 
 void PhysicsWorld2D::collectJointBreaks() {
@@ -824,7 +824,7 @@ std::size_t PhysicsWorld2D::getActiveBodyCount() const {
 
 WorldStats2D PhysicsWorld2D::getStats() const {
     WorldStats2D stats = getSimulation().getStats();
-    stats.hookMilliseconds = hookMilliseconds;
+    stats.hookTime = hookTime;
     return stats;
 }
 

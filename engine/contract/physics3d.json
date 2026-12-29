@@ -2511,9 +2511,9 @@
               "documentation": "The threads of the last step."
             },
             {
-              "name": "stepMilliseconds",
+              "name": "stepTime",
               "type": "f32",
-              "documentation": "The milliseconds of the last step."
+              "documentation": "The seconds that the last step took."
             },
             {
               "name": "temporaryMemory",

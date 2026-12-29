@@ -464,7 +464,7 @@ Returns a table that tells what the world holds and what its last step cost.
 | `softBodies` | integer | The soft bodies of the world. |
 | `activeBodies` | integer | The rigid and soft bodies that are awake. |
 | `stepThreads` | integer | The threads that the last step ran on, or 0 before the first step. |
-| `stepMilliseconds` | number | The milliseconds that the last step took. |
+| `stepTime` | number | The seconds that the last step took. |
 | `temporaryMemory` | integer | The bytes of the temporary memory that the steps of the world work in, which the limits of the world size and which grows when a step needs more. |
 | `temporaryMemoryPeak` | integer | The most bytes of temporary memory that any step needed. |
 
