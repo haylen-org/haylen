@@ -1,6 +1,6 @@
 -- The look of the app as data: the palette of the screens and of the map, the type scale, the spacing scale and the shapes. The theme takes them and every screen reads them, so text, gaps and corners keep one proportion on every screen. Sizes are UI units of the physical scale, three quarters of a point each.
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Style = {}
@@ -61,7 +61,7 @@ function Style.text(role, size)
 end
 
 function Style.register()
-    graphics.addFontFamily('barlow', graphics.newFontFamily({regular = assets.font('fonts/barlow-regular.ttf'), bold = assets.font('fonts/barlow-semibold.ttf')}))
+    text.addFontFamily('barlow', text.newFontFamily({regular = assets.font('fonts/barlow-regular.ttf'), bold = assets.font('fonts/barlow-semibold.ttf')}))
     local color, type, space, radius = Style.color, Style.type, Style.space, Style.radius
     ui.addTheme({
         name = 'rides',

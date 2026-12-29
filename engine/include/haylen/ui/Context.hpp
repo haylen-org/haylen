@@ -200,7 +200,7 @@ class Context final {
     // Reads the color of a pixel of a UI image path, counted from 0 at the top left corner of the picture at its natural size, and hands it to the callback unless the owner ended first.
     using PixelSource = std::function<void(std::string_view path, int x, int y, PixelRead done, core::Lifetime owner)>;
 
-    // Returns the family of a font name of the font library, which `graphics.addFontFamily` adds and themes name, or null for a name that no family answers.
+    // Returns the family of a font name of the font library, which `text.addFontFamily` adds and themes name, or null for a name that no family answers.
     using FontSource = std::function<std::shared_ptr<text::FontFamily>(std::string_view name)>;
 
     // Returns the provider of the language services of a language that `LanguageProviders` holds, or null for a language that none answers.

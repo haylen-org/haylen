@@ -51,7 +51,7 @@ TEST_F(Primitives3DTest, RaisesTextAndVectorImages) {
     // clang-format off
     fixture.runLua(R"(
         local graphics = require('haylen.graphics')
-        local font = graphics.fontFamily('default')
+        local font = require('haylen.text').fontFamily('default')
         sign = primitives.text(font, 'Hi', {size = 2, depth = 0.5, style = {size = 64}})
         letters = font:outlines('Hi', {size = 64})
         logo, colors = primitives.vectorImage(graphics.newVectorImage('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="50" fill="#FF0000"/><rect y="50" width="100" height="50" fill="#0000FF"/></svg>'), {scale = 0.02, depth = 0.1})

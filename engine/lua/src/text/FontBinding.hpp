@@ -24,7 +24,7 @@ template <> struct Type<haylen::text::FontFamily> {
 
 namespace haylen::lua::text {
 
-// Installs the `Font` and `FontFamily` classes of `haylen.graphics` and the functions that make families and bitmap fonts.
+// Installs the `Font` and `FontFamily` classes of `haylen.text` and the functions that make families and bitmap fonts.
 class FontBinding final {
   public:
     static void install(lua_State* L);

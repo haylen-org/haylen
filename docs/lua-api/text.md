@@ -1,6 +1,6 @@
 # 📖 `haylen.text`
 
-The module `haylen.text` holds text as data, apart from any GUI. It measures text and lays it out once, so a text that an app draws every frame never shapes again, and it makes rich text from markup with the effects and icons that its tags name. The draws of [`haylen.graphics2d`](graphics2d.md#text), the [texts of the world](graphics3d.md#text3d) and the UI show them. It also holds the documents that editors work on: texts that never change, buffers that edit them with undo and redo, highlighters that color code, ranges that follow edits, the heights of the lines of a view, and search. Offsets count bytes of UTF-8 from 0, and lines count from 1. The [text guide](../graphics/text.md) explains fonts, markup and documents.
+The module `haylen.text` holds text as data, apart from any GUI. It makes fonts and font families, measures text and lays it out once, so a text that an app draws every frame never shapes again, and it makes rich text from markup with the effects and icons that its tags name. The draws of [`haylen.graphics2d`](graphics2d.md#text), the [texts of the world](graphics3d.md#text3d) and the UI show them. It also holds the documents that editors work on: texts that never change, buffers that edit them with undo and redo, highlighters that color code, ranges that follow edits, the heights of the lines of a view, and search. Offsets count bytes of UTF-8 from 0, and lines count from 1. The [text guide](../graphics/text.md) explains fonts, markup and documents.
 
 ```lua
 local text = require('haylen.text')
@@ -13,6 +13,13 @@ local text = require('haylen.text')
 | [`text.measureRichText(markup, options)`](#textmeasurerichtextmarkup-options) | The width and height of a rich text block | [Measuring](#measuring) |
 | [`text.defaultFont()`](#textdefaultfont) | The default font of the engine | [Measuring](#measuring) |
 | [`text.escapeRichText(text)`](#textescaperichtexttext) | The markup that shows a text as it is | [Rich text](#rich-text) |
+| [`text.newBitmapFont(data, pages)`](#textnewbitmapfontdata-pages) | A font from a BMFont file and its pages | [Font](#font) |
+| [`text.newGridFont(texture, options)`](#textnewgridfonttexture-options) | A font from an image of equal cells | [Font](#font) |
+| [`text.newFontFamily(faces)`](#textnewfontfamilyfaces) | A family of the faces of one typeface with its fallbacks | [FontFamily](#fontfamily) |
+| [`text.systemFonts()`](#textsystemfonts) | The names of the fonts of the system | [FontFamily](#fontfamily) |
+| [`text.addFontFamily(name, family, options)`](#textaddfontfamilyname-family-options) | A `Connection` that removes the family | [FontFamily](#fontfamily) |
+| [`text.fontFamily(name)`](#textfontfamilyname) | The family of a name, or `nil` | [FontFamily](#fontfamily) |
+| [`text.fontFamilyNames()`](#textfontfamilynames) | The names of the font library | [FontFamily](#fontfamily) |
 | [`text.newRichText(markup, options)`](#textnewrichtextmarkup-options) | A laid out rich text | [RichText](#richtext) |
 | [`text.addEffect(name, effect, options)`](#textaddeffectname-effect-options) | A `Connection` that removes the effect | [Rich text](#rich-text) |
 | [`text.addIcon(name, texture, options)`](#textaddiconname-texture-options) | A `Connection` that removes the icon | [Rich text](#rich-text) |
@@ -35,7 +42,7 @@ A layout is a text shaped and placed once with a font and a style: its glyphs, i
 
 #### text.layout(font, text, style)
 
-Lays the UTF-8 `text` out with `font`, a `Font` or a `FontFamily` of [`haylen.graphics`](graphics.md), or with the default font of the engine when `font` is `nil`, and returns a `TextLayout`. The table `style` is optional and takes the [text style](graphics2d.md#text-style), whose size, wrap, alignment, direction and other keys of layout shape the text. The layout keeps its font alive for as long as Lua holds it. A key that no text style has raises `Unknown option "<key>".`.
+Lays the UTF-8 `text` out with `font`, a [`Font`](#font) or a [`FontFamily`](#fontfamily), or with the default font of the engine when `font` is `nil`, and returns a `TextLayout`. The table `style` is optional and takes the [text style](graphics2d.md#text-style), whose size, wrap, alignment, direction and other keys of layout shape the text. The layout keeps its font alive for as long as Lua holds it. A key that no text style has raises `Unknown option "<key>".`.
 
 ```lua
 local text = require('haylen.text')
@@ -99,12 +106,11 @@ Markup errors raise `Rich text markup at line <line>, column <column>: <problem>
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = text.defaultFont()})
+local family = text.newFontFamily({regular = text.defaultFont()})
 local story = text.newRichText('[b]Welcome[/b], traveler!\nPress [color=gold]Start[/color] to [wave]begin[/wave].', {family = family, size = 36, maxWidth = 600, revealSpeed = 25})
 local chapter = text.newRichText('Chapter [i]One[/i] in [font=title]gold[/font]', {family = family, size = 48, bold = true, fonts = {title = assets.font('fonts/title.ttf')}})
 
@@ -154,7 +160,7 @@ print(line) -- [b][lb]gg[rb] Ana[/b] joined.
 | `ligatures` | boolean | `true` | Joins letters into the ligatures of the font, like the text style option. The text of `[code]` never takes ligatures. |
 | `code` | boolean | `false` | Lays all of the text out as code, like the text of `[code]` but in the faces the markup picks, as the text style option of the same name does. |
 | `pixelSnap` | boolean | `false` | Draws every line on whole pixels of the destination, like the [text style](graphics2d.md#text-style) option, with its underlines, strikes, backgrounds and table borders a whole number of pixels thick. A letter that an effect such as `[wave]` moves keeps moving smoothly from its line. |
-| `fonts` | table | none | The families or fonts that `[font=name]` tags name, as `{name = family}`, which come before the families of the [font library](graphics.md#graphicsaddfontfamilyname-family-options). A key that is not a string raises `The "fonts" option maps font names to families, so its keys must be strings.`. |
+| `fonts` | table | none | The families or fonts that `[font=name]` tags name, as `{name = family}`, which come before the families of the [font library](#textaddfontfamilyname-family-options). A key that is not a string raises `The "fonts" option maps font names to families, so its keys must be strings.`. |
 
 #### text.addEffect(name, effect, options)
 
@@ -372,6 +378,478 @@ scene.push({
         graphics2d.drawText(title, 960 - title.width / 2, 80, {color = '#FFFFD166'})
     end,
 })
+```
+
+## Font
+
+A `Font` is a TrueType or OpenType font drawn through a signed distance field, or a bitmap font drawn from its own images, as the [text guide](../graphics/text.md#fonts) explains. Every function that takes a font takes either kind. The glyphs that the `COLR` table of a TrueType font paints, such as color emoji, draw in their own colors as [color glyphs](../graphics/text.md#color-emoji). A bitmap font draws pixel for pixel at its native size, scales at other sizes and draws nothing for the characters it lacks. Two font values compare equal with `==` when they refer to the same font, such as a face read twice from a family or a font loaded twice with the same options.
+
+The function `assets.font(path, options)` of [`haylen.assets`](assets.md#assetsfontpath-options) loads either kind by the extension of the file:
+
+- A `.ttf` or `.otf` file takes `bakeSize`, the em size of the glyphs in the atlas, 48 by default. It takes `spread`, how far the distance field reaches past a glyph in pixels at the bake size, 8 by default, which bounds outlines, glows and blurred shadows. It takes `atlasSize`, the first size of a page of the atlas, 512 by default, which rounds up to a power of two. It takes `face`, the index from 0 of the face of a collection, a `.ttc` file, 0 by default. Each one must be positive and at most the maximum texture size of the device, or it raises an error such as `The bake size of a TrueType font must be positive and at most the maximum texture size of 4096.`.
+- A `.fnt` BMFont file takes the `filter` and `wrap` of its page textures.
+- A file of a [font format of a plugin](../graphics/text.md#font-formats-of-plugins) takes the options of a `.ttf` file.
+
+The functions `text.newGridFont` and `text.newBitmapFont` make bitmap fonts from textures, and `text.defaultFont()` returns the font of the engine.
+
+### text.newBitmapFont(data, pages)
+
+Makes a bitmap `Font` from the contents of a BMFont `.fnt` file, in its text or binary format, and `pages`, a list with one texture for each of its pages, in order. The function `assets.font(path)` loads a `.fnt` file and its page images in one call, which suits most apps. A file that is not a BMFont raises an error that names the problem, such as `A BMFont file needs its "info" and "common" lines.`, and the [errors](#errors) list them all. A list with another number of textures raises `A bitmap font needs one texture for each of its <count> pages.`.
+
+```lua
+local assets = require('haylen.assets')
+local text = require('haylen.text')
+
+local pixel = text.newBitmapFont(assets.bytes('fonts/pixel.fnt'), {assets.texture('fonts/pixel-0.png', {filter = 'nearest'})})
+print(pixel.nativeSize, pixel.pageCount)
+```
+
+### text.newGridFont(texture, options)
+
+Makes a bitmap `Font` from an image of equal cells, read left to right and top to bottom. The table `options` takes these keys:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `characters` | string | required | The characters of the cells in order, as UTF-8. |
+| `cellWidth`, `cellHeight` | integer | required | The size of a cell in pixels, at least 1. |
+| `spacing` | Vec2 | `{0, 0}` | The gap between cells, never negative. |
+| `margin` | Vec2 | `{0, 0}` | The gap around the grid, never negative. |
+| `advance` | number | `0` | The pen advance of every character, where 0 takes the width of a cell. |
+| `lineHeight` | number | `0` | The height of a line, where 0 takes the height of a cell. |
+| `baseline` | number | `0` | The baseline below the top of a cell, where 0 takes the height of a cell. |
+
+Cells smaller than a pixel raise `A grid font needs cells at least one pixel wide and tall.`, a negative gap raises `A grid font cannot have a negative spacing or margin.`, and no characters raise `A grid font needs the characters of its cells.`. An image with fewer cells than characters, such as one whose margins leave no room, raises an error such as `The grid font image holds 0 cells, fewer than its 10 characters.`.
+
+```lua
+local assets = require('haylen.assets')
+local text = require('haylen.text')
+
+local digits = text.newGridFont(assets.texture('fonts/digits.png', {filter = 'nearest'}), {characters = '0123456789', cellWidth = 12, cellHeight = 16, baseline = 14})
+```
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `nativeSize` | number | read | The size the glyph images were made for: the bake size of a TrueType font or the size of a bitmap font. |
+| `distanceField` | boolean | read | The value is `true` for TrueType fonts, whose text takes outlines, glows, blurs and synthetic styles. |
+| `pageCount` | integer | read | The number of the last page. A TrueType font of many glyphs may have let go of earlier ones. |
+
+```lua
+local assets = require('haylen.assets')
+
+local pixel = assets.font('fonts/pixel.fnt', {filter = 'nearest'})
+print(pixel.nativeSize, pixel.distanceField, pixel.pageCount)
+```
+
+### font:measure(text, style)
+
+Returns the width and height of `text` shaped and laid out with `style`, stretched by its `scale`, which is the block that `graphics2d.drawText` covers. The style takes the text keys of [`graphics2d.drawText`](graphics2d.md#text-style) without its draw order keys, which raise `Unknown option "<key>".` because a font draws nothing itself. A `size`, `maxWidth`, `maxHeight`, `minScale` or `lineSpacing` that is not a finite number raises `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.`.
+
+```lua
+local text = require('haylen.text')
+
+local width, height = text.defaultFont():measure('Hello', {size = 32})
+print(width, height)
+```
+
+### font:layout(text, style)
+
+Lays `text` out with the layout keys of `style`, like `graphics2d.drawText` does, where `style` takes the same keys as `font:measure`. It returns a table with these fields. Positions are relative to the anchor point of the text block, before rotation and scale.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `quads` | table | One entry per visible glyph in the order the lines show them, each with `position` (`Vec2`, the top-left corner), `size` (`Vec2`), `source` (`Rect2D` in the page), `page` (counted from 1) and `font`, the font that draws it. A color glyph also has `image`, the `VectorImage` of its colors, which its quad shows in place of a region of a page. Spaces and line breaks have no entry. A shaped cluster, such as a ligature or a letter with its marks, has one entry per glyph the font draws for it. |
+| `size` | Vec2 | Width and height of the whole block, as `font:measure` returns them. |
+| `lineCount` | integer | Number of lines after wrapping. |
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+local font = text.defaultFont()
+local layout = font:layout('Press start', {size = 48, anchor = {0.5, 0.5}})
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(font, 'Press start', 960, 540, {size = 48, anchor = {0.5, 0.5}})
+        for _, quad in ipairs(layout.quads) do
+            graphics2d.drawRectOutline({960 + quad.position.x, 540 + quad.position.y, quad.size.x, quad.size.y}, 1, '#80FF4040')
+        end
+    end,
+})
+```
+
+### font:outlines(text, style, options)
+
+Lays `text` out like `font:layout` and returns the shape that its ink covers as a list of outlines, each a list of `Vec2` points in the units of the layout with `y` pointing down, which never cross. The holes of the letters wind the other way around, so a [`Path2D`](graphics2d.md#path2d), [`m.polygon`](math.md#polygon-operations) and [`primitives.extrude`](graphics3d.md#primitives) keep them open. The outlines hold the synthetic bold and slant, the underlines and the strikes, and letters that overlap become one outline. Glyphs that draw in their own colors, such as emoji, inline images and backgrounds leave none. The optional table `options` takes `tolerance`, how far the curves may stray from the font, which is a two hundredth of the size of each letter when it is 0, the default. A bitmap font raises `A bitmap font has no outlines. Use a TrueType or an OpenType font.`.
+
+```lua
+local text = require('haylen.text')
+
+local outlines = text.defaultFont():outlines('O', {size = 64})
+print(#outlines .. ' outlines, the ring and its hole')
+```
+
+### font:hasGlyph(character)
+
+Returns whether the font has a glyph for `character`, given as a string of one character or as a code point. A longer string raises a `bad argument` error that ends with `expected one character or a code point`, and a number outside the code points of Unicode raises one that ends with `expected a code point from 0 to 0x10FFFF`.
+
+```lua
+local text = require('haylen.text')
+
+local font = text.defaultFont()
+print(font:hasGlyph('A'), font:hasGlyph(0x4E16))
+```
+
+### font:hasColorGlyph(character)
+
+Returns whether the glyph of `character` draws in its own colors, such as an emoji of a color font, rather than in the color of the text. The `character` is a string of one character or a code point, as for `font:hasGlyph`. A bitmap font returns `false`, since the color of the text tints its images.
+
+```lua
+local assets = require('haylen.assets')
+
+local emoji = assets.font('fonts/noto-color-emoji-regular.ttf')
+print(emoji:hasColorGlyph('\u{1F600}'), emoji:hasColorGlyph(0x2600))
+```
+
+### font:glyph(character)
+
+Returns the glyph that `character` shapes to on its own, at the native size, as a table:
+
+| Field | Meaning |
+| --- | --- |
+| `index` | The glyph index in the font, 0 for a missing glyph. |
+| `source` | The `Rect2D` of the glyph in its page. A color glyph lies in no page, and its source is the box of its image at the origin. |
+| `offset` | The `Vec2` from the pen on the baseline to the top-left corner of the image. |
+| `advance` | How far the pen moves after the glyph. |
+| `page` | The page that holds the glyph, counted from 1. |
+| `visible` | Whether the glyph draws anything. |
+| `ink` | The `Rect2D` that the outline of the glyph, or the paint of a color glyph, covers from the pen on the baseline, with y pointing down, which a [natural line](../graphics/text.md#line-heights) grows to hold. It is empty for a glyph without an outline, such as a space, and for every glyph of a bitmap font. |
+| `image` | The `VectorImage` of the colors of a color glyph, as large as its box at the native size, and `nil` for every other glyph. It draws at any size with `graphics2d.drawVector`. |
+
+```lua
+local text = require('haylen.text')
+
+local glyph = text.defaultFont():glyph('g')
+print(glyph.index, glyph.advance, glyph.offset.y, glyph.source.height, glyph.ink.y)
+```
+
+### font:glyphByIndex(index)
+
+Returns the glyph with an index that `font:shape` gave, as the same table as `font:glyph`. This is how an app draws shaped text from the atlas itself. The index of a glyph of a bitmap font is its code point. A negative index raises a `bad argument` error that ends with `expected a glyph index`. A TrueType font raises `The font has no glyph with index <index>.` for an index it does not have. A glyph too large for any atlas the device allows raises `The glyph is larger than the largest font atlas the device can hold.` every time it is used.
+
+```lua
+local text = require('haylen.text')
+
+local font = text.defaultFont()
+for _, shaped in ipairs(font:shape('office', {size = 48})) do
+    local glyph = font:glyphByIndex(shaped.index)
+    print(shaped.cluster, glyph.source.width, glyph.page)
+end
+```
+
+### font:shape(text, options)
+
+Shapes `text` as one run and returns its glyphs in visual order. Each glyph is a table with these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `index` | The glyph index in the font, which `font:glyphByIndex` reads. |
+| `cluster` | The position of the first character of its cluster in the text, counted in code points from 1. |
+| `advance` | How far the pen moves after the glyph, at the size of the options. |
+| `offset` | The `Vec2` from the pen, where positive y points down. |
+
+A TrueType font shapes with HarfBuzz in the script of the first letter. So the glyphs show ligatures, the joining forms of Arabic, the conjuncts of Indic scripts, kerning and the marks placed on their letters. A bitmap font maps every character to its glyph and applies its kerning pairs. The functions `font:layout` and the draw functions split mixed text into runs and shape each one themselves.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `size` | the native size | The text size of the lengths. |
+| `direction` | `'auto'` | The value `'auto'` reads the direction of the first strong letter of the first paragraph, and `'leftToRight'` and `'rightToLeft'` force it. |
+| `language` | `''` | A BCP 47 tag such as `'fa'` or `'sr'`, which picks the forms a language prefers. |
+
+Unknown keys raise `Unknown option "<key>".`.
+
+```lua
+local assets = require('haylen.assets')
+
+local arabic = assets.font('fonts/noto-sans-arabic-regular.ttf')
+for _, glyph in ipairs(arabic:shape('لا سلام', {size = 32, language = 'ar'})) do
+    print(glyph.index, glyph.cluster, glyph.advance)
+end
+print(#assets.font('fonts/serif.ttf'):shape('office'))
+```
+
+### font:page(index)
+
+Returns the texture of a page, counted from 1, with the glyphs used so far uploaded. An index out of range raises a `bad argument` error that ends with `page out of range`. A page of a TrueType font becomes a new, larger texture when it grows. So a page read earlier keeps only the glyphs of its time, and an app that draws from the page reads it again after using new glyphs. A font of many glyphs [lets go of pages](../graphics/text.md#pages-of-an-atlas) that nothing drew for a while, and asking for one raises `The font let go of page <page>, which nothing drew for a while. Ask for its glyphs again to find the page that holds them now.`. An app that draws from the pages itself asks for its glyphs with `font:glyph` or `font:glyphByIndex` in each frame.
+
+```lua
+local text = require('haylen.text')
+
+local atlas = text.defaultFont():page(1)
+print(atlas.width, atlas.height)
+```
+
+### font:toDistance(pixels, size)
+
+Converts a length of `pixels` at a text `size` to the distance field units of the text shader, where 0.5 spans the spread of the field. This shows how far an outline or a glow can reach. Bitmap fonts return 0.
+
+```lua
+local text = require('haylen.text')
+
+print(text.defaultFont():toDistance(3, 32))
+```
+
+### font:lineHeight(size)
+
+Returns the height of one line of text at `size`.
+
+```lua
+local assets = require('haylen.assets')
+
+local font = assets.font('fonts/title.ttf', {bakeSize = 64})
+print(font:lineHeight(40))
+```
+
+### font:ascent(size)
+
+Returns the distance from the top of a line to its baseline at `size`, which lines text up with other drawings.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+local font = text.defaultFont()
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawText(font, 'Baseline', 100, 100, {size = 40})
+        graphics2d.drawLine(100, 100 + font:ascent(40), 400, 100 + font:ascent(40), 1, '#FFFF4040')
+    end,
+})
+```
+
+### font:capHeight(size)
+
+Returns how high the capital H of the font reaches above the baseline at `size`. A font without a capital H returns its ascent. Center a word of capitals or a number on a button or a badge by its cap height. The ascent keeps room for accents, so it would put the word too low.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+local font = text.defaultFont()
+
+scene.push({
+    ui = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRect({100, 100, 300, 80}, '#FF2C3147')
+        local baseline = 140 + font:capHeight(48) / 2
+        graphics2d.drawText(font, 'SCORE', 250, baseline - font:ascent(48), {size = 48, anchor = {0.5, 0}})
+    end,
+})
+```
+
+## FontFamily
+
+A `FontFamily` is the set of faces of one typeface, with fallback fonts for the characters its faces lack, as the [text guide](../graphics/text.md#font-families) explains. Rich text draws with a family, and `graphics2d.drawText` and `text.measure` take one in place of a font. Two family values compare equal with `==` when they refer to the same family.
+
+### text.newFontFamily(faces)
+
+Makes a `FontFamily` from the table `faces`:
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `regular` | Font | The regular face, which every family needs. |
+| `bold`, `italic`, `boldItalic`, `mono` | Font | The other faces, each one optional. |
+| `fallbacks` | list of Font | Fonts for the characters a face lacks, such as a CJK, Arabic, Devanagari or symbol font, tried in order. |
+| `systemFonts` | boolean | Draws what none of its fonts holds with the fonts of the system, `true` by default, as [fonts of the system](../graphics/text.md#fonts-of-the-system) explains. The value `false` draws the missing glyph of the face instead, which keeps the look of the text the same on every device. |
+
+A family picks the font of every character with its marks as one unit, so a letter and its marks always come from one font. Each run of one font is shaped on its own. Rich text draws `[b]` and `[i]` with the real faces the family has and synthesizes the others. A TrueType face grows its strokes and leans its glyphs through its distance field. A bitmap face draws a bold glyph twice a native pixel apart and leans italic ones. The tag `[code]` uses the mono face, or the regular faces when the family has none.
+
+A family without `regular` raises `A font family needs a regular face.`, a fallback that is not a font raises `A font family fallback must be a font.`, and unknown keys raise `Unknown option "<key>".`.
+
+```lua
+local assets = require('haylen.assets')
+local text = require('haylen.text')
+
+local serif = text.newFontFamily({
+    regular = assets.font('fonts/serif.ttf'),
+    bold = assets.font('fonts/serif-bold.ttf'),
+    mono = assets.font('fonts/mono.ttf'),
+    fallbacks = {assets.font('fonts/cjk.ttf'), assets.font('fonts/symbols.ttf')},
+})
+```
+
+### Font family files
+
+A file with the extension `.fontfamily` describes a family as JSON, and `assets.load` reads it as the `fontFamily` asset. Its keys are those of `text.newFontFamily`, with the path of a `.ttf`, `.otf`, `.ttc` or `.fnt` file of the package in place of each font. Its fonts load as the assets of their files, so a family and the code that loads one of its fonts share that font. A family file that changes in development leaves the cache, so the next load reads it again.
+
+```json
+{
+    "regular": "fonts/serif.ttf",
+    "bold": "fonts/serif-bold.ttf",
+    "mono": "fonts/mono.ttf",
+    "fallbacks": ["fonts/cjk.ttf", "fonts/symbols.ttf"]
+}
+```
+
+```lua
+local assets = require('haylen.assets')
+
+local serif = assets.load('fonts/serif.fontfamily')
+```
+
+A file without `regular` raises `The font family "<path>" lacks the key "regular".`, a key that is not one of the keys above raises `Unknown key "<key>" in the font family "<path>".`, a path of a file that is no font raises `The font family "<path>" names "<font>", which is no font. Name a .ttf, .otf, .ttc or .fnt file, or a file of a font format that a plugin adds.`, and an empty fallback raises `The font family "<path>" names a fallback without a path. Give every fallback the path of its font.`.
+
+### Properties
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `regular` | Font | read | The regular face. |
+| `bold`, `italic`, `boldItalic`, `mono` | Font or `nil` | read | The other faces, `nil` for the faces the family lacks. |
+| `fallbacks` | list of Font | read | The fallback fonts. |
+| `systemFonts` | boolean | read | Whether the family draws what none of its fonts holds with the fonts of the system. |
+
+```lua
+local text = require('haylen.text')
+
+local family = text.newFontFamily({regular = text.defaultFont()})
+print(family.regular.nativeSize, family.bold, family.italic, family.boldItalic, family.mono, #family.fallbacks)
+```
+
+### family:select(style)
+
+Returns the face that draws a style as one table: the `font`, and `syntheticBold` and `syntheticItalic`, which tell whether bold and italic are synthesized because the family lacks the real face. Its `loading` is `false`, since a face of the family never waits for the fonts of the system. The table `style` takes `bold`, `italic` and `mono`.
+
+```lua
+local text = require('haylen.text')
+
+local family = text.newFontFamily({regular = text.defaultFont()})
+local face = family:select({bold = true})
+print(face.font == family.regular, face.syntheticBold, face.syntheticItalic) -- true true false
+```
+
+### family:resolve(character, style)
+
+Returns the font that draws `character` in a style, as the table `{font, syntheticBold, syntheticItalic, loading}` of [`family:select`](#familyselectstyle), whose `loading` tells whether a font of the system that draws it is still loading. The font is the first of these that fits:
+
+- For a character that shows as an emoji, by default or through U+FE0F, the first of the fonts below that draws it as a color glyph, and for one that U+FE0E asks to show as text, the first that draws it in the color of the text.
+- The selected face, when it has a glyph for every code point of the character.
+- The first fallback that has them, which synthesizes the styles asked for.
+- The first font of the system that arrived and has them, in a family that uses them.
+- The selected face or the first fallback that has the base letter of the character, without its marks.
+- The selected face again, which draws its missing glyph. A family that uses the fonts of the system asks them for the character then, once, and `loading` is `true` until the answer comes. The character is a code point or a string, which may hold a letter with its marks. The table `style` takes `bold`, `italic` and `mono`, and an empty string raises a `bad argument` error that ends with `expected a character`.
+
+```lua
+local assets = require('haylen.assets')
+local text = require('haylen.text')
+
+local family = text.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/cjk.ttf')}})
+local face = family:resolve('世', {bold = true})
+print(face.font == family.fallbacks[1], face.syntheticBold)
+```
+
+### text.systemFonts()
+
+Returns the names of the faces of the system that families loaded so far, in the order they arrived, such as `'PingFangSC-Regular'` on Apple platforms, where a face is named by its PostScript name, or `'/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc#2'` elsewhere, where it is named by its file and its index in the file. The list is empty until a family asks for a character none of its fonts holds, and on the web, which has no fonts of the system, as [fonts of the system](../graphics/text.md#fonts-of-the-system) explains.
+
+```lua
+local text = require('haylen.text')
+
+for _, name in ipairs(text.systemFonts()) do
+    print(name)
+end
+```
+
+### text.addFontFamily(name, family, options)
+
+Adds a family under a name of the font library, which every lookup of a family by name shares, such as the `[font=name]` tags of rich text whose options give no family of that name, and returns a `Connection` that removes it. The argument `family` is a `FontFamily`, or a `Font` that becomes the regular face of a family that draws what it lacks with the fonts of the system. The family added last under a name answers, so a family replaces one of the engine, `default` or `monospace`, for [all text that uses it](../graphics/text.md#default-fonts), and the family before it answers again once it is removed. The family ends with the `owner` of `options`, or with the default owner, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. The [text guide](../graphics/text.md#font-families) explains the font library.
+
+An empty name raises `A font family needs a name.`, the names `engine` and `engineMonospace` raise `The font family name "<name>" belongs to the engine. Add the family under another name, or under "default" or "monospace" to replace the fonts of the app.`, and unknown keys of `options` raise `Unknown option "<key>".`.
+
+```lua
+local assets = require('haylen.assets')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
+
+scene.push({
+    enter = function(self)
+        local title = text.newFontFamily({regular = assets.font('fonts/title.ttf'), bold = assets.font('fonts/title-bold.ttf')})
+        text.addFontFamily('title', title, {owner = self})
+    end,
+    render = function(self)
+        graphics2d.beginScreen()
+        graphics2d.drawRichText('[font=title][b]Night 3[/b][/font] begins', 40, 40, {size = 32})
+    end,
+})
+```
+
+### text.fontFamily(name)
+
+Returns the family that a name of the font library answers with, or `nil` for a name that no family has. The names `default` and `monospace` always answer, with the family added last under them or with the family of the default font, whose mono face is the monospace font, and with the family of the monospace font. The names `engine` and `engineMonospace` answer with the fonts that the engine embeds, whatever families replace them.
+
+```lua
+local text = require('haylen.text')
+
+local default = text.fontFamily('default')
+print(default.regular.nativeSize, default.mono ~= nil, text.fontFamily('title'))
+```
+
+### text.fontFamilyNames()
+
+Returns the names of the font library, `default` and `monospace` first and then the names that families were added under, in the order they were first added, without `engine` and `engineMonospace`, which no family replaces.
+
+```lua
+local text = require('haylen.text')
+
+for _, name in ipairs(text.fontFamilyNames()) do
+    print(name)
+end
+```
+
+### family:measure(text, style)
+
+Returns the width and height of `text` laid out in the family with `style`, like `font:measure` does. The style takes the text keys of `graphics2d.drawText`, where `bold` and `italic` pick the faces. Every character that the selected face lacks comes from the first fallback that has it.
+
+```lua
+local assets = require('haylen.assets')
+local text = require('haylen.text')
+
+local family = text.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/noto-sans-hebrew-regular.ttf')}})
+print(family:measure('Shalom שלום', {size = 32}))
+```
+
+### family:layout(text, style)
+
+Lays `text` out in the family and returns the same table as `font:layout`, where the `font` of every quad is the face or fallback that draws it.
+
+```lua
+local assets = require('haylen.assets')
+local text = require('haylen.text')
+
+local family = text.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/noto-sans-devanagari-regular.ttf')}})
+local layout = family:layout('Hindi हिन्दी', {size = 32})
+for _, quad in ipairs(layout.quads) do
+    print(quad.font == family.regular, quad.position.x)
+end
+```
+
+### family:outlines(text, style, options)
+
+Returns the outlines of `text` like `font:outlines`, with the faces and the fallbacks of the family.
+
+```lua
+local text = require('haylen.text')
+
+local family = text.newFontFamily({regular = text.defaultFont()})
+local outlines = family:outlines('Sign', {size = 48, bold = true})
 ```
 
 ## RichText
@@ -854,6 +1332,34 @@ print(first, heights:top(first), heights.total)
 
 | Message | Cause |
 | --- | --- |
+| `A font family needs a regular face.` | The faces of `text.newFontFamily` lack `regular`. |
+| `A font family fallback must be a font.` | A fallback of `text.newFontFamily` is not a font. |
+| `A bitmap font needs one texture for each of its <count> pages.` | The pages of `text.newBitmapFont` have another count. |
+| `A bitmap font page needs a texture.` | A page of `text.newBitmapFont` is not a texture. |
+| `A bitmap font needs a positive size and line height.` | The BMFont file has no positive size or line height. |
+| `A bitmap font character lies on page <page>, which the font does not have.` | A character of the BMFont file names a page it lacks. |
+| `A BMFont file needs its "info" and "common" lines.` | The text file lacks these lines. |
+| `A BMFont file needs its "info" and "common" blocks.` | The binary file lacks these blocks. |
+| `A BMFont file must name the image of every page.` | A page of the file has no image. |
+| `BMFont line <line> has a quote that never ends.` | A quoted value of the text file never closes. |
+| `BMFont line <line> needs a whole number for "<key>".` | A value of the text file is not a whole number. |
+| `BMFont line <line> needs a page count from 0 to 65535.` | The page count of the text file is out of range. |
+| `BMFont line <line> names a page the "common" line does not count, or no file.` | A page line of the text file is wrong. |
+| `BMFont line <line> needs a page from 0 to 65535.` | The page of a character of the text file is out of range. |
+| `Only version 3 of the binary BMFont format is supported.` | The binary file has another version. |
+| `The binary BMFont file ends in the middle of a block.` | The binary file is cut short. |
+| `The binary BMFont file has a block of unknown type <type>.` | The binary file holds a block it should not. |
+| `The "<block>" block of the binary BMFont file is shorter than its <size> bytes of fields.` | The `info` block of the binary file holds fewer than 14 bytes, or its `common` block fewer than 15. |
+| `A grid font needs cells at least one pixel wide and tall.` | The cells of `text.newGridFont` are too small. |
+| `A grid font cannot have a negative spacing or margin.` | A gap of `text.newGridFont` is negative. |
+| `A grid font needs the characters of its cells.` | The `characters` of `text.newGridFont` are empty. |
+| `The grid font image holds <cells> cells, fewer than its <count> characters.` | The image of `text.newGridFont` has too few cells. |
+| `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.` | A style of `font:measure`, `font:layout`, `family:measure` or `family:layout` has a value that is not finite. |
+| `The font has no glyph with index <index>.` | The index of `font:glyphByIndex` is past the glyphs of a TrueType font. |
+| `The glyph is larger than the largest font atlas the device can hold.` | A glyph cannot fit any atlas. |
+| `The font let go of page <page>, which nothing drew for a while. Ask for its glyphs again to find the page that holds them now.` | `font:page` asks for a page that a TrueType font of many glyphs let go of. |
+| `A bitmap font has no outlines. Use a TrueType or an OpenType font.` | A text of `font:outlines` or `family:outlines` takes a bitmap font. |
+| `The tolerance of the outlines of a text must be a finite number of 0 or more.` | The `tolerance` of `font:outlines` or `family:outlines` is negative or not finite. |
 | `Rich text needs a finite maximum width.` | The `maxWidth` of rich text is not finite. |
 | `Rich text needs a positive size, scale and line spacing.` | A size, scale or line spacing of rich text is not positive. |
 | `Rich text cannot reveal at a negative speed.` | The `revealSpeed` of rich text is negative. |

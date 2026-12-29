@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 592 of the contract.
+The engine follows version 593 of the contract.
 
 ## The context ai
 
@@ -21453,7 +21453,7 @@ In Lua: Scripts add effects with `text.addEffect`, whose functions change the fi
 
 A singleton service. The families of fonts that names find, in a theme, a `[font]` tag of rich text and a draw. The name `default` is the family that text without a font draws with, and `monospace` the one of code, and a plugin replaces either of them, as it replaces any family, by adding a family under its name. The C++ layer calls it through `text::FontFamiliesClient` and implements it through `text::FontFamiliesProvider`.
 
-In Lua: Scripts add families with `graphics.addFontFamily`, whose families hold fonts of Lua.
+In Lua: Scripts add families with `text.addFontFamily`, whose families hold fonts of Lua.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |

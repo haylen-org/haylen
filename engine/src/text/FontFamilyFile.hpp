@@ -21,7 +21,7 @@ struct FontFamilyFile {
     std::vector<std::string> fallbacks{};
     bool systemFonts = true;
 
-    // Reads the keys of a family file, which are the fields of `graphics.newFontFamily` with the path of a font in place of each font.
+    // Reads the keys of a family file, which are the fields of `text.newFontFamily` with the path of a font in place of each font.
     [[nodiscard]] static FontFamilyFile read(const assets::Manager::Request& request);
 
     // Lists the paths of the fonts of the faces and the fallbacks. Throws `std::invalid_argument` for a fallback without a path, naming the family by the label, such as `The font family "story"`.

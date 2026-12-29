@@ -1,5 +1,4 @@
 -- Line heights: each line of natural text takes its own height, the ascent and descent of its fonts grown by the ink of glyphs that reach past them, such as the stacked marks of Burmese, Khmer, Tibetan, Thai and Devanagari, the double accents of Vietnamese capitals and emoji, while every line of uniform text takes the tallest ascent and descent of all its lines, so its baselines keep one step. The bands behind the text show the box of every line and its baseline.
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local text = require('haylen.text')
@@ -12,7 +11,7 @@ local fonts = require('categories.text.fonts')
 local LineHeights = haylen.class('LineHeights', TextTest)
 
 LineHeights.code = [[
-local family = graphics.newFontFamily({regular = fira, fallbacks = {myanmar, khmer, tibetan, thai, devanagari, emoji}})
+local family = text.newFontFamily({regular = fira, fallbacks = {myanmar, khmer, tibetan, thai, devanagari, emoji}})
 local natural = text.newRichText(lines, {family = family, size = 24, lineSpacing = 1.2})
 local uniform = text.newRichText(lines, {family = family, size = 24, lineSpacing = 1.2, lineHeight = 'uniform'})
 for _, line in ipairs(natural:frame().lines) do graphics2d.drawRect(line.rect, band) end
@@ -39,7 +38,7 @@ function LineHeights:init(entry)
     LineHeights.super.init(self, entry)
     self.spacing = 1.2
     self.bands = true
-    self.family = graphics.newFontFamily({
+    self.family = text.newFontFamily({
         regular = fonts.load('fira'),
         fallbacks = {fonts.load('myanmar'), fonts.load('khmer'), fonts.load('tibetan'), fonts.load('thai'), fonts.load('devanagari'), fonts.load('emoji')},
     })

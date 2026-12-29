@@ -1,5 +1,4 @@
 -- Fallback fonts: the family draws each character with the first font that has it, the face of its style, then M PLUS 1p for Japanese and Chinese, then Noto Sans Symbols 2, and the face again with its missing glyph box when none has it.
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local text = require('haylen.text')
@@ -13,7 +12,7 @@ local Fallback = haylen.class('Fallback', TextTest)
 Fallback.code = [[
 local cjk = assets.font('text/fonts/mplus-1p-regular.ttf')
 local symbols = assets.font('text/fonts/noto-sans-symbols-2-regular.ttf')
-local family = graphics.newFontFamily({regular = serif, fallbacks = {cjk, symbols}})
+local family = text.newFontFamily({regular = serif, fallbacks = {cjk, symbols}})
 local line = text.newRichText(japanese, {family = family, size = 34})
 local face = family:resolve(star, {bold = true})]]
 
@@ -38,7 +37,7 @@ function Fallback:init(entry)
     for index, line in ipairs(Fallback.lines) do
         self.lines[index] = Fallback.labelled(line[1], text.newRichText(line[2], {family = family, size = size, color = Test.ink}))
     end
-    self.alone = Fallback.labelled('Without fallbacks', text.newRichText('日本 ★ ♥', {family = graphics.newFontFamily({regular = crimson}), size = size, color = Test.ink}))
+    self.alone = Fallback.labelled('Without fallbacks', text.newRichText('日本 ★ ♥', {family = text.newFontFamily({regular = crimson}), size = size, color = Test.ink}))
     self.missing = Fallback.labelled('In no font', text.newRichText('⚓', {family = family, size = size, color = Test.ink}))
 
     local candidates = {{crimson, 'Crimson Text'}, {cjk, 'M PLUS 1p'}, {symbols, 'Noto Sans Symbols 2'}}

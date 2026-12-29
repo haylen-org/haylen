@@ -622,7 +622,7 @@ The services `haylen.graphics3d.Meshes3D`, `Materials3D`, `Models3D`, `RenderWor
 | `haylen.graphics.VectorFormats` | Formats of vector images. | - | [Vector formats of plugins](../2d/graphics.md#vector-formats-of-plugins) |
 | `haylen.graphics.VideoDecoders` | Video formats. | - | [Video formats of plugins](../graphics/video.md#video-formats-of-plugins) |
 | `haylen.text.Effects` | Effects that tags of rich text run. | `text.addEffect` | [Effects of plugins](../graphics/text.md#effects-of-plugins) |
-| `haylen.text.FontFamilies` | Families of fonts by name. | `graphics.addFontFamily` | [`haylen.graphics`](../lua-api/graphics.md#graphicsaddfontfamilyname-family-options) |
+| `haylen.text.FontFamilies` | Families of fonts by name. | `text.addFontFamily` | [`haylen.text`](../lua-api/text.md#textaddfontfamilyname-family-options) |
 | `haylen.text.FontFormats` | Font formats. | - | [Below](#a-font-format) |
 | `haylen.text.Icons` | Icons of rich text by name. | `text.addIcon` | [Icons of plugins](../graphics/text.md#icons-of-plugins) |
 | `haylen.text.LanguageSegmenters` | Where the words and lines of a language break. | `text.addLanguageSegmenter`, `contributes` | [`haylen.text`](../lua-api/text.md#textaddlanguagesegmentersegmenter-options) |

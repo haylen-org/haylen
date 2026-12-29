@@ -1500,7 +1500,7 @@ std::shared_ptr<const ui::Theme> Ui::buildTheme(core::Engine& engine, const core
     for (std::size_t index = 0; index < ui::Theme::kFontCount; ++index) {
         const std::string& font = theme->getFont(static_cast<ui::Theme::Font>(index)).font;
         if (!library.findFamily(font)) {
-            throw std::invalid_argument("The theme \"" + theme->getName() + "\" uses the font \"" + font + "\", which is neither a family of \"graphics.addFontFamily\" nor listed in \"fontFiles\".");
+            throw std::invalid_argument("The theme \"" + theme->getName() + "\" uses the font \"" + font + "\", which is neither a family of \"text.addFontFamily\" nor listed in \"fontFiles\".");
         }
     }
 

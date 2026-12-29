@@ -29,7 +29,7 @@ TEST_F(UiFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
         graphics = require('haylen.graphics')
         text = require('haylen.text')
         ui = require('haylen.ui')
-        graphics.addFontFamily('story', graphics.newFontFamily({regular = text.defaultFont(), bold = assets.font('fonts/bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
+        text.addFontFamily('story', text.newFontFamily({regular = text.defaultFont(), bold = assets.font('fonts/bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
         ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}))
         screen = ui.mount(ui.column{
             ui.label{id = 'plain', text = 'Harbor lights', align = 'start'},
@@ -55,7 +55,7 @@ TEST_F(UiFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
 
     // The text of the UI draws with the family that answers a name, the family that covers it while its owner lives and the one before it once that owner ends.
     const std::string story = fixture.lua("return screen:bounds('heading').width");
-    fixture.runLua("cover = {} graphics.addFontFamily('story', assets.font('fonts/bold.ttf'), {owner = cover})");
+    fixture.runLua("cover = {} text.addFontFamily('story', assets.font('fonts/bold.ttf'), {owner = cover})");
     fixture.frames(2);
     EXPECT_NE(fixture.lua("return screen:bounds('heading').width"), story);
     fixture.runLua("cover = nil collectgarbage() collectgarbage()");
@@ -72,7 +72,7 @@ TEST_F(UiFontTest, DrawsColorEmojiInComponentsWithoutAllocating) {
         graphics = require('haylen.graphics')
         text = require('haylen.text')
         ui = require('haylen.ui')
-        graphics.addFontFamily('chat', graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/emoji.ttf')}}))
+        text.addFontFamily('chat', text.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/emoji.ttf')}}))
         ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}))
     )");
     // clang-format on
@@ -113,8 +113,8 @@ TEST_F(UiFontTest, SizesFontRolesByTheirEmSquare) {
         text = require('haylen.text')
         ui = require('haylen.ui')
         local cjk = assets.font('fonts/cjk.ttf')
-        graphics.addFontFamily('sans', graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {cjk}}))
-        graphics.addFontFamily('serif', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), fallbacks = {cjk}}))
+        text.addFontFamily('sans', text.newFontFamily({regular = text.defaultFont(), fallbacks = {cjk}}))
+        text.addFontFamily('serif', text.newFontFamily({regular = assets.font('fonts/serif.ttf'), fallbacks = {cjk}}))
         ui.setTheme(ui.addTheme({name = 'pair', fonts = {body = {font = 'sans', size = 24}, caption = {font = 'serif', size = 24}}}))
         screen = ui.mount(ui.column{
             ui.label{id = 'sansJapanese', text = '日本語', align = 'start'},

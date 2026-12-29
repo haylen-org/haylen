@@ -901,7 +901,7 @@ Metrics size the controls. The metric `controlHeight` sets the height of buttons
 
 Every part that a component draws reads its theme. The shadows of floating surfaces read `shadow`, `shadowSize` and `shadowOffset`. The caret of fields reads `caret`. Panels and popups round their corners by `panelRadius`, and the rows of a popup and the title bar of a window follow it inside. The space between a box and its text is `contentSpacing`, and the focus ring keeps `focusGap` from its control. Disabled nodes draw at `disabledOpacity`. Tooltips and context menus wait for `tooltipDelay` and `longPressDuration`. The reference lists every [color](../lua-api/ui.md#theme-colors) and [metric](../lua-api/ui.md#theme-metrics).
 
-Labels choose a font role: `body`, `caption`, `button`, `heading`, `title` or `monospace`. Fonts are sized when drawn, so one registered font serves every role and size. The size of a role is the size of its em square, like every text size of the engine. So one type scale draws every font at the same scale, and a font with tall ascenders or deep descenders gets taller lines instead of smaller letters. A role can name a family of the font library, which `graphics.addFontFamily(name, family)` adds. Then the components draw the characters that its faces lack from the fallback fonts of the family, so one theme serves every language, Japanese included. A role with `bold` or `italic` draws with those faces of the family. A role with `ligatures = false` keeps a glyph for every letter, as the `monospace` role does for code, whose text also breaks only between its tokens. Each fallback draws at the size of the em square of its face, so symbols match the letters around them.
+Labels choose a font role: `body`, `caption`, `button`, `heading`, `title` or `monospace`. Fonts are sized when drawn, so one registered font serves every role and size. The size of a role is the size of its em square, like every text size of the engine. So one type scale draws every font at the same scale, and a font with tall ascenders or deep descenders gets taller lines instead of smaller letters. A role can name a family of the font library, which `text.addFontFamily(name, family)` adds. Then the components draw the characters that its faces lack from the fallback fonts of the family, so one theme serves every language, Japanese included. A role with `bold` or `italic` draws with those faces of the family. A role with `ligatures = false` keeps a glyph for every letter, as the `monospace` role does for code, whose text also breaks only between its tokens. Each fallback draws at the size of the em square of its face, so symbols match the letters around them.
 
 Text drawn straight over the game needs an outline to stay readable. The Haylen Island titles and captions use `color = 'onAccent'` with a dark `outline` for that reason.
 
@@ -1589,11 +1589,11 @@ A language declares its direction in its catalog with `"@direction": "rightToLef
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local localization = require('haylen.localization')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
-graphics.addFontFamily('world', graphics.newFontFamily({regular = assets.font('fonts/body.ttf'), fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf')}}))
+text.addFontFamily('world', text.newFontFamily({regular = assets.font('fonts/body.ttf'), fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf')}}))
 local role = {font = 'world'}
 ui.setTheme(ui.addTheme({name = 'world', fonts = {body = role, caption = role, button = role, heading = role, title = role}}, 'dark'))
 ui.setDirection('auto')

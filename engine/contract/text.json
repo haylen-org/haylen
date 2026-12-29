@@ -253,7 +253,7 @@
       "name": "FontFamilies",
       "kind": "singleton",
       "documentation": "The families of fonts that names find, in a theme, a `[font]` tag of rich text and a draw. The name `default` is the family that text without a font draws with, and `monospace` the one of code, and a plugin replaces either of them, as it replaces any family, by adding a family under its name.",
-      "lua": {"reason": "Scripts add families with `graphics.addFontFamily`, whose families hold fonts of Lua."},
+      "lua": {"reason": "Scripts add families with `text.addFontFamily`, whose families hold fonts of Lua."},
       "structs": [
         {
           "name": "Family",

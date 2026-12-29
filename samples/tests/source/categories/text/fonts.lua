@@ -1,6 +1,6 @@
 -- The fonts of the text tests: the open-license TrueType and OpenType fonts under `content/text/fonts`, the bitmap fonts drawn for the project under `content/text`, and the families the tests build from them. Tests load what they draw with when they start and keep it, so the fonts leave memory with them.
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
+local text = require('haylen.text')
 
 local fonts = {}
 
@@ -38,7 +38,7 @@ end
 -- Builds a family: Crimson Text with its real faces, a mono face and fallbacks for Chinese, Japanese and symbols, Fira Sans with the Noto fonts of Arabic, Hebrew, Devanagari and Thai and M PLUS 1p as fallbacks, or one face whose bold and italic are synthesized.
 function fonts.family(name)
     if name == 'crimson' then
-        return graphics.newFontFamily({
+        return text.newFontFamily({
             regular = fonts.load('crimson'),
             bold = fonts.load('crimsonBold'),
             italic = fonts.load('crimsonItalic'),
@@ -47,12 +47,12 @@ function fonts.family(name)
             fallbacks = {fonts.load('cjk'), fonts.load('symbols')},
         })
     elseif name == 'scripts' then
-        return graphics.newFontFamily({
+        return text.newFontFamily({
             regular = fonts.load('fira'),
             fallbacks = {fonts.load('arabic'), fonts.load('hebrew'), fonts.load('devanagari'), fonts.load('thai'), fonts.load('cjk')},
         })
     end
-    return graphics.newFontFamily({regular = fonts.load(name)})
+    return text.newFontFamily({regular = fonts.load(name)})
 end
 
 return fonts

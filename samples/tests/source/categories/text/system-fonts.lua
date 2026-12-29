@@ -1,5 +1,4 @@
 -- Fonts of the system: the default family of the engine holds Latin, Greek and Cyrillic letters, so it draws Chinese, Japanese, Korean, Thai and Hindi, and what a person types into the field, with the fonts of the system, which the engine finds through the API of each platform and loads once each. A family made with "systemFonts = false" keeps the missing glyph box beside it. A web page has no fonts of the system, so the test does not run there.
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local text = require('haylen.text')
@@ -10,11 +9,11 @@ local TextTest = require('categories.text.text-test')
 local SystemFonts = haylen.class('SystemFonts', TextTest)
 
 SystemFonts.code = [[
-local family = graphics.newFontFamily({regular = text.defaultFont()})
-local fixed = graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false})
+local family = text.newFontFamily({regular = text.defaultFont()})
+local fixed = text.newFontFamily({regular = text.defaultFont(), systemFonts = false})
 graphics2d.drawText(family, '東京 서울 กรุงเทพ नमस्ते', x, y, {size = 40})
 graphics2d.drawText(fixed, '東京 서울 กรุงเทพ नमस्ते', x, y, {size = 40})
-local names = graphics.systemFonts()]]
+local names = text.systemFonts()]]
 
 SystemFonts.lines = {
     {'Chinese', '我在學習中文。春夏秋冬。'},
@@ -27,8 +26,8 @@ SystemFonts.size = 40
 
 function SystemFonts:init(entry)
     SystemFonts.super.init(self, entry)
-    self.family = graphics.newFontFamily({regular = text.defaultFont()})
-    self.fixed = graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false})
+    self.family = text.newFontFamily({regular = text.defaultFont()})
+    self.fixed = text.newFontFamily({regular = text.defaultFont(), systemFonts = false})
     self.typed = '安娜 Ana'
 end
 
@@ -48,7 +47,7 @@ end
 
 function SystemFonts:update(dt)
     SystemFonts.super.update(self, dt)
-    local names = graphics.systemFonts()
+    local names = text.systemFonts()
     if #names == 0 then
         self:status('No font of the system arrived yet.')
     else

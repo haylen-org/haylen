@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.graphics`, which makes textures, render targets, fonts and shaders.
+// Installs `haylen.graphics`, which makes textures, render targets and shaders.
 class GraphicsModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {

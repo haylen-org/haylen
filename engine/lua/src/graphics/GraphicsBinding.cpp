@@ -43,7 +43,6 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
 #include "haylen/math/Rect2D.hpp"
-#include "text/FontBinding.hpp"
 #include "varn/dataview/DataViewModule.h"
 
 namespace haylen::lua::graphics {
@@ -1139,13 +1138,6 @@ int GraphicsBinding::open(lua_State* L) {
         {"compressionSupport", &lua::Binding::native<&TextureCompressionBinding::compressionSupport>},
         {"depthRange", &lua::Binding::native<&depthRange>},
         {"renderGraph", &lua::Binding::native<&renderGraph>},
-        {"newFontFamily", &lua::Binding::native<&lua::text::FontBinding::newFontFamily>},
-        {"systemFonts", &lua::Binding::native<&lua::text::FontBinding::systemFonts>},
-        {"addFontFamily", &lua::Binding::native<&lua::text::FontBinding::addFontFamily>},
-        {"fontFamily", &lua::Binding::native<&lua::text::FontBinding::fontFamily>},
-        {"fontFamilyNames", &lua::Binding::native<&lua::text::FontBinding::fontFamilyNames>},
-        {"newBitmapFont", &lua::Binding::native<&lua::text::FontBinding::newBitmapFont>},
-        {"newGridFont", &lua::Binding::native<&lua::text::FontBinding::newGridFont>},
         {nullptr, nullptr},
     });
     // clang-format on
@@ -1239,7 +1231,6 @@ void GraphicsBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics::VectorImage>(L).property("width", &lua::Binding::native<&vectorWidth>).property("height", &lua::Binding::native<&vectorHeight>).function("rasterizeAsync", &lua::Binding::native<&rasterizeVector>).function("rasterizeImageAsync", &lua::Binding::native<&rasterizeVectorImage>).function("areas", &lua::Binding::native<&vectorAreas>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::VectorImage>>).install();
     ComputeProgramBinding::install(L);
     TextureSimulationBinding::install(L);
-    lua::text::FontBinding::install(L);
     lua::Binding::preload(L, "haylen.graphics", &lua::Binding::native<&open>);
 }
 

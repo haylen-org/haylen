@@ -1,6 +1,5 @@
 -- The languages of the tests and the fonts they draw with: the default font and, for the monospace role, Space Mono, each in a family that falls back to fonts of Japanese, Arabic and Devanagari, so every text component draws every language alike. Arabic declares that it reads right to left, and the UI follows the language while a test shows, so the whole interface mirrors in Arabic.
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local localization = require('haylen.localization')
 local text = require('haylen.text')
 local ui = require('haylen.ui')
@@ -17,10 +16,10 @@ function language.setup()
         local japanese = assets.font('text/fonts/mplus-1p-regular.ttf')
         local arabic = assets.font('text/fonts/noto-sans-arabic-regular.ttf')
         local devanagari = assets.font('text/fonts/noto-sans-devanagari-regular.ttf')
-        language.family = graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
-        language.codeFamily = graphics.newFontFamily({regular = assets.font('text/fonts/space-mono-regular.ttf'), fallbacks = {japanese, arabic, devanagari}})
-        graphics.addFontFamily('text', language.family)
-        graphics.addFontFamily('code', language.codeFamily)
+        language.family = text.newFontFamily({regular = text.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
+        language.codeFamily = text.newFontFamily({regular = assets.font('text/fonts/space-mono-regular.ttf'), fallbacks = {japanese, arabic, devanagari}})
+        text.addFontFamily('text', language.family)
+        text.addFontFamily('code', language.codeFamily)
     end
     local role = {font = 'text'}
     ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = role, caption = role, button = role, heading = role, title = role, monospace = {font = 'code'}}}, 'dark'))

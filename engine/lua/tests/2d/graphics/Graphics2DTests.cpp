@@ -869,7 +869,7 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         spline = m.spline2d({{0, 0}, {40, 20}, {80, 0}})
         lamp = lighting2d.newLight({x = 20, y = 20, radius = 60})
         wall = lighting2d.newOccluder({points = {40, 0, 40, 40, 50, 40}})
-        family = graphics.newFontFamily({regular = text.defaultFont()})
+        family = text.newFontFamily({regular = text.defaultFont()})
         target = graphics.newRenderTarget(16, 16)
         maskShape = function() graphics2d.drawCircle(8, 8, 8, '#FFFFFFFF') end
         laid = require('haylen.text').layout(nil, 'Laid out', {size = 16}) placement = m.transform2d({4, 4}, 0.3, {2, 2})

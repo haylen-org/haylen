@@ -2,7 +2,7 @@
 --
 -- Two ideas carry the whole look. What is on or chosen is lit: it takes the warm paper of `lit` with dark ink, as a window with the lamp on. Color carries meaning alone: amber for light and energy, blue for cooling, orange for heating, green for what is safe.
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Style = {}
@@ -95,7 +95,7 @@ function Style.components()
 end
 
 function Style.registerTheme()
-    graphics.addFontFamily('figtree', graphics.newFontFamily({regular = assets.font('fonts/figtree-regular.ttf'), bold = assets.font('fonts/figtree-semibold.ttf')}))
+    text.addFontFamily('figtree', text.newFontFamily({regular = assets.font('fonts/figtree-regular.ttf'), bold = assets.font('fonts/figtree-semibold.ttf')}))
     local c, radius, type = Style.color, Style.radius, Style.type
     ui.setTheme(ui.addTheme({
         name = 'atrium',

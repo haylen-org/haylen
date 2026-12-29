@@ -10,7 +10,7 @@ local fonts = require('categories.text.fonts')
 local Families = haylen.class('Families', TextTest)
 
 Families.code = [[
-local family = graphics.newFontFamily({regular = serif, bold = serifBold, italic = serifItalic, mono = mono})
+local family = text.newFontFamily({regular = serif, bold = serifBold, italic = serifItalic, mono = mono})
 local line = text.newRichText('Regular [b]Bold[/b] [i]Italic[/i] [code]mono()[/code]', {family = family, size = 44})
 local face = family:select({italic = true})
 graphics2d.drawText(family, 'Read the map carefully', x, y, {size = 36, underline = true})

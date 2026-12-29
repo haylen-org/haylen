@@ -86,8 +86,8 @@ TEST_F(Billboard3DTest, ShowsTexts) {
 
     fixture.runLua("wide = text.worldSize.x text:setStyle({size = 25}) text.text = 'Pier'");
     EXPECT_EQ(lua("return tostring(text.worldSize.x < wide / 2) .. ' ' .. text.text"), "true Pier");
-    fixture.runLua("rich = require('haylen.text').newRichText('[b]Dock[/b]', {size = 20}) text.richText = rich text.font = graphics.fontFamily('monospace')");
-    EXPECT_EQ(lua("return tostring(text.richText == rich) .. ' ' .. tostring(text.font == graphics.fontFamily('monospace'))"), "true true");
+    fixture.runLua("rich = require('haylen.text').newRichText('[b]Dock[/b]', {size = 20}) text.richText = rich text.font = require('haylen.text').fontFamily('monospace')");
+    EXPECT_EQ(lua("return tostring(text.richText == rich) .. ' ' .. tostring(text.font == require('haylen.text').fontFamily('monospace'))"), "true true");
     EXPECT_EQ(draw(), "1");
 
     EXPECT_NE(lua("text:setStyle({rotation = 1})").find("takes no anchor, rotation, scale or pixel snap"), std::string::npos);
@@ -137,13 +137,13 @@ TEST_F(Billboard3DTest, ShowsThemAtNodes) {
         marker = tree:add({position = m.vec3(0, 0, 0)}):addComponent('sprite3d', {billboard = 'spherical', pixelsPerMeter = 64})
         name = tree:add({position = m.vec3(0, 1, 0)}):addComponent('text3d', {text = 'Ada', size = 20})
         graphics3d.setTexture(marker, sheet)
-        graphics3d.setFont(name, graphics.fontFamily('monospace'))
+        graphics3d.setFont(name, require('haylen.text').fontFamily('monospace'))
     )");
     // clang-format on
     fixture.frames(1);
     EXPECT_EQ(draw(), "2");
     EXPECT_NE(lua("graphics3d.setTexture(name, sheet)").find("needs a component of the type \"sprite3d\""), std::string::npos);
-    EXPECT_NE(lua("graphics3d.setFont(marker, graphics.fontFamily('monospace'))").find("needs a component of the type \"text3d\""), std::string::npos);
+    EXPECT_NE(lua("graphics3d.setFont(marker, require('haylen.text').fontFamily('monospace'))").find("needs a component of the type \"text3d\""), std::string::npos);
 }
 
 // The rays, the picks and the rectangles of a tree find the nodes by the meshes and the sprites that they show, pass what the app added to the render world itself, and stay out of what the interface covers.

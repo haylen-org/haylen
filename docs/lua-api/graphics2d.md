@@ -1,6 +1,6 @@
 # 📖 `haylen.graphics2d`
 
-The module `haylen.graphics2d` draws everything a 2D app shows: sprites, sprite batches, shapes, lines, paths, meshes, text, rich text, nine-slices, vector images, metaballs, distance fields, lights and occluders, into world, screen and offscreen canvases. It also has cameras, parallax layers, groups, masks, captures and the materials that shade draws with custom shaders. Draw inside the `render` and `ui` hooks of a scene, and make cameras, sprites, batches and materials anywhere. Textures, render targets, fonts and shaders come from [`haylen.graphics`](graphics.md), and lights and occluders from [`haylen.lighting2d`](lighting2d.md). The [rendering guide](../graphics/rendering.md) explains canvases, batching and every effect, and the [text guide](../graphics/text.md) explains text and markup.
+The module `haylen.graphics2d` draws everything a 2D app shows: sprites, sprite batches, shapes, lines, paths, meshes, text, rich text, nine-slices, vector images, metaballs, distance fields, lights and occluders, into world, screen and offscreen canvases. It also has cameras, parallax layers, groups, masks, captures and the materials that shade draws with custom shaders. Draw inside the `render` and `ui` hooks of a scene, and make cameras, sprites, batches and materials anywhere. Textures, render targets and shaders come from [`haylen.graphics`](graphics.md), fonts from [`haylen.text`](text.md#font), and lights and occluders from [`haylen.lighting2d`](lighting2d.md). The [rendering guide](../graphics/rendering.md) explains canvases, batching and every effect, and the [text guide](../graphics/text.md) explains text and markup.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1339,12 +1339,11 @@ A family with fallbacks for other scripts draws them in the same call:
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local text = require('haylen.text')
 
-local family = graphics.newFontFamily({
+local family = text.newFontFamily({
     regular = text.defaultFont(),
     fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf')},
 })

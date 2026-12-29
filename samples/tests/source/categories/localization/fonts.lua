@@ -1,6 +1,5 @@
 -- Every text component draws with the family of its theme font role, whose fallback fonts fill in every letter the default font lacks, so labels, buttons and rich text show Japanese without changing the theme. The test opens in Japanese, next to the same line in a family without fallbacks and without the fonts of the system, whose missing letters show as empty boxes.
 local haylen = require('haylen')
-local graphics = require('haylen.graphics')
 local localization = require('haylen.localization')
 local text = require('haylen.text')
 local ui = require('haylen.ui')
@@ -11,9 +10,9 @@ local language = require('categories.localization.language')
 local Fonts = haylen.class('Fonts', LanguageTest)
 
 Fonts.code = [[
-local family = graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
-graphics.addFontFamily('text', family)
-graphics.addFontFamily('alone', graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false}))
+local family = text.newFontFamily({regular = text.defaultFont(), fallbacks = {japanese, arabic, devanagari}})
+text.addFontFamily('text', family)
+text.addFontFamily('alone', text.newFontFamily({regular = text.defaultFont(), systemFonts = false}))
 ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = {font = 'text'}, title = {font = 'text'}}}, 'dark'))
 ui.richText{text = '[b]日本語[/b] こんにちは', font = 'heading'}
 family:resolve(utf8.codepoint('語')).font]]
@@ -24,7 +23,7 @@ Fonts.mixed = '[b]English[/b] Hello [b]Português[/b] Olá [b]日本語[/b] こ�
 function Fonts:content()
     local character = utf8.codepoint('語')
     local resolved = language.family:resolve(character).font
-    graphics.addFontFamily('alone', graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false}), {owner = self})
+    text.addFontFamily('alone', text.newFontFamily({regular = text.defaultFont(), systemFonts = false}), {owner = self})
     return {
         ui.panel{grow = 1, align = 'stretch',
             ui.scroll{grow = 1, height = 0, ui.column{gap = 16,

@@ -584,9 +584,9 @@ ui.mount(ui.column{
 
 #### ui.richText(properties)
 
-Rich text shows text written in the BBCode markup of the [text guide](../graphics/text.md#markup). The markup gives bold, italic, colors, outlines, shadows, glows, lists, rules, tables, inline images and icons, links, hints, animated effects and a typewriter reveal. The 2D renderer draws the text inside the clip of the UI, from the font family of its theme font role. So a family of the font library that the role names, which [`graphics.addFontFamily`](#fonts) adds, gives it real bold and italic faces and fallback fonts.
+Rich text shows text written in the BBCode markup of the [text guide](../graphics/text.md#markup). The markup gives bold, italic, colors, outlines, shadows, glows, lists, rules, tables, inline images and icons, links, hints, animated effects and a typewriter reveal. The 2D renderer draws the text inside the clip of the UI, from the font family of its theme font role. So a family of the font library that the role names, which [`text.addFontFamily`](#fonts) adds, gives it real bold and italic faces and fallback fonts.
 
-The tags `[font=name]` name the families of the font library, which `graphics.addFontFamily` adds. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show the icons that `text.addIcon` adds. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
+The tags `[font=name]` name the families of the font library, which `text.addFontFamily` adds. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show the icons that `text.addIcon` adds. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3305,7 +3305,7 @@ These errors can happen:
 
 - An unknown base raises `The UI has no theme named "<base>" to start from.`.
 - A base that starts from a theme of the same name itself raises `The theme "<name>" cannot start from the theme "<base>", which starts from "<name>" itself. Give one of them another base.`. A theme with the name of its own base starts from the one whose place it takes.
-- A font role that names an unknown font raises `The theme "<name>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".`.
+- A font role that names an unknown font raises `The theme "<name>" uses the font "<font>", which is neither a family of "text.addFontFamily" nor listed in "fontFiles".`.
 - A missing file raises the error of the asset system, and an invalid file raises the errors of [theme files](#theme-files).
 
 ```lua
@@ -3724,7 +3724,7 @@ A font role with an empty font name or a size that is not above 0 raises the err
 
 #### Fonts
 
-The UI draws with the families of the font library of [`haylen.graphics`](graphics.md#graphicsaddfontfamilyname-family-options). Theme font roles and the `[font=name]` tags of `ui.richText` name a family of the library, and `graphics.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there, and `engine` and `engineMonospace` always mean the fonts that the engine embeds. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
+The UI draws with the families of the font library of [`haylen.text`](text.md#textaddfontfamilyname-family-options). Theme font roles and the `[font=name]` tags of `ui.richText` name a family of the library, and `text.addFontFamily(name, familyOrFont, {owner})` adds one for as long as its owner lives. The families `default`, the default font of the engine, and `monospace` are always there, and `engine` and `engineMonospace` always mean the fonts that the engine embeds. A name that a later family covers draws with that family from the next frame, and with the family before it again once its owner ends.
 
 A family gives every text component of the roles that name it its faces and fallback fonts:
 
@@ -3734,15 +3734,15 @@ A family gives every text component of the roles that name it its faces and fall
 - A theme role can name a family whose regular face is a TrueType or OpenType font, and the components take the TrueType faces and fallbacks of the family.
 - A bitmap font, or a family with a bitmap regular face, serves only `ui.richText` and `[font=name]` tags.
 
-The `fontFiles` of a theme add a family for each file, which belongs to the theme and leaves with it. So a theme file that names another font file after a hot reload draws its text with that one. A name that a family of the app or of the engine answers keeps that family, and of two themes that bring a family of one name, the one added last answers. A theme role whose name no family answers raises `The theme "<theme>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".`.
+The `fontFiles` of a theme add a family for each file, which belongs to the theme and leaves with it. So a theme file that names another font file after a hot reload draws its text with that one. A name that a family of the app or of the engine answers keeps that family, and of two themes that bring a family of one name, the one added last answers. A theme role whose name no family answers raises `The theme "<theme>" uses the font "<font>", which is neither a family of "text.addFontFamily" nor listed in "fontFiles".`.
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
-graphics.addFontFamily('story', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}), {owner = self})
-graphics.addFontFamily('pixel', assets.font('fonts/pixel.fnt', {filter = 'nearest'}), {owner = self})
+text.addFontFamily('story', text.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}), {owner = self})
+text.addFontFamily('pixel', assets.font('fonts/pixel.fnt', {filter = 'nearest'}), {owner = self})
 
 -- Labels draw Japanese from the fallback, and headings draw with the bold face.
 ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}))
@@ -7805,7 +7805,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The theme has no token named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
 | `The palette of the theme has no color named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
 | `The UI has no theme named "<base>" to start from.` | Raised by `ui.loadTheme`, as its section explains. |
-| `The theme "<name>" uses the font "<font>", which is neither a family of "graphics.addFontFamily" nor listed in "fontFiles".` | Raised by `ui.loadTheme` and by a theme that comes in use, as [Fonts](#fonts) explains. |
+| `The theme "<name>" uses the font "<font>", which is neither a family of "text.addFontFamily" nor listed in "fontFiles".` | Raised by `ui.loadTheme` and by a theme that comes in use, as [Fonts](#fonts) explains. |
 | `The theme "<name>" styles the component "<kind>", which the UI does not know.` | Raised by [Theme files](#theme-files), as its section explains. |
 | `The theme has no color role named "<role>".` | Raised by `ui.themeColor`, as its section explains. |
 | `The theme has no metric named "<name>".` | Raised by `ui.themeMetric`, as its section explains. |

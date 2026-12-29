@@ -117,25 +117,25 @@ TEST_F(TextTest, InspectsFontsAndBuildsFamilies) {
     EXPECT_NE(lua("font:glyph(0x110000)").find("expected a code point from 0 to 0x10FFFF"), std::string::npos);
     EXPECT_NE(lua("font:page(2)").find("page out of range"), std::string::npos);
 
-    fixture.runLua("pixel = assets.font('fonts/pixel.fnt') grid = graphics.newGridFont(assets.texture('images/coin.png'), {characters = 'ABCDEFGH', cellWidth = 8, cellHeight = 8, spacing = {0, 0}})");
+    fixture.runLua("pixel = assets.font('fonts/pixel.fnt') grid = text.newGridFont(assets.texture('images/coin.png'), {characters = 'ABCDEFGH', cellWidth = 8, cellHeight = 8, spacing = {0, 0}})");
     EXPECT_EQ(lua("return tostring(pixel.distanceField) .. ' ' .. pixel.nativeSize .. ' ' .. pixel:shape('AB')[1].advance - pixel:glyph('A').advance .. ' ' .. pixel:lineHeight(16) .. ' ' .. tostring(grid:hasGlyph('H'))"), "false 8.0 -1.0 20.0 true");
     EXPECT_EQ(lua("local layout = pixel:layout('AB', {size = 8}) return #layout.quads .. ' ' .. layout.quads[2].position.x .. ' ' .. layout.quads[2].page"), "2 8.0 1");
 
     // A font without a capital H reaches its capitals as high as its ascent.
     EXPECT_EQ(lua("return pixel:capHeight(16) .. ' ' .. pixel:ascent(16)"), "16.0 16.0");
     EXPECT_EQ(lua("local loaded = assets.load('images/coin.png', 'gridFont', {characters = 'XY', cellWidth = 16, cellHeight = 16}) return tostring(loaded:hasGlyph('Y'))"), "true");
-    EXPECT_EQ(lua("local data = assets.text('fonts/pixel.fnt') local made = graphics.newBitmapFont(data, {assets.texture('fonts/pixel.png')}) return made:measure('AB', {size = 8})"), "17.0");
+    EXPECT_EQ(lua("local data = assets.text('fonts/pixel.fnt') local made = text.newBitmapFont(data, {assets.texture('fonts/pixel.png')}) return made:measure('AB', {size = 8})"), "17.0");
     EXPECT_NE(lua("assets.font('images/coin.png')").find("expected a .ttf, .otf, .ttc or .fnt file"), std::string::npos);
-    EXPECT_NE(lua("graphics.newBitmapFont('garbage', {})").find("\"info\" and \"common\""), std::string::npos);
+    EXPECT_NE(lua("text.newBitmapFont('garbage', {})").find("\"info\" and \"common\""), std::string::npos);
 
-    fixture.runLua("family = graphics.newFontFamily({regular = font, bold = pixel, fallbacks = {grid}})");
+    fixture.runLua("family = text.newFontFamily({regular = font, bold = pixel, fallbacks = {grid}})");
     EXPECT_EQ(lua("return tostring(family.regular == nil) .. ' ' .. tostring(family.italic == nil) .. ' ' .. #family.fallbacks .. ' ' .. tostring(family.bold.distanceField)"), "false true 1 false");
     EXPECT_EQ(lua("local face = family:select({bold = true, italic = true}) return tostring(face.font.distanceField) .. ' ' .. tostring(face.syntheticBold) .. ' ' .. tostring(face.syntheticItalic)"), "false false true");
     EXPECT_EQ(lua("local bold, regular = family:select({bold = true}), family:select() return tostring(bold.syntheticBold) .. ' ' .. tostring(regular.syntheticBold) .. ' ' .. tostring(regular.font.distanceField)"), "false false true");
     EXPECT_EQ(lua("local face = family:resolve(0xE000) return tostring(face.font == nil) .. ' ' .. tostring(face.syntheticBold)"), "false false");
     EXPECT_EQ(lua("local face = family:resolve('H', {italic = true}) return tostring(face.font.distanceField) .. ' ' .. tostring(face.syntheticItalic)"), "true true");
-    EXPECT_NE(lua("graphics.newFontFamily({bold = font})").find("A font family needs a regular face."), std::string::npos);
-    EXPECT_NE(lua("graphics.newFontFamily({regular = font, heavy = font})").find("Unknown option \"heavy\""), std::string::npos);
+    EXPECT_NE(lua("text.newFontFamily({bold = font})").find("A font family needs a regular face."), std::string::npos);
+    EXPECT_NE(lua("text.newFontFamily({regular = font, heavy = font})").find("Unknown option \"heavy\""), std::string::npos);
 
     // A glyph index from shaping reads its glyph back, and a bitmap font numbers its glyphs by code point.
     EXPECT_EQ(lua("local shaped = font:shape('A') local glyph = font:glyphByIndex(shaped[1].index) return tostring(glyph.index == shaped[1].index and glyph.advance == font:glyph('A').advance) .. ' ' .. pixel:glyphByIndex(65).advance"), "true 9.0");
@@ -157,7 +157,7 @@ TEST_F(TextTest, LoadsFontFamiliesFromTheirFiles) {
 
 // A color glyph tells it draws in its own colors and hands its vector image to the glyph, the quads of a layout and the glyphs of rich text, and the image draws as a sprite of any size.
 TEST_F(TextTest, InspectsColorGlyphs) {
-    fixture.runLua("emoji = assets.font('fonts/emoji.ttf') family = graphics.newFontFamily({regular = font, fallbacks = {emoji}})");
+    fixture.runLua("emoji = assets.font('fonts/emoji.ttf') family = text.newFontFamily({regular = font, fallbacks = {emoji}})");
     EXPECT_EQ(lua("return tostring(emoji:hasColorGlyph('\\u{1F600}')) .. ' ' .. tostring(emoji:hasColorGlyph('A')) .. ' ' .. tostring(font:hasColorGlyph('A')) .. ' ' .. tostring(font:glyph('A').image)"), "true false false nil");
     EXPECT_EQ(lua("local glyph = emoji:glyph('\\u{1F600}') local width, height = glyph.image.width, glyph.image.height return tostring(glyph.visible) .. ' ' .. tostring(width == glyph.source.width and height == glyph.source.height and width > 40)"), "true true");
     EXPECT_EQ(lua("local quads = family:layout('A\\u{1F680}', {size = 24}).quads return tostring(quads[1].image) .. ' ' .. tostring(quads[2].image == emoji:glyph('\\u{1F680}').image) .. ' ' .. tostring(quads[2].font == emoji)"), "nil true true");
@@ -169,7 +169,7 @@ TEST_F(TextTest, RejectsFontOptionsAndLengthsOutOfRange) {
     EXPECT_NE(lua("assets.font('fonts/hebrew.ttf', {bakeSize = 0})").find("The bake size of a TrueType font must be positive and at most the maximum texture size of"), std::string::npos);
     EXPECT_NE(lua("assets.font('fonts/hebrew.ttf', {spread = 0})").find("The spread of a TrueType font must be positive"), std::string::npos);
     EXPECT_NE(lua("assets.font('fonts/hebrew.ttf', {atlasSize = 100000})").find("The atlas size of a TrueType font must be positive"), std::string::npos);
-    EXPECT_NE(lua("graphics.newGridFont(assets.texture('images/coin.png'), {characters = 'A', cellWidth = 8, cellHeight = 8, margin = {20, 20}})").find("The grid font image holds 0 cells, fewer than its 1 characters."), std::string::npos);
+    EXPECT_NE(lua("text.newGridFont(assets.texture('images/coin.png'), {characters = 'A', cellWidth = 8, cellHeight = 8, margin = {20, 20}})").find("The grid font image holds 0 cells, fewer than its 1 characters."), std::string::npos);
 
     // A length that is not a number could never be found in the layout cache again.
     EXPECT_NE(lua("text.measure(nil, 'x', {size = 0 / 0})").find("Text needs a finite size, maximum width, maximum height, minimum scale and line spacing."), std::string::npos);
@@ -210,9 +210,9 @@ TEST_F(TextTest, PlacesTheBlockByItsAnchorAndSpacesItsLines) {
 }
 
 TEST_F(TextTest, SameFontsCompareEqual) {
-    fixture.runLua("pixel = assets.font('fonts/pixel.fnt') family = graphics.newFontFamily({regular = font, fallbacks = {pixel}}) target = graphics.newRenderTarget(8, 8)");
+    fixture.runLua("pixel = assets.font('fonts/pixel.fnt') family = text.newFontFamily({regular = font, fallbacks = {pixel}}) target = graphics.newRenderTarget(8, 8)");
     EXPECT_EQ(lua("return tostring(family.fallbacks[1] == family.fallbacks[1]) .. ' ' .. tostring(family:resolve('A').font == family.regular) .. ' ' .. tostring(family.regular == font) .. ' ' .. tostring(pixel == assets.font('fonts/pixel.fnt'))"), "true true true true");
-    EXPECT_EQ(lua("return tostring(pixel == font) .. ' ' .. tostring(family == graphics.newFontFamily({regular = font})) .. ' ' .. tostring(target == graphics.newRenderTarget(8, 8))"), "false false false");
+    EXPECT_EQ(lua("return tostring(pixel == font) .. ' ' .. tostring(family == text.newFontFamily({regular = font})) .. ' ' .. tostring(target == graphics.newRenderTarget(8, 8))"), "false false false");
 
     // Values of different types are never equal, and comparing them raises no error.
     EXPECT_EQ(lua("return tostring(font == family) .. ' ' .. tostring(target == target.texture) .. ' ' .. tostring(graphics.whiteTexture() == font)"), "false false false");
@@ -233,7 +233,7 @@ TEST_F(TextTest, KeepsTheLayoutOfRichTextDrawnEveryFrame) {
     EXPECT_EQ(measure("graphics2d.drawRichText('[wave]Moving[/wave] [b]bold[/b] text', 10, 20, {size = 24, maxWidth = 400}) text.measureRichText('[b]Score[/b]', {size = 24})"), empty);
 
     // Color emoji draw the rasters their atlas keeps, so they allocate nothing either once they have drawn.
-    fixture.runLua("emoji = graphics.newFontFamily({regular = font, fallbacks = {assets.font('fonts/emoji.ttf')}})");
+    fixture.runLua("emoji = text.newFontFamily({regular = font, fallbacks = {assets.font('fonts/emoji.ttf')}})");
     EXPECT_EQ(measure("graphics2d.drawRichText('[wave]Party[/wave] \\u{1F389} [b]\\u{1F525}[/b]', 10, 20, {family = emoji, size = 24}) graphics2d.drawText(emoji, 'Ship \\u{1F680}\\u{2B50}', 10, 80, {size = 32, shadowOffset = {2, 2}, shadowColor = '#80000000'})"), empty);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_GT(lua("return graphics2d.stats().sprites"), "0");
@@ -285,7 +285,7 @@ TEST_F(TextTest, MakesDrawsAndMeasuresRichText) {
     EXPECT_NE(lua("text.newRichText('[b]open')").find("The tag \"[b]\" is never closed."), std::string::npos);
     EXPECT_NE(lua("text.newRichText('x', {sizes = 3})").find("Unknown option \"sizes\""), std::string::npos);
     EXPECT_NE(lua("text.newRichText('x', {family = 3})").find("expected a FontFamily or a Font"), std::string::npos);
-    EXPECT_NE(lua("text.newRichText('x', {fonts = {graphics.newFontFamily({regular = font})}})").find("The \"fonts\" option maps font names to families, so its keys must be strings."), std::string::npos);
+    EXPECT_NE(lua("text.newRichText('x', {fonts = {text.newFontFamily({regular = font})}})").find("The \"fonts\" option maps font names to families, so its keys must be strings."), std::string::npos);
     EXPECT_NE(render("graphics2d.drawRichText('x', 0, 0)").find("No canvas is active"), std::string::npos);
 }
 
@@ -357,7 +357,7 @@ TEST_F(TextTest, ChangesRichTextOptionsAsProperties) {
 }
 
 TEST_F(TextTest, ShapesAndOrdersRightToLeftText) {
-    fixture.runLua("hebrew = assets.font('fonts/hebrew.ttf') scripts = graphics.newFontFamily({regular = font, fallbacks = {hebrew}})");
+    fixture.runLua("hebrew = assets.font('fonts/hebrew.ttf') scripts = text.newFontFamily({regular = font, fallbacks = {hebrew}})");
 
     // Left-to-right text puts the Hebrew word after it reversed, drawn by the fallback, and the first Hebrew letter stands last on the right.
     EXPECT_EQ(lua("local laid = scripts:layout('abc שלום', {size = 20}) local last = laid.quads[#laid.quads] return #laid.quads .. ' ' .. tostring(laid.quads[1].font == font) .. ' ' .. tostring(last.font == hebrew) .. ' ' .. laid.lineCount"), "7 true true 1");
@@ -398,7 +398,7 @@ TEST_F(TextTest, RegistersEffectsIconsAndFonts) {
 
     // A new family may cluster the text differently, so the characters the tags start at are found again.
     fixture.runLua(R"(indices = {} probed = text.newRichText('e\u{301}[probe]x[/probe]') probed:frame())");
-    fixture.runLua("probed.family = graphics.newGridFont(assets.texture('images/coin.png'), {characters = 'ex', cellWidth = 8, cellHeight = 8}) probed:frame()");
+    fixture.runLua("probed.family = text.newGridFont(assets.texture('images/coin.png'), {characters = 'ex', cellWidth = 8, cellHeight = 8}) probed:frame()");
     EXPECT_EQ(lua("return table.concat(indices, ',') .. ' ' .. probed.characterCount"), "1,1 3");
 
     fixture.runLua("text.addIcon('coin', assets.texture('images/coin.png'), {source = {0, 0, 16, 16}, width = 20, height = 20})");
@@ -412,7 +412,7 @@ TEST_F(TextTest, RegistersEffectsIconsAndFonts) {
     EXPECT_EQ(lua("return (paying:size())"), "20.0");
     EXPECT_NE(lua("text.addIcon('gem', assets.texture('images/coin.png')):disconnect() text.newRichText('[icon=gem]'):frame()").find("Add the icon with \"text.addIcon\"."), std::string::npos);
 
-    fixture.runLua("family = graphics.newFontFamily({regular = font})");
+    fixture.runLua("family = text.newFontFamily({regular = font})");
     EXPECT_EQ(lua("local story = text.newRichText('[font=serif]x[/font]', {fonts = {serif = family}}) return story.characterCount"), "1");
 }
 
@@ -448,25 +448,25 @@ TEST_F(TextTest, RunsTextEffectsOverBuffersAndKeys) {
 
 // The font library names families for every lookup by name, the family added last answers, and a family ends with its owner or its connection.
 TEST_F(TextTest, NamesFamiliesInTheFontLibrary) {
-    fixture.runLua("hebrew = assets.font('fonts/hebrew.ttf') owner = {} story = graphics.newFontFamily({regular = hebrew}) connection = graphics.addFontFamily('story', story, {owner = owner})");
-    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story') == story) .. ' ' .. table.concat(graphics.fontFamilyNames(), ',')"), "true default,monospace,story");
-    EXPECT_EQ(lua("return tostring(graphics.fontFamily('default').regular == font) .. ' ' .. tostring(graphics.fontFamily('monospace').regular == graphics.fontFamily('default').mono) .. ' ' .. tostring(graphics.fontFamily('title'))"), "true true nil");
+    fixture.runLua("hebrew = assets.font('fonts/hebrew.ttf') owner = {} story = text.newFontFamily({regular = hebrew}) connection = text.addFontFamily('story', story, {owner = owner})");
+    EXPECT_EQ(lua("return tostring(text.fontFamily('story') == story) .. ' ' .. table.concat(text.fontFamilyNames(), ',')"), "true default,monospace,story");
+    EXPECT_EQ(lua("return tostring(text.fontFamily('default').regular == font) .. ' ' .. tostring(text.fontFamily('monospace').regular == text.fontFamily('default').mono) .. ' ' .. tostring(text.fontFamily('title'))"), "true true nil");
     EXPECT_EQ(lua("local rich = text.newRichText('[font=story]x[/font][font=monospace]y[/font]') rich:frame() return rich.characterCount"), "2");
     EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawRichText('[font=story]x[/font]', 0, 0)"), "nil");
 
-    fixture.runLua("later = {} graphics.addFontFamily('story', hebrew, {owner = later})");
-    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story').regular == hebrew) .. ' ' .. tostring(graphics.fontFamily('story') == story)"), "true false");
+    fixture.runLua("later = {} text.addFontFamily('story', hebrew, {owner = later})");
+    EXPECT_EQ(lua("return tostring(text.fontFamily('story').regular == hebrew) .. ' ' .. tostring(text.fontFamily('story') == story)"), "true false");
     fixture.runLua("later = nil collectgarbage() collectgarbage()");
-    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story') == story)"), "true");
+    EXPECT_EQ(lua("return tostring(text.fontFamily('story') == story)"), "true");
     fixture.runLua("connection:disconnect()");
-    EXPECT_EQ(lua("return tostring(graphics.fontFamily('story'))"), "nil");
-    EXPECT_NE(lua("text.newRichText('[font=story]x[/font]'):frame()").find("Add the family with \"graphics.addFontFamily\""), std::string::npos);
-    EXPECT_EQ(lua("cover = {} graphics.addFontFamily('default', hebrew, {owner = cover}) return tostring(text.defaultFont() == hebrew) .. ' ' .. tostring(graphics.fontFamily('engine').regular == hebrew)"), "true false");
+    EXPECT_EQ(lua("return tostring(text.fontFamily('story'))"), "nil");
+    EXPECT_NE(lua("text.newRichText('[font=story]x[/font]'):frame()").find("Add the family with \"text.addFontFamily\""), std::string::npos);
+    EXPECT_EQ(lua("cover = {} text.addFontFamily('default', hebrew, {owner = cover}) return tostring(text.defaultFont() == hebrew) .. ' ' .. tostring(text.fontFamily('engine').regular == hebrew)"), "true false");
     fixture.runLua("cover = nil collectgarbage() collectgarbage()");
     EXPECT_EQ(lua("return tostring(text.defaultFont() == font)"), "true");
-    EXPECT_NE(lua("graphics.addFontFamily('engine', story)").find("\"engine\""), std::string::npos);
-    EXPECT_NE(lua("graphics.addFontFamily('', story)").find("A font family needs a name."), std::string::npos);
-    EXPECT_NE(lua("graphics.addFontFamily('story', story, {owned = owner})").find("Unknown option \"owned\"."), std::string::npos);
+    EXPECT_NE(lua("text.addFontFamily('engine', story)").find("\"engine\""), std::string::npos);
+    EXPECT_NE(lua("text.addFontFamily('', story)").find("A font family needs a name."), std::string::npos);
+    EXPECT_NE(lua("text.addFontFamily('story', story, {owned = owner})").find("Unknown option \"owned\"."), std::string::npos);
 }
 
 // A text laid out with `haylen.text` measures as the font measures it, knows the width of its widest word, keeps its font or family alive while Lua holds it, and draws every frame without shaping it again.
@@ -474,7 +474,7 @@ TEST_F(TextTest, LaysTextOutOnce) {
     EXPECT_EQ(lua("local laid = text.layout(font, 'Hi\\nyou', {size = 20}) local w, h = font:measure('Hi\\nyou', {size = 20}) return tostring(laid.width == w and laid.height == h and laid.size.x == w) .. ' ' .. laid.lineCount .. ' ' .. laid.characterCount .. ' ' .. tostring(laid.waitingForFonts)"), "true 2 5 false");
     EXPECT_EQ(lua("return text.layout(nil, 'Same', {size = 20}).width == text.layout(font, 'Same', {size = 20}).width"), "true");
     EXPECT_EQ(lua("local laid = text.layout(font, 'Hi you', {size = 20, maxWidth = 5}) return tostring(laid.minWidth == text.layout(font, 'you', {size = 20}).minWidth) .. ' ' .. tostring(laid.minWidth > laid.width and laid.minWidth < text.layout(font, 'Hi you', {size = 20}).width)"), "true true");
-    EXPECT_EQ(lua("laid = text.layout(graphics.newFontFamily({regular = assets.font('fonts/hebrew.ttf')}), 'שלום', {size = 24}) collectgarbage() collectgarbage() return laid.width > 0"), "true");
+    EXPECT_EQ(lua("laid = text.layout(text.newFontFamily({regular = assets.font('fonts/hebrew.ttf')}), 'שלום', {size = 24}) collectgarbage() collectgarbage() return laid.width > 0"), "true");
     EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawText(laid, 10, 10, {color = '#FF00FF00'})"), "nil");
     EXPECT_NE(lua("text.layout('font', 'x')").find("haylen.Font expected"), std::string::npos);
     EXPECT_NE(lua("text.layout(font, 'x', {layer = 1})").find("Unknown option \"layer\""), std::string::npos);

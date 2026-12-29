@@ -1,6 +1,5 @@
 -- Color emoji: labels, a field, buttons and rich text take the emoji of a color font from the fallbacks of their family, in the colors of the font with the opacity of the text, while the letters around them stay sharp distance field text. Sequences joined by zero-width joiners draw as the one glyph of their ligature, the variation selectors choose between a symbol and its emoji, and a display font paints its letters with the layers of its palette.
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local haylen = require('haylen')
 local text = require('haylen.text')
 local ui = require('haylen.ui')
@@ -12,7 +11,7 @@ local ColorEmoji = haylen.class('ColorEmoji', Test)
 
 ColorEmoji.code = [[
 local emoji = assets.font('text/fonts/noto-color-emoji-regular.ttf')
-graphics.addFontFamily('chat', graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {symbols, emoji}}))
+text.addFontFamily('chat', text.newFontFamily({regular = text.defaultFont(), fallbacks = {symbols, emoji}}))
 ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}, button = {font = 'chat'}}}, 'dark'))
 ui.label{text = 'Party time 🎉'}
 ui.textField{value = 'Ship it 🚀 👩‍💻'}
@@ -28,9 +27,9 @@ function ColorEmoji.register()
         return
     end
     local fallbacks = {fonts.load('symbols'), assets.font('text/fonts/noto-color-emoji-regular.ttf')}
-    graphics.addFontFamily('chat', graphics.newFontFamily({regular = text.defaultFont(), fallbacks = fallbacks}))
-    graphics.addFontFamily('chat-code', graphics.newFontFamily({regular = fonts.load('mono'), fallbacks = fallbacks}))
-    graphics.addFontFamily('layers', assets.font('text/fonts/bungee-color-regular.ttf'))
+    text.addFontFamily('chat', text.newFontFamily({regular = text.defaultFont(), fallbacks = fallbacks}))
+    text.addFontFamily('chat-code', text.newFontFamily({regular = fonts.load('mono'), fallbacks = fallbacks}))
+    text.addFontFamily('layers', assets.font('text/fonts/bungee-color-regular.ttf'))
     ColorEmoji.registered = true
 end
 

@@ -1,6 +1,6 @@
 # 🔤 Text
 
-This guide explains how Haylen draws text. It is for app developers who show text in any language, from a score on the HUD to a dialogue in Arabic or a page of rich text. It covers fonts, font families and bitmap fonts, and how glyphs are made and drawn. It explains how text in every script is shaped, ordered in its direction and broken into lines. It goes on with the markup of rich text, its effects and typewriter reveal, and how 2D drawing and the UI show it, and it ends with the documents that editors work on, with their undo, highlighting and search. The [`haylen.graphics` reference](../lua-api/graphics.md#font) lists the font API, the [`haylen.graphics2d` reference](../lua-api/text.md#richtext) the rich text API, and the [`haylen.ui` reference](../lua-api/ui.md#uirichtextproperties) the `richText` component.
+This guide explains how Haylen draws text. It is for app developers who show text in any language, from a score on the HUD to a dialogue in Arabic or a page of rich text. It covers fonts, font families and bitmap fonts, and how glyphs are made and drawn. It explains how text in every script is shaped, ordered in its direction and broken into lines. It goes on with the markup of rich text, its effects and typewriter reveal, and how 2D drawing and the UI show it, and it ends with the documents that editors work on, with their undo, highlighting and search. The [`haylen.graphics` reference](../lua-api/text.md#font) lists the font API, the [`haylen.graphics2d` reference](../lua-api/text.md#richtext) the rich text API, and the [`haylen.ui` reference](../lua-api/ui.md#uirichtextproperties) the `richText` component.
 
 ## Fonts
 
@@ -235,9 +235,9 @@ An app or a plugin replaces either font with a family of its own under the name 
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
+local text = require('haylen.text')
 
-graphics.addFontFamily('default', assets.font('fonts/body.ttf'), {owner = self})
+text.addFontFamily('default', assets.font('fonts/body.ttf'), {owner = self})
 ```
 
 The families `engine` and `engineMonospace` always mean the fonts that the engine embeds, laid out by the engine alone without the shapers and the segmenters of plugins. The error screen, the statistics and the windows of the developer tools draw with them, so they show whatever an app adds. No family can be added under these two names.
@@ -268,9 +268,9 @@ The functions `graphics2d.drawText` and `text.measure` take a family in place of
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
+local text = require('haylen.text')
 
-local story = graphics.newFontFamily({
+local story = text.newFontFamily({
     regular = assets.font('fonts/serif.ttf'),
     bold = assets.font('fonts/serif-bold.ttf'),
     italic = assets.font('fonts/serif-italic.ttf'),
@@ -281,22 +281,22 @@ local face = story:select({bold = true, italic = true})
 print(face.syntheticBold, face.syntheticItalic)
 ```
 
-A family can also live in a `.fontfamily` file of the package, which names each font by its path, as [font family files](../lua-api/graphics.md#font-family-files) describes. The function `assets.load` reads it, and its fonts load as the same assets that their files load as alone.
+A family can also live in a `.fontfamily` file of the package, which names each font by its path, as [font family files](../lua-api/text.md#font-family-files) describes. The function `assets.load` reads it, and its fonts load as the same assets that their files load as alone.
 
 ```lua
 local story = assets.load('fonts/story.fontfamily')
 ```
 
-The font library gives families names that every part of the app shares. It always holds `default`, the family of the default font with the monospace font as its mono face, and `monospace`, the family of the monospace font. The function `graphics.addFontFamily` adds a family under a name while its owner lives, and the family added last under a name answers, so a plugin or a scene covers a family and the one before it answers again once it ends. A `[font=name]` tag of rich text takes the family that its `fonts` option gives the name, and otherwise the family of the library, and drawn rich text lays itself out again when the family of a name changes. The [graphics reference](../lua-api/graphics.md#graphicsaddfontfamilyname-family-options) lists the functions of the library.
+The font library gives families names that every part of the app shares. It always holds `default`, the family of the default font with the monospace font as its mono face, and `monospace`, the family of the monospace font. The function `text.addFontFamily` adds a family under a name while its owner lives, and the family added last under a name answers, so a plugin or a scene covers a family and the one before it answers again once it ends. A `[font=name]` tag of rich text takes the family that its `fonts` option gives the name, and otherwise the family of the library, and drawn rich text lays itself out again when the family of a name changes. The [graphics reference](../lua-api/text.md#textaddfontfamilyname-family-options) lists the functions of the library.
 
 ```lua
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
 scene.push({
     enter = function(self)
-        graphics.addFontFamily('story', story, {owner = self})
+        text.addFontFamily('story', story, {owner = self})
     end,
     ui = function(self)
         graphics2d.beginScreen()
@@ -307,9 +307,9 @@ scene.push({
 
 ## Fonts of the system
 
-A person types what an app never planned for, such as a name in Chinese in a game that ships only a Latin font. So a family draws what none of its fonts holds with the fonts of the system. Layout asks the system for the font of each character that no font of the family holds, by the first code point of the character, once for each code point. The engine looks the font up on the I/O pool, through the API of each platform, and reads the face it names there once, so a run of Chinese reads its font once. Until the face arrives, the character draws the missing glyph box of the face, and the text lays itself out again when it arrives, plain text at its next draw and rich text at its next update. A character that no font of the system draws keeps the box and is never asked for again. A face that the system could not hand over, such as while memory is short, is tried again after a second, and each further failure doubles the pause up to five minutes. The function `graphics.systemFonts()` lists the faces that arrived.
+A person types what an app never planned for, such as a name in Chinese in a game that ships only a Latin font. So a family draws what none of its fonts holds with the fonts of the system. Layout asks the system for the font of each character that no font of the family holds, by the first code point of the character, once for each code point. The engine looks the font up on the I/O pool, through the API of each platform, and reads the face it names there once, so a run of Chinese reads its font once. Until the face arrives, the character draws the missing glyph box of the face, and the text lays itself out again when it arrives, plain text at its next draw and rich text at its next update. A character that no font of the system draws keeps the box and is never asked for again. A face that the system could not hand over, such as while memory is short, is tried again after a second, and each further failure doubles the pause up to five minutes. The function `text.systemFonts()` lists the faces that arrived.
 
-Every family that the engine and the app make uses the fonts of the system: the default family, the families of the `fontFiles` of the themes of the UI, the families of `graphics.newFontFamily` and the family that a font becomes when rich text takes it. A family made with `systemFonts = false` draws the box instead, which keeps the look of the text the same on every device. A `Font` drawn on its own, such as `graphics2d.drawText(font, ...)`, uses only itself.
+Every family that the engine and the app make uses the fonts of the system: the default family, the families of the `fontFiles` of the themes of the UI, the families of `text.newFontFamily` and the family that a font becomes when rich text takes it. A family made with `systemFonts = false` draws the box instead, which keeps the look of the text the same on every device. A `Font` drawn on its own, such as `graphics2d.drawText(font, ...)`, uses only itself.
 
 | Platform | How the engine finds the font | What it reads |
 | --- | --- | --- |
@@ -323,13 +323,12 @@ Every family that the engine and the app make uses the fonts of the system: the 
 A face whose glyphs are bitmaps alone, such as many emoji fonts of the systems, draws nothing in the engine, so it is never an answer. The engine reads every face of the system through HarfBuzz, like the fonts of the app, and refuses one whose tables it does not draw or that lacks the character it was named for, and it never reads a refused face again, and an app that shows emoji ships a font with [color glyphs](#color-emoji). The faces of the systems are large, often several megabytes for a CJK font, and a face stays in memory while the app runs. Ship the fonts of the scripts that an app shows on purpose, and let the fonts of the system cover what people type.
 
 ```lua
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = text.defaultFont()})
-local fixed = graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false})
+local family = text.newFontFamily({regular = text.defaultFont()})
+local fixed = text.newFontFamily({regular = text.defaultFont(), systemFonts = false})
 
 scene.push({
     ui = function(self)
@@ -366,15 +365,14 @@ The method `font:hasColorGlyph(character)` tells whether a font draws a characte
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local emoji = assets.font('fonts/noto-color-emoji-regular.ttf')
-local chat = graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {emoji}})
-graphics.addFontFamily('chat', chat)
+local chat = text.newFontFamily({regular = text.defaultFont(), fallbacks = {emoji}})
+text.addFontFamily('chat', chat)
 ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}, 'dark'))
 ui.mount(ui.column{ui.label{text = 'Party time \u{1F389}'}, ui.textField{value = 'Ship it \u{1F680}'}}, {placement = 'screen'})
 
@@ -412,12 +410,11 @@ In rich text, `[p dir=rightToLeft]` sets the direction of a block and `[p align=
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local text = require('haylen.text')
 
-local family = graphics.newFontFamily({
+local family = text.newFontFamily({
     regular = text.defaultFont(),
     fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-hebrew-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf'), assets.font('fonts/noto-sans-thai-regular.ttf')},
 })
@@ -617,11 +614,11 @@ The caret, the selection and the hit testing of the text fields and text areas o
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({
+local family = text.newFontFamily({
     regular = assets.font('fonts/fira-sans-regular.otf'),
     fallbacks = {assets.font('fonts/noto-sans-khmer-regular.ttf'), assets.font('fonts/noto-sans-thai-regular.ttf')},
 })
@@ -667,7 +664,7 @@ Rich text is text with tags in square brackets:
 | `[b]`, `[i]`, `[u]`, `[s]` | Bold, italic, underline and strike. |
 | `[code]` | The mono face of the family, which in the default family of the engine is Space Mono, a monospace font. Code never takes ligatures, so every letter keeps its own glyph and column, and it breaks lines only between its tokens, as [code](#code) explains. |
 | `[color=c]`, `[bgcolor=c]` | Text color and a background behind the text. |
-| `[font=name]` | A font family that the host names: the `fonts` option in 2D and the font library of `graphics.addFontFamily` everywhere. |
+| `[font=name]` | A font family that the host names: the `fonts` option in 2D and the font library of `text.addFontFamily` everywhere. |
 | `[size=24]`, `[size=150%]` | An absolute size, or a size relative to the text around it. |
 | `[outline=3 color=c]` | An outline 3 pixels wide, black by default. |
 | `[shadow=2,3 color=c blur=2]` | A shadow at an offset, 2,2 and half transparent black by default, softened by the blur. |
@@ -777,7 +774,7 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `The "bullet" of "[ul]" is one line of at most 64 characters.` | The bullet of a list holds a line break or is longer. |
 | `Rich text nests at most 256 tags inside each other.` | Tags open inside each other deeper than that. |
 
-Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not there. Add the icon with "text.addIcon".` for an `[icon]` that no one added or whose owner ended, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
+Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "text.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not there. Add the icon with "text.addIcon".` for an `[icon]` that no one added or whose owner ended, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
 
 ### Icons of plugins
 
@@ -909,12 +906,11 @@ Rich text, `text::RichText`, parses BBCode markup into a document. It lays the d
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf')})
+local family = text.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf')})
 local sign = text.newRichText('[center][b]Harbor[/b]\n[size=70%][wave amp=10]Ferries at noon[/wave][/size][/center]', {family = family, size = 40, maxWidth = 400})
 local camera = graphics2d.newCamera()
 
@@ -933,7 +929,7 @@ A plain text that the app draws every frame can be shaped once. The function `te
 
 ## Rich text in the UI
 
-A `ui.richText` node draws markup in the family of its theme font role. The function `graphics.addFontFamily(name, family)` adds a family to the font library under a name. When a theme role names it, the node gets real bold, italic and mono faces and fallbacks. The labels and other components of the role draw with the same faces and fallbacks. The node starts in the style of its role, bold or italic when the role asks for it. It draws at the size of the role, the size of its em square, like the labels of the role.
+A `ui.richText` node draws markup in the family of its theme font role. The function `text.addFontFamily(name, family)` adds a family to the font library under a name. When a theme role names it, the node gets real bold, italic and mono faces and fallbacks. The labels and other components of the role draw with the same faces and fallbacks. The node starts in the style of its role, bold or italic when the role asks for it. It draws at the size of the role, the size of its em square, like the labels of the role.
 
 - Its links are items that take the focus. The pointer, the keyboard and gamepads move to them and activate them, each link is one stop even when it wraps, and the node reports `link` and `linkHover`.
 - Its hints show as tooltips, and its images load through the UI like `ui.image`.
@@ -943,10 +939,10 @@ The UI draws the text of every component through the 2D renderer, from a callbac
 
 ```lua
 local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
-graphics.addFontFamily('story', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf')}))
+text.addFontFamily('story', text.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf')}))
 ui.mount(ui.card{padding = 24,
     ui.richText{id = 'quest', text = '[b]New quest:[/b] find the [url=map]lost map[/url].', revealSpeed = 40, onLink = function(event)
         print('open', event.link)
