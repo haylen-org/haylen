@@ -54,11 +54,11 @@ class Lobby final {
         bool connected = false;
     };
 
-    // Asks the matchmaker for a new lobby that the player owns. Throws `core::ContractError` when the matchmaker refuses the options.
-    [[nodiscard]] static std::shared_ptr<Lobby> host(MatchmakerClient matchmaker, const Options& options, const core::Lifetime& lifetime = {});
+    // Asks the matchmaker for a new lobby that the player owns, which closes as the lifetime of the matchmaker ends and which the player leaves as the holder ends. Throws `core::ContractError` when the matchmaker refuses the options.
+    [[nodiscard]] static std::shared_ptr<Lobby> host(MatchmakerClient matchmaker, const Options& options, const core::Lifetime& lifetime = {}, const core::Lifetime& holder = {});
 
-    // Asks the matchmaker to join a lobby by its ID or its invite code. Throws `core::ContractError` when the matchmaker refuses the lobby.
-    [[nodiscard]] static std::shared_ptr<Lobby> join(MatchmakerClient matchmaker, std::string_view lobby, const core::Lifetime& lifetime = {});
+    // Asks the matchmaker to join a lobby by its ID or its invite code, which ends as one of `host` does. Throws `core::ContractError` when the matchmaker refuses the lobby.
+    [[nodiscard]] static std::shared_ptr<Lobby> join(MatchmakerClient matchmaker, std::string_view lobby, const core::Lifetime& lifetime = {}, const core::Lifetime& holder = {});
 
     ~Lobby();
 
@@ -121,8 +121,8 @@ class Lobby final {
 
     [[nodiscard]] static HaylenCallback makeEvents(const std::shared_ptr<Lobby>& lobby);
 
-    // Closes the lobby once the lifetime of its matchmaker ends, while the matchmaker still lives.
-    void follow(const core::Lifetime& lifetime);
+    // Closes the lobby once the lifetime of its matchmaker ends, while the matchmaker still lives, or the one of its holder.
+    void follow(const core::Lifetime& lifetime, const core::Lifetime& holder);
     void apply(const LobbyClient::Event& event);
 
     LobbyClient client;
@@ -138,6 +138,7 @@ class Lobby final {
     std::vector<Event> events;
     std::vector<Event> reading;
     core::ScopedConnection ending;
+    core::ScopedConnection holderEnding;
 };
 
 } // namespace haylen::net

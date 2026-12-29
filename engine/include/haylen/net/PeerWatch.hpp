@@ -53,8 +53,8 @@ class PeerWatch final : public std::enable_shared_from_this<PeerWatch> {
     PeerWatch& operator=(const PeerWatch&) = delete;
     ~PeerWatch();
 
-    // Returns a peer that does what the given one does and that the watch follows until it is destroyed. As the lifetime of its transport ends, the peer lets go of the one of the transport at once: its holder hears what the transport still held and then every player leave, and a later `send` fails with the code `notOpen`.
-    [[nodiscard]] Peer watch(Peer peer, const core::Lifetime& transport = {});
+    // Returns a peer that does what the given one does and that the watch follows until it is destroyed. As the lifetime of its transport ends, the peer lets go of the one of the transport at once: its holder hears what the transport still held and then every player leave, and a later `send` fails with the code `notOpen`. It ends in the same way with its owner.
+    [[nodiscard]] Peer watch(Peer peer, const core::Lifetime& transport = {}, const core::Lifetime& owner = {});
 
     // Returns a peer that does what one does that somebody else keeps, such as a shared one, and that leaves it open when it is let go of. As the lifetime ends, it ends as a peer of `watch` does with its transport, but for the events that nobody read yet, which stay with the one who keeps the peer. The connections of a peer that the watch follows already count once.
     [[nodiscard]] Peer borrow(const PeerClient& peer, const core::Lifetime& lifetime);

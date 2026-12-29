@@ -102,9 +102,9 @@ Http& NetPlugin::getHttp() const {
     return httpService->getHttp();
 }
 
-Peer NetPlugin::openPeer(std::string_view transport, Peer::Role role, const core::Variant& options) {
+Peer NetPlugin::openPeer(std::string_view transport, Peer::Role role, const core::Variant& options, const core::Lifetime& owner) {
     const auto entry = transports->resolve(transport);
-    return watch->watch(Peer(entry.client.open(role, options)), entry.lifetime);
+    return watch->watch(Peer(entry.client.open(role, options)), entry.lifetime, owner);
 }
 
 core::Connection NetPlugin::addSharedPeer(std::string_view name, const Peer& peer, const core::Lifetime& owner) {
@@ -128,16 +128,16 @@ void NetPlugin::forEachReplicator(core::FunctionRef<void(StateReplicator& replic
     replicators.forEach(visitor);
 }
 
-std::shared_ptr<Lobby> NetPlugin::hostLobby(std::string_view matchmaker, const Lobby::Options& options) {
+std::shared_ptr<Lobby> NetPlugin::hostLobby(std::string_view matchmaker, const Lobby::Options& options, const core::Lifetime& owner) {
     const auto entry = matchmakers->resolve(matchmaker);
-    std::shared_ptr<Lobby> lobby = Lobby::host(entry.client, options, entry.lifetime);
+    std::shared_ptr<Lobby> lobby = Lobby::host(entry.client, options, entry.lifetime, owner);
     lobbies.push_back(lobby);
     return lobby;
 }
 
-std::shared_ptr<Lobby> NetPlugin::joinLobby(std::string_view matchmaker, std::string_view lobby) {
+std::shared_ptr<Lobby> NetPlugin::joinLobby(std::string_view matchmaker, std::string_view lobby, const core::Lifetime& owner) {
     const auto entry = matchmakers->resolve(matchmaker);
-    std::shared_ptr<Lobby> joined = Lobby::join(entry.client, lobby, entry.lifetime);
+    std::shared_ptr<Lobby> joined = Lobby::join(entry.client, lobby, entry.lifetime, owner);
     lobbies.push_back(joined);
     return joined;
 }

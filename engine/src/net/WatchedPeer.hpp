@@ -8,6 +8,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <string_view>
 #include <vector>
 
 #include "haylen/core/EnumNames.hpp"
@@ -22,13 +23,19 @@
 
 namespace haylen::net {
 
-// A peer that a `PeerWatch` follows, which forwards every call to the peer of its transport and holds the messages back while the watch simulates a network. Once its transport ended, it answers alone what it knew of it.
+// A peer that a `PeerWatch` follows, which forwards every call to the peer of its transport and holds the messages back while the watch simulates a network. Once its transport or its owner ended, it answers alone what it knew of it.
 class WatchedPeer final : public PeerProvider {
   public:
     // Whether the peer of the transport goes with this one or stays with somebody else, who shares it.
     enum class Ownership : std::uint8_t { Owned, Borrowed };
 
-    WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport, Ownership kind = Ownership::Owned);
+    // The lifetimes that the peer ends with: the one of its transport and the one of whoever the app gave it to.
+    struct Bounds {
+        core::Lifetime transport;
+        core::Lifetime owner;
+    };
+
+    WatchedPeer(std::shared_ptr<PeerWatch> followed, Peer peer, std::uint64_t seed, const Bounds& bounds, Ownership kind = Ownership::Owned);
     ~WatchedPeer() override;
 
     [[nodiscard]] std::uint32_t getLocalPlayer() noexcept override;
@@ -102,8 +109,9 @@ class WatchedPeer final : public PeerProvider {
         HaylenSink events;
     };
 
-    // What the peer answers of itself once its transport ended.
+    // What the peer answers of itself once its transport or its owner ended, with the sentence that a send fails with.
     struct Closed {
+        std::string_view reason;
         std::uint32_t localPlayer = 0;
         PeerClient::Role role = PeerClient::Role::Member;
         std::array<std::uint64_t, core::EnumNames<PeerClient::Channel>::kNames.size()> maxMessageSizes{};
@@ -124,7 +132,7 @@ class WatchedPeer final : public PeerProvider {
     [[nodiscard]] std::optional<PeerClient::Stats> findStats(std::uint32_t player);
     [[nodiscard]] std::vector<std::byte> finish(Recording& recording);
     static void forward(void* user, const void* item);
-    void end();
+    void end(std::string_view reason);
 
     // Lets go of the peer of the transport, which a borrowed one stays open after.
     void letGo() noexcept;
@@ -153,7 +161,8 @@ class WatchedPeer final : public PeerProvider {
     std::array<Recording, 2> recordings;
     bool carrier = false;
     std::optional<Closed> closed;
-    core::ScopedConnection ending;
+    core::ScopedConnection transportEnding;
+    core::ScopedConnection ownerEnding;
 };
 
 } // namespace haylen::net

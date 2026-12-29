@@ -102,7 +102,7 @@ Every match has the same parts, whatever its rules are.
 
 | Part | What it does | In Lua |
 | --- | --- | --- |
-| Lobby | The place where the players meet before the match, with an invite code or a search. | [`net.hostLobby`](../lua-api/net.md#nethostlobbymatchmaker-options), [`net.joinLobby`](../lua-api/net.md#netjoinlobbymatchmaker-lobby) |
+| Lobby | The place where the players meet before the match, with an invite code or a search. | [`net.hostLobby`](../lua-api/net.md#nethostlobbymatchmaker-options), [`net.joinLobby`](../lua-api/net.md#netjoinlobbymatchmaker-lobby-options) |
 | Peer | The connection of one player to the others. It sends bytes and hears who joined, who left and what arrived. | [`Peer`](../lua-api/net.md#peer) |
 | Clock | Numbers the fixed steps of the match, so step 900 means the same moment for every player. | [`net.newMatchClock`](../lua-api/net.md#netnewmatchclockoptions) |
 | Simulation | The rules of your game. It takes the commands of the players and moves the state by one step. | Your code |

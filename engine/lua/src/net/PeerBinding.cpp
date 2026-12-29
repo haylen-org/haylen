@@ -27,7 +27,7 @@
 
 namespace haylen::lua::net {
 
-// Makes a local network with `newLocalNetwork({latency = seconds, jitter = seconds, loss = share, bandwidth = bytes, maxReliableSize = bytes, maxUnreliableSize = bytes, seed = number})`.
+// Makes a local network with `newLocalNetwork({latency = seconds, jitter = seconds, loss = share, bandwidth = bytes, maxReliableSize = bytes, maxUnreliableSize = bytes, seed = number, owner = owner})`.
 int PeerBinding::newLocalNetwork(lua_State* L) {
     haylen::net::LocalNetwork::Options options;
     if (!lua_isnoneornil(L, 1)) {
@@ -43,16 +43,67 @@ int PeerBinding::newLocalNetwork(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::net::LocalNetwork>(L, haylen::net::LocalNetwork::create(options));
+    keepOwner(L, 1);
     return 1;
 }
 
-// Opens a peer of the transport that a plugin added with `newPeer(transport, role, options)`, whose options the transport documents.
+// Opens a peer of the transport that a plugin added with `newPeer(transport, role, options)`, whose options the transport documents besides `owner`, which ends the peer and which the transport never sees.
 int PeerBinding::newPeer(lua_State* L) {
     const std::string transport = lua::Stack::read<std::string>(L, 1);
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
+    lua_settop(L, 3);
+    const int owner = pushOwner(L, 3);
+    if (lua_istable(L, 3)) {
+        pushOptionsAlone(L, 3);
+        lua_replace(L, 3);
+    }
+
     const haylen::core::Variant options = lua::VariantConverter::read(L, 3, haylen::core::Variant::Kind::Map);
-    lua::Userdata::emplace<haylen::net::Peer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().openPeer(transport, role, options));
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
+    lua::Userdata::emplace<haylen::net::Peer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().openPeer(transport, role, options, lifetime));
+    lua::Owners::hold(L, owner);
     return 1;
+}
+
+int PeerBinding::pushOwner(lua_State* L, int options) {
+    if (lua_istable(L, options)) {
+        if (lua_getfield(L, options, "owner") != LUA_TNIL) {
+            lua::Owners::checkOwner(L, lua_gettop(L));
+            return lua_gettop(L);
+        }
+
+        lua_pop(L, 1);
+    }
+
+    return lua::Owners::pushDefault(L);
+}
+
+void PeerBinding::pushOptionsAlone(lua_State* L, int options) {
+    lua_newtable(L);
+    lua_pushnil(L);
+    while (lua_next(L, options) != 0) {
+        lua_pushvalue(L, -2);
+        lua_insert(L, -2);
+        lua_rawset(L, -4);
+    }
+
+    lua_pushnil(L);
+    lua_setfield(L, -2, "owner");
+}
+
+void PeerBinding::keepOwner(lua_State* L, int options) {
+    const int session = lua_gettop(L);
+    const int owner = pushOwner(L, options);
+    if (owner != 0) {
+        lua::Owners::pushWeakTable(L, kSessionOwners, "kv");
+        lua_pushvalue(L, session);
+        lua_pushvalue(L, owner);
+        lua_rawset(L, -3);
+        lua_pushvalue(L, session);
+        lua::Owners::hold(L, owner);
+    }
+
+    lua_settop(L, session);
 }
 
 // Shares a peer with the plugins of the app with `addSharedPeer(name, peer, {owner = owner})` until the connection that it returns disconnects, the owner ends or the peer closes.
@@ -79,7 +130,7 @@ int PeerBinding::findSharedPeer(lua_State* L) {
 int PeerBinding::addPeer(lua_State* L) {
     haylen::net::LocalNetwork& network = lua::Userdata::check<haylen::net::LocalNetwork>(L, 1);
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
-    push(L, network.addPeer(role));
+    push(L, network.addPeer(role), 1);
     return 1;
 }
 
@@ -93,7 +144,7 @@ int PeerBinding::getTime(lua_State* L) {
     return 1;
 }
 
-// Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}, localAddresses = flag, signalTimeout = seconds})`.
+// Makes a session of WebRTC connections with `newWebRtcSession({iceServers = {{urls = {...}, username = text, credential = text}}, localAddresses = flag, signalTimeout = seconds, owner = owner})`.
 int PeerBinding::newWebRtcSession(lua_State* L) {
     haylen::net::WebRtcSession::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kSessionOptions})) {
@@ -103,6 +154,7 @@ int PeerBinding::newWebRtcSession(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::net::WebRtcSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebRtcSession(options));
+    keepOwner(L, 1);
     return 1;
 }
 
@@ -138,7 +190,7 @@ haylen::net::WebRtcSession::IceServer PeerBinding::readIceServer(lua_State* L, i
     return server;
 }
 
-// Makes a session of direct connections over UDP with `newDirectSession({stunServers = {...}, localAddresses = flag, maxMessageSize = bytes, timeout = seconds, signalTimeout = seconds, maxPacketsPerSecond = count})`.
+// Makes a session of direct connections over UDP with `newDirectSession({stunServers = {...}, localAddresses = flag, maxMessageSize = bytes, timeout = seconds, signalTimeout = seconds, maxPacketsPerSecond = count, owner = owner})`.
 int PeerBinding::newDirectSession(lua_State* L) {
     haylen::net::DirectSession::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kDirectOptions})) {
@@ -151,6 +203,7 @@ int PeerBinding::newDirectSession(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::net::DirectSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createDirectSession(std::move(options)));
+    keepOwner(L, 1);
     return 1;
 }
 
@@ -158,7 +211,7 @@ template <typename Session> int PeerBinding::addSessionPeer(lua_State* L) {
     Session& session = lua::Userdata::check<Session>(L, 1);
     const auto role = lua::Stack::read<haylen::net::Peer::Role>(L, 2);
     const auto player = lua::Stack::read<std::uint32_t>(L, 3);
-    push(L, session.addPeer(role, player));
+    push(L, session.addPeer(role, player), 1);
     return 1;
 }
 
@@ -203,7 +256,7 @@ template <typename Session> int PeerBinding::receiveSession(lua_State* L) {
     return 1;
 }
 
-// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverCertificateHashes = {...}, fallbackUrl = text, keepAlive = seconds, reconnect = true or {...}})`.
+// Makes the session of a connection to a server over WebTransport with `newWebTransportSession({url = text, serverCertificateHashes = {...}, fallbackUrl = text, keepAlive = seconds, reconnect = true or {...}, owner = owner})`.
 int PeerBinding::newWebTransportSession(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kTransportOptions});
@@ -218,12 +271,13 @@ int PeerBinding::newWebTransportSession(lua_State* L) {
 
     lua_pop(L, 1);
     lua::Userdata::emplace<haylen::net::WebTransportSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportSession(std::move(options)));
+    keepOwner(L, 1);
     return 1;
 }
 
 int PeerBinding::addTransportPeer(lua_State* L) {
     haylen::net::WebTransportSession& session = lua::Userdata::check<haylen::net::WebTransportSession>(L, 1);
-    push(L, session.addPeer());
+    push(L, session.addPeer(), 1);
     return 1;
 }
 
@@ -256,7 +310,7 @@ template <typename Session> int PeerBinding::receiveNotices(lua_State* L) {
     return 1;
 }
 
-// Makes a WebSocket server with `newWebSocketServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificateFile = path, keyFile = path, keepAlive = seconds, resumeWindow = seconds})`, which listens once its peer is added.
+// Makes a WebSocket server with `newWebSocketServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificateFile = path, keyFile = path, keepAlive = seconds, resumeWindow = seconds, owner = owner})`, which listens once its peer is added.
 int PeerBinding::newWebSocketServer(lua_State* L) {
     haylen::net::WebSocketServer::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kServerOptions})) {
@@ -271,10 +325,11 @@ int PeerBinding::newWebSocketServer(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::net::WebSocketServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebSocketServer(options));
+    keepOwner(L, 1);
     return 1;
 }
 
-// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificate = "files" or "development", certificateFile = path, keyFile = path, keepAlive = seconds, resumeWindow = seconds})`, which listens once its peer is added.
+// Makes a WebTransport server with `newWebTransportServer({host = address, port = number, maxMessageSize = bytes, maxConnections = count, certificate = "files" or "development", certificateFile = path, keyFile = path, keepAlive = seconds, resumeWindow = seconds, owner = owner})`, which listens once its peer is added.
 int PeerBinding::newWebTransportServer(lua_State* L) {
     haylen::net::WebTransportServer::Options options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTransportServerOptions})) {
@@ -290,12 +345,13 @@ int PeerBinding::newWebTransportServer(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::net::WebTransportServer>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createWebTransportServer(std::move(options)));
+    keepOwner(L, 1);
     return 1;
 }
 
 template <typename Server> int PeerBinding::addServerPeer(lua_State* L) {
     Server& server = lua::Userdata::check<Server>(L, 1);
-    push(L, server.addPeer());
+    push(L, server.addPeer(), 1);
     return 1;
 }
 
@@ -334,6 +390,7 @@ int PeerBinding::newUdpSession(lua_State* L) {
     fields.read("maxPacketsPerSecond", options.maxPacketsPerSecond);
     fields.read("stun", options.stun);
     lua::Userdata::emplace<haylen::net::UdpSession>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().createUdpSession(std::move(options)));
+    keepOwner(L, 1);
     return 1;
 }
 
@@ -363,7 +420,7 @@ int PeerBinding::tokenData(lua_State* L) {
 
 int PeerBinding::addUdpPeer(lua_State* L) {
     haylen::net::UdpSession& session = lua::Userdata::check<haylen::net::UdpSession>(L, 1);
-    push(L, session.addPeer());
+    push(L, session.addPeer(), 1);
     return 1;
 }
 
@@ -389,8 +446,16 @@ haylen::net::PeerWatch& PeerBinding::getWatch(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().getPeerWatch();
 }
 
-void PeerBinding::push(lua_State* L, haylen::net::Peer peer) {
-    lua::Userdata::emplace<haylen::net::Peer>(L, getWatch(L).watch(std::move(peer)));
+void PeerBinding::push(lua_State* L, haylen::net::Peer peer, int session) {
+    haylen::core::Lifetime owner;
+    lua::Owners::pushWeakTable(L, kSessionOwners, "kv");
+    lua_pushvalue(L, session);
+    if (lua_rawget(L, -2) != LUA_TNIL) {
+        owner = lua::Owners::getLifetime(L, lua_gettop(L));
+    }
+
+    lua_pop(L, 2);
+    lua::Userdata::emplace<haylen::net::Peer>(L, getWatch(L).watch(std::move(peer), {}, owner));
 }
 
 int PeerBinding::getLocalPlayer(lua_State* L) {

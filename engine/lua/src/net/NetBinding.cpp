@@ -57,7 +57,7 @@ haylen::net::WebSocket::Reconnect NetBinding::readReconnect(lua_State* L, int in
     return reconnect;
 }
 
-// Opens a WebSocket with `connectWebSocket(url, {protocols = {...}, maxMessageSize = bytes, connectTimeout = seconds, keepAlive = seconds, reconnect = true or {...}, owner = value})`. The socket keeps delivering events until it closes, even when the app no longer holds it, and a socket with an owner closes when the owner ends.
+// Opens a WebSocket with `connectWebSocket(url, {protocols = {...}, maxMessageSize = bytes, connectTimeout = seconds, keepAlive = seconds, reconnect = true or {...}, owner = value})`. The socket keeps delivering events until it closes, even when the app no longer holds it, and it closes when its owner ends.
 int NetBinding::connectWebSocket(lua_State* L) {
     std::string url = lua::Stack::read<std::string>(L, 1);
     haylen::net::WebSocket::Options options;
@@ -74,7 +74,7 @@ int NetBinding::connectWebSocket(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    const int owner = lua::Owners::pushNamedOwner(L, fields);
+    const int owner = lua::Owners::pushOwner(L, fields);
 
     const std::shared_ptr<haylen::net::WebSocket> socket = lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().connectWebSocket(std::move(url), std::move(options));
     if (owner != 0) {
@@ -82,6 +82,7 @@ int NetBinding::connectWebSocket(lua_State* L) {
     }
 
     lua::Userdata::emplace<haylen::net::WebSocket>(L, socket);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
@@ -260,7 +261,7 @@ int NetBinding::open(lua_State* L) {
 // Makes the peer of a client of a session over the socket, whose messages then reach the peer instead of the listeners of `message`.
 int NetBinding::addPeer(lua_State* L) {
     haylen::net::WebSocket& socket = lua::Userdata::check<haylen::net::WebSocket>(L, 1);
-    PeerBinding::push(L, socket.addPeer());
+    PeerBinding::push(L, socket.addPeer(), 1);
     return 1;
 }
 

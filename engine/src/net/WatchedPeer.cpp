@@ -7,6 +7,7 @@
 #include <optional>
 #include <set>
 #include <stdexcept>
+#include <string>
 #include <utility>
 
 #include "haylen/contract/HaylenContract.h"
@@ -18,7 +19,11 @@
 
 namespace haylen::net {
 
-WatchedPeer::WatchedPeer(std::shared_ptr<PeerWatch> owner, Peer peer, std::uint64_t seed, const core::Lifetime& transport, Ownership kind) : watch(std::move(owner)), inner(std::move(peer)), ownership(kind), inbound(seed), outbound(seed + 1), ending(transport.onEnd([this] { end(); })) {}
+WatchedPeer::WatchedPeer(std::shared_ptr<PeerWatch> followed, Peer peer, std::uint64_t seed, const Bounds& bounds, Ownership kind) : watch(std::move(followed)), inner(std::move(peer)), ownership(kind), inbound(seed), outbound(seed + 1) {
+    const std::string_view gone = ownership == Ownership::Borrowed ? "Nobody shares this peer anymore, so it sends nothing more." : "The transport of the peer left the app, so the peer sends nothing more.";
+    transportEnding = core::ScopedConnection(bounds.transport.onEnd([this, gone] { end(gone); }));
+    ownerEnding = core::ScopedConnection(bounds.owner.onEnd([this] { end("The owner of the peer ended, so the peer sends nothing more."); }));
+}
 
 WatchedPeer::~WatchedPeer() {
     letGo();
@@ -33,7 +38,11 @@ void WatchedPeer::letGo() noexcept {
 }
 
 // The peer of the transport goes while its provider lives, so what it still held and what waits on the simulated network become ready for the reader, followed by the leave of every player that is there after it. What the app sent and the simulated network still held is lost. The events of a borrowed peer stay with the one who keeps it.
-void WatchedPeer::end() {
+void WatchedPeer::end(std::string_view reason) {
+    if (closed) {
+        return;
+    }
+
     std::set<std::uint32_t> players;
     for (const auto& [player, link] : links) {
         if (link.isConnected()) {
@@ -57,7 +66,7 @@ void WatchedPeer::end() {
         ready.add(Peer::EventKind::Left, player, Peer::Channel::ReliableOrdered, {});
     }
 
-    Closed last{.localPlayer = inner.getLocalPlayer(), .role = inner.getRole()};
+    Closed last{.reason = reason, .localPlayer = inner.getLocalPlayer(), .role = inner.getRole()};
     for (std::size_t channel = 0; channel < last.maxMessageSizes.size(); ++channel) {
         last.maxMessageSizes[channel] = inner.getMaxMessageSize(static_cast<Peer::Channel>(channel));
     }
@@ -96,7 +105,7 @@ bool WatchedPeer::isSimulating() const noexcept {
 // A message that waits is refused at once for the reasons that its transport refuses it for.
 void WatchedPeer::send(std::uint32_t player, PeerClient::Channel channel, std::span<const std::byte> data) {
     if (closed) {
-        throw Failure::makeError(Failure::Code::NotOpen, ownership == Ownership::Borrowed ? "Nobody shares this peer anymore, so it sends nothing more." : "The transport of the peer left the app, so the peer sends nothing more.");
+        throw Failure::makeError(Failure::Code::NotOpen, std::string(closed->reason));
     }
 
     if (!isSimulating()) {

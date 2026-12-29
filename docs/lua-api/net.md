@@ -18,7 +18,7 @@ Starts connecting to `url` in the background and returns a [`WebSocket`](#websoc
 | `maxMessageSize` | integer | `16777216` | The largest message in bytes that the socket accepts from the server, from `1` to `2147483647`, which is 16 MiB by default. On native builds a larger message reports `error` with `The server sent a WebSocket message larger than the maximum of <size> bytes.` and ends the connection with code `1009`. In the browser the limits of the browser apply instead. |
 | `connectTimeout` | number | `10` | The seconds an attempt may take to open, above `0` and at most `3600`. An attempt that has not opened in time fails with code `1006` on every platform. A socket that reconnects gives every attempt this time. |
 | `keepAlive` | number | `20` | The seconds without a word of the server after which the socket pings it, from `0` to `3600`. A server that leaves the ping without an answer for as long again counts as lost, so the connection ends with code `1006` and a socket with `reconnect` connects again. So a phone that changes from Wi-Fi to the mobile network finds out in less than a minute. The value `0` waits until the system gives the connection up. In the browser, which sends no pings for a page, the option does nothing. |
-| `owner` | table or userdata | none | An object, such as a scene, whose end closes the socket with code `1000`, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the socket with code `1000`, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 | `reconnect` | boolean or table | `false` | The value `true` turns [reconnection](#reconnection) on with its defaults, and a table turns it on with the settings it changes. |
 
 An unknown option raises `Unknown option "<key>".`. A wrong address or a value out of its range raises one of the messages that [errors](#errors) lists.
@@ -48,7 +48,7 @@ Starts opening a WebTransport session with the server at `url` in the background
 | `headers` | table | none | The headers that the request of the session carries, each value by its name, such as `{authorization = 'Bearer ' .. token}`. The page of a browser sends none, so there the function raises an error for a table with headers. |
 | `serverCertificateHashes` | list of strings | none | The SHA-256 hashes of certificates in hexadecimal that the session trusts without a certificate authority, such as the [`server.certificateHash`](#servercertificatehash) of a server for development. |
 | `keepAlive` | number | `10` | The seconds of silence after which the session asks the server for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. A browser offers no such setting, so the page of one leaves it to the server. |
-| `owner` | table or userdata | none | An object, such as a scene, whose end closes the session with the code `0`, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the session with the code `0`, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 An unknown option raises `Unknown option "<key>".`. A wrong address, hash or header, or a platform without a WebTransport client, raises one of the messages that [errors](#errors) lists.
 
@@ -193,6 +193,7 @@ Makes a network inside the app that carries the messages of its peers with the l
 | `maxReliableSize` | integer | `262144` | The largest message in bytes of the reliable channels. |
 | `maxUnreliableSize` | integer | `1200` | The largest message in bytes of the channel `'unreliable'`. |
 | `seed` | integer | `1` | The seed of the jitter and the loss. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the peers of the network, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 ```lua
 local net = require('haylen.net')
@@ -214,6 +215,7 @@ Makes a session of direct connections over UDP between the player of this native
 | `timeout` | number | `5` | The seconds without a packet of the other player after which a connection ends, above `0`. |
 | `signalTimeout` | number | `15` | The seconds that a connection waits for the signal of the other player, above `0`, before it [fails](#sessionreceive) with the code `timeout`. |
 | `maxPacketsPerSecond` | number | `2000` | The packets that a connection takes from the other player in a second, above `0`, with a burst of one second. It drops the rest. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the peers of the session, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 The two waits cover the two halves of a connection. `signalTimeout` counts before the players reach each other, and a friend who never opened the game ends it with `failed`. `timeout` counts once they play, and a friend who closed the laptop leaves the [peer](#peer) after it, with the event `left`.
 
@@ -301,6 +303,7 @@ Makes a session of WebRTC connections between the player of this app and other p
 | `iceServers` | table | `{}` | The STUN and TURN servers that find the way between the networks of the players, each a table with `urls`, a list of addresses, and for a TURN server `username` and `credential`. A native app reaches a TURN server over UDP alone. |
 | `localAddresses` | boolean | `false` | Whether the signals also name the addresses of the player inside its own network, and whether the session connects to such addresses of another player, so two players of one network reach each other. Whoever receives the signals learns them. The page of a browser hides its own behind random names. |
 | `signalTimeout` | number | `15` | The seconds that a connection waits for the signal of the other player, above `0`, before it [fails](#sessionreceive) with the code `timeout`. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the peers of the session, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 The option `signalTimeout` counts only before the players reach each other, and a friend who never opened the game ends it with `failed`. WebRTC itself watches an open connection and has no option for its wait. A friend who closed the laptop in the middle of a match leaves the [peer](#peer) with the event `left`, after at most about 30 seconds of silence.
 
@@ -329,6 +332,7 @@ Makes a WebSocket server for a session of players and returns a [`WebSocketServe
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
 | `keepAlive` | number | `10` | The seconds after which the server asks each client for a sign of life, over and over. A client that gave none by the next time leaves, such as a player whose laptop closed, and one that has nothing to say stays. It is below `30`, and `0` never asks. |
 | `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. The server holds as many places as `maxConnections` beside its connections, and beyond that the one that waits longest goes. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the peer of the server, which stops it, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 ```lua
 local net = require('haylen.net')
@@ -349,6 +353,7 @@ Makes the session of a connection from the player of this app to the server of a
 | `fallbackUrl` | string | none | The `ws://` or `wss://` address of the WebSocket server of the same session, which the session reaches where the platform has no WebTransport client. |
 | `keepAlive` | number | `10` | The seconds of silence after which the session asks the server for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. A browser offers no such setting, so the page of one leaves it to the server. |
 | `reconnect` | boolean or table | `false` | Whether the session connects again when the connection drops or an attempt fails, `true` for the default waits or a table with the keys of [reconnection](#reconnection). The player then comes back as the same one within the `resumeWindow` of its server. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the peers of the session, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 ```lua
 local net = require('haylen.net')
@@ -371,6 +376,7 @@ Makes a WebTransport server for a session of players and returns a [`WebTranspor
 | `keyFile` | string | none | The path of the private key of the certificate in a PEM file. |
 | `keepAlive` | number | `10` | The seconds of silence after which the server asks a client for a sign of life, so a session in which nobody has anything to say lasts, since either side ends a connection after 30 seconds of silence. It is below `30`, and `0` never asks. It also keeps the sessions of browsers, which offer no such setting. |
 | `resumeWindow` | number | `60` | The seconds after a lost connection in which its client joins again as the same player, `0` or more, where `0` lets no player come back. A client whose app closed the connection, and a player that the server disconnected, are gone at once. The server holds as many places as `maxConnections` beside its connections, and beyond that the one that waits longest goes. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the peer of the server, which stops it, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 ```lua
 local net = require('haylen.net')
@@ -401,6 +407,7 @@ Makes a session of players over UDP for native apps and dedicated servers, and r
 | `maxHandshakesPerSecond` | number | `10` | The handshakes that a server takes from each address in a second, above `0`, with a burst of one second. It drops the rest. |
 | `maxPacketsPerSecond` | number | `2000` | The packets that a connection takes from the other side in a second, above `0`, with a burst of one second. It drops the rest before it decrypts them. |
 | `stun` | boolean | `true` | Whether a server also tells whoever asks over STUN the address that it sees, so the players of a [`net.newDirectSession`](#netnewdirectsessionoptions) and of [lobbies](#netconnectlobbiesname-options) name it as their STUN server. It takes `maxHandshakesPerSecond` of these questions from each address. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the peers of the session, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 Every connection is encrypted and authenticated, as the [network architecture guide](../network/architecture.md#security-of-udp-sessions) explains.
 
@@ -521,7 +528,7 @@ local client = net.newStateReplicator({types = types, localPlayer = 2})
 
 ### net.newPeer(transport, role, options)
 
-Opens a [`Peer`](#peer) of the transport that a plugin added under the name `transport`, such as `'store-network.Relay'`, with the `role` `'server'`, `'client'` or `'member'`. The table `options` goes to the transport as it is, and each transport documents its keys, such as the address of a server. The peer returns at once and reports the players it reaches through [`peer:receive`](#peerreceive). The [network architecture guide](../network/architecture.md#transports-of-plugins) explains the transports of plugins. The peer ends when the plugin removes the transport: `peer:receive` tells of every player that leaves, and `peer:send` then fails with the code `notOpen`.
+Opens a [`Peer`](#peer) of the transport that a plugin added under the name `transport`, such as `'store-network.Relay'`, with the `role` `'server'`, `'client'` or `'member'`. The table `options` goes to the transport, and each transport documents its keys, such as the address of a server, besides `owner`, which stays with the engine: an object, such as a scene, whose end closes the peer, or the [default owner](events.md#owners) without one. The peer returns at once and reports the players it reaches through [`peer:receive`](#peerreceive). The [network architecture guide](../network/architecture.md#transports-of-plugins) explains the transports of plugins. The peer ends when the plugin removes the transport: `peer:receive` tells of every player that leaves, and `peer:send` then fails with the code `notOpen`.
 
 ```lua
 local net = require('haylen.net')
@@ -538,7 +545,7 @@ Shares the open [`Peer`](#peer) `peer` with the plugins of the app under the str
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `owner` | table or userdata | none | An object, such as a scene, whose end stops the sharing, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end stops the sharing, as [subscription scopes](../core/lifecycle.md#subscription-scopes) describe. |
 
 ```lua
 local net = require('haylen.net')
@@ -573,6 +580,7 @@ Hosts a new lobby on the matchmaker that a plugin added under the name `matchmak
 | `maxMembers` | integer | `4` | The members that the lobby holds at most, the host among them. |
 | `visibility` | string | `'public'` | Who finds the lobby in a search: `'public'` for everyone, `'friends'` for the friends of the host on the service and `'private'` for nobody, so only its ID or its invite code lets a player join. |
 | `data` | table | none | The data of the lobby, a map of strings, numbers and booleans that searches filter by. |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, with whose end the player leaves the lobby. |
 
 ```lua
 local net = require('haylen.net')
@@ -581,9 +589,13 @@ local lobby = net.hostLobby('store-network.Lobbies', {maxMembers = 2, visibility
 print(lobby.state, lobby.code)
 ```
 
-### net.joinLobby(matchmaker, lobby)
+### net.joinLobby(matchmaker, lobby, options)
 
-Joins the lobby with the ID or the invite code `lobby` on the matchmaker of the name `matchmaker` and returns the [`Lobby`](#lobby) of the player. It starts in the state `'entering'` and turns `'entered'` once the player is in, or `'failed'`, such as for a lobby that is full or gone, with the reason in [`lobby.message`](#lobbymessage).
+Joins the lobby with the ID or the invite code `lobby` on the matchmaker of the name `matchmaker` and returns the [`Lobby`](#lobby) of the player. It starts in the state `'entering'` and turns `'entered'` once the player is in, or `'failed'`, such as for a lobby that is full or gone, with the reason in [`lobby.message`](#lobbymessage). The table `options` is optional.
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, with whose end the player leaves the lobby. |
 
 ```lua
 local net = require('haylen.net')
@@ -596,7 +608,7 @@ end
 
 ### net.findLobbiesAsync(matchmaker, options)
 
-Searches the lobbies of the matchmaker of the name `matchmaker` that the player may join and returns a promise of their list. Each item is a table with `id`, the ID that [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) takes, `memberCount`, the number of its members, `maxMembers` and `data`. The table `options` is optional.
+Searches the lobbies of the matchmaker of the name `matchmaker` that the player may join and returns a promise of their list. Each item is a table with `id`, the ID that [`net.joinLobby`](#netjoinlobbymatchmaker-lobby-options) takes, `memberCount`, the number of its members, `maxMembers` and `data`. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -649,7 +661,7 @@ lobbies:addPeer(sockets:addPeer())
 
 ### net.connectLobbies(name, options)
 
-Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyconnection). While it lasts, the lobbies of the server are a matchmaker of the name `name`, which [`net.hostLobby`](#nethostlobbymatchmaker-options), [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) and [`net.findLobbiesAsync`](#netfindlobbiesasyncmatchmaker-options) take, and a transport of the same name, whose peers join the members of a lobby through [`net.newPeer`](#netnewpeertransport-role-options). The name is the id of the app or of a plugin, a dot and a word, such as `'my-game.Lobbies'`. The functions work at once, and what they ask waits for the connection.
+Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyconnection). While it lasts, the lobbies of the server are a matchmaker of the name `name`, which [`net.hostLobby`](#nethostlobbymatchmaker-options), [`net.joinLobby`](#netjoinlobbymatchmaker-lobby-options) and [`net.findLobbiesAsync`](#netfindlobbiesasyncmatchmaker-options) take, and a transport of the same name, whose peers join the members of a lobby through [`net.newPeer`](#netnewpeertransport-role-options). The name is the id of the app or of a plugin, a dot and a word, such as `'my-game.Lobbies'`. The functions work at once, and what they ask waits for the connection.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -2374,7 +2386,7 @@ peer:send(server, net.encodeMessagePack({hash = state.hash}))
 
 ## Lobby
 
-A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options) and [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
+A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options) and [`net.joinLobby`](#netjoinlobbymatchmaker-lobby-options) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
 
 ### lobby:receive()
 
@@ -2843,6 +2855,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `Nobody shares this peer anymore, so it sends nothing more.` | A `peer:send` came after the peer of `net.findSharedPeer` closed or left its name. The code is `notOpen`. |
 | `The shared peer "<name>" needs a name that starts with the id of its plugin and a dot, such as "store-network.Match".` | The name of `net.addSharedPeer` has no word before or after its dot. |
 | `The shared peer "<name>" was already added. Each name holds one shared peer.` | The app or a plugin shares another peer under the name of `net.addSharedPeer`. |
+| `The owner of the peer ended, so the peer sends nothing more.` | A `peer:send` came after the owner of the peer, or the one of the session that made it, ended. |
 | `The transport of the peer left the app, so the peer sends nothing more.` | A `peer:send` came after the plugin of the transport removed it. |
 | `The peer of a lobby takes the ID of a lobby that the player entered in the option "lobby", and no other option.` | The options of `net.newPeer` for the lobbies of a server hold no `lobby` or another key. |
 | `The player is in no lobby with the ID "<lobby>". Host or join the lobby first, and open its peer once the player entered.` | The option `lobby` of `net.newPeer` names a lobby whose state is not `'entered'`. |

@@ -88,9 +88,6 @@ class Owners final {
     // Pushes the owner that the `owner` option names, which it checks, or the default owner when the options name none or there are no options, and returns its index, or returns 0 and pushes nothing when there is neither.
     static int pushOwner(lua_State* L, const std::optional<Options>& fields);
 
-    // Pushes the owner that the `owner` option names, which it checks, and returns its index, or returns 0 and pushes nothing when the options name none, for what belongs to no owner unless the app names one.
-    static int pushNamedOwner(lua_State* L, const std::optional<Options>& fields);
-
     // Ends the connection of the listener with its owner, or with the scripts of the app without one, and pushes the connection, which the binding returns.
     static void pushConnection(lua_State* L, const Listener& listener, haylen::core::Connection connection);
     static void pushConnection(lua_State* L, int owner, haylen::core::Connection connection);
@@ -150,6 +147,9 @@ class Owners final {
     static constexpr const char* kScripts = "haylen.scriptsOwner";
     static constexpr const char* kEnding = "haylen.scriptsEnding";
     static constexpr const char* kHeld = "haylen.heldObjects";
+
+    // Pushes the owner that the `owner` option names, which it checks, and returns its index, or returns 0 and pushes nothing when the options name none.
+    static int pushNamedOwner(lua_State* L, const std::optional<Options>& fields);
 
     struct Scope {
         static constexpr std::size_t kTaskSweep = 64;

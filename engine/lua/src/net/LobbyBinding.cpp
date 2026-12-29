@@ -18,14 +18,16 @@
 #include "haylen/net/Failure.hpp"
 #include "haylen/net/NetPlugin.hpp"
 #include "net/Failures.hpp"
+#include "runtime/Owners.hpp"
 
 namespace haylen::lua::net {
 
-// Hosts a lobby with `hostLobby(matchmaker, {maxMembers = count, visibility = name, data = map})`, whose place answers at once and enters once the matchmaker made the lobby.
+// Hosts a lobby with `hostLobby(matchmaker, {maxMembers = count, visibility = name, data = map, owner = owner})`, whose place answers at once and enters once the matchmaker made the lobby.
 int LobbyBinding::hostLobby(lua_State* L) {
     const std::string matchmaker = lua::Stack::read<std::string>(L, 1);
     haylen::net::Lobby::Options options;
-    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kHostOptions})) {
+    const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kHostOptions});
+    if (fields) {
         fields->read("maxMembers", options.maxMembers);
         fields->read("visibility", options.visibility);
         if (fields->push("data")) {
@@ -34,15 +36,19 @@ int LobbyBinding::hostLobby(lua_State* L) {
         }
     }
 
-    lua::Userdata::emplace<haylen::net::Lobby>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().hostLobby(matchmaker, options));
+    const lua::Owners::Listener owner = lua::Owners::readOwner(L, fields);
+    lua::Userdata::emplace<haylen::net::Lobby>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().hostLobby(matchmaker, options, owner.lifetime));
+    lua::Owners::hold(L, owner.owner);
     return 1;
 }
 
-// Joins a lobby with `joinLobby(matchmaker, lobby)` by its ID or its invite code.
+// Joins a lobby with `joinLobby(matchmaker, lobby, {owner = owner})` by its ID or its invite code.
 int LobbyBinding::joinLobby(lua_State* L) {
     const std::string matchmaker = lua::Stack::read<std::string>(L, 1);
     const std::string lobby = lua::Stack::read<std::string>(L, 2);
-    lua::Userdata::emplace<haylen::net::Lobby>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().joinLobby(matchmaker, lobby));
+    const lua::Owners::Listener owner = lua::Owners::readOwner(L, 3);
+    lua::Userdata::emplace<haylen::net::Lobby>(L, lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().joinLobby(matchmaker, lobby, owner.lifetime));
+    lua::Owners::hold(L, owner.owner);
     return 1;
 }
 

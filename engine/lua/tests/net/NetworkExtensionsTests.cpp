@@ -72,6 +72,30 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// A scene that ends leaves its lobbies and closes its peers, and the plugins never see its owner among their options.
+TEST_F(NetworkExtensionsTest, LeavesALobbyAndClosesAPeerWithTheirOwner) {
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        match = {}
+        options = {region = 'south', owner = match}
+        server = net.newPeer('test.Local', 'server', options)
+        kept = options.owner == match
+        options = nil
+        host = net.hostLobby('test.Lobbies', {owner = match})
+        stays = net.hostLobby('test.Lobbies')
+        guest = net.joinLobby('test.Lobbies', stays.code, {owner = match})
+        match = nil
+        collectgarbage()
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return tostring(kept) .. ' ' .. host.state .. ' ' .. guest.state .. ' ' .. stays.state .. ' ' .. #stays.members"), "true closed closed entered 1");
+    EXPECT_NE(fixture.lua("local _, failure = pcall(server.send, server, 2, 'Hello.') return failure.message").find("The owner of the peer ended, so the peer sends nothing more."), std::string::npos);
+    EXPECT_EQ(transport.getLastOptions().getKeys().size(), 1U);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // Whoever finds a shared peer plays over it without closing it, and hears its end once the one who shares it closes it.
 TEST_F(NetworkExtensionsTest, SharesAPeerByItsNameFromLua) {
     // clang-format off

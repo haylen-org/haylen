@@ -78,6 +78,32 @@ TEST_F(PeerTest, PlaysASessionOnALocalNetworkFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+// The peers of a session go with the scene or the other owner that the session has, so nothing of a match goes on behind the menu that follows it.
+TEST_F(PeerTest, ClosesThePeersOfASessionWithItsOwner) {
+    test::LuaFixture fixture;
+    // clang-format off
+    fixture.runLua(R"(
+        local net = require('haylen.net')
+        match = {}
+        network = net.newLocalNetwork({owner = match})
+        server, client = network:addPeer('server'), network:addPeer('client')
+        listening = net.newWebSocketServer({host = '127.0.0.1', owner = match})
+        listening:addPeer()
+        port = listening.port
+        network:advance(0.1)
+        server:receive()
+        match = nil
+        collectgarbage()
+    )");
+    // clang-format on
+    fixture.frames(2);
+    EXPECT_EQ(fixture.lua("return port > 0 and listening.port"), "0");
+    EXPECT_EQ(fixture.lua("local left = server:receive()[1] return left.kind .. ' ' .. left.player"), "left 2");
+    EXPECT_EQ(failureOf(fixture, "server:send(2, 'Hello.')"), "notOpen: The owner of the peer ended, so the peer sends nothing more.");
+    EXPECT_NE(fixture.lua("require('haylen.net').newUdpSession({role = 'server', owner = 'match'})").find("table"), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 TEST_F(PeerTest, PlaysASessionOverAWebSocketServerFromLua) {
     test::LuaFixture fixture;
     // clang-format off

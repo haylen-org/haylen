@@ -43,7 +43,7 @@ class LobbyBinding final {
         haylen::core::Variant data;
     };
 
-    static constexpr std::array<std::string_view, 3> kHostOptions{"maxMembers", "visibility", "data"};
+    static constexpr std::array<std::string_view, 4> kHostOptions{"maxMembers", "visibility", "data", "owner"};
     static constexpr std::array<std::string_view, 1> kFindOptions{"filter"};
 
     static int hostLobby(lua_State* L);

@@ -10,18 +10,18 @@
 
 namespace haylen::net {
 
-std::shared_ptr<Lobby> Lobby::host(MatchmakerClient matchmaker, const Options& options, const core::Lifetime& lifetime) {
+std::shared_ptr<Lobby> Lobby::host(MatchmakerClient matchmaker, const Options& options, const core::Lifetime& lifetime, const core::Lifetime& holder) {
     std::shared_ptr<Lobby> lobby(new Lobby());
     const MatchmakerClient::LobbyOptions settings{.maxMembers = options.maxMembers, .visibility = options.visibility, .data = options.data};
     lobby->client = matchmaker.hostLobby(makeEvents(lobby), settings);
-    lobby->follow(lifetime);
+    lobby->follow(lifetime, holder);
     return lobby;
 }
 
-std::shared_ptr<Lobby> Lobby::join(MatchmakerClient matchmaker, std::string_view lobby, const core::Lifetime& lifetime) {
+std::shared_ptr<Lobby> Lobby::join(MatchmakerClient matchmaker, std::string_view lobby, const core::Lifetime& lifetime, const core::Lifetime& holder) {
     std::shared_ptr<Lobby> joined(new Lobby());
     joined->client = matchmaker.joinLobby(lobby, makeEvents(joined));
-    joined->follow(lifetime);
+    joined->follow(lifetime, holder);
     return joined;
 }
 
@@ -56,13 +56,14 @@ void Lobby::close() noexcept {
     }
 }
 
-void Lobby::follow(const core::Lifetime& lifetime) {
+void Lobby::follow(const core::Lifetime& lifetime, const core::Lifetime& holder) {
     // clang-format off
     ending = core::ScopedConnection(lifetime.onEnd([this] {
         apply({.kind = EventKind::Closed, .message = "The matchmaker of the lobby left the app."});
         close();
     }));
     // clang-format on
+    holderEnding = core::ScopedConnection(holder.onEnd([this] { close(); }));
 }
 
 // The callback reaches the lobby only while it lives, so a matchmaker that reports after the lobby was destroyed changes nothing.

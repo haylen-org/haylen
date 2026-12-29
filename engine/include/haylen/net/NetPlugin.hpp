@@ -125,8 +125,8 @@ class NetPlugin final : public core::Plugin {
     // Visits every followed replicator that still lives, in the order they were followed.
     void forEachReplicator(core::FunctionRef<void(StateReplicator& replicator)> visitor);
 
-    // Opens a peer of the transport that a plugin added under the name, with the options that the transport documents, which the watch follows. Throws `core::ContractError` with `notFound` for a name that no transport holds, and with the failure of the transport when it refuses the role or the options.
-    [[nodiscard]] Peer openPeer(std::string_view transport, Peer::Role role, const core::Variant& options);
+    // Opens a peer of the transport that a plugin added under the name, with the options that the transport documents, which the watch follows and which closes as its owner ends. Throws `core::ContractError` with `notFound` for a name that no transport holds, and with the failure of the transport when it refuses the role or the options.
+    [[nodiscard]] Peer openPeer(std::string_view transport, Peer::Role role, const core::Variant& options, const core::Lifetime& owner = {});
 
     // Shares a peer with the plugins of the app under a name, such as `my-game.Match`, until the connection disconnects, the owner ends or the peer closes. Whoever shares the peer keeps it, and a message is read once, so either the app or the plugin calls `receive`. Throws `core::ContractError` with `invalid` for a name without an id and a dot or that another shared peer holds, and `std::invalid_argument` for a peer that `getPeerWatch` does not follow.
     core::Connection addSharedPeer(std::string_view name, const Peer& peer, const core::Lifetime& owner = {});
@@ -134,9 +134,9 @@ class NetPlugin final : public core::Plugin {
     // Finds the peer that a plugin or the app shares under the name, or nothing while nobody shares one. Letting go of the peer leaves the shared one open, and once it is shared no more, every player leaves the peer and a later `send` fails with the code `notOpen`.
     [[nodiscard]] std::optional<Peer> findSharedPeer(std::string_view name);
 
-    // Hosts a lobby with the matchmaker that a plugin added under the name, or joins one by its ID or its invite code. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds, and with the failure of the matchmaker when it refuses the lobby.
-    [[nodiscard]] std::shared_ptr<Lobby> hostLobby(std::string_view matchmaker, const Lobby::Options& options);
-    [[nodiscard]] std::shared_ptr<Lobby> joinLobby(std::string_view matchmaker, std::string_view lobby);
+    // Hosts a lobby with the matchmaker that a plugin added under the name, or joins one by its ID or its invite code, which the player leaves as the owner ends. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds, and with the failure of the matchmaker when it refuses the lobby.
+    [[nodiscard]] std::shared_ptr<Lobby> hostLobby(std::string_view matchmaker, const Lobby::Options& options, const core::Lifetime& owner = {});
+    [[nodiscard]] std::shared_ptr<Lobby> joinLobby(std::string_view matchmaker, std::string_view lobby, const core::Lifetime& owner = {});
 
     // Searches the lobbies of the matchmaker that the data of every lobby found matches, and calls the function once on the frame thread while the owner lasts, with what it found or why the search failed, which stays valid while the function runs. A matchmaker that refuses the search, leaves the app or lets the call go fails the search. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds.
     void findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done);

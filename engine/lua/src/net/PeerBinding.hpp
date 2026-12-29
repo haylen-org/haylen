@@ -88,14 +88,23 @@ class PeerBinding final {
     // Returns the peer at index. Throws for a peer that is closed.
     [[nodiscard]] static haylen::net::Peer& checkOpen(lua_State* L, int index = 1);
 
-    // Pushes a peer that the watch of the network plugin follows, as every peer of a script is.
-    static void push(lua_State* L, haylen::net::Peer peer);
+    // Pushes a peer of the session at the index, which ends with the owner of the session and which the watch of the network plugin follows, as every peer of a script is.
+    static void push(lua_State* L, haylen::net::Peer peer, int session);
     [[nodiscard]] static haylen::net::PeerWatch& getWatch(lua_State* L);
 
     // Reads the STUN and TURN servers of the option `iceServers`, or an empty list without the option.
     [[nodiscard]] static std::vector<haylen::net::WebRtcSession::IceServer> readIceServers(lua_State* L, const lua::Options& fields);
 
   private:
+    // Pushes the owner that the field `owner` of the table at the index names, or the default owner without one, and returns its index, or returns 0 and pushes nothing when there is neither.
+    static int pushOwner(lua_State* L, int options);
+
+    // Pushes a copy of the options at the index without `owner`, which the transport of a plugin never sees.
+    static void pushOptionsAlone(lua_State* L, int options);
+
+    // Keeps the owner of the options at the index for the peers of the session at the top of the stack.
+    static void keepOwner(lua_State* L, int options);
+
     // A copy of an event that a peer received, which the binding turns into a table once the peer handed every event over.
     struct Received {
         haylen::net::Peer::EventKind kind = haylen::net::Peer::EventKind::Received;
@@ -122,15 +131,17 @@ class PeerBinding final {
         haylen::net::Failure::Code code = haylen::net::Failure::Code::Failed;
     };
 
-    static constexpr std::array<std::string_view, 7> kNetworkOptions{"latency", "jitter", "loss", "bandwidth", "maxReliableSize", "maxUnreliableSize", "seed"};
+    static constexpr std::array<std::string_view, 8> kNetworkOptions{"latency", "jitter", "loss", "bandwidth", "maxReliableSize", "maxUnreliableSize", "seed", "owner"};
+    // The owners of the sessions, which neither of the two keeps alive.
+    static constexpr const char* kSessionOwners = "haylen.sessionOwners";
     static constexpr std::array<std::string_view, 1> kSendOptions{"channel"};
-    static constexpr std::array<std::string_view, 3> kSessionOptions{"iceServers", "localAddresses", "signalTimeout"};
-    static constexpr std::array<std::string_view, 6> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "signalTimeout", "maxPacketsPerSecond"};
+    static constexpr std::array<std::string_view, 4> kSessionOptions{"iceServers", "localAddresses", "signalTimeout", "owner"};
+    static constexpr std::array<std::string_view, 7> kDirectOptions{"stunServers", "localAddresses", "maxMessageSize", "timeout", "signalTimeout", "maxPacketsPerSecond", "owner"};
     static constexpr std::array<std::string_view, 3> kIceServerFields{"urls", "username", "credential"};
-    static constexpr std::array<std::string_view, 5> kTransportOptions{"url", "serverCertificateHashes", "fallbackUrl", "keepAlive", "reconnect"};
-    static constexpr std::array<std::string_view, 8> kServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificateFile", "keyFile", "keepAlive", "resumeWindow"};
-    static constexpr std::array<std::string_view, 9> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile", "keepAlive", "resumeWindow"};
-    static constexpr std::array<std::string_view, 15> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxConnections", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond", "stun"};
+    static constexpr std::array<std::string_view, 6> kTransportOptions{"url", "serverCertificateHashes", "fallbackUrl", "keepAlive", "reconnect", "owner"};
+    static constexpr std::array<std::string_view, 9> kServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificateFile", "keyFile", "keepAlive", "resumeWindow", "owner"};
+    static constexpr std::array<std::string_view, 10> kTransportServerOptions{"host", "port", "maxMessageSize", "maxConnections", "certificate", "certificateFile", "keyFile", "keepAlive", "resumeWindow", "owner"};
+    static constexpr std::array<std::string_view, 16> kUdpOptions{"role", "host", "port", "maxMessageSize", "maxConnections", "timeout", "resumeWindow", "secretKey", "serverKey", "tokenKey", "serverName", "token", "maxHandshakesPerSecond", "maxPacketsPerSecond", "stun", "owner"};
 
     static void pushEvent(lua_State* L, const Received& event);
 

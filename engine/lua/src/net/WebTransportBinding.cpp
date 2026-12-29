@@ -77,13 +77,14 @@ int WebTransportBinding::connectWebTransport(lua_State* L) {
         }
     }
 
-    const int owner = lua::Owners::pushNamedOwner(L, fields);
+    const int owner = lua::Owners::pushOwner(L, fields);
     const std::shared_ptr<haylen::net::WebTransport> transport = lua::Runtime::getEngine(L).getService<haylen::net::NetPlugin>().connectWebTransport(std::move(url), std::move(options));
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<haylen::net::WebTransportLink>(transport));
     }
 
     lua::Userdata::emplace<haylen::net::WebTransport>(L, transport);
+    lua::Owners::hold(L, owner);
     return 1;
 }
 
