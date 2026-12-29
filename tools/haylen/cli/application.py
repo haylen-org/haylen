@@ -46,7 +46,7 @@ class Application:
         if Host.system() != "windows":
             os.environ["MAKEFLAGS"] = f"-j{arguments.jobs}"
         clock = Clock()
-        session = CommandSession(ToolingContext(terminal, Process(terminal, clock), clock, arguments.jobs, os.environ, arguments.keep_going), arguments.json)
+        session = CommandSession(ToolingContext(terminal, Process(terminal, clock), clock, arguments.jobs, os.environ, arguments.keep_going), arguments.json, Application.parsers)
 
         try:
             result = command.run(arguments, session)
@@ -117,6 +117,15 @@ class Application:
             sub.set_defaults(command_path=command.PATH)
             commands[command.PATH] = command
         return parser, commands
+
+    @staticmethod
+    def parsers() -> dict[tuple[str, ...], argparse.ArgumentParser]:
+        """A parser of each command of the tree with its own arguments alone, by the words of the command."""
+        parsers = {}
+        for command_class in CommandTree.COMMANDS:
+            parsers[command_class.PATH] = argparse.ArgumentParser(add_help=False)
+            command_class().configure(parsers[command_class.PATH])
+        return parsers
 
     @staticmethod
     def global_options(parser: argparse.ArgumentParser, default: object) -> None:

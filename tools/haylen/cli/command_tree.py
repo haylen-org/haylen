@@ -30,6 +30,7 @@ from haylen.cli.commands.content_publish import ContentPublishCommand
 from haylen.cli.commands.content_verify import ContentVerifyCommand
 from haylen.cli.commands.devices import DevicesCommand
 from haylen.cli.commands.doctor import DoctorCommand
+from haylen.cli.commands.engine_api import EngineApiCommand
 from haylen.cli.commands.engine_bench import EngineBenchCommand
 from haylen.cli.commands.engine_build import EngineBuildCommand
 from haylen.cli.commands.engine_clean import EngineCleanCommand
@@ -69,7 +70,7 @@ class CommandTree:
         ): "Bake the assets of an app ahead of time, such as the convex hulls of the colliders of its models, their pieces, their impostors, their lightmaps and the navigation meshes of their ground.",
         (
             "engine",
-        ): "Configure, build, test, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, check its commit messages, and check that other projects consume it.",
+        ): "Configure, build, test, benchmark, fuzz, measure, format and clean the engine itself, generate its plugin contract, keep the list of its public API, check its commit messages, and check that other projects consume it.",
         ("content",): "Build, verify, inspect, compare and publish the protected releases of an app, and show its keys.",
         ("plugin",): "Add, update, remove and list the plugins of an app and run the commands that they add, and create, test and package a plugin.",
         ("project",): "Inspect the resolved project of an app.",
@@ -129,6 +130,7 @@ class CommandTree:
         EngineFormatCommand,
         EngineTidyCommand,
         EngineContractCommand,
+        EngineApiCommand,
         EngineCommitsCommand,
         EngineCleanCommand,
         EngineToolsCommand,
