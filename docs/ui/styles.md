@@ -202,7 +202,7 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.column{gap = 12,
     ui.button{text = 'Curve', style = {
-        transition = {duration = 'motion.short', easing = 'motion.emphasized'},
+        transition = {duration = 'motion.short', ease = 'motion.emphasized'},
         hovered = {background = 'accentHover', transform = {scale = 1.04}},
         pressed = {transform = {scale = 0.96}},
     }},
@@ -248,7 +248,7 @@ The keys `appear` and `disappear` hold the look that a node comes from when it s
 local ui = require('haylen.ui')
 
 local toast = {
-    transition = {duration = 'motion.medium', easing = 'motion.decelerate'},
+    transition = {duration = 'motion.medium', ease = 'motion.decelerate'},
     appear = {opacity = 0, transform = {translateY = 16}},
     disappear = {opacity = 0, transform = {scale = 0.9}},
 }
@@ -277,7 +277,7 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.card{id = 'saved', style = {
     -- The card tells the person that the save worked, so its motion is essential and fades under reduced motion.
-    transition = {duration = 'motion.medium', easing = 'motion.decelerate', motion = 'essential'},
+    transition = {duration = 'motion.medium', ease = 'motion.decelerate', motion = 'essential'},
     appear = {opacity = 0, transform = {translateY = 16}},
 }, ui.label{text = 'Saved'}})
 ```
@@ -406,7 +406,7 @@ A switch draws again only the kinds of nodes that read a value that changed: eac
 ```lua
 local ui = require('haylen.ui')
 
-ui.setTheme('light', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
+ui.setTheme('light', {transition = {duration = 'motion.medium', ease = 'motion.emphasized'}})
 ```
 
 ### Forced colors

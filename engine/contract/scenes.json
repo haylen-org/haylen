@@ -736,7 +736,7 @@
               "documentation": "How long the transition plays, on real time."
             },
             {
-              "name": "easing",
+              "name": "ease",
               "type": "string",
               "documentation": "The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own."
             },

@@ -678,7 +678,7 @@ local control = editor
 local glide
 
 local function inspect(point)
-    glide = graphics3d.newCameraTransition(camera, {duration = 0.8, easing = 'cubicInOut'})
+    glide = graphics3d.newCameraTransition(camera, {duration = 0.8, ease = 'cubicInOut'})
     camera:lookAt(point)
     control = graphics3d.newOrbitControl(camera, {target = point})
 end

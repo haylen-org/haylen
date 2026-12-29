@@ -15,7 +15,7 @@ ThemeTokens.code = [[
 ui.addTheme({name = 'tokens', palette = {brand = '#FF2F6FDE'},
     colors = {accent = 'palette.brand'},
     tokens = {density = 'compact', space = {medium = 12}, elevation = {['2'] = {key = {y = 6, blur = 14, opacity = 0.4}, tint = 0.08}}}})
-ui.setTheme('tokens', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
+ui.setTheme('tokens', {transition = {duration = 'motion.medium', ease = 'motion.emphasized'}})
 ui.card{style = {background = 'palette.brand', padding = 'space.medium', radius = 'radius.large', elevation = 'elevation.2'}}
 ui.label{text = 'Title', style = {font = 'type.titleLarge'}, maxTextScale = 1.5}]]
 
@@ -188,7 +188,7 @@ function ThemeTokens:apply()
     end
     ui.addTheme(definition, {base = base, owner = self})
     ui.setForcedColors(values.look == 'forced' and ThemeTokens.forcedColors or 'system')
-    ui.setTheme(definition.name, {transition = values.animated and {duration = 'motion.medium', easing = 'motion.emphasized'} or 'none'})
+    ui.setTheme(definition.name, {transition = values.animated and {duration = 'motion.medium', ease = 'motion.emphasized'} or 'none'})
     self:set('file', {text = StylePlayground.describe(definition, '')})
     self:status(string.format('The theme "' .. definition.name .. '" starts from "%s" with the %s palette, a %s density and the %s elevation.', base, values.palette, values.density, values.elevation))
 end

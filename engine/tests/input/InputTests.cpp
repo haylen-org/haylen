@@ -318,15 +318,15 @@ TEST_F(InputTest, GamepadEdgesAxesAndDeadzones) {
     EXPECT_NEAR(input.getGamepadStick(0, haylen::input::GamepadStick::Left).x, 0.5F, 1e-5F);
     EXPECT_EQ(input.getGamepadStick(0, haylen::input::GamepadStick::Right), haylen::math::Vec2{});
 
-    input.setGamepadDeadzone(0.7F);
-    EXPECT_EQ(input.getGamepadDeadzone(), 0.7F);
+    input.setGamepadDeadZone(0.7F);
+    EXPECT_EQ(input.getGamepadDeadZone(), 0.7F);
     EXPECT_EQ(input.getGamepadStick(0, haylen::input::GamepadStick::Left), haylen::math::Vec2{});
 
     // A negative dead zone would move a resting stick, and one of 1 or more would silence every axis.
-    EXPECT_THROW(input.setGamepadDeadzone(-0.1F), std::invalid_argument);
-    EXPECT_THROW(input.setGamepadDeadzone(1.0F), std::invalid_argument);
-    EXPECT_THROW(input.setGamepadDeadzone(std::numeric_limits<float>::quiet_NaN()), std::invalid_argument);
-    EXPECT_EQ(input.getGamepadDeadzone(), 0.7F);
+    EXPECT_THROW(input.setGamepadDeadZone(-0.1F), std::invalid_argument);
+    EXPECT_THROW(input.setGamepadDeadZone(1.0F), std::invalid_argument);
+    EXPECT_THROW(input.setGamepadDeadZone(std::numeric_limits<float>::quiet_NaN()), std::invalid_argument);
+    EXPECT_EQ(input.getGamepadDeadZone(), 0.7F);
 
     EXPECT_FALSE(input.getGamepad(7).connected);
     EXPECT_FALSE(input.isGamepadDown(7, GamepadButton::South));

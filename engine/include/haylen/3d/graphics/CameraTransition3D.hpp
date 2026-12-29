@@ -14,7 +14,7 @@ class CameraTransition3D final {
     // The seconds that the transition takes and the curve of its blend.
     struct Options {
         float duration = 0.6F;
-        math::Easing::Type easing = math::Easing::Type::SineInOut;
+        math::Easing::Type ease = math::Easing::Type::SineInOut;
     };
 
     // Keeps the position, the turn, the lens and the exposure of the camera to start from. Throws `std::invalid_argument` for a duration that is not a finite number above 0.

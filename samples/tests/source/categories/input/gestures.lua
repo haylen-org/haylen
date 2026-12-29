@@ -73,9 +73,9 @@ end
 
 function Gestures:describe(gesture)
     if gesture.type == 'swipe' then
-        return string.format('Swipe by %+.0f, %+.0f', gesture.dx, gesture.dy)
+        return string.format('Swipe by %+.0f, %+.0f', gesture.deltaX, gesture.deltaY)
     elseif gesture.type == 'pinch' then
-        return string.format('Pinch to a scale of %.2f, turned %.0f degrees and moved %+.0f, %+.0f', gesture.scale, math.deg(gesture.rotation), gesture.dx, gesture.dy)
+        return string.format('Pinch to a scale of %.2f, turned %.0f degrees and moved %+.0f, %+.0f', gesture.scale, math.deg(gesture.rotation), gesture.deltaX, gesture.deltaY)
     end
     return string.format('%s at %.0f, %.0f', Gestures.names[gesture.type], gesture.x, gesture.y)
 end
@@ -101,9 +101,9 @@ function Gestures:update(dt)
             if gesture.type == 'pinch' then
                 self.scale = math.max(0.3, math.min(4, self.baseScale * gesture.scale))
                 self.angle = self.baseAngle + gesture.rotation
-                self.offsetX, self.offsetY = self.baseX + gesture.dx, self.baseY + gesture.dy
+                self.offsetX, self.offsetY = self.baseX + gesture.deltaX, self.baseY + gesture.deltaY
             else
-                self.markers[#self.markers + 1] = {type = gesture.type, x = x, y = y, dx = gesture.dx, dy = gesture.dy, age = 0}
+                self.markers[#self.markers + 1] = {type = gesture.type, x = x, y = y, dx = gesture.deltaX, dy = gesture.deltaY, age = 0}
                 self.journal:add(self:describe(gesture), kColors[gesture.type])
             end
             if gesture.type == 'doubleTap' then

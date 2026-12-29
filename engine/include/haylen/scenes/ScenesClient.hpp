@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `5d2d775a0e0bf34f41f8d6637610aed6c8b3131c9ddcc36ebcf36cfd12aa236d`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `eb211e70aa910e2e3711e5269943328fa95c50fd1ad9e22ad9a05c322dd5011a`.
 #pragma once
 
 #include <cstdint>
@@ -58,7 +58,7 @@ class ScenesClient final {
         haylen::core::Variant parameters{};
         std::string_view transition{};
         float seconds{};
-        std::string_view easing{};
+        std::string_view ease{};
         TransitionClient custom{};
         bool inputDuringChange{};
         haylen::core::MotionReduction motionReduction{};
@@ -73,7 +73,7 @@ class ScenesClient final {
             result.parameters = haylen::core::ContractValues::toC(value.parameters);
             result.transition = haylen::core::ContractValues::toC(value.transition);
             result.seconds = value.seconds;
-            result.easing = haylen::core::ContractValues::toC(value.easing);
+            result.ease = haylen::core::ContractValues::toC(value.ease);
             result.custom = value.custom.getObject();
             result.inputDuringChange = value.inputDuringChange;
             result.motionReduction = static_cast<std::uint32_t>(value.motionReduction);
@@ -86,7 +86,7 @@ class ScenesClient final {
             result.parameters = haylen::core::ContractValues::fromC(value.parameters);
             result.transition = haylen::core::ContractValues::fromC(value.transition);
             result.seconds = value.seconds;
-            result.easing = haylen::core::ContractValues::fromC(value.easing);
+            result.ease = haylen::core::ContractValues::fromC(value.ease);
             result.custom = TransitionClient(value.custom);
             result.inputDuringChange = value.inputDuringChange;
             result.motionReduction = static_cast<haylen::core::MotionReduction>(value.motionReduction);

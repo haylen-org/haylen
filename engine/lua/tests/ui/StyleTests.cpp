@@ -92,7 +92,7 @@ TEST_F(StyleTest, SwitchesThemesThroughATransitionFromLua) {
     frames(2);
     EXPECT_EQ(getFixture().lua("return ui.themeToken('palette.brand'):toHex()"), "#FF00C800");
 
-    getFixture().runLua("ui.setTheme('ocean', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})");
+    getFixture().runLua("ui.setTheme('ocean', {transition = {duration = 'motion.medium', ease = 'motion.emphasized'}})");
     frames(2);
     EXPECT_TRUE(getUi().isThemeMoving());
     frames(60);
@@ -127,7 +127,7 @@ TEST_F(StyleTest, DrawsThePaletteOfAThemeThatTheSameUpdateSwitchesTo) {
         scene.push({enter = function(self)
             self.gui = ui.mount(ui.row{id = 'box', width = 100, height = 100, style = {background = 'palette.brand'}}, {placement = 'screen', owner = self})
             ui.addTheme({name = 'brand', palette = {brand = '#FF00C800'}})
-            ui.setTheme('brand', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
+            ui.setTheme('brand', {transition = {duration = 'motion.medium', ease = 'motion.emphasized'}})
         end})
     )");
     // clang-format on
@@ -146,7 +146,7 @@ TEST_F(StyleTest, DrawsThePaletteOfAThemeThatTheSameUpdateSwitchesTo) {
 TEST_F(StyleTest, MovesStylesThroughTransitionsFromLua) {
     const haylen::math::Color blue = haylen::math::Color::fromRgba8(0, 0, 200);
     const haylen::math::Color green = haylen::math::Color::fromRgba8(0, 200, 0);
-    getFixture().runLua("ui = require('haylen.ui') linear = {duration = 0.2, easing = {0, 0, 1, 1}} gui = ui.mount(ui.column{id = 'list', padding = 100, animateLayout = true, ui.button{id = 'go', text = 'Go', transitionId = 'hero', style = {background = '#FF0000C8', transition = linear}}}, {placement = 'screen'})");
+    getFixture().runLua("ui = require('haylen.ui') linear = {duration = 0.2, ease = {0, 0, 1, 1}} gui = ui.mount(ui.column{id = 'list', padding = 100, animateLayout = true, ui.button{id = 'go', text = 'Go', transitionId = 'hero', style = {background = '#FF0000C8', transition = linear}}}, {placement = 'screen'})");
     frames(2);
     EXPECT_TRUE(drawsColor(blue));
 
@@ -160,7 +160,7 @@ TEST_F(StyleTest, MovesStylesThroughTransitionsFromLua) {
     EXPECT_EQ(getFixture().lua("return gui:get('list').animateLayout"), "true");
     EXPECT_EQ(getFixture().lua("return gui:get('go').transitionId"), "hero");
     EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transition = 'motion.slow'})"), R"(error: test:1: The property "style.transition" of a "button" must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".)");
-    EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transition = {spring = 'motion.snappy', duration = 0.2}})"), R"(error: test:1: The property "style.transition" of a "button" takes a "duration" and an "easing", or a "spring", which has no duration of its own.)");
+    EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transition = {spring = 'motion.snappy', duration = 0.2}})"), R"(error: test:1: The property "style.transition" of a "button" takes a "duration" and an "ease", or a "spring", which has no duration of its own.)");
     EXPECT_EQ(getFixture().lua("gui:setStyle('go', {transform = {scale = 2, scaleX = 1}})"), R"(error: test:1: The property "style.transform" of a "button" takes either "scale" or "scaleX" and "scaleY".)");
     EXPECT_EQ(getFixture().lua("gui:set('list', {animateLayout = 'fast'})"), R"(error: test:1: The property "animateLayout" of a "column" must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".)");
 }

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 599 of the contract.
+The engine follows version 600 of the contract.
 
 ## The context ai
 
@@ -9452,8 +9452,8 @@ Settings of the input, each beside whether it is set.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `hasGamepadDeadzone` | `bool` | Whether `gamepadDeadzone` is set. |
-| `gamepadDeadzone` | `f32` | How far a stick or a trigger moves before the input reads it, from 0 to below 1. |
+| `hasGamepadDeadZone` | `bool` | Whether `gamepadDeadZone` is set. |
+| `gamepadDeadZone` | `f32` | How far a stick or a trigger moves before the input reads it, from 0 to below 1. |
 | `hasScrollSpeed` | `bool` | Whether `scrollSpeed` is set. |
 | `scrollSpeed` | `f32` | The number that multiplies every scroll of the wheels and the trackpads, above 0. |
 | `hasMouseAsTouch` | `bool` | Whether `mouseAsTouch` is set. |
@@ -20276,7 +20276,7 @@ How a change of the stack plays.
 | `parameters` | `variant` | The value that the load and enter hooks of the next scene receive. |
 | `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one or whose `custom` transition gives it. |
 | `seconds` | `f32` | How long the transition plays, on real time. |
-| `easing` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
+| `ease` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
 | `custom` | `taken object<Transition> or none` | A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `easing`, or none for a change that names its effect. |
 | `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene. Without it, a change holds the input back until the next scene entered and the effect begins to reveal it, or until its end for an effect that shows both scenes. |
 | `motionReduction` | `enum<core.MotionReduction>` | What the transition does while the system asks for reduced motion, which the change reads when it starts. |

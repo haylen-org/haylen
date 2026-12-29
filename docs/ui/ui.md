@@ -864,7 +864,7 @@ A theme also holds tokens: a palette of named colors, spaces, radii, levels of e
 local ui = require('haylen.ui')
 
 ui.addTheme({name = 'brand', palette = {brand = '#FF2F6FDE'}, colors = {accent = 'palette.brand'}, tokens = {density = 'compact'}})
-ui.setTheme('brand', {transition = {duration = 'motion.medium', easing = 'motion.emphasized'}})
+ui.setTheme('brand', {transition = {duration = 'motion.medium', ease = 'motion.emphasized'}})
 local card = ui.card{style = {padding = 'space.medium', radius = 'radius.large', elevation = 'elevation.2'}}
 ```
 

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `838439836a99f6130226c948077f0ddac051d9f7916ebbffcfd586a5f8521f21`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a87bf513dc36c53497214d12e06abf2275deb9908f8c76cdbed98bb9210406fb`.
 #pragma once
 
 #include <cstdint>
@@ -99,8 +99,8 @@ class SettingsClient final {
         static constexpr std::uint64_t kType = HAYLEN_INPUT_SETTINGS_VALUES_TYPE;
         static constexpr std::string_view kTypeName = "haylen.input.Settings.Values";
 
-        bool hasGamepadDeadzone{};
-        float gamepadDeadzone{};
+        bool hasGamepadDeadZone{};
+        float gamepadDeadZone{};
         bool hasScrollSpeed{};
         float scrollSpeed{};
         bool hasMouseAsTouch{};
@@ -114,8 +114,8 @@ class SettingsClient final {
             HaylenInputSettingsValues result{};
             result.header.type = kType;
             result.header.next = value.next;
-            result.hasGamepadDeadzone = value.hasGamepadDeadzone;
-            result.gamepadDeadzone = value.gamepadDeadzone;
+            result.hasGamepadDeadZone = value.hasGamepadDeadZone;
+            result.gamepadDeadZone = value.gamepadDeadZone;
             result.hasScrollSpeed = value.hasScrollSpeed;
             result.scrollSpeed = value.scrollSpeed;
             result.hasMouseAsTouch = value.hasMouseAsTouch;
@@ -127,8 +127,8 @@ class SettingsClient final {
         }
         [[nodiscard]] static Values fromC(const HaylenInputSettingsValues& value) noexcept {
             Values result;
-            result.hasGamepadDeadzone = value.hasGamepadDeadzone;
-            result.gamepadDeadzone = value.gamepadDeadzone;
+            result.hasGamepadDeadZone = value.hasGamepadDeadZone;
+            result.gamepadDeadZone = value.gamepadDeadZone;
             result.hasScrollSpeed = value.hasScrollSpeed;
             result.scrollSpeed = value.scrollSpeed;
             result.hasMouseAsTouch = value.hasMouseAsTouch;

@@ -52,7 +52,7 @@ Physics has a table of its own with many more details, from fast bodies that pas
 | A key stays held after the window loses the focus | Nothing to do: every key, button and touch [ends there](../input/input.md#frame-timing) | `INP-001` |
 | Three keys held together do not all arrive | Most keyboards cannot report every combination, so let the person [change the keys](../input/input.md#remapping) | `INP-001`, `INP-007` |
 | Each maker of gamepads orders the buttons in its own way | Nothing to do: each platform gives its gamepads in one [standard layout](../input/input.md#gamepads), named by place | `INP-005` |
-| A stick moves although nobody touches it | [`input.setGamepadDeadzone`](../lua-api/input.md#inputsetgamepaddeadzonedeadzone) | `INP-005` |
+| A stick moves although nobody touches it | [`input.setGamepadDeadZone`](../lua-api/input.md#inputsetgamepaddeadzonedeadzone) | `INP-005` |
 | A press gets lost or counts twice in fixed steps | [`input.stepPressed`](../lua-api/input.md#inputsteppressedaction) and [`input.consumePress`](../lua-api/input.md#inputconsumepressaction) | `INP-010` |
 | A jump pressed just before landing is ignored | The `buffer` of an [action](../input/input.md#frame-timing) | `INP-010` |
 | Code for a mouse does not run on a touch screen, or the other way | [`input.setTouchAsMouse` and `input.setMouseAsTouch`](../input/input.md#touch) | `INP-002`, `INP-003` |

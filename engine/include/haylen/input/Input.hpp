@@ -200,9 +200,9 @@ class Input final {
     void forEachSettings(const std::function<void(const Settings& added)>& function) const;
 
     // Takes a dead zone from 0 to below 1 and throws `std::invalid_argument` for any other value.
-    void setGamepadDeadzone(float value);
-    [[nodiscard]] float getGamepadDeadzone() const {
-        return findSetting(&Settings::gamepadDeadzone).value_or(deadzone);
+    void setGamepadDeadZone(float value);
+    [[nodiscard]] float getGamepadDeadZone() const {
+        return findSetting(&Settings::gamepadDeadZone).value_or(deadzone);
     }
 
     // Multiplies every scroll of the wheels and the trackpads before the app and the UI see it, 1 by default. Throws `std::invalid_argument` for a value that is not positive and finite.
@@ -298,14 +298,14 @@ class Input final {
 
     static const GamepadState kDisconnectedGamepad;
 
-    static void requireGamepadDeadzone(float value);
+    static void requireGamepadDeadZone(float value);
     static void requireScrollSpeed(float value);
 
     core::Signal<const platform::Event&> listeners;
 
     [[nodiscard]] static std::size_t keyIndex(Key key) noexcept;
     [[nodiscard]] static std::size_t buttonIndex(MouseButton button) noexcept;
-    [[nodiscard]] static float applyDeadzone(float value, float threshold) noexcept;
+    [[nodiscard]] static float applyDeadZone(float value, float threshold) noexcept;
 
     void handleTouches(const platform::Event& event, const graphics::Viewport& viewport);
     void addDisplayScroll(const std::string& display, math::Vec2 scroll);

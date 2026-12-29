@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6d72ed8ed1ed58c27d83c5419ed00cc28be20ec46ab7d39c20edb48e748d5064`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `edd2a45ef468e83c196022d2d4571f75d88f742edb45d91843056e91f83b0287`.
 #pragma once
 
 #include <exception>
@@ -329,8 +329,8 @@ class ScriptedScenesProvider final : public haylen::scenes::ScenesProvider, publ
         lua_setfield(L, -2, "transition");
         haylen::lua::Stack::push(L, value.seconds);
         lua_setfield(L, -2, "seconds");
-        haylen::lua::Stack::push(L, value.easing);
-        lua_setfield(L, -2, "easing");
+        haylen::lua::Stack::push(L, value.ease);
+        lua_setfield(L, -2, "ease");
         haylen::lua::ContractValues::pushObject(L, value.custom.getObject(), "haylen.scenes.Transition");
         lua_setfield(L, -2, "custom");
         haylen::lua::Stack::push(L, value.inputDuringChange);

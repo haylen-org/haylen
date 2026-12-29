@@ -3025,7 +3025,7 @@ Returns a new `CameraTransition3D` that starts from the position, the turn, the 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `duration` | number | `0.6` | The seconds that the transition takes, above 0. Another value raises `The duration of a camera transition must be a finite number above 0.` |
-| `easing` | string | `'sineInOut'` | The name of the [easing](math.md#easing) of the blend. |
+| `ease` | string | `'sineInOut'` | The name of the [easing](math.md#easing) of the blend. |
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

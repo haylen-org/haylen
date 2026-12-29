@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2119507219f79e111bc7de41d260edfd329e3733cdb30483e77dc84eb8600bc6`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4323ae7e67f1545c44d70b8122684164640ff91778391212c453be14d45882e9`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -423,8 +423,8 @@ static const uint64_t HAYLEN_INPUT_SETTINGS_GESTURES_TYPE = 0x29BCA19E6CCC36B9UL
 // Settings of the input, each beside whether it is set.
 typedef struct HaylenInputSettingsValues {
     HaylenStruct header;
-    bool hasGamepadDeadzone;
-    float gamepadDeadzone;
+    bool hasGamepadDeadZone;
+    float gamepadDeadZone;
     bool hasScrollSpeed;
     float scrollSpeed;
     bool hasMouseAsTouch;

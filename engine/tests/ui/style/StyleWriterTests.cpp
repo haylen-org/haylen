@@ -41,7 +41,7 @@ TEST_F(StyleWriterTest, WritesEveryValueThatTheReaderReadsBack) {
         "opacity": 0.5, "tint": "#FF102030",
         "transform": {"translateX": 4, "translateY": -2, "scaleX": 1.5, "scaleY": 0.5},
         "transition": {"spring": "motion.snappy", "delay": "motion.short", "motion": "essential"},
-        "transitions": {"background": 0.2, "opacity": {"duration": "motion.long", "easing": [0.2, 0, 0.4, 1], "delay": 0.1}},
+        "transitions": {"background": 0.2, "opacity": {"duration": "motion.long", "ease": [0.2, 0, 0.4, 1], "delay": 0.1}},
         "filter": [{"blur": 4}, {"hueRotate": -1.5}, {"dropShadow": {"x": 1, "y": 2, "blur": 3, "color": "shadow"}}],
         "backdrop": {"blur": 20, "saturation": 1.4, "rim": 0.5, "tint": "#40FFFFFF"},
         "blendMode": "multiply",
@@ -75,7 +75,7 @@ TEST_F(StyleWriterTest, KeepsTheNamesOfThemeColorsAndTokens) {
     EXPECT_EQ(written.at("radius"), "radius.small");
     EXPECT_EQ(written.at("color"), "palette.ocean");
     EXPECT_EQ(written.at("transition").at("duration"), "motion.short");
-    EXPECT_EQ(written.at("transition").at("easing"), "motion.standard");
+    EXPECT_EQ(written.at("transition").at("ease"), "motion.standard");
 }
 
 TEST_F(StyleWriterTest, WritesAColorThatEightBitsHoldAsHex) {

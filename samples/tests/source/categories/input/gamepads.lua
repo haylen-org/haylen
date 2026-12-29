@@ -21,7 +21,7 @@ local x, y = input.gamepadStick('left', 2)
 local jump = input.gamepadPressed('south', 2)
 local brake = input.gamepadAxis('leftTrigger', 2)
 input.rumble(2, {low = 0.7, high = 0.7, seconds = 0.4})
-input.setGamepadDeadzone(0.2)]]
+input.setGamepadDeadZone(0.2)]]
 
 local kButtons = {'south', 'east', 'west', 'north', 'leftShoulder', 'rightShoulder', 'leftStick', 'rightStick', 'back', 'start', 'guide', 'dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight'}
 local kFace = {north = {0, -1}, south = {0, 1}, west = {-1, 0}, east = {1, 0}}
@@ -37,7 +37,7 @@ local kChoices = {{id = 'system', text = 'As the system tells'}, {id = 'letters'
 local kRumbles = {{id = 'low', text = 'Low motor', low = 1, high = 0}, {id = 'high', text = 'High motor', low = 0, high = 1}, {id = 'both', text = 'Both motors', low = 0.7, high = 0.7}}
 
 function Gamepads:enter()
-    self.defaultDeadzone = input.gamepadDeadzone()
+    self.defaultDeadzone = input.gamepadDeadZone()
 
     -- The gestures of the system would delay or keep a press of a button such as Options, and the test shows every press.
     self.defaultGestures = window.systemGestures()
@@ -62,7 +62,7 @@ function Gamepads:enter()
         play = true,
         controls = {
             ui.formField{label = 'Dead zone of every stick and axis', ui.slider{id = 'deadzone', min = 0, max = 0.9, step = 0.05, value = self.defaultDeadzone, showValue = true, onChange = function(event)
-                input.setGamepadDeadzone(event.value)
+                input.setGamepadDeadZone(event.value)
             end}},
             ui.label{text = 'Movement inside the dead zone reads 0 and does not make the gamepad the last device. The rest is rescaled to the full range, and sticks apply it to their radius, which keeps diagonals smooth.', color = 'textMuted', font = 'caption'},
             ui.formField{label = 'Labels of the gamepad in hand', ui.combo{id = 'labels', items = kChoices, selected = 'system', onChange = function(event) self:mapLabels(event.selected) end}},
@@ -108,7 +108,7 @@ end
 
 function Gamepads:exit()
     Gamepads.super.exit(self)
-    input.setGamepadDeadzone(self.defaultDeadzone)
+    input.setGamepadDeadZone(self.defaultDeadzone)
     window.setSystemGestures(self.defaultGestures)
 end
 
@@ -152,14 +152,14 @@ function Gamepads:update(dt)
         Gamepads.super.cancel(self)
     end
     local count = connected == 0 and 'No gamepad is connected' or (connected == 1 and '1 gamepad is connected' or connected .. ' gamepads are connected')
-    self:status(string.format('%s, the dead zone is %.2f, and the last input came from %s.', count, input.gamepadDeadzone(), prompts.lastDevice()))
+    self:status(string.format('%s, the dead zone is %.2f, and the last input came from %s.', count, input.gamepadDeadZone(), prompts.lastDevice()))
 end
 
 function Gamepads:drawStick(index, side, x, y, radius)
     local sx, sy = input.gamepadStick(side, index)
     local clicked = input.gamepadDown(side .. 'Stick', index)
     graphics2d.drawShape({x - radius, y - radius, radius * 2, radius * 2}, {kind = 'ellipse', color = kGroove, borderWidth = 3, borderColor = clicked and Test.warm or Test.line, layer = 1})
-    local zone = radius * input.gamepadDeadzone()
+    local zone = radius * input.gamepadDeadZone()
     if zone > 1 then
         graphics2d.drawShape({x - zone, y - zone, zone * 2, zone * 2}, {kind = 'ellipse', color = '#00000000', borderWidth = 2, borderColor = Test.muted, layer = 2})
     end

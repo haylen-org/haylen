@@ -423,7 +423,7 @@ core::Json StyleWriter::writeOutline(const BoxStyle::Outline& outline) {
     return {{"width", outline.width}, {"color", writeColor(outline.color)}, {"style", core::EnumNames<graphics2d::Box2D::BorderStyle>::name(outline.style)}, {"offset", outline.offset}};
 }
 
-// A transition of no motion reads as `none`, a spring as the spring of the theme it names or its numbers, and a curve as its duration, its easing and its delay, each the motion token it names or its numbers.
+// A transition of no motion reads as `none`, a spring as the spring of the theme it names or its numbers, and a curve as its duration, its ease and its delay, each the motion token it names or its numbers.
 core::Json StyleWriter::writeTransition(const Transition& transition) {
     if (transition == Transition{}) {
         return StyleReader::kNone;
@@ -443,10 +443,10 @@ core::Json StyleWriter::writeTransition(const Transition& transition) {
             out["duration"] = transition.duration;
         }
 
-        if (transition.easingToken) {
-            out["easing"] = toMotionName(core::EnumNames<Theme::Easing>::name(*transition.easingToken));
+        if (transition.easeToken) {
+            out["ease"] = toMotionName(core::EnumNames<Theme::Easing>::name(*transition.easeToken));
         } else {
-            out["easing"] = core::Json::array({transition.easing.x1, transition.easing.y1, transition.easing.x2, transition.easing.y2});
+            out["ease"] = core::Json::array({transition.ease.x1, transition.ease.y1, transition.ease.x2, transition.ease.y2});
         }
     }
 

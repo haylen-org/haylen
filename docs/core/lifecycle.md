@@ -1292,7 +1292,7 @@ class Overview final : public haylen::scenes::SceneTypeProvider {
 
 void openOverview(haylen::core::Engine& engine, Overview& overview, HaylenOwner owner) {
     engine.getClient<haylen::scenes::SceneTypesClient>().add("maps.Overview", overview.getClient(), owner);
-    static_cast<void>(engine.getClient<haylen::scenes::ScenesClient>().push("maps.Overview", {.transition = "fade", .seconds = 0.5F, .easing = "quadOut", .owner = owner}));
+    static_cast<void>(engine.getClient<haylen::scenes::ScenesClient>().push("maps.Overview", {.transition = "fade", .seconds = 0.5F, .ease = "quadOut", .owner = owner}));
 }
 ```
 

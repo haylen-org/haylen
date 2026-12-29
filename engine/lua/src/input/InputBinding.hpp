@@ -49,9 +49,9 @@ class InputBinding final {
     static constexpr std::array<std::string_view, 1> kGlyphOptions{"gamepad"};
     static constexpr std::array<std::string_view, 4> kGamepadMappingOptions{"vendor", "product", "labels", "owner"};
     static constexpr std::array<std::string_view, 1> kMouseDeltaOptions{"raw"};
-    static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "dx", "dy", "scale", "rotation"};
+    static constexpr std::array<std::string_view, 7> kGestureKeys{"type", "x", "y", "deltaX", "deltaY", "scale", "rotation"};
     static constexpr std::array<std::string_view, 10> kGestureFields{"tapMaxDuration", "tapMaxMovement", "doubleTapInterval", "doubleTapDistance", "doubleClickInterval", "doubleClickDistance", "longPressDuration", "swipeMinDistance", "swipeMaxDuration", "mouse"};
-    static constexpr std::array<std::string_view, 5> kSettingFields{"gamepadDeadzone", "scrollSpeed", "mouseAsTouch", "touchAsMouse", "gestures"};
+    static constexpr std::array<std::string_view, 5> kSettingFields{"gamepadDeadZone", "scrollSpeed", "mouseAsTouch", "touchAsMouse", "gestures"};
 
     // The motors of a rumble that a table of the options of a rumble names.
     struct Rumble {
@@ -123,8 +123,8 @@ class InputBinding final {
     static int gamepadAxis(lua_State* L);
     static int gamepadStick(lua_State* L);
     static int findGamepadPress(lua_State* L);
-    static int setGamepadDeadzone(lua_State* L);
-    static int gamepadDeadzone(lua_State* L);
+    static int setGamepadDeadZone(lua_State* L);
+    static int gamepadDeadZone(lua_State* L);
     static int setScrollSpeed(lua_State* L);
     static int scrollSpeed(lua_State* L);
     static int lastDevice(lua_State* L);

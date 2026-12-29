@@ -810,12 +810,12 @@ TEST_F(UiServicesTest, MovesTheStylePropertiesOfAKindOfAPluginThroughItsTransiti
     GaugeKind& kind = gaugeKind.emplace(addDialType());
     const std::array<HaylenString, 1> parts{core::ContractValues::toC(std::string_view("track"))};
     const core::Variant properties = toVariant(R"({"needle": "#FF2E9E62", "needleWidth": 4})");
-    const core::Variant styles = toVariant(R"({"style": {"transitions": {"needleWidth": {"duration": 0.2, "easing": [0, 0, 1, 1]}}}})");
+    const core::Variant styles = toVariant(R"({"style": {"transitions": {"needleWidth": {"duration": 0.2, "ease": [0, 0, 1, 1]}}}})");
     const HaylenHandle handle = kinds.add("gauge", {.type = kind.type, .parts = parts, .styleProperties = properties, .styles = styles}, kind.getClient(), test::Owners::make(getEngine()));
 
     auto gui = mount(R"({"kind": "column", "align": "start", "children": [{"kind": "gauge", "id": "fuel"}]})");
     frames(2);
-    gui->set("fuel", core::Json::parse(R"({"style": {"properties": {"needle": "#FFC0392B", "needleWidth": 8}, "transition": {"duration": 0.2, "easing": [0, 0, 1, 1], "properties": ["needle"]}}})"));
+    gui->set("fuel", core::Json::parse(R"({"style": {"properties": {"needle": "#FFC0392B", "needleWidth": 8}, "transition": {"duration": 0.2, "ease": [0, 0, 1, 1], "properties": ["needle"]}}})"));
     frames(4);
     ASSERT_FALSE(kind.widths.empty());
     EXPECT_GT(kind.widths.back(), 4.0F);

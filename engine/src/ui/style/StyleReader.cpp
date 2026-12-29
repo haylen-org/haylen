@@ -621,7 +621,7 @@ void StyleReader::setTransition(MotionStyle& motion, std::string_view name, cons
 
 // A curve that names neither its duration nor its easing takes the `motion.medium` duration and the `motion.standard` easing of the theme.
 Transition StyleReader::readTransition(const PropertyReader& reader, std::string_view key, const core::Json& value) {
-    constexpr std::string_view kProblem = "must be \"none\", a number of seconds, a duration or a spring of the theme such as \"motion.short\" or \"motion.snappy\", or a table with \"duration\", \"delay\", \"easing\" or \"spring\" and \"motion\"";
+    constexpr std::string_view kProblem = "must be \"none\", a number of seconds, a duration or a spring of the theme such as \"motion.short\" or \"motion.snappy\", or a table with \"duration\", \"delay\", \"ease\" or \"spring\" and \"motion\"";
     Transition transition;
     if (value.is_string()) {
         return readTransitionText(reader, key, value.get_ref<const std::string&>());
@@ -629,7 +629,7 @@ Transition StyleReader::readTransition(const PropertyReader& reader, std::string
 
     if (value.is_number()) {
         transition.duration = readNumber(reader, key, value, kProblem, 0.0F);
-        transition.easingToken = Theme::Easing::Standard;
+        transition.easeToken = Theme::Easing::Standard;
         return transition;
     }
 
@@ -637,9 +637,9 @@ Transition StyleReader::readTransition(const PropertyReader& reader, std::string
         reader.fail(key, kProblem);
     }
 
-    reader.requireKeys(key, value, {"duration", "delay", "easing", "spring", "motion", "properties"});
-    if (value.contains("spring") && (value.contains("easing") || value.contains("duration"))) {
-        reader.fail(key, "takes a \"duration\" and an \"easing\", or a \"spring\", which has no duration of its own");
+    reader.requireKeys(key, value, {"duration", "delay", "ease", "spring", "motion", "properties"});
+    if (value.contains("spring") && (value.contains("ease") || value.contains("duration"))) {
+        reader.fail(key, "takes a \"duration\" and an \"ease\", or a \"spring\", which has no duration of its own");
     }
 
     if (const auto spring = value.find("spring"); spring != value.end()) {
@@ -647,7 +647,7 @@ Transition StyleReader::readTransition(const PropertyReader& reader, std::string
         transition.spring = readSpring(reader, key, *spring, transition);
     } else {
         transition.durationToken = Theme::Duration::Medium;
-        transition.easingToken = Theme::Easing::Standard;
+        transition.easeToken = Theme::Easing::Standard;
     }
 
     if (const auto duration = value.find("duration"); duration != value.end()) {
@@ -659,9 +659,9 @@ Transition StyleReader::readTransition(const PropertyReader& reader, std::string
         transition.delay = readSeconds(reader, key, *delay, transition.delayToken);
     }
 
-    if (const auto easing = value.find("easing"); easing != value.end()) {
-        transition.easingToken.reset();
-        transition.easing = readEasing(reader, key, *easing, transition);
+    if (const auto easing = value.find("ease"); easing != value.end()) {
+        transition.easeToken.reset();
+        transition.ease = readEasing(reader, key, *easing, transition);
     }
 
     if (const auto motion = value.find("motion"); motion != value.end()) {
@@ -685,7 +685,7 @@ Transition StyleReader::readTransitionText(const PropertyReader& reader, std::st
     Transition transition;
     if (const std::optional<Theme::Duration> duration = core::EnumNames<Theme::Duration>::fromName(name)) {
         transition.durationToken = duration;
-        transition.easingToken = Theme::Easing::Standard;
+        transition.easeToken = Theme::Easing::Standard;
         return transition;
     }
 
@@ -714,11 +714,11 @@ float StyleReader::readSeconds(const PropertyReader& reader, std::string_view ke
 
 // An easing is an easing of the theme or the four numbers of a cubic Bézier curve, whose x values lie from 0 to 1.
 Theme::Bezier StyleReader::readEasing(const PropertyReader& reader, std::string_view key, const core::Json& value, Transition& transition) {
-    constexpr std::string_view kProblem = "must give its easing as an easing of the theme such as \"motion.standard\", or as the four numbers x1, y1, x2 and y2 of a cubic Bézier curve whose x values lie from 0 to 1";
+    constexpr std::string_view kProblem = "must give its ease as an easing of the theme such as \"motion.standard\", or as the four numbers x1, y1, x2 and y2 of a cubic Bézier curve whose x values lie from 0 to 1";
     if (value.is_string()) {
         const std::string& text = value.get_ref<const std::string&>();
-        transition.easingToken = text.starts_with(Theme::kMotionPrefix) ? core::EnumNames<Theme::Easing>::fromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
-        if (!transition.easingToken) {
+        transition.easeToken = text.starts_with(Theme::kMotionPrefix) ? core::EnumNames<Theme::Easing>::fromName(std::string_view(text).substr(Theme::kMotionPrefix.size())) : std::nullopt;
+        if (!transition.easeToken) {
             reader.fail(key, kProblem);
         }
 

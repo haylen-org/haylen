@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b91f91cde6a2ff1fc67cd0647e01f44ea8c8f88d2f97105757d2e5da429e73c4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ac2fb85cc889517f6fffe86eb8f1614719b4b22b0a712c292ec32825d9dc8b89`.
 #pragma once
 
 #include <exception>
@@ -133,10 +133,10 @@ class ScriptedSettingsProvider final : public haylen::input::SettingsProvider, p
 
     static void pushInputSettingsValues(lua_State* L, const haylen::input::SettingsClient::Values& value) {
         lua_createtable(L, 0, 9);
-        haylen::lua::Stack::push(L, value.hasGamepadDeadzone);
-        lua_setfield(L, -2, "hasGamepadDeadzone");
-        haylen::lua::Stack::push(L, value.gamepadDeadzone);
-        lua_setfield(L, -2, "gamepadDeadzone");
+        haylen::lua::Stack::push(L, value.hasGamepadDeadZone);
+        lua_setfield(L, -2, "hasGamepadDeadZone");
+        haylen::lua::Stack::push(L, value.gamepadDeadZone);
+        lua_setfield(L, -2, "gamepadDeadZone");
         haylen::lua::Stack::push(L, value.hasScrollSpeed);
         lua_setfield(L, -2, "hasScrollSpeed");
         haylen::lua::Stack::push(L, value.scrollSpeed);
@@ -184,8 +184,8 @@ class ScriptedSettingsProvider final : public haylen::input::SettingsProvider, p
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::input::SettingsClient::Values result;
-        haylen::lua::ContractValues::readField(L, table, "hasGamepadDeadzone", [&] { result.hasGamepadDeadzone = haylen::lua::Stack::read<bool>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "gamepadDeadzone", [&] { result.gamepadDeadzone = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "hasGamepadDeadZone", [&] { result.hasGamepadDeadZone = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "gamepadDeadZone", [&] { result.gamepadDeadZone = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "hasScrollSpeed", [&] { result.hasScrollSpeed = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "scrollSpeed", [&] { result.scrollSpeed = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "hasMouseAsTouch", [&] { result.hasMouseAsTouch = haylen::lua::Stack::read<bool>(L, -1); });

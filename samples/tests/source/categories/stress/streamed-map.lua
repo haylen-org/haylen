@@ -176,7 +176,7 @@ function StreamedMap:steer(stage, dt)
     end
     local dragging = false
     if #touches == 1 and stage:contains({touches[1].startX, touches[1].startY}) then
-        dragging, dx, dy = true, touches[1].dx, touches[1].dy
+        dragging, dx, dy = true, touches[1].deltaX, touches[1].deltaY
     elseif self.mouseDrag then
         dragging, dx, dy = true, input.mouseDelta()
     end

@@ -149,7 +149,7 @@ TEST_F(InputTest, TracksTouches) {
 
     fixture.frames(1);
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, {130.0F, 200.0F}));
-    EXPECT_EQ(lua("local t = input.touches()[1] return t.dx .. ' ' .. t.startX .. ' ' .. t.phase .. ' ' .. tostring(t.duration > 0)"), "30.0 100.0 moved true");
+    EXPECT_EQ(lua("local t = input.touches()[1] return t.deltaX .. ' ' .. t.startX .. ' ' .. t.phase .. ' ' .. tostring(t.duration > 0)"), "30.0 100.0 moved true");
 
     // A window that changes moves the place of a finger that keeps still, which reports again as it moves.
     EXPECT_EQ(lua("return tostring(input.touches()[1].reported)"), "true");
@@ -159,7 +159,7 @@ TEST_F(InputTest, TracksTouches) {
     fixture.frames(1);
     EXPECT_EQ(lua("return tostring(input.touches()[1].reported) .. ' ' .. tostring(input.mouseReported())"), "false false");
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchMoved, {130.0F, 200.0F}));
-    EXPECT_EQ(lua("local t = input.touches()[1] return tostring(t.reported) .. ' ' .. t.dx .. ' ' .. tostring(input.mouseReported())"), "true 0.0 false");
+    EXPECT_EQ(lua("local t = input.touches()[1] return tostring(t.reported) .. ' ' .. t.deltaX .. ' ' .. tostring(input.mouseReported())"), "true 0.0 false");
 
     engine.handleEvent(makeTouchEvent(haylen::platform::Event::Type::TouchEnded, {130.0F, 200.0F}));
     EXPECT_EQ(lua("return input.touches()[1].phase"), "ended");
@@ -325,7 +325,7 @@ TEST_F(InputTest, ReadsGamepads) {
     EXPECT_EQ(lua("local x, y = input.gamepadStick('left', 2) return x .. ',' .. y"), "1.0,0.0");
     EXPECT_EQ(lua("return input.lastDevice()"), "gamepad");
 
-    lua("input.setGamepadDeadzone(0)");
+    lua("input.setGamepadDeadZone(0)");
     fixture.frames(1);
     EXPECT_EQ(lua("return input.gamepadAxis('rightTrigger', 2) > 0"), "true");
 
@@ -407,7 +407,7 @@ TEST_F(InputTest, DeliversInputToListenersInDesignCoordinates) {
     EXPECT_EQ(lua("return events[4].scrollX .. ' ' .. tostring(events[4].precise)"), "1.0 false");
     EXPECT_EQ(lua("local t = events[5].touches[1] return t.id .. ' ' .. t.x .. ' ' .. tostring(t.changed)"), "7 10.0 true");
     EXPECT_EQ(lua("return events[6].type .. ' ' .. tostring(events[6].modifiers)"), "mouseLeave nil") << "A change of the focus reaches the bus, not the listeners of the input.";
-    EXPECT_EQ(lua("local e = events[7] return e.x .. ',' .. e.y .. ' ' .. e.dx .. ',' .. e.dy .. ' ' .. tostring(e.button) .. ' ' .. tostring(e.modifiers.control and e.modifiers.alt)"), "60.0,80.0 6.0,-8.0 nil true");
+    EXPECT_EQ(lua("local e = events[7] return e.x .. ',' .. e.y .. ' ' .. e.deltaX .. ',' .. e.deltaY .. ' ' .. tostring(e.button) .. ' ' .. tostring(e.modifiers.control and e.modifiers.alt)"), "60.0,80.0 6.0,-8.0 nil true");
 }
 
 // A pen that touches the screen is a touch whose point carries what the pen reports, and a pen that hovers moves the pointer with it.
@@ -498,8 +498,8 @@ TEST_F(InputTest, ReadsSingleTouchesAndDeviceSettings) {
     EXPECT_EQ(lua("local t = input.findTouch(7) return t.x .. ',' .. t.y .. ' ' .. t.phase .. ' ' .. tostring(input.findTouch(8))"), "200.0,400.0 began nil");
     EXPECT_EQ(lua("local x, y = input.mouseFramebufferPosition() return x .. ',' .. y"), "30.0,15.0");
 
-    EXPECT_EQ(lua("return input.gamepadDeadzone() > 0.19 and input.gamepadDeadzone() < 0.21"), "true");
-    EXPECT_EQ(lua("input.setGamepadDeadzone(0.5) return input.gamepadDeadzone()"), "0.5");
+    EXPECT_EQ(lua("return input.gamepadDeadZone() > 0.19 and input.gamepadDeadZone() < 0.21"), "true");
+    EXPECT_EQ(lua("input.setGamepadDeadZone(0.5) return input.gamepadDeadZone()"), "0.5");
 
     // A trackpad counts forty points as a step of a wheel, and the scroll speed multiplies both kinds.
     EXPECT_EQ(lua("return input.scrollSpeed()"), "1.0");
@@ -524,7 +524,7 @@ TEST_F(InputTest, ChangesTheSettingsOfTheInputForAWhile) {
     EXPECT_EQ(lua("local s = input.gestureSettings() return input.scrollSpeed() .. ' ' .. s.longPressDuration .. ' ' .. s.swipeMinDistance"), "0.5 0.5 60.0");
     EXPECT_NE(lua("input.addSettings({deadzone = 0.3})").find("Unknown option \"deadzone\"."), std::string::npos);
     EXPECT_NE(lua("input.addSettings({gestures = {hold = 1}})").find("Unknown option \"hold\"."), std::string::npos);
-    EXPECT_NE(lua("input.addSettings({gamepadDeadzone = 1})").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);
+    EXPECT_NE(lua("input.addSettings({gamepadDeadZone = 1})").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);
 }
 
 TEST_F(InputTest, TurnsTheMouseIntoAFingerAndAFingerIntoTheMouse) {
@@ -1219,11 +1219,11 @@ TEST(InputBindingTest, ReportsThePointerCapture) {
 TEST(InputBindingTest, RejectsDeadZonesAndThresholdsOutOfRange) {
     test::LuaFixture fixture;
     fixture.runLua("input = require('haylen.input')");
-    EXPECT_NE(fixture.lua("input.setGamepadDeadzone(1)").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);
-    EXPECT_NE(fixture.lua("input.setGamepadDeadzone(-0.5)").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);
+    EXPECT_NE(fixture.lua("input.setGamepadDeadZone(1)").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);
+    EXPECT_NE(fixture.lua("input.setGamepadDeadZone(-0.5)").find("The gamepad dead zone must be at least 0 and below 1."), std::string::npos);
     EXPECT_NE(fixture.lua("input.setPressThreshold(0)").find("The press threshold must be above 0 and at most 1."), std::string::npos);
     EXPECT_NE(fixture.lua("input.setPressThreshold(2)").find("The press threshold must be above 0 and at most 1."), std::string::npos);
-    EXPECT_EQ(fixture.lua("input.setGamepadDeadzone(0) input.setPressThreshold(1) return input.gamepadDeadzone()"), "0.0");
+    EXPECT_EQ(fixture.lua("input.setGamepadDeadZone(0) input.setPressThreshold(1) return input.gamepadDeadZone()"), "0.0");
 }
 
 } // namespace haylen::lua::input

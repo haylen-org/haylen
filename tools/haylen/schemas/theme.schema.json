@@ -848,7 +848,7 @@
             "description": "One length for every side, two for the vertical and the horizontal sides, four from the top clockwise, or a table of the sides it sets. A table takes \"top\", \"bottom\", \"horizontal\" and \"vertical\" with either \"start\" and \"end\", which follow the direction of the node, or \"left\" and \"right\"."
         },
         "transition": {
-            "description": "A transition: \"none\", a number of seconds, a duration of the theme such as \"motion.short\", a spring of the theme such as \"motion.snappy\", or a table of its duration, delay, easing or spring and motion.",
+            "description": "A transition: \"none\", a number of seconds, a duration of the theme such as \"motion.short\", a spring of the theme such as \"motion.snappy\", or a table of its duration, delay, ease or spring and motion.",
             "oneOf": [
                 {"const": "none"},
                 {"type": "number", "minimum": 0},
@@ -856,11 +856,11 @@
                 {
                     "type": "object",
                     "additionalProperties": false,
-                    "not": {"anyOf": [{"required": ["spring", "easing"]}, {"required": ["spring", "duration"]}]},
+                    "not": {"anyOf": [{"required": ["spring", "ease"]}, {"required": ["spring", "duration"]}]},
                     "properties": {
                         "duration": {"$ref": "#/$defs/motionTime", "description": "The seconds the curve takes, \"motion.medium\" when it names none."},
                         "delay": {"$ref": "#/$defs/motionTime", "description": "The seconds the transition waits before it starts."},
-                        "easing": {"oneOf": [{"enum": ["motion.standard", "motion.emphasized", "motion.decelerate", "motion.accelerate"]}, {"$ref": "#/$defs/cubicBezier"}], "description": "The easing of the curve, an easing of the theme or a cubic Bézier curve, \"motion.standard\" when it names none."},
+                        "ease": {"oneOf": [{"enum": ["motion.standard", "motion.emphasized", "motion.decelerate", "motion.accelerate"]}, {"$ref": "#/$defs/cubicBezier"}], "description": "The easing of the curve, an easing of the theme or a cubic Bézier curve, \"motion.standard\" when it names none."},
                         "spring": {"oneOf": [{"enum": ["motion.snappy", "motion.bouncy"]}, {"$ref": "#/$defs/spring"}], "description": "The spring that moves the values instead of a curve, which keeps its speed when the target changes."},
                         "motion": {"enum": ["decorative", "essential"], "description": "Whether the motion only decorates, which reduced motion leaves out, or tells what changed, which reduced motion shortens to a cross-fade."},
                         "properties": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/transitionProperty"}, "description": "The values the transition moves, every value when it names none."}

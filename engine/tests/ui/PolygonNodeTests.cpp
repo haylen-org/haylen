@@ -96,7 +96,7 @@ TEST_F(PolygonNodeTest, DrawsAndTakesThePointerInItsForm) {
 
 // A change of state morphs the polygon of a style into the one of the state over the transition of its radius, from the form that shows when the change turns back.
 TEST_F(PolygonNodeTest, MorphsBetweenTheStatesOfItsStyle) {
-    const std::shared_ptr<Gui> gui = mountStar(R"(, "transition": {"duration": 0.2, "easing": [0, 0, 1, 1]}, "hovered": {"polygon": {"kind": "circle"}})");
+    const std::shared_ptr<Gui> gui = mountStar(R"(, "transition": {"duration": 0.2, "ease": [0, 0, 1, 1]}, "hovered": {"polygon": {"kind": "circle"}})");
     frames(2);
     const math::Vec2 center = getBounds(*gui, "play").getCenter();
     pointer(platform::Event::Type::MouseMove, center);

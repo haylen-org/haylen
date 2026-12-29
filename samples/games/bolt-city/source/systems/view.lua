@@ -162,7 +162,7 @@ function View:readLook(dt)
     end
     for _, touch in ipairs(input.touches()) do
         if not ui.usingPointer(touch.id) then
-            x, y = x + touch.dx * View.dragTurn, y + touch.dy * View.dragTurn
+            x, y = x + touch.deltaX * View.dragTurn, y + touch.deltaY * View.dragTurn
         end
     end
 

@@ -257,7 +257,7 @@ core::SceneManager::Transition ScenesService::toTransition(const ScenesClient::C
 
     core::SceneManager::Transition transition{.blockInput = !options.inputDuringChange, .motionReduction = options.motionReduction};
     if (lent.custom) {
-        if (!options.transition.empty() || !options.easing.empty()) {
+        if (!options.transition.empty() || !options.ease.empty()) {
             throw core::ContractError(HAYLEN_RESULT_INVALID, "A change with a custom transition names no effect and no easing curve, since the custom transition holds both.");
         }
 
@@ -289,7 +289,7 @@ core::SceneManager::Transition ScenesService::toTransition(const ScenesClient::C
 
     const core::EasingRegistry* curves = engine->findService<core::EasingRegistry>();
     try {
-        transition.ease = (curves != nullptr ? *curves : standardCurves).resolve(options.easing);
+        transition.ease = (curves != nullptr ? *curves : standardCurves).resolve(options.ease);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     }

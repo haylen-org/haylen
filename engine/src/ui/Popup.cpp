@@ -195,7 +195,7 @@ void Popup::writeDefaultStyle(Context& context, ComponentStyle& style) {
     closed.effects.scale = math::Vec2{kClosedScale, kClosedScale};
     Transition motion;
     motion.durationToken = Theme::Duration::Short;
-    motion.easingToken = Theme::Easing::Decelerate;
+    motion.easeToken = Theme::Easing::Decelerate;
     closed.motion.transitions[static_cast<std::size_t>(Transition::Property::Opacity)] = motion;
     closed.motion.transitions[static_cast<std::size_t>(Transition::Property::Transform)] = motion;
 

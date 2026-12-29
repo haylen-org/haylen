@@ -22,7 +22,7 @@ struct Settings {
         [[nodiscard]] bool operator==(const Gestures& other) const = default;
     };
 
-    std::optional<float> gamepadDeadzone{};
+    std::optional<float> gamepadDeadZone{};
     std::optional<float> scrollSpeed{};
     std::optional<bool> mouseAsTouch{};
     std::optional<bool> touchAsMouse{};

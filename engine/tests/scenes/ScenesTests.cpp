@@ -189,7 +189,7 @@ class ScenesTest : public ::testing::Test {
     }
 
     [[nodiscard]] static ScenesClient::Change change() {
-        return {.parameters = core::Variant(), .transition = "", .seconds = 0.0F, .easing = "", .custom = {}, .inputDuringChange = false, .motionReduction = core::MotionReduction::Keep, .owner = 0, .ended = {}, .next = nullptr};
+        return {.parameters = core::Variant(), .transition = "", .seconds = 0.0F, .ease = "", .custom = {}, .inputDuringChange = false, .motionReduction = core::MotionReduction::Keep, .owner = 0, .ended = {}, .next = nullptr};
     }
 
     [[nodiscard]] ScenesClient::Change recorded() {
@@ -424,7 +424,7 @@ TEST_F(ScenesTest, PlaysATransitionByTheNameOfItsEffect) {
     ScenesClient::Change options = recorded();
     options.transition = "fade";
     options.seconds = 0.5F;
-    options.easing = "quadOut";
+    options.ease = "quadOut";
     static_cast<void>(scenes.replace("test.Journal", options));
     fixture.frames(1, 0.1);
     EXPECT_TRUE(scenes.isTransitioning());
@@ -453,7 +453,7 @@ TEST_F(ScenesTest, RefusesWhatItCannotPlay) {
     options = recorded();
     options.transition = "fade";
     options.seconds = 0.5F;
-    options.easing = "wobble";
+    options.ease = "wobble";
     EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.replace("test.Journal", options)); }), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(releases, 5);
     EXPECT_TRUE(endings.empty());

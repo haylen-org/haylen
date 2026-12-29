@@ -46,8 +46,8 @@ void SettingsService::remove(HaylenHandle values) {
 
 input::SettingsClient::Values SettingsService::getValues() noexcept {
     input::SettingsClient::Values values{
-        .hasGamepadDeadzone = true,
-        .gamepadDeadzone = input.getGamepadDeadzone(),
+        .hasGamepadDeadZone = true,
+        .gamepadDeadZone = input.getGamepadDeadZone(),
         .hasScrollSpeed = true,
         .scrollSpeed = input.getScrollSpeed(),
         .hasMouseAsTouch = true,
@@ -93,7 +93,7 @@ input::Settings SettingsService::read(const input::SettingsClient::Values& value
     const auto when = [](bool present, auto value) { return present ? std::optional(value) : std::nullopt; };
     const input::SettingsClient::Gestures& gestures = values.gestures;
     return {
-        .gamepadDeadzone = when(values.hasGamepadDeadzone, values.gamepadDeadzone),
+        .gamepadDeadZone = when(values.hasGamepadDeadZone, values.gamepadDeadZone),
         .scrollSpeed = when(values.hasScrollSpeed, values.scrollSpeed),
         .mouseAsTouch = when(values.hasMouseAsTouch, values.mouseAsTouch),
         .touchAsMouse = when(values.hasTouchAsMouse, values.touchAsMouse),

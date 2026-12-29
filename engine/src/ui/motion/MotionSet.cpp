@@ -440,7 +440,7 @@ MotionSet::Progress MotionSet::step(const Transition& transition, float& elapsed
 // The speed of a curve is measured from frame to frame, so a spring that takes over from it carries on its motion.
 MotionSet::Progress MotionSet::stepCurve(const Transition& transition, float active, std::span<const float> start, std::span<const float> end, std::span<float> value, std::span<float> velocity, float delta) noexcept {
     const float time = transition.duration > 0.0F ? std::min(active / transition.duration, 1.0F) : 1.0F;
-    const Theme::Bezier& easing = transition.easing;
+    const Theme::Bezier& easing = transition.ease;
     const float eased = math::Easing::cubicBezier(time, easing.x1, easing.y1, easing.x2, easing.y2);
     for (std::size_t index = 0; index < value.size(); ++index) {
         const float next = time < 1.0F ? start[index] + (end[index] - start[index]) * eased : end[index];

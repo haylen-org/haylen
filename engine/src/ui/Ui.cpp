@@ -1439,7 +1439,7 @@ void Ui::advanceThemeMotion(float delta) {
     ThemeMotion& motion = *themeMotion;
     motion.elapsed = std::min(motion.elapsed + delta, motion.transition.duration);
     const float progress = motion.elapsed / motion.transition.duration;
-    const ui::Theme::Bezier& easing = motion.transition.easing;
+    const ui::Theme::Bezier& easing = motion.transition.ease;
     const float share = math::Easing::cubicBezier(progress, easing.x1, easing.y1, easing.x2, easing.y2);
     const bool crossing = !motion.halfPassed && share >= 0.5F;
     motion.halfPassed = motion.halfPassed || crossing;

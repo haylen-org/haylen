@@ -33,7 +33,7 @@ namespace haylen::ui {
 class MotionTest : public ::testing::Test, public test::UiFixture {
   protected:
     // A linear transition of a fifth of a second, which moves a twelfth of its way in each frame of the fixture.
-    static constexpr std::string_view kLinear = R"("transition": {"duration": 0.2, "easing": [0, 0, 1, 1]})";
+    static constexpr std::string_view kLinear = R"("transition": {"duration": 0.2, "ease": [0, 0, 1, 1]})";
 
     // Mounts a button whose own style the test gives, away from the corner the pointer rests in.
     std::shared_ptr<Gui> mountButton(std::string_view style) {
@@ -171,7 +171,7 @@ TEST_F(MotionTest, KeepsADisappearingNodeUntilItsMotionEnds) {
 
 // Every transition of a node that somebody listens to tells its end once: finished, broken off by another target, or at once where reduced motion leaves it out. A transition that goes on to its target through another change of the style never ends in between.
 TEST_F(MotionTest, TellsTheEndOfEveryTransition) {
-    auto gui = mountButton(R"("transition": {"duration": 0.2, "easing": [0, 0, 1, 1], "properties": ["opacity", "transform"]}, "pressed": {"opacity": 0.5}, "hovered": {"transform": {"scale": 1.2}})");
+    auto gui = mountButton(R"("transition": {"duration": 0.2, "ease": [0, 0, 1, 1], "properties": ["opacity", "transform"]}, "pressed": {"opacity": 0.5}, "hovered": {"transform": {"scale": 1.2}})");
     gui->listen("play", Component::Notice::TransitionEnd, true);
     frames(2);
     const math::Vec2 center = getBounds(*gui, "play").getCenter();

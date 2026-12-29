@@ -588,7 +588,7 @@ int CameraControl3DBinding::createTransition(lua_State* L) {
     const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kTransitionFields});
     if (fields) {
         fields->read("duration", options.duration);
-        fields->read("easing", options.easing);
+        fields->read("ease", options.ease);
     }
 
     lua::Userdata::emplace<CameraTransition3D>(L, from, options);

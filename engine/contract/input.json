@@ -2965,12 +2965,12 @@
           "documentation": "Settings of the input, each beside whether it is set.",
           "fields": [
             {
-              "name": "hasGamepadDeadzone",
+              "name": "hasGamepadDeadZone",
               "type": "bool",
-              "documentation": "Whether `gamepadDeadzone` is set."
+              "documentation": "Whether `gamepadDeadZone` is set."
             },
             {
-              "name": "gamepadDeadzone",
+              "name": "gamepadDeadZone",
               "type": "f32",
               "documentation": "How far a stick or a trigger moves before the input reads it, from 0 to below 1."
             },

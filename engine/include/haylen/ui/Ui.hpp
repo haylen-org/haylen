@@ -265,7 +265,7 @@ class Ui final {
     // How a change of theme reaches the screen: at once, without a duration, or as a transition that moves every resolved value from the theme on screen to the new one along a cubic Bézier easing, colors in the Oklab space and the values that cannot move, such as fonts and the styles of components, at the middle. Reduced motion of the system makes every transition instant.
     struct ThemeTransition {
         float duration = 0.0F;
-        ui::Theme::Bezier easing{.x1 = 0.2F, .y1 = 0.0F, .x2 = 0.0F, .y2 = 1.0F};
+        ui::Theme::Bezier ease{.x1 = 0.2F, .y1 = 0.0F, .x2 = 0.0F, .y2 = 1.0F};
     };
 
     // The theme the app chose. While the system asks for higher contrast the UI draws the high contrast theme that the chosen theme names with the sounds of the chosen theme, while it asks for reduced transparency it draws the surfaces of the theme opaque, and while it forces its own colors it draws the color roles of the theme in those colors, so `getTheme` returns the theme the UI draws. Throws for a theme whose high contrast theme the UI does not know. The UI keeps the name that the app chose: once the last theme of that name leaves, it draws the theme `kDefaultTheme` and the log says which name is missing, and a theme that comes under the name shows again.

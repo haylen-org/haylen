@@ -90,7 +90,7 @@ function Zoom:update(dt)
     if input.down('point') and #touches == 0 and stage:contains({mouseX, mouseY}) then
         dragX, dragY = input.mouseDelta()
     elseif #touches == 1 and not ui.usingPointer(touches[1].id) and stage:contains({touches[1].x, touches[1].y}) then
-        dragX, dragY = touches[1].dx, touches[1].dy
+        dragX, dragY = touches[1].deltaX, touches[1].deltaY
     end
     camera.x = camera.x + moveX * 700 * dt / camera.zoom.x - dragX / camera.zoom.x
     camera.y = camera.y + moveY * 700 * dt / camera.zoom.y - dragY / camera.zoom.y

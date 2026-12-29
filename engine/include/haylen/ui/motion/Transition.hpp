@@ -53,18 +53,18 @@ struct Transition {
     // The seconds the curve takes and waits before it starts, and the curve itself.
     float duration = 0.0F;
     float delay = 0.0F;
-    Theme::Bezier easing{};
+    Theme::Bezier ease{};
     Theme::SpringValues spring{};
 
     // The motion tokens the transition names, which take their values from the theme each time the style resolves.
     std::optional<Theme::Duration> durationToken{};
     std::optional<Theme::Duration> delayToken{};
-    std::optional<Theme::Easing> easingToken{};
+    std::optional<Theme::Easing> easeToken{};
     std::optional<Theme::Spring> springToken{};
 
     // A curve of the duration along the easing.
-    [[nodiscard]] static Transition curve(float seconds, Theme::Bezier curveEasing) noexcept {
-        return {.timing = Timing::Curve, .duration = seconds, .easing = curveEasing};
+    [[nodiscard]] static Transition curve(float seconds, Theme::Bezier curve) noexcept {
+        return {.timing = Timing::Curve, .duration = seconds, .ease = curve};
     }
     [[nodiscard]] static Transition springOf(Theme::SpringValues values) noexcept {
         return {.timing = Timing::Spring, .spring = values};

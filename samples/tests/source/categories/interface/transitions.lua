@@ -8,7 +8,7 @@ local layout = require('categories.interface.layout')
 local Transitions = haylen.class('Transitions', Test)
 
 Transitions.code = [[
-style = {transition = {duration = 'motion.medium', easing = 'motion.emphasized'},
+style = {transition = {duration = 'motion.medium', ease = 'motion.emphasized'},
     hovered = {transform = {scale = 1.06}, background = 'accentHover'},
     pressed = {transform = {scale = 0.94}}}
 card = {transition = {spring = 'motion.bouncy'}, hovered = {transform = {translateY = -8}, elevation = 3}}
@@ -16,11 +16,11 @@ gui:setStyle('box', {transform = {translateX = 240},
     transition = {spring = {stiffness = 300, damping = 12}}})  -- Keeps its speed.]]
 
 Transitions.easings = {
-    {name = 'Standard', easing = 'motion.standard'},
-    {name = 'Emphasized', easing = 'motion.emphasized'},
-    {name = 'Decelerate', easing = 'motion.decelerate'},
-    {name = 'Accelerate', easing = 'motion.accelerate'},
-    {name = 'Overshoot', easing = {0.34, 1.56, 0.64, 1}},
+    {name = 'Standard', ease = 'motion.standard'},
+    {name = 'Emphasized', ease = 'motion.emphasized'},
+    {name = 'Decelerate', ease = 'motion.decelerate'},
+    {name = 'Accelerate', ease = 'motion.accelerate'},
+    {name = 'Overshoot', ease = {0.34, 1.56, 0.64, 1}},
 }
 
 Transitions.distance = 240
@@ -47,9 +47,9 @@ function Transitions:report(text)
 end
 
 -- The style of a button that grows on a hover and shrinks on a press along an easing.
-function Transitions.curveStyle(easing)
+function Transitions.curveStyle(ease)
     return {
-        transition = {duration = 'motion.medium', easing = easing},
+        transition = {duration = 'motion.medium', ease = ease},
         hovered = {transform = {scale = 1.06}, background = 'accentHover', color = 'onAccent'},
         pressed = {transform = {scale = 0.94}},
     }
@@ -67,7 +67,7 @@ end
 function Transitions:columns()
     local curves = {width = layout.grown(320), gap = 12}
     for index, entry in ipairs(Transitions.easings) do
-        curves[index] = ui.button{id = 'curve-' .. index, text = entry.name, align = 'stretch', style = Transitions.curveStyle(entry.easing)}
+        curves[index] = ui.button{id = 'curve-' .. index, text = entry.name, align = 'stretch', style = Transitions.curveStyle(entry.ease)}
     end
     return layout.columns{
         layout.section('Curves', curves),

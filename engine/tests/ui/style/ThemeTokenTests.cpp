@@ -118,7 +118,7 @@ TEST_F(ThemeTokenTest, EndsAnAnimatedSwitchOnTheExactValuesOfTheNewTheme) {
     getUi().setTheme("red");
     frames(1);
 
-    getUi().setTheme("green", {.duration = 0.5F, .easing = {.x1 = 0.0F, .y1 = 0.0F, .x2 = 1.0F, .y2 = 1.0F}});
+    getUi().setTheme("green", {.duration = 0.5F, .ease = {.x1 = 0.0F, .y1 = 0.0F, .x2 = 1.0F, .y2 = 1.0F}});
     frames(8);
     ASSERT_TRUE(getUi().isThemeMoving());
     const math::Color between = getUi().getTheme().getColor(Theme::Color::Accent);

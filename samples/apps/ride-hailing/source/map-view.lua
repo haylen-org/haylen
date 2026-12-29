@@ -83,7 +83,7 @@ function MapView:readPointer()
         if touch.phase == 'began' then
             self.dragging = not ui.usingPointer(touch.id)
         elseif self.dragging then
-            self.pan[1], self.pan[2] = self.pan[1] - touch.dx / zoom, self.pan[2] - touch.dy / zoom
+            self.pan[1], self.pan[2] = self.pan[1] - touch.deltaX / zoom, self.pan[2] - touch.deltaY / zoom
         end
     elseif #touches == 0 then
         if input.mousePressed('left') then

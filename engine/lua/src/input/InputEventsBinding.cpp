@@ -33,7 +33,7 @@ void InputEventsBinding::addFunctions(lua_State* L) {
     luaL_setfuncs(L, functions.data(), 0);
 }
 
-// Posts the input of a list with `emit(inputs)`, each input a table as `input.on` hears it, with positions in design units, which the engine handles in order at the start of the next frame. A mouse input without a place happens where the mouse is, a move without `dx` and `dy` moves from there, and the modifiers of an input are those held, as the keys before it in the list leave them, unless it names its own.
+// Posts the input of a list with `emit(inputs)`, each input a table as `input.on` hears it, with positions in design units, which the engine handles in order at the start of the next frame. A mouse input without a place happens where the mouse is, a move without `deltaX` and `deltaY` moves from there, and the modifiers of an input are those held, as the keys before it in the list leave them, unless it names its own.
 int InputEventsBinding::emit(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -105,8 +105,8 @@ haylen::platform::Event InputEventsBinding::readEvent(lua_State* L, int index, R
     event.modifiers = reading.modifiers;
     std::optional<float> x;
     std::optional<float> y;
-    std::optional<float> dx;
-    std::optional<float> dy;
+    std::optional<float> deltaX;
+    std::optional<float> deltaY;
     bool hasKey = false;
     bool hasCharacter = false;
     bool hasTouches = false;
@@ -137,10 +137,10 @@ haylen::platform::Event InputEventsBinding::readEvent(lua_State* L, int index, R
             lua::Table::readValue(L, key, x.emplace());
         } else if (key == "y") {
             lua::Table::readValue(L, key, y.emplace());
-        } else if (key == "dx") {
-            lua::Table::readValue(L, key, dx.emplace());
-        } else if (key == "dy") {
-            lua::Table::readValue(L, key, dy.emplace());
+        } else if (key == "deltaX") {
+            lua::Table::readValue(L, key, deltaX.emplace());
+        } else if (key == "deltaY") {
+            lua::Table::readValue(L, key, deltaY.emplace());
         } else if (key == "scrollX") {
             lua::Table::readValue(L, key, event.scroll.x);
         } else if (key == "scrollY") {
@@ -157,15 +157,15 @@ haylen::platform::Event InputEventsBinding::readEvent(lua_State* L, int index, R
     // clang-format on
 
     requireFields(event, hasKey, hasCharacter, hasTouches);
-    if (x.has_value() != y.has_value() || dx.has_value() != dy.has_value()) {
-        throw std::invalid_argument(std::format("The input \"{}\" names \"x\" and \"y\" together, and \"dx\" and \"dy\" together.", haylen::core::EnumNames<haylen::platform::Event::Type>::name(event.type)));
+    if (x.has_value() != y.has_value() || deltaX.has_value() != deltaY.has_value()) {
+        throw std::invalid_argument(std::format("The input \"{}\" names \"x\" and \"y\" together, and \"deltaX\" and \"deltaY\" together.", haylen::core::EnumNames<haylen::platform::Event::Type>::name(event.type)));
     }
 
     using Type = haylen::platform::Event::Type;
     const bool pointer = event.type == Type::MouseDown || event.type == Type::MouseUp || event.type == Type::MouseMove;
     if (pointer) {
         event.position = x ? reading.viewport.toFramebuffer({*x, *y}) : reading.mouse;
-        event.delta = dx ? haylen::math::Vec2(*dx, *dy) * reading.viewport.getPixelsPerUnit() : event.position - reading.mouse;
+        event.delta = deltaX ? haylen::math::Vec2(*deltaX, *deltaY) * reading.viewport.getPixelsPerUnit() : event.position - reading.mouse;
         reading.mouse = event.position;
     }
 
@@ -275,7 +275,7 @@ bool InputEventsBinding::takes(haylen::platform::Event::Type type, std::string_v
     case Type::MouseUp:
         return field == "button" || field == "x" || field == "y";
     case Type::MouseMove:
-        return field == "x" || field == "y" || field == "dx" || field == "dy";
+        return field == "x" || field == "y" || field == "deltaX" || field == "deltaY";
     case Type::MouseScroll:
         return field == "scrollX" || field == "scrollY" || field == "precise";
     case Type::Rotary:

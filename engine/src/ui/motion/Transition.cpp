@@ -13,8 +13,8 @@ void Transition::resolveTokens(const Theme& theme) noexcept {
         delay = theme.getDuration(*delayToken);
     }
 
-    if (easingToken) {
-        easing = theme.getEasing(*easingToken);
+    if (easeToken) {
+        ease = theme.getEasing(*easeToken);
     }
 
     if (springToken) {

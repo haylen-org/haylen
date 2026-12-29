@@ -100,7 +100,7 @@ TEST_F(UiRedrawTest, ToggleDrawsWhileItsKnobSlides) {
 
 // A transition of a style asks for every frame until it settles, so an app that redraws on change draws the whole motion and then rests.
 TEST_F(UiRedrawTest, StyleTransitionDrawsUntilItSettles) {
-    auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "button", "id": "play", "text": "Play", "style": {"transition": {"duration": 0.5, "easing": [0, 0, 1, 1]}, "hovered": {"background": "#2E7D32"}}}]})");
+    auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "button", "id": "play", "text": "Play", "style": {"transition": {"duration": 0.5, "ease": [0, 0, 1, 1]}, "hovered": {"background": "#2E7D32"}}}]})");
     frames(10);
     ASSERT_EQ(drawn(10), 0U);
 

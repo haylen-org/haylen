@@ -990,7 +990,7 @@ int UiBinding::setTheme(lua_State* L) {
 }
 
 haylen::ui::Ui::ThemeTransition UiBinding::readTransition(lua_State* L, int index, const haylen::ui::Theme& theme) {
-    haylen::ui::Ui::ThemeTransition transition{.duration = 0.0F, .easing = theme.getEasing(haylen::ui::Theme::Easing::Standard)};
+    haylen::ui::Ui::ThemeTransition transition{.duration = 0.0F, .ease = theme.getEasing(haylen::ui::Theme::Easing::Standard)};
     if (lua_isnil(L, index)) {
         return transition;
     }
@@ -1008,9 +1008,9 @@ haylen::ui::Ui::ThemeTransition UiBinding::readTransition(lua_State* L, int inde
     lua_getfield(L, index, "duration");
     transition.duration = lua_isnil(L, -1) ? theme.getDuration(haylen::ui::Theme::Duration::Medium) : readThemeDuration(L, lua_gettop(L), theme);
     lua_pop(L, 1);
-    lua_getfield(L, index, "easing");
+    lua_getfield(L, index, "ease");
     if (!lua_isnil(L, -1)) {
-        transition.easing = readThemeEasing(L, lua_gettop(L), theme);
+        transition.ease = readThemeEasing(L, lua_gettop(L), theme);
     }
 
     lua_pop(L, 1);
@@ -1042,7 +1042,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
         for (std::size_t point = 0; point < points.size(); ++point) {
             lua_rawgeti(L, index, static_cast<lua_Integer>(point + 1));
             if (lua_type(L, -1) != LUA_TNUMBER) {
-                throw std::runtime_error("The easing of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.");
+                throw std::runtime_error("The ease of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.");
             }
 
             points[point] = static_cast<float>(lua_tonumber(L, -1));
@@ -1050,7 +1050,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
         }
 
         if (points[0] < 0.0F || points[0] > 1.0F || points[2] < 0.0F || points[2] > 1.0F) {
-            throw std::runtime_error("The easing of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.");
+            throw std::runtime_error("The ease of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.");
         }
 
         return {.x1 = points[0], .y1 = points[1], .x2 = points[2], .y2 = points[3]};
@@ -1059,7 +1059,7 @@ haylen::ui::Theme::Bezier UiBinding::readThemeEasing(lua_State* L, int index, co
     const std::string_view name = lua_type(L, index) == LUA_TSTRING ? lua::Stack::read<std::string_view>(L, index) : std::string_view();
     const std::optional<haylen::ui::Theme::Easing> token = name.starts_with(haylen::ui::Theme::kMotionPrefix) ? haylen::core::EnumNames<haylen::ui::Theme::Easing>::fromName(name.substr(haylen::ui::Theme::kMotionPrefix.size())) : std::nullopt;
     if (!token) {
-        throw std::runtime_error("The easing of a theme transition must be an easing of the theme, such as \"motion.standard\" or \"motion.emphasized\", or the four numbers of a cubic Bezier.");
+        throw std::runtime_error("The ease of a theme transition must be an easing of the theme, such as \"motion.standard\" or \"motion.emphasized\", or the four numbers of a cubic Bezier.");
     }
 
     return theme.getEasing(*token);

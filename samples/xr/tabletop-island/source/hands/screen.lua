@@ -96,7 +96,7 @@ function Screen:followPinch(fingers)
         zoom = math.log(spread / self.spread) * 9
     end
     self.spread = spread
-    return m.vec2((first.dx + second.dx) / 2, (first.dy + second.dy) / 2), zoom
+    return m.vec2((first.deltaX + second.deltaX) / 2, (first.deltaY + second.deltaY) / 2), zoom
 end
 
 function Screen:followMouse(dt)
@@ -133,7 +133,7 @@ function Screen:follow(x, y, began, isDown, moved, dt)
     elseif self.pointer == 'grip' then
         self.grip:move(self:aimAt(x, y), dt)
     elseif self.pointer == 'turn' then
-        return m.vec2(moved.dx, moved.dy)
+        return m.vec2(moved.deltaX, moved.deltaY)
     end
     return m.vec2(0, 0)
 end

@@ -25,7 +25,7 @@ std::size_t Input::buttonIndex(MouseButton button) noexcept {
     return static_cast<std::size_t>(button);
 }
 
-float Input::applyDeadzone(float value, float threshold) noexcept {
+float Input::applyDeadZone(float value, float threshold) noexcept {
     const float magnitude = std::fabs(value);
     if (magnitude <= threshold) {
         return 0.0F;
@@ -287,7 +287,7 @@ bool Input::hasGamepadPress(std::size_t index) const noexcept {
 
     const GamepadState& state = gamepads[index];
     const GamepadState& previous = previousGamepads[index];
-    const float threshold = getGamepadDeadzone();
+    const float threshold = getGamepadDeadZone();
     for (std::size_t slot = 0; slot < Controls::kGamepadAxisCount; ++slot) {
         if (std::fabs(state.axes[slot]) > threshold && std::fabs(previous.axes[slot]) <= threshold) {
             return true;
@@ -588,7 +588,7 @@ bool Input::isGamepadActive(std::size_t index) const noexcept {
         }
     }
 
-    const float threshold = getGamepadDeadzone();
+    const float threshold = getGamepadDeadZone();
     for (std::size_t slot = 0; slot < Controls::kGamepadAxisCount; ++slot) {
         if (std::fabs(state.axes[slot]) > threshold || std::fabs(previous.axes[slot]) > threshold) {
             return true;
@@ -609,7 +609,7 @@ float Input::getGamepadAxis(std::size_t index, GamepadAxis axis) const noexcept 
         return 0.0F;
     }
 
-    return applyDeadzone(gamepads[index].axes[static_cast<std::size_t>(axis)], getGamepadDeadzone());
+    return applyDeadZone(gamepads[index].axes[static_cast<std::size_t>(axis)], getGamepadDeadZone());
 }
 
 math::Vec2 Input::getGamepadStick(std::size_t index, GamepadStick stick) const noexcept {
@@ -623,7 +623,7 @@ math::Vec2 Input::getGamepadStick(std::size_t index, GamepadStick stick) const n
 
     // Radial dead zone keeps diagonal movement smooth, unlike per-axis clipping.
     const float magnitude = raw.getLength();
-    const float threshold = getGamepadDeadzone();
+    const float threshold = getGamepadDeadZone();
     if (magnitude <= threshold) {
         return {};
     }
@@ -649,8 +649,8 @@ math::Vec2 Input::getGamepadTilt(std::size_t index) const noexcept {
 
 // Nothing is added when one of the numbers is refused.
 core::Connection Input::addSettings(const Settings& value, const core::Lifetime& owner) {
-    if (value.gamepadDeadzone) {
-        requireGamepadDeadzone(*value.gamepadDeadzone);
+    if (value.gamepadDeadZone) {
+        requireGamepadDeadZone(*value.gamepadDeadZone);
     }
 
     if (value.scrollSpeed) {
@@ -665,7 +665,7 @@ void Input::forEachSettings(const std::function<void(const Settings& added)>& fu
     settings.forEach(function);
 }
 
-void Input::requireGamepadDeadzone(float value) {
+void Input::requireGamepadDeadZone(float value) {
     if (!(value >= 0.0F && value < 1.0F)) {
         throw std::invalid_argument("The gamepad dead zone must be at least 0 and below 1.");
     }
@@ -677,8 +677,8 @@ void Input::requireScrollSpeed(float value) {
     }
 }
 
-void Input::setGamepadDeadzone(float value) {
-    requireGamepadDeadzone(value);
+void Input::setGamepadDeadZone(float value) {
+    requireGamepadDeadZone(value);
     deadzone = value;
 }
 

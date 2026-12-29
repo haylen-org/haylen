@@ -3270,15 +3270,15 @@ Switches every GUI to the registered theme `name`, at once or through a transiti
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `transition` | string, number or table | `'none'` | How the switch moves: `'none'` at once, a duration of the theme such as `'motion.medium'`, a number of seconds from 0 to 10, or a table with its `duration`, `'motion.medium'` by default, and its `easing`, an easing of the theme such as `'motion.emphasized'` or the four numbers of a cubic Bézier curve, `'motion.standard'` by default. Reduced motion of the system makes every transition instant. |
+| `transition` | string, number or table | `'none'` | How the switch moves: `'none'` at once, a duration of the theme such as `'motion.medium'`, a number of seconds from 0 to 10, or a table with its `duration`, `'motion.medium'` by default, and its `ease`, an easing of the theme such as `'motion.emphasized'` or the four numbers of a cubic Bézier curve, `'motion.standard'` by default. Reduced motion of the system makes every transition instant. |
 
-A wrong transition raises `The duration of a theme transition must be a number of seconds or a duration of the theme: "motion.short", "motion.medium" or "motion.long".`, `The duration of a theme transition must be from 0 to 10 seconds.` or `The easing of a theme transition must be an easing of the theme, such as "motion.standard" or "motion.emphasized", or the four numbers of a cubic Bezier.`.
+A wrong transition raises `The duration of a theme transition must be a number of seconds or a duration of the theme: "motion.short", "motion.medium" or "motion.long".`, `The duration of a theme transition must be from 0 to 10 seconds.` or `The ease of a theme transition must be an easing of the theme, such as "motion.standard" or "motion.emphasized", or the four numbers of a cubic Bezier.`.
 
 ```lua
 local ui = require('haylen.ui')
 
 ui.setTheme('light')
-ui.setTheme('dark', {transition = {duration = 'motion.long', easing = 'motion.emphasized'}})
+ui.setTheme('dark', {transition = {duration = 'motion.long', ease = 'motion.emphasized'}})
 ```
 
 #### ui.themeToken(name)
@@ -3471,8 +3471,8 @@ A transition is `'none'`, a number of seconds, a duration of the theme (`'motion
 | --- | --- | --- | --- |
 | `duration` | seconds or duration of the theme | `'motion.medium'` | How long the curve takes. |
 | `delay` | seconds or duration of the theme | `0` | How long the transition waits before it moves. |
-| `easing` | easing of the theme or `{x1, y1, x2, y2}` | `'motion.standard'` | The curve, `'motion.standard'`, `'motion.emphasized'`, `'motion.decelerate'` or `'motion.accelerate'`, or a cubic Bézier curve whose x values lie from 0 to 1. |
-| `spring` | spring of the theme or `{stiffness, damping, mass}` | none | Moves the values by a spring instead of a curve. It takes no `duration` or `easing`, and keeps its speed when the target changes. Its `stiffness`, `damping` and `mass` are above 0, and `mass` defaults to 1. |
+| `ease` | easing of the theme or `{x1, y1, x2, y2}` | `'motion.standard'` | The curve, `'motion.standard'`, `'motion.emphasized'`, `'motion.decelerate'` or `'motion.accelerate'`, or a cubic Bézier curve whose x values lie from 0 to 1. |
+| `spring` | spring of the theme or `{stiffness, damping, mass}` | none | Moves the values by a spring instead of a curve. It takes no `duration` or `ease`, and keeps its speed when the target changes. Its `stiffness`, `damping` and `mass` are above 0, and `mass` defaults to 1. |
 | `motion` | string | `'decorative'` | The value `'decorative'` ends at once under reduced motion. The value `'essential'` becomes a short cross-fade of the colors and the opacity there, while its geometry changes at once. |
 | `properties` | list | every value | The values that `transition` moves: `'background'`, `'border'`, `'radius'`, `'shadows'`, `'outline'`, `'color'`, `'opacity'`, `'tint'`, `'transform'`, `'padding'`, `'margin'`, `'width'` and `'height'`. |
 
@@ -3502,7 +3502,7 @@ local ui = require('haylen.ui')
 ui.mount(ui.combo{id = 'mode', selected = 'easy', items = {{id = 'easy', text = 'Easy'}, {id = 'hard', text = 'Hard'}}, style = {
     popup = {
         radius = 16, opacity = 0, transform = {translateY = -8},
-        transition = {duration = 'motion.medium', easing = 'motion.emphasized', properties = {'opacity', 'transform'}},
+        transition = {duration = 'motion.medium', ease = 'motion.emphasized', properties = {'opacity', 'transform'}},
         expanded = {opacity = 1, transform = {translateY = 0}},
     },
 }})
@@ -3552,8 +3552,8 @@ Each error of a style starts with the property that holds it, such as `The prope
 - `... must be one, two or four non-negative numbers, or a table of sides such as "top" and "start".`, the same without `non-negative` for `margin`, and `... sets either "start" and "end" or "left" and "right", never both.`
 - `... must name a theme font role such as "title" or a font family that the UI registered.`
 - `... has the unknown key "<key>".` for a key that a table of a value does not take.
-- `... must be "none", a number of seconds, a duration or a spring of the theme such as "motion.short" or "motion.snappy", or a table with "duration", "delay", "easing" or "spring" and "motion".`, `... must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".` and `... takes a "duration" and an "easing", or a "spring", which has no duration of its own.`
-- `... must give its easing as an easing of the theme such as "motion.standard", or as the four numbers x1, y1, x2 and y2 of a cubic Bézier curve whose x values lie from 0 to 1.`, `... must give its spring as a spring of the theme such as "motion.snappy", or as a table with "stiffness" and "mass" above 0 and "damping" above 0.`, `... must give its duration and its delay as a number of seconds or a duration of the theme such as "motion.short".` and `... must give its motion as "decorative" or "essential".`
+- `... must be "none", a number of seconds, a duration or a spring of the theme such as "motion.short" or "motion.snappy", or a table with "duration", "delay", "ease" or "spring" and "motion".`, `... must name a duration of the theme such as "motion.short", "motion.medium" or "motion.long", or a spring of the theme such as "motion.snappy" or "motion.bouncy".` and `... takes a "duration" and an "ease", or a "spring", which has no duration of its own.`
+- `... must give its ease as an easing of the theme such as "motion.standard", or as the four numbers x1, y1, x2 and y2 of a cubic Bézier curve whose x values lie from 0 to 1.`, `... must give its spring as a spring of the theme such as "motion.snappy", or as a table with "stiffness" and "mass" above 0 and "damping" above 0.`, `... must give its duration and its delay as a number of seconds or a duration of the theme such as "motion.short".` and `... must give its motion as "decorative" or "essential".`
 - `... must name its properties as a list such as {"background", "opacity"}.` and `... must name each of its properties, a value of every style among ... or a style property of the kind.`
 - `... must be a table with "translateX", "translateY" and "scale", or "scaleX" and "scaleY".` and `... takes either "scale" or "scaleX" and "scaleY".`
 - `The property "style.appear" of a "<kind>" must be a table of the style values the node moves from as it appears or to as it disappears.` and `... "style.appear.<key>" ... is not a style value that a node appears from or disappears to.`
@@ -7873,7 +7873,7 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The UI has no theme named "<name>".` | Raised by `ui.setTheme`, as its section explains. |
 | `The duration of a theme transition must be a number of seconds or a duration of the theme: "motion.short", "motion.medium" or "motion.long".` | Raised by `ui.setTheme`, as its section explains. |
 | `The duration of a theme transition must be from 0 to 10 seconds.` | Raised by `ui.setTheme`, as its section explains. |
-| `The easing of a theme transition must be an easing of the theme, such as "motion.standard" or "motion.emphasized", or the four numbers of a cubic Bezier.` | Raised by `ui.setTheme`, as its section explains. |
+| `The ease of a theme transition must be an easing of the theme, such as "motion.standard" or "motion.emphasized", or the four numbers of a cubic Bezier.` | Raised by `ui.setTheme`, as its section explains. |
 | `The theme has no token named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
 | `The palette of the theme has no color named "<name>".` | Raised by `ui.themeToken`, as its section explains. |
 | `The UI has no theme named "<base>" to start from.` | Raised by `ui.loadTheme`, as its section explains. |
@@ -8022,6 +8022,6 @@ tween.to(menu:transform('play'), 0.4, {scale = math2d.vec2(1.1, 1.1)}, {repeatCo
 | `The scale of a UI transform needs finite coordinates.` | Raised by [UiTransform](#uitransform), as its section explains. |
 | `The opacity of a UI transform is a finite number.` | Raised by [UiTransform](#uitransform), as its section explains. |
 | `The tint of a UI transform needs finite channels.` | Raised by [UiTransform](#uitransform), as its section explains. |
-| `The easing of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.` | Raised by `ui.setTheme` for an `easing` whose list holds another value. |
-| `The easing of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.` | Raised by `ui.setTheme` for an `easing` out of range. |
+| `The ease of a theme transition must be four numbers of a cubic Bezier, such as {0.2, 0, 0, 1}.` | Raised by `ui.setTheme` for an `ease` whose list holds another value. |
+| `The ease of a theme transition must keep its first and third numbers from 0 to 1, since time moves only forward.` | Raised by `ui.setTheme` for an `ease` out of range. |
 | `The forced colors of the UI are a table of the eight colors that a system forces, such as {canvas = '#FF000000', canvasText = '#FFFFFFFF', ...}, or "system" to follow the system.` | Raised by `ui.setForcedColors` for another value. |

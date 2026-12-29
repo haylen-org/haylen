@@ -134,7 +134,7 @@ TEST_F(GuiInspectorTest, TellsTheLayerAndTheBlockOfEveryValueOfAStyle) {
 }
 
 TEST_F(GuiInspectorTest, ListsTheTransitionsInProgress) {
-    auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "button", "id": "play", "text": "Play", "style": {"transition": {"duration": 0.5, "easing": [0, 0, 1, 1]}, "hovered": {"background": "#FF2E7D32"}}}]})");
+    auto gui = mount(R"({"kind": "column", "padding": 200, "children": [{"kind": "button", "id": "play", "text": "Play", "style": {"transition": {"duration": 0.5, "ease": [0, 0, 1, 1]}, "hovered": {"background": "#FF2E7D32"}}}]})");
     frames(2);
     hover(*gui, "play");
 

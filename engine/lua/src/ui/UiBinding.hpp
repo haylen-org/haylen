@@ -68,7 +68,7 @@ class UiBinding final {
     static constexpr const char* kHandlersKey = "haylen.ui.handlers";
     static constexpr std::array<std::string_view, 6> kMountFields{"placement", "layer", "owner", "sharedFocus", "model", "surface"};
     static constexpr std::array<std::string_view, 1> kSetThemeFields{"transition"};
-    static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "easing"};
+    static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "ease"};
 
     // The longest transition between two themes, in seconds.
     static constexpr float kMaximumTransition = 10.0F;

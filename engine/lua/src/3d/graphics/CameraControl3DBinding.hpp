@@ -76,7 +76,7 @@ class CameraControl3DBinding final {
     static constexpr std::array<std::string_view, 9> kInputFields{"rotate", "pan", "zoom", "move", "fast", "reducedMotion", "roll", "focus", "aspect"};
     static constexpr std::array<std::string_view, 5> kShakeFields{"maxAngles", "maxOffset", "decay", "frequency", "seed"};
     static constexpr std::array<std::string_view, 1> kApplyShakeFields{"reducedMotion"};
-    static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "easing"};
+    static constexpr std::array<std::string_view, 2> kTransitionFields{"duration", "ease"};
 
     [[nodiscard]] static haylen::graphics3d::CameraControl3D::ReadOptions readRead(const std::optional<lua::Options>& fields);
 

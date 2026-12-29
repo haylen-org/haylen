@@ -26,7 +26,7 @@ void CameraTransition3D::apply(Camera3D& camera, float deltaTime) {
     }
 
     time += deltaTime;
-    const float blend = math::Easing::apply(options.easing, getProgress());
+    const float blend = math::Easing::apply(options.ease, getProgress());
     camera.position = math::Vec3::lerp(position, camera.position, blend);
     camera.rotation = math::Quat::slerp(rotation, camera.rotation, blend);
 

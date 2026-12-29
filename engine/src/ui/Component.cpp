@@ -459,7 +459,7 @@ void Component::readAnimateLayout(PropertyReader& reader, std::string_view name,
     if (value->is_boolean() || value->is_null()) {
         common.animateLayout.reset();
         if (value->is_boolean() && value->get<bool>()) {
-            common.animateLayout = Transition{.durationToken = Theme::Duration::Medium, .easingToken = Theme::Easing::Standard};
+            common.animateLayout = Transition{.durationToken = Theme::Duration::Medium, .easeToken = Theme::Easing::Standard};
         }
 
         return;

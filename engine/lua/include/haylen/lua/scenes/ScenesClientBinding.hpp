@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `87dc69137fe260d8c1db311ea6f2951d7873565f96129563c59d59e5dc6b452d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e295ab30d39373e3159dc6ca79c1e3d3649be59472275c2049029a01535056d8`.
 #pragma once
 
 #include <array>
@@ -378,7 +378,7 @@ class ScenesClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "parameters", [&] { result.parameters = haylen::lua::VariantConverter::read(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "transition", [&] { result.transition = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "seconds", [&] { result.seconds = haylen::lua::Stack::read<float>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "easing", [&] { result.easing = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        haylen::lua::ContractValues::readField(L, table, "ease", [&] { result.ease = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "custom", [&] { result.custom = readScenesTransitionObject(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "inputDuringChange", [&] { result.inputDuringChange = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "motionReduction", [&] { result.motionReduction = haylen::lua::Stack::read<haylen::core::MotionReduction>(L, -1); });

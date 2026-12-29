@@ -59,7 +59,7 @@ end, {owner = overlay})
 Posts a list of inputs of the player, which the engine handles in order at the start of the next frame as if the platform reported them. The filters, the state of the devices, the UI, the gestures, the listeners of [`input.on`](#inputontype-fn-options) and the action map all read them, so a tutorial that plays by itself, an automated playtest or a remote control drives the app through its normal paths. Each input is a table with the fields that the [events](#events) list for its `type`, which is one of `keyDown`, `keyUp`, `character`, `mouseDown`, `mouseUp`, `mouseMove`, `mouseScroll`, `mouseEnter`, `mouseLeave`, `touchBegan`, `touchMoved`, `touchEnded`, `touchCancelled` and `rotary`. Positions are in design coordinates.
 
 - A key input names its `key`, a character input its `character` and a touch input its `touches`, a list of 1 to 10 fingers with `id`, `x`, `y` and `changed`, which is `true` when it is left out.
-- A mouse input without `x` and `y` happens where the mouse is, and a `mouseMove` without `dx` and `dy` moves from there.
+- A mouse input without `x` and `y` happens where the mouse is, and a `mouseMove` without `deltaX` and `deltaY` moves from there.
 - An input without `modifiers` holds the modifier keys that the real keyboard holds and that the keys before it in the list press or release.
 - A character that the app emits types into the text field of the UI that has the focus, also while the native text field of the platform edits it, which then receives the new text.
 
@@ -460,11 +460,11 @@ Returns a list of the fingers of the app on the screen, with the fingers that li
 | `id` | integer | A number that stays the same while the finger is down. |
 | `x`, `y` | number | The position now, in design coordinates. |
 | `startX`, `startY` | number | Where the finger landed. |
-| `dx`, `dy` | number | The movement since the frame before, adding up every move of the frame. |
+| `deltaX`, `deltaY` | number | The movement since the frame before, adding up every move of the frame. |
 | `phase` | string | One of `'began'`, `'moved'`, `'stationary'`, `'ended'` or `'cancelled'`. |
 | `duration` | number | The seconds since the system felt the finger land, also between two frames. A finger that lifted gives the seconds that it was down, as the system measured them. |
 | `travel` | number | The farthest that the finger was from where it landed, also between two frames, so a finger that went away and came back is no tap. |
-| `reported` | boolean | Whether the finger reported its place since the window last changed, such as with a phone that turns. Until it moves again, `x` and `y` tell where the finger would be if it had kept its place in the window, and its first report after the change leaves `dx` and `dy` at `0`. Each finger answers for itself. |
+| `reported` | boolean | Whether the finger reported its place since the window last changed, such as with a phone that turns. Until it moves again, `x` and `y` tell where the finger would be if it had kept its place in the window, and its first report after the change leaves `deltaX` and `deltaY` at `0`. Each finger answers for itself. |
 | `began` | boolean | Whether the finger landed since the frame before. It is `true` too for a finger that landed and lifted between two frames, whose phase is `'ended'`. |
 
 - A finger that lands and moves in the same frame keeps the phase `'began'` for that frame.
@@ -540,7 +540,7 @@ Returns a list of the gestures recognized in this frame. Each gesture is a table
 | --- | --- | --- |
 | `type` | string | One of `'tap'`, `'doubleTap'`, `'longPress'`, `'swipe'` or `'pinch'`, or a type that a recognizer of the app or of a plugin names. The gestures of the engine come first. |
 | `x`, `y` | number | Where the gesture happened, in design coordinates. A pinch reports the center between its two fingers. |
-| `dx`, `dy` | number | For a swipe, the movement from where the finger landed to where it lifted. For a pinch, the movement of its center since exactly two fingers touched the screen, which pans a map with two fingers. Other gestures report `0`. |
+| `deltaX`, `deltaY` | number | For a swipe, the movement from where the finger landed to where it lifted. For a pinch, the movement of its center since exactly two fingers touched the screen, which pans a map with two fingers. Other gestures report `0`. |
 | `scale` | number | For a pinch, the spread of the fingers divided by their spread when exactly two fingers touched the screen, which is always above 0. A third finger that comes or goes starts it again. Other gestures report `1`. |
 | `rotation` | number | For a pinch, how far it turned since exactly two fingers touched the screen, in radians from -π to π. It is positive in the direction that turns the x axis toward the y axis. Other gestures report `0`. |
 
@@ -565,8 +565,8 @@ scene.push({
         for _, gesture in ipairs(input.gestures()) do
             if gesture.type == 'doubleTap' then
                 self.camera.zoom = {1, 1}
-            elseif gesture.type == 'swipe' and math.abs(gesture.dx) > math.abs(gesture.dy) then
-                print(gesture.dx > 0 and 'Next page.' or 'Previous page.')
+            elseif gesture.type == 'swipe' and math.abs(gesture.deltaX) > math.abs(gesture.deltaY) then
+                print(gesture.deltaX > 0 and 'Next page.' or 'Previous page.')
             elseif gesture.type == 'longPress' then
                 print('Open the menu at ' .. gesture.x .. ', ' .. gesture.y .. '.')
             elseif gesture.type == 'pinch' then
@@ -614,7 +614,7 @@ scene.push({
 
 #### input.emitGesture(gesture)
 
-Adds a gesture to the gestures of the frame. The table `gesture` has the fields of [`input.gestures`](#inputgestures): a `type` that a recognizer names, and an optional `x`, `y`, `dx`, `dy`, `scale` and `rotation`, which default to `0`, `0`, `0`, `0`, `1` and `0`. A gesture emitted while the recognizers run joins the gestures of this frame, and one emitted at another time joins those of the next frame. A type that no recognizer names raises `No recognizer emits gestures of the type "<type>". Add a recognizer that names it first.`, and an unknown key raises `Unknown option "<key>".`.
+Adds a gesture to the gestures of the frame. The table `gesture` has the fields of [`input.gestures`](#inputgestures): a `type` that a recognizer names, and an optional `x`, `y`, `deltaX`, `deltaY`, `scale` and `rotation`, which default to `0`, `0`, `0`, `0`, `1` and `0`. A gesture emitted while the recognizers run joins the gestures of this frame, and one emitted at another time joins those of the next frame. A type that no recognizer names raises `No recognizer emits gestures of the type "<type>". Add a recognizer that names it first.`, and an unknown key raises `Unknown option "<key>".`.
 
 ```lua
 local input = require('haylen.input')
@@ -881,24 +881,24 @@ scene.push({
 })
 ```
 
-#### input.setGamepadDeadzone(deadzone)
+#### input.setGamepadDeadZone(deadzone)
 
 Sets the dead zone of every axis and stick, from `0` to below `1`. It is `0.2` by default. Movement inside the dead zone reads as `0` and does not make the gamepad the last device used. Another value raises `The gamepad dead zone must be at least 0 and below 1.` and keeps the current dead zone.
 
 ```lua
 local input = require('haylen.input')
 
-input.setGamepadDeadzone(0.12)
+input.setGamepadDeadZone(0.12)
 ```
 
-#### input.gamepadDeadzone()
+#### input.gamepadDeadZone()
 
-Returns the dead zone of every axis and stick that acts now, as `input.setGamepadDeadzone` or [`input.addSettings`](#inputaddsettingssettings-options) set it.
+Returns the dead zone of every axis and stick that acts now, as `input.setGamepadDeadZone` or [`input.addSettings`](#inputaddsettingssettings-options) set it.
 
 ```lua
 local input = require('haylen.input')
 
-input.setGamepadDeadzone(input.gamepadDeadzone() + 0.05)
+input.setGamepadDeadZone(input.gamepadDeadZone() + 0.05)
 ```
 
 #### input.findGamepadPress(button)
@@ -1195,7 +1195,7 @@ Changes settings of the input for a while, such as for one scene, and returns a 
 
 | Key | Type | Description |
 | --- | --- | --- |
-| `gamepadDeadzone` | number | The dead zone of every axis and stick, as [`input.setGamepadDeadzone`](#inputsetgamepaddeadzonedeadzone) takes it. |
+| `gamepadDeadZone` | number | The dead zone of every axis and stick, as [`input.setGamepadDeadZone`](#inputsetgamepaddeadzonedeadzone) takes it. |
 | `scrollSpeed` | number | The speed of every scroll, as [`input.setScrollSpeed`](#inputsetscrollspeedspeed) takes it. |
 | `mouseAsTouch` | boolean | Whether the mouse acts as a finger, as [`input.setMouseAsTouch`](#inputsetmouseastouchenabled) takes it. |
 | `touchAsMouse` | boolean | Whether a finger acts as the mouse, as [`input.setTouchAsMouse`](#inputsettouchasmouseenabled) takes it. |
@@ -1204,7 +1204,7 @@ Changes settings of the input for a while, such as for one scene, and returns a 
 The table `options` is optional and takes the key `owner`, whose end ends the change, as [owners](events.md#owners) describe.
 
 - For each setting, the change added last that lasts decides, whether a script or a plugin added it. The one before it decides again once it ends.
-- The value of the app decides while no change lasts. The functions `input.setScrollSpeed`, `input.setGamepadDeadzone`, `input.setMouseAsTouch`, `input.setTouchAsMouse` and `input.setGestureSettings` set the value of the app, also while a change covers it.
+- The value of the app decides while no change lasts. The functions `input.setScrollSpeed`, `input.setGamepadDeadZone`, `input.setMouseAsTouch`, `input.setTouchAsMouse` and `input.setGestureSettings` set the value of the app, also while a change covers it.
 - The functions that read a setting, such as `input.scrollSpeed`, always return the value that acts now.
 
 An unknown key raises `Unknown option "<key>".`, a number out of range raises the error of the function that sets it, and then nothing changes. The key `gestures` needs the plugin `haylen.input.gestures`, as `input.setGestureSettings` does.
@@ -2805,7 +2805,7 @@ The listeners of [`input.on`](#inputontype-fn-options) receive every input of th
 | `'keyDown'`, `'keyUp'` | The field `key` is the key name, or `'unknown'` for a key without one. The field `repeat` is `true` for the repeats of a held key. While a field of [`input.editText`](#inputedittextoptions) edits, the keys that type into it or edit it bring no such events. |
 | `'character'` | The field `character` is the typed character as a UTF-8 string. |
 | `'mouseDown'`, `'mouseUp'` | The field `button` is the mouse button name, and `x` and `y` are the position of the mouse. |
-| `'mouseMove'` | The fields `x` and `y` are the position of the mouse. The fields `dx` and `dy` are the movement of this event, which keeps coming while the mouse is locked. A pen that hovers above the screen moves the mouse with the field `pen`. |
+| `'mouseMove'` | The fields `x` and `y` are the position of the mouse. The fields `deltaX` and `deltaY` are the movement of this event, which keeps coming while the mouse is locked. A pen that hovers above the screen moves the mouse with the field `pen`. |
 | `'mouseScroll'` | The fields `scrollX` and `scrollY` are the scroll, positive to the left and up. They are in points of the screen when `precise` is `true`, as a trackpad reports them, and in steps of a wheel otherwise. |
 | `'rotary'` | The field `rotation` is how far the crown or the bezel of a watch turned, in steps of the device, positive clockwise. |
 | `'touchBegan'`, `'touchMoved'`, `'touchEnded'`, `'touchCancelled'` | The field `touches` is a list of every finger with `id`, `x`, `y` and `changed`, which is `true` for the fingers that this event is about. A pen that touches the screen is a finger with the field `pen`. |
@@ -2848,7 +2848,7 @@ scene.push({
 | `unknown value '<name>'` | A key, mouse button, gamepad button, gamepad axis, stick or motion sensor name does not exist. It comes inside a bad argument error. |
 | `gamepad index out of range` | A gamepad index is outside `1` to `8`. It comes inside a bad argument error. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take, such as the options of `input.newActionMap`, `map.devices`, `input.setGestureSettings`, `input.addUser`, `input.rumble`, `input.rumbleDevice`, `input.emit`, `input.addGamepad`, `gamepad:write`, `input.startGamepadMotion`, `input.editText`, `input.emitGesture`, `input.glyph`, `input.addGamepadMapping`, `input.addSettings`, `input.setContext`, `map:setContext`, `map:play`, `map.directions` and `input.newRecording`. |
-| `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadzone` or the `gamepadDeadzone` of `input.addSettings` got a value out of range. |
+| `The gamepad dead zone must be at least 0 and below 1.` | The function `input.setGamepadDeadZone` or the `gamepadDeadZone` of `input.addSettings` got a value out of range. |
 | `The gesture setting "<key>" must be a finite number from 0.` | The function `input.setGestureSettings` or the `gestures` of `input.addSettings` got a distance or a time that is negative or not finite. |
 | `The settings of the gestures belong to the plugin "haylen.input.gestures", which the app removes. Keep that plugin in the "engine" section of "haylen.json".` | The function `input.setGestureSettings`, `input.gestureSettings` or `input.addSettings` with `gestures` ran in an app without the plugin `haylen.input.gestures`. |
 | `A gamepad mapping needs the USB vendor id of the maker from 1 to 0xFFFF, not <vendor>.` | The `vendor` of `input.addGamepadMapping` is missing or out of range. The `product` raises the same kind of sentence. |
@@ -2862,7 +2862,7 @@ scene.push({
 | `An app posts the inputs "keyDown", "keyUp", ... and the type of an input names none of them.` | The `type` of an input of `input.emit` is no input of the player. |
 | `The input "<type>" takes no field "<field>".` | An input of `input.emit` has a field of another type, such as `x` on a key. |
 | `The input "<type>" names its "<field>", ...` | An input of `input.emit` lacks its `key` or its `touches`, or a `character` input lacks its `character`. |
-| `The input "<type>" names "x" and "y" together, and "dx" and "dy" together.` | An input of `input.emit` has only one of a pair. |
+| `The input "<type>" names "x" and "y" together, and "deltaX" and "deltaY" together.` | An input of `input.emit` has only one of a pair. |
 | `The places, moves, scrolls and turns of the input "<type>" are finite numbers.` | A place, move, scroll or turn of `input.emit` is not finite. |
 | `An input of fingers holds from 1 to 10 fingers.` | The `touches` of an input of `input.emit` are empty or hold more than 10 fingers. |
 | `The field "character" of an input is a text of one character, such as "a" or "é".` | The `character` of an input of `input.emit` is not one character. |

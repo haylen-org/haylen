@@ -444,7 +444,7 @@ scene.push({
 
 ### Touch
 
-The function `input.touches()` returns the fingers on the screen, with the fingers that lifted in this frame. Each finger has an `id` that stays the same while it is down. It also has its position `x` and `y`, and where it landed in `startX` and `startY`. The fields `dx` and `dy` hold its movement since the last frame, and `duration` how long it has been down. Its `phase` is `'began'`, `'moved'`, `'stationary'`, `'ended'` or `'cancelled'`. A finger is `'cancelled'` when the system takes it back, such as a palm that Android 13 and later recognize while other fingers or a pen stay, and it never counts as a tap. Fingers in the phase `'ended'` or `'cancelled'` leave the list on the next frame. The function `input.findTouch(id)` follows one finger. A finger that lands on a touch control of the UI, such as a virtual stick, belongs to that control until it lifts, so `input.touches()`, the gestures and the mouse that fingers drive never show it, and `input.controlTouches()` lists it instead.
+The function `input.touches()` returns the fingers on the screen, with the fingers that lifted in this frame. Each finger has an `id` that stays the same while it is down. It also has its position `x` and `y`, and where it landed in `startX` and `startY`. The fields `deltaX` and `deltaY` hold its movement since the last frame, and `duration` how long it has been down. Its `phase` is `'began'`, `'moved'`, `'stationary'`, `'ended'` or `'cancelled'`. A finger is `'cancelled'` when the system takes it back, such as a palm that Android 13 and later recognize while other fingers or a pen stay, and it never counts as a tap. Fingers in the phase `'ended'` or `'cancelled'` leave the list on the next frame. The function `input.findTouch(id)` follows one finger. A finger that lands on a touch control of the UI, such as a virtual stick, belongs to that control until it lifts, so `input.touches()`, the gestures and the mouse that fingers drive never show it, and `input.controlTouches()` lists it instead.
 
 ```lua
 local input = require('haylen.input')
@@ -461,7 +461,7 @@ scene.push({
             self.finger = first and first.phase == 'began' and first.id or nil
             return
         end
-        self.x, self.y = self.x + finger.dx, self.y + finger.dy
+        self.x, self.y = self.x + finger.deltaX, self.y + finger.deltaY
         if finger.phase == 'ended' or finger.phase == 'cancelled' then
             self.finger = nil
         end
@@ -494,7 +494,7 @@ scene.push({
 })
 ```
 
-A drag that adds `dx` and `dy`, as the one above, needs no check, since the first report after the change counts as no move. The function `input.mouseReported()` answers the same for the mouse, such as in a window that goes to full screen, and the [gizmos of 3D](../3d/gizmos.md#every-device) wait by themselves.
+A drag that adds `deltaX` and `deltaY`, as the one above, needs no check, since the first report after the change counts as no move. The function `input.mouseReported()` answers the same for the mouse, such as in a window that goes to full screen, and the [gizmos of 3D](../3d/gizmos.md#every-device) wait by themselves.
 
 An app can treat one device as the other:
 
@@ -565,7 +565,7 @@ The engine tracks up to eight gamepads, with indices from `1` to `8`. Functions 
 - The function `input.gamepadAxis(axis, index)` returns one axis with the dead zone removed and the rest stretched to the full range. Sticks go from `-1` to `1`, with positive y pointing down. Triggers go from `0` to `1`.
 - The function `input.gamepadStick(side, index)` returns a whole stick, with the dead zone applied to its distance from the center, which keeps diagonals smooth.
 - A trigger that is pulled and let go between two frames reads as far as it went for one frame, so a quick shot is never lost, and a trigger that is let go and pulled again between two frames reads its release for one frame. Browsers tell only where a trigger is at each refresh of the screen, so a shorter pull never reaches the app there.
-- The dead zone is the small lean near the center that reads as `0`, since sticks rarely rest exactly at the center. The function `input.setGamepadDeadzone(value)` sets it for every axis and stick, from `0` to below `1`, and it is `0.2` by default.
+- The dead zone is the small lean near the center that reads as `0`, since sticks rarely rest exactly at the center. The function `input.setGamepadDeadZone(value)` sets it for every axis and stick, from `0` to below `1`, and it is `0.2` by default.
 - On macOS, Windows and Linux the engine knows hundreds of models of controllers by a list that players keep, besides those that the system maps itself, and lays each one out by the places of its buttons. A controller that no list holds gives no gamepad, and a person adds it with a mapping of SDL in the environment variable `SDL_GAMECONTROLLERCONFIG`, which wins over every list.
 - The function `input.gamepadLabels(index)` tells how the gamepad labels its face buttons, so prompts show the label the player sees while bindings keep the names by place. The function `input.addGamepadMapping({vendor, product, labels})` names the labels of the gamepads of a maker, or of one product of it, by their USB ids, for a controller that the platform labels wrong or not at all, and `input.gamepadIds(index)` tells the ids of the gamepad that the player holds, so a settings screen lets the player pick the labels. Plugins add their mappings through `haylen.input.GamepadMappings` of the contract and read the ids in the slots of `haylen.platform.Gamepads`.
 - The function `input.rumble(index, {low, high, seconds})` runs the low and the high frequency motors of a gamepad. The engine stops every gamepad when the app loses the focus or stops. The [reference](../lua-api/input.md#inputrumbleindex-options) lists how each platform rumbles.
@@ -903,9 +903,9 @@ Input of the platform that the app posts in one frame arrives together in the ne
 
 ### Settings for a while
 
-The dead zone of the gamepads, the speed of the scrolls, the limits of the gestures and whether the mouse and a finger stand in for each other are settings of the app, which the functions `input.setGamepadDeadzone`, `input.setScrollSpeed`, `input.setGestureSettings`, `input.setMouseAsTouch` and `input.setTouchAsMouse` set. A scene, a tool or a plugin that needs other values only while it shows adds them with `input.addSettings`, and they end with their owner. So nothing has to remember the old values and put them back.
+The dead zone of the gamepads, the speed of the scrolls, the limits of the gestures and whether the mouse and a finger stand in for each other are settings of the app, which the functions `input.setGamepadDeadZone`, `input.setScrollSpeed`, `input.setGestureSettings`, `input.setMouseAsTouch` and `input.setTouchAsMouse` set. A scene, a tool or a plugin that needs other values only while it shows adds them with `input.addSettings`, and they end with their owner. So nothing has to remember the old values and put them back.
 
-Several owners may change one setting at a time. The change added last decides, the one before it decides again once it ends, and the value of the app decides while no change lasts. The app may set its own value meanwhile, such as from a settings screen, and it acts once the last change of that setting ends. The functions that read a setting, such as `input.gamepadDeadzone`, return the value that acts now.
+Several owners may change one setting at a time. The change added last decides, the one before it decides again once it ends, and the value of the app decides while no change lasts. The app may set its own value meanwhile, such as from a settings screen, and it acts once the last change of that setting ends. The functions that read a setting, such as `input.gamepadDeadZone`, return the value that acts now.
 
 ```lua
 local input = require('haylen.input')
@@ -914,7 +914,7 @@ local map = {}
 
 -- While the map is open a finger pans it at once, and the sticks answer the smallest lean.
 function map.open()
-    map.settings = input.addSettings({gamepadDeadzone = 0.08, gestures = {tapMaxMovement = 10}})
+    map.settings = input.addSettings({gamepadDeadZone = 0.08, gestures = {tapMaxMovement = 10}})
 end
 
 function map.close()
