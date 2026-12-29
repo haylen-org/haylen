@@ -1,6 +1,6 @@
 name: Code Checks
 
-# The static checks of the code, which build nothing: the format of the C-family sources and of the Python of the repository with its lint, the plugin contract against its description, the tests of the tooling and of the rules of the repository, and the messages of the commits. A push to `main` and a pull request run them, and so does a run started by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
+# The static checks of the code, which build nothing: the format of the C-family sources and of the Python of the repository with its lint, the plugin contract against its description, the public API against its list, the tests of the tooling and of the rules of the repository, and the messages of the commits. A push to `main` and a pull request run them, and so does a run started by hand. A change that touches only Markdown, the docs or the brand images starts no run, since the tests of the tooling check the docs on every machine before a commit.
 on:
   push:
     branches: [main]
@@ -41,10 +41,16 @@ jobs:
         run: uv run --locked haylen --verbose engine format --check
       - name: Check the plugin contract
         run: uv run --locked haylen --verbose engine contract --check
+      # The list of the public API holds the headers of C++ too, which the library of the Clang of Ubuntu reads.
+      - name: Install the library that reads the headers
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends clang libclang-dev
+      - name: Check the public API
+        run: uv run --locked haylen --verbose engine api --check
       - name: Test the tooling
         run: uv run --locked pytest
+      # The list itself loses nothing either, so a change cannot take a line out of the list along with the API.
       # A push checks the commits after the head that the branch had, and a pull request the commits after its base. A push that starts a branch, or whose earlier head left the branch, checks the commits that the branch adds to the default branch.
-      - name: Check the commit messages
+      - name: Check the commit messages and the list of the public API
         if: github.event_name != 'workflow_dispatch'
         env:
           BEFORE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
@@ -55,3 +61,4 @@ jobs:
             BEFORE=$(git merge-base "origin/$DEFAULT_BRANCH" "$AFTER")
           fi
           uv run --locked haylen --verbose engine commits "$BEFORE..$AFTER"
+          uv run --locked haylen --verbose engine api --check --since "$BEFORE"

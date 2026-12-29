@@ -225,6 +225,26 @@ What an app or a plugin adds by name to a registry of the engine keeps its name 
 
 The description of a context names in `luaModules` the Lua modules that bind the context through its generated clients, such as `haylen.events` and `haylen.types` of `engine/contract/core.json`, as the [contract guide](contract.md#the-description) describes. No function of such a module is named with the verbs create, kill, free, delete, register or unregister.
 
+## What is frozen
+
+The public API of 2D, the core, the UI, audio, input, the network, the content, the tooling and the plugin contract is frozen. It only grows. The API of 3D and of XR still changes, and so does everything that [is internal](#what-is-internal).
+
+The folder `engine/api/` holds the frozen API as a list, one fact in each line. A fact is a name with what a caller relies on: an argument with its place, an option with its type and default, a field of an event, a C++ function with the types of its parameters, a key of `haylen.json` or an option of a command:
+
+```text
+haylen.timer function timer.after argument 1 seconds
+haylen.timer function timer.after argument 1 seconds required
+```
+
+The command [`haylen engine api --check`](../reference/commands.md#engine-api) reads the API of the tree and compares it with the list, and it runs on every push. These rules follow from it:
+
+- A line never goes away. A renamed function, an option with another default or an argument that moved is a line that went away, so the check fails.
+- Something new passes. Add it beside what exists, by the rules above, and run `haylen engine api`, which adds its lines to the list in the same commit.
+- Something new that every caller has to give fails, such as a required argument of a function that exists, a required key or a pure function of an interface, since apps and plugins without it would break.
+- Only the owner of Haylen decides that a line goes. The line then stands in `engine/api/except.txt` with its reason.
+
+The list cannot see a changed meaning, such as another unit or another order of calls. A review looks for it, and the tests of the engine hold the behavior.
+
 ## How deprecation is avoided
 
 The engine has no deprecated names, aliases or compatibility branches. It keeps its API stable by design instead:
@@ -233,4 +253,4 @@ The engine has no deprecated names, aliases or compatibility branches. It keeps 
 - Every API is open for growth through the rules above. So new needs become new keys, new fields and new functions, instead of new signatures of old ones.
 - A public API is reviewed before it ships. A new function, option or event follows this page, has its reference page, and has tests of its options, errors and payloads.
 
-When a public API still has to change, the change lands in one commit. That commit updates the engine, its bindings, the tests, the reference pages, the guides, the test project, the samples and the templates together, without an alias. The reference page describes only the new form.
+When a public API that is not frozen still has to change, the change lands in one commit. That commit updates the engine, its bindings, the tests, the reference pages, the guides, the test project, the samples and the templates together, without an alias. The reference page describes only the new form.
