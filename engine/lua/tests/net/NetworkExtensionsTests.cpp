@@ -53,7 +53,7 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(found ~= nil)") == "true"; }));
 
     EXPECT_EQ(fixture.lua("local joined = server:receive()[1] return joined.kind .. ' ' .. joined.player .. ' ' .. client.role"), "joined 2 client");
-    EXPECT_EQ(fixture.lua("return #found .. ' ' .. found[1].lobby .. ' ' .. found[1].members .. ' ' .. found[1].maxMembers .. ' ' .. found[1].data.mode"), "1 room-1 1 2 race");
+    EXPECT_EQ(fixture.lua("return #found .. ' ' .. found[1].id .. ' ' .. found[1].memberCount .. ' ' .. found[1].maxMembers .. ' ' .. found[1].data.mode"), "1 room-1 1 2 race");
     EXPECT_EQ(fixture.lua("return host.state .. ' ' .. host.id .. ' ' .. host.code .. ' ' .. host.owner .. ' ' .. host.localMember .. ' ' .. host.maxMembers"), "entered room-1 CODE1 player-1 player-1 2");
 
     fixture.runLua("guest = net.joinLobby('test.Lobbies', host.code) host:receive()");
@@ -240,7 +240,7 @@ TEST_F(NetworkExtensionsTest, SignsThePlayerInAndOutFromLua) {
     authenticator.answer(haylen::net::AuthenticatorClient::Outcome::Cancelled, "", "", "");
     ASSERT_TRUE(fixture.frameUntil([&] { return fixture.lua("return tostring(refused ~= nil)") == "true"; }));
 
-    EXPECT_EQ(fixture.lua("return account.account .. ' ' .. account.name .. ' ' .. account.ticket"), "account-7 Ana proof");
+    EXPECT_EQ(fixture.lua("return account.id .. ' ' .. account.name .. ' ' .. account.ticket"), "account-7 Ana proof");
     EXPECT_EQ(fixture.lua("return refused"), "cancelled: The player turned the sign-in down.");
     fixture.runLua("net.signOut('test.Account')");
     EXPECT_EQ(authenticator.getSignOutCount(), 1U);

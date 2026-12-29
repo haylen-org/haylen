@@ -515,9 +515,9 @@ TEST_F(LobbyConnectionTest, FindsThePublicLobbiesWithRoomThatHoldTheFilter) {
         answered = true;
         for (const HaylenNetMatchmakerLobbyInfo& item : answer.lobbies) {
             const MatchmakerClient::LobbyInfo lobby = MatchmakerClient::LobbyInfo::fromC(item);
-            EXPECT_EQ(lobby.members, 1U);
+            EXPECT_EQ(lobby.memberCount, 1U);
             EXPECT_EQ(lobby.maxMembers, 4U);
-            found.emplace_back(lobby.lobby);
+            found.emplace_back(lobby.id);
         }
     }));
     // clang-format on

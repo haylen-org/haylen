@@ -97,7 +97,7 @@ function NetworkExtensions:checkSearch(lobby)
     local found, message = net.findLobbiesAsync(NetworkExtensions.matchmaker, {filter = {mode = 'duel'}, owner = self}):await()
     local listed = false
     for _, info in ipairs(found or {}) do
-        listed = listed or info.lobby == lobby.id
+        listed = listed or info.id == lobby.id
     end
     self.results:set('find', listed and 'pass' or 'fail', 'A search finds the lobby by its data', listed and string.format('The search for the mode "duel" found "%s".', lobby.id) or tostring(message or 'The search did not find the lobby.'))
 

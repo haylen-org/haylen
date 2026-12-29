@@ -573,7 +573,7 @@ TEST_F(ScriptedPluginTest, AnswersACallOfTheContractWithAPromise) {
             require('async').spawn(function()
                 for index, parameters in ipairs(failures) do
                     local account, message, failure = net.signInAsync('accounts.Local', {parameters = parameters}):await()
-                    answers[index] = account and account.account or failure.code .. ': ' .. message
+                    answers[index] = account and account.id or failure.code .. ': ' .. message
                 end
             end)
         )"},

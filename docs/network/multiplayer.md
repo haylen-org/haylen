@@ -1029,7 +1029,7 @@ haylen.spawn(function()
     end
 
     for _, found in ipairs(lobbies) do
-        print(found.lobby)
+        print(found.id)
     end
 end)
 ```

@@ -239,7 +239,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     // clang-format off
     getNet().findLobbies("test.Lobbies", core::Variant::fromMap({{"mode", core::Variant::fromString("race")}}), search.getLifetime(), [&found](const MatchmakerClient::Found& answer) {
         for (const HaylenNetMatchmakerLobbyInfo& item : answer.lobbies) {
-            found.emplace_back(MatchmakerClient::LobbyInfo::fromC(item).lobby);
+            found.emplace_back(MatchmakerClient::LobbyInfo::fromC(item).id);
         }
     });
     // clang-format on

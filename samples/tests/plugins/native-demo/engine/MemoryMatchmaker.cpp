@@ -63,7 +63,7 @@ void MemoryMatchmaker::findLobbies(const Variant& filter, HaylenCallback done) {
     for (const Room& room : rooms) {
         const bool open = room.visibility == Visibility::Public && room.members.size() < room.maxMembers;
         if (open && LobbyData::holds(room.data, *wanted)) {
-            found.push_back(MatchmakerClient::LobbyInfo::toC({.lobby = room.id, .members = static_cast<std::uint32_t>(room.members.size()), .maxMembers = room.maxMembers, .data = room.data}));
+            found.push_back(MatchmakerClient::LobbyInfo::toC({.id = room.id, .memberCount = static_cast<std::uint32_t>(room.members.size()), .maxMembers = room.maxMembers, .data = room.data}));
         }
     }
 

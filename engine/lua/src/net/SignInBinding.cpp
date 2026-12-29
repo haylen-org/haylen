@@ -60,12 +60,12 @@ void SignInBinding::settle(const lua::Promise& promise, const haylen::net::Authe
     }
 
     const std::string ticket(reinterpret_cast<const char*>(signIn.ticket.data()), signIn.ticket.size());
-    const auto account = std::make_shared<const Account>(Account{.account = std::string(signIn.account), .name = std::string(signIn.name), .ticket = ticket});
+    const auto account = std::make_shared<const Account>(Account{.id = std::string(signIn.account), .name = std::string(signIn.name), .ticket = ticket});
     // clang-format off
     promise.resolveWith([account](lua_State* L) {
         lua_createtable(L, 0, 3);
-        lua::Stack::push(L, std::string_view(account->account));
-        lua_setfield(L, -2, "account");
+        lua::Stack::push(L, std::string_view(account->id));
+        lua_setfield(L, -2, "id");
         lua::Stack::push(L, std::string_view(account->name));
         lua_setfield(L, -2, "name");
         lua::Stack::push(L, std::string_view(account->ticket));

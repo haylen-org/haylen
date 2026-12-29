@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 545 of the contract.
+The engine follows version 546 of the contract.
 
 ## The context ai
 
@@ -11410,8 +11410,8 @@ A lobby that a search found.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `lobby` | `string` | The ID of the lobby, which `joinLobby` takes. |
-| `members` | `u32` | The members of the lobby now. |
+| `id` | `string` | The ID of the lobby, which `joinLobby` takes. |
+| `memberCount` | `u32` | The number of members of the lobby now. |
 | `maxMembers` | `u32` | The most members of the lobby. |
 | `data` | `variant` | The data of the lobby, a map. |
 

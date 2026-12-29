@@ -20,7 +20,7 @@ class SignInBinding final {
   private:
     // A copy of a sign-in that succeeded, which outlives the answer of the authenticator until the coroutine that awaits it resumes.
     struct Account {
-        std::string account;
+        std::string id;
         std::string name;
         std::string ticket;
     };

@@ -77,7 +77,7 @@ void LobbyBinding::settle(const lua::Promise& promise, const haylen::net::Matchm
     lobbies->reserve(found.lobbies.size());
     for (const HaylenNetMatchmakerLobbyInfo& item : found.lobbies) {
         const haylen::net::MatchmakerClient::LobbyInfo info = haylen::net::MatchmakerClient::LobbyInfo::fromC(item);
-        lobbies->push_back({.lobby = std::string(info.lobby), .members = info.members, .maxMembers = info.maxMembers, .data = info.data});
+        lobbies->push_back({.id = std::string(info.id), .memberCount = info.memberCount, .maxMembers = info.maxMembers, .data = info.data});
     }
 
     promise.resolveWith([lobbies](lua_State* L) { pushFound(L, *lobbies); });
@@ -88,10 +88,10 @@ void LobbyBinding::pushFound(lua_State* L, const std::vector<Found>& lobbies) {
     for (std::size_t index = 0; index < lobbies.size(); ++index) {
         const Found& lobby = lobbies[index];
         lua_createtable(L, 0, 4);
-        lua::Stack::push(L, std::string_view(lobby.lobby));
-        lua_setfield(L, -2, "lobby");
-        lua::Stack::push(L, lobby.members);
-        lua_setfield(L, -2, "members");
+        lua::Stack::push(L, std::string_view(lobby.id));
+        lua_setfield(L, -2, "id");
+        lua::Stack::push(L, lobby.memberCount);
+        lua_setfield(L, -2, "memberCount");
         lua::Stack::push(L, lobby.maxMembers);
         lua_setfield(L, -2, "maxMembers");
         lua::VariantConverter::push(L, lobby.data);

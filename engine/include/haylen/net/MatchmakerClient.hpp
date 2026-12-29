@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `f19da0f2caee5f49c4252b421dabf7111c40ad20aae4ece08931be0835a43745`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b753f39544de6c28807ab137d062c6b9c33e8c49f08cbf84a77a0b80adf2ece0`.
 #pragma once
 
 #include <array>
@@ -61,8 +61,8 @@ class MatchmakerClient final {
         static constexpr std::uint64_t kType = HAYLEN_NET_MATCHMAKER_LOBBY_INFO_TYPE;
         static constexpr std::string_view kTypeName = "haylen.net.Matchmaker.LobbyInfo";
 
-        std::string_view lobby{};
-        std::uint32_t members{};
+        std::string_view id{};
+        std::uint32_t memberCount{};
         std::uint32_t maxMembers{};
         haylen::core::Variant data{};
         const HaylenStruct* next = nullptr;
@@ -71,16 +71,16 @@ class MatchmakerClient final {
             HaylenNetMatchmakerLobbyInfo result{};
             result.header.type = kType;
             result.header.next = value.next;
-            result.lobby = haylen::core::ContractValues::toC(value.lobby);
-            result.members = value.members;
+            result.id = haylen::core::ContractValues::toC(value.id);
+            result.memberCount = value.memberCount;
             result.maxMembers = value.maxMembers;
             result.data = haylen::core::ContractValues::toC(value.data);
             return result;
         }
         [[nodiscard]] static LobbyInfo fromC(const HaylenNetMatchmakerLobbyInfo& value) {
             LobbyInfo result;
-            result.lobby = haylen::core::ContractValues::fromC(value.lobby);
-            result.members = value.members;
+            result.id = haylen::core::ContractValues::fromC(value.id);
+            result.memberCount = value.memberCount;
             result.maxMembers = value.maxMembers;
             result.data = haylen::core::ContractValues::fromC(value.data);
             result.next = value.header.next;

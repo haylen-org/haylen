@@ -242,7 +242,7 @@ void LobbyConnection::read(std::span<const std::byte> data, Peer::Channel channe
             std::vector<HaylenNetMatchmakerLobbyInfo> lobbies;
             lobbies.reserve(received.found.size());
             for (const LobbyProtocol::FoundLobby& lobby : received.found) {
-                lobbies.push_back(MatchmakerClient::LobbyInfo::toC({.lobby = lobby.lobby, .members = lobby.members, .maxMembers = lobby.maxMembers, .data = lobby.data}));
+                lobbies.push_back(MatchmakerClient::LobbyInfo::toC({.id = lobby.lobby, .memberCount = lobby.members, .maxMembers = lobby.maxMembers, .data = lobby.data}));
             }
 
             answerSearch(received.place, lobbies, {});

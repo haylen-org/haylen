@@ -2154,7 +2154,7 @@ function TableTop:findLobbies(filter)
     local found = {}
     for id, lobby in pairs(Lobbies.open) do
         if lobby.visibility == 'public' and #lobby.places < lobby.maxMembers and TableTop.matches(lobby.data, filter) then
-            table.insert(found, {lobby = id, members = #lobby.places, maxMembers = lobby.maxMembers, data = lobby.data})
+            table.insert(found, {id = id, memberCount = #lobby.places, maxMembers = lobby.maxMembers, data = lobby.data})
         end
     end
     return {lobbies = found}

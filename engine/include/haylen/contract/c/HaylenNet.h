@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ff8aa8b0a1bb15a9ce6aa49e94ae36193ddaf2179e9a3e6bff8154c05792532d`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1cfe44c6d83f13e0d06dc5290ef4a0646db9bb6c136f13427e2b0f33f06b68af`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -190,8 +190,8 @@ static const uint64_t HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE = 0xE8AFAB823776F
 // A lobby that a search found.
 typedef struct HaylenNetMatchmakerLobbyInfo {
     HaylenStruct header;
-    HaylenString lobby;
-    uint32_t members;
+    HaylenString id;
+    uint32_t memberCount;
     uint32_t maxMembers;
     HaylenVariant data;
 } HaylenNetMatchmakerLobbyInfo;

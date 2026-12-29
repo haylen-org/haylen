@@ -1090,7 +1090,7 @@ local net = require('haylen.net')
 
 local lobby = net.hostLobby('store-network.Lobbies', {maxMembers = 4, visibility = 'friends', data = {mode = 'race'}})
 local found = net.findLobbiesAsync('store-network.Lobbies', {filter = {mode = 'race'}, owner = self}):await()
-local guest = net.joinLobby('store-network.Lobbies', found[1].lobby)
+local guest = net.joinLobby('store-network.Lobbies', found[1].id)
 
 for _, event in ipairs(lobby:receive()) do
     if event.kind == 'joined' then
@@ -1177,7 +1177,7 @@ The tests `LobbiesServiceTest` host a lobby this way. The tests `LobbyConnection
 
 ## Authenticators of plugins
 
-An authenticator is the interface `haylen.net.Authenticator`, which signs the player in to a service, such as the account of a store, and which a plugin adds to `haylen.net.Authenticators` by name. A sign-in ends as `signedIn` with the ID of the account, the name that the service shows and a ticket of bytes that a server of the game checks with the service, as `cancelled` when the player turned it down or as `failed` with a sentence. `net.signInAsync` resolves with `{account, name, ticket}` and rejects with the code `cancelled` or `failed`, and `net.signOut` ends the session of the account.
+An authenticator is the interface `haylen.net.Authenticator`, which signs the player in to a service, such as the account of a store, and which a plugin adds to `haylen.net.Authenticators` by name. A sign-in ends as `signedIn` with the ID of the account, the name that the service shows and a ticket of bytes that a server of the game checks with the service, as `cancelled` when the player turned it down or as `failed` with a sentence. `net.signInAsync` resolves with `{id, name, ticket}` and rejects with the code `cancelled` or `failed`, and `net.signOut` ends the session of the account.
 
 ```lua
 local net = require('haylen.net')

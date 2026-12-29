@@ -607,7 +607,7 @@ end
 
 ### net.findLobbiesAsync(matchmaker, options)
 
-Searches the lobbies of the matchmaker of the name `matchmaker` that the player may join and returns a promise of their list. Each item is a table with `lobby`, the ID that [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) takes, `members`, the count of its members, `maxMembers` and `data`. The table `options` is optional.
+Searches the lobbies of the matchmaker of the name `matchmaker` that the player may join and returns a promise of their list. Each item is a table with `id`, the ID that [`net.joinLobby`](#netjoinlobbymatchmaker-lobby) takes, `memberCount`, the number of its members, `maxMembers` and `data`. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -628,7 +628,7 @@ async.spawn(function()
         return
     end
     for _, info in ipairs(found) do
-        print(info.lobby .. ' holds ' .. info.members .. ' of ' .. info.maxMembers .. ' players.')
+        print(info.id .. ' holds ' .. info.memberCount .. ' of ' .. info.maxMembers .. ' players.')
     end
 end)
 ```
@@ -696,7 +696,7 @@ return Scene
 
 ### net.signInAsync(authenticator, options)
 
-Signs the player in with the authenticator that a plugin added under the name `authenticator`, such as `'store-network.Account'`, and returns a promise of the account, a table with `account`, its ID, `name`, the name that the service shows, and `ticket`, a string of bytes that a server of the game checks with the service. The table `options` is optional.
+Signs the player in with the authenticator that a plugin added under the name `authenticator`, such as `'store-network.Account'`, and returns a promise of the account, a table with `id`, `name`, the name that the service shows, and `ticket`, a string of bytes that a server of the game checks with the service. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

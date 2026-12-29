@@ -37,8 +37,8 @@ class LobbyBinding final {
   private:
     // A copy of a lobby that a search found, which outlives the answer of the matchmaker until the coroutine that awaits it resumes.
     struct Found {
-        std::string lobby;
-        std::uint32_t members = 0;
+        std::string id;
+        std::uint32_t memberCount = 0;
         std::uint32_t maxMembers = 0;
         haylen::core::Variant data;
     };
