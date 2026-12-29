@@ -441,6 +441,14 @@ The `Info.plist` of each platform in the template is complete. It holds `$(HAYLE
 - `LSUIElement` on macOS for an app whose `window.showInTaskbar` is `false`, so macOS never shows its Dock icon, not even while it starts.
 - `LSApplicationCategoryType` on macOS and Mac Catalyst from `category`, as [category](#category) lists, which an app without a category leaves out.
 
+Three choices of an app have no key of their own, since only some apps need them, and `infoPlist` and `entitlements` take them:
+
+| Choice | What to write |
+| --- | --- |
+| A large 3D game that iOS closes for its memory | The entitlement `com.apple.developer.kernel.increased-memory-limit` set to `true` in `platforms.ios.entitlements`, which gives the app a higher limit on the devices with enough memory. The identifier of the app needs the capability in the developer account. |
+| An app that needs a strong phone | The key `UIRequiredDeviceCapabilities` in `platforms.ios.infoPlist`, such as `["arm64", "iphone-ipad-minimum-performance-a12"]`, with which the App Store offers the app only to the devices that have them. |
+| An app that encrypts more than its own files and its connections | The key `ITSAppUsesNonExemptEncryption` set to `true` in `infoPlist`, with the documents that App Store Connect then asks for. The template says `false`, for an app that encrypts nothing but its own package and its HTTPS connections. Whether that holds for your app is your statement to the store. |
+
 The join follows the rule of [how values merge](#how-values-merge): a key that the template, the engine, a plugin and the app give with different values stops the preparation with every origin, so an app that words a key in its own way puts it in its own `Info.plist` through `files` and leaves it out of the plugins, or gives the plugin the words through its parameters. The verification reads the built bundle: its architectures, the frameworks it links, the classes of the plugins, the `Info.plist` keys, the entitlements it is signed with, the privacy declarations and the resources of the plugins.
 
 The asset catalogs of the template carry the Haylen icons, which an app with [an icon of its own](#the-icon-of-the-app) replaces, the gradient symbol on the navy `#07112F` of the brand. The iOS icon is an opaque full square that the system masks. The macOS icons put the symbol on a navy rounded plate with a soft drop shadow, on the grid of macOS icons, with every size drawn on its own. The layered tvOS icons have an opaque navy back layer and the symbol on a transparent front layer. The top shelf images show the horizontal logo with its white wordmark on navy.
