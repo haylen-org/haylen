@@ -639,14 +639,17 @@ bool RendererState2D::reachesInto(const FadeEdge2D& edge, const math::Rect2D& ar
 
 bool RendererState2D::isFaded(const DrawItem2D& item, std::span<const GpuInstance2D> data) const noexcept {
     const bool shape = item.program == Program2D::Shape;
-    if (!shape && item.program != Program2D::Sprite) {
+    const bool text = item.program == Program2D::Text || item.program == Program2D::PlainText;
+    const bool box = item.program == Program2D::Box || item.program == Program2D::BoxShadow;
+    if (!shape && !text && !box && item.program != Program2D::Sprite) {
         return true;
     }
 
     const auto [begin, count] = fades[item.fade - 1U];
     for (const FadeEdge2D& edge : std::span(fadeEdges).subspan(begin, count)) {
         const FadeEdge2D local = edge.through(item.transform);
-        if (std::ranges::any_of(data, [&local, shape](const GpuInstance2D& instance) { return reachesInto(local, shape ? instance.getShapeBounds() : instance.getBounds()); })) {
+        const auto reached = [&local, shape](const GpuInstance2D& instance) { return reachesInto(local, shape ? instance.getShapeBounds() : instance.getBounds()); };
+        if (box ? reachesInto(local, BoxInstance2D::getBounds(data, item.program == Program2D::BoxShadow)) : std::ranges::any_of(data, reached)) {
             return true;
         }
     }
@@ -1435,7 +1438,7 @@ void RendererState2D::loadPrograms() {
     }
 }
 
-// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade, the composites without effects one more for an image that nothing grades, and every other program has one.
+// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade and the plain glyphs one, the composites without effects one more for an image that nothing grades, and every other program has one.
 std::string_view RendererState2D::getProgramName(Program2D program, bool lit, std::uint8_t features) {
     const std::size_t half = lit ? 1U : 0U;
     if (program == Program2D::Box) {
@@ -1477,6 +1480,10 @@ std::string_view RendererState2D::getProgramName(Program2D program, bool lit, st
 
         const auto& [direct, solid] = kFastVariants[program == Program2D::Sprite ? 0U : (program == Program2D::Mesh ? 1U : 2U)];
         return features == kSolidFeature ? solid : direct;
+    }
+
+    if (features == kDirectFeature && program == Program2D::PlainText) {
+        return "text_plain_unfaded";
     }
 
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];

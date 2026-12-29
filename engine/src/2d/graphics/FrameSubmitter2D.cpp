@@ -575,10 +575,19 @@ std::uint8_t FrameSubmitter2D::getBlend(const Command2D& command, const Draws& d
     return draws.counts ? RendererState2D::kOverdrawBlend : static_cast<std::uint8_t>(command.blend);
 }
 
-// Most of what fills a screen is a texture or a color outside every fade, which programs without the other steps draw.
+// Most of what fills a screen is a texture, a color or plain text outside every fade, which programs without the other steps draw.
 std::uint8_t FrameSubmitter2D::getFeatures(const Command2D& command, PassTarget2D pass, TextureForm form) const noexcept {
     const bool fills = command.program == Program2D::Sprite || command.program == Program2D::Mesh || command.program == Program2D::Shape;
-    if (!fills || pass == PassTarget2D::LitScene || command.fade != 0 || form == TextureForm::PixelArt) {
+    const bool text = command.program == Program2D::PlainText;
+    if ((!fills && !text) || pass == PassTarget2D::LitScene || command.fade != 0) {
+        return command.features;
+    }
+
+    if (text) {
+        return RendererState2D::kDirectFeature;
+    }
+
+    if (form == TextureForm::PixelArt) {
         return command.features;
     }
 

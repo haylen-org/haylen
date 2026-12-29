@@ -1403,6 +1403,16 @@ TEST(Renderer2DTest, FadesOnlyTheDrawsThatAnEdgeReaches) {
     item.transform = math::Transform2D::translation({0.0F, 100.0F});
     EXPECT_FALSE(fades(-40.0F));
     EXPECT_TRUE(fades(80.0F));
+
+    // A text takes the fade as soon as one of its glyphs reaches into it.
+    const DrawItem2D text{.program = Program2D::PlainText, .fade = item.fade};
+    std::array<GpuInstance2D, 2> glyphs{};
+    glyphs[0].position = {10.0F, 40.0F};
+    glyphs[1].position = {10.0F, 140.0F};
+    glyphs[0].size = glyphs[1].size = {20.0F, 24.0F};
+    EXPECT_FALSE(state.isFaded(text, glyphs));
+    glyphs[1].position[1] = 170.0F;
+    EXPECT_TRUE(state.isFaded(text, glyphs));
 }
 
 // Nested fades multiply, so a draw inside a horizontal list on a vertical page takes the edges of both, and goes back to the edges of the page once the list ends. A draw takes at most the edges the GPU holds.

@@ -94,7 +94,7 @@ struct RendererState2D {
         Premultiplied,
     };
 
-    // The variants of the sprite, mesh and shape programs for the draws outside every fade: `direct` for a texture whose filter is not `PixelArt` and `solid` for the white texture.
+    // The variants of the sprite, mesh and shape programs for the draws outside every fade: `direct` for a texture whose filter is not `PixelArt` and `solid` for the white texture. Plain glyphs have the first one alone.
     static constexpr std::uint8_t kDirectFeature = 1;
     static constexpr std::uint8_t kSolidFeature = 2;
 
