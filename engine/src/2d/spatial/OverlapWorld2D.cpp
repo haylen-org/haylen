@@ -200,7 +200,7 @@ void OverlapWorld2D::collectPair(std::uint32_t source, std::uint32_t target, std
     }
 }
 
-void OverlapWorld2D::collect(std::vector<Contact>& contacts) const {
+void OverlapWorld2D::readContacts(std::vector<Contact>& contacts) const {
     contacts.clear();
     for (const std::uint32_t source : order) {
         const Entity& from = entities[source - 1];

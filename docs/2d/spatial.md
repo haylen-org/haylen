@@ -415,7 +415,7 @@ scene.push({
         world:place(rival.id, rival.x, 0, 0, rival.facing, rival.set)
         world:step()
 
-        local count = math.min(world:contacts(contacts), 32)
+        local count = math.min(world:readContacts(contacts), 32)
         for index = 0, count - 1 do
             local base = index * 8
             if contacts[base + 1] == hero.id and contacts[base + 3] == rival.id then

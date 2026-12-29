@@ -56,7 +56,7 @@ class OverlapWorld2DTest : public ::testing::Test {
 
     [[nodiscard]] static std::vector<OverlapWorld2D::Contact> contactsOf(const OverlapWorld2D& world) {
         std::vector<OverlapWorld2D::Contact> contacts;
-        world.collect(contacts);
+        world.readContacts(contacts);
         return contacts;
     }
 };

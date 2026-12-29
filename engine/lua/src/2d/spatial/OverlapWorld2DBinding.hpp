@@ -49,6 +49,7 @@ class OverlapWorld2DBinding final {
     static int placeAll(lua_State* L);
     static int remove(lua_State* L);
     static int contacts(lua_State* L);
+    static int readContacts(lua_State* L);
     static int rest(lua_State* L);
     static int resting(lua_State* L);
     static int step(lua_State* L);

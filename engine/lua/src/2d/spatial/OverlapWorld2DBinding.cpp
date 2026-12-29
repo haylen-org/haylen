@@ -152,31 +152,34 @@ int OverlapWorld2DBinding::remove(lua_State* L) {
     return 0;
 }
 
-// Writes groups of eight numbers into a float buffer, `source, sourceBox, target, targetBox, x, y, width, height` of the overlap, as many as fit, and returns the count of every contact, or returns a list of tables without a buffer.
+// Returns a list with a table for each contact.
 int OverlapWorld2DBinding::contacts(lua_State* L) {
     ScriptedOverlapWorld2D& scripted = check(L);
-    scripted.world.collect(scripted.contacts);
-
-    if (lua_isnoneornil(L, 2)) {
-        lua_createtable(L, static_cast<int>(scripted.contacts.size()), 0);
-        for (std::size_t index = 0; index < scripted.contacts.size(); ++index) {
-            const haylen::spatial2d::OverlapWorld2D::Contact& contact = scripted.contacts[index];
-            lua_createtable(L, 0, 5);
-            lua_pushinteger(L, contact.source);
-            lua_setfield(L, -2, "source");
-            lua_pushinteger(L, contact.sourceBox);
-            lua_setfield(L, -2, "sourceBox");
-            lua_pushinteger(L, contact.target);
-            lua_setfield(L, -2, "target");
-            lua_pushinteger(L, contact.targetBox);
-            lua_setfield(L, -2, "targetBox");
-            lua::Stack::push(L, contact.overlap);
-            lua_setfield(L, -2, "overlap");
-            lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
-        }
-
-        return 1;
+    scripted.world.readContacts(scripted.contacts);
+    lua_createtable(L, static_cast<int>(scripted.contacts.size()), 0);
+    for (std::size_t index = 0; index < scripted.contacts.size(); ++index) {
+        const haylen::spatial2d::OverlapWorld2D::Contact& contact = scripted.contacts[index];
+        lua_createtable(L, 0, 5);
+        lua_pushinteger(L, contact.source);
+        lua_setfield(L, -2, "source");
+        lua_pushinteger(L, contact.sourceBox);
+        lua_setfield(L, -2, "sourceBox");
+        lua_pushinteger(L, contact.target);
+        lua_setfield(L, -2, "target");
+        lua_pushinteger(L, contact.targetBox);
+        lua_setfield(L, -2, "targetBox");
+        lua::Stack::push(L, contact.overlap);
+        lua_setfield(L, -2, "overlap");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));
     }
+
+    return 1;
+}
+
+// Writes groups of eight numbers into a float buffer, `source, sourceBox, target, targetBox, x, y, width, height` of the overlap, as many as fit, and returns the count of every contact.
+int OverlapWorld2DBinding::readContacts(lua_State* L) {
+    ScriptedOverlapWorld2D& scripted = check(L);
+    scripted.world.readContacts(scripted.contacts);
 
     const std::span<float> values = lua::Userdata::check<haylen::core::FloatBuffer>(L, 2).getValues();
     const std::size_t fitting = std::min(scripted.contacts.size(), values.size() / kContactSize);
@@ -231,7 +234,7 @@ int OverlapWorld2DBinding::entityCount(lua_State* L) {
 }
 
 void OverlapWorld2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedOverlapWorld2D>(L).function("defineSet", &lua::Binding::native<&defineSet>).function("add", &lua::Binding::native<&add>).function("place", &lua::Binding::native<&place>).function("placeAll", &lua::Binding::native<&placeAll>).function("remove", &lua::Binding::native<&remove>).function("contacts", &lua::Binding::native<&contacts>).function("rest", &lua::Binding::native<&rest>).function("resting", &lua::Binding::native<&resting>).function("step", &lua::Binding::native<&step>).function("clear", &lua::Binding::native<&clear>).function("debugDraw", &lua::Binding::native<&debugDraw>).property("entityCount", &lua::Binding::native<&entityCount>).install();
+    lua::ClassBuilder<ScriptedOverlapWorld2D>(L).function("defineSet", &lua::Binding::native<&defineSet>).function("add", &lua::Binding::native<&add>).function("place", &lua::Binding::native<&place>).function("placeAll", &lua::Binding::native<&placeAll>).function("remove", &lua::Binding::native<&remove>).function("contacts", &lua::Binding::native<&contacts>).function("readContacts", &lua::Binding::native<&readContacts>).function("rest", &lua::Binding::native<&rest>).function("resting", &lua::Binding::native<&resting>).function("step", &lua::Binding::native<&step>).function("clear", &lua::Binding::native<&clear>).function("debugDraw", &lua::Binding::native<&debugDraw>).property("entityCount", &lua::Binding::native<&entityCount>).install();
 }
 
 void OverlapWorld2DBinding::addFunctions(lua_State* L) {

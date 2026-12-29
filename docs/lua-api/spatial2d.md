@@ -819,9 +819,27 @@ placements:set(1, {first, 0, 0, 0, 1, set, second, 5, 0, 0, -1, set})
 world:placeAll(placements)
 ```
 
-### world:contacts(buffer)
+### world:contacts()
 
-Finds every contact and returns how many there are. With a float buffer, it writes eight numbers per contact, `source, sourceBox, target, targetBox` and the `x, y, width, height` of the overlap, as many contacts as fit, so a step allocates nothing. Without a buffer, it returns a list of `{source, sourceBox, target, targetBox, overlap}` tables instead, where `overlap` is a `Rect2D`, which suits small worlds. A pair that rests yields no contact.
+Finds every contact and returns a list of `{source, sourceBox, target, targetBox, overlap}` tables, where `overlap` is a `Rect2D`, which suits small worlds. A pair that rests yields no contact.
+
+```lua
+local spatial2d = require('haylen.spatial2d')
+
+local world = spatial2d.newOverlapWorld({kinds = {'body', 'hit'}})
+local standing = world:defineSet({{kind = 'body', x = -18, y = -78, width = 36, height = 78}})
+local punching = world:defineSet({{kind = 'hit', x = 12, y = -62, width = 34, height = 14, mask = 1}})
+local hero, rival = world:add(), world:add()
+world:place(hero, 200, 0, 0, 1, punching)
+world:place(rival, 236, 0, 0, -1, standing)
+for _, contact in ipairs(world:contacts()) do
+    print(contact.source, contact.target, contact.overlap.width)
+end
+```
+
+### world:readContacts(buffer)
+
+Finds every contact, writes them into a float buffer and returns how many there are, so a step allocates nothing. A contact takes eight numbers, `source, sourceBox, target, targetBox` and the `x, y, width, height` of the overlap, and as many contacts as fit are written.
 
 ```lua
 local collections = require('haylen.collections')
@@ -834,7 +852,7 @@ local hero, rival = world:add(), world:add()
 world:place(hero, 200, 0, 0, 1, punching)
 world:place(rival, 236, 0, 0, -1, standing)
 local contacts = collections.newFloatBuffer(8 * 64)
-local count = world:contacts(contacts)
+local count = world:readContacts(contacts)
 for index = 0, math.min(count, 64) - 1 do
     local base = index * 8
     print(contacts[base + 1], contacts[base + 3], contacts[base + 7])

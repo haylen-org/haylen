@@ -22,10 +22,10 @@ TEST(OverlapWorld2DTest, PlacesFromBuffersAndWritesContactsIntoThem) {
         contacts = collections.newFloatBuffer(8)
     )");
     // clang-format on
-    EXPECT_EQ(fixture.lua("return world:contacts(contacts) .. ' ' .. contacts[1] .. ' ' .. contacts[2] .. ' ' .. contacts[3] .. ' ' .. contacts[7]"), "1 1.0 2.0 2.0 28.0");
+    EXPECT_EQ(fixture.lua("return world:readContacts(contacts) .. ' ' .. contacts[1] .. ' ' .. contacts[2] .. ' ' .. contacts[3] .. ' ' .. contacts[7]"), "1 1.0 2.0 2.0 28.0");
     EXPECT_EQ(fixture.lua("local list = world:contacts() return #list .. ' ' .. list[1].target .. ' ' .. list[1].overlap.width"), "1 2 28.0");
     EXPECT_EQ(fixture.lua("world:rest(hero, rival, 1) local resting = world:resting(hero, rival) world:step() return tostring(resting) .. ' ' .. tostring(world:resting(hero, rival)) .. ' ' .. world.entityCount"), "true false 2");
-    EXPECT_EQ(fixture.lua("world:place(rival, 236, 0, 426, -1, 0) return world:contacts(contacts)"), "0");
+    EXPECT_EQ(fixture.lua("world:place(rival, 236, 0, 426, -1, 0) return world:readContacts(contacts)"), "0");
 
     fixture.runLua("local graphics2d = require('haylen.graphics2d') world:place(rival, 236, 0, 426, -1, standing) graphics2d.beginWorld(graphics2d.newCamera()) world:debugDraw({layer = 10})");
     EXPECT_NE(fixture.lua("world:defineSet({{kind = 'kick', width = 1, height = 1}})").find("The box kind \"kick\" is not one of the kinds of the overlap world."), std::string::npos);

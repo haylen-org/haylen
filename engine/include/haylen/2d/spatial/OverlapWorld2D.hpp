@@ -63,7 +63,7 @@ class OverlapWorld2D final {
     void step() noexcept;
 
     // Replaces the contents of `contacts` with every contact, which reuses its memory from step to step.
-    void collect(std::vector<Contact>& contacts) const;
+    void readContacts(std::vector<Contact>& contacts) const;
 
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;

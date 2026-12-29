@@ -18,7 +18,7 @@ local world = spatial2d.newOverlapWorld({kinds = {'body', 'hit'}, cellSize = 160
 local body = {kind = 'body', x = -18, y = -78, width = 36, height = 78, layers = 1, depth = 12}
 local punching = world:defineSet({body, {kind = 'hit', x = 12, y = -62, width = 40, height = 14, layers = 0, mask = 2}})
 world:placeAll(placements)  -- Groups of entity, x, y, depth, facing and set.
-local count = world:contacts(contacts)  -- Groups of eight numbers per contact.
+local count = world:readContacts(contacts)  -- Groups of eight numbers per contact.
 world:rest(source, target, 20)  -- The pair rests 20 steps after a hit.]]
 
 local kFighters = 60
@@ -98,7 +98,7 @@ function OverlapBoxes:fixedUpdate(step)
     self.placements:set(1, values)
     self.world:placeAll(self.placements)
 
-    local count = self.world:contacts(self.contacts)
+    local count = self.world:readContacts(self.contacts)
     for index = 0, math.min(count, kMaxContacts) - 1 do
         local base = index * 8
         local source, target = self.contacts[base + 1], self.contacts[base + 3]
