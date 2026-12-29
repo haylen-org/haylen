@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e80e423dc56e20c7b226544d02bb3b72114b41d3c3545511b9c8a502d17bf8fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `9661c97c7aba0006834b200a728ff90d8bb734cf9785dd365a5828841da1e64d`.
 #pragma once
 
 #include <functional>
@@ -102,7 +102,7 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         std::function<bool()> isOutputMuted;
         std::function<bool()> isInterrupted;
         std::function<void()> restartOutput;
-        std::function<haylen::audio::TapClient(std::uint32_t capacityFrames)> openTap;
+        std::function<haylen::audio::TapClient(const haylen::audio::MixerClient::TapOptions& options)> openTap;
     };
 
     Answers answers;
@@ -777,10 +777,10 @@ class FakeAudioMixer final : public haylen::audio::MixerProvider {
         }
     }
 
-    [[nodiscard]] haylen::audio::TapClient openTap(std::uint32_t capacityFrames) override {
+    [[nodiscard]] haylen::audio::TapClient openTap(const haylen::audio::MixerClient::TapOptions& options) override {
         calls.emplace_back("openTap");
         if (answers.openTap) {
-            return answers.openTap(capacityFrames);
+            return answers.openTap(options);
         }
         return {};
     }

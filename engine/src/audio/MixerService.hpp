@@ -139,7 +139,7 @@ class MixerService final : public MixerProvider {
     [[nodiscard]] bool isOutputMuted() noexcept override;
     [[nodiscard]] bool isInterrupted() noexcept override;
     void restartOutput() override;
-    [[nodiscard]] TapClient openTap(std::uint32_t capacityFrames) override;
+    [[nodiscard]] TapClient openTap(const MixerClient::TapOptions& options) override;
 
   private:
     // A reference to a sound of a plugin that the streamed sound of the engine keeps, which it releases as the last voice and limit of the sound let go of it.

@@ -72,7 +72,7 @@ int TapBinding::openTap(lua_State* L) {
 
     const auto mixer = lua::Runtime::getEngine(L).findClient<haylen::audio::MixerClient>();
     const auto frames = static_cast<std::uint32_t>(std::ceil(static_cast<double>(seconds) * static_cast<double>(mixer.getFormat().sampleRate)));
-    const haylen::audio::TapClient client = mixer.openTap(frames);
+    const haylen::audio::TapClient client = mixer.openTap({.capacityFrames = frames});
     auto tap = std::make_shared<AudioTap>(client, client.getFormat());
     if (owner != 0) {
         lua::Owners::add(L, owner, std::make_shared<OwnerLink>(tap));

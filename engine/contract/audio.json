@@ -425,6 +425,13 @@
       ],
       "structs": [
         {
+          "name": "TapOptions",
+          "documentation": "What a tap hears and holds.",
+          "fields": [
+            {"name": "capacityFrames", "type": "u32", "documentation": "The frames that the tap holds between two reads, above 0, which a caller always fills."}
+          ]
+        },
+        {
           "name": "PlayOptions",
           "documentation": "How a voice plays.",
           "fields": [
@@ -620,7 +627,7 @@
         {"name": "isOutputMuted", "documentation": "Returns whether the engine silences the output after every bus, while the app state or a cover asks for it.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the output is muted."}},
         {"name": "isInterrupted", "documentation": "Returns whether an interruption of the system holds the output.", "thread": "frame", "errors": [], "parameters": [], "returns": {"type": "bool", "documentation": "Whether the output is interrupted."}},
         {"name": "restartOutput", "documentation": "Opens the output again, such as after the system reset its audio services, while the voices go on.", "thread": "frame", "errors": ["failed"], "parameters": []},
-        {"name": "openTap", "documentation": "Opens a tap on the master bus that holds the frames between two reads and hears every frame that the mix makes from then on, which is what the output plays, its mute included.", "thread": "frame", "errors": ["invalid", "outOfMemory"], "parameters": [{"name": "capacityFrames", "type": "u32", "documentation": "The frames that the tap holds, above 0."}], "returns": {"type": "object<Tap>", "documentation": "The tap, which the caller releases."}}
+        {"name": "openTap", "documentation": "Opens a tap on the master bus that hears every frame that the mix makes from then on, which is what the output plays, its mute included.", "thread": "frame", "errors": ["invalid", "outOfMemory", "unsupported"], "parameters": [{"name": "options", "type": "struct<TapOptions>", "documentation": "What the tap holds."}], "returns": {"type": "object<Tap>", "documentation": "The tap, which the caller releases."}}
       ]
     },
     {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `a4c35942b273e51d081048abe4b01847bdd95ef86e5704f9b72cf016956cbf4f`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `d89c73561c006c165f7e6210e733d14ee1626c32669540ec20c718214c481d89`.
 #pragma once
 
 #include <array>
@@ -76,6 +76,29 @@ class MixerClient final {
         SideLeft,
         SideRight,
         Other,
+    };
+
+    // What a tap hears and holds.
+    struct TapOptions {
+        static constexpr std::uint64_t kType = HAYLEN_AUDIO_MIXER_TAP_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.audio.Mixer.TapOptions";
+
+        std::uint32_t capacityFrames{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAudioMixerTapOptions toC(const TapOptions& value) noexcept {
+            HaylenAudioMixerTapOptions result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.capacityFrames = value.capacityFrames;
+            return result;
+        }
+        [[nodiscard]] static TapOptions fromC(const HaylenAudioMixerTapOptions& value) noexcept {
+            TapOptions result;
+            result.capacityFrames = value.capacityFrames;
+            result.next = value.header.next;
+            return result;
+        }
     };
 
     // How a voice plays.
@@ -952,10 +975,11 @@ class MixerClient final {
         failure.check(code, kName, "restartOutput");
     }
 
-    [[nodiscard]] TapClient openTap(std::uint32_t capacityFrames) const {
+    [[nodiscard]] TapClient openTap(const MixerClient::TapOptions& options) const {
+        const HaylenAudioMixerTapOptions optionsValue = MixerClient::TapOptions::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->openTap(self, capacityFrames, &result, failure.getError());
+        const HaylenResult code = table->openTap(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openTap");
         failure.requireWhole<TapClient>(result, kName, "openTap");
         return TapClient(result);

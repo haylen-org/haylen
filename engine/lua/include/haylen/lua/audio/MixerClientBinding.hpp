@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fbe2fa77b4e0fc0a8260e73d0ffc556ba3a766a729417d792c9f2d0a5aeebfa1`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dfac53ed9352ffc75d4a5e1ea23d44770645e9712dcb892b63d51a6551432947`.
 #pragma once
 
 #include <array>
@@ -1087,8 +1087,8 @@ class MixerClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::audio::MixerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto capacityFrames = haylen::lua::Stack::read<std::uint32_t>(L, 2);
-            const auto result = client.openTap(capacityFrames);
+            const auto options = readAudioMixerTapOptions(L, 2);
+            const auto result = client.openTap(options);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.audio.Tap");
             return 1;
         });
@@ -1360,6 +1360,14 @@ class MixerClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "loopStart", [&] { result.loopStart = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "loopEnd", [&] { result.loopEnd = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "panningModel", [&] { result.panningModel = haylen::lua::Stack::read<haylen::audio::MixerClient::PanningModel>(L, -1); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::audio::MixerClient::TapOptions readAudioMixerTapOptions(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::audio::MixerClient::TapOptions result;
+        haylen::lua::ContractValues::readField(L, table, "capacityFrames", [&] { result.capacityFrames = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         return result;
     }
 

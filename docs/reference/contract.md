@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 562 of the contract.
+The engine follows version 563 of the contract.
 
 ## The context ai
 
@@ -2052,7 +2052,7 @@ In Lua: the module `haylen.audio` reaches it.
 | `isOutputMuted()` | `bool` | `frame` | None | Returns whether the engine silences the output after every bus, while the app state or a cover asks for it. |
 | `isInterrupted()` | `bool` | `frame` | None | Returns whether an interruption of the system holds the output. |
 | `restartOutput()` | Nothing | `frame` | `failed` | Opens the output again, such as after the system reset its audio services, while the voices go on. |
-| `openTap(capacityFrames: u32)` | `object<Tap>` | `frame` | `invalid`, `outOfMemory` | Opens a tap on the master bus that holds the frames between two reads and hears every frame that the mix makes from then on, which is what the output plays, its mute included. |
+| `openTap(options: struct<TapOptions>)` | `object<Tap>` | `frame` | `invalid`, `outOfMemory`, `unsupported` | Opens a tap on the master bus that hears every frame that the mix makes from then on, which is what the output plays, its mute included. |
 
 #### The enum `Mixer.PanningModel` of audio
 
@@ -2121,6 +2121,14 @@ The speaker that a channel of the mix plays to.
 | `sideLeft` | The side left speaker. |
 | `sideRight` | The side right speaker. |
 | `other` | A speaker without a place that the output reports. |
+
+#### The struct `Mixer.TapOptions` of audio
+
+What a tap hears and holds.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `capacityFrames` | `u32` | The frames that the tap holds between two reads, above 0, which a caller always fills. |
 
 #### The struct `Mixer.PlayOptions` of audio
 

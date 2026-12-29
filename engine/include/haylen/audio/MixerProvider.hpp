@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `2e45316b3f70ca6d9310e5e8e257ea67cb07677a41f5676a5d4e9a613c2bc6a9`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e92d4ae07366568ba3f71075a0389e1a087f6cf77c181fb02896dd8818f93725`.
 #pragma once
 
 #include <cstddef>
@@ -143,7 +143,7 @@ class MixerProvider {
     [[nodiscard]] virtual bool isOutputMuted() noexcept = 0;
     [[nodiscard]] virtual bool isInterrupted() noexcept = 0;
     virtual void restartOutput() = 0;
-    [[nodiscard]] virtual TapClient openTap(std::uint32_t capacityFrames) = 0;
+    [[nodiscard]] virtual TapClient openTap(const MixerClient::TapOptions& options) = 0;
 
   protected:
     MixerProvider() = default;
@@ -609,8 +609,13 @@ class MixerProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "restartOutput", {}}, [&] { static_cast<MixerProvider*>(self)->restartOutput(); });
     }
 
-    static HaylenResult openTapEntry(void* self, uint32_t capacityFrames, HaylenObject* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "openTap", {}}, [&] { *result = static_cast<MixerProvider*>(self)->openTap(capacityFrames).getObject(); });
+    static HaylenResult openTapEntry(void* self, const HaylenAudioMixerTapOptions* options, HaylenObject* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "openTap", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_TAP_OPTIONS_TYPE, "haylen.audio.Mixer.TapOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MixerProvider*>(self)->getKnownChains(), MixerClient::kName, "openTap");
+            *result = static_cast<MixerProvider*>(self)->openTap(MixerClient::TapOptions::fromC(*options)).getObject();
+        });
+        // clang-format on
     }
 
     [[nodiscard]] static const HaylenAudioMixerTable& getTable() noexcept {

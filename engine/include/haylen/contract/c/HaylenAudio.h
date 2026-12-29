@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `f935af989c416c258764c99ea3812d05bc59db1a7e68633ee575e02b487ed1dd`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `152cddb50d04a31b327c511ee9825a7d3b1ddc7d74b117c4a6205b5ae0ca840a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -204,6 +204,15 @@ enum HaylenAudioMixerZoneShape { HAYLEN_AUDIO_MIXER_ZONE_SHAPE_BOX = 0, HAYLEN_A
 
 // The speaker that a channel of the mix plays to.
 enum HaylenAudioMixerSpeaker { HAYLEN_AUDIO_MIXER_SPEAKER_MONO = 0, HAYLEN_AUDIO_MIXER_SPEAKER_FRONT_LEFT = 1, HAYLEN_AUDIO_MIXER_SPEAKER_FRONT_RIGHT = 2, HAYLEN_AUDIO_MIXER_SPEAKER_FRONT_CENTER = 3, HAYLEN_AUDIO_MIXER_SPEAKER_LOW_FREQUENCY = 4, HAYLEN_AUDIO_MIXER_SPEAKER_BACK_LEFT = 5, HAYLEN_AUDIO_MIXER_SPEAKER_BACK_RIGHT = 6, HAYLEN_AUDIO_MIXER_SPEAKER_BACK_CENTER = 7, HAYLEN_AUDIO_MIXER_SPEAKER_SIDE_LEFT = 8, HAYLEN_AUDIO_MIXER_SPEAKER_SIDE_RIGHT = 9, HAYLEN_AUDIO_MIXER_SPEAKER_OTHER = 10 };
+
+// What a tap hears and holds.
+typedef struct HaylenAudioMixerTapOptions {
+    HaylenStruct header;
+    uint32_t capacityFrames;
+} HaylenAudioMixerTapOptions;
+
+// The id of the type of `HaylenAudioMixerTapOptions`, the hash of `haylen.audio.Mixer.TapOptions`.
+static const uint64_t HAYLEN_AUDIO_MIXER_TAP_OPTIONS_TYPE = 0x7EA63B6216455F72ULL;
 
 // How a voice plays.
 typedef struct HaylenAudioMixerPlayOptions {
@@ -708,8 +717,8 @@ typedef struct HaylenAudioMixerTable {
     bool (*isInterrupted)(void* self);
     // Opens the output again, such as after the system reset its audio services, while the voices go on.
     HaylenResult (*restartOutput)(void* self, HaylenError* error);
-    // Opens a tap on the master bus that holds the frames between two reads and hears every frame that the mix makes from then on, which is what the output plays, its mute included.
-    HaylenResult (*openTap)(void* self, uint32_t capacityFrames, HaylenObject* result, HaylenError* error);
+    // Opens a tap on the master bus that hears every frame that the mix makes from then on, which is what the output plays, its mute included.
+    HaylenResult (*openTap)(void* self, const HaylenAudioMixerTapOptions* options, HaylenObject* result, HaylenError* error);
 } HaylenAudioMixerTable;
 
 // The qualified name by which plugins provide and require the service whose table is `HaylenAudioDecodersTable`.
