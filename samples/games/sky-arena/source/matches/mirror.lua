@@ -11,7 +11,7 @@ local Ranks = require('rules.ranks')
 local Replica = require('matches.replica')
 local Sky = require('rules.sky')
 
-local Mirror = {mode = 'squad', viewDelay = 6}
+local Mirror = {mode = 'squad'}
 Mirror.__index = Mirror
 
 function Mirror.new(peer, profile)
@@ -137,7 +137,7 @@ end
 
 -- Returns the step of the host that the screen shows, which its shots look back to.
 function Mirror:seenStep()
-    return math.max(0, math.floor(self.time.clock.preciseStep - self.viewDelay))
+    return math.floor(self.time.clock.viewStep)
 end
 
 -- Sends what this player writes and which states arrived.
@@ -155,7 +155,7 @@ function Mirror:send()
 end
 
 function Mirror:show()
-    for _, event in ipairs(self.state:update(self.time.clock.preciseStep - self.viewDelay)) do
+    for _, event in ipairs(self.state:update(self.time.clock.viewStep)) do
         if event.kind == 'created' then
             self:add(event.object, event.type)
         elseif event.kind == 'removed' then

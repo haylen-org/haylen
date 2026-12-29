@@ -80,7 +80,7 @@ A page from an `https://` address connects only to a `wss://` address. Put a pro
 
 ## How each model is used
 
-- **The arena predicts.** The own plane runs the rules ahead of the server, so it turns and fires at once, and every state of the server corrects it. The others show a tenth of a second in the past. With its commands, a player tells which step it sees, and the server looks back to that step when a shot meets a plane, for at most 45 steps. So a shot that hits on the screen hits on the server, also with a slow network.
+- **The arena predicts.** The own plane runs the rules ahead of the server, so it turns and fires at once, and every state of the server corrects it. The others show as far in the past as the network needs, about a tenth of a second on a usual line. With its commands, a player tells which step it sees, and the server looks back to that step when a shot meets a plane, for at most 45 steps. So a shot that hits on the screen hits on the server, also with a slow network.
 - **The arena sends what is near.** Each player receives the planes, the loot and the balloons within 2100 units of its own plane, a little more than its screen shows. The ranking and the place of the leader reach everyone.
 - **A squad replicates.** The host decides what gets hit, who falls and who gathers what. Each player writes the place of its own plane, through fields whose writer is their owner, so it flies without a wait. Friends trust each other with that, and strangers meet in the arena.
 - **A duel rolls back.** Both sides run the whole sky from the commands of both, guess the ones that are late and play the last steps again when a guess was wrong. They compare a hash of the state every second, and the match ends when they differ.

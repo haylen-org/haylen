@@ -15,6 +15,7 @@ MatchClock::MatchClock(const Options& options) : settings(options) {
     validate(options);
     window.reserve(options.samples);
     trips.reserve(options.samples);
+    viewDelay = getNeededViewDelay();
 }
 
 std::uint32_t MatchClock::advance(double seconds) {
@@ -42,6 +43,7 @@ std::uint32_t MatchClock::advance(double seconds) {
     const auto steps = static_cast<std::uint32_t>(std::min(whole, static_cast<double>(settings.maxSteps)));
     alpha = owed - whole;
     step += steps;
+    advanceView(seconds);
     return steps;
 }
 
@@ -180,6 +182,10 @@ void MatchClock::validate(const Options& options) {
         throw std::invalid_argument("A match clock needs a calm time of more than 0 seconds.");
     }
 
+    if (!std::isfinite(options.viewMargin) || !std::isfinite(options.maxViewDelay) || options.minViewDelay < 0.0 || !(options.minViewDelay <= options.maxViewDelay)) {
+        throw std::invalid_argument("The delay of the view of a match clock takes a margin and bounds from 0 steps up, the least before the most.");
+    }
+
     if (options.samples == 0 || options.samples > kMaxSamples) {
         throw std::invalid_argument(std::format("A match clock reads from 1 to {} samples.", kMaxSamples));
     }
@@ -208,6 +214,20 @@ void MatchClock::resync() noexcept {
     speed = 1.0;
     recovery = 0.0;
     ++resyncs;
+    viewDelay = getNeededViewDelay();
+    viewStep = std::max(target - settings.lead - viewDelay, 0.0);
+}
+
+// The delay of the input reads the same estimate. A clock that follows nobody knows no latency.
+double MatchClock::getNeededViewDelay() const noexcept {
+    const double network = ((roundTrip * 0.5) + (2.0 * jitter)) * settings.stepRate;
+    return std::clamp(network + settings.viewMargin, settings.minViewDelay, settings.maxViewDelay);
+}
+
+void MatchClock::advanceView(double seconds) noexcept {
+    const double most = kViewChange * seconds * settings.stepRate;
+    viewDelay += std::clamp(getNeededViewDelay() - viewDelay, -most, most);
+    viewStep = std::max(viewStep, getPreciseStep() - settings.lead - viewDelay);
 }
 
 // The authority answered at some moment of the round trip, so its step is known within half of it to either side, and two samples whose ranges lie apart tell that a clock lost time between them, such as a server that dropped the ticks that it missed. A step more covers the frames that both sides wait for.

@@ -474,7 +474,6 @@ local MatchTime = require('match.match-time')
 
 -- A match whose server decides everything. The other players send their buttons and show what arrives.
 local ReplicatedMatch = {
-    viewDelay = 6,
     types = {
         {
             name = 'player',
@@ -615,7 +614,7 @@ end
 
 -- Shows the players a few steps in the past, so the next state is there before it is needed.
 function ReplicatedMatch:show()
-    for _, event in ipairs(self.state:update(self.time.clock.preciseStep - self.viewDelay)) do
+    for _, event in ipairs(self.state:update(self.time.clock.viewStep)) do
         local object = event.object
         if event.kind == 'created' then
             self.players[object] = {owner = self.state:owner(object), x = self.state:value(object, 'x'), y = self.state:value(object, 'y'), buttons = 0}
@@ -634,7 +633,7 @@ return ReplicatedMatch
 ```
 
 - **`writer = 'owner'`** lets a player write the buttons of its own object alone. Nobody writes the place of an object but the authority, so a changed app cannot teleport.
-- **`viewDelay`** shows the match six steps in the past, 100 milliseconds. The next state is then almost always there, and `interpolate` moves the object smoothly between the two.
+- **`viewStep`** of the clock is the moment of the match that the player shows. It lies as far in the past as the network needs, about 80 milliseconds on a good line and more on a slow one, so the next state is almost always there and `interpolate` moves the object smoothly between the two.
 - **`bytesPerStep`** bounds what a player receives. Near and important objects travel first when not everything fits.
 - **`plays`** makes the host a player of its own match. Its moves answer at once, while those of the others take a round trip, so a competitive game takes a dedicated server instead.
 
@@ -773,7 +772,7 @@ local MatchTime = require('match.match-time')
 local PredictionServer = require('match.prediction-server')
 
 -- A player that moves at once and corrects itself with every state of its server.
-local PredictionClient = {viewDelay = 6, margin = 2}
+local PredictionClient = {margin = 2}
 PredictionClient.__index = PredictionClient
 
 function PredictionClient.new(peer)
@@ -824,7 +823,7 @@ end
 
 -- Shows the other players a few steps in the past.
 function PredictionClient:show()
-    for _, event in ipairs(self.state:update(self.time.clock.preciseStep - self.viewDelay)) do
+    for _, event in ipairs(self.state:update(self.time.clock.viewStep)) do
         local object = event.object
         if event.kind == 'removed' then
             self.players[object] = nil

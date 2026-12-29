@@ -28,7 +28,7 @@ class MatchClockBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 11> kOptions{"stepRate", "maxSteps", "maxSpeedChange", "settleTime", "maxDrift", "lead", "minInputDelay", "maxInputDelay", "maxInputRise", "calmTime", "samples"};
+    static constexpr std::array<std::string_view, 14> kOptions{"stepRate", "maxSteps", "maxSpeedChange", "settleTime", "maxDrift", "lead", "minInputDelay", "maxInputDelay", "maxInputRise", "calmTime", "viewMargin", "minViewDelay", "maxViewDelay", "samples"};
 
     static int newMatchClock(lua_State* L);
     static int advance(lua_State* L);
@@ -45,6 +45,8 @@ class MatchClockBinding final {
     static int getInputDelay(lua_State* L);
     static int getInputRise(lua_State* L);
     static int getInputStep(lua_State* L);
+    static int getViewStep(lua_State* L);
+    static int getViewDelay(lua_State* L);
     static int getResyncCount(lua_State* L);
     static int getStepRate(lua_State* L);
 };

@@ -439,6 +439,9 @@ Makes a [`MatchClock`](#matchclock), the clock that numbers the fixed steps of a
 | `maxInputDelay` | integer | `8` | The most steps by which the input of the player waits. Set it equal to `minInputDelay` for a fixed delay. |
 | `maxInputRise` | integer | `4` | The steps that one late command adds to the delay at most, once the player hands [`clock:addArrival`](#clockaddarrivalmargin) how early its commands arrive. The value `0` keeps the delay to what the answers tell. |
 | `calmTime` | number | `5` | The seconds without a late command after which the delay starts to give those steps back, above `0`. |
+| `viewMargin` | number | `3` | The steps by which [`clock.viewStep`](#clockviewstep) lies behind what the network takes, which covers the next state to interpolate to, the steps between two packets and the frame in which one arrives. An authority that sends every third step needs two more. |
+| `minViewDelay` | number | `0` | The fewest steps by which the shown state lies behind the authority. |
+| `maxViewDelay` | number | `30` | The most steps by which the shown state lies behind the authority. Set it equal to `minViewDelay` for a fixed delay. |
 | `samples` | integer | `16` | The latest answers of the authority that the clock reads, from `1` to `256`. It follows the one of the shortest round trip, until none of the latest eighth agrees with it. |
 
 ```lua
@@ -1914,6 +1917,24 @@ while sentStep < clock.inputStep do
 end
 ```
 
+#### clock.viewStep
+
+Read-only number with the step of the state that the player shows now, for [`replicator:update`](#replicatorupdatestep). It lies so far behind the authority that the state of the step and the one after it arrived already, whatever the network is: half the round trip, twice the jitter and `viewMargin`. It moves on evenly and never goes back until [`clock.resyncs`](#clockresyncs) counts one more.
+
+```lua
+for _, event in ipairs(replicator:update(clock.viewStep)) do
+    print(event.kind, event.object)
+end
+```
+
+#### clock.viewDelay
+
+Read-only number with the steps by which that state lies behind the authority now. It follows the network by a tenth of real time, so nobody sees the time run faster or slower.
+
+```lua
+print(string.format('%.0f ms behind', clock.viewDelay / clock.stepRate * 1000))
+```
+
 #### clock.resyncs
 
 Read-only integer with the times that the clock moved to the step of the authority at once, the first answer among them. A new count tells the app to take the state of the authority again.
@@ -2792,6 +2813,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A connect token names a server of 1 to 255 bytes, and the name has <size>.` | The option `server` of `net.connectToken` is missing or too long. |
 | `A connect token carries at most 677 bytes of data, and the data has <size>.` | The option `data` of `net.connectToken` is too long. |
 | `A UDP session holds one peer at a time, which it already has.` | The method `session:addPeer` ran while the session holds a peer. |
+| `The delay of the view of a match clock takes a margin and bounds from 0 steps up, the least before the most.` | The options `viewMargin`, `minViewDelay` and `maxViewDelay` are not finite, below `0` or in the wrong order. |
 | `A match clock runs above 0 and at most 1000 steps in a second.` | The option `stepRate` of `net.newMatchClock` is out of its range. |
 | `A match clock runs from 1 to 240 steps in one advance.` | The option `maxSteps` is out of its range. |
 | `A match clock changes its speed by a share from 0 up to below 1.` | The option `maxSpeedChange` is out of its range. |

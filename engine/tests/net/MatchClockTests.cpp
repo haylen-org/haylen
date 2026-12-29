@@ -258,6 +258,45 @@ TEST_F(MatchClockTest, FollowsTheStepOfTheAuthorityOverANetworkWithLatencyAndJit
     EXPECT_NEAR(static_cast<double>(match.player.getInputStep()), match.authority.getPreciseStep() + expected, 2.0);
 }
 
+// The state of a step leaves the server once in each of its frames, and the player shows it only once the next one arrived too, on a good line and on a bad one.
+TEST_F(MatchClockTest, ShowsAStateWhoseNextOneArrivedWhateverTheNetworkIs) {
+    for (const LocalNetwork::Options& network : {LocalNetwork::Options{.latency = 0.01, .seed = 5}, LocalNetwork::Options{.latency = 0.05, .jitter = 0.02, .seed = 5}, LocalNetwork::Options{.latency = 0.12, .jitter = 0.04, .loss = 0.03F, .seed = 5}}) {
+        Match match = makeMatch({.lead = 2.0}, network);
+        const std::shared_ptr<LocalNetwork> states = LocalNetwork::create(network);
+        const Peer server = states->addPeer(Peer::Role::Server);
+        const Peer client = states->addPeer(Peer::Role::Client);
+        double newest = 0.0;
+        double shown = 0.0;
+        int early = 0;
+        constexpr int kWarmUp = 300;
+        constexpr int kFrames = 1500;
+        for (int frame = 0; frame < kWarmUp + kFrames; ++frame) {
+            play(match, 1);
+            states->advance(1.0 / 60.0);
+            // clang-format off
+            client.receive([&newest](const Peer::Event& event) {
+                if (event.kind == Peer::EventKind::Received) {
+                    newest = std::max(newest, read(event.data, 0));
+                }
+            });
+            // clang-format on
+            if (frame > 60) {
+                EXPECT_GE(match.player.getViewStep(), shown);
+            }
+
+            shown = match.player.getViewStep();
+            early += frame >= kWarmUp && std::ceil(shown) > newest ? 1 : 0;
+            const std::array<double, 1> state{static_cast<double>(match.authority.getStep())};
+            if (frame > 60) {
+                server.send(client.getLocalPlayer(), Peer::Channel::Unreliable, std::as_bytes(std::span(state)));
+            }
+        }
+
+        EXPECT_LT(early, kFrames / 20) << "A latency of " << network.latency << " seconds.";
+        EXPECT_LT(match.player.getViewDelay(), (network.latency + (2.0 * network.jitter)) * 60.0 + 6.0);
+    }
+}
+
 TEST_F(MatchClockTest, RunsAheadOfTheAuthorityByItsLeadAndKeepsTheInputDelayWithinItsBounds) {
     Match match = makeMatch({.lead = 3.0, .minInputDelay = 2, .maxInputDelay = 2}, {.latency = 0.08, .jitter = 0.01, .seed = 3});
     play(match, 360);

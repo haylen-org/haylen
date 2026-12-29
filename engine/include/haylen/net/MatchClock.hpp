@@ -6,7 +6,7 @@
 
 namespace haylen::net {
 
-// The clock of a match, which numbers the fixed steps of the simulation of the network apart from the frames. The authority of the match, such as its server or the host of a match between peers, advances its clock with the time of each frame and runs the steps that it answers. Every other player answers the pings of the authority into `addSample`, so its clock agrees on the number of the step, runs slightly faster or slower to stay there without a jump, and tells the delay of the input of the player, which adapts to the latency within the bounds that the app sets. An authority that also tells how early the commands of a player arrive, which the player hands to `addArrival`, makes the delay cover the frames of a slow machine too.
+// The clock of a match, which numbers the fixed steps of the simulation of the network apart from the frames. The authority of the match, such as its server or the host of a match between peers, advances its clock with the time of each frame and runs the steps that it answers. Every other player answers the pings of the authority into `addSample`, so its clock agrees on the number of the step, runs slightly faster or slower to stay there without a jump, and tells the delay of the input of the player and the step of the state that the player shows, which both adapt to the latency within the bounds that the app sets. An authority that also tells how early the commands of a player arrive, which the player hands to `addArrival`, makes the delay cover the frames of a slow machine too.
 class MatchClock final {
   public:
     struct Options {
@@ -29,6 +29,11 @@ class MatchClock final {
         std::uint32_t maxInputRise = 4;
         // The seconds without a late command after which the delay of the input starts to give back the steps that late commands added.
         double calmTime = 5.0;
+        // The steps by which a player shows the state behind what the network takes: the next state to interpolate to, the steps between two packets and the frame in which one arrives.
+        double viewMargin = 3.0;
+        // The bounds of the steps by which a player shows the state behind the authority. Equal bounds keep the delay fixed.
+        double minViewDelay = 0.0;
+        double maxViewDelay = 30.0;
         // The latest samples that the estimates of the clock read. The clock follows the sample of the shortest round trip, until none of the latest eighth of the samples agrees with it any more, as after a server that fell behind dropped steps.
         std::uint32_t samples = 16;
     };
@@ -106,6 +111,16 @@ class MatchClock final {
     // The step that the input of the player gathered now belongs to. A clock that follows the authority counts it from the step of the authority, so a clock that dropped steps in a long frame and closes that gap by its speed still names a step that the authority has not run. A better sample may take it a step back, so a player gives its input only to the steps after the last one that it gave it to.
     [[nodiscard]] std::uint64_t getInputStep() const noexcept;
 
+    // The step of the state that the player shows now, which lies so far behind the authority that the state of it and the one after it arrived already: half the round trip, twice the jitter and the margin. It never goes back while the clock keeps its count of `getResyncCount`.
+    [[nodiscard]] double getViewStep() const noexcept {
+        return viewStep;
+    }
+
+    // The steps by which the shown state lies behind the authority, which change so slowly that nobody sees the time run at another speed.
+    [[nodiscard]] double getViewDelay() const noexcept {
+        return viewDelay;
+    }
+
     // The times that the clock moved to the step of the authority at once, the first sample among them.
     [[nodiscard]] std::uint32_t getResyncCount() const noexcept {
         return resyncs;
@@ -131,6 +146,9 @@ class MatchClock final {
     // The time between two steps that the delay gives back once the calm time passed, a change of the speed of the player that nobody sees.
     static constexpr double kReturnTime = 0.5;
 
+    // The share of real time by which the delay of the view grows or shrinks.
+    static constexpr double kViewChange = 0.1;
+
     // The latest samples, one of so many of the window, decide whether an older one still holds.
     static constexpr std::uint32_t kLatestShare = 8;
 
@@ -152,6 +170,8 @@ class MatchClock final {
     void giveBack(std::int64_t margin) noexcept;
     void startCalm() noexcept;
     void resync() noexcept;
+    [[nodiscard]] double getNeededViewDelay() const noexcept;
+    void advanceView(double seconds) noexcept;
     [[nodiscard]] bool agree(const Sample& first, const Sample& second) const noexcept;
     [[nodiscard]] bool isCurrent(const Sample& sample) const noexcept;
     [[nodiscard]] double getLongestTrip() noexcept;
@@ -175,6 +195,8 @@ class MatchClock final {
     std::uint32_t inputRise = 0;
     double nextRise = 0.0;
     double calmSince = 0.0;
+    double viewDelay = 0.0;
+    double viewStep = 0.0;
     std::int64_t leastMargin = 0;
     bool returning = false;
 };
