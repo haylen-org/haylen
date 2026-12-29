@@ -388,6 +388,28 @@ TEST_F(FocusTest, GivesTheFocusBackToAGuiUnderAPageThatOpenedOnATextField) {
     EXPECT_TRUE(isFocused(*list, "second"));
 }
 
+// The press of accept that opens another page holds nothing once the page with its button left, so the directions move on the new page also while the button of the device stays down.
+TEST_F(FocusTest, MovesOnThePageThatAHeldAcceptOpened) {
+    auto list = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "open", "text": "Open", "autofocus": true}]})");
+    frames(2);
+    getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = input::Key::Enter});
+    frames(2);
+    ASSERT_EQ(countEvents("open:click"), 1U);
+
+    list->setVisible(false);
+    auto page = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First", "autofocus": true}, {"kind": "button", "id": "second", "text": "Second"}]})");
+    frames(2);
+    ASSERT_TRUE(isFocused(*page, "first"));
+    button(input::GamepadButton::DpadDown);
+    EXPECT_TRUE(isFocused(*page, "second"));
+    EXPECT_EQ(countEvents("first:click"), 0U);
+
+    getEngine().handleEvent({.type = platform::Event::Type::KeyUp, .key = input::Key::Enter});
+    frames();
+    button(input::GamepadButton::DpadUp);
+    EXPECT_TRUE(isFocused(*page, "first"));
+}
+
 // A page that shows again while the sheet over it still slides away takes the focus back once the sheet left.
 TEST_F(FocusTest, GivesTheFocusBackOnceASheetThatLeavesStopsDrawing) {
     auto page = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})");
