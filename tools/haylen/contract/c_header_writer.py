@@ -28,7 +28,7 @@ class CHeaderWriter:
     def header(self, document: dict[str, Any]) -> str:
         context = document["context"]
         lines = ["#pragma once", "", f'#include "{CHeaderWriter.BOUNDARY}"']
-        lines += [f'#include "{CHeaderWriter.FOLDER}/{ContractNames.c_header(other)}"' for other in self.referenced_contexts(document)]
+        lines += [f'#include "{CHeaderWriter.FOLDER}/{ContractNames.c_header(other)}"' for other in self.description.referenced_contexts(document)]
         lines += ["", "#ifdef __cplusplus", 'extern "C" {', "#endif", "", f"// {document['documentation']}"]
 
         for stage in document.get("stages", []):
@@ -55,18 +55,6 @@ class CHeaderWriter:
 
         lines += ["", "#ifdef __cplusplus", "}", "#endif"]
         return "\n".join(lines) + "\n"
-
-    def referenced_contexts(self, document: dict[str, Any]) -> list[str]:
-        context = document["context"]
-        found = set()
-        for parsed, _, holder, _ in self.description.types_of(document):
-            named = parsed.item if parsed is not None and parsed.item is not None else parsed
-            if named is None or named.argument is None or named.kind == "handle":
-                continue
-            entry = self.description.resolve(context, holder, named.argument)
-            if entry is not None and entry.context != context:
-                found.add(entry.context)
-        return sorted(found)
 
     def enum(self, context: str, owner: str | None, enum: dict[str, Any]) -> list[str]:
         constant = ContractNames.c_constant(context, owner, enum["name"])

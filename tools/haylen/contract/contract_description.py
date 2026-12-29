@@ -174,6 +174,19 @@ class ContractDescription:
                 found.append((ContractType.parse(field["type"]), field["type"], None, f'the field "{field["name"]}" of "{struct["name"]}"'))
         return found
 
+    def referenced_contexts(self, document: dict[str, Any]) -> list[str]:
+        """The other contexts whose enums, structs and interfaces the entries of a context take, whose C headers its own includes."""
+        context = document["context"]
+        found = set()
+        for parsed, _, holder, _ in self.types_of(document):
+            named = parsed.item if parsed is not None and parsed.item is not None else parsed
+            if named is None or named.argument is None or named.kind == "handle":
+                continue
+            entry = self.resolve(context, holder, named.argument)
+            if entry is not None and entry.context != context:
+                found.add(entry.context)
+        return sorted(found)
+
     def events(self) -> list[ContractEntry]:
         """Every event of the description, each nested in the service that publishes it."""
         return [entry for entry in self.entries.values() if entry.category == "event"]

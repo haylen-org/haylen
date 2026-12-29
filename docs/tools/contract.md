@@ -248,6 +248,7 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - Every enum names its values, each name once, and a context names each of its stages once.
 - Every function names its thread and its errors, an empty list when it cannot fail.
 - Every type parses as a kind and names an entry that exists.
+- No two contexts take the entries of each other, since the C header of a context includes the headers of the contexts whose entries it takes.
 - No field and no parameter takes a name that the C form of a struct or a function keeps for itself: `header`, `next`, `self`, `error` and `result`, and no parameter of a function that can fail is named `failure` or `code`.
 - No function is named `getObject`, `getClient`, `getInner`, `getInnerObject`, `isPresent`, `findMissing`, `findMismatch` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
 - A field that may hold nothing follows a `bool` field that tells whether it holds something, such as `fence` after `hasFence`. No value such as -1 stands for nothing, so a struct whose bytes are all 0 never names a thing that the caller did not mean, such as the file descriptor 0.

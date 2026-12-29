@@ -1,4 +1,5 @@
 import json
+from graphlib import CycleError, TopologicalSorter
 from typing import Any, ClassVar
 
 from haylen.contract.contract_description import ContractDescription
@@ -39,6 +40,7 @@ class ContractRules:
         found: list[str] = []
         found += self.unique_problems()
         found += self.zero_problems()
+        found += self.cycle_problems()
         for file, document in self.description.contexts:
             found += self.type_problems(file, document)
             found += self.kernel_problems(file, document)
@@ -62,6 +64,16 @@ class ContractRules:
                     found += self.owner_problems(file, document["context"], holder["name"], function)
                     found += self.registration_problems(file, document["context"], holder["name"], function)
         return found
+
+    def cycle_problems(self) -> list[str]:
+        """The C header of a context includes the headers of the contexts whose entries it takes, so no two contexts take entries of each other."""
+        taken = {document["context"]: self.description.referenced_contexts(document) for _, document in self.description.contexts}
+        try:
+            TopologicalSorter(taken).prepare()
+        except CycleError as error:
+            path = " needs ".join(f"`{context}.json`" for context in reversed(error.args[1]))
+            return [f"The files of the description need each other, {path}, so their C headers would include each other. Describe what they share in the one that the others need already."]
+        return []
 
     def type_problems(self, file: str, document: dict[str, Any]) -> list[str]:
         found = []

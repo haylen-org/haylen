@@ -55,6 +55,19 @@ class ContractGeneratorTest:
             f'The file `test.json` gives the field "corner" of the event "Shapes.Moved" the type "struct<Point>", which no property of the type registry holds. Use one of {kinds}.',
         ]
 
+    def test_two_contexts_that_take_the_entries_of_each_other_are_refused(self, tmp_path):
+        first = ContractFixture.document()
+        second = {
+            "context": "other",
+            "documentation": "Another context.",
+            "structs": [{"name": "Spot", "documentation": "A spot.", "fields": [{"name": "corner", "type": "struct<test.Shapes.Point>", "documentation": "The corner."}]}],
+        }
+        assert ContractRules(ContractFixture.description(tmp_path / "one", [first, second])).problems() == []
+        first["structs"] = [{"name": "Mark", "documentation": "A mark.", "fields": [{"name": "spot", "type": "struct<other.Spot>", "documentation": "The spot."}]}]
+        (problem,) = ContractRules(ContractFixture.description(tmp_path / "two", [first, second])).problems()
+        assert problem.startswith("The files of the description need each other, `")
+        assert problem.endswith("Describe what they share in the one that the others need already.")
+
     def test_each_broken_rule_names_the_file_and_the_entry(self, tmp_path):
         function = {"documentation": "Does it.", "parameters": []}
         document = {
