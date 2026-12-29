@@ -39,6 +39,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
     private static final int ACTION_DECREMENT = 1 << 3;
     private static final int ACTION_SET_SELECTION = 1 << 4;
     private static final int ACTION_REPLACE_TEXT = 1 << 5;
+    private static final int ACTION_LONG_PRESS = 1 << 6;
     private static final int LIVE_POLITE = 1;
     private static final int LIVE_ASSERTIVE = 2;
     // The roles of the engine by their place in its list of roles.
@@ -744,6 +745,11 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_CLICK);
         }
 
+        if ((element.actions & ACTION_LONG_PRESS) != 0) {
+            node.setLongClickable(true);
+            node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK);
+        }
+
         if ((element.actions & ACTION_INCREMENT) != 0) {
             node.addAction(AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_SCROLL_FORWARD);
         }
@@ -801,6 +807,7 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
 
         int engineAction = switch (action) {
             case AccessibilityNodeInfoCompat.ACTION_CLICK -> ACTION_ACTIVATE;
+            case AccessibilityNodeInfoCompat.ACTION_LONG_CLICK -> ACTION_LONG_PRESS;
             case AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD -> ACTION_INCREMENT;
             case AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD -> ACTION_DECREMENT;
             default -> 0;

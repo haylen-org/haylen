@@ -5281,6 +5281,9 @@ The other devices reach the long press too:
 | --- | --- |
 | Keyboard, gamepad and TV remote | Holding accept on the focused control. The control looks pressed at once, and a shorter press clicks as it lets go. |
 | Menu key, `uiMenu` | A press of it, unless a `contextMenu` lies around the focus, which then opens. |
+| TalkBack on Android | The long press of the element, by a double tap whose second tap rests. |
+| VoiceOver on iPhone, iPad, Apple TV and Vision Pro | The action `Long press` of the element, whose name the text `haylen.ui.longPress` translates. |
+| VoiceOver on a Mac | The command that shows the menu of the element. |
 | Orca on Linux | The action `longPress` of the element. |
 | Screen readers on Windows and in a browser | The menu key, since neither UI Automation nor ARIA has an action for it. |
 

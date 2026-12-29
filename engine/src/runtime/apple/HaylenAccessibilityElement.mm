@@ -193,6 +193,16 @@ using haylen::platform::BoundaryGuard;
     return YES;
 }
 
+// The command of VoiceOver that shows the menu of an element is the long press of the desktop.
+- (BOOL)accessibilityPerformShowMenu {
+    if ((actions & AccessibilityElement::LongPress) == 0) {
+        return NO;
+    }
+
+    [self perform:AccessibilityElement::LongPress];
+    return YES;
+}
+
 - (BOOL)accessibilityPerformIncrement {
     if ((actions & AccessibilityElement::Increment) == 0) {
         return NO;
@@ -231,6 +241,10 @@ using haylen::platform::BoundaryGuard;
     const bool hasCharacters = !text.graphemes.empty();
     if (selector == @selector(setAccessibilityValue:)) {
         return hasCharacters && (actions & AccessibilityElement::ReplaceText) != 0;
+    }
+
+    if (selector == @selector(accessibilityPerformShowMenu)) {
+        return (actions & AccessibilityElement::LongPress) != 0;
     }
 
     if (selector == @selector(setAccessibilitySelectedTextRange:)) {
@@ -420,6 +434,26 @@ using haylen::platform::BoundaryGuard;
     self.accessibilityLabel = haylen::platform::apple::Strings::toNSString(element.label);
     self.accessibilityValue = element.value.empty() ? nil : haylen::platform::apple::Strings::toNSString(element.value);
     self.accessibilityHint = element.hint.empty() ? nil : haylen::platform::apple::Strings::toNSString(element.hint);
+    [self offerLongPressOf:element];
+}
+
+// VoiceOver keeps the touch that rests for itself, so the long press is an action that it lists for the element.
+- (void)offerLongPressOf:(const AccessibilityElement&)element {
+    const bool offers = (element.actions & AccessibilityElement::LongPress) != 0;
+    NSString* name = offers ? haylen::platform::apple::Strings::toNSString(element.longPressName) : nil;
+    if (name == nil) {
+        self.accessibilityCustomActions = nil;
+        return;
+    }
+
+    if (![self.accessibilityCustomActions.firstObject.name isEqualToString:name]) {
+        self.accessibilityCustomActions = @[ [[UIAccessibilityCustomAction alloc] initWithName:name target:self selector:@selector(performLongPress)] ];
+    }
+}
+
+- (BOOL)performLongPress {
+    [self perform:AccessibilityElement::LongPress];
+    return YES;
 }
 
 // The frame on the screen of the part of the element that shows.
