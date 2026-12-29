@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 #include <string_view>
 #include <utility>
 
@@ -89,7 +90,15 @@ void NativeWebSocket::start(const std::shared_ptr<Connection>& target, float con
             return;
         }
 
+        // The system would hold a small message back until the server acknowledged the one before it, a whole round trip for each. It refuses the option of a connection that the server already reset.
         target->socket = std::move(socket);
+        try {
+            target->socket->setNoDelay(true);
+        } catch (const std::runtime_error& refused) {
+            fail(target, refused.what());
+            return;
+        }
+
         write(target, WebSocketProtocol::makeRequest(target->address, target->key, target->protocols), 0);
         receive(target);
     };
