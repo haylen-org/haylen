@@ -167,6 +167,7 @@ void Scroll::render(Context& context, const math::Rect2D& bounds) {
     // The part of the area that the on-screen keyboard covers joins the end of the content, so what lies under the keyboard scrolls above it.
     const float cover = isHorizontal() ? 0.0F : context.getBackend().getKeyboardCover(box);
     scroller.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap, true);
+    scroller.setPointsPerUnit(context.getBackend().getPointsPerUnit());
     scroller.setRange(std::max(0.0F, (isHorizontal() ? arranged.width : arranged.height + cover) - view), view);
     if (restoredOffset) {
         scroller.jumpTo(*std::exchange(restoredOffset, std::nullopt));

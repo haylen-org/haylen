@@ -16,6 +16,12 @@ void Scroller::setPhysics(ScrollPhysics finger, ScrollPhysics wheel, bool fastDe
     overscrolls = pastEnds;
 }
 
+void Scroller::setPointsPerUnit(double value) noexcept {
+    if (value > 0.0) {
+        pointsPerUnit = value;
+    }
+}
+
 // Content moves past an end the way a rubber band does: by the pull while the pull is short, and toward the length of the view as the pull grows. Content that clamps never moves past an end.
 double Scroller::stretch(double pull) const noexcept {
     if (view <= 0.0 || isClamping()) {
@@ -185,8 +191,8 @@ void Scroller::release(double speed, float late) noexcept {
     velocity = speed * getFollowRate();
     if (getOverscroll() != 0.0) {
         motion = Motion::Returning;
-    } else if (std::fabs(velocity) > kStopSpeed) {
-        velocity = std::clamp(velocity, -kMaxSpeed, kMaxSpeed);
+    } else if (std::fabs(velocity) * pointsPerUnit > kStopSpeed) {
+        velocity = std::clamp(velocity, -kMaxSpeed / pointsPerUnit, kMaxSpeed / pointsPerUnit);
         fling();
         if (late > 0.0F) {
             advanceFling(late);
@@ -207,7 +213,7 @@ std::optional<Scroller::Handoff> Scroller::findHandoff(float seconds) const noex
     return probe.handoff;
 }
 
-// A fling of `Stretch` reaches as far and lasts as long as its speed gives on the spline, whose start matches that speed.
+// A fling of `Stretch` reaches as far and lasts as long as its speed gives on the spline, whose start matches that speed. The spline holds for points of the screen alone, since its reach grows faster than its speed.
 void Scroller::fling() noexcept {
     motion = Motion::Flinging;
     flingTime = 0.0;
@@ -215,10 +221,10 @@ void Scroller::fling() noexcept {
         return;
     }
 
-    const double reach = std::log(kSplineInflexion * std::fabs(velocity) / kSplineFriction);
+    const double reach = std::log(kSplineInflexion * std::fabs(velocity) * pointsPerUnit / kSplineFriction);
     const double exponent = kSplineDecelerationRate - 1.0;
     flingStart = offset;
-    flingDistance = std::copysign(kSplineFriction * std::exp(kSplineDecelerationRate / exponent * reach), velocity);
+    flingDistance = std::copysign(kSplineFriction * std::exp(kSplineDecelerationRate / exponent * reach) / pointsPerUnit, velocity);
     flingDuration = std::exp(reach / exponent);
 }
 
@@ -272,7 +278,7 @@ void Scroller::advanceFling(float seconds) noexcept {
         stop();
     } else if (getOverscroll() != 0.0) {
         motion = Motion::Returning;
-    } else if (std::fabs(velocity) < kStopSpeed) {
+    } else if (std::fabs(velocity) * pointsPerUnit < kStopSpeed) {
         stop();
     }
 }
@@ -305,7 +311,7 @@ void Scroller::spring(double goal, float seconds) noexcept {
     offset = goal + (distance + rate * time) * decay;
     velocity = (rate - frequency * (distance + rate * time)) * decay;
 
-    if (std::fabs(offset - goal) < kSettleDistance && std::fabs(velocity) < kStopSpeed) {
+    if (std::fabs(offset - goal) < kSettleDistance && std::fabs(velocity) * pointsPerUnit < kStopSpeed) {
         offset = goal;
         velocity = 0.0;
         motion = Motion::Resting;

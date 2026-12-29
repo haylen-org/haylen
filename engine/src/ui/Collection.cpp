@@ -1204,6 +1204,7 @@ void Collection::prepare(Context& context) {
     resolveSelection();
     ensureArranged();
     scroller->setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), snap != Snap::None, true);
+    scroller->setPointsPerUnit(context.getBackend().getPointsPerUnit());
     ScrollFinger::passFlings(context.getBackend().getScrollArbiter(), *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
     scroller->update(context.getDeltaSeconds());
 

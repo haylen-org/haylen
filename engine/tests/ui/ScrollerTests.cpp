@@ -3,6 +3,7 @@
 #include <cmath>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 
 #include "ui/Scroller.hpp"
 
@@ -269,6 +270,34 @@ TEST_F(ScrollerTest, StretchFlingsAsFarAndAsLongAsTheSplineOfItsSpeedGives) {
     const int steps = settle();
     EXPECT_NEAR(scroller.getOffset() - start, distance, distance * 0.01);
     EXPECT_NEAR(steps * static_cast<double>(kStep), duration, 0.1);
+}
+
+// A finger that moves at one speed over the glass flings the content by the same points for the same time, whatever size the design gives the units of the UI, and the largest speed of a fling is one of the glass too.
+TEST_F(ScrollerTest, FlingsByThePointsOfTheScreenInUnitsOfAnySize) {
+    for (const ScrollPhysics physics : {ScrollPhysics::Stretch, ScrollPhysics::Bounce, ScrollPhysics::Clamp}) {
+        for (const double speed : {800.0, 3000.0, 9000.0, 40000.0}) {
+            SCOPED_TRACE(static_cast<int>(physics) * 100000 + static_cast<int>(speed));
+            std::optional<std::pair<double, int>> first;
+            for (const double points : {1.0, 0.381, 2.5}) {
+                scroller = Scroller();
+                scroller.setPhysics(physics, physics, false, true);
+                scroller.setPointsPerUnit(points);
+                scroller.setRange(1e7, 600.0);
+                scroller.jumpTo(1000.0);
+                scroller.grab(0.0, 0.0, false);
+                scroller.release(speed / points, 0.0F);
+                const int steps = settle();
+                const double way = (scroller.getOffset() - 1000.0) * points;
+                if (!first) {
+                    first = {way, steps};
+                    continue;
+                }
+
+                EXPECT_NEAR(way, first->first, first->first * 0.001) << points;
+                EXPECT_NEAR(steps, first->second, 1) << points;
+            }
+        }
+    }
 }
 
 TEST_F(ScrollerTest, StaysWithinItsEndsWhenItClampsOrItsAreaShowsNothingPastThem) {

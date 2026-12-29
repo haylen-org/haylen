@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/ItemStack.hpp"
 
@@ -10,6 +11,7 @@ namespace haylen::ui {
 double ClampedScroll::update(Context& context, ItemStack::Id id, const math::Rect2D& bounds, double maximum, double view, bool hovered, std::optional<ScrollPhysics> physics, bool horizontal) {
     const float seconds = context.getDeltaSeconds();
     motion.setPhysics(context.getScrollPhysics(physics, true), context.getScrollPhysics(physics, false), false, false);
+    motion.setPointsPerUnit(context.getBackend().getPointsPerUnit());
     motion.setRange(maximum, view);
 
     // The steps of a wheel glide, while a trackpad moves the content at once and its momentum goes on after its fingers left, since the area has no fling of its own for them.

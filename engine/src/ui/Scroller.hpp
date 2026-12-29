@@ -14,6 +14,9 @@ class Scroller final {
     // Takes the physics that the gestures of a finger and those of a wheel or a trackpad start with from now on, which a caller resolves for its platform, so neither is `ScrollPhysics::Platform`. A gesture keeps the physics it started with until it ends, the fast deceleration of `Bounce` suits areas that stop on pages or snap points, and an area whose content never shows past its ends, such as the lines of a text area, flings along the curve of its physics and stops at its ends.
     void setPhysics(ScrollPhysics finger, ScrollPhysics wheel, bool fastDeceleration, bool pastEnds) noexcept;
 
+    // Sets how many points of the screen a unit of the offset covers, since a fling goes as far and lasts as long as its speed in points gives, whatever the size of the units of the UI.
+    void setPointsPerUnit(double value) noexcept;
+
     // The physics of the gesture that moves the content now, or of the last one.
     [[nodiscard]] ScrollPhysics getPhysics() const noexcept {
         return physics;
@@ -116,7 +119,7 @@ class Scroller final {
         Animating,
     };
 
-    // A fling of `Clamp` loses this share of its speed per second as the exponent of a decay, and every fling stops below the stop speed.
+    // A fling of `Clamp` loses this share of its speed per second as the exponent of a decay. No fling is faster than the largest speed, and every fling stops below the stop speed, both in points of the screen per second.
     static constexpr double kFriction = 2.4;
     static constexpr double kMaxSpeed = 12000.0;
     static constexpr double kStopSpeed = 12.0;
@@ -192,6 +195,7 @@ class Scroller final {
     double view = 0.0;
     double velocity = 0.0;
     double target = 0.0;
+    double pointsPerUnit = 1.0;
     Motion motion = Motion::Resting;
     ScrollPhysics physics = ScrollPhysics::Clamp;
     ScrollPhysics fingerPhysics = ScrollPhysics::Clamp;
