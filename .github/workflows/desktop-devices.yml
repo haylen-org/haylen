@@ -100,7 +100,7 @@ jobs:
         with:
           platform: macos
 
-  # The headless player of the Linux SDK runs the categories of the test project in three shards, which together run every test once, each well inside the bound of its frames, with the native libraries and the engine parts of its plugins that the target `player` builds against the SDK.
+  # The headless player of the Linux SDK runs the categories of the test project in six shards, which together run every test once and use every control of it, each well inside the bound of its frames, with the native libraries and the engine parts of its plugins that the target `player` builds against the SDK.
   test-project:
     name: Test Project
     needs: linux-sdk
@@ -108,9 +108,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1/3, 2/3, 3/3]
+        shard: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6]
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -134,7 +134,7 @@ jobs:
           NATIVE: ${{ steps.app.outputs.native }}
           PLUGINS: ${{ steps.app.outputs.plugins }}
           PACKAGE: ${{ steps.app.outputs.package }}
-        run: '"$(dirname "$PLAYER")/haylen-headless" --native "$NATIVE" --plugins "$PLUGINS" "$PACKAGE" --frames 60000'
+        run: '"$(dirname "$PLAYER")/haylen-headless" --native "$NATIVE" --plugins "$PLUGINS" "$PACKAGE" --frames 300000 -- --controls'
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
