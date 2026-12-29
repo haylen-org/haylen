@@ -3,6 +3,7 @@
 #include <array>
 #include <bitset>
 #include <cstddef>
+#include <vector>
 
 #include "haylen/input/Controls.hpp"
 #include "haylen/input/Key.hpp"
@@ -23,10 +24,15 @@ class KeyState final {
     explicit KeyState(bool systemRepeats) noexcept : repeatsFromSystem(systemRepeats) {}
 
     // Hears a key that went down, repeated or went up since the last frame.
-    void handleKey(const KeyEvent& event) noexcept;
+    void handleKey(const KeyEvent& event);
 
-    // Starts a frame of `seconds`: the keys heard since the last frame become the presses of this one, and the navigation actions read from `navigation` as down unless `up` marks them, such as the actions that a layer above the UI holds.
-    void beginFrame(float seconds, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up) noexcept;
+    // Starts a frame of `seconds`, which reads the first press that no frame read yet, so several presses between two frames all count, in their order. The keys heard since the last frame are down in this one, and the navigation actions read from `navigation` as down unless `up` marks them, such as the actions that a layer above the UI holds.
+    void beginFrame(float seconds, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up);
+
+    // Whether a press still waits for a frame of its own.
+    [[nodiscard]] bool hasWaitingPresses() const noexcept {
+        return !presses.empty();
+    }
 
     // Lets go of every key, such as when the window loses the focus and never hears the keys go up.
     void clear() noexcept;
@@ -57,7 +63,22 @@ class KeyState final {
         float seconds = 0.0F;
     };
 
+    // A press that no frame read yet, with the modifiers that were down and the actions that the navigation input took it for.
+    struct Press {
+        std::size_t key = input::Controls::kKeyCount;
+        input::KeyModifiers modifiers{};
+        std::bitset<NavigationInput::kActionCount> actions{};
+    };
+
+    // Finds the actions that the presses heard since the last frame belong to, while the navigation input still tells that they went down, and returns all of them.
+    std::bitset<NavigationInput::kActionCount> resolvePresses(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up);
+
+    // Takes the press that the frame reads, or one without a key when none waits.
+    [[nodiscard]] Press takePress();
+
+    [[nodiscard]] static bool isBound(const NavigationInput& navigation, NavigationInput::Action action, std::size_t key);
     [[nodiscard]] static std::size_t indexOf(input::Key key) noexcept;
+    [[nodiscard]] static bool isModifier(input::Key key) noexcept;
 
     // Returns the key that holds an action down, or null while something else holds it.
     [[nodiscard]] const Hold* findKey(const NavigationInput& navigation, NavigationInput::Action action) const;
@@ -67,13 +88,18 @@ class KeyState final {
 
     bool repeatsFromSystem = true;
     input::KeyModifiers modifiers{};
+    input::KeyModifiers heardModifiers{};
 
     // The keys of the frame, and what the keys did since the last frame, which the next frame takes.
     std::array<Hold, input::Controls::kKeyCount> keys{};
     std::bitset<input::Controls::kKeyCount> heardDown;
-    std::bitset<input::Controls::kKeyCount> heardPressed;
     std::bitset<input::Controls::kKeyCount> heardRepeated;
+    std::bitset<input::Controls::kKeyCount> heardModifierKeys;
     std::array<Hold, NavigationInput::kActionCount> actions{};
+
+    // The presses that no frame read yet, in the order they came, and how many of them the last frame knew.
+    std::vector<Press> presses;
+    std::size_t resolvedPresses = 0;
 };
 
 } // namespace haylen::ui

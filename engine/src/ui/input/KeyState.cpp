@@ -1,11 +1,16 @@
 #include "haylen/ui/input/KeyState.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace haylen::ui {
 
 std::size_t KeyState::indexOf(input::Key key) noexcept {
     return static_cast<std::size_t>(key);
+}
+
+bool KeyState::isModifier(input::Key key) noexcept {
+    return key >= input::Key::LeftShift && key <= input::Key::RightSuper;
 }
 
 // The first repeat comes once the hold passes the delay, and every later one at each step of the rate after it.
@@ -21,8 +26,9 @@ bool KeyState::crossesRepeat(float before, float after, float delay, float rate)
     return std::floor((after - delay) / rate) > std::floor((before - delay) / rate);
 }
 
-void KeyState::handleKey(const KeyEvent& event) noexcept {
+void KeyState::handleKey(const KeyEvent& event) {
     modifiers = event.modifiers;
+    heardModifiers = event.modifiers;
     const std::size_t index = indexOf(event.key);
     if (index >= keys.size() || event.key == input::Key::Unknown) {
         return;
@@ -34,31 +40,74 @@ void KeyState::handleKey(const KeyEvent& event) noexcept {
         return;
     }
 
+    // A modifier goes down for the keys after it, so it takes no frame of its own.
     if (down && !heardDown.test(index)) {
-        heardPressed.set(index);
+        if (isModifier(event.key)) {
+            heardModifierKeys.set(index);
+        } else {
+            presses.push_back({.key = index, .modifiers = event.modifiers});
+        }
     }
 
     heardDown.set(index, down);
 }
 
-void KeyState::beginFrame(float seconds, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up) noexcept {
+std::bitset<NavigationInput::kActionCount> KeyState::resolvePresses(const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up) {
+    std::bitset<NavigationInput::kActionCount> heard;
+    for (std::size_t press = resolvedPresses; press < presses.size(); ++press) {
+        for (std::size_t index = 0; index < actions.size(); ++index) {
+            const auto action = static_cast<NavigationInput::Action>(index);
+            if (navigation.isPressed(action) && !up.test(index) && isBound(navigation, action, presses[press].key)) {
+                presses[press].actions.set(index);
+            }
+        }
+
+        heard |= presses[press].actions;
+    }
+
+    return heard;
+}
+
+KeyState::Press KeyState::takePress() {
+    if (presses.empty()) {
+        return {.modifiers = heardModifiers};
+    }
+
+    const Press taken = presses.front();
+    presses.erase(presses.begin());
+    return taken;
+}
+
+void KeyState::beginFrame(float seconds, const NavigationInput& navigation, const std::bitset<NavigationInput::kActionCount>& up) {
+    const std::bitset<NavigationInput::kActionCount> heard = resolvePresses(navigation, up);
+    const Press taken = takePress();
+    modifiers = taken.modifiers;
+    resolvedPresses = presses.size();
+    std::bitset<NavigationInput::kActionCount> waiting;
+    for (const Press& press : presses) {
+        waiting |= press.actions;
+    }
+
     for (std::size_t index = 0; index < keys.size(); ++index) {
         Hold& key = keys[index];
         const float held = key.down ? key.seconds + seconds : 0.0F;
         const bool timedRepeat = !repeatsFromSystem && key.down && heardDown.test(index) && crossesRepeat(key.seconds, held, kKeyRepeatDelay, kKeyRepeatRate);
-        key.pressed = heardPressed.test(index);
+        key.pressed = taken.key == index || heardModifierKeys.test(index);
         key.repeated = key.pressed || heardRepeated.test(index) || timedRepeat;
         key.down = heardDown.test(index);
         key.seconds = key.pressed ? 0.0F : held;
     }
 
-    heardPressed.reset();
     heardRepeated.reset();
+    heardModifierKeys.reset();
     for (std::size_t index = 0; index < actions.size(); ++index) {
         Hold& action = actions[index];
         const auto name = static_cast<NavigationInput::Action>(index);
-        const bool down = navigation.isDown(name) && !up.test(index);
-        action.pressed = down && (!action.down || navigation.isPressed(name));
+
+        // The navigation input tells every press between two frames at once, so an action whose press of a key waits stays up until the frame of that press.
+        const bool down = ((navigation.isDown(name) && !waiting.test(index)) || taken.actions.test(index)) && !up.test(index);
+        const bool pressedElsewhere = navigation.isPressed(name) && !heard.test(index);
+        action.pressed = down && (!action.down || pressedElsewhere || taken.actions.test(index));
         action.released = action.down && !up.test(index) && (!down || action.pressed);
         const float held = down && !action.pressed ? action.seconds + seconds : 0.0F;
         const Hold* key = down ? findKey(navigation, name) : nullptr;
@@ -67,6 +116,10 @@ void KeyState::beginFrame(float seconds, const NavigationInput& navigation, cons
         action.down = down;
         action.seconds = held;
     }
+}
+
+bool KeyState::isBound(const NavigationInput& navigation, NavigationInput::Action action, std::size_t key) {
+    return std::ranges::any_of(navigation.getBindings(action), [key](const input::ActionMap::Binding& binding) { return binding.source == input::ActionMap::Binding::Source::Key && indexOf(binding.key) == key; });
 }
 
 const KeyState::Hold* KeyState::findKey(const NavigationInput& navigation, NavigationInput::Action action) const {
@@ -83,9 +136,12 @@ void KeyState::clear() noexcept {
     keys.fill(Hold{});
     actions.fill(Hold{});
     heardDown.reset();
-    heardPressed.reset();
+    presses.clear();
+    resolvedPresses = 0;
     heardRepeated.reset();
+    heardModifierKeys.reset();
     modifiers = {};
+    heardModifiers = {};
 }
 
 bool KeyState::isDown(input::Key key) const noexcept {

@@ -508,7 +508,7 @@ bool Backend::hasWaitingPointer() const {
 }
 
 bool Backend::isSettling() const {
-    return hasWaitingPointer() || textSession->isLifting() || scrollArbiter->isFollowingFinger() || scrollArbiter->isWaitingForPause();
+    return hasWaitingPointer() || keys.hasWaitingPresses() || textSession->isLifting() || scrollArbiter->isFollowingFinger() || scrollArbiter->isWaitingForPause();
 }
 
 // The pane of the GUIs clips what it paints to its area, as a window of its own would.

@@ -7,6 +7,7 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/graphics/Viewport.hpp"
+#include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -159,6 +160,42 @@ TEST_F(SlowFrameTest, TurnsAPageAndClosesASheetWithAFlick) {
     swipe(grabber * scale, (grabber + math::Vec2{0.0F, 160.0F}) * scale);
     frames(40);
     EXPECT_TRUE(sheet->isDismissed());
+}
+
+// Two presses of an arrow between two frames move the focus twice, two of accept click twice, and a key that a node takes for itself stays with the node.
+TEST_F(SlowFrameTest, CountsEveryPressOfAKey) {
+    auto gui = mount(R"({"kind": "row", "children": [{"kind": "button", "id": "a", "text": "A"}, {"kind": "button", "id": "b", "text": "B"}, {"kind": "button", "id": "c", "text": "C"}, {"kind": "button", "id": "d", "text": "D", "keys": ["enter"]}]})");
+    gui->command(getUi().getContext(), "a", "focus", core::Json::object());
+    frames(2);
+
+    // The first arrow shows where the focus is.
+    key(input::Key::Right);
+    ASSERT_TRUE(isFocused(*gui, "a"));
+
+    // clang-format off
+    const auto press = [this](input::Key code, int times) {
+        for (int index = 0; index < times * 2; ++index) {
+            getFixture().handleEvent({.type = index % 2 == 0 ? Type::KeyDown : Type::KeyUp, .key = code});
+        }
+    };
+    // clang-format on
+
+    press(input::Key::Left, 1);
+    press(input::Key::Right, 2);
+    frames(4);
+    EXPECT_TRUE(isFocused(*gui, "c"));
+
+    clearEvents();
+    press(input::Key::Enter, 3);
+    frames(5);
+    EXPECT_EQ(countEvents("c:click"), 3U);
+
+    press(input::Key::Right, 1);
+    frames(2);
+    ASSERT_TRUE(isFocused(*gui, "d"));
+    press(input::Key::Enter, 2);
+    frames(4);
+    EXPECT_EQ(countEvents("d:click"), 0U);
 }
 
 } // namespace haylen::ui
