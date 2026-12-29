@@ -37,6 +37,11 @@ class LayerIsolationTest:
         # A plugin of another repository does what a built-in one does only while these plugins build on public headers, besides their own and the ones that both dimensions of their subject share.
         "physics reaches the rest of the engine through its public headers": (r"engine/src/(?:[23]d/)?physics/", r'#\s*include\s*"(?!haylen/|(?:[23]d/)?physics/)'),
         "navigation reaches the rest of the engine through its public headers": (r"engine/src/(?:[23]d/)?navigation/", r'#\s*include\s*"(?!haylen/|(?:[23]d/)?navigation/)'),
+        # Every font of an app has one owner, so a name, a fallback, a shaper and a font of the system reach the text of every part alike.
+        "only the text plugin and the font library make a font from the bytes of a font file": (
+            r"engine/(?!(?:tests|bench|lua/tests|src/text/(?:TextPlugin|FontLibrary|TrueTypeFont|FontFile|OpenTypeFormat)\.cpp$|include/haylen/text/TrueTypeFont\.hpp$))",
+            r"\bmake_(?:shared|unique)<(?:const\s+)?(?:\w+::)*TrueTypeFont>|\bnew\s+(?:\w+::)*TrueTypeFont\b|\bTrueTypeFont(?:\s+\w+)?\s*[({]|\bFontFile::(?:read|countFaces)\b|\bhb_(?:blob|face)_create",
+        ),
         "only the booleans of 3D meshes reach Manifold": (r"(?!engine/src/3d/procedural/manifold/)", r'#\s*include\s*[<"]manifold/'),
         "only the private parts of 3D navigation reach Recast and Detour": (r"(?!engine/src/3d/navigation/)", r'#\s*include\s*[<"](?:Recast|Detour)\w*\.h[>"]'),
         "the public headers of XR include no framework of a platform": (
