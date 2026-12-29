@@ -160,8 +160,8 @@ class AudioTapTest : public MixerFixture {
 };
 
 TEST_F(AudioTapTest, HearsExactlyWhatTheMixRendersOnEveryTap) {
-    const std::shared_ptr<Tap> first = mixer.tapMaster(4096);
-    const std::shared_ptr<Tap> second = mixer.tapMaster(4096);
+    const std::shared_ptr<Tap> first = mixer.openTap(4096);
+    const std::shared_ptr<Tap> second = mixer.openTap(4096);
     EXPECT_EQ(first->getSampleRate(), kRate);
     EXPECT_EQ(first->getChannels(), 2U);
     EXPECT_EQ(first->getCapacity(), 4096U);
@@ -189,7 +189,7 @@ TEST_F(AudioTapTest, HearsTheMuteOfTheOutput) {
     mixer.play(makeTone(toFrames(1.0F)));
     mixer.setOutputMuted(true);
     peak(2048);
-    const std::shared_ptr<Tap> tap = mixer.tapMaster(8192);
+    const std::shared_ptr<Tap> tap = mixer.openTap(8192);
     EXPECT_EQ(peak(512), 0.0F);
     const std::vector<float> muted = drain(*tap);
     ASSERT_EQ(muted.size(), 512U * 2U);
@@ -197,7 +197,7 @@ TEST_F(AudioTapTest, HearsTheMuteOfTheOutput) {
 }
 
 TEST_F(AudioTapTest, DropsAndCountsTheFramesThatDoNotFit) {
-    const std::shared_ptr<Tap> tap = mixer.tapMaster(256);
+    const std::shared_ptr<Tap> tap = mixer.openTap(256);
     mixer.play(makeTone(toFrames(1.0F)));
     std::vector<float> rendered(1000 * 2);
     mixer.render(rendered);
@@ -214,7 +214,7 @@ TEST_F(AudioTapTest, DropsAndCountsTheFramesThatDoNotFit) {
 
 // A closed tap keeps the frames that wait in it and hears nothing more, and a tap that nothing but the mixer holds closes at the next update, which frees its place.
 TEST_F(AudioTapTest, ClosesOnRequestAndOnceNothingHoldsIt) {
-    const std::shared_ptr<Tap> tap = mixer.tapMaster(1024);
+    const std::shared_ptr<Tap> tap = mixer.openTap(1024);
     std::vector<float> rendered(64 * 2);
     mixer.render(rendered);
     tap->close();
@@ -225,25 +225,25 @@ TEST_F(AudioTapTest, ClosesOnRequestAndOnceNothingHoldsIt) {
 
     std::vector<std::shared_ptr<Tap>> taps;
     for (std::size_t index = 0; index < Mixer::kMaxTaps; ++index) {
-        taps.push_back(mixer.tapMaster(16));
+        taps.push_back(mixer.openTap(16));
     }
 
-    EXPECT_THROW(static_cast<void>(mixer.tapMaster(16)), std::length_error);
-    EXPECT_THROW(static_cast<void>(mixer.tapMaster(0)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(mixer.openTap(16)), std::length_error);
+    EXPECT_THROW(static_cast<void>(mixer.openTap(0)), std::invalid_argument);
 
     const std::weak_ptr<Tap> released = taps.back();
     taps.pop_back();
     EXPECT_FALSE(released.expired());
     mixer.update(0.0F);
     EXPECT_TRUE(released.expired());
-    EXPECT_NE(mixer.tapMaster(16), nullptr);
+    EXPECT_NE(mixer.openTap(16), nullptr);
 }
 
 TEST_F(AudioTapTest, ClosesWhenTheMixerGoes) {
     std::shared_ptr<Tap> tap;
     {
         Mixer local({.device = false, .sampleRate = kRate, .maxVoices = 4}, jobs);
-        tap = local.tapMaster(64);
+        tap = local.openTap(64);
         std::vector<float> rendered(32 * 2);
         local.render(rendered);
     }
@@ -255,7 +255,7 @@ TEST_F(AudioTapTest, ClosesWhenTheMixerGoes) {
 
 // Rendering into the taps and reading them allocates nothing once the mixer mixed its first blocks.
 TEST_F(AudioTapTest, MixesIntoTapsAndReadsThemWithoutAllocating) {
-    const std::shared_ptr<Tap> tap = mixer.tapMaster(4096);
+    const std::shared_ptr<Tap> tap = mixer.openTap(4096);
     mixer.play(makeSine(220.0F), {.loop = true});
     std::vector<float> rendered(512 * 2);
     std::vector<float> read(512 * 2);
@@ -284,7 +284,7 @@ TEST_F(AudioTapTest, MixesIntoTapsAndReadsThemWithoutAllocating) {
 // A mixer that keeps time without a device mixes the time of each update, and the tap hears it.
 TEST_F(AudioTapTest, HearsTheTimeThatAMixerWithoutSoundKeeps) {
     Mixer timed({.device = false, .keepsTime = true, .sampleRate = kRate, .maxVoices = 4}, jobs);
-    const std::shared_ptr<Tap> tap = timed.tapMaster(kRate);
+    const std::shared_ptr<Tap> tap = timed.openTap(kRate);
     timed.play(makeTone(toFrames(1.0F)));
     timed.update(0.1F);
     EXPECT_EQ(tap->getAvailableFrames(), static_cast<std::size_t>(kRate / 10));
@@ -308,7 +308,7 @@ TEST_F(AudioTapTest, HearsWhatTheOutputOfThePlatformPlays) {
         }
 
         ASSERT_TRUE(pulled.isOutputAvailable());
-        const std::shared_ptr<Tap> tap = pulled.tapMaster(kRate);
+        const std::shared_ptr<Tap> tap = pulled.openTap(kRate);
         pulled.play(decode(makePositions(kRate * 4)), {.bus = Mixer::kMusic});
         pulled.update(0.0F);
         recording.allow(kPeriods);

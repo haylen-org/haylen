@@ -14,7 +14,7 @@ struct lua_State;
 
 namespace haylen::lua::audio {
 
-// Installs `audio.tapMaster` and the `AudioTap` class, which hands the app the mix of the master bus in the batches that arrived since its last read.
+// Installs `audio.openTap` and the `AudioTap` class, which hands the app the mix of the master bus in the batches that arrived since its last read.
 class TapBinding final {
   public:
     // A tap that the mixer of the contract opened, which the script holds until it closes it, its owner ends or the tap is collected.
@@ -49,8 +49,8 @@ class TapBinding final {
 
     static void install(lua_State* L);
 
-    // Opens a tap with `tapMaster({seconds, owner})`, which holds `seconds` of mix between two reads and closes when its owner ends.
-    static int tapMaster(lua_State* L);
+    // Opens a tap with `openTap({seconds, owner})`, which holds `seconds` of mix between two reads and closes when its owner ends.
+    static int openTap(lua_State* L);
 
   private:
     // Closes the tap when its owner ends.

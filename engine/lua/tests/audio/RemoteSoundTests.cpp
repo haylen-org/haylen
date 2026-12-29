@@ -35,7 +35,7 @@ TEST_F(RemoteSoundTest, OpensASoundOfTheNetworkAndHearsItsVoiceBuffer) {
             heard[#heard + 1] = tostring(event.buffering) .. (event.voice == voice and ' voice' or '')
         end)
         async.spawn(function()
-            sound = audio.openStreamAsync(address .. 'music/positions.wav', {readAhead = 1}):await()
+            sound = audio.openSoundAsync(address .. 'music/positions.wav', {readAhead = 1}):await()
             voice = audio.play(sound)
         end)
     )");
@@ -49,7 +49,7 @@ TEST_F(RemoteSoundTest, OpensASoundOfTheNetworkAndHearsItsVoiceBuffer) {
 // A live source tells no length, so its voice plays forward only.
 TEST_F(RemoteSoundTest, OpensALiveSourceThatPlaysOnlyForward) {
     server.setLive(true);
-    fixture.runLua("async.spawn(function() sound = audio.openStreamAsync(address .. 'music/positions.wav'):await() voice = audio.play(sound) end)");
+    fixture.runLua("async.spawn(function() sound = audio.openSoundAsync(address .. 'music/positions.wav'):await() voice = audio.play(sound) end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(voice ~= nil)") == "true"; }));
 
     EXPECT_EQ(fixture.lua("return tostring(sound.seekable) .. ' ' .. sound.frameCount .. ' ' .. tostring(voice.active)"), "false 0 true");
@@ -59,17 +59,17 @@ TEST_F(RemoteSoundTest, OpensALiveSourceThatPlaysOnlyForward) {
 
 TEST_F(RemoteSoundTest, RejectsAFileThatTheServerRefuses) {
     server.setStatus("music/positions.wav", 404);
-    fixture.runLua("async.spawn(function() local _, message, failure = audio.openStreamAsync(address .. 'music/positions.wav'):await() refused = failure.code .. ': ' .. message end)");
+    fixture.runLua("async.spawn(function() local _, message, failure = audio.openSoundAsync(address .. 'music/positions.wav'):await() refused = failure.code .. ': ' .. message end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(refused ~= nil)") == "true"; }));
     EXPECT_NE(fixture.lua("return refused").find("status 404"), std::string::npos);
 }
 
 TEST_F(RemoteSoundTest, RefusesOptionsOutOfTheirBounds) {
-    EXPECT_NE(fixture.lua("audio.openStreamAsync(address, {cacheSize = 0.5})").find("The \"cacheSize\" of a remote sound must be a whole number of bytes."), std::string::npos);
-    EXPECT_NE(fixture.lua("audio.openStreamAsync(address, {readAhead = 0})").find("The \"readAhead\" of a remote sound must be a finite number of seconds above 0."), std::string::npos);
-    EXPECT_NE(fixture.lua("audio.openStreamAsync(address, {timeout = -1})").find("The \"timeout\" of a remote sound must be a number of seconds above 0 and up to a day."), std::string::npos);
-    EXPECT_NE(fixture.lua("audio.openStreamAsync(address, {size = 2})").find("Unknown option \"size\"."), std::string::npos);
-    EXPECT_NE(fixture.lua("audio.openStreamAsync('ftp://example.com/song.ogg')").find("The address \"ftp://example.com/song.ogg\" is no \"http\" or \"https\" address."), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.openSoundAsync(address, {cacheSize = 0.5})").find("The \"cacheSize\" of a remote sound must be a whole number of bytes."), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.openSoundAsync(address, {readAhead = 0})").find("The \"readAhead\" of a remote sound must be a finite number of seconds above 0."), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.openSoundAsync(address, {timeout = -1})").find("The \"timeout\" of a remote sound must be a number of seconds above 0 and up to a day."), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.openSoundAsync(address, {size = 2})").find("Unknown option \"size\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("audio.openSoundAsync('ftp://example.com/song.ogg')").find("The address \"ftp://example.com/song.ogg\" is no \"http\" or \"https\" address."), std::string::npos);
 }
 
 } // namespace haylen::lua::audio

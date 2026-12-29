@@ -91,7 +91,7 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 3> kLimitFields{"voices", "cooldown", "steal"};
     static constexpr std::array<std::string_view, 7> kMusicFields{"bus", "volume", "fade", "loop", "startAt", "loopStart", "loopEnd"};
     static constexpr std::array<std::string_view, 4> kSoundFields{"stream", "format", "sampleRate", "channels"};
-    static constexpr std::array<std::string_view, 3> kOpenStreamFields{"cacheSize", "readAhead", "timeout"};
+    static constexpr std::array<std::string_view, 3> kOpenSoundFields{"cacheSize", "readAhead", "timeout"};
 
     // The seconds of a remote sound that a read brings ahead of its voices unless the app asks for others.
     static constexpr double kDefaultReadAhead = 10.0;
@@ -157,7 +157,7 @@ class AudioBinding final {
     static void pushEmitter(lua_State* L, const haylen::audio::Emitter& value);
 
     static int newSound(lua_State* L);
-    static int openStreamAsync(lua_State* L);
+    static int openSoundAsync(lua_State* L);
 
     // Opens the sound of a file of the network on the I/O pool once its server answered, turning the seconds of the read-ahead into bytes of a file of ranges by its bitrate.
     [[nodiscard]] static haylen::audio::Sound openRemote(const std::shared_ptr<haylen::net::RemoteFiles>& files, const std::shared_ptr<haylen::net::RemoteFile>& file, const haylen::audio::Decoders& decoders, const haylen::net::RemoteFile::Options& options, double readAhead);

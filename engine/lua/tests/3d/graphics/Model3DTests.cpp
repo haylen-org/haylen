@@ -57,7 +57,7 @@ class Model3DTest : public ::testing::Test {
         haylen::audio::Mixer& mixer = fixture.engine().getService<haylen::audio::Audio>().getMixer();
         const std::size_t frames = mixer.getSampleRate() / 10;
         const std::size_t channels = mixer.getChannels();
-        const std::shared_ptr<haylen::audio::Tap> tap = mixer.tapMaster(mixer.getSampleRate());
+        const std::shared_ptr<haylen::audio::Tap> tap = mixer.openTap(mixer.getSampleRate());
         fixture.frames(7);
         std::vector<float> samples(frames * channels);
         EXPECT_EQ(tap->read(samples), frames);

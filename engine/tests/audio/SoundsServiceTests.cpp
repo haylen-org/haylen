@@ -51,7 +51,7 @@ class SoundsServiceTest : public ::testing::Test {
 
     // Plays frames until the mix sounds, since the workers decode a streamed sound ahead of its voice.
     [[nodiscard]] bool hearTheMix() {
-        const std::shared_ptr<Tap> tap = getMixer().tapMaster(getMixer().getSampleRate());
+        const std::shared_ptr<Tap> tap = getMixer().openTap(getMixer().getSampleRate());
         std::vector<float> heard(static_cast<std::size_t>(getMixer().getSampleRate()) * tap->getChannels());
         // clang-format off
         const bool sounded = app.frameUntil([&] {

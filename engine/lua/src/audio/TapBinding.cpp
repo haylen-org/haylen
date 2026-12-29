@@ -57,7 +57,7 @@ bool TapBinding::OwnerLink::isConnected() const noexcept {
 }
 
 // The tap goes through the service of the contract, so a plugin that provides the mixer of the app feeds it.
-int TapBinding::tapMaster(lua_State* L) {
+int TapBinding::openTap(lua_State* L) {
     float seconds = kDefaultSeconds;
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kTapFields});
     if (fields) {

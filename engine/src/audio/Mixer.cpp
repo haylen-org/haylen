@@ -1112,7 +1112,7 @@ void Mixer::render(std::span<float> samples) {
     state->taps.deliver(samples.data(), frames);
 }
 
-std::shared_ptr<Tap> Mixer::tapMaster(std::size_t capacityFrames) {
+std::shared_ptr<Tap> Mixer::openTap(std::size_t capacityFrames) {
     return state->taps.open(getSampleRate(), getChannels(), capacityFrames);
 }
 

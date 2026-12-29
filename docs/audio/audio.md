@@ -135,7 +135,7 @@ track.time = 30
 
 ### Remote sounds
 
-A remote sound streams from a server, such as a podcast, the tracks of a music service or a radio station. The function [`audio.openStreamAsync(address, options)`](../lua-api/audio.md#audioopenstreamasyncaddress-options) opens an `http` or `https` address and resolves with a streamed [`Sound`](../lua-api/audio.md#sound) that plays like any other one. It reads the WAV, Ogg Vorbis, Ogg Opus, MP3 and FLAC files that the decoders of the engine and of plugins read.
+A remote sound streams from a server, such as a podcast, the tracks of a music service or a radio station. The function [`audio.openSoundAsync(address, options)`](../lua-api/audio.md#audioopensoundasyncaddress-options) opens an `http` or `https` address and resolves with a streamed [`Sound`](../lua-api/audio.md#sound) that plays like any other one. It reads the WAV, Ogg Vorbis, Ogg Opus, MP3 and FLAC files that the decoders of the engine and of plugins read.
 
 ```lua
 local async = require('async')
@@ -147,7 +147,7 @@ events.on('audioBuffering', function(event)
 end)
 
 async.spawn(function()
-    local episode, message = audio.openStreamAsync('https://example.com/podcast/episode-12.mp3', {readAhead = 20}):await()
+    local episode, message = audio.openSoundAsync('https://example.com/podcast/episode-12.mp3', {readAhead = 20}):await()
     if not episode then
         print(message)
         return
@@ -754,7 +754,7 @@ Each output reports its layout through the audio library of the engine.
 | Web | Every speaker of the page, which the destination of its audio context reports, rounded down to the largest layout that they play, up to the eight of 7.1. The page learns its speakers once the first output made its audio context, so that output plays stereo and the engine opens it again with every speaker, and the mix follows the speakers that the person plugs in. |
 | Ports | The format that the playback of `haylen.audio.Output` reports for a request of `0` channels, which the output opens again once the channels of its route change. |
 
-The mix takes the layout once the output opens, which happens on a thread of its own. Until then it mixes in stereo, and when the output opens with other speakers, or the route of the output moves to other speakers, the mix builds itself again in the new layout between two frames. Every voice goes on from its place with its effects, fades in progress land on their end, the tails of finished voices end, and the open [taps](../lua-api/audio.md#audiotapmasteroptions) close, since the mix no longer has their channels.
+The mix takes the layout once the output opens, which happens on a thread of its own. Until then it mixes in stereo, and when the output opens with other speakers, or the route of the output moves to other speakers, the mix builds itself again in the new layout between two frames. Every voice goes on from its place with its effects, fades in progress land on their end, the tails of finished voices end, and the open [taps](../lua-api/audio.md#audioopentapoptions) close, since the mix no longer has their channels.
 
 ## Sessions and interruptions
 
@@ -981,7 +981,7 @@ input.stream:play({bus = 'ui'})
 
 ## Recording the mix
 
-A tap hears the mix of the master bus, the sound that the output plays, so an app records its own sound together with a capture of its screen, or hands its sound to a plugin that streams or saves it. [`audio.tapMaster`](../lua-api/audio.md#audiotapmasteroptions) opens one.
+A tap hears the mix of the master bus, the sound that the output plays, so an app records its own sound together with a capture of its screen, or hands its sound to a plugin that streams or saves it. [`audio.openTap`](../lua-api/audio.md#audioopentapoptions) opens one.
 
 - **What a tap hears.** The mix as it leaves the master bus for the output, after the effects of every bus and the mute of the output. A tap hears the same frames on every platform: the audio device of a desktop or a phone, the output of a browser page or of a port, and the time that a mixer without an output keeps. While the output is stopped, such as in the background, no frames arrive. The tap hears each block when the mix makes it, a little before the output plays it, so the part of the last block that the output still holds when it stops never plays.
 - **How the frames cross.** The thread that mixes writes every block into a ring of the tap, which the tap allocates once when it opens. It never allocates, locks or waits there. A reader that falls behind loses the newest frames, which the tap counts in `dropped`, and the mix goes on.
@@ -996,7 +996,7 @@ local scene = require('haylen.scene')
 -- Keeps the last frames of the mix of the scene in memory, for a clip that the player shares.
 scene.push({
     enter = function(self)
-        self.tap = audio.tapMaster({owner = self})
+        self.tap = audio.openTap({owner = self})
         self.parts = {}
     end,
     update = function(self, dt)
@@ -1008,7 +1008,7 @@ scene.push({
 })
 ```
 
-A plugin reaches the same tap from C++ with `Mixer::tapMaster`, as [From C++](#from-c) shows, and reads it on a thread of its own, such as the thread of an encoder.
+A plugin reaches the same tap from C++ with `Mixer::openTap`, as [From C++](#from-c) shows, and reads it on a thread of its own, such as the thread of an encoder.
 
 ## Measuring the sound
 
@@ -1167,7 +1167,7 @@ C++ code reaches the same audio through these classes:
 - The class `haylen::audio::Spatializer` of `haylen/audio/Spatializer.hpp` turns the listener, an emitter, its velocity and the settings of its space into the gain, pan and pitch of a voice, a `Spatializer::Mix`. The mixer runs one for every positional voice of both spaces, the `audio::PanSpatializer` by default, and a plugin replaces it with its own through `Mixer::setSpatializer`, while `Mixer::getSpatialMix` returns what it gave a voice, with the azimuth, the elevation and the distance that a binaural voice plays from.
 - The class `haylen::audio::HrtfSet` of `haylen/audio/HrtfSet.hpp` holds the impulse responses of the ears of a head. The audio plugin adds the asset type `hrtfSet`, which reads a `.hrtf` file into a `std::shared_ptr<const HrtfSet>`. Its constructor takes a sample rate and an `HrtfSet::Response` for each direction, and `HrtfSet::generate` makes the set of the average head. The method `Mixer::setHrtfSet` gives it to the binaural voices, `Mixer::setPanningModel` and `Mixer::setBusPanningModel` choose a `Mixer::PanningModel`, `PlayOptions::panningModel` chooses it for a play, and `Mixer::setHeadphones` takes the `Mixer::Headphones` that the platform reports, which the model `Auto` follows. The field `Setup::maxBinauralVoices` bounds the binaural voices of a mixer.
 - The class `haylen::audio::Capture` of `haylen/audio/Capture.hpp` is a recording of the audio input that a plugin of the microphone provides as `haylen.audio.Input`. The method `Capture::open` takes the engine, a `Capture::Options` and the `core::Lifetime` of its owner, throws a `core::ContractError` with the code `unsupported` or the error of the input, such as `denied`, and the samples arrive in the `std::shared_ptr<platform::AudioStream>` of `Capture::getStream`, which `Mixer::play` plays.
-- The class `haylen::audio::Tap` of `haylen/audio/Tap.hpp` is a tap on the master bus, which `Mixer::tapMaster` opens with room for a number of frames. One thread at a time reads it with `Tap::read` into a span of floats, the frame thread or a thread of a plugin, and `Tap::close` ends it on the frame thread.
+- The class `haylen::audio::Tap` of `haylen/audio/Tap.hpp` is a tap on the master bus, which `Mixer::openTap` opens with room for a number of frames. One thread at a time reads it with `Tap::read` into a span of floats, the frame thread or a thread of a plugin, and `Tap::close` ends it on the frame thread.
 
 The engine applies its pause through `Mixer::setProcessPaused`. The method `Mixer::deviceEventReceived` delivers device events on the frame thread, and the audio plugin turns them into the interruptions and events above. The method `Mixer::isOutputAvailable` tells whether the mix reaches an audio device. A mixer made without a device mixes on demand through `render`, which tests and offline tools use. Every mixer takes the `core::JobSystem` whose I/O pool decodes its streamed voices.
 
@@ -1243,7 +1243,7 @@ A plugin that streams the sound of the app opens a tap when it starts and reads 
 // Opens a tap that holds half a second of the mix, which the thread of the encoder reads.
 std::shared_ptr<haylen::audio::Tap> openStreamTap(haylen::core::Engine& engine) {
     haylen::audio::Mixer& mixer = engine.getService<haylen::audio::Audio>().getMixer();
-    return mixer.tapMaster(mixer.getSampleRate() / 2);
+    return mixer.openTap(mixer.getSampleRate() / 2);
 }
 
 // Moves the frames that arrived into the buffer of the encoder and returns how many it moved.

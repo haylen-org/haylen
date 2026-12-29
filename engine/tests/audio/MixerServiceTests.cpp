@@ -161,7 +161,7 @@ class MixerServiceTest : public ::testing::Test {
 
     // Plays frames of the app, whose mixer mixes the time that they take, and returns the loudest sample that a tap heard.
     [[nodiscard]] float hearPeak(int frames) {
-        const std::shared_ptr<Tap> tap = getMixer().tapMaster(getMixer().getSampleRate());
+        const std::shared_ptr<Tap> tap = getMixer().openTap(getMixer().getSampleRate());
         fixture.frames(frames);
         std::vector<float> heard(tap->getAvailableFrames() * tap->getChannels());
         static_cast<void>(tap->read(heard));

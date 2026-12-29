@@ -618,7 +618,7 @@ void MixerService::restartOutput() {
 TapClient MixerService::openTap(std::uint32_t capacityFrames) {
     std::shared_ptr<Tap> tap;
     try {
-        tap = getMixer().tapMaster(capacityFrames);
+        tap = getMixer().openTap(capacityFrames);
     } catch (const std::invalid_argument& failure) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, failure.what());
     } catch (const std::length_error& failure) {

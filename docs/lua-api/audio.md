@@ -120,7 +120,7 @@ scene.push({
 })
 ```
 
-#### audio.openStreamAsync(address, options)
+#### audio.openSoundAsync(address, options)
 
 Returns a promise of a streamed [`Sound`](#sound) that plays a file of a server, such as a podcast or a radio station, from its `http` or `https` address. The file arrives in blocks through a cache in the storage of the app, and each voice plays a block only once it arrived, as [remote sounds](../audio/audio.md#remote-sounds) describes. The table `options` is optional.
 
@@ -139,7 +139,7 @@ local async = require('async')
 local audio = require('haylen.audio')
 
 async.spawn(function()
-    local station, message = audio.openStreamAsync('https://example.com/radio/live.ogg'):await()
+    local station, message = audio.openSoundAsync('https://example.com/radio/live.ogg'):await()
     if not station then
         print(message)
         return
@@ -1230,7 +1230,7 @@ local input = audio.openInput({processing = 'voice'})
 
 A tap hears the mix of the master bus as the output plays it, at the sample rate and in the channels of the mixer, such as to record the sound of the app together with a capture of its screen or to send it to a plugin. A mix that takes another [channel layout](../audio/audio.md#speakers-and-channel-layouts) closes its open taps, and `tap.closed` then reads `true`. The [audio guide](../audio/audio.md#recording-the-mix) explains how a tap works.
 
-#### audio.tapMaster(options)
+#### audio.openTap(options)
 
 Opens a tap and returns its [`AudioTap`](#audiotap). It hears every frame that the mix makes from then on, until it closes. The options are:
 
@@ -1248,7 +1248,7 @@ local scene = require('haylen.scene')
 -- Records the sound of the scene, and makes a sound of the recording when the scene ends.
 scene.push({
     enter = function(self)
-        self.tap = audio.tapMaster({seconds = 0.5, owner = self})
+        self.tap = audio.openTap({seconds = 0.5, owner = self})
         self.parts = {}
     end,
     update = function(self, dt)
@@ -1272,7 +1272,7 @@ A `Sound`, named `haylen.Sound` in messages, is the audio data of a file. The fu
 | `sampleRate` | integer | The sample rate of the file in hertz. |
 | `frameCount` | integer | The length in frames, one sample for every channel. |
 | `streamed` | boolean | `true` when the sound streams, from the `stream` option of assets or of `audio.newSound`. |
-| `seekable` | boolean | `false` for the sound of a live source of [`audio.openStreamAsync`](#audioopenstreamasyncaddress-options), whose voices take no `time`, no `startAt` and no loop region, and `true` for every other sound. |
+| `seekable` | boolean | `false` for the sound of a live source of [`audio.openSoundAsync`](#audioopensoundasyncaddress-options), whose voices take no `time`, no `startAt` and no loop region, and `true` for every other sound. |
 
 ```lua
 local assets = require('haylen.assets')
@@ -1578,7 +1578,7 @@ print(track.time)
 
 ## AudioTap
 
-An `AudioTap`, named `haylen.AudioTap` in messages, is a tap that [`audio.tapMaster`](#audiotapmasteroptions) opened. The app reads it once per frame, in one call that takes every frame that arrived since the last read, so the sound never reaches Lua one block at a time.
+An `AudioTap`, named `haylen.AudioTap` in messages, is a tap that [`audio.openTap`](#audioopentapoptions) opened. The app reads it once per frame, in one call that takes every frame that arrived since the last read, so the sound never reaches Lua one block at a time.
 
 | Property | Type | Meaning |
 | --- | --- | --- |
@@ -1596,7 +1596,7 @@ Without a buffer, returns every frame that waits as a string of 32-bit float sam
 local audio = require('haylen.audio')
 local collections = require('haylen.collections')
 
-local tap = audio.tapMaster()
+local tap = audio.openTap()
 local buffer = collections.newFloatBuffer(4096)
 
 -- Measures the loudest sample of the frames that arrived.
@@ -1621,7 +1621,7 @@ Stops the tap. Closing a closed tap does nothing. A tap also closes when its own
 ```lua
 local audio = require('haylen.audio')
 
-local tap = audio.tapMaster()
+local tap = audio.openTap()
 tap:close()
 print(tap.closed)
 ```
@@ -2123,7 +2123,7 @@ end)
 | `A request of the audio session mixes with other apps only in the category "playback", since "ambient" always mixes and "soloAmbient" never does.` | The function `audio.addSessionRequest` got `mixWithOthers` with another category. |
 | `Audio data is not a file of a sound format that the engine or a plugin decodes, which are <extensions>.` | The function `audio.newSound` or a `sound` asset got bytes that are not a sound file. |
 | `Audio data contains no samples.` | The function `audio.newSound` got a file or raw samples without a sample. |
-| `The sound "<name>" holds a sample that is not a finite number, which would silence the bus that plays it. Make the sound again without such samples.` | A `sound` asset, `audio.newSound` or `audio.openStreamAsync` got a sound of floats with such a sample. A decoded sound does not load, and the voice of a streamed one ends where it reaches the sample. A sound without a name starts the sentence with `The sound holds`. |
+| `The sound "<name>" holds a sample that is not a finite number, which would silence the bus that plays it. Make the sound again without such samples.` | A `sound` asset, `audio.newSound` or `audio.openSoundAsync` got a sound of floats with such a sample. A decoded sound does not load, and the voice of a streamed one ends where it reaches the sample. A sound without a name starts the sentence with `The sound holds`. |
 | `The samples of an audio stream must be finite numbers, so the stream takes none of these.` | The method `stream:push` got a sample that is not a finite number. |
 | `The sound declares <count> channels, while a sound takes from 1 to 254. Convert the sound to fewer channels, such as 2.` | The function `audio.newSound` or a `sound` asset got a file that decodes whole and declares more channels. |
 | `A waveform takes from 1 to 65536 columns.` | The method `sound:waveformAsync` got a count of columns outside that range. |
@@ -2162,16 +2162,16 @@ end)
 | `Audio needs a fade from 0 to 86400 seconds.` | A fade is below `0`, longer than a day or not a number: the `fadeIn` of `audio.play`, the `fade` of `audio.playMusic`, the `fadeOut` of `voice:stop`, or the fade of `audio.stopAll`, `audio.stopMusic` or `audio.setBusVolume`. |
 | `A loop needs 0 <= loopStart < loopEnd <= the length of the sound.` | The function `audio.play` or `audio.playMusic` got loop points outside the sound or in the wrong order. |
 | `A loop needs to span at least one frame of the sound.` | The loop points lie closer than one frame of the sound. |
-| `A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads.` | The function `audio.tapMaster` got `seconds` out of range. |
-| `The audio has as many taps open as it holds. Close a tap before opening another one.` | The function `audio.tapMaster` was called while 8 taps are open. |
-| `The voice of a live sound cannot move to another time, since its source plays only forward.` | The property `time` of a voice of a live source of `audio.openStreamAsync` was set. |
+| `A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads.` | The function `audio.openTap` got `seconds` out of range. |
+| `The audio has as many taps open as it holds. Close a tap before opening another one.` | The function `audio.openTap` was called while 8 taps are open. |
+| `The voice of a live sound cannot move to another time, since its source plays only forward.` | The property `time` of a voice of a live source of `audio.openSoundAsync` was set. |
 | `A live sound plays from where its source is, so its voice takes no start time and no loop region.` | The function `audio.play` or `audio.playMusic` got `startAt` or loop points for a live source. |
-| `The "cacheSize" of a remote sound must be a whole number of bytes.` | The function `audio.openStreamAsync` got a `cacheSize` that is not a whole number above `0`. |
-| `The "readAhead" of a remote sound must be a finite number of seconds above 0.` | The function `audio.openStreamAsync` got a `readAhead` of `0` or less, or one that is not finite. |
-| `The "timeout" of a remote sound must be a number of seconds above 0 and up to a day.` | The function `audio.openStreamAsync` got a `timeout` out of range. |
-| `The cache of a file of the network must hold twice its read-ahead of <n> bytes and a block more, so it needs at least <m> bytes.` | The function `audio.openStreamAsync` got a `cacheSize` too small for the smallest read-ahead. |
-| `The read-ahead of <s> seconds of "<address>" takes <n> bytes, more than half of its cache of <c> bytes. Raise "cacheSize" or lower "readAhead".` | The promise of `audio.openStreamAsync` rejects with it once the bitrate of the file is known. |
-| `The address "<address>" is no "http" or "https" address.` | The function `audio.openStreamAsync` got another address. The call raises it. |
+| `The "cacheSize" of a remote sound must be a whole number of bytes.` | The function `audio.openSoundAsync` got a `cacheSize` that is not a whole number above `0`. |
+| `The "readAhead" of a remote sound must be a finite number of seconds above 0.` | The function `audio.openSoundAsync` got a `readAhead` of `0` or less, or one that is not finite. |
+| `The "timeout" of a remote sound must be a number of seconds above 0 and up to a day.` | The function `audio.openSoundAsync` got a `timeout` out of range. |
+| `The cache of a file of the network must hold twice its read-ahead of <n> bytes and a block more, so it needs at least <m> bytes.` | The function `audio.openSoundAsync` got a `cacheSize` too small for the smallest read-ahead. |
+| `The read-ahead of <s> seconds of "<address>" takes <n> bytes, more than half of its cache of <c> bytes. Raise "cacheSize" or lower "readAhead".` | The promise of `audio.openSoundAsync` rejects with it once the bitrate of the file is known. |
+| `The address "<address>" is no "http" or "https" address.` | The function `audio.openSoundAsync` got another address. The call raises it. |
 | `The voice of a live audio stream cannot move to another time.` | The property `time` of the voice of an audio stream was set. |
 | `The "steal" of a sound limit must be "oldest", "quietest" or "none".` | The function `audio.setLimit` got another `steal`. |
 | `The cooldown of a sound must be a finite number of seconds from 0.` | The function `audio.setLimit` got a negative cooldown, or one that is not finite. |

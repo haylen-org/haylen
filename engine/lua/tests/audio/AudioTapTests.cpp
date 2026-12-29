@@ -24,7 +24,7 @@ class AudioTapTest : public haylen::audio::MixerFixture {
 // The app reads what arrived since its last read in one call, as a string of float samples that a sound plays again, or into a float buffer.
 TEST_F(AudioTapTest, ReadsTheMixInBatches) {
     const auto fixture = makeEngine();
-    fixture->runLua("tap = audio.tapMaster({seconds = 0.5}) audio.play(hit)");
+    fixture->runLua("tap = audio.openTap({seconds = 0.5}) audio.play(hit)");
     fixture->frames(3);
     EXPECT_EQ(fixture->lua("return table.concat({tap.sampleRate, tap.channels, tap.available, tap.dropped, tostring(tap.closed)}, ' ')"), "48000 2 2400 0 false");
 
@@ -48,14 +48,14 @@ TEST_F(AudioTapTest, ReadsTheMixInBatches) {
 
 TEST_F(AudioTapTest, CountsTheFramesThatAReaderLeftBehind) {
     const auto fixture = makeEngine();
-    fixture->runLua("tap = audio.tapMaster({seconds = 0.01})");
+    fixture->runLua("tap = audio.openTap({seconds = 0.01})");
     fixture->frames(2);
     EXPECT_EQ(fixture->lua("return tap.available .. ' ' .. tap.dropped"), "480 1120");
 }
 
 TEST_F(AudioTapTest, ClosesWithItsOwnerAndOnRequest) {
     const auto fixture = makeEngine();
-    fixture->runLua("owner = {} owned = audio.tapMaster({owner = owner}) mine = audio.tapMaster()");
+    fixture->runLua("owner = {} owned = audio.openTap({owner = owner}) mine = audio.openTap()");
     fixture->frames(1);
     fixture->runLua("owner = nil collectgarbage() collectgarbage()");
     fixture->frames(2);
@@ -68,10 +68,10 @@ TEST_F(AudioTapTest, ClosesWithItsOwnerAndOnRequest) {
 
 TEST_F(AudioTapTest, RefusesOptionsItCannotHold) {
     const auto fixture = makeEngine();
-    EXPECT_NE(fixture->lua("audio.tapMaster({seconds = 0})").find("A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads."), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.tapMaster({seconds = 61})").find("A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads."), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.tapMaster({format = 'int16'})").find("Unknown option \"format\"."), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.tapMaster({owner = 3})").find("An owner must be a table or a userdata"), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.openTap({seconds = 0})").find("A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.openTap({seconds = 61})").find("A tap of the audio holds more than 0 and at most 60 seconds of mix between two reads."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.openTap({format = 'int16'})").find("Unknown option \"format\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.openTap({owner = 3})").find("An owner must be a table or a userdata"), std::string::npos);
 }
 
 } // namespace haylen::lua::audio

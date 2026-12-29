@@ -170,7 +170,7 @@ TEST_F(SurroundTest, FollowsTheLayoutThatTheOutputReportsWithTheVoicesItPlays) {
     EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Stereo);
 
     const Mixer::VoiceId voice = following.play(makeTone(toFrames(1.0F)), {.loop = true, .effects = {std::make_shared<FilterEffect>(FilterEffect::Kind::Lowpass, FilterEffect::Settings{})}});
-    const std::shared_ptr<Tap> tap = following.tapMaster(64);
+    const std::shared_ptr<Tap> tap = following.openTap(64);
     settle(following);
     EXPECT_EQ(following.getLayout().getKind(), ChannelLayout::Kind::Surround51);
     EXPECT_EQ(following.getChannels(), kOutputChannels);
