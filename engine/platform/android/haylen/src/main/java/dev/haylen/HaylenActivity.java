@@ -215,8 +215,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         controller.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         applyOrientation();
         readLaunchedBars();
-        applyStatusBar();
-        applyNavigationBar();
+        applySystemBars();
         excludeBackGesture();
         applyScreenKeptOn();
     }
@@ -261,6 +260,12 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         } catch (PackageManager.NameNotFoundException exception) {
             throw new IllegalStateException(exception);
         }
+    }
+
+    // Android 10 and earlier forget the hidden bars of a window on some devices after the keyboard, the notification shade or a dialog covered it, so the activity applies the bars again once each of them is gone.
+    void applySystemBars() {
+        applyStatusBar();
+        applyNavigationBar();
     }
 
     // A hidden status bar shows over the app for a while after a swipe, like the navigation bar, and a status bar that shows has light or dark content, which follows the night mode of the system for `auto`.
@@ -353,6 +358,7 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
             applyPointer();
+            applySystemBars();
         }
 
         HaylenPlugins.windowFocusChanged(hasFocus);

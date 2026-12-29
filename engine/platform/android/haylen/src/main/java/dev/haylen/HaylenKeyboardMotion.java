@@ -1,5 +1,6 @@
 package dev.haylen;
 
+import android.os.Build;
 import android.view.View;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsAnimationCompat;
@@ -52,8 +53,14 @@ final class HaylenKeyboardMotion extends WindowInsetsAnimationCompat.Callback {
 
         --moving;
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(view);
-        if (!isMoving() && insets != null) {
-            activity.reportKeyboard(view, getRestingHeight(insets));
+        if (isMoving() || insets == null) {
+            return;
+        }
+
+        int height = getRestingHeight(insets);
+        activity.reportKeyboard(view, height);
+        if (height == 0 && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            activity.applySystemBars();
         }
     }
 
