@@ -1187,14 +1187,15 @@ void FrameSubmitter2D::addGroupBlurs(const Canvas2D& canvas, const GraphImage2D&
     GroupImage2D& group = getGroupImage(canvas);
     const bool everywhere = group.drawn.isEmpty() || group.drawn == group.part;
     const std::optional<math::Rect2D> region = everywhere ? std::nullopt : std::optional(group.drawn);
+    const std::span<const math::Rect2D> regions = everywhere ? std::span<const math::Rect2D>{} : std::span(&group.drawn, 1);
     if (canvas.progressive) {
         group.blur = addProgressiveGroupBlur(canvas, image, region);
     } else if (canvas.blurPixels > 0.0F) {
-        group.blur = addBlur(image, -1.0F, canvas.blurPixels, region, gpu::Device::Load::Clear);
+        group.blur = addBlur(image, -1.0F, canvas.blurPixels, regions, gpu::Device::Load::Clear);
     }
 
     if (canvas.shadowPixels > 0.0F) {
-        group.shadow = addBlur(image, -1.0F, canvas.shadowPixels, region, gpu::Device::Load::Clear);
+        group.shadow = addBlur(image, -1.0F, canvas.shadowPixels, regions, gpu::Device::Load::Clear);
     }
 }
 
@@ -1325,27 +1326,40 @@ Filter2D::ColorMatrix FrameSubmitter2D::getGlassGrade(const Glass2D& glass) noex
 }
 
 // Nine taps of the blur span four steps on each side, so the steps of a radius are a quarter of it in texels. The image shrinks into smaller sizes until the radius spans at most four texels, where the taps lie a texel or less apart and leave no gap for rings, blurs there and grows back size by size, each step averaging four taps around every texel. A blur of a region writes at each size the region moved out by a margin of texels of the smallest size, which holds every texel the taps reach from the region, so it costs what the region covers whatever the radius.
-GraphImage2D FrameSubmitter2D::addBlur(const GraphImage2D& image, float threshold, float radius, const std::optional<math::Rect2D>& region, gpu::Device::Load load) {
+GraphImage2D FrameSubmitter2D::addBlur(const GraphImage2D& image, float threshold, float radius, std::span<const math::Rect2D> regions, gpu::Device::Load load) {
     const std::size_t level = getBlurLevel(image.width, image.height, radius);
     BlurChain chain = createChain(image, level + 1);
     const float reach = std::ldexp(radius * chain[0][0].getSize().x / image.getSize().x, -static_cast<int>(level));
-
-    const std::optional<math::Rect2D> around = region ? std::optional<math::Rect2D>(region->expanded(BlurPyramid2D::getMargin(level + 1))) : std::nullopt;
-    addFilter(image, chain[0][0], threshold, {}, getChainRegion(around, chain, 0), load);
+    const float margin = BlurPyramid2D::getMargin(level + 1);
+    addBlurStep({.source = image, .destination = chain[0][0], .threshold = threshold}, chain, regions, margin, load);
 
     for (std::size_t index = 1; index <= level; ++index) {
-        addFilter(chain[index - 1][0], chain[index][0], -1.0F, {}, getChainRegion(around, chain, index), load);
+        addBlurStep({.source = chain[index - 1][0], .destination = chain[index][0], .size = index}, chain, regions, margin, load);
     }
 
     const float spacing = std::max(reach * 0.25F, 0.5F);
-    addFilter(chain[level][0], chain[level][1], -1.0F, {spacing, 0.0F}, getChainRegion(around, chain, level), load);
-    addFilter(chain[level][1], chain[level][0], -1.0F, {0.0F, spacing}, getChainRegion(around, chain, level), load);
+    addBlurStep({.source = chain[level][0], .destination = chain[level][1], .step = {spacing, 0.0F}, .size = level}, chain, regions, margin, load);
+    addBlurStep({.source = chain[level][1], .destination = chain[level][0], .step = {0.0F, spacing}, .size = level}, chain, regions, margin, load);
 
     for (std::size_t index = level; index > 0; --index) {
-        addFilter(chain[index][0], chain[index - 1][0], -1.0F, {}, getChainRegion(around, chain, index - 1), load);
+        addBlurStep({.source = chain[index][0], .destination = chain[index - 1][0], .size = index - 1}, chain, regions, margin, load);
     }
 
     return chain[0][0];
+}
+
+// The regions of a step draw into one image one after the other, so the graph runs them in one pass of the device. Where two of them overlap, both write the same texels, since each texel depends on the size before it alone.
+void FrameSubmitter2D::addBlurStep(const BlurStep& step, const BlurChain& chain, std::span<const math::Rect2D> regions, float margin, gpu::Device::Load load) {
+    if (regions.empty()) {
+        addFilter(step.source, step.destination, step.threshold, step.step, std::nullopt, load);
+        return;
+    }
+
+    gpu::Device::Load next = load;
+    for (const math::Rect2D& region : regions) {
+        addFilter(step.source, step.destination, step.threshold, step.step, getChainRegion(region.expanded(margin), chain, step.size), next);
+        next = gpu::Device::Load::Keep;
+    }
 }
 
 // Every size of a chain is half the one before it, starting at half the size of the image, in its format.
@@ -1822,7 +1836,8 @@ void FrameSubmitter2D::drawBackdrop(const Canvas2D& canvas, const Command2D& com
 std::optional<std::size_t> FrameSubmitter2D::joinGlasses(const Canvas2D& canvas, std::size_t first, const Draws& draws, const GraphImage2D& image) {
     const math::Rect2D& passRect = draws.rect;
     const math::Rect2D bounds{0.0F, 0.0F, image.getSize().x, image.getSize().y};
-    std::optional<math::Rect2D> drawn;
+    DrawnBoxes2D& drawn = state.drawnBoxes;
+    drawn.clear();
     std::optional<std::size_t> last;
     for (std::size_t index = first; index < draws.end; ++index) {
         const Command2D& command = state.commands[index];
@@ -1835,7 +1850,7 @@ std::optional<std::size_t> FrameSubmitter2D::joinGlasses(const Canvas2D& canvas,
             const math::Rect2D clip = getClipScissor(canvas, command.clip, passRect);
             const math::Rect2D read = getPixels(canvas, draw.corners, passRect, true).intersection(clip.expanded(std::ceil(draw.refractionPixels))).intersection(bounds);
             const bool reads = read.width > 0.0F && read.height > 0.0F;
-            const bool untouched = !drawn || !drawn->intersects(getGlassSource(read, draw, image));
+            const bool untouched = !drawn.intersects(getGlassSource(read, draw, image));
             bool apart = true;
             for (std::size_t other = first; other < index && apart; ++other) {
                 const Command2D& earlier = state.commands[other];
@@ -1857,16 +1872,14 @@ std::optional<std::size_t> FrameSubmitter2D::joinGlasses(const Canvas2D& canvas,
             break;
         }
 
-        if (!pixels->isEmpty()) {
-            drawn = drawn ? drawn->merged(*pixels) : *pixels;
-        }
+        drawn.add(*pixels);
     }
 
     return last;
 }
 
 math::Rect2D FrameSubmitter2D::joinBackdrops(const Canvas2D& canvas, std::size_t first, const Draws& draws) {
-    std::vector<math::Rect2D>& drawn = state.drawnBoxes;
+    DrawnBoxes2D& drawn = state.drawnBoxes;
     drawn.clear();
     math::Rect2D below{};
     for (std::size_t index = first; index < draws.end; ++index) {
@@ -1881,7 +1894,7 @@ math::Rect2D FrameSubmitter2D::joinBackdrops(const Canvas2D& canvas, std::size_t
         }
 
         if (command.program == Program2D::Backdrop) {
-            if (std::ranges::any_of(drawn, [&pixels](const math::Rect2D& box) { return box.intersects(*pixels); })) {
+            if (drawn.intersects(*pixels)) {
                 break;
             }
 
@@ -1889,55 +1902,86 @@ math::Rect2D FrameSubmitter2D::joinBackdrops(const Canvas2D& canvas, std::size_t
             below = below.isEmpty() ? *pixels : below.merged(*pixels);
         }
 
-        if (drawn.size() < kMaxDrawnBoxes) {
-            FrameStorage2D::append(drawn, *pixels);
-        } else {
-            drawn.back() = drawn.back().merged(*pixels);
-        }
+        drawn.add(*pixels);
     }
 
     return below;
 }
 
-// The glasses share one image of the size of the destination, where each one writes the pixels it reads and keeps those of the others.
+// The glasses share one image of the size of the destination, where each one writes the pixels it reads and keeps those of the others, and the glasses of one radius share the images of their blur.
 void FrameSubmitter2D::addGlasses(const Canvas2D& canvas, std::size_t first, std::size_t last, const math::Rect2D& passRect, const GraphImage2D& image) {
     GraphImage2D behind = createImage("haylen-glass2d", image.getSize(), canvas.getColorFormat());
     gpu::Device::Load load = gpu::Device::Load::DontCare;
     for (std::size_t index = first; index <= last; ++index) {
-        const Command2D& command = state.commands[index];
-        if (command.program == Program2D::Glass && !state.glasses[command.first].read.isEmpty()) {
-            addBehindGlass(canvas, state.glasses[command.first], passRect, image, behind, load);
+        GlassDraw2D* const draw = findReadingGlass(index);
+        if (draw != nullptr && draw->progressive) {
+            addProgressiveGlass(canvas, *draw, passRect, image, behind, load);
             load = gpu::Device::Load::Keep;
+        } else if (draw != nullptr && draw->blurPixels > 0.0F && !draw->behind.isValid()) {
+            blurGlasses(index, last, image);
         }
     }
 
     for (std::size_t index = first; index <= last; ++index) {
-        const Command2D& command = state.commands[index];
-        if (command.program == Program2D::Glass) {
-            state.glasses[command.first].behind = behind;
+        const GlassDraw2D* const draw = findReadingGlass(index);
+        if (draw == nullptr || draw->progressive) {
+            continue;
+        }
+
+        if (draw->behind.isValid()) {
+            addFilter(draw->behind, behind, -1.0F, {}, draw->read, load);
+        } else {
+            addCopy(image, behind, draw->read, load);
+        }
+
+        load = gpu::Device::Load::Keep;
+    }
+
+    for (std::size_t index = first; index <= last; ++index) {
+        if (GlassDraw2D* const draw = findReadingGlass(index)) {
+            draw->behind = behind;
         }
     }
 }
 
-void FrameSubmitter2D::addBehindGlass(const Canvas2D& canvas, const GlassDraw2D& draw, const math::Rect2D& passRect, const GraphImage2D& image, GraphImage2D& behind, gpu::Device::Load load) {
-    if (draw.progressive) {
-        const BlurDraw2D& blur = *draw.progressive;
-        const math::Transform2D placement = getPlacement(canvas, passRect) * *blur.area;
-        std::optional<BlurPyramid2D::Box> box;
-        if (blur.map.edge == BlurMap2D::Edge::Bounded) {
-            box = {.pixels = getAreaPixels(placement), .leavesRest = blur.map.area.has_value()};
+GlassDraw2D* FrameSubmitter2D::findReadingGlass(std::size_t index) const noexcept {
+    const Command2D& command = state.commands[index];
+    if (command.program != Program2D::Glass || state.glasses[command.first].read.isEmpty()) {
+        return nullptr;
+    }
+
+    return &state.glasses[command.first];
+}
+
+// Blurs the image once for the glass of the first command and every later one of its radius, which hold the blurred image until the image behind the glasses takes it.
+void FrameSubmitter2D::blurGlasses(std::size_t first, std::size_t last, const GraphImage2D& image) {
+    const float radius = findReadingGlass(first)->blurPixels;
+    std::vector<math::Rect2D>& regions = state.glassRegions;
+    regions.clear();
+    const auto shares = [radius](const GlassDraw2D* draw) { return draw != nullptr && !draw->progressive && draw->blurPixels == radius; };
+    for (std::size_t index = first; index <= last; ++index) {
+        if (const GlassDraw2D* const draw = findReadingGlass(index); shares(draw)) {
+            FrameStorage2D::append(regions, draw->read);
         }
-
-        addProgressiveBlur({.blur = blur, .map = blur.map.image.getResource().get(), .placement = placement, .box = box}, image, behind, draw.read, load);
-        return;
     }
 
-    if (draw.blurPixels > 0.0F) {
-        const GraphImage2D blurred = addBlur(image, -1.0F, draw.blurPixels, draw.read);
-        addFilter(blurred, behind, -1.0F, {}, draw.read, load);
-    } else {
-        addCopy(image, behind, draw.read, load);
+    const GraphImage2D blurred = addBlur(image, -1.0F, radius, regions);
+    for (std::size_t index = first; index <= last; ++index) {
+        if (GlassDraw2D* const draw = findReadingGlass(index); shares(draw)) {
+            draw->behind = blurred;
+        }
     }
+}
+
+void FrameSubmitter2D::addProgressiveGlass(const Canvas2D& canvas, const GlassDraw2D& draw, const math::Rect2D& passRect, const GraphImage2D& image, GraphImage2D& behind, gpu::Device::Load load) {
+    const BlurDraw2D& blur = *draw.progressive;
+    const math::Transform2D placement = getPlacement(canvas, passRect) * *blur.area;
+    std::optional<BlurPyramid2D::Box> box;
+    if (blur.map.edge == BlurMap2D::Edge::Bounded) {
+        box = {.pixels = getAreaPixels(placement), .leavesRest = blur.map.area.has_value()};
+    }
+
+    addProgressiveBlur({.blur = blur, .map = blur.map.image.getResource().get(), .placement = placement, .box = box}, image, behind, draw.read, load);
 }
 
 math::Rect2D FrameSubmitter2D::getGlassSource(const math::Rect2D& read, const GlassDraw2D& draw, const GraphImage2D& image) noexcept {

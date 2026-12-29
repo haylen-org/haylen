@@ -114,11 +114,13 @@ TEST_F(Glass2DTest, SharesOneEndOfThePassWhileNothingDrawnSinceReachesWhatTheyRe
     };
     const Shape2D bottom{.bounds = {0.0F, 464.0F, 512.0F, 48.0F}};
     const std::size_t shared = passes([](core::Engine& engine, Renderer2D& renderer) { renderer.drawText(*engine.getService<text::FontLibrary>().getDefaultFont(), "Title", {16.0F, 12.0F}, {.size = 20.0F}); }, bottom);
+    const std::size_t single = passes([](core::Engine&, Renderer2D&) {}, {.bounds = {600.0F, 0.0F, 48.0F, 48.0F}});
     const std::size_t stacked = passes([](core::Engine&, Renderer2D&) {}, {.bounds = {0.0F, 24.0F, 512.0F, 48.0F}});
     const std::size_t unknown = passes([&white](core::Engine&, Renderer2D& renderer) { renderer.drawImageBlend({.from = white, .to = white, .area = {0.0F, 200.0F, 64.0F, 64.0F}}); }, bottom);
     // clang-format on
-    EXPECT_EQ(shared + 1, stacked);
-    EXPECT_EQ(shared + 1, unknown);
+    EXPECT_EQ(shared, single);
+    EXPECT_GT(stacked, shared);
+    EXPECT_EQ(unknown, stacked);
 }
 
 // A glass that its clip hides reads nothing and keeps the pass of its canvas.

@@ -23,7 +23,7 @@ Glass reads the pixels that lie behind its shape at the moment it draws. Behind 
 
 A glass goes through these steps when the frame is submitted:
 
-1. It ends the pass of its destination, so the pixels behind it can be read. The glass draws after it share that end of the pass while nothing drawn since then reaches the pixels they read and they read no pixel that a glass before them reads, such as a bar at the top of a screen and a bar at the bottom, so one end of the pass serves them all.
+1. It ends the pass of its destination, so the pixels behind it can be read. The glass draws after it share that end of the pass while nothing drawn since then reaches the pixels they read and they read no pixel that a glass before them reads, such as a bar at the top of a screen and a bar at the bottom, so one end of the pass serves them all. The ones with the same blur radius share the images of the next step too, so a row of cards of glass takes the passes of one card.
 2. It shrinks the region it needs to half its size, then to smaller sizes, each half the one before, until the blur spans at most four texels.
 3. At the smallest size, it blurs the region across and then down with nine taps of a Gaussian curve.
 4. It grows the blurred region back size by size into an image with the size of its destination.

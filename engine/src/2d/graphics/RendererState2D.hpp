@@ -20,6 +20,7 @@
 #include "2d/graphics/Command2D.hpp"
 #include "2d/graphics/DistanceFieldDraw2D.hpp"
 #include "2d/graphics/DrawItem2D.hpp"
+#include "2d/graphics/DrawnBoxes2D.hpp"
 #include "2d/graphics/FadeEdge2D.hpp"
 #include "2d/graphics/GlassDraw2D.hpp"
 #include "2d/graphics/GpuInstance2D.hpp"
@@ -242,8 +243,9 @@ struct RendererState2D {
     GroupAtlas2D groupAtlas;
     std::vector<std::size_t> groupOrder;
 
-    // The boxes that a canvas drew since it copied what lies below its groups.
-    std::vector<math::Rect2D> drawnBoxes;
+    // What a canvas drew since it copied what lies below its groups or behind its glasses, and the pixels that the glasses of one blur read.
+    DrawnBoxes2D drawnBoxes;
+    std::vector<math::Rect2D> glassRegions;
 
     // The box that draws the gradient of the mask of a group, kept so the stops of a gradient drawn every frame allocate nothing once they have grown.
     Box2D maskBox;

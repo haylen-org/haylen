@@ -271,9 +271,6 @@ class FrameSubmitter2D final {
         bool counts = false;
     };
 
-    // The boxes that a run of draws keeps apart, past which the last one takes the rest.
-    static constexpr std::size_t kMaxDrawnBoxes = 64;
-
     static constexpr Vector kWholeImage{0.0F, 0.0F, 1.0F, 1.0F};
 
     // Where an image blend draws, with the parts of its two images that it shows there, each its corner in the first two numbers and its size in the others, as shares of its image.
@@ -422,8 +419,18 @@ class FrameSubmitter2D final {
     void drawFilter(const FilterDraw& draw);
     [[nodiscard]] static FilterParams getFilterParams(const GraphImage2D& source, float threshold, math::Vec2 step) noexcept;
 
-    // Blurs the image over the radius in its pixels and returns the result, at half its size, through the smaller sizes the radius needs, keeping to what the region of the image needs when it has one, with each size loading as `load` says around the region.
-    [[nodiscard]] GraphImage2D addBlur(const GraphImage2D& image, float threshold, float radius, const std::optional<math::Rect2D>& region = std::nullopt, gpu::Device::Load load = gpu::Device::Load::DontCare);
+    // Blurs the image over the radius in its pixels and returns the result, at half its size, through the smaller sizes the radius needs, keeping to what the regions of the image need when it has any, with each size loading as `load` says around them.
+    [[nodiscard]] GraphImage2D addBlur(const GraphImage2D& image, float threshold, float radius, std::span<const math::Rect2D> regions = {}, gpu::Device::Load load = gpu::Device::Load::DontCare);
+
+    // One pass over an image of the chain of a blur, for which every region reaches out by the margin.
+    struct BlurStep {
+        const GraphImage2D& source;
+        GraphImage2D& destination;
+        float threshold = -1.0F;
+        math::Vec2 step{};
+        std::size_t size = 0;
+    };
+    void addBlurStep(const BlurStep& step, const BlurChain& chain, std::span<const math::Rect2D> regions, float margin, gpu::Device::Load load);
     [[nodiscard]] BlurChain createChain(const GraphImage2D& image, std::size_t levels);
 
     // Blurs the image progressively into the result, which has its size. It writes only the region of the result when it has one, around which every image loads as `load` says.
@@ -495,8 +502,12 @@ class FrameSubmitter2D final {
     // Adds the passes that render what lies behind the glasses from the first command up to the last from what the destination holds.
     void addGlasses(const Canvas2D& canvas, std::size_t first, std::size_t last, const math::Rect2D& passRect, const GraphImage2D& image);
 
-    // Renders what lies behind a glass, blurred when it blurs, writing only the pixels the glass reads, around which the image behind loads as `load` says.
-    void addBehindGlass(const Canvas2D& canvas, const GlassDraw2D& draw, const math::Rect2D& passRect, const GraphImage2D& image, GraphImage2D& behind, gpu::Device::Load load);
+    // Returns the glass of a command, or null for any other command and for a glass that reads no pixel.
+    [[nodiscard]] GlassDraw2D* findReadingGlass(std::size_t index) const noexcept;
+    void blurGlasses(std::size_t first, std::size_t last, const GraphImage2D& image);
+
+    // Renders what lies behind a glass with a progressive blur, writing only the pixels the glass reads, around which the image behind loads as `load` says.
+    void addProgressiveGlass(const Canvas2D& canvas, const GlassDraw2D& draw, const math::Rect2D& passRect, const GraphImage2D& image, GraphImage2D& behind, gpu::Device::Load load);
 
     // Returns the pixels of the destination whose colors the image behind a glass takes: the pixels it reads and the margin that its blur reaches around them.
     [[nodiscard]] static math::Rect2D getGlassSource(const math::Rect2D& read, const GlassDraw2D& draw, const GraphImage2D& image) noexcept;
