@@ -156,7 +156,7 @@ void Camera2D::flash(math::Color color, float duration) noexcept {
 }
 
 // The flash fades fast at first and slowly at the end, which reads as a bright hit that settles.
-math::Color Camera2D::getFlash() const noexcept {
+math::Color Camera2D::getFlashColor() const noexcept {
     if (!(flashLeft > 0.0F)) {
         return math::Color::transparent();
     }

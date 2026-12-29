@@ -112,7 +112,7 @@ class Camera2D final {
     void flash(math::Color color, float duration) noexcept;
 
     // Returns the color the flash covers the view with now, transparent once it faded.
-    [[nodiscard]] math::Color getFlash() const noexcept;
+    [[nodiscard]] math::Color getFlashColor() const noexcept;
     [[nodiscard]] math::Vec2 getRenderPosition() const noexcept;
 
     // Returns the listener of audio that hears from the place the camera looks at, its position plus its offset at `z` 0 and without its shake, with the directions of a 2D world, so `audio.setListener` makes it hear what the view shows.

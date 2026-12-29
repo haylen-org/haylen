@@ -29,7 +29,7 @@ namespace haylen::navigation2d {
 // Builds random grids and prices paths the way the searches do.
 class Pathfinding2DTest : public ::testing::Test {
   protected:
-    using Cell = navigation2d::NavGrid2D::Cell;
+    using Cell = spatial2d::Cell2D;
     using Path = std::vector<Cell>;
 
     [[nodiscard]] static navigation2d::NavGrid2D randomGrid(int width, int height, float wallChance, std::uint64_t seed, const navigation2d::NavGrid2D::Layout& layout = {}) {

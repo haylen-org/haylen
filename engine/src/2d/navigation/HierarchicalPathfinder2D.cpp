@@ -55,7 +55,7 @@ bool HierarchicalPathfinder2D::isWorse(const OpenNode& lhs, const OpenNode& rhs)
     return lhs.estimate != rhs.estimate ? lhs.estimate > rhs.estimate : lhs.index > rhs.index;
 }
 
-int HierarchicalPathfinder2D::clusterOf(NavGrid2D::Cell cell) const noexcept {
+int HierarchicalPathfinder2D::clusterOf(spatial2d::Cell2D cell) const noexcept {
     return (cell.y / options.clusterSize) * clustersX + cell.x / options.clusterSize;
 }
 
@@ -73,7 +73,7 @@ void HierarchicalPathfinder2D::rebuild(const NavGrid2D& grid) {
     rebuildClusters(grid, all);
 }
 
-void HierarchicalPathfinder2D::update(const NavGrid2D& grid, NavGrid2D::Cell first, NavGrid2D::Cell last) {
+void HierarchicalPathfinder2D::update(const NavGrid2D& grid, spatial2d::Cell2D first, spatial2d::Cell2D last) {
     requireGrid(grid);
     const int left = std::clamp(std::min(first.x, last.x), 0, width - 1) / options.clusterSize;
     const int right = std::clamp(std::max(first.x, last.x), 0, width - 1) / options.clusterSize;
@@ -89,7 +89,7 @@ void HierarchicalPathfinder2D::update(const NavGrid2D& grid, NavGrid2D::Cell fir
     rebuildClusters(grid, dirty);
 }
 
-std::int32_t HierarchicalPathfinder2D::addNode(const NavGrid2D& grid, NavGrid2D::Cell cell, int cluster) {
+std::int32_t HierarchicalPathfinder2D::addNode(const NavGrid2D& grid, spatial2d::Cell2D cell, int cluster) {
     std::int32_t id = 0;
     if (freeNodes.empty()) {
         id = static_cast<std::int32_t>(nodes.size());
@@ -122,7 +122,7 @@ void HierarchicalPathfinder2D::createBorder(const NavGrid2D& grid, int first, in
     const Bounds bounds = boundsOf(first);
     const int start = horizontal ? bounds.top : bounds.left;
     const int end = horizontal ? bounds.bottom : bounds.right;
-    const auto pairAt = [&](int along, bool secondSide) { return horizontal ? NavGrid2D::Cell{bounds.right - (secondSide ? 0 : 1), along} : NavGrid2D::Cell{along, bounds.bottom - (secondSide ? 0 : 1)}; };
+    const auto pairAt = [&](int along, bool secondSide) { return horizontal ? spatial2d::Cell2D{bounds.right - (secondSide ? 0 : 1), along} : spatial2d::Cell2D{along, bounds.bottom - (secondSide ? 0 : 1)}; };
 
     // Each run of cells open on both sides of the border becomes an entrance, crossed in its middle when short and at both ends when long.
     // clang-format off
@@ -131,8 +131,8 @@ void HierarchicalPathfinder2D::createBorder(const NavGrid2D& grid, int first, in
         const std::array<int, 2> crossings{length < kLongEntrance ? from + length / 2 : from, to};
         for (std::size_t crossing = 0; crossing < (length < kLongEntrance ? 1U : 2U); ++crossing) {
             const int along = crossings[crossing];
-            const NavGrid2D::Cell near = pairAt(along, false);
-            const NavGrid2D::Cell far = pairAt(along, true);
+            const spatial2d::Cell2D near = pairAt(along, false);
+            const spatial2d::Cell2D far = pairAt(along, true);
             const std::int32_t nearNode = addNode(grid, near, first);
             const std::int32_t farNode = addNode(grid, far, second);
             nodes[static_cast<std::size_t>(nearNode)].edges.push_back({.target = farNode, .cost = grid.getCostAt(grid.indexOf(far)), .inter = true});
@@ -239,16 +239,16 @@ void HierarchicalPathfinder2D::rebuildClusters(const NavGrid2D& grid, std::span<
     }
 }
 
-std::int32_t HierarchicalPathfinder2D::localIndex(const Bounds& bounds, NavGrid2D::Cell cell) const noexcept {
+std::int32_t HierarchicalPathfinder2D::localIndex(const Bounds& bounds, spatial2d::Cell2D cell) const noexcept {
     return (cell.y - bounds.top) * localColumns + (cell.x - bounds.left);
 }
 
-float HierarchicalPathfinder2D::localScore(const Bounds& bounds, NavGrid2D::Cell cell) const noexcept {
+float HierarchicalPathfinder2D::localScore(const Bounds& bounds, spatial2d::Cell2D cell) const noexcept {
     const LocalNode& node = local[static_cast<std::size_t>(localIndex(bounds, cell))];
     return node.visit == localVisit ? node.score : std::numeric_limits<float>::infinity();
 }
 
-bool HierarchicalPathfinder2D::searchLocal(const NavGrid2D& grid, const Bounds& bounds, NavGrid2D::Cell source, bool backward, std::int32_t target) {
+bool HierarchicalPathfinder2D::searchLocal(const NavGrid2D& grid, const Bounds& bounds, spatial2d::Cell2D source, bool backward, std::int32_t target) {
     ++localVisit;
     if (localVisit == 0) {
         std::ranges::fill(local, LocalNode{});
@@ -284,10 +284,10 @@ bool HierarchicalPathfinder2D::searchLocal(const NavGrid2D& grid, const Bounds& 
         }
 
         // Walking backward toward the source steps into the current cell, and walking forward steps into the neighbor.
-        const NavGrid2D::Cell cell{bounds.left + current.index % localColumns, bounds.top + current.index / localColumns};
+        const spatial2d::Cell2D cell{bounds.left + current.index % localColumns, bounds.top + current.index / localColumns};
         const float entry = grid.getCostAt(grid.indexOf(cell));
         // clang-format off
-        grid.forEachStep(cell, options.diagonal, [&](NavGrid2D::Cell next, float length) {
+        grid.forEachStep(cell, options.diagonal, [&](spatial2d::Cell2D next, float length) {
             if (!bounds.contains(next)) {
                 return;
             }
@@ -308,13 +308,13 @@ bool HierarchicalPathfinder2D::searchLocal(const NavGrid2D& grid, const Bounds& 
     return false;
 }
 
-void HierarchicalPathfinder2D::appendCell(NavGrid2D::Cell cell) {
+void HierarchicalPathfinder2D::appendCell(spatial2d::Cell2D cell) {
     if (path.empty() || path.back() != cell) {
         path.push_back(cell);
     }
 }
 
-void HierarchicalPathfinder2D::appendLocalPath(const Bounds& bounds, NavGrid2D::Cell cell) {
+void HierarchicalPathfinder2D::appendLocalPath(const Bounds& bounds, spatial2d::Cell2D cell) {
     const std::size_t begin = path.size();
 
     for (std::int32_t index = localIndex(bounds, cell); index >= 0; index = local[static_cast<std::size_t>(index)].parent) {
@@ -328,7 +328,7 @@ void HierarchicalPathfinder2D::appendLocalPath(const Bounds& bounds, NavGrid2D::
     }
 }
 
-std::span<const NavGrid2D::Cell> HierarchicalPathfinder2D::findPath(const NavGrid2D& grid, NavGrid2D::Cell start, NavGrid2D::Cell goal) {
+std::span<const spatial2d::Cell2D> HierarchicalPathfinder2D::findPath(const NavGrid2D& grid, spatial2d::Cell2D start, spatial2d::Cell2D goal) {
     requireGrid(grid);
     path.clear();
     cost = std::numeric_limits<float>::infinity();
@@ -371,7 +371,7 @@ std::span<const NavGrid2D::Cell> HierarchicalPathfinder2D::findPath(const NavGri
     searchLocal(grid, startBounds, start, false, -1);
 
     for (const std::int32_t id : clusterNodes[static_cast<std::size_t>(startCluster)]) {
-        const NavGrid2D::Cell cell = grid.cellAt(static_cast<std::size_t>(nodes[static_cast<std::size_t>(id)].cell));
+        const spatial2d::Cell2D cell = grid.cellAt(static_cast<std::size_t>(nodes[static_cast<std::size_t>(id)].cell));
         const float score = localScore(startBounds, cell);
         if (std::isfinite(score)) {
             abstractScores[static_cast<std::size_t>(id)] = score;
@@ -414,7 +414,7 @@ std::span<const NavGrid2D::Cell> HierarchicalPathfinder2D::findPath(const NavGri
         }
 
         for (const Edge& edge : nodes[index].edges) {
-            const NavGrid2D::Cell cell = grid.cellAt(static_cast<std::size_t>(nodes[static_cast<std::size_t>(edge.target)].cell));
+            const spatial2d::Cell2D cell = grid.cellAt(static_cast<std::size_t>(nodes[static_cast<std::size_t>(edge.target)].cell));
             relax(edge.target, score + edge.cost, current.index, grid.estimate(cell, goal, heuristic));
         }
     }
@@ -447,7 +447,7 @@ std::span<const NavGrid2D::Cell> HierarchicalPathfinder2D::findPath(const NavGri
     return path;
 }
 
-bool HierarchicalPathfinder2D::refineRoute(const NavGrid2D& grid, NavGrid2D::Cell start, NavGrid2D::Cell goal) {
+bool HierarchicalPathfinder2D::refineRoute(const NavGrid2D& grid, spatial2d::Cell2D start, spatial2d::Cell2D goal) {
     const auto cellOf = [this, &grid](std::int32_t node) { return grid.cellAt(static_cast<std::size_t>(nodes[static_cast<std::size_t>(node)].cell)); };
 
     // Crossings between clusters are single steps, and paths inside a cluster come from a local search. Cells that changed without an update can break either.
@@ -460,7 +460,7 @@ bool HierarchicalPathfinder2D::refineRoute(const NavGrid2D& grid, NavGrid2D::Cel
     for (std::size_t step = 1; step < route.size(); ++step) {
         const Node& from = nodes[static_cast<std::size_t>(route[step - 1])];
         const Node& to = nodes[static_cast<std::size_t>(route[step])];
-        const NavGrid2D::Cell cell = cellOf(route[step]);
+        const spatial2d::Cell2D cell = cellOf(route[step]);
         if (from.cluster != to.cluster) {
             if (!grid.isWalkable(cell)) {
                 return false;

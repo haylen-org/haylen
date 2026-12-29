@@ -53,7 +53,7 @@ haylen::procedural2d::Placement2D::Options Placement2DBinding::readOptions(lua_S
         kindFields.read("margin", entry.margin);
         kindFields.read("rotate", entry.rotate);
         lua_getfield(L, kind, "shape");
-        entry.footprint = readShape(L, lua_gettop(L));
+        entry.shape = readShape(L, lua_gettop(L));
         lua_pop(L, 2);
     }
 

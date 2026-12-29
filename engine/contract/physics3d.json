@@ -7751,7 +7751,7 @@
           }
         },
         {
-          "name": "setShape",
+          "name": "switchShape",
           "documentation": "Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling.",
           "thread": "frame",
           "errors": [

@@ -5050,7 +5050,7 @@
           }
         },
         {
-          "name": "setShape",
+          "name": "switchShape",
           "documentation": "Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. Its place, its velocity and its mass stay. A character that walks takes a circle or an upright capsule.",
           "thread": "frame",
           "errors": [

@@ -179,7 +179,7 @@ void Character2D::setPosition(math::Vec2 value) {
     world.restartMotion(body.getId());
 }
 
-bool Character2D::setShape(std::shared_ptr<const CollisionShape2D> value) {
+bool Character2D::switchShape(std::shared_ptr<const CollisionShape2D> value) {
     CharacterMotion2D& moving = changeMotion();
     checkShape(value.get());
     if (!moving.setShape(value, CharacterMotion2D::Fit::Checked)) {

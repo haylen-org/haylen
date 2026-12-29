@@ -178,9 +178,9 @@ CharacterMotion2DClient::Ground Characters2DService::getGround(HaylenHandle char
     return {.state = ContractTypes2D::toEnum<CharacterMotion2DClient::GroundState>(ground.state), .position = ground.position, .normal = ground.normal, .velocity = ground.velocity, .body = ground.body ? ground.body->getId() : 0};
 }
 
-bool Characters2DService::setShape(HaylenHandle character, HaylenHandle shape) {
+bool Characters2DService::switchShape(HaylenHandle character, HaylenHandle shape) {
     const std::shared_ptr<const CollisionShape2D> next = shapes.require(shape);
-    return visit(character, [&next](auto* changed) { return changed->setShape(next); });
+    return visit(character, [&next](auto* changed) { return changed->switchShape(next); });
 }
 
 HaylenHandle Characters2DService::getBody(HaylenHandle character) {

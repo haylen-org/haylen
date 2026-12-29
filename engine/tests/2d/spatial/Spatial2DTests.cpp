@@ -62,7 +62,7 @@ TEST(HashGrid2DTest, RejectsEntriesTooLargeOrTooFarForTheCells) {
     EXPECT_THROW(hash.set(1, {0.0F, 0.0F, 1e6F, 1e6F}), std::invalid_argument);
     EXPECT_THROW(hash.set(1, {1e12F, 0.0F, 1.0F, 1.0F}), std::invalid_argument);
     EXPECT_THROW(hash.set(1, {3e38F, 0.0F, 3e38F, 1.0F}), std::invalid_argument);
-    EXPECT_FALSE(hash.contains(1));
+    EXPECT_FALSE(hash.has(1));
 
     hash.set(1, {0.0F, 0.0F, 255.0F, 255.0F});
     EXPECT_EQ(hash.size(), 1U);
@@ -261,7 +261,7 @@ TEST(KdTree2DTest, TreatsEntriesWithRadiusAsCircles) {
     EXPECT_THROW(tree.set(4, {0.0F, 0.0F}, -1.0F), std::invalid_argument);
     tree.clear();
     EXPECT_TRUE(tree.isBuilt());
-    EXPECT_FALSE(tree.contains(2));
+    EXPECT_FALSE(tree.has(2));
 }
 
 // Builds each structure under test and checks that it answers like the reference.
@@ -447,8 +447,8 @@ TYPED_TEST(SpatialStructure2DTest, AnswersLikeTestingEveryEntry) {
     }
 
     EXPECT_FALSE(structure.remove(2));
-    EXPECT_FALSE(structure.contains(2));
-    EXPECT_TRUE(structure.contains(3));
+    EXPECT_FALSE(structure.has(2));
+    EXPECT_TRUE(structure.has(3));
     EXPECT_EQ(structure.size(), reference.entries.size());
     TestFixture::expectSameAnswers(structure, reference, random);
 

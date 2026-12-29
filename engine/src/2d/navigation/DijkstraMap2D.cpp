@@ -93,7 +93,7 @@ void DijkstraMap2D::walk(const NavGrid2D& grid) {
         // Stepping from a neighbor into this cell costs the step length times the cost of this cell.
         const float entry = grid.getCostAt(index);
         // clang-format off
-        grid.forEachStep(grid.cellAt(index), diagonal, [&](NavGrid2D::Cell neighbor, float length) {
+        grid.forEachStep(grid.cellAt(index), diagonal, [&](spatial2d::Cell2D neighbor, float length) {
             const std::size_t target = grid.indexOf(neighbor);
             const float value = current.value + length * entry;
             if (value < values[target]) {
@@ -106,7 +106,7 @@ void DijkstraMap2D::walk(const NavGrid2D& grid) {
     }
 }
 
-float DijkstraMap2D::getValue(NavGrid2D::Cell cell) const {
+float DijkstraMap2D::getValue(spatial2d::Cell2D cell) const {
     if (cell.x < 0 || cell.y < 0 || cell.x >= width || cell.y >= height) {
         throw std::out_of_range("The cell is outside the Dijkstra map.");
     }
@@ -114,7 +114,7 @@ float DijkstraMap2D::getValue(NavGrid2D::Cell cell) const {
     return values[static_cast<std::size_t>(cell.y) * static_cast<std::size_t>(width) + static_cast<std::size_t>(cell.x)];
 }
 
-std::optional<NavGrid2D::Cell> DijkstraMap2D::getNext(const NavGrid2D& grid, NavGrid2D::Cell cell) const {
+std::optional<spatial2d::Cell2D> DijkstraMap2D::getNext(const NavGrid2D& grid, spatial2d::Cell2D cell) const {
     requireGrid(grid);
 
     if (!grid.isWalkable(cell) || !std::isfinite(values[grid.indexOf(cell)])) {
@@ -122,10 +122,10 @@ std::optional<NavGrid2D::Cell> DijkstraMap2D::getNext(const NavGrid2D& grid, Nav
     }
 
     const float here = values[grid.indexOf(cell)];
-    std::optional<NavGrid2D::Cell> best;
+    std::optional<spatial2d::Cell2D> best;
     float bestTotal = std::numeric_limits<float>::infinity();
     // clang-format off
-    grid.forEachStep(cell, diagonal, [&](NavGrid2D::Cell neighbor, float length) {
+    grid.forEachStep(cell, diagonal, [&](spatial2d::Cell2D neighbor, float length) {
         const std::size_t index = grid.indexOf(neighbor);
         const float total = values[index] + length * grid.getCostAt(index);
         if (values[index] < here && total < bestTotal) {

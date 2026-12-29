@@ -193,8 +193,8 @@ class PhysicsWorldState3DTest : public ::testing::Test {
 const std::vector<PhysicsWorldState3DTest::Change>& PhysicsWorldState3DTest::changes() {
     // clang-format off
     static const std::vector<Change>& list = *new std::vector<Change>{
-        {"the shape of a character", [](Yard& yard) { ASSERT_TRUE(yard.walker->setShape(yard.crouched)); }},
-        {"the shape of a rigid character", [](Yard& yard) { ASSERT_TRUE(yard.guard->setShape(yard.crouched)); }},
+        {"the shape of a character", [](Yard& yard) { ASSERT_TRUE(yard.walker->switchShape(yard.crouched)); }},
+        {"the shape of a rigid character", [](Yard& yard) { ASSERT_TRUE(yard.guard->switchShape(yard.crouched)); }},
         {"the shape of a body", [](Yard& yard) { yard.crate.setShape(yard.make(CollisionShape3D::Sphere{.radius = 0.25F})); }},
         {"the shape of a body at rest", [](Yard& yard) { yard.resting.setShape(yard.box({0.6F, 0.6F, 0.3F})); }},
         {"the shape of a body on a joint", [](Yard& yard) { yard.door.setShape(yard.make(CollisionShape3D::StaticCompound{.children = {{.shape = yard.box({1.0F, 2.0F, 0.1F}), .position = {0.4F, 0.0F, 0.0F}}}})); }},
@@ -258,8 +258,8 @@ TEST_F(PhysicsWorldState3DTest, StepsTheSameWayFromAStateSavedRightAfterAShapeSw
     Yard yard(backend);
     yard.run(10);
     yard.resting.setShape(yard.box({0.6F, 0.6F, 0.3F}));
-    ASSERT_TRUE(yard.walker->setShape(yard.crouched));
-    ASSERT_TRUE(yard.guard->setShape(yard.crouched));
+    ASSERT_TRUE(yard.walker->switchShape(yard.crouched));
+    ASSERT_TRUE(yard.guard->switchShape(yard.crouched));
     WorldState3D state;
     yard.world.save(state);
     yard.run(40);
@@ -518,7 +518,7 @@ TEST_F(PhysicsWorldState3DTest, HashesWhatTheAppToldTheHelpersOfTheWorld) {
             climbing.stepHeight = 0.1F;
             walker.setOptions(climbing);
         }},
-        {"the shape of a character", [&] { ASSERT_TRUE(walker.setShape(crouched)); }},
+        {"the shape of a character", [&] { ASSERT_TRUE(walker.switchShape(crouched)); }},
         {"the slope of a rigid character", [&] {
             RigidCharacter3D::Options careful = guard.getOptions();
             careful.maxSlopeAngle = 0.2F;

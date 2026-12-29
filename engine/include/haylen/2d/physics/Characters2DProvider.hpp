@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fff2549b32c749df5f7eadf872a9c81797b559b1a68a0dd043b3d49217ba75c3`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `31d84e8b704916bfd23dafe23ddc7abc778cc540edb054902acbaa8158956f61`.
 #pragma once
 
 #include <cstdint>
@@ -69,7 +69,7 @@ class Characters2DProvider {
     virtual void setPosition(HaylenHandle character, haylen::math::Vec2 position) = 0;
     [[nodiscard]] virtual CharacterMotion2DClient::State getState(HaylenHandle character) = 0;
     [[nodiscard]] virtual CharacterMotion2DClient::Ground getGround(HaylenHandle character) = 0;
-    [[nodiscard]] virtual bool setShape(HaylenHandle character, HaylenHandle shape) = 0;
+    [[nodiscard]] virtual bool switchShape(HaylenHandle character, HaylenHandle shape) = 0;
     [[nodiscard]] virtual HaylenHandle getBody(HaylenHandle character) = 0;
     virtual void configure(HaylenHandle character, const CharacterMotion2DClient::Options& options) = 0;
     virtual void configureRigid(HaylenHandle character, const Characters2DClient::RigidSettings& options) = 0;
@@ -156,8 +156,8 @@ class Characters2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "getGround", {}}, [&] { *result = CharacterMotion2DClient::Ground::toC(static_cast<Characters2DProvider*>(self)->getGround(character)); });
     }
 
-    static HaylenResult setShapeEntry(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "setShape", {}}, [&] { *result = static_cast<Characters2DProvider*>(self)->setShape(character, shape); });
+    static HaylenResult switchShapeEntry(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters2DClient::kName, "switchShape", {}}, [&] { *result = static_cast<Characters2DProvider*>(self)->switchShape(character, shape); });
     }
 
     static HaylenResult getBodyEntry(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error) noexcept {
@@ -191,7 +191,7 @@ class Characters2DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics2DCharacters2DTable& getTable() noexcept {
-        static constexpr HaylenPhysics2DCharacters2DTable table{.getDefaultOptions = &Characters2DProvider::getDefaultOptionsEntry, .getDefaultRigidOptions = &Characters2DProvider::getDefaultRigidOptionsEntry, .create = &Characters2DProvider::createEntry, .createRigid = &Characters2DProvider::createRigidEntry, .release = &Characters2DProvider::releaseEntry, .listCharacters = &Characters2DProvider::listCharactersEntry, .findOfBody = &Characters2DProvider::findOfBodyEntry, .isRigid = &Characters2DProvider::isRigidEntry, .move = &Characters2DProvider::moveEntry, .clip = &Characters2DProvider::clipEntry, .dropThrough = &Characters2DProvider::dropThroughEntry, .getVelocity = &Characters2DProvider::getVelocityEntry, .setVelocity = &Characters2DProvider::setVelocityEntry, .setPosition = &Characters2DProvider::setPositionEntry, .getState = &Characters2DProvider::getStateEntry, .getGround = &Characters2DProvider::getGroundEntry, .setShape = &Characters2DProvider::setShapeEntry, .getBody = &Characters2DProvider::getBodyEntry, .configure = &Characters2DProvider::configureEntry, .configureRigid = &Characters2DProvider::configureRigidEntry, .getInstance = &Characters2DProvider::getInstanceEntry, .fromInstance = &Characters2DProvider::fromInstanceEntry};
+        static constexpr HaylenPhysics2DCharacters2DTable table{.getDefaultOptions = &Characters2DProvider::getDefaultOptionsEntry, .getDefaultRigidOptions = &Characters2DProvider::getDefaultRigidOptionsEntry, .create = &Characters2DProvider::createEntry, .createRigid = &Characters2DProvider::createRigidEntry, .release = &Characters2DProvider::releaseEntry, .listCharacters = &Characters2DProvider::listCharactersEntry, .findOfBody = &Characters2DProvider::findOfBodyEntry, .isRigid = &Characters2DProvider::isRigidEntry, .move = &Characters2DProvider::moveEntry, .clip = &Characters2DProvider::clipEntry, .dropThrough = &Characters2DProvider::dropThroughEntry, .getVelocity = &Characters2DProvider::getVelocityEntry, .setVelocity = &Characters2DProvider::setVelocityEntry, .setPosition = &Characters2DProvider::setPositionEntry, .getState = &Characters2DProvider::getStateEntry, .getGround = &Characters2DProvider::getGroundEntry, .switchShape = &Characters2DProvider::switchShapeEntry, .getBody = &Characters2DProvider::getBodyEntry, .configure = &Characters2DProvider::configureEntry, .configureRigid = &Characters2DProvider::configureRigidEntry, .getInstance = &Characters2DProvider::getInstanceEntry, .fromInstance = &Characters2DProvider::fromInstanceEntry};
         return table;
     }
 };

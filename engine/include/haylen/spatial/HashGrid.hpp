@@ -38,7 +38,7 @@ template <typename Bounds, typename Hit> class HashGrid {
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
-    [[nodiscard]] bool contains(std::uint64_t id) const;
+    [[nodiscard]] bool has(std::uint64_t id) const;
     [[nodiscard]] std::optional<Bounds> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
@@ -373,7 +373,7 @@ template <typename Bounds, typename Hit> void HashGrid<Bounds, Hit>::clear() noe
     occupied = {};
 }
 
-template <typename Bounds, typename Hit> bool HashGrid<Bounds, Hit>::contains(std::uint64_t id) const {
+template <typename Bounds, typename Hit> bool HashGrid<Bounds, Hit>::has(std::uint64_t id) const {
     return entries.contains(id);
 }
 

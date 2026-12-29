@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 585 of the contract.
+The engine follows version 586 of the contract.
 
 ## The context ai
 
@@ -13520,7 +13520,7 @@ In Lua: Scripts make their characters with `world:addCharacter` and `world:addRi
 | `setPosition(character: handle<Character>, position: vec2)` | Nothing | `frame` | `invalid`, `stale` | Places a character and its body at once. |
 | `getState(character: handle<Character>)` | `struct<CharacterMotion2D.State>` | `frame` | `invalid`, `stale` | Returns where a character that walks stands and what it touches since its last move. The place of a rigid character is that of its body. |
 | `getGround(character: handle<Character>)` | `struct<CharacterMotion2D.Ground>` | `frame` | `invalid`, `stale` | Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. A rigid character stands on what the last step left it on. |
-| `setShape(character: handle<Character>, shape: handle<Shapes2D.Shape>)` | `bool` | `frame` | `invalid`, `stale` | Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. Its place, its velocity and its mass stay. A character that walks takes a circle or an upright capsule. |
+| `switchShape(character: handle<Character>, shape: handle<Shapes2D.Shape>)` | `bool` | `frame` | `invalid`, `stale` | Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. Its place, its velocity and its mass stay. A character that walks takes a circle or an upright capsule. |
 | `getBody(character: handle<Character>)` | `handle<Simulation2D.Body>` | `frame` | `invalid`, `stale` | Returns the body of a character: the kinematic body that follows one that walks, which the queries that look around the character ignore, or the dynamic body that a rigid character is. |
 | `configure(character: handle<Character>, options: struct<CharacterMotion2D.Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor. |
 | `configureRigid(character: handle<Character>, options: struct<RigidSettings>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the steepest slope of a rigid character, while its other settings are those of its body. |
@@ -15666,7 +15666,7 @@ In Lua: Scripts make their characters with `world:addCharacter` and `world:addRi
 | `getTransform(character: handle<Character>)` | `struct<BodyTransform3D>` | `frame` | `invalid`, `stale` | Returns where a character stands. |
 | `setTransform(character: handle<Character>, transform: struct<BodyTransform3D>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Places a character at once. |
 | `getGround(character: handle<Character>)` | `struct<CharacterMotion3D.Ground>` | `frame` | `invalid`, `stale` | Returns the ground under a character, whose velocity a jump from a moving platform keeps. |
-| `setShape(character: handle<Character>, shape: handle<Shapes3D.Shape>)` | `bool` | `frame` | `invalid`, `stale` | Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. |
+| `switchShape(character: handle<Character>, shape: handle<Shapes3D.Shape>)` | `bool` | `frame` | `invalid`, `stale` | Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. |
 | `getBody(character: handle<Character>)` | `handle<Simulation3D.Body>` | `frame` | `invalid`, `stale` | Returns the body of a character, which the queries that look around the character ignore. |
 | `configure(character: handle<Character>, options: struct<Options>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes every option of a character but its shapes, its place and its body, which keep what they have. |
 | `configureRigid(character: handle<Character>, options: struct<RigidSettings>)` | Nothing | `frame` | `invalid`, `stale`, `unsupported` | Changes the up direction and the steepest slope of a rigid character. |

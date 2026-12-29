@@ -17,7 +17,7 @@
 namespace haylen::physics2d {
 
 Terrain2D::Terrain2D(PhysicsWorld2D& owner, const Options& settings) : world(owner), options(settings) {
-    ValueValidator2D::checkFinite({settings.cellSize, settings.origin.x, settings.origin.y, settings.simplifyTolerance}, kFiniteMessage);
+    ValueValidator2D::checkFinite({settings.cellSize, settings.position.x, settings.position.y, settings.simplifyTolerance}, kFiniteMessage);
     if (settings.columns < 2 || settings.rows < 2 || settings.cellSize <= 0.0F || settings.chunkSize < 1 || settings.simplifyTolerance < 0.0F) {
         throw std::invalid_argument("A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.");
     }
@@ -40,7 +40,7 @@ Terrain2D::~Terrain2D() {
 }
 
 math::Rect2D Terrain2D::getBounds() const noexcept {
-    return {options.origin.x, options.origin.y, static_cast<float>(options.columns - 1) * options.cellSize, static_cast<float>(options.rows - 1) * options.cellSize};
+    return {options.position.x, options.position.y, static_cast<float>(options.columns - 1) * options.cellSize, static_cast<float>(options.rows - 1) * options.cellSize};
 }
 
 void Terrain2D::setSamples(std::span<const std::uint8_t> values) {
@@ -61,7 +61,7 @@ std::uint8_t Terrain2D::getSample(int column, int row) const {
 }
 
 bool Terrain2D::isSolid(math::Vec2 point) const noexcept {
-    const math::Vec2 local = (point - options.origin) / options.cellSize;
+    const math::Vec2 local = (point - options.position) / options.cellSize;
     const bool inside = local.x >= 0.0F && local.y >= 0.0F && local.x <= static_cast<float>(options.columns - 1) && local.y <= static_cast<float>(options.rows - 1);
     if (!inside) {
         return false;
@@ -85,7 +85,7 @@ Terrain2D::Span Terrain2D::spanAround(const math::Rect2D& area) const noexcept {
         return static_cast<int>(std::clamp(upward ? std::ceil(at) : std::floor(at), 0.0F, static_cast<float>(count - 1)));
     };
     // clang-format on
-    return {sample(grown.getLeft(), options.origin.x, options.columns, false), sample(grown.getTop(), options.origin.y, options.rows, false), sample(grown.getRight(), options.origin.x, options.columns, true), sample(grown.getBottom(), options.origin.y, options.rows, true)};
+    return {sample(grown.getLeft(), options.position.x, options.columns, false), sample(grown.getTop(), options.position.y, options.rows, false), sample(grown.getRight(), options.position.x, options.columns, true), sample(grown.getBottom(), options.position.y, options.rows, true)};
 }
 
 // A sample lies on the edge shared by two chunks when it sits on a multiple of the chunk size, so both chunks change.
@@ -107,7 +107,7 @@ template <typename Distance> void Terrain2D::stamp(const math::Rect2D& area, boo
     const Span span = spanAround(area);
     for (int row = span.firstRow; row <= span.lastRow; ++row) {
         for (int column = span.firstColumn; column <= span.lastColumn; ++column) {
-            const math::Vec2 point = options.origin + math::Vec2{static_cast<float>(column), static_cast<float>(row)} * options.cellSize;
+            const math::Vec2 point = options.position + math::Vec2{static_cast<float>(column), static_cast<float>(row)} * options.cellSize;
             const float coverage = math::Math::saturate(0.5F - signedDistance(point) / options.cellSize);
             const auto value = static_cast<std::uint8_t>(std::lround(coverage * 255.0F));
             std::uint8_t& sample = samples[static_cast<std::size_t>(row) * static_cast<std::size_t>(options.columns) + static_cast<std::size_t>(column)];
@@ -218,7 +218,7 @@ void Terrain2D::rebuild(std::size_t index) {
         }
     }
 
-    const math::Vec2 corner = options.origin + math::Vec2{static_cast<float>(span.firstColumn), static_cast<float>(span.firstRow)} * options.cellSize;
+    const math::Vec2 corner = options.position + math::Vec2{static_cast<float>(span.firstColumn), static_cast<float>(span.firstRow)} * options.cellSize;
     const math::Rect2D area{corner.x, corner.y, static_cast<float>(width - 1) * options.cellSize, static_cast<float>(height - 1) * options.cellSize};
     chunk.outlines.clear();
 

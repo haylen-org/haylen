@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d77e6505c3740dfaf03a34792921e7bfc66c2abe84ee698120e478acbdce0dfb`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `a3f40d424c46238411cf265cfc2f7c988240df6a53eed4314d5d076c52298379`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1449,7 +1449,7 @@ typedef struct HaylenPhysics2DCharacters2DTable {
     // Returns the ground under the feet of a character, whose velocity a jump from a moving platform keeps. A rigid character stands on what the last step left it on.
     HaylenResult (*getGround)(void* self, HaylenHandle character, HaylenPhysics2DCharacterMotion2DGround* result, HaylenError* error);
     // Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling. Its place, its velocity and its mass stay. A character that walks takes a circle or an upright capsule.
-    HaylenResult (*setShape)(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error);
+    HaylenResult (*switchShape)(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error);
     // Returns the body of a character: the kinematic body that follows one that walks, which the queries that look around the character ignore, or the dynamic body that a rigid character is.
     HaylenResult (*getBody)(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error);
     // Changes the steepest slope that a character walks up and how far below its feet it sticks to the floor.

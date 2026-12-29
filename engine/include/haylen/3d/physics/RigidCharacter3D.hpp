@@ -78,7 +78,7 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
     [[nodiscard]] bool isOnGround() const;
 
     // Switches to another shape unless the new shape overlaps the geometry around the character, such as standing up under a low ceiling, and tells whether it switched. Throws as the options do for the shape.
-    bool setShape(std::shared_ptr<const CollisionShape3D> value);
+    bool switchShape(std::shared_ptr<const CollisionShape3D> value);
 
     // The body of the character, a dynamic body of the world. Its category, mask, friction, events and data change through it, and it goes with the character.
     [[nodiscard]] Body3D getBody() const;

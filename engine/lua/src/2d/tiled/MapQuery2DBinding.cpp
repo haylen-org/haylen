@@ -41,7 +41,7 @@ int MapQuery2DBinding::raycastTiles(lua_State* L) {
         // clang-format on
     }
 
-    const std::optional<haylen::tiled::MapQuery2D::TileHit> hit = haylen::tiled::MapQuery2D(map).castTiles(layer, ray, solid);
+    const std::optional<haylen::tiled::MapQuery2D::TileHit> hit = haylen::tiled::MapQuery2D(map).raycastTiles(layer, ray, solid);
     if (!hit) {
         lua_pushnil(L);
         return 1;
@@ -62,7 +62,7 @@ int MapQuery2DBinding::raycastObjects(lua_State* L) {
     const haylen::tiled::Map2D& map = checkMap(L);
     const std::string layer = lua_isnoneornil(L, 2) ? std::string{} : lua::Stack::read<std::string>(L, 2);
     const haylen::math::Ray2D ray = haylen::math::Ray2D::between(lua::Stack::read<haylen::math::Vec2>(L, 3), lua::Stack::read<haylen::math::Vec2>(L, 4));
-    const std::optional<haylen::tiled::MapQuery2D::ObjectHit> hit = haylen::tiled::MapQuery2D(map).castObjects(layer, ray);
+    const std::optional<haylen::tiled::MapQuery2D::ObjectHit> hit = haylen::tiled::MapQuery2D(map).raycastObjects(layer, ray);
     if (!hit) {
         lua_pushnil(L);
         return 1;

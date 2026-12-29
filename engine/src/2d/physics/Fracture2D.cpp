@@ -17,7 +17,7 @@
 
 namespace haylen::physics2d {
 
-std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<const std::vector<math::Vec2>> shape, const Options& options) {
+std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::splitPolygon(std::span<const std::vector<math::Vec2>> shape, const Options& options) {
     if (options.pieces < 1 || options.pieces > kMaxPieces) {
         throw std::invalid_argument("A fracture makes from 1 to " + std::to_string(kMaxPieces) + " pieces.");
     }
@@ -76,7 +76,7 @@ std::vector<std::vector<std::vector<math::Vec2>>> Fracture2D::split(std::span<co
     return pieces;
 }
 
-std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
+std::vector<Body2D> Fracture2D::fracture(Body2D body, const Options& options) {
     const math::Vec2 position = body.getPosition();
     const float rotation = body.getRotation();
     PhysicsWorld2D& world = *body.getWorld();
@@ -111,7 +111,7 @@ std::vector<Body2D> Fracture2D::shatter(Body2D body, const Options& options) {
     // Cells that meet near the impact point leave slivers thinner than the simulation of the world holds, which add nothing to the collision and are left out. A failure halfway, such as a triangulation that fails, leaves the body whole.
     std::vector<Body2D> fragments;
     try {
-        for (const std::vector<std::vector<math::Vec2>>& piece : split(outlines, local)) {
+        for (const std::vector<std::vector<math::Vec2>>& piece : splitPolygon(outlines, local)) {
             std::vector<std::vector<math::Vec2>> parts = math::Polygon2D::decompose(piece, Simulation2D::kMaxPolygonPoints);
             std::erase_if(parts, [&simulation](const std::vector<math::Vec2>& part) { return !simulation.isSolidPolygon(part); });
 

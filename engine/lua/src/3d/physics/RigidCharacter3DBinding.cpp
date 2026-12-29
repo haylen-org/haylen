@@ -72,7 +72,7 @@ int RigidCharacter3DBinding::addRigidCharacter(lua_State* L) {
 
 // Switches to another shape with `switchShape(shape)` and returns whether it fit where the character stands.
 int RigidCharacter3DBinding::switchShape(lua_State* L) {
-    lua::Stack::push(L, check(L).setShape(CollisionShape3DBinding::check(L, 2)));
+    lua::Stack::push(L, check(L).switchShape(CollisionShape3DBinding::check(L, 2)));
     return 1;
 }
 

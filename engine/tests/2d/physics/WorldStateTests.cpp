@@ -173,8 +173,8 @@ class PhysicsWorldState2DTest : public ::testing::Test {
 const std::vector<PhysicsWorldState2DTest::Change>& PhysicsWorldState2DTest::changes() {
     // clang-format off
     static const std::vector<Change>& list = *new std::vector<Change>{
-        {"the shape of a character", [](Yard& yard) { ASSERT_TRUE(yard.walker->setShape(yard.crouched)); }},
-        {"the shape of a rigid character", [](Yard& yard) { ASSERT_TRUE(yard.guard->setShape(yard.crouched)); }},
+        {"the shape of a character", [](Yard& yard) { ASSERT_TRUE(yard.walker->switchShape(yard.crouched)); }},
+        {"the shape of a rigid character", [](Yard& yard) { ASSERT_TRUE(yard.guard->switchShape(yard.crouched)); }},
         {"the slope of a rigid character", [](Yard& yard) { yard.guard->setMaxSlopeAngle(0.1F); }},
         {"the shape of a body", [](Yard& yard) { yard.crate.setShape(CollisionShape2D::make(CollisionShape2D::Circle{16.0F})); }},
         {"the shape of a body at rest to one of several parts", [](Yard& yard) { yard.resting.setShape(CollisionShape2D::make(CollisionShape2D::Compound{.children = {{.shape = Yard::box({20.0F, 38.0F}), .position = {-9.0F, 0.0F}}, {.shape = Yard::box({18.0F, 10.0F}), .position = {40.0F, 0.0F}}}})); }},
@@ -365,7 +365,7 @@ TEST_F(PhysicsWorldState2DTest, GoesBackOverTheShapesThatARigidCharacterSwitched
         }
     };
     // clang-format on
-    ASSERT_TRUE(hero.setShape(crouched));
+    ASSERT_TRUE(hero.switchShape(crouched));
     play(hero, scene, 20);
     PhysicsWorld2D::State low;
     scene.world.save(low);
@@ -375,7 +375,7 @@ TEST_F(PhysicsWorldState2DTest, GoesBackOverTheShapesThatARigidCharacterSwitched
     scene.world.restore(standing);
     EXPECT_EQ(hero.getShape()->getKind(), CollisionShape2D::Kind::Capsule);
     EXPECT_EQ(hero.getBody().getMass(), 70.0F);
-    ASSERT_TRUE(hero.setShape(crouched));
+    ASSERT_TRUE(hero.switchShape(crouched));
     play(hero, scene, 60);
     EXPECT_EQ(scene.world.computeStateHash(), ahead);
 

@@ -46,10 +46,10 @@ class MapQuery2D final {
     void getOutlines(std::string_view layer, std::vector<std::vector<math::Vec2>>& outlines) const;
 
     // Casts a ray over the cells of a tile layer and returns the first cell whose tile is solid, which is every tile unless `solid` decides. The ray only travels over the cells the layer holds, so it may be infinite, and `solid` runs once the walk has gathered the tiles the ray crosses, so it may change the map. Orthogonal, isometric and oblique maps take tile casts.
-    [[nodiscard]] std::optional<TileHit> castTiles(std::string_view layer, const math::Ray2D& ray, const SolidTile& solid = {}) const;
+    [[nodiscard]] std::optional<TileHit> raycastTiles(std::string_view layer, const math::Ray2D& ray, const SolidTile& solid = {}) const;
 
     // Casts a ray against the objects of the named object layer, or of every object layer when the name is empty, and returns the closest hit. Closed shapes are solid and polylines are hit from both sides.
-    [[nodiscard]] std::optional<ObjectHit> castObjects(std::string_view layer, const math::Ray2D& ray) const;
+    [[nodiscard]] std::optional<ObjectHit> raycastObjects(std::string_view layer, const math::Ray2D& ray) const;
 
     // Fills `points` with the outline of an object in the coordinates of the map file, turned around the object position by its rotation. Tile objects stand on their position the way their image draws.
     void traceOutline(const Object2D& object, std::vector<math::Vec2>& points) const;

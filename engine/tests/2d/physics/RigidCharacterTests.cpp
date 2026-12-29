@@ -62,10 +62,10 @@ TEST_F(RigidCharacter2DTest, StaysCrouchedUnderALowCeilingAndUprightWhenACrateHi
     static_cast<void>(box({0.0F, 50.0F}, {200.0F, 20.0F}));
     RigidCharacter2D hero(world, {.shape = capsule(28.0F), .position = {0.0F, 100.0F}});
     run(30);
-    EXPECT_FALSE(hero.setShape(capsule(56.0F)));
+    EXPECT_FALSE(hero.switchShape(capsule(56.0F)));
     hero.setPosition({400.0F, 99.0F});
     run(30);
-    ASSERT_TRUE(hero.setShape(capsule(56.0F)));
+    ASSERT_TRUE(hero.switchShape(capsule(56.0F)));
     EXPECT_NEAR(hero.getBody().getMass(), 70.0F, 1e-2F);
 
     // The solver throws the character aside, which never turns over.

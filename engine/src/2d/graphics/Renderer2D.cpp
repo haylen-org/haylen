@@ -307,7 +307,7 @@ void Renderer2D::beginWorld(const Camera2D& camera, const CanvasOptions& options
     const math::Rect2D area = camera.getViewRect(state->visibleRect);
     finishCanvas();
     state->clearPlacement();
-    state->openCanvas({.kind = Canvas2D::Kind::World, .options = options, .viewSize = area.getSize(), .view = camera.viewTransform(area.getSize()), .frame = Canvas2D::frameOf(area, state->visibleRect), .flash = camera.getFlash()});
+    state->openCanvas({.kind = Canvas2D::Kind::World, .options = options, .viewSize = area.getSize(), .view = camera.viewTransform(area.getSize()), .frame = Canvas2D::frameOf(area, state->visibleRect), .flash = camera.getFlashColor()});
 }
 
 void Renderer2D::beginScreen(const CanvasOptions& options) {

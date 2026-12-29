@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `be4c22f06dd581715912eeccf10e142acccdbc2439553ee5f888896f3aa223ba`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `4bdf7d615aed6b85b7fd2fdf0b24595c20b8d774653109eb842f14043cf8c80e`.
 #pragma once
 
 #include <cstdint>
@@ -67,7 +67,7 @@ class Characters3DProvider {
     [[nodiscard]] virtual BodyTransform3D getTransform(HaylenHandle character) = 0;
     virtual void setTransform(HaylenHandle character, const BodyTransform3D& transform) = 0;
     [[nodiscard]] virtual CharacterMotion3DClient::Ground getGround(HaylenHandle character) = 0;
-    [[nodiscard]] virtual bool setShape(HaylenHandle character, HaylenHandle shape) = 0;
+    [[nodiscard]] virtual bool switchShape(HaylenHandle character, HaylenHandle shape) = 0;
     [[nodiscard]] virtual HaylenHandle getBody(HaylenHandle character) = 0;
     virtual void configure(HaylenHandle character, const Characters3DClient::Options& options) = 0;
     virtual void configureRigid(HaylenHandle character, const Characters3DClient::RigidSettings& options) = 0;
@@ -151,8 +151,8 @@ class Characters3DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "getGround", {}}, [&] { *result = CharacterMotion3DClient::Ground::toC(static_cast<Characters3DProvider*>(self)->getGround(character)); });
     }
 
-    static HaylenResult setShapeEntry(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "setShape", {}}, [&] { *result = static_cast<Characters3DProvider*>(self)->setShape(character, shape); });
+    static HaylenResult switchShapeEntry(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Characters3DClient::kName, "switchShape", {}}, [&] { *result = static_cast<Characters3DProvider*>(self)->switchShape(character, shape); });
     }
 
     static HaylenResult getBodyEntry(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error) noexcept {
@@ -186,7 +186,7 @@ class Characters3DProvider {
     }
 
     [[nodiscard]] static const HaylenPhysics3DCharacters3DTable& getTable() noexcept {
-        static constexpr HaylenPhysics3DCharacters3DTable table{.getDefaultOptions = &Characters3DProvider::getDefaultOptionsEntry, .getDefaultRigidOptions = &Characters3DProvider::getDefaultRigidOptionsEntry, .create = &Characters3DProvider::createEntry, .createRigid = &Characters3DProvider::createRigidEntry, .release = &Characters3DProvider::releaseEntry, .listCharacters = &Characters3DProvider::listCharactersEntry, .findOfBody = &Characters3DProvider::findOfBodyEntry, .isRigid = &Characters3DProvider::isRigidEntry, .getVelocity = &Characters3DProvider::getVelocityEntry, .setVelocity = &Characters3DProvider::setVelocityEntry, .update = &Characters3DProvider::updateEntry, .getTransform = &Characters3DProvider::getTransformEntry, .setTransform = &Characters3DProvider::setTransformEntry, .getGround = &Characters3DProvider::getGroundEntry, .setShape = &Characters3DProvider::setShapeEntry, .getBody = &Characters3DProvider::getBodyEntry, .configure = &Characters3DProvider::configureEntry, .configureRigid = &Characters3DProvider::configureRigidEntry, .getInstance = &Characters3DProvider::getInstanceEntry, .fromInstance = &Characters3DProvider::fromInstanceEntry};
+        static constexpr HaylenPhysics3DCharacters3DTable table{.getDefaultOptions = &Characters3DProvider::getDefaultOptionsEntry, .getDefaultRigidOptions = &Characters3DProvider::getDefaultRigidOptionsEntry, .create = &Characters3DProvider::createEntry, .createRigid = &Characters3DProvider::createRigidEntry, .release = &Characters3DProvider::releaseEntry, .listCharacters = &Characters3DProvider::listCharactersEntry, .findOfBody = &Characters3DProvider::findOfBodyEntry, .isRigid = &Characters3DProvider::isRigidEntry, .getVelocity = &Characters3DProvider::getVelocityEntry, .setVelocity = &Characters3DProvider::setVelocityEntry, .update = &Characters3DProvider::updateEntry, .getTransform = &Characters3DProvider::getTransformEntry, .setTransform = &Characters3DProvider::setTransformEntry, .getGround = &Characters3DProvider::getGroundEntry, .switchShape = &Characters3DProvider::switchShapeEntry, .getBody = &Characters3DProvider::getBodyEntry, .configure = &Characters3DProvider::configureEntry, .configureRigid = &Characters3DProvider::configureRigidEntry, .getInstance = &Characters3DProvider::getInstanceEntry, .fromInstance = &Characters3DProvider::fromInstanceEntry};
         return table;
     }
 };

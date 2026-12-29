@@ -89,7 +89,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D>, publ
     [[nodiscard]] bool isOnGround() const;
 
     // Switches to another shape unless the new shape overlaps the geometry around the character, such as standing up under a low ceiling, and tells whether it switched. A body that takes the shape of the character switches with it. Throws as the options do for the shape.
-    bool setShape(std::shared_ptr<const CollisionShape3D> value);
+    bool switchShape(std::shared_ptr<const CollisionShape3D> value);
 
     // The body that moves with the character, or nothing for a character without one. The body goes with the character.
     [[nodiscard]] std::optional<Body3D> getBody() const;

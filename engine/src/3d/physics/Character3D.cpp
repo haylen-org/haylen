@@ -198,7 +198,7 @@ bool Character3D::isOnGround() const {
     return getGround().state == CharacterGround3D::State::OnGround;
 }
 
-bool Character3D::setShape(std::shared_ptr<const CollisionShape3D> value) {
+bool Character3D::switchShape(std::shared_ptr<const CollisionShape3D> value) {
     requireLive();
     CharacterChecks3D::checkShape(world, value);
     if (!motion->setShape(value, CharacterFit3D::Checked)) {

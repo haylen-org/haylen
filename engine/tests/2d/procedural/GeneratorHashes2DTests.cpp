@@ -101,8 +101,8 @@ class GeneratorHashes2DTest : public ::testing::Test {
 
     static std::uint64_t hashPlacement() {
         Placement2D::Options options{.area = {0.0F, 0.0F, 900.0F, 600.0F}};
-        options.kinds.push_back({.count = 60, .footprint = {.kind = Placement2D::Shape::Kind::Rectangle, .size = {40.0F, 18.0F}}, .spacing = 6.0F, .rotate = true});
-        options.kinds.push_back({.count = 90, .footprint = {.radius = 9.0F}, .spacing = 3.0F});
+        options.kinds.push_back({.count = 60, .shape = {.kind = Placement2D::Shape::Kind::Rectangle, .size = {40.0F, 18.0F}}, .spacing = 6.0F, .rotate = true});
+        options.kinds.push_back({.count = 90, .shape = {.radius = 9.0F}, .spacing = 3.0F});
         math::Random random(15);
         core::Fnv1a<std::uint64_t> hash;
         for (const Placement2D::Entity& entity : Placement2D::place(options, random).entities) {

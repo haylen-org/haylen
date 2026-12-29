@@ -89,7 +89,7 @@ class AlgorithmBenchmark final {
     static constexpr int kPathPairs = 100;
 
     // Fills a grid with random walls, keeping every chosen start and goal open so each pair has a real search to do.
-    [[nodiscard]] static navigation2d::NavGrid2D mazeGrid(float wallChance, std::vector<std::pair<navigation2d::NavGrid2D::Cell, navigation2d::NavGrid2D::Cell>>& pairs) {
+    [[nodiscard]] static navigation2d::NavGrid2D mazeGrid(float wallChance, std::vector<std::pair<spatial2d::Cell2D, spatial2d::Cell2D>>& pairs) {
         navigation2d::NavGrid2D grid(kGridSize, kGridSize);
         math::Random random(11);
         for (int y = 0; y < kGridSize; ++y) {
@@ -99,8 +99,8 @@ class AlgorithmBenchmark final {
         }
 
         for (int pair = 0; pair < kPathPairs; ++pair) {
-            const navigation2d::NavGrid2D::Cell start{random.range(0, 63), random.range(0, kGridSize - 1)};
-            const navigation2d::NavGrid2D::Cell goal{random.range(kGridSize - 64, kGridSize - 1), random.range(0, kGridSize - 1)};
+            const spatial2d::Cell2D start{random.range(0, 63), random.range(0, kGridSize - 1)};
+            const spatial2d::Cell2D goal{random.range(kGridSize - 64, kGridSize - 1), random.range(0, kGridSize - 1)};
             grid.setWalkable(start, true);
             grid.setWalkable(goal, true);
             pairs.emplace_back(start, goal);
@@ -110,9 +110,9 @@ class AlgorithmBenchmark final {
     }
 
     static void measureGridPaths() {
-        std::vector<std::pair<navigation2d::NavGrid2D::Cell, navigation2d::NavGrid2D::Cell>> sparsePairs;
+        std::vector<std::pair<spatial2d::Cell2D, spatial2d::Cell2D>> sparsePairs;
         const navigation2d::NavGrid2D sparse = mazeGrid(0.05F, sparsePairs);
-        std::vector<std::pair<navigation2d::NavGrid2D::Cell, navigation2d::NavGrid2D::Cell>> pairs;
+        std::vector<std::pair<spatial2d::Cell2D, spatial2d::Cell2D>> pairs;
         const navigation2d::NavGrid2D grid = mazeGrid(0.25F, pairs);
         navigation2d::GridSearch2D search;
         // clang-format off
@@ -138,7 +138,7 @@ class AlgorithmBenchmark final {
         });
         BenchmarkTable::measure("Flow field 512x512, 4 goals", 10, [&grid, &pairs] {
             navigation2d::FlowField2D field;
-            field.compute(grid, std::vector<navigation2d::NavGrid2D::Cell>{pairs.front().second, {0, 0}, {511, 511}, {256, 256}});
+            field.compute(grid, std::vector<spatial2d::Cell2D>{pairs.front().second, {0, 0}, {511, 511}, {256, 256}});
         });
         // clang-format on
 

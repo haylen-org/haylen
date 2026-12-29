@@ -113,7 +113,7 @@ void Bvh3D::requireBuilt() const {
     }
 }
 
-bool Bvh3D::contains(std::uint64_t id) const {
+bool Bvh3D::has(std::uint64_t id) const {
     return positions.contains(id);
 }
 

@@ -218,7 +218,7 @@ void QuadTree2D::clear() {
     entries.clear();
 }
 
-bool QuadTree2D::contains(std::uint64_t id) const {
+bool QuadTree2D::has(std::uint64_t id) const {
     return entries.contains(id);
 }
 

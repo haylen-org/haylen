@@ -39,7 +39,7 @@ class Bvh3D final {
         return state == State::Built;
     }
 
-    [[nodiscard]] bool contains(std::uint64_t id) const;
+    [[nodiscard]] bool has(std::uint64_t id) const;
     [[nodiscard]] std::optional<math::Box3D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();

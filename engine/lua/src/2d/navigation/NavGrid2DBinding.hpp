@@ -36,14 +36,14 @@ class NavGrid2DBinding final {
     static constexpr std::array<std::string_view, 2> kHierarchyFields{"clusterSize", "diagonal"};
 
     [[nodiscard]] static haylen::navigation2d::NavGrid2D& check(lua_State* L);
-    [[nodiscard]] static haylen::navigation2d::NavGrid2D::Cell readCell(lua_State* L, int index);
+    [[nodiscard]] static haylen::spatial2d::Cell2D readCell(lua_State* L, int index);
     [[nodiscard]] static haylen::navigation2d::GridSearch2D::Options readPathOptions(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static bool readDiagonal(lua_State* L, int index, std::span<const std::string_view> extra);
     [[nodiscard]] static haylen::navigation2d::HierarchicalPathfinder2D::Options readHierarchyOptions(lua_State* L, int index, std::span<const std::string_view> extra);
 
     // Reads a list of `{x, y, value}` cells, where the value defaults to 0.
     [[nodiscard]] static std::vector<haylen::navigation2d::DijkstraMap2D::Source> readSources(lua_State* L, int index);
-    static void pushPath(lua_State* L, std::span<const haylen::navigation2d::NavGrid2D::Cell> path);
+    static void pushPath(lua_State* L, std::span<const haylen::spatial2d::Cell2D> path);
 
     // Pushes a new object of type `T` that keeps the grid at index alive in its user value.
     template <typename T, typename... Args> static T& pushOwned(lua_State* L, int gridIndex, Args&&... args);

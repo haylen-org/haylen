@@ -255,7 +255,7 @@ TYPED_TEST(Spatial3DTest, FollowsEntriesThatMoveComeAndGo) {
     typename TestFixture::Ids ids;
     structure.query({{-100.0F, -100.0F, -100.0F}, {100.0F, 100.0F, 100.0F}}, ids);
     EXPECT_TRUE(ids.empty());
-    EXPECT_FALSE(structure.contains(scene.ids.front()));
+    EXPECT_FALSE(structure.has(scene.ids.front()));
 }
 
 TYPED_TEST(Spatial3DTest, RefusesBoundsWithoutMeaningAndKeepsARefusedBatchOut) {
@@ -344,7 +344,7 @@ TEST(HashGrid3DTest, RefusesEntriesTooLargeOrTooFarForItsCells) {
     EXPECT_THROW(grid.set(1, {{0.0F, 0.0F, 0.0F}, {100.0F, 100.0F, 100.0F}}), std::invalid_argument);
     EXPECT_THROW(grid.set(1, {{3e38F, 0.0F, 0.0F}, {3e38F, 1.0F, 1.0F}}), std::invalid_argument);
     EXPECT_THROW(grid.set(1, {{2e6F, 0.0F, 0.0F}, {2e6F, 1.0F, 1.0F}}), std::invalid_argument);
-    EXPECT_FALSE(grid.contains(1));
+    EXPECT_FALSE(grid.has(1));
     EXPECT_THROW(HashGrid3D(0.0F), std::invalid_argument);
     EXPECT_THROW(HashGrid3D{std::numeric_limits<float>::infinity()}, std::invalid_argument);
 

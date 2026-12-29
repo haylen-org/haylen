@@ -79,7 +79,7 @@ int Destruction2DBinding::addTerrain(lua_State* L) {
         fields.read("columns", options.columns);
         fields.read("rows", options.rows);
         fields.read("cellSize", options.cellSize);
-        fields.read("position", options.origin);
+        fields.read("position", options.position);
         fields.read("chunkSize", options.chunkSize);
         fields.read("simplifyTolerance", options.simplifyTolerance);
         options.material = CollisionShape2DBinding::readMaterial(fields, options.material);
@@ -246,7 +246,7 @@ int Destruction2DBinding::fracture(lua_State* L) {
         fields.read("minPieceArea", options.minPieceArea);
     }
 
-    const std::vector<haylen::physics2d::Body2D> pieces = haylen::physics2d::Fracture2D::shatter(body, options);
+    const std::vector<haylen::physics2d::Body2D> pieces = haylen::physics2d::Fracture2D::fracture(body, options);
     lua_getiuservalue(L, 1, 1);
     Physics2DBinding::pushList(L, -1, pieces);
     return 1;
@@ -263,7 +263,7 @@ int Destruction2DBinding::splitPolygon(lua_State* L) {
         fields.read("minPieceArea", options.minPieceArea);
     }
 
-    lua::Stack::push(L, haylen::physics2d::Fracture2D::split(lua::math::Polygon2DBinding::readShape(L, 1), options));
+    lua::Stack::push(L, haylen::physics2d::Fracture2D::splitPolygon(lua::math::Polygon2DBinding::readShape(L, 1), options));
     return 1;
 }
 

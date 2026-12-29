@@ -22,7 +22,7 @@ class Placement2DTest : public ::testing::Test {
         return {point.x * std::cos(angle) - point.y * std::sin(angle), point.x * std::sin(angle) + point.y * std::cos(angle)};
     }
 
-    // Returns the corners of the footprint of a rectangle or a polygon placed at the entity.
+    // Returns the corners of the shape of a rectangle or a polygon placed at the entity.
     [[nodiscard]] static std::vector<haylen::math::Vec2> corners(const Placement2D::Shape& shape, const Placement2D::Entity& entity) {
         std::vector<haylen::math::Vec2> local = shape.points;
         if (shape.kind == Placement2D::Shape::Kind::Rectangle) {
@@ -55,8 +55,8 @@ class Placement2DTest : public ::testing::Test {
 // Every circle lies inside the area, keeps the larger gap of the two kinds from every other circle and the margin of its kind from the forbidden lake.
 TEST_F(Placement2DTest, KeepsEveryFootprintApartAndInsideTheArea) {
     Placement2D::Options options{.area = {0.0F, 0.0F, 800.0F, 600.0F}};
-    options.kinds.push_back({.count = 40, .footprint = {.center = {0.0F, 6.0F}, .radius = 12.0F}, .spacing = 10.0F, .margin = 30.0F});
-    options.kinds.push_back({.count = 60, .footprint = {.radius = 6.0F}, .spacing = 2.0F, .margin = 4.0F});
+    options.kinds.push_back({.count = 40, .shape = {.center = {0.0F, 6.0F}, .radius = 12.0F}, .spacing = 10.0F, .margin = 30.0F});
+    options.kinds.push_back({.count = 60, .shape = {.radius = 6.0F}, .spacing = 2.0F, .margin = 4.0F});
     options.exclude.push_back({.center = {400.0F, 300.0F}, .radius = 120.0F});
     haylen::math::Random random(7);
     const Placement2D::Result result = Placement2D::place(options, random);
@@ -66,15 +66,15 @@ TEST_F(Placement2DTest, KeepsEveryFootprintApartAndInsideTheArea) {
     for (std::size_t index = 0; index < result.entities.size(); ++index) {
         const Placement2D::Entity& entity = result.entities[index];
         const Placement2D::Kind& kind = options.kinds[entity.kind];
-        const haylen::math::Vec2 center = entity.position + kind.footprint.center;
-        EXPECT_GE(center.x - kind.footprint.radius, 0.0F);
-        EXPECT_LE(center.y + kind.footprint.radius, 600.0F);
-        EXPECT_GE(haylen::math::Vec2::distance(center, {400.0F, 300.0F}), 120.0F + kind.footprint.radius + kind.margin);
+        const haylen::math::Vec2 center = entity.position + kind.shape.center;
+        EXPECT_GE(center.x - kind.shape.radius, 0.0F);
+        EXPECT_LE(center.y + kind.shape.radius, 600.0F);
+        EXPECT_GE(haylen::math::Vec2::distance(center, {400.0F, 300.0F}), 120.0F + kind.shape.radius + kind.margin);
 
         for (std::size_t other = index + 1; other < result.entities.size(); ++other) {
             const Placement2D::Kind& otherKind = options.kinds[result.entities[other].kind];
-            const haylen::math::Vec2 otherCenter = result.entities[other].position + otherKind.footprint.center;
-            EXPECT_GE(haylen::math::Vec2::distance(center, otherCenter), kind.footprint.radius + otherKind.footprint.radius + std::max(kind.spacing, otherKind.spacing));
+            const haylen::math::Vec2 otherCenter = result.entities[other].position + otherKind.shape.center;
+            EXPECT_GE(haylen::math::Vec2::distance(center, otherCenter), kind.shape.radius + otherKind.shape.radius + std::max(kind.spacing, otherKind.spacing));
         }
     }
 
@@ -87,8 +87,8 @@ TEST_F(Placement2DTest, KeepsEveryFootprintApartAndInsideTheArea) {
 // A large kind without a gap and a small kind with a wide one keep the wider gap from each other, which reaches farther than either kind reaches from its own kind.
 TEST_F(Placement2DTest, KeepsTheWiderGapBetweenKindsOfDifferentSizes) {
     Placement2D::Options options{.area = {0.0F, 0.0F, 1000.0F, 21.0F}, .order = Placement2D::Order::Listed};
-    options.kinds.push_back({.count = 30, .footprint = {.radius = 10.0F}});
-    options.kinds.push_back({.count = 200, .footprint = {.radius = 0.1F}, .spacing = 15.0F});
+    options.kinds.push_back({.count = 30, .shape = {.radius = 10.0F}});
+    options.kinds.push_back({.count = 200, .shape = {.radius = 0.1F}, .spacing = 15.0F});
     haylen::math::Random random(5);
     const Placement2D::Result result = Placement2D::place(options, random);
     ASSERT_GT(result.entities.size(), 40U);
@@ -99,7 +99,7 @@ TEST_F(Placement2DTest, KeepsTheWiderGapBetweenKindsOfDifferentSizes) {
         for (std::size_t second = first + 1; second < result.entities.size(); ++second) {
             const Placement2D::Kind& otherKind = options.kinds[result.entities[second].kind];
             const float distance = haylen::math::Vec2::distance(result.entities[first].position, result.entities[second].position);
-            if (distance < kind.footprint.radius + otherKind.footprint.radius + std::max(kind.spacing, otherKind.spacing)) {
+            if (distance < kind.shape.radius + otherKind.shape.radius + std::max(kind.spacing, otherKind.spacing)) {
                 ++tooClose;
             }
         }
@@ -111,7 +111,7 @@ TEST_F(Placement2DTest, KeepsTheWiderGapBetweenKindsOfDifferentSizes) {
 // A long thin map holds its entities in a grid of a bounded count of cells, not in one cell per stretch of the size of an entity along its length.
 TEST_F(Placement2DTest, BoundsTheGridOfALongThinMap) {
     Placement2D::Options options{.area = {0.0F, 0.0F, 1.0e8F, 4.0F}};
-    options.kinds.push_back({.count = 1, .footprint = {.radius = 1.0F}});
+    options.kinds.push_back({.count = 1, .shape = {.radius = 1.0F}});
     haylen::math::Random random(1);
     const test::AllocationTracker tracker;
     const Placement2D::Result result = Placement2D::place(options, random);
@@ -124,15 +124,15 @@ TEST_F(Placement2DTest, BoundsTheGridOfALongThinMap) {
 // Long thin planks stack row over row, which only their real rectangles allow, and turned rectangles and triangles never overlap one another or the forbidden polygon.
 TEST_F(Placement2DTest, MeasuresTheRealShapesOfRectanglesAndPolygons) {
     Placement2D::Options planks{.area = {0.0F, 0.0F, 100.0F, 60.0F}, .attempts = 400};
-    planks.kinds.push_back({.count = 8, .footprint = {.kind = Placement2D::Shape::Kind::Rectangle, .size = {80.0F, 4.0F}}, .spacing = 1.0F});
+    planks.kinds.push_back({.count = 8, .shape = {.kind = Placement2D::Shape::Kind::Rectangle, .size = {80.0F, 4.0F}}, .spacing = 1.0F});
     haylen::math::Random random(3);
     const Placement2D::Result stacked = Placement2D::place(planks, random);
     EXPECT_GE(stacked.entities.size(), 6U) << "A circle around each plank would hold only one of them.";
 
     Placement2D::Options options{.area = {0.0F, 0.0F, 600.0F, 400.0F}, .attempts = 60};
     const Placement2D::Shape triangle{.kind = Placement2D::Shape::Kind::Polygon, .points = {{0.0F, -20.0F}, {18.0F, 14.0F}, {-18.0F, 14.0F}}};
-    options.kinds.push_back({.count = 30, .footprint = {.kind = Placement2D::Shape::Kind::Rectangle, .size = {50.0F, 10.0F}, .rotation = 0.3F}, .rotate = true});
-    options.kinds.push_back({.count = 30, .footprint = triangle, .spacing = 3.0F, .rotate = true});
+    options.kinds.push_back({.count = 30, .shape = {.kind = Placement2D::Shape::Kind::Rectangle, .size = {50.0F, 10.0F}, .rotation = 0.3F}, .rotate = true});
+    options.kinds.push_back({.count = 30, .shape = triangle, .spacing = 3.0F, .rotate = true});
     const Placement2D::Shape wall{.kind = Placement2D::Shape::Kind::Polygon, .center = {300.0F, 200.0F}, .points = {{-200.0F, -10.0F}, {200.0F, -10.0F}, {200.0F, 10.0F}, {-200.0F, 10.0F}}};
     options.exclude.push_back(wall);
     const Placement2D::Result result = Placement2D::place(options, random);
@@ -141,7 +141,7 @@ TEST_F(Placement2DTest, MeasuresTheRealShapesOfRectanglesAndPolygons) {
     const std::vector<haylen::math::Vec2> blocked = corners(wall, {});
     std::vector<std::vector<haylen::math::Vec2>> placed;
     for (const Placement2D::Entity& entity : result.entities) {
-        placed.push_back(corners(options.kinds[entity.kind].footprint, entity));
+        placed.push_back(corners(options.kinds[entity.kind].shape, entity));
         EXPECT_FALSE(overlaps(placed.back(), blocked));
 
         for (const haylen::math::Vec2 point : placed.back()) {
@@ -159,8 +159,8 @@ TEST_F(Placement2DTest, MeasuresTheRealShapesOfRectanglesAndPolygons) {
 // A map without room for everything places what fits and counts what it left out of each kind, shared among the kinds when shuffled and taken from the last kinds when listed.
 TEST_F(Placement2DTest, PlacesWhatFitsAndCountsWhatItLeavesOut) {
     Placement2D::Options options{.area = {0.0F, 0.0F, 200.0F, 200.0F}};
-    options.kinds.push_back({.count = 40, .footprint = {.radius = 20.0F}});
-    options.kinds.push_back({.count = 40, .footprint = {.radius = 20.0F}});
+    options.kinds.push_back({.count = 40, .shape = {.radius = 20.0F}});
+    options.kinds.push_back({.count = 40, .shape = {.radius = 20.0F}});
     haylen::math::Random random(11);
     const Placement2D::Result shuffled = Placement2D::place(options, random);
     EXPECT_LT(shuffled.entities.size(), 80U);
@@ -183,11 +183,11 @@ TEST_F(Placement2DTest, RejectsOptionsThatCannotPlace) {
     EXPECT_THROW(static_cast<void>(Placement2D::place({.area = {0.0F, 0.0F, 10.0F, 10.0F}, .attempts = 1001}, random)), std::invalid_argument);
 
     Placement2D::Options options{.area = {0.0F, 0.0F, 10.0F, 10.0F}};
-    options.kinds.push_back({.count = 1, .footprint = {.radius = 0.0F}});
+    options.kinds.push_back({.count = 1, .shape = {.radius = 0.0F}});
     EXPECT_THROW(static_cast<void>(Placement2D::place(options, random)), std::invalid_argument);
-    options.kinds[0].footprint = {.kind = Placement2D::Shape::Kind::Polygon, .points = {{0.0F, 0.0F}, {1.0F, 1.0F}}};
+    options.kinds[0].shape = {.kind = Placement2D::Shape::Kind::Polygon, .points = {{0.0F, 0.0F}, {1.0F, 1.0F}}};
     EXPECT_THROW(static_cast<void>(Placement2D::place(options, random)), std::invalid_argument);
-    options.kinds[0].footprint = {.radius = 1.0F};
+    options.kinds[0].shape = {.radius = 1.0F};
     options.kinds[0].spacing = -1.0F;
     EXPECT_THROW(static_cast<void>(Placement2D::place(options, random)), std::invalid_argument);
     options.kinds[0].spacing = 0.0F;

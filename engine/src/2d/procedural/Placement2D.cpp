@@ -20,7 +20,7 @@ class Placement2D::Placer final {
         float bound = 0.0F;
         float spacing = 0.0F;
         for (const Kind& kind : options.kinds) {
-            bound = std::max(bound, getBound(kind.footprint));
+            bound = std::max(bound, getBound(kind.shape));
             spacing = std::max(spacing, kind.spacing);
         }
 
@@ -50,7 +50,7 @@ class Placement2D::Placer final {
             const math::Vec2 position{random.range(area.getLeft(), area.getRight()), random.range(area.getTop(), area.getBottom())};
             const float angle = kind.rotate ? random.range(0.0F, math::Math::kTau) : 0.0F;
             const std::size_t mark = points.size();
-            const Solid candidate = build(kind.footprint, position, angle, kind.spacing);
+            const Solid candidate = build(kind.shape, position, angle, kind.spacing);
             if (!fits(candidate, kind)) {
                 points.resize(mark);
                 continue;
@@ -83,7 +83,7 @@ class Placement2D::Placer final {
         float spacing = 0.0F;
     };
 
-    // Returns the radius of the circle around the position of an entity that holds its footprint at any rotation.
+    // Returns the radius of the circle around the position of an entity that holds its shape at any rotation.
     [[nodiscard]] static float getBound(const Shape& shape) noexcept {
         float extent = shape.radius;
         if (shape.kind == Shape::Kind::Rectangle) {
@@ -155,7 +155,7 @@ class Placement2D::Placer final {
         return static_cast<std::size_t>(row) * static_cast<std::size_t>(columns) + static_cast<std::size_t>(column);
     }
 
-    // The footprint lies inside the area, keeps the margin from every forbidden area and keeps the larger gap of the two kinds from every entity of the cells around it.
+    // The shape lies inside the area, keeps the margin from every forbidden area and keeps the larger gap of the two kinds from every entity of the cells around it.
     [[nodiscard]] bool fits(const Solid& candidate, const Kind& kind) const {
         if (!isInside(candidate)) {
             return false;
@@ -285,7 +285,7 @@ void Placement2D::validate(const Options& options) {
 
     std::size_t total = 0;
     for (const Kind& kind : options.kinds) {
-        validateShape(kind.footprint);
+        validateShape(kind.shape);
 
         if (!(kind.spacing >= 0.0F && kind.margin >= 0.0F) || !std::isfinite(kind.spacing) || !std::isfinite(kind.margin)) {
             throw std::invalid_argument("A placement kind needs a finite spacing and margin of zero or more.");

@@ -34,7 +34,7 @@ template <typename Bounds, typename Hit> class AabbTree {
     bool remove(std::uint64_t id);
     void clear() noexcept;
 
-    [[nodiscard]] bool contains(std::uint64_t id) const;
+    [[nodiscard]] bool has(std::uint64_t id) const;
     [[nodiscard]] std::optional<Bounds> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return leaves.size();
@@ -362,7 +362,7 @@ template <typename Bounds, typename Hit> void AabbTree<Bounds, Hit>::clear() noe
     leaves.clear();
 }
 
-template <typename Bounds, typename Hit> bool AabbTree<Bounds, Hit>::contains(std::uint64_t id) const {
+template <typename Bounds, typename Hit> bool AabbTree<Bounds, Hit>::has(std::uint64_t id) const {
     return leaves.contains(id);
 }
 

@@ -19,7 +19,7 @@ namespace haylen::navigation2d {
 class DijkstraMap2D final {
   public:
     struct Source {
-        NavGrid2D::Cell cell;
+        spatial2d::Cell2D cell;
         float value = 0.0F;
     };
 
@@ -42,10 +42,10 @@ class DijkstraMap2D final {
     // Turns the map into a flee map. Every value is multiplied by the coefficient, which must be negative, and the walk runs again, so the cells farthest from the sources become the lowest while dead ends stay higher. Around -1.2 makes walkers prefer open escape routes to corners.
     void flee(const NavGrid2D& grid, float coefficient = -1.2F);
 
-    [[nodiscard]] float getValue(NavGrid2D::Cell cell) const;
+    [[nodiscard]] float getValue(spatial2d::Cell2D cell) const;
 
     // Returns the neighbor that leads downhill along a cheapest path, or nothing at a lowest point or outside the reachable cells.
-    [[nodiscard]] std::optional<NavGrid2D::Cell> getNext(const NavGrid2D& grid, NavGrid2D::Cell cell) const;
+    [[nodiscard]] std::optional<spatial2d::Cell2D> getNext(const NavGrid2D& grid, spatial2d::Cell2D cell) const;
 
     [[nodiscard]] int getWidth() const noexcept {
         return width;

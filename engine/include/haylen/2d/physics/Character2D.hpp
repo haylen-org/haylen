@@ -68,7 +68,7 @@ class Character2D final : public WorldHelper2D, public std::enable_shared_from_t
     }
 
     // Switches to another shape around the same position unless the new shape overlaps the geometry around the character, such as standing up under a low ceiling, and tells whether it switched. The velocity, the ground, a drop through a platform and the body stay. Throws as the options do for the shape, and `std::logic_error` once the character was destroyed.
-    bool setShape(std::shared_ptr<const CollisionShape2D> value);
+    bool switchShape(std::shared_ptr<const CollisionShape2D> value);
     [[nodiscard]] const std::shared_ptr<const CollisionShape2D>& getShape() const noexcept {
         return options.shape;
     }

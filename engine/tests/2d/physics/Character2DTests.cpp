@@ -269,19 +269,19 @@ TEST_F(Character2DTest, CrouchesUnderACeilingAndComesBackToItAcrossTheRollback) 
     const Body2D body = character.getBody();
     walk(character, 0.0F, 0.3F);
     const math::Vec2 feet = character.getPosition();
-    ASSERT_TRUE(character.setShape(crouched));
+    ASSERT_TRUE(character.switchShape(crouched));
     EXPECT_EQ(character.getPosition(), feet);
     EXPECT_TRUE(character.isOnGround());
 
     walk(character, 300.0F, 0.5F);
     EXPECT_NEAR(character.getPosition().x, 150.0F, 8.0F);
-    EXPECT_FALSE(character.setShape(upright));
+    EXPECT_FALSE(character.switchShape(upright));
     PhysicsWorld2D::State low;
     world.save(low);
     const std::uint64_t saved = world.computeStateHash();
 
     walk(character, 300.0F, 0.5F);
-    ASSERT_TRUE(character.setShape(upright));
+    ASSERT_TRUE(character.switchShape(upright));
     walk(character, 0.0F, 0.2F);
     EXPECT_TRUE(character.isOnGround());
     EXPECT_NEAR(character.getPosition().y, feet.y, 0.5F);
@@ -291,12 +291,12 @@ TEST_F(Character2DTest, CrouchesUnderACeilingAndComesBackToItAcrossTheRollback) 
     world.restore(low);
     EXPECT_EQ(world.computeStateHash(), saved);
     EXPECT_EQ(character.getBody(), body);
-    EXPECT_FALSE(character.setShape(upright));
+    EXPECT_FALSE(character.switchShape(upright));
     walk(character, 300.0F, 0.5F);
-    ASSERT_TRUE(character.setShape(upright));
+    ASSERT_TRUE(character.switchShape(upright));
     walk(character, 0.0F, 0.2F);
     EXPECT_EQ(world.computeStateHash(), later);
-    EXPECT_THROW(static_cast<void>(character.setShape(CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}))), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(character.switchShape(CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}))), std::invalid_argument);
 }
 
 } // namespace haylen::physics2d

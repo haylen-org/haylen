@@ -195,10 +195,10 @@ TEST_F(PhysicsCharacter3DTest, RefusesAShapeThatDoesNotFitUnderALowCeiling) {
     Character3D hero(world, {.shape = standing(1.0F), .position = {0.0F, 0.0F, 0.0F}});
     run(world, 10);
 
-    EXPECT_FALSE(hero.setShape(standing(1.8F)));
+    EXPECT_FALSE(hero.switchShape(standing(1.8F)));
     EXPECT_EQ(hero.getOptions().shape->getBounds().max.y, standing(1.0F)->getBounds().max.y);
     hero.setTransform({.position = {6.0F, 0.0F, 0.0F}});
-    EXPECT_TRUE(hero.setShape(standing(1.8F)));
+    EXPECT_TRUE(hero.switchShape(standing(1.8F)));
 }
 
 TEST_F(PhysicsCharacter3DTest, PushesLightBodiesAndBlocksOtherCharacters) {
@@ -259,12 +259,12 @@ TEST_F(PhysicsCharacter3DTest, SwitchesItsBodyWithItsShapeOrGoesWithoutOne) {
     addFloor(world);
     Character3D hero(world, {.shape = standing(1.8F)});
     ASSERT_TRUE(hero.getBody());
-    ASSERT_TRUE(hero.setShape(standing(1.0F)));
+    ASSERT_TRUE(hero.switchShape(standing(1.0F)));
     EXPECT_EQ(hero.getBody()->getShape()->getBounds().max.y, standing(1.0F)->getBounds().max.y);
 
     const std::shared_ptr<const CollisionShape3D> pillar = make(CollisionShape3D::Box{.size = {0.4F, 2.0F, 0.4F}});
     Character3D guard(world, {.shape = standing(1.8F), .position = {3.0F, 0.0F, 0.0F}, .innerShape = pillar});
-    ASSERT_TRUE(guard.setShape(standing(1.0F)));
+    ASSERT_TRUE(guard.switchShape(standing(1.0F)));
     EXPECT_EQ(guard.getBody()->getShape(), pillar);
 
     Character3D ghost(world, {.shape = standing(1.8F), .position = {-3.0F, 0.0F, 0.0F}, .innerBody = false});

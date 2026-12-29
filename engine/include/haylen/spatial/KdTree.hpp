@@ -38,7 +38,7 @@ template <typename Bounds, typename Hit> class KdTree {
         return built;
     }
 
-    [[nodiscard]] bool contains(std::uint64_t id) const;
+    [[nodiscard]] bool has(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();
     }
@@ -202,7 +202,7 @@ template <typename Bounds, typename Hit> void KdTree<Bounds, Hit>::requireBuilt(
     }
 }
 
-template <typename Bounds, typename Hit> bool KdTree<Bounds, Hit>::contains(std::uint64_t id) const {
+template <typename Bounds, typename Hit> bool KdTree<Bounds, Hit>::has(std::uint64_t id) const {
     return entries.contains(id);
 }
 

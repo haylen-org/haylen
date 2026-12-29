@@ -22,19 +22,19 @@ NavGrid2D::NavGrid2D(int columns, int rows, const Layout& value) : width(columns
     costs.assign(count, 1.0F);
 }
 
-void NavGrid2D::requireInside(Cell cell) const {
+void NavGrid2D::requireInside(spatial2d::Cell2D cell) const {
     if (!contains(cell)) {
         throw std::out_of_range("Cell " + std::to_string(cell.x) + "," + std::to_string(cell.y) + " is outside the navigation grid.");
     }
 }
 
-void NavGrid2D::setWalkable(Cell cell, bool value) {
+void NavGrid2D::setWalkable(spatial2d::Cell2D cell, bool value) {
     requireInside(cell);
     walkable[indexOf(cell)] = value ? 1 : 0;
     snapshot.reset();
 }
 
-void NavGrid2D::setCost(Cell cell, float value) {
+void NavGrid2D::setCost(spatial2d::Cell2D cell, float value) {
     requireInside(cell);
 
     if (!(value >= 1.0F) || !std::isfinite(value)) {
@@ -60,12 +60,12 @@ std::shared_ptr<const NavGrid2D> NavGrid2D::getSnapshot() {
     return snapshot;
 }
 
-float NavGrid2D::getCost(Cell cell) const {
+float NavGrid2D::getCost(spatial2d::Cell2D cell) const {
     requireInside(cell);
     return costs[indexOf(cell)];
 }
 
-NavGrid2D::Cell NavGrid2D::toAxial(Cell cell) const noexcept {
+spatial2d::Cell2D NavGrid2D::toAxial(spatial2d::Cell2D cell) const noexcept {
     const int parity = layout.staggerEven ? 1 : -1;
     if (layout.staggerX) {
         return {cell.x, cell.y - (cell.x + parity * (cell.x & 1)) / 2};
@@ -74,7 +74,7 @@ NavGrid2D::Cell NavGrid2D::toAxial(Cell cell) const noexcept {
     return {cell.x - (cell.y + parity * (cell.y & 1)) / 2, cell.y};
 }
 
-NavGrid2D::Cell NavGrid2D::fromAxial(Cell axial) const noexcept {
+spatial2d::Cell2D NavGrid2D::fromAxial(spatial2d::Cell2D axial) const noexcept {
     const int parity = layout.staggerEven ? 1 : -1;
     if (layout.staggerX) {
         return {axial.x, axial.y + (axial.x + parity * (axial.x & 1)) / 2};
@@ -84,57 +84,57 @@ NavGrid2D::Cell NavGrid2D::fromAxial(Cell axial) const noexcept {
 }
 
 // A staggered cell sits half a cell further along when its row shifts. The lattice turns the diamonds by 45 degrees: u grows toward the lower right neighbor and v toward the lower left one, and the offset keeps every cell on whole lattice points.
-NavGrid2D::Cell NavGrid2D::staggeredToLattice(int along, int row) const noexcept {
+spatial2d::Cell2D NavGrid2D::staggeredToLattice(int along, int row) const noexcept {
     const int shiftedParity = layout.staggerEven ? 0 : 1;
     const int shift = positiveModulo(row, 2) == shiftedParity ? 1 : 0;
     const int offset = 1 - shiftedParity;
     return {(2 * along + shift + row - offset) / 2, (row - 2 * along - shift - offset) / 2};
 }
 
-NavGrid2D::Cell NavGrid2D::staggeredFromLattice(Cell point) const noexcept {
+spatial2d::Cell2D NavGrid2D::staggeredFromLattice(spatial2d::Cell2D point) const noexcept {
     const int shiftedParity = layout.staggerEven ? 0 : 1;
     const int row = point.x + point.y + 1 - shiftedParity;
     const int shift = positiveModulo(row, 2) == shiftedParity ? 1 : 0;
     return {(point.x - point.y - shift) / 2, row};
 }
 
-NavGrid2D::Cell NavGrid2D::toLattice(Cell cell) const noexcept {
+spatial2d::Cell2D NavGrid2D::toLattice(spatial2d::Cell2D cell) const noexcept {
     if (layout.topology != Topology::Staggered) {
         return cell;
     }
 
     if (layout.staggerX) {
-        const Cell point = staggeredToLattice(cell.y, cell.x);
+        const spatial2d::Cell2D point = staggeredToLattice(cell.y, cell.x);
         return {point.y, point.x};
     }
 
     return staggeredToLattice(cell.x, cell.y);
 }
 
-NavGrid2D::Cell NavGrid2D::fromLattice(Cell point) const noexcept {
+spatial2d::Cell2D NavGrid2D::fromLattice(spatial2d::Cell2D point) const noexcept {
     if (layout.topology != Topology::Staggered) {
         return point;
     }
 
     if (layout.staggerX) {
-        const Cell cell = staggeredFromLattice({point.y, point.x});
+        const spatial2d::Cell2D cell = staggeredFromLattice({point.y, point.x});
         return {cell.y, cell.x};
     }
 
     return staggeredFromLattice(point);
 }
 
-float NavGrid2D::estimate(Cell from, Cell to, Heuristic heuristic) const noexcept {
+float NavGrid2D::estimate(spatial2d::Cell2D from, spatial2d::Cell2D to, Heuristic heuristic) const noexcept {
     if (layout.topology == Topology::Hexagonal) {
-        const Cell a = toAxial(from);
-        const Cell b = toAxial(to);
+        const spatial2d::Cell2D a = toAxial(from);
+        const spatial2d::Cell2D b = toAxial(to);
         const int dq = b.x - a.x;
         const int dr = b.y - a.y;
         return static_cast<float>(std::abs(dq) + std::abs(dr) + std::abs(dq + dr)) * 0.5F;
     }
 
-    const Cell a = toLattice(from);
-    const Cell b = toLattice(to);
+    const spatial2d::Cell2D a = toLattice(from);
+    const spatial2d::Cell2D b = toLattice(to);
     const auto dx = static_cast<float>(std::abs(b.x - a.x));
     const auto dy = static_cast<float>(std::abs(b.y - a.y));
     switch (heuristic) {
@@ -151,7 +151,7 @@ float NavGrid2D::estimate(Cell from, Cell to, Heuristic heuristic) const noexcep
     return std::max(dx, dy);
 }
 
-bool NavGrid2D::hasLineOfSight(Cell from, Cell to) const noexcept {
+bool NavGrid2D::hasLineOfSight(spatial2d::Cell2D from, spatial2d::Cell2D to) const noexcept {
     if (!isWalkable(from) || !isWalkable(to)) {
         return false;
     }
@@ -159,12 +159,12 @@ bool NavGrid2D::hasLineOfSight(Cell from, Cell to) const noexcept {
     return layout.topology == Topology::Hexagonal ? hasHexLineOfSight(from, to) : hasLatticeLineOfSight(toLattice(from), toLattice(to));
 }
 
-bool NavGrid2D::hasLatticeLineOfSight(Cell from, Cell to) const noexcept {
+bool NavGrid2D::hasLatticeLineOfSight(spatial2d::Cell2D from, spatial2d::Cell2D to) const noexcept {
     const int dx = std::abs(to.x - from.x);
     const int dy = std::abs(to.y - from.y);
     const int stepX = to.x > from.x ? 1 : -1;
     const int stepY = to.y > from.y ? 1 : -1;
-    Cell point = from;
+    spatial2d::Cell2D point = from;
 
     // Walks the crossed cells in order by comparing where the segment meets the next vertical and horizontal cell borders, `(1 + 2 * x) / 2dx` against `(1 + 2 * y) / 2dy`.
     for (int x = 0, y = 0; x < dx || y < dy;) {
@@ -194,9 +194,9 @@ bool NavGrid2D::hasLatticeLineOfSight(Cell from, Cell to) const noexcept {
     return true;
 }
 
-bool NavGrid2D::hasHexLineOfSight(Cell from, Cell to) const noexcept {
-    const Cell a = toAxial(from);
-    const Cell b = toAxial(to);
+bool NavGrid2D::hasHexLineOfSight(spatial2d::Cell2D from, spatial2d::Cell2D to) const noexcept {
+    const spatial2d::Cell2D a = toAxial(from);
+    const spatial2d::Cell2D b = toAxial(to);
     const int steps = static_cast<int>(estimate(from, to, Heuristic::Chebyshev));
 
     // Samples the line between both centers in cube coordinates, nudged off the edges between hexagons so every sample rounds to one cell.
@@ -225,7 +225,7 @@ bool NavGrid2D::hasHexLineOfSight(Cell from, Cell to) const noexcept {
     return true;
 }
 
-void NavGrid2D::smoothPath(std::vector<Cell>& path) const {
+void NavGrid2D::smoothPath(std::vector<spatial2d::Cell2D>& path) const {
     if (path.size() <= 2) {
         return;
     }

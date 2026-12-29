@@ -256,7 +256,7 @@ TEST_F(Destruction2DTest, ExplosionsSeeThroughSensorsAndBodiesTheirFilterSkips) 
 
 TEST_F(Destruction2DTest, FracturesSplitShapesIntoCoveringPieces) {
     const std::vector<std::vector<math::Vec2>> square{{{0.0F, 0.0F}, {100.0F, 0.0F}, {100.0F, 100.0F}, {0.0F, 100.0F}}};
-    const auto pieces = Fracture2D::split(square, {.pieces = 12, .impact = math::Vec2{20.0F, 30.0F}, .seed = 3, .minPieceArea = 0.0F});
+    const auto pieces = Fracture2D::splitPolygon(square, {.pieces = 12, .impact = math::Vec2{20.0F, 30.0F}, .seed = 3, .minPieceArea = 0.0F});
     ASSERT_GE(pieces.size(), 10U);
     float area = 0.0F;
     for (const auto& piece : pieces) {
@@ -264,7 +264,7 @@ TEST_F(Destruction2DTest, FracturesSplitShapesIntoCoveringPieces) {
     }
 
     EXPECT_NEAR(area, 10000.0F, 1.0F);
-    EXPECT_THROW(static_cast<void>(Fracture2D::split(square, {.pieces = 0})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Fracture2D::splitPolygon(square, {.pieces = 0})), std::invalid_argument);
 }
 
 TEST_F(Destruction2DTest, ShatteringReplacesABodyWithMovingPieces) {
@@ -273,7 +273,7 @@ TEST_F(Destruction2DTest, ShatteringReplacesABodyWithMovingPieces) {
     const float mass = box.getMass();
     const float rotation = box.getRotation();
 
-    const std::vector<Body2D> fragments = Fracture2D::shatter(box, {.pieces = 6, .impact = math::Vec2{60.0F, 50.0F}, .seed = 9});
+    const std::vector<Body2D> fragments = Fracture2D::fracture(box, {.pieces = 6, .impact = math::Vec2{60.0F, 50.0F}, .seed = 9});
     EXPECT_FALSE(box.isValid());
     ASSERT_GE(fragments.size(), 4U);
     float total = 0.0F;
@@ -286,14 +286,14 @@ TEST_F(Destruction2DTest, ShatteringReplacesABodyWithMovingPieces) {
     EXPECT_NEAR(total, mass, mass * 0.01F);
 
     Body2D round = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F})});
-    EXPECT_TRUE(Fracture2D::shatter(round, {}).empty());
+    EXPECT_TRUE(Fracture2D::fracture(round, {}).empty());
     EXPECT_TRUE(round.isValid());
-    EXPECT_THROW(static_cast<void>(Fracture2D::shatter(box, {})), std::logic_error);
+    EXPECT_THROW(static_cast<void>(Fracture2D::fracture(box, {})), std::logic_error);
 
     // Pieces of a sliver are thinner than the simulation of the world holds, so the fracture gives none and leaves the sliver whole.
     Body2D sliver = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{100.0F, 0.5F}}), .position = {0.0F, 300.0F}});
     const std::size_t bodies = world.getBodyCount();
-    EXPECT_TRUE(Fracture2D::shatter(sliver, {.pieces = 4}).empty());
+    EXPECT_TRUE(Fracture2D::fracture(sliver, {.pieces = 4}).empty());
     EXPECT_TRUE(sliver.isValid());
     EXPECT_EQ(world.getBodyCount(), bodies);
 }
@@ -305,11 +305,11 @@ TEST_F(Destruction2DTest, PiecesStayOutOfTheSimulationOrPassableAsTheirBodyWas) 
     off.setEnabled(false);
     Body2D ghost = world.addBody({.type = Body2D::Type::Kinematic, .shape = box, .sensor = true, .events = {.sensor = true}, .locks = {.rotation = true}, .sleepEnabled = false});
     Body2D watcher = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Compound{.children = {{.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}})}, {.shape = CollisionShape2D::make(CollisionShape2D::Box{{200.0F, 200.0F}}), .sensor = true}}})});
-    const std::vector<Body2D> resting = Fracture2D::shatter(off, {.pieces = 4});
+    const std::vector<Body2D> resting = Fracture2D::fracture(off, {.pieces = 4});
     ASSERT_FALSE(resting.empty());
     EXPECT_TRUE(std::ranges::none_of(resting, &Body2D::isEnabled));
 
-    const std::vector<Body2D> passable = Fracture2D::shatter(ghost, {.pieces = 4});
+    const std::vector<Body2D> passable = Fracture2D::fracture(ghost, {.pieces = 4});
     ASSERT_FALSE(passable.empty());
     for (const Body2D& piece : passable) {
         EXPECT_TRUE(piece.isSensor());
@@ -318,7 +318,7 @@ TEST_F(Destruction2DTest, PiecesStayOutOfTheSimulationOrPassableAsTheirBodyWas) 
         EXPECT_FALSE(piece.isSleepEnabled());
     }
 
-    const std::vector<Body2D> solid = Fracture2D::shatter(watcher, {.pieces = 4});
+    const std::vector<Body2D> solid = Fracture2D::fracture(watcher, {.pieces = 4});
     ASSERT_FALSE(solid.empty());
     for (const Body2D& piece : solid) {
         EXPECT_LT(piece.getBounds().width, 30.0F);
@@ -333,7 +333,7 @@ TEST_F(Destruction2DTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
         const float mass = crate.getMass();
         const math::Vec2 impact{static_cast<float>(seed % 7) * 3.0F - 9.0F, static_cast<float>(seed % 5) * 4.0F - 8.0F};
         std::vector<Body2D> pieces;
-        ASSERT_NO_THROW(pieces = Fracture2D::shatter(crate, {.pieces = 30, .impact = impact, .seed = seed})) << "Seed " << seed;
+        ASSERT_NO_THROW(pieces = Fracture2D::fracture(crate, {.pieces = 30, .impact = impact, .seed = seed})) << "Seed " << seed;
         EXPECT_FALSE(crate.isValid());
         EXPECT_GE(pieces.size(), 20U);
         float total = 0.0F;

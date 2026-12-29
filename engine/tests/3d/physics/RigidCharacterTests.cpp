@@ -83,9 +83,9 @@ TEST_F(PhysicsRigidCharacter3DTest, RefusesAShapeThatDoesNotFitUnderALowCeiling)
     RigidCharacter3D hero(world, {.shape = standing(1.0F)});
     run(world, 10);
 
-    EXPECT_FALSE(hero.setShape(standing(1.8F)));
+    EXPECT_FALSE(hero.switchShape(standing(1.8F)));
     hero.setTransform({.position = {6.0F, 0.0F, 0.0F}});
-    EXPECT_TRUE(hero.setShape(standing(1.8F)));
+    EXPECT_TRUE(hero.switchShape(standing(1.8F)));
     EXPECT_EQ(hero.getBody().getShape(), hero.getOptions().shape);
 }
 

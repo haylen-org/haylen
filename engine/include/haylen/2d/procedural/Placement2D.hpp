@@ -22,7 +22,7 @@ namespace haylen::procedural2d {
 // Places a count of entities of several kinds on a map, such as trees, rocks and houses, each kept apart from the others and from forbidden areas by the shape it really occupies instead of the size of its image. Positions are random within the map with the generator, so the same seed always gives the same map. When the map has no room for everything, it places what fits and tells how many of each kind it left out. A grid of cells holds the placed entities, so every try only measures against its neighbors.
 class Placement2D final {
   public:
-    // A circle of the radius, a rectangle of the size, or a simple polygon of the points in either winding, around the center and turned by the rotation. The footprint of an entity lies around the position of the entity, and a forbidden area lies on the map.
+    // A circle of the radius, a rectangle of the size, or a simple polygon of the points in either winding, around the center and turned by the rotation. The shape of an entity lies around the position of the entity, and a forbidden area lies on the map.
     struct Shape {
         enum class Kind : std::uint8_t {
             Circle,
@@ -38,10 +38,10 @@ class Placement2D final {
         float rotation = 0.0F;
     };
 
-    // How many entities of a kind to place, the footprint each one occupies, the gap it keeps from every other entity and from the forbidden areas, and whether each one turns its footprint by a random angle. Two entities keep the larger gap of their kinds.
+    // How many entities of a kind to place, the shape each one occupies, the gap it keeps from every other entity and from the forbidden areas, and whether each one turns its shape by a random angle. Two entities keep the larger gap of their kinds.
     struct Kind {
         std::size_t count = 0;
-        Shape footprint;
+        Shape shape;
         float spacing = 0.0F;
         float margin = 0.0F;
         bool rotate = false;
@@ -53,7 +53,7 @@ class Placement2D final {
         Listed,
     };
 
-    // The footprint of every entity lies inside the area, and `attempts` random positions are tried for each entity before it is left out.
+    // The shape of every entity lies inside the area, and `attempts` random positions are tried for each entity before it is left out.
     struct Options {
         math::Rect2D area{};
         std::vector<Kind> kinds{};

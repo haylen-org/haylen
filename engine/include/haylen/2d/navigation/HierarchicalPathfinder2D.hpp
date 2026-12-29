@@ -36,11 +36,11 @@ class HierarchicalPathfinder2D final {
     static core::TaskHandle buildAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, const Options& value, BuildCallback callback, core::Lifetime owner = {});
 
     // Rebuilds the clusters that hold the cells from first to last, both included, after their walkability or costs changed.
-    void update(const NavGrid2D& grid, NavGrid2D::Cell first, NavGrid2D::Cell last);
+    void update(const NavGrid2D& grid, spatial2d::Cell2D first, spatial2d::Cell2D last);
     void rebuild(const NavGrid2D& grid);
 
     // Returns the cells from start to goal, both included, or an empty path when either end is blocked, the goal is unreachable or the route crosses cells that changed without an update. The path stays valid until the next search.
-    std::span<const NavGrid2D::Cell> findPath(const NavGrid2D& grid, NavGrid2D::Cell start, NavGrid2D::Cell goal);
+    std::span<const spatial2d::Cell2D> findPath(const NavGrid2D& grid, spatial2d::Cell2D start, spatial2d::Cell2D goal);
 
     // Returns the cost of the last path found, which is infinite when there was none.
     [[nodiscard]] float getCost() const noexcept {
@@ -74,7 +74,7 @@ class HierarchicalPathfinder2D final {
         int right = 0;
         int bottom = 0;
 
-        [[nodiscard]] bool contains(NavGrid2D::Cell cell) const noexcept {
+        [[nodiscard]] bool contains(spatial2d::Cell2D cell) const noexcept {
             return cell.x >= left && cell.y >= top && cell.x < right && cell.y < bottom;
         }
     };
@@ -98,27 +98,27 @@ class HierarchicalPathfinder2D final {
     [[nodiscard]] static bool isWorse(const OpenNode& lhs, const OpenNode& rhs) noexcept;
     void requireGrid(const NavGrid2D& grid) const;
 
-    [[nodiscard]] int clusterOf(NavGrid2D::Cell cell) const noexcept;
+    [[nodiscard]] int clusterOf(spatial2d::Cell2D cell) const noexcept;
     [[nodiscard]] Bounds boundsOf(int cluster) const noexcept;
 
     // Rebuilds the entrances on every side of the given clusters and the paths inside them and inside their neighbors.
     void rebuildClusters(const NavGrid2D& grid, std::span<const int> dirty);
     void removeBorder(std::vector<std::int32_t>& border);
     void createBorder(const NavGrid2D& grid, int first, int second, bool horizontal, std::vector<std::int32_t>& border);
-    [[nodiscard]] std::int32_t addNode(const NavGrid2D& grid, NavGrid2D::Cell cell, int cluster);
+    [[nodiscard]] std::int32_t addNode(const NavGrid2D& grid, spatial2d::Cell2D cell, int cluster);
     void connectInside(const NavGrid2D& grid, int cluster);
 
     // Searches the cells of one cluster from the source, forward along steps or backward toward the source, until it settles the target or, without one, every cell. Returns `true` when it reached the target.
-    bool searchLocal(const NavGrid2D& grid, const Bounds& bounds, NavGrid2D::Cell source, bool backward, std::int32_t target);
-    [[nodiscard]] float localScore(const Bounds& bounds, NavGrid2D::Cell cell) const noexcept;
-    [[nodiscard]] std::int32_t localIndex(const Bounds& bounds, NavGrid2D::Cell cell) const noexcept;
+    bool searchLocal(const NavGrid2D& grid, const Bounds& bounds, spatial2d::Cell2D source, bool backward, std::int32_t target);
+    [[nodiscard]] float localScore(const Bounds& bounds, spatial2d::Cell2D cell) const noexcept;
+    [[nodiscard]] std::int32_t localIndex(const Bounds& bounds, spatial2d::Cell2D cell) const noexcept;
 
     // Appends the local path from the source of the last forward search to the cell, skipping a first cell equal to the end of the path.
-    void appendLocalPath(const Bounds& bounds, NavGrid2D::Cell cell);
-    void appendCell(NavGrid2D::Cell cell);
+    void appendLocalPath(const Bounds& bounds, spatial2d::Cell2D cell);
+    void appendCell(spatial2d::Cell2D cell);
 
     // Turns the route of entrances into cells, and returns `false` when a cell of the route or a path between its entrances no longer exists.
-    bool refineRoute(const NavGrid2D& grid, NavGrid2D::Cell start, NavGrid2D::Cell goal);
+    bool refineRoute(const NavGrid2D& grid, spatial2d::Cell2D start, spatial2d::Cell2D goal);
 
     Options options;
     int width = 0;
@@ -143,7 +143,7 @@ class HierarchicalPathfinder2D final {
     std::vector<std::uint8_t> abstractClosed;
     std::vector<float> goalCosts;
     std::vector<std::int32_t> route;
-    std::vector<NavGrid2D::Cell> path;
+    std::vector<spatial2d::Cell2D> path;
     float cost = std::numeric_limits<float>::infinity();
 };
 

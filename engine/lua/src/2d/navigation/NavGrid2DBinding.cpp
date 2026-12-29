@@ -59,8 +59,8 @@ haylen::navigation2d::NavGrid2D& NavGrid2DBinding::check(lua_State* L) {
     return lua::Userdata::check<ScriptedNavGrid2D>(L, 1).grid;
 }
 
-haylen::navigation2d::NavGrid2D::Cell NavGrid2DBinding::readCell(lua_State* L, int index) {
-    return lua::Stack::read<haylen::navigation2d::NavGrid2D::Cell>(L, index);
+haylen::spatial2d::Cell2D NavGrid2DBinding::readCell(lua_State* L, int index) {
+    return lua::Stack::read<haylen::spatial2d::Cell2D>(L, index);
 }
 
 haylen::navigation2d::GridSearch2D::Options NavGrid2DBinding::readPathOptions(lua_State* L, int index, std::span<const std::string_view> extra) {
@@ -97,7 +97,7 @@ std::vector<haylen::navigation2d::DijkstraMap2D::Source> NavGrid2DBinding::readS
     const auto count = static_cast<lua_Integer>(luaL_len(L, list));
     for (lua_Integer element = 1; element <= count; ++element) {
         lua_rawgeti(L, list, element);
-        haylen::navigation2d::DijkstraMap2D::Source source{.cell = lua::Stack::read<haylen::navigation2d::NavGrid2D::Cell>(L, -1)};
+        haylen::navigation2d::DijkstraMap2D::Source source{.cell = lua::Stack::read<haylen::spatial2d::Cell2D>(L, -1)};
         if (lua_getfield(L, -1, "value") != LUA_TNIL) {
             source.value = lua::Stack::read<float>(L, -1);
         }
@@ -109,7 +109,7 @@ std::vector<haylen::navigation2d::DijkstraMap2D::Source> NavGrid2DBinding::readS
     return sources;
 }
 
-void NavGrid2DBinding::pushPath(lua_State* L, std::span<const haylen::navigation2d::NavGrid2D::Cell> path) {
+void NavGrid2DBinding::pushPath(lua_State* L, std::span<const haylen::spatial2d::Cell2D> path) {
     if (path.empty()) {
         lua_pushnil(L);
         return;
@@ -236,7 +236,7 @@ int NavGrid2DBinding::estimate(lua_State* L) {
 // Finds a path with `findPath(start, goal[, options])` and returns its cells and cost, or `nil` when there is none.
 int NavGrid2DBinding::findPath(lua_State* L) {
     ScriptedNavGrid2D& self = lua::Userdata::check<ScriptedNavGrid2D>(L, 1);
-    const std::span<const haylen::navigation2d::NavGrid2D::Cell> path = self.search.findPath(self.grid, readCell(L, 2), readCell(L, 3), readPathOptions(L, 4, {}));
+    const std::span<const haylen::spatial2d::Cell2D> path = self.search.findPath(self.grid, readCell(L, 2), readCell(L, 3), readPathOptions(L, 4, {}));
     pushPath(L, path);
 
     if (path.empty()) {
@@ -249,15 +249,15 @@ int NavGrid2DBinding::findPath(lua_State* L) {
 
 // Returns a promise for the path of `findPath`, searched on the snapshot of the grid in the background.
 int NavGrid2DBinding::findPathAsync(lua_State* L) {
-    const haylen::navigation2d::NavGrid2D::Cell start = readCell(L, 2);
-    const haylen::navigation2d::NavGrid2D::Cell goal = readCell(L, 3);
+    const haylen::spatial2d::Cell2D start = readCell(L, 2);
+    const haylen::spatial2d::Cell2D goal = readCell(L, 3);
     const haylen::navigation2d::GridSearch2D::Options options = readPathOptions(L, 4, lua::Promise::kTieOptions);
     lua::Cancellation::check(L, 4);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
     const lua::Promise promise(engine);
 
     // clang-format off
-    haylen::navigation2d::GridSearch2D::findPathAsync(engine.getJobs(), snapshotOf(L), start, goal, options, [promise](haylen::core::Result<std::vector<haylen::navigation2d::NavGrid2D::Cell>> result) {
+    haylen::navigation2d::GridSearch2D::findPathAsync(engine.getJobs(), snapshotOf(L), start, goal, options, [promise](haylen::core::Result<std::vector<haylen::spatial2d::Cell2D>> result) {
         promise.settle(std::move(result), &pushPath);
     });
     // clang-format on
@@ -273,7 +273,7 @@ int NavGrid2DBinding::lineOfSight(lua_State* L) {
 
 int NavGrid2DBinding::smoothPath(lua_State* L) {
     const haylen::navigation2d::NavGrid2D& grid = check(L);
-    std::vector<haylen::navigation2d::NavGrid2D::Cell> path = lua::Stack::read<std::vector<haylen::navigation2d::NavGrid2D::Cell>>(L, 2);
+    std::vector<haylen::spatial2d::Cell2D> path = lua::Stack::read<std::vector<haylen::spatial2d::Cell2D>>(L, 2);
     grid.smoothPath(path);
     lua::Stack::push(L, path);
     return 1;
@@ -334,7 +334,7 @@ int NavGrid2DBinding::dijkstraMapAsync(lua_State* L) {
 // Computes a flow field toward the nearest of the goals with `flowField(goals[, {diagonal = true}])`.
 int NavGrid2DBinding::flowField(lua_State* L) {
     const haylen::navigation2d::NavGrid2D& grid = check(L);
-    const std::vector<haylen::navigation2d::NavGrid2D::Cell> goals = lua::Stack::read<std::vector<haylen::navigation2d::NavGrid2D::Cell>>(L, 2);
+    const std::vector<haylen::spatial2d::Cell2D> goals = lua::Stack::read<std::vector<haylen::spatial2d::Cell2D>>(L, 2);
     const bool diagonal = readDiagonal(L, 3, {});
     haylen::navigation2d::FlowField2D& field = pushOwned<haylen::navigation2d::FlowField2D>(L, 1);
     field.compute(grid, goals, {.diagonal = diagonal});
@@ -343,7 +343,7 @@ int NavGrid2DBinding::flowField(lua_State* L) {
 
 // Returns a promise for the field of `flowField`, computed on the snapshot of the grid in the background.
 int NavGrid2DBinding::flowFieldAsync(lua_State* L) {
-    std::vector<haylen::navigation2d::NavGrid2D::Cell> goals = lua::Stack::read<std::vector<haylen::navigation2d::NavGrid2D::Cell>>(L, 2);
+    std::vector<haylen::spatial2d::Cell2D> goals = lua::Stack::read<std::vector<haylen::spatial2d::Cell2D>>(L, 2);
     const bool diagonal = readDiagonal(L, 3, lua::Promise::kTieOptions);
     lua::Cancellation::check(L, 3);
     haylen::core::Engine& engine = lua::Runtime::getEngine(L);
@@ -406,8 +406,8 @@ int NavGrid2DBinding::mapValue(lua_State* L) {
 
 int NavGrid2DBinding::mapNext(lua_State* L) {
     const haylen::navigation2d::DijkstraMap2D& map = lua::Userdata::check<haylen::navigation2d::DijkstraMap2D>(L, 1);
-    const haylen::navigation2d::NavGrid2D::Cell cell = readCell(L, 2);
-    const std::optional<haylen::navigation2d::NavGrid2D::Cell> next = map.getNext(ownerGrid(L), cell);
+    const haylen::spatial2d::Cell2D cell = readCell(L, 2);
+    const std::optional<haylen::spatial2d::Cell2D> next = map.getNext(ownerGrid(L), cell);
     if (!next) {
         lua_pushnil(L);
         return 1;
@@ -448,7 +448,7 @@ int NavGrid2DBinding::mapValues(lua_State* L) {
 }
 
 int NavGrid2DBinding::fieldNext(lua_State* L) {
-    const std::optional<haylen::navigation2d::NavGrid2D::Cell> next = lua::Userdata::check<haylen::navigation2d::FlowField2D>(L, 1).getNext(readCell(L, 2));
+    const std::optional<haylen::spatial2d::Cell2D> next = lua::Userdata::check<haylen::navigation2d::FlowField2D>(L, 1).getNext(readCell(L, 2));
     if (!next) {
         lua_pushnil(L);
         return 1;
@@ -481,9 +481,9 @@ int NavGrid2DBinding::fieldHeight(lua_State* L) {
 
 int NavGrid2DBinding::hierarchyFindPath(lua_State* L) {
     haylen::navigation2d::HierarchicalPathfinder2D& hierarchy = lua::Userdata::check<haylen::navigation2d::HierarchicalPathfinder2D>(L, 1);
-    const haylen::navigation2d::NavGrid2D::Cell start = readCell(L, 2);
-    const haylen::navigation2d::NavGrid2D::Cell goal = readCell(L, 3);
-    const std::span<const haylen::navigation2d::NavGrid2D::Cell> path = hierarchy.findPath(ownerGrid(L), start, goal);
+    const haylen::spatial2d::Cell2D start = readCell(L, 2);
+    const haylen::spatial2d::Cell2D goal = readCell(L, 3);
+    const std::span<const haylen::spatial2d::Cell2D> path = hierarchy.findPath(ownerGrid(L), start, goal);
     pushPath(L, path);
 
     if (path.empty()) {
@@ -497,8 +497,8 @@ int NavGrid2DBinding::hierarchyFindPath(lua_State* L) {
 // Rebuilds the clusters of the cells from `first` to `last` with `update(first, last)`, or of one cell with `update(cell)`.
 int NavGrid2DBinding::hierarchyUpdate(lua_State* L) {
     haylen::navigation2d::HierarchicalPathfinder2D& hierarchy = lua::Userdata::check<haylen::navigation2d::HierarchicalPathfinder2D>(L, 1);
-    const haylen::navigation2d::NavGrid2D::Cell first = readCell(L, 2);
-    const haylen::navigation2d::NavGrid2D::Cell last = lua_isnoneornil(L, 3) ? first : readCell(L, 3);
+    const haylen::spatial2d::Cell2D first = readCell(L, 2);
+    const haylen::spatial2d::Cell2D last = lua_isnoneornil(L, 3) ? first : readCell(L, 3);
     hierarchy.update(ownerGrid(L), first, last);
     return 0;
 }

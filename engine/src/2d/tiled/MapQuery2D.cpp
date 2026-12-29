@@ -219,7 +219,7 @@ void MapQuery2D::getOutlines(std::string_view layer, std::vector<std::vector<mat
     // clang-format on
 }
 
-std::optional<MapQuery2D::ObjectHit> MapQuery2D::castObjects(std::string_view layer, const math::Ray2D& ray) const {
+std::optional<MapQuery2D::ObjectHit> MapQuery2D::raycastObjects(std::string_view layer, const math::Ray2D& ray) const {
     std::optional<ObjectHit> closest;
     std::vector<math::Vec2> points;
     // clang-format off
@@ -258,7 +258,7 @@ math::Vec2 MapQuery2D::cellToWorldVector(math::Vec2 vector) const noexcept {
     return map.objectToWorld(vector * scale) - map.objectToWorld({});
 }
 
-std::optional<MapQuery2D::TileHit> MapQuery2D::castTiles(std::string_view layer, const math::Ray2D& ray, const SolidTile& solid) const {
+std::optional<MapQuery2D::TileHit> MapQuery2D::raycastTiles(std::string_view layer, const math::Ray2D& ray, const SolidTile& solid) const {
     if (map.orientation == Map2D::Orientation::Staggered || map.orientation == Map2D::Orientation::Hexagonal) {
         throw std::invalid_argument("Tile ray casts need an orthogonal, isometric or oblique map.");
     }

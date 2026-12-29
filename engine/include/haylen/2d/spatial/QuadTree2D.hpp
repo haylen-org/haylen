@@ -37,7 +37,7 @@ class QuadTree2D final {
     bool remove(std::uint64_t id);
     void clear();
 
-    [[nodiscard]] bool contains(std::uint64_t id) const;
+    [[nodiscard]] bool has(std::uint64_t id) const;
     [[nodiscard]] std::optional<math::Rect2D> getBounds(std::uint64_t id) const;
     [[nodiscard]] std::size_t size() const noexcept {
         return entries.size();

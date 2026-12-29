@@ -488,7 +488,7 @@ TEST_F(MapTest, FindsALayerByItsNameAndItsKind) {
     int visited = 0;
     map.forEachObject("trees", [&visited](const Object2D& object, haylen::math::Vec2) { visited += object.id == 4 ? 1 : 0; });
     EXPECT_EQ(visited, 1);
-    const std::optional<MapQuery2D::TileHit> hit = MapQuery2D(map).castTiles("trees", haylen::math::Ray2D::between({0.0F, 8.0F}, {32.0F, 8.0F}));
+    const std::optional<MapQuery2D::TileHit> hit = MapQuery2D(map).raycastTiles("trees", haylen::math::Ray2D::between({0.0F, 8.0F}, {32.0F, 8.0F}));
     ASSERT_TRUE(hit.has_value());
     EXPECT_EQ(hit->column, 1);
 }

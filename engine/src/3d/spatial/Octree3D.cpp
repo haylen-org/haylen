@@ -273,7 +273,7 @@ void Octree3D::clear() {
     entries.clear();
 }
 
-bool Octree3D::contains(std::uint64_t id) const {
+bool Octree3D::has(std::uint64_t id) const {
     return entries.contains(id);
 }
 

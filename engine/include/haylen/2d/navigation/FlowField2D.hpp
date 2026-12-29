@@ -23,21 +23,21 @@ class FlowField2D final {
   public:
     using Options = DijkstraMap2D::Options;
 
-    void compute(const NavGrid2D& grid, std::span<const NavGrid2D::Cell> goals, const Options& options = {});
+    void compute(const NavGrid2D& grid, std::span<const spatial2d::Cell2D> goals, const Options& options = {});
 
     using FieldCallback = std::function<void(core::Result<FlowField2D>)>;
 
     // Computes the field of the grid, such as the one of `NavGrid2D::getSnapshot`, on the task pool, and calls back on the frame thread with it. The end of the owner drops the callback.
-    static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<NavGrid2D::Cell> goals, const Options& options, FieldCallback callback, core::Lifetime owner = {});
+    static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<spatial2d::Cell2D> goals, const Options& options, FieldCallback callback, core::Lifetime owner = {});
 
     // Returns the cell to step into along a cheapest path, or nothing at a goal and at blocked or unreachable cells.
-    [[nodiscard]] std::optional<NavGrid2D::Cell> getNext(NavGrid2D::Cell cell) const;
+    [[nodiscard]] std::optional<spatial2d::Cell2D> getNext(spatial2d::Cell2D cell) const;
 
     // Returns the unit direction from the cell toward its next cell in grid coordinates, which is the world direction on square grids, or zero where there is no next cell.
-    [[nodiscard]] math::Vec2 getDirection(NavGrid2D::Cell cell) const;
+    [[nodiscard]] math::Vec2 getDirection(spatial2d::Cell2D cell) const;
 
     // Returns the cost of the cheapest walk from the cell to a goal, which is infinite when no goal can be reached.
-    [[nodiscard]] float getDistance(NavGrid2D::Cell cell) const;
+    [[nodiscard]] float getDistance(spatial2d::Cell2D cell) const;
 
     [[nodiscard]] int getWidth() const noexcept {
         return distances.getWidth();
@@ -47,7 +47,7 @@ class FlowField2D final {
     }
 
   private:
-    [[nodiscard]] std::size_t indexOf(NavGrid2D::Cell cell) const;
+    [[nodiscard]] std::size_t indexOf(spatial2d::Cell2D cell) const;
 
     DijkstraMap2D distances;
     std::vector<DijkstraMap2D::Source> sources;

@@ -140,7 +140,7 @@ bool RigidCharacter2D::isOnGround() const {
     return getGround().state == CharacterGround2D::State::OnGround;
 }
 
-bool RigidCharacter2D::setShape(std::shared_ptr<const CollisionShape2D> value) {
+bool RigidCharacter2D::switchShape(std::shared_ptr<const CollisionShape2D> value) {
     Body2D changed = requireBody();
     checkShape(value);
     const std::shared_ptr<const CollisionShape2D> inner = shrink(*value, kTouchMargin * world.getPixelsPerMeter());

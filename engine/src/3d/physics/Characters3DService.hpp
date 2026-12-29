@@ -53,7 +53,7 @@ class Characters3DService final : public Characters3DProvider {
     [[nodiscard]] BodyTransform3D getTransform(HaylenHandle character) override;
     void setTransform(HaylenHandle character, const BodyTransform3D& transform) override;
     [[nodiscard]] CharacterMotion3DClient::Ground getGround(HaylenHandle character) override;
-    [[nodiscard]] bool setShape(HaylenHandle character, HaylenHandle shape) override;
+    [[nodiscard]] bool switchShape(HaylenHandle character, HaylenHandle shape) override;
     [[nodiscard]] HaylenHandle getBody(HaylenHandle character) override;
     void configure(HaylenHandle character, const Characters3DClient::Options& options) override;
     void configureRigid(HaylenHandle character, const Characters3DClient::RigidSettings& options) override;

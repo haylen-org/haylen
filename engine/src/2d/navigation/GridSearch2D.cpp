@@ -41,14 +41,14 @@ void GridSearch2D::requireValid(const NavGrid2D& grid, const Options& options) {
     }
 }
 
-core::TaskHandle GridSearch2D::findPathAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, NavGrid2D::Cell start, NavGrid2D::Cell goal, const Options& options, PathCallback callback, core::Lifetime owner) {
+core::TaskHandle GridSearch2D::findPathAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, spatial2d::Cell2D start, spatial2d::Cell2D goal, const Options& options, PathCallback callback, core::Lifetime owner) {
     requireValid(*grid, options);
 
     // clang-format off
     return jobs.run([grid = std::move(grid), start, goal, options] {
         GridSearch2D search;
-        const std::span<const NavGrid2D::Cell> path = search.findPath(*grid, start, goal, options);
-        return std::vector<NavGrid2D::Cell>(path.begin(), path.end());
+        const std::span<const spatial2d::Cell2D> path = search.findPath(*grid, start, goal, options);
+        return std::vector<spatial2d::Cell2D>(path.begin(), path.end());
     }, std::move(callback), {.owner = std::move(owner)});
     // clang-format on
 }
@@ -88,7 +88,7 @@ GridSearch2D::OpenNode GridSearch2D::pop() {
     return node;
 }
 
-std::span<const NavGrid2D::Cell> GridSearch2D::findPath(const NavGrid2D& grid, NavGrid2D::Cell start, NavGrid2D::Cell goal, const Options& options) {
+std::span<const spatial2d::Cell2D> GridSearch2D::findPath(const NavGrid2D& grid, spatial2d::Cell2D start, spatial2d::Cell2D goal, const Options& options) {
     requireValid(grid, options);
     path.clear();
     cost = std::numeric_limits<float>::infinity();
@@ -127,7 +127,7 @@ std::span<const NavGrid2D::Cell> GridSearch2D::findPath(const NavGrid2D& grid, N
     return path;
 }
 
-void GridSearch2D::searchAStar(const NavGrid2D& grid, NavGrid2D::Cell start, NavGrid2D::Cell goal, const Options& options, NavGrid2D::Heuristic heuristic) {
+void GridSearch2D::searchAStar(const NavGrid2D& grid, spatial2d::Cell2D start, spatial2d::Cell2D goal, const Options& options, NavGrid2D::Heuristic heuristic) {
     const auto startIndex = static_cast<std::int32_t>(grid.indexOf(start));
     const auto goalIndex = static_cast<std::int32_t>(grid.indexOf(goal));
     const float startHeuristic = grid.estimate(start, goal, heuristic);
@@ -150,7 +150,7 @@ void GridSearch2D::searchAStar(const NavGrid2D& grid, NavGrid2D::Cell start, Nav
 
         const float score = node.score;
         // clang-format off
-        grid.forEachStep(grid.cellAt(static_cast<std::size_t>(current.cell)), options.diagonal, [&](NavGrid2D::Cell next, float length) {
+        grid.forEachStep(grid.cellAt(static_cast<std::size_t>(current.cell)), options.diagonal, [&](spatial2d::Cell2D next, float length) {
             const auto nextIndex = static_cast<std::int32_t>(grid.indexOf(next));
             Node& neighbor = at(nextIndex);
             const float tentative = score + length * grid.getCostAt(static_cast<std::size_t>(nextIndex));
@@ -167,7 +167,7 @@ void GridSearch2D::searchAStar(const NavGrid2D& grid, NavGrid2D::Cell start, Nav
     }
 }
 
-std::size_t GridSearch2D::prunedNeighbors(const NavGrid2D& grid, NavGrid2D::Cell point, std::optional<NavGrid2D::Cell> parent, bool diagonal, std::array<NavGrid2D::Cell, 8>& candidates) {
+std::size_t GridSearch2D::prunedNeighbors(const NavGrid2D& grid, spatial2d::Cell2D point, std::optional<spatial2d::Cell2D> parent, bool diagonal, std::array<spatial2d::Cell2D, 8>& candidates) {
     const auto passable = [&grid](int x, int y) { return grid.isWalkable(grid.fromLattice({x, y})); };
     const int x = point.x;
     const int y = point.y;
@@ -176,17 +176,17 @@ std::size_t GridSearch2D::prunedNeighbors(const NavGrid2D& grid, NavGrid2D::Cell
 
     // The start has no direction yet, so every natural neighbor is a candidate.
     if (!parent) {
-        grid.forEachStep(grid.fromLattice(point), diagonal, [&](NavGrid2D::Cell next, float) { candidates[count++] = grid.toLattice(next); });
+        grid.forEachStep(grid.fromLattice(point), diagonal, [&](spatial2d::Cell2D next, float) { candidates[count++] = grid.toLattice(next); });
         return count;
     }
 
     const int dx = (x > parent->x) - (x < parent->x);
     const int dy = (y > parent->y) - (y < parent->y);
     if (!diagonal) {
-        const NavGrid2D::Cell sideA = dx != 0 ? NavGrid2D::Cell{x, y - 1} : NavGrid2D::Cell{x - 1, y};
-        const NavGrid2D::Cell sideB = dx != 0 ? NavGrid2D::Cell{x, y + 1} : NavGrid2D::Cell{x + 1, y};
+        const spatial2d::Cell2D sideA = dx != 0 ? spatial2d::Cell2D{x, y - 1} : spatial2d::Cell2D{x - 1, y};
+        const spatial2d::Cell2D sideB = dx != 0 ? spatial2d::Cell2D{x, y + 1} : spatial2d::Cell2D{x + 1, y};
 
-        for (const NavGrid2D::Cell next : {sideA, sideB, NavGrid2D::Cell{x + dx, y + dy}}) {
+        for (const spatial2d::Cell2D next : {sideA, sideB, spatial2d::Cell2D{x + dx, y + dy}}) {
             if (passable(next.x, next.y)) {
                 add(next.x, next.y);
             }
@@ -215,9 +215,9 @@ std::size_t GridSearch2D::prunedNeighbors(const NavGrid2D& grid, NavGrid2D::Cell
     }
 
     // A straight move keeps going and may also turn to either side, where diagonal turns need the cell ahead open.
-    const NavGrid2D::Cell ahead{x + dx, y + dy};
-    const NavGrid2D::Cell sideA = dx != 0 ? NavGrid2D::Cell{x, y + 1} : NavGrid2D::Cell{x + 1, y};
-    const NavGrid2D::Cell sideB = dx != 0 ? NavGrid2D::Cell{x, y - 1} : NavGrid2D::Cell{x - 1, y};
+    const spatial2d::Cell2D ahead{x + dx, y + dy};
+    const spatial2d::Cell2D sideA = dx != 0 ? spatial2d::Cell2D{x, y + 1} : spatial2d::Cell2D{x + 1, y};
+    const spatial2d::Cell2D sideB = dx != 0 ? spatial2d::Cell2D{x, y - 1} : spatial2d::Cell2D{x - 1, y};
     const bool aheadOpen = passable(ahead.x, ahead.y);
     const bool sideAOpen = passable(sideA.x, sideA.y);
     const bool sideBOpen = passable(sideB.x, sideB.y);
@@ -244,7 +244,7 @@ std::size_t GridSearch2D::prunedNeighbors(const NavGrid2D& grid, NavGrid2D::Cell
     return count;
 }
 
-std::optional<NavGrid2D::Cell> GridSearch2D::jump(const NavGrid2D& grid, NavGrid2D::Cell point, NavGrid2D::Cell direction, NavGrid2D::Cell goal, bool diagonal) {
+std::optional<spatial2d::Cell2D> GridSearch2D::jump(const NavGrid2D& grid, spatial2d::Cell2D point, spatial2d::Cell2D direction, spatial2d::Cell2D goal, bool diagonal) {
     const auto passable = [&grid](int x, int y) { return grid.isWalkable(grid.fromLattice({x, y})); };
     const int dx = direction.x;
     const int dy = direction.y;
@@ -286,15 +286,15 @@ std::optional<NavGrid2D::Cell> GridSearch2D::jump(const NavGrid2D& grid, NavGrid
     }
 }
 
-void GridSearch2D::searchJumpPoints(const NavGrid2D& grid, NavGrid2D::Cell start, NavGrid2D::Cell goal, const Options& options, NavGrid2D::Heuristic heuristic) {
+void GridSearch2D::searchJumpPoints(const NavGrid2D& grid, spatial2d::Cell2D start, spatial2d::Cell2D goal, const Options& options, NavGrid2D::Heuristic heuristic) {
     const auto startIndex = static_cast<std::int32_t>(grid.indexOf(start));
     const auto goalIndex = static_cast<std::int32_t>(grid.indexOf(goal));
-    const NavGrid2D::Cell goalPoint = grid.toLattice(goal);
+    const spatial2d::Cell2D goalPoint = grid.toLattice(goal);
     const float startHeuristic = grid.estimate(start, goal, heuristic);
     at(startIndex).score = 0.0F;
     push({.estimate = startHeuristic * options.weight, .heuristic = startHeuristic, .cell = startIndex});
 
-    std::array<NavGrid2D::Cell, 8> candidates{};
+    std::array<spatial2d::Cell2D, 8> candidates{};
     while (!open.empty()) {
         const OpenNode current = pop();
         Node& node = at(current.cell);
@@ -309,18 +309,18 @@ void GridSearch2D::searchJumpPoints(const NavGrid2D& grid, NavGrid2D::Cell start
             return;
         }
 
-        const NavGrid2D::Cell point = grid.toLattice(grid.cellAt(static_cast<std::size_t>(current.cell)));
-        const std::optional<NavGrid2D::Cell> parent = node.parent < 0 ? std::nullopt : std::optional{grid.toLattice(grid.cellAt(static_cast<std::size_t>(node.parent)))};
+        const spatial2d::Cell2D point = grid.toLattice(grid.cellAt(static_cast<std::size_t>(current.cell)));
+        const std::optional<spatial2d::Cell2D> parent = node.parent < 0 ? std::nullopt : std::optional{grid.toLattice(grid.cellAt(static_cast<std::size_t>(node.parent)))};
         const std::size_t count = prunedNeighbors(grid, point, parent, options.diagonal, candidates);
         for (std::size_t index = 0; index < count; ++index) {
-            const NavGrid2D::Cell direction{candidates[index].x - point.x, candidates[index].y - point.y};
-            const std::optional<NavGrid2D::Cell> jumpPoint = jump(grid, candidates[index], direction, goalPoint, options.diagonal);
+            const spatial2d::Cell2D direction{candidates[index].x - point.x, candidates[index].y - point.y};
+            const std::optional<spatial2d::Cell2D> jumpPoint = jump(grid, candidates[index], direction, goalPoint, options.diagonal);
             if (!jumpPoint) {
                 continue;
             }
 
             // Jumps run straight or diagonally, so their length follows from the number of steps.
-            const NavGrid2D::Cell target = grid.fromLattice(*jumpPoint);
+            const spatial2d::Cell2D target = grid.fromLattice(*jumpPoint);
             const auto targetIndex = static_cast<std::int32_t>(grid.indexOf(target));
             Node& neighbor = at(targetIndex);
             const auto steps = static_cast<float>(std::max(std::abs(jumpPoint->x - point.x), std::abs(jumpPoint->y - point.y)));
@@ -338,7 +338,7 @@ void GridSearch2D::searchJumpPoints(const NavGrid2D& grid, NavGrid2D::Cell start
 }
 
 void GridSearch2D::buildPath(const NavGrid2D& grid, std::int32_t goal, bool jumpPoints) {
-    std::vector<NavGrid2D::Cell>& chain = jumpPoints ? jumps : path;
+    std::vector<spatial2d::Cell2D>& chain = jumpPoints ? jumps : path;
     chain.clear();
     for (std::int32_t cell = goal; cell >= 0; cell = at(cell).parent) {
         chain.push_back(grid.cellAt(static_cast<std::size_t>(cell)));
@@ -353,9 +353,9 @@ void GridSearch2D::buildPath(const NavGrid2D& grid, std::int32_t goal, bool jump
     // Jump points join along straight or diagonal lines of the lattice, so the cells between them follow step by step.
     path.clear();
     for (std::size_t index = 0; index + 1 < jumps.size(); ++index) {
-        NavGrid2D::Cell point = grid.toLattice(jumps[index]);
-        const NavGrid2D::Cell end = grid.toLattice(jumps[index + 1]);
-        const NavGrid2D::Cell step{(end.x > point.x) - (end.x < point.x), (end.y > point.y) - (end.y < point.y)};
+        spatial2d::Cell2D point = grid.toLattice(jumps[index]);
+        const spatial2d::Cell2D end = grid.toLattice(jumps[index + 1]);
+        const spatial2d::Cell2D step{(end.x > point.x) - (end.x < point.x), (end.y > point.y) - (end.y < point.y)};
 
         for (; point != end; point = {point.x + step.x, point.y + step.y}) {
             path.push_back(grid.fromLattice(point));

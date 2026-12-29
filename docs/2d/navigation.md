@@ -827,7 +827,7 @@ The C++ types live in `haylen/2d/navigation/` in the namespace `haylen::navigati
 The work that the `Async` functions of Lua run off the frame is C++ too, so a C++ app runs it the same way. `NavGrid2D::getSnapshot` gives the shared copy of the grid that background work reads, and `GridSearch2D::findPathAsync`, `DijkstraMap2D::computeAsync`, `FlowField2D::computeAsync`, `HierarchicalPathfinder2D::buildAsync` and `NavMesh2D::buildAsync` run on the task pool of the job system and call back on the frame thread with a [`core::Result`](../core/architecture.md#results-and-failures), which holds the value or the failure. A callback ends with its owner, so it never runs for an object that is gone.
 
 ```cpp
-navigation2d::GridSearch2D::findPathAsync(engine.getJobs(), grid.getSnapshot(), {0, 0}, {120, 80}, {.jumpPoint = true}, [this](const core::Result<std::vector<navigation2d::NavGrid2D::Cell>>& result) {
+navigation2d::GridSearch2D::findPathAsync(engine.getJobs(), grid.getSnapshot(), {0, 0}, {120, 80}, {.jumpPoint = true}, [this](const core::Result<std::vector<spatial2d::Cell2D>>& result) {
     if (result.isOk()) {
         followPath(result.getValue());
     }

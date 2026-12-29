@@ -16,7 +16,7 @@ namespace haylen::navigation2d {
 
 class Grid2DTest : public ::testing::Test {
   protected:
-    using Cell = NavGrid2D::Cell;
+    using Cell = spatial2d::Cell2D;
     using Path = std::vector<Cell>;
 
     // Checks that every step moves to a walkable neighbor and that diagonal steps never cut a blocked corner.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fa1b80cd2c19af4a4edee35a1cddd0eb9b18c25cee7706483afbe73066d7a830`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `0a549e82037223acc38af51e22999516cd41f189cb4f663728d0ab01a7689b74`.
 #pragma once
 
 #include <cstdint>
@@ -232,11 +232,11 @@ class Characters2DClient final {
         return CharacterMotion2DClient::Ground::fromC(result);
     }
 
-    [[nodiscard]] bool setShape(HaylenHandle character, HaylenHandle shape) const {
+    [[nodiscard]] bool switchShape(HaylenHandle character, HaylenHandle shape) const {
         bool result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->setShape(self, character, shape, &result, failure.getError());
-        failure.check(code, kName, "setShape");
+        const HaylenResult code = table->switchShape(self, character, shape, &result, failure.getError());
+        failure.check(code, kName, "switchShape");
         return result;
     }
 

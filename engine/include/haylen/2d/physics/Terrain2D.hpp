@@ -23,12 +23,12 @@ class Terrain2D final {
   public:
     // The most samples of a terrain.
     static constexpr std::int64_t kMaxSamples = std::int64_t{1} << 24;
-    // The sample `(column, row)` lies at `origin + (column, row) * cellSize`. Outlines are simplified to within `simplifyTolerance` world units, and chunks are `chunkSize` cells wide and tall, each a static body with the material and filter.
+    // The sample `(column, row)` lies at `position + (column, row) * cellSize`. Outlines are simplified to within `simplifyTolerance` world units, and chunks are `chunkSize` cells wide and tall, each a static body with the material and filter.
     struct Options {
         int columns = 257;
         int rows = 129;
         float cellSize = 4.0F;
-        math::Vec2 origin{};
+        math::Vec2 position{};
         int chunkSize = 32;
         float simplifyTolerance = 1.0F;
         PhysicsMaterial2D material{};

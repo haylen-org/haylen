@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `867961a5ead23289f5f1b9dd371a16c61e6993fd45329d24d4368ba7717e5877`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `ae47d83adafb2032958342825db3b33e8dbf78b0ab72c2684a6852286225dceb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -2042,7 +2042,7 @@ typedef struct HaylenPhysics3DCharacters3DTable {
     // Returns the ground under a character, whose velocity a jump from a moving platform keeps.
     HaylenResult (*getGround)(void* self, HaylenHandle character, HaylenPhysics3DCharacterMotion3DGround* result, HaylenError* error);
     // Gives a character another shape unless it would overlap what stands around it, such as standing up under a low ceiling.
-    HaylenResult (*setShape)(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error);
+    HaylenResult (*switchShape)(void* self, HaylenHandle character, HaylenHandle shape, bool* result, HaylenError* error);
     // Returns the body of a character, which the queries that look around the character ignore.
     HaylenResult (*getBody)(void* self, HaylenHandle character, HaylenHandle* result, HaylenError* error);
     // Changes every option of a character but its shapes, its place and its body, which keep what they have.

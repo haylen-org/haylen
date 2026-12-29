@@ -76,7 +76,7 @@ class RigidCharacter2D final : public std::enable_shared_from_this<RigidCharacte
     [[nodiscard]] bool isOnGround() const;
 
     // Switches to another shape unless the new shape overlaps the geometry around the character, such as standing up under a low ceiling, and tells whether it switched. The mass stays. Throws as the options do for the shape.
-    bool setShape(std::shared_ptr<const CollisionShape2D> value);
+    bool switchShape(std::shared_ptr<const CollisionShape2D> value);
     [[nodiscard]] std::shared_ptr<const CollisionShape2D> getShape() const;
 
     // The body of the character, a dynamic body of the world. Its filter, friction, events and mass change through it, and it goes with the character.

@@ -54,7 +54,7 @@ class Characters2DService final : public Characters2DProvider {
     void setPosition(HaylenHandle character, math::Vec2 position) override;
     [[nodiscard]] CharacterMotion2DClient::State getState(HaylenHandle character) override;
     [[nodiscard]] CharacterMotion2DClient::Ground getGround(HaylenHandle character) override;
-    [[nodiscard]] bool setShape(HaylenHandle character, HaylenHandle shape) override;
+    [[nodiscard]] bool switchShape(HaylenHandle character, HaylenHandle shape) override;
     [[nodiscard]] HaylenHandle getBody(HaylenHandle character) override;
     void configure(HaylenHandle character, const CharacterMotion2DClient::Options& options) override;
     void configureRigid(HaylenHandle character, const Characters2DClient::RigidSettings& options) override;

@@ -214,9 +214,9 @@ CharacterMotion3DClient::Ground Characters3DService::getGround(HaylenHandle char
     return {.state = ContractTypes3D::toEnum<CharacterMotion3DClient::GroundState>(ground.state), .position = ground.position, .normal = ground.normal, .velocity = ground.velocity, .body = ground.body ? ground.body->getId() : 0};
 }
 
-bool Characters3DService::setShape(HaylenHandle character, HaylenHandle shape) {
+bool Characters3DService::switchShape(HaylenHandle character, HaylenHandle shape) {
     const std::shared_ptr<const CollisionShape3D> next = shapes.require(shape);
-    return visit(character, [&next](auto* changed) { return changed->setShape(next); });
+    return visit(character, [&next](auto* changed) { return changed->switchShape(next); });
 }
 
 HaylenHandle Characters3DService::getBody(HaylenHandle character) {

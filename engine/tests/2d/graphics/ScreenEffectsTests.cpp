@@ -18,13 +18,13 @@ namespace haylen::graphics2d {
 
 TEST(ScreenEffects2DTest, CameraFlashFadesOverWorldCanvases) {
     Camera2D camera;
-    EXPECT_EQ(camera.getFlash().a, 0.0F);
+    EXPECT_EQ(camera.getFlashColor().a, 0.0F);
     camera.flash(math::Color{1.0F, 1.0F, 1.0F, 0.8F}, 0.5F);
-    EXPECT_FLOAT_EQ(camera.getFlash().a, 0.8F);
+    EXPECT_FLOAT_EQ(camera.getFlashColor().a, 0.8F);
     camera.update(0.25F);
-    EXPECT_FLOAT_EQ(camera.getFlash().a, 0.2F);
+    EXPECT_FLOAT_EQ(camera.getFlashColor().a, 0.2F);
     camera.update(0.5F);
-    EXPECT_EQ(camera.getFlash(), math::Color::transparent());
+    EXPECT_EQ(camera.getFlashColor(), math::Color::transparent());
 
     test::EngineFixture fixture;
     const graphics::Texture texture = fixture.engine().getGraphics().createTexture(graphics::Image(4, 4, math::Color::white()));
