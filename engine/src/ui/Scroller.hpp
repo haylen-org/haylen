@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <numbers>
 #include <optional>
 
 #include "haylen/ui/Context.hpp"
@@ -144,9 +145,14 @@ class Scroller final {
     // Content that a pull brings this close to an end lies at it, since the room to an end and the pull that fills it round apart.
     static constexpr double kEndTolerance = 1e-6;
 
-    // Content pulled past an end by a distance moves by the share of the view this constant gives, which nears the whole view only for a pull far longer than it, and stretched content gives way less.
+    // Content pulled past an end by a distance moves by the share of the view this constant gives, which nears the whole view only for a pull far longer than it.
     static constexpr double kElasticity = 0.55;
-    static constexpr double kStretchElasticity = 0.3;
+
+    // Stretched content gives way as the lists of Android do, by a share of the view that grows with the share of the view that the pull reaches: a small part in a line and another one along a curve that nears its end within the first third. A fling that hits an end pulls at its speed times the impact.
+    static constexpr double kStretchLinear = 0.016;
+    static constexpr double kStretchCurve = 0.016;
+    static constexpr double kStretchRate = std::numbers::e / 0.33;
+    static constexpr double kStretchImpact = 13.0;
 
     // Where a fling that started its step at `startOffset` with `startVelocity`, `startTime` into a fling of `Stretch`, lies after `seconds`, with its speed.
     struct FlingState {
@@ -171,7 +177,6 @@ class Scroller final {
     // Starts the fling of the speed of the content along the curve of the physics.
     void fling() noexcept;
     void advanceFling(float seconds) noexcept;
-    [[nodiscard]] double getSpring() const noexcept;
 
     // Whether the content never moves past its ends.
     [[nodiscard]] bool isClamping() const noexcept {
@@ -184,16 +189,27 @@ class Scroller final {
     [[nodiscard]] double stretch(double pull) const noexcept;
     [[nodiscard]] double unstretch(double overscroll) const noexcept;
 
+    // Returns the share of the view that content stretches by for a pull of a share of the view, how fast it grows there, and the pull that gives a share.
+    [[nodiscard]] static double getStretch(double pull) noexcept;
+    [[nodiscard]] static double getStretchSlope(double pull) noexcept;
+    [[nodiscard]] static double findPull(double share) noexcept;
+
     // Moves the offset by a distance of a pull, stretching past an end.
     void pull(double delta) noexcept;
 
     // Moves toward a goal the way a critically damped spring does, exactly for any step, and rests once it arrives.
     void spring(double goal, float seconds) noexcept;
 
+    // Lets stretched content go back to its end, and rests once it arrives.
+    void relax(float seconds) noexcept;
+
     double offset = 0.0;
     double maximum = 0.0;
     double view = 0.0;
     double velocity = 0.0;
+
+    // The speed of the pull that stretched content relaxes from.
+    double pullVelocity = 0.0;
     double target = 0.0;
     double pointsPerUnit = 1.0;
     Motion motion = Motion::Resting;

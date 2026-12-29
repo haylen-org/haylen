@@ -22,14 +22,18 @@ void Scroller::setPointsPerUnit(double value) noexcept {
     }
 }
 
-// Content moves past an end the way a rubber band does: by the pull while the pull is short, and toward the length of the view as the pull grows. Content that clamps never moves past an end.
+// Content moves past an end the way a rubber band does: by the pull while the pull is short, and toward the length of the view as the pull grows. Content that stretches gives way by a small share of the view alone, however far the pull goes, and content that clamps never moves past an end.
 double Scroller::stretch(double pull) const noexcept {
     if (view <= 0.0 || isClamping()) {
         return 0.0;
     }
 
-    const double elasticity = physics == ScrollPhysics::Stretch ? kStretchElasticity : kElasticity;
-    return std::copysign(view * (1.0 - 1.0 / (std::fabs(pull) * elasticity / view + 1.0)), pull);
+    const double share = std::fabs(pull) / view;
+    if (physics == ScrollPhysics::Stretch) {
+        return std::copysign(view * getStretch(std::min(share, 1.0)), pull);
+    }
+
+    return std::copysign(view * (1.0 - 1.0 / (share * kElasticity + 1.0)), pull);
 }
 
 double Scroller::unstretch(double overscroll) const noexcept {
@@ -37,13 +41,35 @@ double Scroller::unstretch(double overscroll) const noexcept {
         return 0.0;
     }
 
-    const double elasticity = physics == ScrollPhysics::Stretch ? kStretchElasticity : kElasticity;
-    const double reach = std::min(std::fabs(overscroll), view * 0.999);
-    return std::copysign(reach * view / (elasticity * (view - reach)), overscroll);
+    const double share = std::fabs(overscroll) / view;
+    if (physics == ScrollPhysics::Stretch) {
+        return std::copysign(view * findPull(share), overscroll);
+    }
+
+    const double reach = std::min(share, 0.999);
+    return std::copysign(view * reach / (kElasticity * (1.0 - reach)), overscroll);
 }
 
-double Scroller::getSpring() const noexcept {
-    return physics == ScrollPhysics::Stretch ? kStretchSpring : kSpring;
+double Scroller::getStretch(double pull) noexcept {
+    return kStretchLinear * pull + kStretchCurve * (1.0 - std::exp(-kStretchRate * pull));
+}
+
+// The curve only ever flattens, so the steps of Newton from its start come up to the pull and never pass it.
+double Scroller::findPull(double share) noexcept {
+    if (share >= getStretch(1.0)) {
+        return 1.0;
+    }
+
+    double pull = 0.0;
+    for (int step = 0; step < 16; ++step) {
+        pull += (share - getStretch(pull)) / getStretchSlope(pull);
+    }
+
+    return pull;
+}
+
+double Scroller::getStretchSlope(double pull) noexcept {
+    return kStretchLinear + kStretchCurve * kStretchRate * std::exp(-kStretchRate * pull);
 }
 
 // The spline runs through a curve whose time and position are both cubic in one parameter, so the time is solved for the parameter by halving, and the slope is the ratio of their derivatives.
@@ -138,9 +164,13 @@ double Scroller::getFollowRate() const noexcept {
         return 1.0;
     }
 
-    const double elasticity = physics == ScrollPhysics::Stretch ? kStretchElasticity : kElasticity;
-    const double reach = std::fabs(unstretch(overscroll)) * elasticity / view + 1.0;
-    return elasticity / (reach * reach);
+    const double share = std::fabs(unstretch(overscroll)) / view;
+    if (physics == ScrollPhysics::Stretch) {
+        return getStretchSlope(share);
+    }
+
+    const double reach = share * kElasticity + 1.0;
+    return kElasticity / (reach * reach);
 }
 
 // The speed follows the content, which moves less than the finger past an end, so a release there springs back without flinging further out.
@@ -191,6 +221,7 @@ void Scroller::release(double speed, float late) noexcept {
     velocity = speed * getFollowRate();
     if (getOverscroll() != 0.0) {
         motion = Motion::Returning;
+        pullVelocity = speed;
     } else if (std::fabs(velocity) * pointsPerUnit > kStopSpeed) {
         velocity = std::clamp(velocity, -kMaxSpeed / pointsPerUnit, kMaxSpeed / pointsPerUnit);
         fling();
@@ -278,6 +309,10 @@ void Scroller::advanceFling(float seconds) noexcept {
         stop();
     } else if (getOverscroll() != 0.0) {
         motion = Motion::Returning;
+        if (physics == ScrollPhysics::Stretch) {
+            offset = clamp(offset);
+            pullVelocity = velocity * kStretchImpact;
+        }
     } else if (std::fabs(velocity) * pointsPerUnit < kStopSpeed) {
         stop();
     }
@@ -304,16 +339,36 @@ void Scroller::stop() noexcept {
 
 void Scroller::spring(double goal, float seconds) noexcept {
     const double time = seconds;
-    const double frequency = motion == Motion::Returning ? getSpring() : kSpring;
     const double distance = offset - goal;
-    const double rate = velocity + frequency * distance;
-    const double decay = std::exp(-frequency * time);
+    const double rate = velocity + kSpring * distance;
+    const double decay = std::exp(-kSpring * time);
     offset = goal + (distance + rate * time) * decay;
-    velocity = (rate - frequency * (distance + rate * time)) * decay;
+    velocity = (rate - kSpring * (distance + rate * time)) * decay;
 
     if (std::fabs(offset - goal) < kSettleDistance && std::fabs(velocity) * pointsPerUnit < kStopSpeed) {
         offset = goal;
         velocity = 0.0;
+        motion = Motion::Resting;
+    }
+}
+
+// Stretched content relaxes by the pull that stretches it, whose spring is critically damped, and shows the little that the pull gives at each moment. A pull goes no further than the view, where its speed ends.
+void Scroller::relax(float seconds) noexcept {
+    const double edge = clamp(offset);
+    const double before = unstretch(offset - edge);
+    const double rate = pullVelocity + kStretchSpring * before;
+    const double decay = std::exp(-kStretchSpring * static_cast<double>(seconds));
+    const double after = (before + rate * static_cast<double>(seconds)) * decay;
+    pullVelocity = (rate - kStretchSpring * (before + rate * static_cast<double>(seconds))) * decay;
+    if (std::fabs(after) >= view) {
+        pullVelocity = 0.0;
+    }
+
+    const bool settled = std::fabs(after) < kSettleDistance && std::fabs(pullVelocity) * pointsPerUnit < kStopSpeed;
+    const bool arrived = settled || before * after < 0.0;
+    offset = arrived ? edge : edge + stretch(after);
+    velocity = 0.0;
+    if (arrived) {
         motion = Motion::Resting;
     }
 }
@@ -326,7 +381,12 @@ bool Scroller::update(float seconds) noexcept {
         advanceFling(seconds);
         break;
     case Motion::Returning:
-        spring(clamp(offset), seconds);
+        if (physics == ScrollPhysics::Stretch) {
+            relax(seconds);
+        } else {
+            spring(clamp(offset), seconds);
+        }
+
         break;
     case Motion::Animating:
         spring(target, seconds);

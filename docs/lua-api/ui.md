@@ -3075,7 +3075,7 @@ The scroll physics of an area decides how its content flings and what it does pa
 | --- | --- |
 | `'platform'` | The feel of the system the app runs on. Apple platforms bounce and Android stretches. On Windows, Linux and the web a finger bounces, and a wheel or a trackpad stops at the ends. It is the default. |
 | `'bounce'` | A fling keeps 0.998 of its speed each millisecond, or 0.99 in an area that snaps, so it slows down gently. A pull past an end moves the content like a rubber band, and the content springs back. |
-| `'stretch'` | A fling follows a curve whose reach and length come from its speed, and it stops in a fixed time. A pull past an end leaves the content at the end and stretches it along the axis, away from the edge it is pulled from. |
+| `'stretch'` | A fling follows a curve whose reach and length come from its speed, and it stops in a fixed time. A pull past an end leaves the content at the end and stretches it along the axis, away from the edge it is pulled from, by at most about 3 percent of the view, as the lists of Android do. |
 | `'clamp'` | A fling slows down at a steady rate, and the content stops at its ends. |
 
 A gesture keeps the physics it started with until it ends. The `textArea`, a popup and the body of a `dialog` fling along the curve of their physics and always stop at their ends. A `timeline` and the columns of a `gridCollection` stop at their ends where the physics stretches. Any other value raises an error that lists these four.

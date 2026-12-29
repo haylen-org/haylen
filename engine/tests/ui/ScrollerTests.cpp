@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <optional>
 #include <stdexcept>
@@ -270,6 +271,32 @@ TEST_F(ScrollerTest, StretchFlingsAsFarAndAsLongAsTheSplineOfItsSpeedGives) {
     const int steps = settle();
     EXPECT_NEAR(scroller.getOffset() - start, distance, distance * 0.01);
     EXPECT_NEAR(steps * static_cast<double>(kStep), duration, 0.1);
+}
+
+// Content stretches by the small share of the view that the lists of Android give for a pull, never by more than a pull of the whole view gives, also after a hard fling into the end, and goes back to rest there.
+TEST_F(ScrollerTest, StretchesByTheSmallShareOfTheViewThatAndroidGives) {
+    scroller.setPhysics(ScrollPhysics::Stretch, ScrollPhysics::Stretch, false, true);
+    scroller.setRange(1000.0, 1000.0);
+    for (const auto& [pull, share] : {std::pair{50.0, 0.0062}, std::pair{250.0, 0.0180}, std::pair{500.0, 0.0237}, std::pair{1000.0, 0.0320}, std::pair{3000.0, 0.0320}}) {
+        scroller.jumpTo(1000.0);
+        scroller.grab(pull, 0.0, false);
+        EXPECT_NEAR(scroller.getOverscroll() / 1000.0, share, 0.0002) << pull;
+        scroller.drag(-std::min(pull, 1000.0), 0.0, false);
+        EXPECT_NEAR(scroller.getOverscroll(), 0.0, 0.01) << pull;
+    }
+
+    scroller.jumpTo(900.0);
+    flick(8000.0);
+    double most = 0.0;
+    for (int step = 0; !scroller.isResting(); ++step) {
+        ASSERT_LT(step, 120) << "The stretch did not come to rest.";
+        scroller.update(kStep);
+        most = std::max(most, scroller.getOverscroll());
+    }
+
+    EXPECT_GT(most, 20.0);
+    EXPECT_LE(most, 32.1);
+    EXPECT_DOUBLE_EQ(scroller.getOffset(), 1000.0);
 }
 
 // A finger that moves at one speed over the glass flings the content by the same points for the same time, whatever size the design gives the units of the UI, and the largest speed of a fling is one of the glass too.
