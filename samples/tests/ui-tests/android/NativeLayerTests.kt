@@ -1,7 +1,6 @@
 package com.haylen.app.uitests
 
 import androidx.test.uiautomator.By
-import java.util.regex.Pattern
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,8 +38,8 @@ class NativeLayerTests : TestProjectCase() {
         val title = waitFor(PAGE_TITLE).visibleBounds
         swipe(title.centerX(), title.centerY(), title.centerX(), title.centerY() - DRAG, DRAG_MILLISECONDS)
         val moved = poll {
-            val shown = element(Pattern.compile(Pattern.quote(ISLAND)))
-            element(code) != null && (shown == null || shown.visibleBounds.top < top - 1)
+            val shown = shownBounds(element(ISLAND))
+            element(code) != null && (shown == null || shown.top < top - 1)
         }
         assertTrue("The view stays at $top while the list that holds its node scrolls, or the whole test left the tree.", moved)
         saveScreenshot("native-layers-scrolled")
