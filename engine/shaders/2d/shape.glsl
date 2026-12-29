@@ -10,3 +10,4 @@ void main() {
 
 @program shape haylen_vs shape_fs
 @variants shape shape [lit]
+@variants shape shape (direct|solid)

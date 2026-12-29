@@ -94,9 +94,13 @@ struct RendererState2D {
         Premultiplied,
     };
 
+    // The variants of the sprite, mesh and shape programs for the draws outside every fade: `direct` for a texture whose filter is not `PixelArt` and `solid` for the white texture.
+    static constexpr std::uint8_t kDirectFeature = 1;
+    static constexpr std::uint8_t kSolidFeature = 2;
+
     // The bind slots of the programs of the renderer, which their sources declare with `layout(binding = ...)` and `getProgram` checks against the reflection of their packages. Every program reads its view projection from the vertex block slot, its fade and the form of its texture from the draw block slot and the lighting of lit passes from the lit block slot, which the shader library reserves.
     static constexpr int kVertexBlock = 0;
-    static constexpr std::uint32_t kVertexBlockSize = 80;
+    static constexpr std::uint32_t kVertexBlockSize = 96;
     static constexpr std::uint32_t kLitBlockSize = 32;
     static constexpr int kFragmentBlock = 1;
     static constexpr int kPolygonBlock = 2;
@@ -521,6 +525,7 @@ struct RendererState2D {
 
     // The variants of the batch program by the features that `getBatchFeatures` returns, from the one of the most textures, the second half lit.
     static const std::array<std::string_view, 6> kBatchVariants;
+    static const std::array<std::array<std::string_view, 2>, 3> kFastVariants;
 
     [[nodiscard]] const graphics::Shader::Program& getProgram(Program2D program, bool lit, std::uint8_t features);
     gpu::Device::Pipeline addPipeline(Program2D program, std::uint8_t blend, PassTarget2D target, const PassLayout2D& layout, std::uint8_t features);

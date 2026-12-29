@@ -64,6 +64,9 @@ struct GpuInstance2D {
     void fade(float amount) noexcept;
     void fadeShape(float amount) noexcept;
 
+    // Tells whether a shape is a rectangle or a circle, and no ellipse of two radii.
+    [[nodiscard]] bool isEvenShape() const noexcept;
+
     // Tells whether a glyph fills its shape alone, without an outline, a synthetic bold or softness.
     [[nodiscard]] bool isPlainGlyph() const noexcept;
 

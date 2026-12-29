@@ -6,6 +6,10 @@
 @feature mesh HAYLEN_MESH
 @feature shape HAYLEN_SHAPE
 @feature lit HAYLEN_LIT
+
+// The programs of the engine add two features for the draws that most apps fill the screen with, both outside every fade: `direct` for a texture whose filter is not `pixelArt` and `solid` for the white texture, whose shapes are rectangles and circles. Both leave the other steps out, since a modest GPU pays for the branches that no draw takes.
+@feature direct HAYLEN_DIRECT HAYLEN_UNFADED
+@feature solid HAYLEN_SOLID HAYLEN_UNFADED
 @variants * [batch|text|mesh|shape] [lit]
 
 // The vertex stage of every 2D program, which programs with attributes of their own include and call from their `main`.
@@ -16,6 +20,8 @@ layout(binding=0) uniform haylen_vs_params {
     float haylen_premultiply;
     // The size of the viewport of the pass in pixels, which turns lengths of the canvas into pixels.
     vec2 haylen_viewport;
+    // Half a texel of the texture of the draw in texture coordinates, or 0 for a program that reads the size of its texture itself.
+    vec2 haylen_half_texel;
 };
 
 #ifdef HAYLEN_MESH
@@ -61,12 +67,18 @@ flat out vec3 haylen_text_style;
 flat out vec2 haylen_transform;
 flat out vec4 haylen_source;
 flat out vec4 haylen_data;
+#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
+// The texels of the source, half a texel in from its sides, which hold across the quad.
+flat out vec4 haylen_inset;
+#endif
 #ifdef HAYLEN_BATCH
 flat out float haylen_texture_index;
 #endif
 #ifdef HAYLEN_SHAPE
 out vec4 haylen_shape_frame;
-out vec4 haylen_shape_sector_point;
+out vec2 haylen_shape_sector_point;
+flat out vec2 haylen_shape_sector_side;
+flat out vec2 haylen_shape_core;
 flat out vec4 haylen_shape_form;
 flat out vec4 haylen_shape_radii;
 flat out vec4 haylen_shape_border;
@@ -125,13 +137,21 @@ void haylen_vertex_main() {
     float shorter = min(shape_half_size.x, shape_half_size.y);
     float middle = (shape_form.z + shape_form.y * 0.5) * 6.28318531;
     haylen_shape_frame = vec4(local, shape_half_size);
-    haylen_shape_sector_point = vec4(local.x * cos(middle) + local.y * sin(middle), local.y * cos(middle) - local.x * sin(middle), shape_form.y, 0.0);
+    haylen_shape_sector_point = vec2(local.x * cos(middle) + local.y * sin(middle), local.y * cos(middle) - local.x * sin(middle));
+    haylen_shape_sector_side = shape_form.y >= 1.0 ? vec2(2.0) : vec2(cos(shape_form.y * 3.14159265), sin(shape_form.y * 3.14159265));
     vec2 across = 0.5 * haylen_viewport.x * vec2(view_projection[0].x, view_projection[1].x);
     vec2 down = 0.5 * haylen_viewport.y * vec2(view_projection[0].y, view_projection[1].y);
     float pixel = 0.5 * (length(across) + length(down)) / max(abs(across.x * down.y - across.y * down.x), 0.000001);
     haylen_shape_form = vec4(shape_form.x * shorter, max(max(pixel, shape_reach.x), 0.000001), shorter, flags);
     haylen_shape_radii = shape_radii * shorter;
     haylen_shape_border = shape_border_color;
+
+    // The box around the center where the fill covers every pixel whole, past the border, the fade of the edge and the corners, or around the center of a circle the square that fits in it, and nothing for a sector or an uneven ellipse.
+    float covered = haylen_shape_form.x + 0.5 * haylen_shape_form.y;
+    float corners = max(max(haylen_shape_radii.x, haylen_shape_radii.y), max(haylen_shape_radii.z, haylen_shape_radii.w));
+    vec2 core = flags > 0.5 ? vec2((shorter - covered) * 0.70710678) : shape_half_size - max(corners, covered);
+    bool uneven = flags > 0.5 && shape_half_size.x != shape_half_size.y;
+    haylen_shape_core = shape_form.y < 1.0 || uneven ? vec2(-1.0) : core;
 #else
     // The skew leans the quad around its pivot, which glyphs place on their baseline, before the rotation turns it.
     float angle = instance_rotation;
@@ -172,6 +192,11 @@ void haylen_vertex_main() {
 #endif
     uv = mix(source.xy, source.zw, texel);
     haylen_source = vec4(min(source.xy, source.zw), max(source.xy, source.zw));
+#ifdef HAYLEN_DIRECT
+    vec2 margin = haylen_half_texel;
+    vec2 center = (haylen_source.xy + haylen_source.zw) * 0.5;
+    haylen_inset = vec4(min(haylen_source.xy + margin, center), max(haylen_source.zw - margin, center));
+#endif
     color = instance_color;
     haylen_flash = instance_flash;
     haylen_transform = vec2(angle, flags);
@@ -222,6 +247,9 @@ flat in vec3 haylen_text_style;
 flat in vec2 haylen_transform;
 flat in vec4 haylen_source;
 flat in vec4 haylen_data;
+#if defined(HAYLEN_DIRECT) && !defined(HAYLEN_MESH) && !defined(HAYLEN_SHAPE)
+flat in vec4 haylen_inset;
+#endif
 #ifdef HAYLEN_BATCH
 flat in float haylen_texture_index;
 #endif
@@ -231,7 +259,10 @@ in vec2 haylen_glyph_corner;
 
 #ifdef HAYLEN_SHAPE
 in vec4 haylen_shape_frame;
-in vec4 haylen_shape_sector_point;
+in vec2 haylen_shape_sector_point;
+// The cosine and the sine of half the sweep, or 2 for a full turn.
+flat in vec2 haylen_shape_sector_side;
+flat in vec2 haylen_shape_core;
 flat in vec4 haylen_shape_form;
 flat in vec4 haylen_shape_radii;
 flat in vec4 haylen_shape_border;
@@ -282,7 +313,11 @@ float haylen_shape_ellipse(vec2 point) {
 // The signed distance from a point in the frame of the shape to the edge of its rounded rectangle, negative inside, with the radius of the corner of the quarter the point lies in, or to the edge of its ellipse.
 float haylen_shape_box(vec2 point) {
     if (haylen_shape_form.w > 0.5) {
+#ifdef HAYLEN_SOLID
+        return length(point) - haylen_shape_frame.z;
+#else
         return haylen_shape_ellipse(point);
+#endif
     }
     vec4 radii = haylen_shape_radii;
     float radius = point.x < 0.0 ? (point.y < 0.0 ? radii.x : radii.w) : (point.y < 0.0 ? radii.y : radii.z);
@@ -292,12 +327,10 @@ float haylen_shape_box(vec2 point) {
 
 // The signed distance to the sides of the sector the sweep keeps, from the point turned so the sector lies around the x axis, where the distance to the nearer side follows from its angle, while a full turn keeps every point.
 float haylen_shape_sector() {
-    if (haylen_shape_sector_point.z >= 1.0) {
+    if (haylen_shape_sector_side.x > 1.5) {
         return -haylen_shape_form.z;
     }
-    float half_angle = haylen_shape_sector_point.z * 3.14159265;
-    vec2 turned = haylen_shape_sector_point.xy;
-    return abs(turned.y) * cos(half_angle) - turned.x * sin(half_angle);
+    return abs(haylen_shape_sector_point.y) * haylen_shape_sector_side.x - haylen_shape_sector_point.x * haylen_shape_sector_side.y;
 }
 
 // The signed distance from the center of the pixel to the edge of the shape, which its coverage and a material such as glass both read, so each pixel measures it once.
@@ -313,12 +346,19 @@ float haylen_shape_distance() {
 }
 
 // The coverage of the pixel, which the paint of a shape and its output both read, so each pixel measures it once.
-vec2 haylen_shape_coverage = vec2(0.0);
+mediump vec2 haylen_shape_coverage = vec2(0.0);
 bool haylen_shape_covered = false;
 
 // How much of the pixel the shape covers, and how much of it its fill covers inside the border. Each edge fades over the ramp of the form, one pixel of the screen or the softness, so the coverage of a pixel follows how far its center lies inside the edge. The coverage past the far side of a thin shape is taken away again, so shapes thinner than a pixel cover only what they cross.
-vec2 haylen_shape_cover() {
+mediump vec2 haylen_shape_cover() {
     if (haylen_shape_covered) {
+        return haylen_shape_coverage;
+    }
+
+    // Most pixels of a large panel lie in its core, where the fill covers them whole, so they skip the distance.
+    if (abs(haylen_shape_frame.x) < haylen_shape_core.x && abs(haylen_shape_frame.y) < haylen_shape_core.y) {
+        haylen_shape_coverage = vec2(1.0);
+        haylen_shape_covered = true;
         return haylen_shape_coverage;
     }
 
@@ -338,14 +378,14 @@ vec2 haylen_shape_cover() {
 
 #ifdef HAYLEN_SHAPE
 // Paints the fill inside the border and the border color in the band along the edge, as one color for the whole shape in the form that the blend of the draw takes, which `haylen_output` fades by the coverage of the shape. Premultiplied colors keep the light of a texel without alpha, such as a glow that a render target holds.
-vec4 haylen_shape_paint(vec4 fill) {
-    vec2 cover = haylen_shape_cover();
-    vec4 border = haylen_shape_border;
+mediump vec4 haylen_shape_paint(mediump vec4 fill) {
+    mediump vec2 cover = haylen_shape_cover();
+    mediump vec4 border = haylen_shape_border;
     if (haylen_output_premultiply > 1.5) {
         return (fill * cover.y + border * (cover.x - cover.y)) / max(cover.x, 0.0001);
     }
 
-    vec4 painted = vec4(fill.rgb * fill.a, fill.a) * cover.y + vec4(border.rgb * border.a, border.a) * (cover.x - cover.y);
+    mediump vec4 painted = vec4(fill.rgb * fill.a, fill.a) * cover.y + vec4(border.rgb * border.a, border.a) * (cover.x - cover.y);
     return vec4(painted.rgb / max(painted.a, 0.0001), painted.a / max(cover.x, 0.0001));
 }
 #endif
@@ -495,12 +535,14 @@ vec2 haylen_draw_point(vec2 size) {
 }
 
 // A texel of the draw multiplied by the draw color and mixed toward the flash color by its alpha, which a shape paints with its border, since shapes never flash.
-vec4 haylen_tint(vec4 texel) {
+mediump vec4 haylen_tint(mediump vec4 texel) {
+    mediump vec4 tone = color;
 #ifdef HAYLEN_SHAPE
-    return haylen_shape_paint(texel * color);
+    return haylen_shape_paint(texel * tone);
 #else
-    vec4 shaded = texel * color;
-    shaded.rgb = mix(shaded.rgb, haylen_flash.rgb, haylen_flash.a);
+    mediump vec4 flash = haylen_flash;
+    mediump vec4 shaded = texel * tone;
+    shaded.rgb = mix(shaded.rgb, flash.rgb, flash.a);
     return shaded;
 #endif
 }
@@ -515,8 +557,17 @@ vec4 haylen_sprite(vec2 point) {
 }
 
 // The sprite at the texture coordinate of the draw, which is how sprites, meshes and shapes draw. The coordinate moves linearly across the draw and the move inside the source only stops it, so the texture takes the mip level from the coordinate itself, the level that `haylen_texture` picks for it, without the lookup by gradients. A draw of the white texture skips the lookup, and the lookup of a batch, which picks one of its textures, takes the slopes of the coordinate.
-vec4 haylen_draw_sprite() {
-    vec4 texel = vec4(1.0);
+mediump vec4 haylen_draw_sprite() {
+    mediump vec4 texel = vec4(1.0);
+#if defined(HAYLEN_DIRECT)
+#if defined(HAYLEN_MESH)
+    texel = texture(sampler2D(sprite_texture, sprite_sampler), uv);
+#elif defined(HAYLEN_SHAPE)
+    texel = texture(sampler2D(sprite_texture, sprite_sampler), clamp(uv, 0.0, 1.0));
+#else
+    texel = texture(sampler2D(sprite_texture, sprite_sampler), clamp(uv, haylen_inset.xy, haylen_inset.zw));
+#endif
+#elif !defined(HAYLEN_SOLID)
     if (haylen_texture_form < 2.5) {
 #ifdef HAYLEN_BATCH
         texel = haylen_texture_grad(haylen_inside(uv), dFdx(uv), dFdy(uv));
@@ -524,6 +575,7 @@ vec4 haylen_draw_sprite() {
         texel = texture(sampler2D(sprite_texture, sprite_sampler), haylen_draw_point(haylen_texture_size()));
 #endif
     }
+#endif
     return haylen_tint(texel);
 }
 

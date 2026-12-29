@@ -65,6 +65,8 @@ const std::array<std::string_view, 32> RendererState2D::kBoxVariants{
 
 const std::array<std::string_view, 4> RendererState2D::kBoxShadowVariants{"box_shadow", "box_shape_shadow", "box_shadow_lit", "box_shape_shadow_lit"};
 const std::array<std::string_view, 6> RendererState2D::kBatchVariants{"sprite_batch8", "sprite_batch4", "sprite_batch2", "sprite_batch8_lit", "sprite_batch4_lit", "sprite_batch2_lit"};
+
+const std::array<std::array<std::string_view, 2>, 3> RendererState2D::kFastVariants{{{"sprite_direct", "sprite_solid"}, {"mesh_direct", "mesh_solid"}, {"shape_direct", "shape_solid"}}};
 // clang-format on
 
 // The vertex layouts below read these records at fixed offsets.
@@ -845,6 +847,8 @@ DrawItem2D& RendererState2D::addInstances(Program2D program, const DrawOrder2D& 
         scaleCoverage(std::span(instances).subspan(item.first), program, order.distortion);
     }
 
+    item.even = program == Program2D::Shape && std::ranges::all_of(data, &GpuInstance2D::isEvenShape);
+
     if (program != Program2D::Shape && program != Program2D::Box && program != Program2D::BoxShadow) {
         stats.sprites += program == Program2D::Recolor || program == Program2D::Effect || program == Program2D::GradientText ? data.size() / 2 : data.size();
     }
@@ -1410,7 +1414,7 @@ void RendererState2D::loadPrograms() {
     }
 }
 
-// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, and every other program has one.
+// The box programs name a variant for each set of their features, the batches one for each number of textures, the image blends and the backdrops of groups one with the color matrix of a filter and one without, the sprites, the meshes and the shapes two more for the draws outside every fade, and every other program has one.
 std::string_view RendererState2D::getProgramName(Program2D program, bool lit, std::uint8_t features) {
     const std::size_t half = lit ? 1U : 0U;
     if (program == Program2D::Box) {
@@ -1435,6 +1439,15 @@ std::string_view RendererState2D::getProgramName(Program2D program, bool lit, st
 
     if ((features & GlassDraw2D::kPolygonFeature) != 0 && program == Program2D::Glass) {
         return "glass_mesh";
+    }
+
+    if (features != 0 && (program == Program2D::Sprite || program == Program2D::Mesh || program == Program2D::Shape)) {
+        if (lit) {
+            throw std::logic_error("The programs of draws outside every fade have no version for lit canvases.");
+        }
+
+        const auto& [direct, solid] = kFastVariants[program == Program2D::Sprite ? 0U : (program == Program2D::Mesh ? 1U : 2U)];
+        return features == kSolidFeature ? solid : direct;
     }
 
     const ProgramSource& source = kPrograms[static_cast<std::size_t>(program)];

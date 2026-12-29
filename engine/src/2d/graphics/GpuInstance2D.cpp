@@ -166,6 +166,11 @@ void GpuInstance2D::fadeShape(float amount) noexcept {
     *this = std::bit_cast<GpuInstance2D>(record);
 }
 
+bool GpuInstance2D::isEvenShape() const noexcept {
+    const ShapeRecord record = std::bit_cast<ShapeRecord>(*this);
+    return record.form[3] != kEllipseFlag || record.halfSize[0] == record.halfSize[1];
+}
+
 bool GpuInstance2D::isPlainGlyph() const noexcept {
     return parameters[0] == 0 && parameters[1] == 0 && parameters[3] == 0 && (flash >> 24U) == 0;
 }

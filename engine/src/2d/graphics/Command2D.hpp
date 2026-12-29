@@ -32,6 +32,7 @@ struct Command2D {
     std::uint32_t cornerFirst = 0;
     std::uint32_t cornerCount = 0;
     std::uint8_t features = 0;
+    bool even = false;
 };
 
 } // namespace haylen::graphics2d

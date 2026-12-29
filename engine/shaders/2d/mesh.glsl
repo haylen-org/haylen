@@ -10,3 +10,4 @@ void main() {
 
 @program mesh haylen_vs mesh_fs
 @variants mesh mesh [lit]
+@variants mesh mesh (direct|solid)

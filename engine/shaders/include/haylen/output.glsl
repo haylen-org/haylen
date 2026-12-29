@@ -15,7 +15,11 @@ layout(binding=6) uniform haylen_draw_params {
 
 in vec2 haylen_output_point;
 
-float haylen_fade() {
+// A program of the engine for draws outside every fade defines `HAYLEN_UNFADED`, since a modest GPU pays for a branch that no draw takes.
+mediump float haylen_fade() {
+#ifdef HAYLEN_UNFADED
+    return 1.0;
+#else
     if (haylen_fade_count < 0.5) {
         return 1.0;
     }
@@ -28,6 +32,7 @@ float haylen_fade() {
         fade *= second.x * second.y * second.z * second.w;
     }
     return fade;
+#endif
 }
 @end
 
@@ -36,21 +41,21 @@ float haylen_fade() {
 @include_block haylen_draw
 flat in float haylen_output_premultiply;
 
-// Tints the result, and fades it by the coverage of a shape and by the fade of the draw.
-vec4 haylen_output_shade(vec4 result) {
-    float share = haylen_fade();
+// Tints the result, and fades it by the coverage of a shape and by the fade of the draw. Colors and coverages take the medium precision that a modest GPU computes twice as fast, while points and distances keep the full one.
+mediump vec4 haylen_output_shade(mediump vec4 result) {
+    mediump vec4 shade = haylen_draw_tint;
+    mediump float share = haylen_fade();
 #ifdef HAYLEN_SHAPE
     share *= haylen_shape_cover().x;
 #endif
     if (haylen_output_premultiply > 1.5) {
-        vec4 tint = vec4(haylen_draw_tint.rgb * haylen_draw_tint.a, haylen_draw_tint.a);
-        return result * tint * share;
+        return result * vec4(shade.rgb * shade.a, shade.a) * share;
     }
-    vec4 tinted = result * haylen_draw_tint;
+    mediump vec4 tinted = result * shade;
     return vec4(tinted.rgb, tinted.a * share);
 }
 
-vec3 haylen_output_color(vec4 result) {
+mediump vec3 haylen_output_color(mediump vec4 result) {
     bool premultiply = haylen_output_premultiply > 0.5 && haylen_output_premultiply < 1.5;
     return premultiply ? result.rgb * result.a : result.rgb;
 }
@@ -94,9 +99,9 @@ void haylen_output(vec4 result) {
 #else
 out vec4 frag_color;
 
-void haylen_output(vec4 result) {
-    result = haylen_output_shade(result);
-    frag_color = vec4(haylen_output_color(result), result.a);
+void haylen_output(mediump vec4 result) {
+    mediump vec4 shaded = haylen_output_shade(result);
+    frag_color = vec4(haylen_output_color(shaded), shaded.a);
 }
 #endif
 @end

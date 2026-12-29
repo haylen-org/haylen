@@ -15,6 +15,7 @@ layout(binding=0) uniform haylen_vs_params {
     float haylen_premultiply;
     // The size of the viewport of the pass in pixels, which turns lengths of the canvas into pixels.
     vec2 haylen_viewport;
+    vec2 haylen_half_texel;
 };
 
 in vec2 corner;
@@ -414,6 +415,15 @@ void main() {
     vec2 point = box_point;
     vec2 half_size = box_size.xy;
     vec4 edges = box_edges;
+
+    // Most pixels of a large box lie in its core, past the border, the corners and the fade of the edge, where the background covers them whole, so they skip the distance to the edge.
+    vec2 corners = vec2(max(max(box_corners_x.x, box_corners_x.y), max(box_corners_x.z, box_corners_x.w)), max(max(box_corners_y.x, box_corners_y.y), max(box_corners_y.z, box_corners_y.w)));
+    vec2 core = half_size - corners - 0.5 * box_size.z;
+    if (point.x > edges.w - core.x && point.x < core.x - edges.y && point.y > edges.x - core.y && point.y < core.y - edges.z) {
+        haylen_output(box_fill_color(point));
+        return;
+    }
+
     float outer_distance = box_distance(point, half_size, box_corners_x, box_corners_y);
     float beyond = box_cover(outer_distance + 2.0 * min(half_size.x, half_size.y));
     float outer = max(box_cover(outer_distance) - beyond, 0.0);

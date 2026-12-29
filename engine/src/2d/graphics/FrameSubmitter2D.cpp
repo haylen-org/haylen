@@ -243,7 +243,7 @@ void FrameSubmitter2D::appendCanvas(const std::vector<std::uint32_t>& order, boo
 }
 
 void FrameSubmitter2D::append(const DrawItem2D& item) {
-    Command2D command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .bufferDraw = item.bufferDraw, .transform = item.transform, .tint = item.tint, .count = item.count, .cornerFirst = item.cornerFirst, .cornerCount = item.cornerCount, .features = item.features};
+    Command2D command{.program = item.program, .blend = item.blend, .clip = item.clip, .fade = item.fade, .shade = item.shade, .texture = item.texture, .batch = item.batch, .bufferDraw = item.bufferDraw, .transform = item.transform, .tint = item.tint, .count = item.count, .cornerFirst = item.cornerFirst, .cornerCount = item.cornerCount, .features = item.features, .even = item.even};
 
     if (item.bufferDraw >= 0) {
         command.first = 0;
@@ -274,6 +274,7 @@ void FrameSubmitter2D::append(const DrawItem2D& item) {
         const bool mergeable = !single && previous.batch == nullptr && command.batch == nullptr && previous.bufferDraw < 0 && command.bufferDraw < 0 && previous.first + previous.count == command.first;
         if (sameState && mergeable) {
             previous.count += command.count;
+            previous.even = previous.even && command.even;
             return;
         }
     }
@@ -421,7 +422,7 @@ void FrameSubmitter2D::drawField(const Canvas2D& canvas, const MetaballDraw2D& d
     const BoundImage kernel = getBoundImage(*state.metaball.getResource());
     beginDraws(draw.field.layout);
     state.getGpu().applyPipeline(state.getPipeline(Program2D::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Additive), PassTarget2D::Offscreen, passLayout));
-    applyUniforms(transformed(projection(canvas.view, canvas.viewSize), draw.transform), graphics::BlendMode::Type::Additive, draw.field.getSize());
+    applyUniforms(transformed(projection(canvas.view, canvas.viewSize), draw.transform), graphics::BlendMode::Type::Additive, draw.field.getSize(), {1.0F, 1.0F});
     applyDraw(0, {}, kernel.form);
 
     gpu::Device::Bindings bindings;
@@ -572,6 +573,17 @@ void FrameSubmitter2D::countGroup(const graphics::Texture& image, const Draws& d
 
 std::uint8_t FrameSubmitter2D::getBlend(const Command2D& command, const Draws& draws) noexcept {
     return draws.counts ? RendererState2D::kOverdrawBlend : static_cast<std::uint8_t>(command.blend);
+}
+
+// Most of what fills a screen is a texture or a color outside every fade, which programs without the other steps draw.
+std::uint8_t FrameSubmitter2D::getFeatures(const Command2D& command, PassTarget2D pass, TextureForm form) const noexcept {
+    const bool fills = command.program == Program2D::Sprite || command.program == Program2D::Mesh || command.program == Program2D::Shape;
+    if (!fills || pass == PassTarget2D::LitScene || command.fade != 0 || form == TextureForm::PixelArt) {
+        return command.features;
+    }
+
+    const bool solid = form == TextureForm::White && (command.program != Program2D::Shape || command.even);
+    return solid ? RendererState2D::kSolidFeature : RendererState2D::kDirectFeature;
 }
 
 // Counted draws read white wherever they would read an image that the frame never drew.
@@ -1240,7 +1252,7 @@ void FrameSubmitter2D::drawPostMaterial(std::size_t shadeIndex, const GraphImage
     const Shade2D& shade = state.shades[shadeIndex];
     const BoundImage bound = getBoundImage(image);
     state.getGpu().applyPipeline(state.getMaterialPipeline(*shade.material, Program2D::Sprite, static_cast<std::uint8_t>(graphics::BlendMode::Type::Premultiplied), pass, passLayout));
-    applyUniforms(gpu::SurfaceTurn::turnClip(projection(math::Transform2D::identity(), {1.0F, 1.0F}), state.getGpu().getPassTurns()), graphics::BlendMode::Type::Premultiplied, image.getSize());
+    applyUniforms(gpu::SurfaceTurn::turnClip(projection(math::Transform2D::identity(), {1.0F, 1.0F}), state.getGpu().getPassTurns()), graphics::BlendMode::Type::Premultiplied, image.getSize(), image.getSize());
     applyDraw(0, {}, bound.form);
     applyShade(shade, pass, Program2D::Sprite, graphics::BlendMode::Type::Premultiplied);
 
@@ -1303,6 +1315,7 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
     math::Transform2D currentTransform{};
     math::Color currentTint = math::Color::white();
     TextureForm currentForm = TextureForm::Levels;
+    math::Vec2 currentSize{};
     std::optional<std::uint32_t> checkedClip;
     bool clipShows = true;
 
@@ -1363,8 +1376,9 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
             continue;
         }
 
+        const TextureForm form = getTextureForm(*command.texture, command.program == Program2D::Batch);
         const std::uint8_t blend = getBlend(command, draws);
-        const gpu::Device::Pipeline pipeline = shade.material != nullptr ? state.getMaterialPipeline(*shade.material, command.program, blend, pass, passLayout) : state.getPipeline(command.program, blend, pass, passLayout, command.features);
+        const gpu::Device::Pipeline pipeline = shade.material != nullptr ? state.getMaterialPipeline(*shade.material, command.program, blend, pass, passLayout) : state.getPipeline(command.program, blend, pass, passLayout, getFeatures(command, pass, form));
         const bool fresh = pipeline.id != currentPipeline.id;
         if (fresh) {
             state.getGpu().applyPipeline(pipeline);
@@ -1372,14 +1386,15 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
             currentClip.reset();
         }
 
-        const TextureForm form = getTextureForm(*command.texture, command.program == Program2D::Batch);
-        if (fresh || command.transform != currentTransform || command.tint != currentTint || command.fade != currentFade || form != currentForm) {
-            applyUniforms(placed, command.blend, passRect.getSize());
+        const math::Vec2 size{static_cast<float>(command.texture->getWidth()), static_cast<float>(command.texture->getHeight())};
+        if (fresh || size != currentSize || command.transform != currentTransform || command.tint != currentTint || command.fade != currentFade || form != currentForm) {
+            applyUniforms(placed, command.blend, passRect.getSize(), size);
             applyDraw(command.fade, command.transform, form, command.tint);
             currentTransform = command.transform;
             currentTint = command.tint;
             currentFade = command.fade;
             currentForm = form;
+            currentSize = size;
         }
 
         if (fresh || command.shade != currentShade) {
@@ -1769,7 +1784,7 @@ void FrameSubmitter2D::drawGlass(const Canvas2D& canvas, const Command2D& comman
     state.getGpu().applyPipeline(shade.material != nullptr ? state.getMaterialPipeline(*shade.material, Program2D::Glass, blend, pass, passLayout) : state.getPipeline(Program2D::Glass, blend, pass, passLayout, draw.polygon ? GlassDraw2D::kPolygonFeature : 0));
     applyClip(canvas, command.clip, draws.rect);
     const BoundImage behind = draws.counts ? getWhite() : getBoundImage(draw.behind);
-    applyUniforms(matrix, command.blend, draws.rect.getSize());
+    applyUniforms(matrix, command.blend, draws.rect.getSize(), behind.size);
     applyDraw(command.fade, command.transform, behind.form, command.tint);
     applyShade(shade, pass, Program2D::Glass, command.blend);
 
@@ -1887,10 +1902,10 @@ void FrameSubmitter2D::applyTurn() {
 }
 
 // The viewport of a pass whose images are turned a quarter takes the width of the window as its height.
-void FrameSubmitter2D::applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport) {
+void FrameSubmitter2D::applyUniforms(const Matrix& matrix, graphics::BlendMode::Type blend, math::Vec2 viewport, math::Vec2 textureSize) {
     const bool across = (state.getGpu().getPassTurns() & 1) != 0;
     const std::array<float, 2> pixels = across ? std::array{viewport.y, viewport.x} : std::array{viewport.x, viewport.y};
-    const VertexParams params{.viewProjection = matrix, .premultiply = static_cast<float>(RendererState2D::getOutputColors(blend)), .viewport = pixels};
+    const VertexParams params{.viewProjection = matrix, .premultiply = static_cast<float>(RendererState2D::getOutputColors(blend)), .viewport = pixels, .halfTexel = {0.5F / textureSize.x, 0.5F / textureSize.y}};
     applyBlock(RendererState2D::kVertexBlock, params);
 }
 

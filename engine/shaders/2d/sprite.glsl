@@ -27,3 +27,4 @@ void main() {
 
 @program sprite haylen_vs sprite_fs
 @variants sprite [batch2|batch4|batch8] [lit]
+@variants sprite (direct|solid)

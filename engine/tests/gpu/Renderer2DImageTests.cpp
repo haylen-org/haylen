@@ -197,6 +197,18 @@ class GpuRenderer2DTest : public ::testing::TestWithParam<Api> {
     // The pixels by which two images of a drawing that other triangles made may move apart. A GPU moves the corners of a triangle onto a grid of steps in each pixel, 16 at least with the graphics API that asks for the fewest, each by up to half a step.
     static constexpr float kSnapping = 1.0F / 16.0F;
 
+    // How many channels of two images of one drawing lie further apart than rounding takes them.
+    [[nodiscard]] static int countDifferences(const graphics::Image& drawn, const graphics::Image& wanted) {
+        const std::span<const std::uint8_t> got = drawn.getPixels();
+        const std::span<const std::uint8_t> kept = wanted.getPixels();
+        int differences = 0;
+        for (std::size_t index = 0; index < kept.size(); ++index) {
+            differences += std::abs(static_cast<float>(got[index]) - static_cast<float>(kept[index])) > kRounding ? 1 : 0;
+        }
+
+        return differences;
+    }
+
     // How many pixels of a drawing lie further from those of the same drawing through other triangles than the snapping of the corners moves them, by the steps of the colors to the pixels beside, above and below them.
     [[nodiscard]] static int countStrays(const graphics::Image& drawn, const graphics::Image& wanted) {
         const std::span<const std::uint8_t> got = drawn.getPixels();
@@ -995,6 +1007,46 @@ TEST_P(GpuRenderer2DTest, FadesDrawsTowardTheEdgesOfTheirFades) {
         renderer.popClip();
     });
     // clang-format on
+}
+
+// Draws outside every fade take programs without the steps that few draws need, and draw the same pixels as inside a fade that covers them whole, where the programs with every step draw them.
+TEST_P(GpuRenderer2DTest, DrawsTheSamePixelsOutsideAFadeAsInsideOneThatCoversThem) {
+    graphics::Image sheet(16, 16, math::Color::white());
+    for (int y = 0; y < 16; ++y) {
+        for (int x = 0; x < 16; ++x) {
+            sheet.setPixel(x, y, (x / 2 + y / 2) % 2 == 0 ? math::Color{1.0F, 0.42F, static_cast<float>(x) / 16.0F, 1.0F} : math::Color{0.3F, static_cast<float>(y) / 16.0F, 0.77F, 0.6F});
+        }
+    }
+
+    const graphics::Texture texture = fixture->engine().getGraphics().createTexture(std::move(sheet), {.filter = graphics::Texture::Filter::Linear});
+    std::array<std::optional<graphics::Image>, 2> images;
+    for (std::size_t index = 0; index < images.size(); ++index) {
+        // clang-format off
+        readScene("fast draws", [&texture, faded = index == 1](core::Engine&, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+            renderer.beginTarget(into, topLeft(), {.clear = math::Color::fromHex(0x1B2A3AFFU)});
+            if (faded) {
+                renderer.pushFade({-512.0F, -512.0F, 1152.0F, 1152.0F}, {.length = 1.0F, .left = 1.0F, .top = 1.0F, .right = 1.0F, .bottom = 1.0F});
+            }
+
+            renderer.drawRect({4.0F, 4.0F, 28.0F, 20.0F}, math::Color::fromHex(0xE8A33DB0U));
+            renderer.draw({.texture = texture, .source = {4.0F, 4.0F, 8.0F, 8.0F}, .position = {52.0F, 16.0F}, .size = {27.0F, 23.0F}, .rotation = 0.4F, .flash = {1.0F, 1.0F, 1.0F, 0.4F}});
+            renderer.draw({.texture = texture, .position = {88.0F, 16.0F}, .size = {9.0F, 7.0F}, .color = math::Color::fromHex(0x80C0FFC0U), .flip = {.horizontal = true, .diagonal = true}});
+            renderer.draw({.texture = texture, .position = {112.0F, 16.0F}, .size = {24.0F, 24.0F}, .order = {.blend = graphics::BlendMode::Type::Multiply}});
+            renderer.drawShape({.bounds = {4.0F, 32.0F, 56.0F, 36.0F}, .radii = {2.0F, 6.0F, 12.0F, 0.0F}, .rotation = 0.1F, .color = math::Color::fromHex(0x2A9D8FC0U), .borderWidth = 3.0F, .borderColor = math::Color::fromHex(0xF1FAEEA0U)});
+            renderer.drawCircle({82.0F, 48.0F}, 15.0F, math::Color::fromHex(0x4FA3E0FFU));
+            renderer.drawRing({112.0F, 48.0F}, 13.0F, 4.0F, math::Color::fromHex(0xF2F2F2FFU));
+            renderer.drawArc({20.0F, 88.0F}, 14.0F, 5.0F, 0.3F, 4.0F, math::Color::fromHex(0xD9534FFFU));
+            renderer.drawEllipse({56.0F, 88.0F}, {18.0F, 9.0F}, math::Color::fromHex(0xB07CC6FFU));
+            renderer.drawPolygon(std::array<math::Vec2, 3>{{{84.0F, 74.0F}, {104.0F, 102.0F}, {78.0F, 98.0F}}}, math::Color::fromHex(0xF5D547CCU));
+            if (faded) {
+                renderer.popFade();
+            }
+        }, images[index]);
+        // clang-format on
+        ASSERT_TRUE(images[index].has_value());
+    }
+
+    EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
 // The image of a group and the content of a clip with rounded corners, which composite premultiplied colors, fade toward the edge of a fade as a plain draw does, instead of keeping their colors while their alpha drops, which would add them up toward white.

@@ -49,6 +49,9 @@ struct DrawItem2D {
     // The features of the variant of the program that draws it, which boxes, the batches of several textures and the images of groups with a filter take.
     std::uint8_t features = 0;
 
+    // Whether every shape is known to be a rectangle or a circle, which the smaller program of shapes draws.
+    bool even = false;
+
     // Orders draws by layer, shifted by the layer offset in effect, and inside a layer by depth or by the y the draw stands on, moved by its sort offset, when the canvas sorts that way.
     [[nodiscard]] static std::uint64_t makeKey(const DrawOrder2D& order, int layerOffset, Renderer2D::SortMode mode, float standingY) noexcept;
 
