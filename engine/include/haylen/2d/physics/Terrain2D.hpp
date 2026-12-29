@@ -7,6 +7,7 @@
 
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionFilter2D.hpp"
+#include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Explosion2D.hpp"
 #include "haylen/2d/physics/PhysicsMaterial2D.hpp"
 #include "haylen/math/Circle2D.hpp"
@@ -17,7 +18,7 @@ namespace haylen::physics2d {
 
 class PhysicsWorld2D;
 
-// Destructible ground stored as a grid of samples from 0 (empty) to 255 (solid), which bitmaps and polygons fill and which shapes and explosions carve. The solid areas become chain loops on one static body per chunk, traced with marching squares, and the points between hard samples relax within half a cell, so ground of hard samples follows its slopes instead of the steps of its cells, and `update` rebuilds only the chunks that changed. The terrain owns its bodies and must go before its world.
+// Destructible ground stored as a grid of samples from 0 (empty) to 255 (solid), which bitmaps and polygons fill and which shapes and explosions carve. The solid areas become chains on one static body per chunk, traced with marching squares, without the edges that two chunks share inside the ground, so bodies slide over them, and the points between hard samples relax within half a cell, so ground of hard samples follows its slopes instead of the steps of its cells, and `update` rebuilds only the chunks that changed. The terrain owns its bodies and must go before its world.
 class Terrain2D final {
   public:
     // The most samples of a terrain.
@@ -114,6 +115,7 @@ class Terrain2D final {
 
     void rebuild(std::size_t index);
     [[nodiscard]] Span spanOf(std::size_t index) const noexcept;
+    void addChains(const std::vector<math::Vec2>& outline, const math::Rect2D& area, const Span& span, CollisionShape2D::Compound& compound) const;
     // Simplifies an outline while keeping the points where it meets the chunk edge, so neighboring chunks still meet.
     [[nodiscard]] std::vector<math::Vec2> simplify(const std::vector<math::Vec2>& outline, const math::Rect2D& area) const;
     [[nodiscard]] std::vector<math::Vec2> smooth(const std::vector<math::Vec2>& outline, const math::Rect2D& area, std::span<const float> field, int width) const;

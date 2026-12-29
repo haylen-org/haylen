@@ -72,6 +72,23 @@ TEST_F(Destruction2DTest, TerrainBuildsChainsFromFilledShapes) {
     EXPECT_NEAR(ball.getPosition().y, 94.0F, 1.5F);
 }
 
+// A crate without friction slides over the ground of several chunks at its speed, since the edges between the chunks lie inside the ground.
+TEST_F(Destruction2DTest, CratesSlideOverTheSeamsOfTheChunks) {
+    Terrain2D terrain(world, {.columns = 257, .rows = 65, .cellSize = 4.0F});
+    terrain.fill(std::vector<math::Vec2>{{0.0F, 102.0F}, {1024.0F, 102.0F}, {1024.0F, 256.0F}, {0.0F, 256.0F}});
+    terrain.update();
+    const Body2D box = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{20.0F, 20.0F}}), .material = {.friction = 0.0F}, .position = {60.0F, 91.5F}, .linearVelocity = {300.0F, 0.0F}});
+    float highest = box.getPosition().y;
+    for (int step = 0; step < 150; ++step) {
+        world.step(1.0F / 60.0F);
+        highest = std::min(highest, box.getPosition().y);
+    }
+
+    EXPECT_NEAR(box.getLinearVelocity().x, 300.0F, 3.0F);
+    EXPECT_GT(highest, 90.5F);
+    EXPECT_GT(box.getPosition().x, 780.0F);
+}
+
 TEST_F(Destruction2DTest, CarvingRebuildsOnlyTheChunksItTouches) {
     Terrain2D terrain(world, {.columns = 129, .rows = 65, .cellSize = 4.0F, .chunkSize = 32});
     std::vector<std::uint8_t> solid(129U * 65U, 0);

@@ -252,7 +252,7 @@ void Terrain2D::rebuild(std::size_t index) {
 
     CollisionShape2D::Compound compound;
     for (const std::vector<math::Vec2>& outline : chunk.outlines) {
-        compound.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline, .loop = true})});
+        addChains(outline, area, span, compound);
     }
 
     // The body stays while its chunk holds ground, so it keeps what the app set on it.
@@ -263,6 +263,49 @@ void Terrain2D::rebuild(std::size_t index) {
     }
 
     chunk.body = world.addBody({.type = Body2D::Type::Static, .shape = std::move(shape), .material = options.material, .filter = options.filter});
+}
+
+// Both chunks at an edge that they share hold the ground on it, so that part of an outline lies inside the ground, where a body that slides over the joint would catch on it. It stays out of the collision, and what is left of the outline becomes open chains.
+void Terrain2D::addChains(const std::vector<math::Vec2>& outline, const math::Rect2D& area, const Span& span, CollisionShape2D::Compound& compound) const {
+    const float epsilon = options.cellSize * 1e-3F;
+    // clang-format off
+    const auto isShared = [&](math::Vec2 from, math::Vec2 to) {
+        const auto lieOn = [epsilon](float first, float second, float line) { return std::fabs(first - line) < epsilon && std::fabs(second - line) < epsilon; };
+        const bool across = (span.firstColumn > 0 && lieOn(from.x, to.x, area.getLeft())) || (span.lastColumn < options.columns - 1 && lieOn(from.x, to.x, area.getRight()));
+        const bool along = (span.firstRow > 0 && lieOn(from.y, to.y, area.getTop())) || (span.lastRow < options.rows - 1 && lieOn(from.y, to.y, area.getBottom()));
+        return across || along;
+    };
+    // clang-format on
+    const std::size_t count = outline.size();
+    std::vector<bool> shared(count);
+    for (std::size_t edge = 0; edge < count; ++edge) {
+        shared[edge] = isShared(outline[edge], outline[(edge + 1) % count]);
+    }
+
+    const auto cut = std::ranges::find(shared, true);
+    if (cut == shared.end()) {
+        compound.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = outline, .loop = true})});
+        return;
+    }
+
+    // The walk starts past a shared edge, so no chain wraps around the start of the outline.
+    const auto first = static_cast<std::size_t>(cut - shared.begin()) + 1;
+    std::vector<math::Vec2> points;
+    for (std::size_t step = 0; step < count; ++step) {
+        const std::size_t edge = (first + step) % count;
+        if (!shared[edge]) {
+            points.push_back(outline[edge]);
+        } else if (!points.empty()) {
+            points.push_back(outline[edge]);
+            // A sliver between two shared edges holds nothing up.
+            if (math::Geometry2D::bounds(points).getSize().getLength() < options.cellSize * 0.25F) {
+                points.clear();
+                continue;
+            }
+
+            compound.children.push_back({.shape = CollisionShape2D::make(CollisionShape2D::Chain{.points = std::exchange(points, {})})});
+        }
+    }
 }
 
 // A point traced between two hard samples, one empty and one solid, lies in the middle of their cell edge whatever the true ground there, so it may move up to half a cell. A point between softer samples lies where they put the ground, and a point on the edge of the chunk keeps the chunks beside it joined, so neither moves.
