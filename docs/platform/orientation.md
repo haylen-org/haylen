@@ -27,7 +27,21 @@ The engine follows the official rule of both systems. The `Info.plist` of an iPa
 
 An app of `"any"` lays out in every window as its shape asks, so the engine never fits it or covers it.
 
-The engine reads the shape of the window from the system. On an iPad it compares the window with its screen. On Android the activity reports whether the system leaves the shape free, from its API level, the API level that the app targets, the smallest width of the display and the category of the app, and whether the window fills the display, from the metrics of Jetpack WindowManager. A foldable device that opens its large screen changes both at once.
+The engine reads the shape of the window from the system. On the web a phone or a tablet leaves it free, while the window of a computer keeps the scaling of the app in every shape. On an iPad it compares the window with its screen. On Android the activity reports whether the system leaves the shape free, from its API level, the API level that the app targets, the smallest width of the display and the category of the app, and whether the window fills the display, from the metrics of Jetpack WindowManager. A foldable device that opens its large screen changes both at once.
+
+## Playing without turning
+
+A web page cannot turn the screen of a phone whose rotation is locked, and the browser inside another app may never turn. So the turn screen of a page has the button `Play anyway`. In a browser that locks the screen, such as Chrome on Android, the page goes fullscreen and turns the app for the person. In any other browser the screen goes away and the app plays in the window as it is, with its whole design in the middle and the clear color around it. The turn screen comes back only once the app asks for another orientation.
+
+An app that must not play that way hides the button in the `loader.css` of its [web page](../tools/distribution.md#changing-the-splash):
+
+```css
+#turn-play {
+    display: none;
+}
+```
+
+A page that hosts the runtime by itself calls `Module.haylen.playAnyway()` from its own button.
 
 ## Locking the orientation
 
@@ -54,7 +68,7 @@ end)
 | Android phone | The activity takes the orientation, and the promise resolves. An activity that the system creates again while the app runs takes it too. |
 | Android large screen | Android ignores it for an app that is no game, so the promise rejects. The lock holds once a foldable device closes and shows the app on its small screen. |
 | Android TV | The screen stays in landscape, so the promise rejects. |
-| Web | The Screen Orientation API locks a fullscreen page on a phone or a tablet, and the promise rejects where the browser refuses it. A phone or a tablet that holds the page the other way shows the turn screen of the page until the person turns it, while the app runs under it. |
+| Web | The Screen Orientation API locks a fullscreen page on a phone or a tablet, and the promise rejects where the browser refuses it. A phone or a tablet that holds the page the other way shows the turn screen of the page until the person turns it or [plays anyway](#playing-without-turning), while the app runs under it. |
 | Desktops, Mac Catalyst, Apple TV and Apple Vision Pro | The window does not turn, so the promise rejects. |
 
 The lock `'any'` lets the window turn freely again, and resolves at once on iPhones, iPads and Android. A rejection logs its reason once and never stops the app.

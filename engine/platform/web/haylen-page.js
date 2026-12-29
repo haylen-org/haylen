@@ -4660,7 +4660,7 @@ class HaylenNotices {
     }
 }
 
-// The orientation of the app is its lock, which the engine declares from the `orientation` of `haylen.json` as the app starts and which `window.lockOrientationAsync` changes, as 0 for landscape, 1 for portrait and 2 for any. A phone or a tablet turns the screen for a native app, but a browser locks it only where the Screen Orientation API allows, which usually means a fullscreen page, so a handheld page held the other way shows the turn screen of the page shell until the device turns, while the app runs under it.
+// The orientation of the app is its lock, which the engine declares from the `orientation` of `haylen.json` as the app starts and which `window.lockOrientationAsync` changes, as 0 for landscape, 1 for portrait and 2 for any. A phone or a tablet turns the screen for a native app, but a browser locks it only where the Screen Orientation API allows, which usually means a fullscreen page, so a handheld page held the other way shows the turn screen of the page shell until the device turns or the person plays without turning, while the app runs under it with its whole design in the window.
 class HaylenOrientation {
     static kNames = ["landscape", "portrait", "any"];
 
@@ -4669,6 +4669,8 @@ class HaylenOrientation {
         this.wanted = 2;
         this.handheld = page.device.handheld;
         this.turnShown = false;
+        // The person plays in the shape that the device has, such as on a phone whose system keeps it upright, until the app asks for another orientation.
+        this.keptShape = false;
     }
 
     // The screen counts as portrait or landscape by the Screen Orientation API, or by the shape of the page where the browser lacks it.
@@ -4679,7 +4681,7 @@ class HaylenOrientation {
 
     updateTurnScreen() {
         const wanted = this.wanted;
-        const turn = wanted !== 2 && this.handheld.matches && HaylenOrientation.current() !== wanted;
+        const turn = wanted !== 2 && !this.keptShape && this.handheld.matches && HaylenOrientation.current() !== wanted;
         if (turn === this.turnShown) {
             return;
         }
@@ -4715,7 +4717,17 @@ class HaylenOrientation {
         }
     }
 
+    // Takes the turn screen away for a person who does not turn the device. A browser that locks the screen turns the app for them once the page is fullscreen, which only an input of the person allows, and in any other one the app plays in the window as it is.
+    async playAnyway() {
+        const lockable = typeof screen.orientation?.lock === "function";
+        const entered = lockable && (await this.page.fullscreen.apply(true, "")).state === "granted";
+        const locked = entered && (await this.apply()).state === "granted";
+        this.keptShape = !locked;
+        this.updateTurnScreen();
+    }
+
     lock(id, value) {
+        this.keptShape = this.keptShape && value === this.wanted;
         this.wanted = value;
         this.page.gated.settle(id, () => this.apply());
     }
@@ -7422,6 +7434,7 @@ class HaylenPage {
     // The API of the runtime that the page and the web modules of plugins use.
     installApi(haylen) {
         haylen.openLink = (url) => this.bridge.openLink(url);
+        haylen.playAnyway = () => this.screenOrientation.playAnyway();
         haylen.createPluginContext = (id, parameters, userActivation) => this.plugins.createContext(id, parameters, userActivation);
         haylen.nativePlugins = () => this.plugins.ids();
         this.editor = this.worker !== null ? new HaylenWorkerEditor(this.worker, this.editorExtensions) : new HaylenEditor(this.engine, this.editorExtensions);

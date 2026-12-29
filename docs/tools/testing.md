@@ -489,9 +489,10 @@ A phone or a tablet turns the screen for a native app, but a browser locks the o
 
 1. It builds the site of the app `engine/tests/data/web-orientation`, whose `haylen.json` takes landscape and whose keys P and A lock portrait and let the screen turn freely, and serves it.
 2. The driver `engine/tests/web/orientation-check.mjs` opens the page in a headless Chrome that emulates a phone with a touch screen held in portrait.
-3. The capability `mobileGpu` must be true, since a finger is the main input of the page. The turn screen `#turn` must show and ask for landscape, while the app logs that it goes on drawing frames under it.
+3. The capability `mobileGpu` must be true, since a finger is the main input of the page. The turn screen `#turn` must show and ask for landscape, while the app logs that it goes on drawing frames under it, with its whole design in the window.
 4. Once the phone turns to landscape, the screen must go away.
 5. After P, the screen must show again and ask for portrait, and after A it must go away.
+6. The phone turns upright and L asks for landscape again. The button `Play anyway` must take the screen away, and it must show again only once A and L asked for another orientation and for landscape.
 
 ## The plugin check of the web
 

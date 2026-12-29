@@ -1,4 +1,4 @@
-// The splash of a Haylen page and its turn screen, which the default shell of `haylen_add_app` and the loader of the web backend share with the style of `haylen-splash.css`. It follows the elements of the page by their ids: `#splash` with `#splash-logo`, which a page may leave out to show the bar alone, `#splash-progress` with `#splash-bar`, `#splash-percent`, `#splash-status`, `#splash-details` and the button `#splash-retry`, which loads the page again after a failure and which a page may leave out, and `#turn` with the empty `<svg>` of `#turn-icon`, which it draws, and `#turn-caption`, which a page may leave out to show the app as the browser holds it.
+// The splash of a Haylen page and its turn screen, which the default shell of `haylen_add_app` and the loader of the web backend share with the style of `haylen-splash.css`. It follows the elements of the page by their ids: `#splash` with `#splash-logo`, which a page may leave out to show the bar alone, `#splash-progress` with `#splash-bar`, `#splash-percent`, `#splash-status`, `#splash-details` and the button `#splash-retry`, which loads the page again after a failure and which a page may leave out, and `#turn` with the empty `<svg>` of `#turn-icon`, which it draws, and `#turn-caption`, which a page may leave out to show the app as the browser holds it, and the button `#turn-play`, which plays without turning the device and which a page may leave out.
 class HaylenSplash {
     // The symbol of the turn screen, which the turn screens of Android and Apple platforms draw with the same lines: a phone held upright with a home indicator at its bottom, between two arrows that turn it clockwise. The style of `#turn-icon` turns it a quarter for an app of landscape.
     static kTurnIcon =
@@ -21,6 +21,7 @@ class HaylenSplash {
         this.turnScreen = page.getElementById("turn");
         this.turnIcon = page.getElementById("turn-icon");
         this.turnCaption = page.getElementById("turn-caption");
+        page.getElementById("turn-play")?.addEventListener("click", () => this.haylen.playAnyway());
         this.started = false;
         this.retry?.addEventListener("click", () => location.reload());
         if (this.turnIcon !== null) {

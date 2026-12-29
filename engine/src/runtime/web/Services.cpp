@@ -66,6 +66,7 @@
 #include "runtime/web/TextInput.hpp"
 #include "runtime/web/Theme.hpp"
 #include "runtime/web/TimeZone.hpp"
+#include "runtime/web/TurnScreen.hpp"
 #include "runtime/web/VideoDecoder.hpp"
 #include "runtime/web/WebSockets.hpp"
 #include "runtime/web/WebTransports.hpp"
@@ -261,6 +262,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Page>& page
     // clang-format on
     runtime.provide(std::move(window));
     runtime.provide(port::Provision::of(deviceScreen));
+    runtime.provide(port::Provision::of(std::make_shared<TurnScreen>()));
     runtime.provide(port::Provision::of(clipboard));
     runtime.provide(port::Provision::of(std::make_shared<Notices>(page)));
     runtime.provide(port::Provision::of(gamepads));

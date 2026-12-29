@@ -28,6 +28,24 @@ class OrientationCheck {
         session.step(name, OrientationCheck.matches(state, shown, orientation));
     }
 
+    // The browser of the check locks no screen, so the button takes the turn screen away and leaves the window upright, and the next lock of the app asks again.
+    static async playAnyway(session) {
+        await OrientationCheck.hold(session, "portrait");
+        let since = session.log.length;
+        await session.pressLetter("l");
+        await session.waitForLine("locked landscape", { since });
+        await OrientationCheck.screenState(session, "shown for landscape again", true, "landscape");
+        await session.evaluate('document.getElementById("turn-play").click()');
+        await OrientationCheck.screenState(session, "hidden to play anyway", false);
+        since = session.log.length;
+        await session.pressLetter("a");
+        await session.waitForLine("lets the screen turn", { since });
+        since = session.log.length;
+        await session.pressLetter("l");
+        await session.waitForLine("locked landscape", { since });
+        await OrientationCheck.screenState(session, "shown for a new lock", true, "landscape");
+    }
+
     static async run([port, url]) {
         const session = await DevtoolsSession.attach(port);
         await session.send("Page.bringToFront");
@@ -39,6 +57,7 @@ class OrientationCheck {
             await session.stepOnLine("counts as mobile", 'The capability "mobileGpu" is true');
             await OrientationCheck.screenState(session, "shown in portrait", true, "landscape");
             await session.stepOnLine("runs under it", "The orientation check drew");
+            await session.stepOnLine("fits its design under it", 'with its design in "fit"');
             await OrientationCheck.hold(session, "landscape");
             await OrientationCheck.screenState(session, "hidden in landscape", false);
             let since = session.log.length;
@@ -49,6 +68,7 @@ class OrientationCheck {
             await session.pressLetter("a");
             await session.waitForLine("lets the screen turn", { since });
             await OrientationCheck.screenState(session, "hidden for any", false);
+            await OrientationCheck.playAnyway(session);
         }
 
         DevtoolsSession.print(session.report());
