@@ -32,7 +32,7 @@ core::Variant PropertyJson::accept(std::string_view owner, const core::TypeDescr
     }
 
     switch (kind) {
-    case Kind::Bool:
+    case Kind::Boolean:
         return value;
     case Kind::Vec2: {
         const math::Vec2 vector = value.getVec2();
