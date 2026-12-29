@@ -33,13 +33,13 @@ On the headless player the game plays itself. The file `source/tour.lua` drives 
 | Action | Keyboard and mouse | Gamepad | Touch | TV remote |
 | --- | --- | --- | --- | --- |
 | Walk, swim or steer | WASD or arrow keys | Left stick or directional pad | Floating stick on the left | Directions |
-| Look around | The mouse | Right stick | A drag beside the controls | The view turns with the walk |
+| Look around | The mouse | Right stick | A drag beside the controls | A walk to the side turns the view |
 | Jump | Space | South button | Arrow button | Select, while no prompt shows |
 | Strike | Left click or F | West button | Pole button | Play and pause |
 | Lift, stow, board, land or light | E or Enter | North button | Hand button | Select, while a prompt shows |
 | Pause | Escape or P | Start | Pause button | Menu |
 
-A line at the bottom names what the action button does at that moment. The view also turns by itself while nobody moves it: with the walk of the player, and behind the boat. The game pauses when the app leaves the foreground.
+A line at the bottom names what the action button does at that moment. The view also turns by itself while nobody moves it: with a walk to the side, and behind the boat. A walk ahead or along a diagonal stays straight, and a push of the stick that is nearly straight counts as straight. The game pauses when the app leaves the foreground.
 
 ## Rules
 

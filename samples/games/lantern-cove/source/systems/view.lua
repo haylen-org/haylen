@@ -19,8 +19,11 @@ View.stickTurn = 2.7
 
 -- The seconds without a look of the player after which the view turns by itself, and how fast it does.
 View.rest = 1.1
-View.walkTurn = 1.1
+View.walkTurn = 0.7
 View.boatTurn = 1.6
+
+-- The angles between a walk and the line straight ahead or back, from which the view starts to turn with it and at which it turns the whole way. The walk goes where the view looks, so a view that turned with every walk would bend the way of a player who goes ahead or along a diagonal into a circle.
+View.sideways = {from = math.rad(50), whole = math.rad(80)}
 
 -- The meters from the camera to the player on foot and in the boat, and the share of them that a step of zoom takes.
 View.footArm = 4.6
@@ -45,6 +48,7 @@ function View:init(cove)
     })
     self.shake = graphics3d.newCameraShake({maxAngles = m.vec3(0.03, 0.03, 0.05), maxOffset = m.vec3(0.08, 0.08, 0), decay = 2.2})
     self.idle = 0
+    self.turning = 0
     self.time = 0
 end
 
@@ -126,8 +130,14 @@ function View:readLook(dt)
     return x * speed, y * speed
 end
 
+-- How much the view turns with a walk, from -1 for a walk to the left to 1 for one to the right.
+function View.sidewaysShare(walk)
+    local angle = math.atan(math.abs(walk.x), math.abs(walk.y))
+    return walk.x * m.smoothstep(View.sideways.from, View.sideways.whole, angle)
+end
+
 -- The turn of the view by itself: with the sideways walk of the player, and behind the boat as it goes.
-function View:turnAlone(dt, across)
+function View:turnAlone(dt, walk)
     local player = self.cove.player
     if player.boat then
         if player.boat.speed < 0.8 then
@@ -137,19 +147,20 @@ function View:turnAlone(dt, across)
         local apart = m.wrapAngle(math.atan(bow.x, -bow.z) - math.atan(eye.x, -eye.z))
         return apart * m.dampFactor(View.boatTurn, dt)
     end
-    return across * View.walkTurn * dt
+    self.turning = m.lerp(self.turning, View.sidewaysShare(walk) * View.walkTurn, m.dampFactor(3, dt))
+    return self.turning * dt
 end
 
--- Moves the camera behind the player. The number `across` is how far the player walks to the right, from -1 to 1.
-function View:update(dt, across)
+-- Moves the camera behind the player. The vector `walk` is how far the player walks to the right and back on the screen, with a length of up to 1.
+function View:update(dt, walk)
     self.control.target = self.cove.player.position
     local x, y = self:readLook(dt)
     if x ~= 0 or y ~= 0 then
-        self.idle = 0
+        self.idle, self.turning = 0, 0
     else
         self.idle = self.idle + dt
         if self.idle > View.rest then
-            x = self:turnAlone(dt, across)
+            x = self:turnAlone(dt, walk)
         end
     end
     self.control:update(dt, {rotate = m.vec2(x, y), zoom = self:reach(dt)})

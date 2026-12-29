@@ -282,7 +282,7 @@ function Lamplighter:turn(dt)
         target = math.atan(velocity.x, velocity.z)
     end
     if target then
-        self.angle = self.angle + m.wrapAngle(target - self.angle) * m.dampFactor(14, dt)
+        self.angle = self.angle + m.wrapAngle(target - self.angle) * m.dampFactor(10, dt)
     end
 end
 

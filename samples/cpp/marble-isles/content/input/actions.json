@@ -7,7 +7,10 @@
             "down": ["key:s", "key:down", "button:dpadDown"],
             "left": ["key:a", "key:left", "button:dpadLeft"],
             "right": ["key:d", "key:right", "button:dpadRight"],
-            "bindings": ["stick:left", "virtualStick:roll"]
+            "bindings": [
+                {"binding": "stick:left", "outerDeadZone": 0.05, "angularDeadZone": 0.26},
+                {"binding": "virtualStick:roll", "angularDeadZone": 0.26}
+            ]
         },
         {"name": "hop", "type": "button", "bindings": ["key:space", "key:enter", "mouse:right", "button:south", "axis:rightTrigger+", "virtual:hop"]},
         {"name": "pause", "type": "button", "bindings": ["key:p", "key:pause", "button:start"]}

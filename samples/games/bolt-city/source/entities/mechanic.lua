@@ -338,7 +338,7 @@ function Mechanic:turn(dt)
         target = math.atan(self.walk.x, self.walk.z)
     end
     if target then
-        self.angle = self.angle + m.wrapAngle(target - self.angle) * m.dampFactor(self:isAiming() and 22 or 14, dt)
+        self.angle = self.angle + m.wrapAngle(target - self.angle) * m.dampFactor(self:isAiming() and 22 or 10, dt)
     end
 end
 

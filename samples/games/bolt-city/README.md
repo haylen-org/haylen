@@ -35,7 +35,7 @@ On the headless player the game plays itself. The file `source/tour.lua` drives 
 | Action | Keyboard and mouse | Gamepad | Touch | TV remote |
 | --- | --- | --- | --- | --- |
 | Walk, swim or steer | WASD or arrow keys | Left stick or directional pad | Floating stick on the left | Directions |
-| Look around | The mouse | Right stick | A drag beside the controls | The view turns with the walk |
+| Look around | The mouse | Right stick | A drag beside the controls | A walk to the side turns the view |
 | Sprint | Left Shift | Left stick button | None | None |
 | Jump | Space | South button | Arrow button | Select, while no prompt shows |
 | Use the weapon, or hold for a charged bolt or a longer breath of frost | Left click or F | Right trigger or right bumper | Bolt button | Play and pause |

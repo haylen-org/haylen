@@ -27,7 +27,7 @@ Voyage.still = {direction = m.vec3(0, 0, 0), throttle = 0, rudder = 0, jump = fa
 function Voyage:init(launch)
     self.launch = launch
     self.cover = 0
-    self.across = 0
+    self.walk = m.vec2(0, 0)
     self.selecting = false
 end
 
@@ -152,7 +152,7 @@ function Voyage:readIntent()
     local right, ahead = self.cove.view:ground()
     local throttle = math.abs(y) > 0.2 and -y or math.abs(x) * 0.5
     local acts = self.selecting or self.cove.prompt ~= nil and input.down('select')
-    self.across = x
+    self.walk = m.vec2(x, y)
     return {direction = right * x - ahead * y, throttle = throttle, rudder = x, jump = not acts and (input.stepPressed('jump') or input.stepPressed('select'))}
 end
 
@@ -181,7 +181,7 @@ end
 
 function Voyage:lateUpdate(dt)
     if self.mode == 'play' then
-        self.cove.view:update(dt, self.across)
+        self.cove.view:update(dt, self.walk)
         self.cove:show(dt)
         self:listen()
     else

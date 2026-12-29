@@ -7,9 +7,12 @@
             "down": ["key:s", "key:down", "button:dpadDown"],
             "left": ["key:a", "key:left", "button:dpadLeft"],
             "right": ["key:d", "key:right", "button:dpadRight"],
-            "bindings": ["stick:left", "virtualStick:move"]
+            "bindings": [
+                {"binding": "stick:left", "outerDeadZone": 0.05, "angularDeadZone": 0.26},
+                {"binding": "virtualStick:move", "angularDeadZone": 0.26}
+            ]
         },
-        {"name": "look", "type": "vector", "bindings": ["stick:right"]},
+        {"name": "look", "type": "vector", "bindings": [{"binding": "stick:right", "outerDeadZone": 0.05, "angularDeadZone": 0.17, "curve": 1.8}]},
         {"name": "throttle", "type": "axis", "positive": ["axis:rightTrigger+", "button:south", "key:enter", "virtual:gas"], "negative": ["axis:leftTrigger+", "virtual:brake"]},
         {"name": "sprint", "type": "button", "bindings": ["key:leftShift", "button:leftStick"]},
         {"name": "jump", "type": "button", "bindings": ["key:space", "button:south", "virtual:jump"]},

@@ -22,8 +22,11 @@ View.stickTurn = 2.7
 
 -- The seconds without a look of the player after which the view turns by itself, and how fast it does.
 View.rest = 1.1
-View.walkTurn = 1.1
+View.walkTurn = 0.7
 View.carTurn = 2.6
+
+-- The angles between a walk and the line straight ahead or back, from which the view starts to turn with it and at which it turns the whole way. The walk goes where the view looks, so a view that turned with every walk would bend the way of a player who goes ahead or along a diagonal into a circle.
+View.sideways = {from = math.rad(50), whole = math.rad(80)}
 
 -- The meters from the chest of the mechanic within which the launcher, which reaches about as far, points from the chest at the target instead of from the hand beside it.
 View.closest = 1
@@ -81,6 +84,7 @@ function View:init(city)
     })
     self.shake = graphics3d.newCameraShake({maxAngles = m.vec3(0.03, 0.03, 0.05), maxOffset = m.vec3(0.08, 0.08, 0), decay = 2.2})
     self.idle = 0
+    self.turning = 0
     self.time = 0
     self.assist = system.info().deviceKind == 'tv' and View.remoteAssist or config.aim.assist
 end
@@ -171,13 +175,20 @@ function View:readLook(dt)
     return x * speed, y * speed
 end
 
+-- How much the view turns with a walk, from -1 for a walk to the left to 1 for one to the right.
+function View.sidewaysShare(walk)
+    local angle = math.atan(math.abs(walk.x), math.abs(walk.y))
+    return walk.x * m.smoothstep(View.sideways.from, View.sideways.whole, angle)
+end
+
 -- The turn of the view by itself: with the sideways walk of the mechanic, and behind the car as it goes.
-function View:turnAlone(dt, across)
+function View:turnAlone(dt, walk)
     local player = self.city.player
     if player:isAiming() then
         return 0
     elseif not player.car then
-        return across * View.walkTurn * dt
+        self.turning = m.lerp(self.turning, View.sidewaysShare(walk) * View.walkTurn, m.dampFactor(3, dt))
+        return self.turning * dt
     elseif player.car.speed < 1.5 then
         return 0
     end
@@ -186,18 +197,18 @@ function View:turnAlone(dt, across)
     return apart * m.dampFactor(View.carTurn, dt)
 end
 
--- Moves the camera behind the mechanic. The number `across` is how far the mechanic walks to the right, from -1 to 1.
-function View:update(dt, across)
+-- Moves the camera behind the mechanic. The vector `walk` is how far the mechanic walks to the right and back on the screen, with a length of up to 1.
+function View:update(dt, walk)
     local player = self.city.player
     local turn = self:shift(dt)
     self.control.target = player.position + self:ground() * self.aside + m.vec3(0, player.car and 0.4 or 0, 0)
     local x, y = self:readLook(dt)
     if x ~= 0 or y ~= 0 then
-        self.idle = 0
+        self.idle, self.turning = 0, 0
     else
         self.idle = self.idle + dt
         if self.idle > (player.car and 0.6 or View.rest) then
-            x = self:turnAlone(dt, across)
+            x = self:turnAlone(dt, walk)
         end
     end
     self.control:update(dt, {rotate = m.vec2(x + turn, y), zoom = self:reach(dt)})

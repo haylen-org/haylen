@@ -33,7 +33,7 @@ function Streets:init(launch, fresh)
     self.launch = launch
     self.fresh = fresh
     self.cover = 0
-    self.across = 0
+    self.walk = m.vec2(0, 0)
     self.selecting = false
     self.trigger = false
 end
@@ -197,7 +197,7 @@ function Streets:readIntent()
     if pedals == 0 then
         gas, brake = math.max(0, -along), math.max(0, along)
     end
-    self.across = x
+    self.walk = m.vec2(x, y)
     local jumps = not self.selecting and not (input.down('select') and self.city.prompt)
     return {direction = right * x - ahead * y, sprint = input.down('sprint'), jump = jumps and (input.stepPressed('jump') or input.stepPressed('select')), gas = gas, brake = brake, steering = Streets.easeSteering(across), handBrake = input.down('handBrake') or input.down('leave')}
 end
@@ -271,7 +271,7 @@ end
 
 function Streets:lateUpdate(dt)
     if self.mode == 'play' then
-        self.city.view:update(dt, self.across)
+        self.city.view:update(dt, self.walk)
         local room = self.city.player.car and Streets.carRoom or Streets.footRoom
         self.city.crowns:update(dt, self.city.view.camera.position, self.city.player.position + m.vec3(0, 1.1, 0), room)
         self.city:show(dt)
