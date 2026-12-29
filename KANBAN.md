@@ -23990,13 +23990,13 @@ O pacote passa a guardar os seus programas numa tabela que se lê no lugar, e ca
 
 #### Description
 
-O dono viu que o fogo das fogueiras fica sempre em cima das pedras e de tudo, e por isso não parece que a madeira queima. A fogueira é uma imagem só, com pedras e lenha, e as chamas são desenhadas na frente dela inteira. A chama passa a nascer entre as lenhas, das brasas do meio, com a lenha e as pedras da frente por cima do pé do fogo. Vale para o Haylen Island, para todos os testes que mostram uma fogueira e para a receita de partículas em 3D.
+O dono viu que o fogo das fogueiras fica sempre em cima das pedras e de tudo, e por isso não parece que a madeira queima. A fogueira é uma imagem só, com pedras e lenha, e as chamas são desenhadas na frente dela inteira. A chama passa a nascer entre as lenhas, das brasas do meio, com a lenha e as pedras da frente por cima do pé do fogo. Vale para o Haylen Island, para todos os testes que mostram uma fogueira e para a receita de partículas em 3D. O dono pediu só para mudar o fogo de posição: a arte das fogueiras fica a mesma, com as mesmas pedras e a mesma lenha.
 
 #### Acceptance criteria
 
 - [ ] Todas as fogueiras dos samples, dos testes e das receitas estão listadas no card, com a imagem de antes e a de depois.
 - [ ] Em cada uma, uma pessoa entende num olhar que é a lenha que queima.
-- [ ] A fogueira apagada do Haylen Island parece apagada, com a mesma lenha escura.
+- [ ] Nenhuma imagem de fogueira foi trocada.
 - [ ] Nenhuma fogueira desenha mais camadas ou partículas do que antes.
 - [ ] O dono aprovou as imagens.
 
