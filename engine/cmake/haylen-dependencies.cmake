@@ -312,6 +312,15 @@ if(ANDROID)
     URL_HASH SHA256=16069bb61a34e9cc7a4f6b4cef0ddb9e2f3f61fe781b282787f574f8880ba38e
     DOWNLOAD_ONLY YES
   )
+
+  # The Android Frame Pacing library presents the frames at the pace of the display. The engine links its static library from the prefab folder of the AAR, which holds the few classes of Java that it needs inside itself.
+  CPMAddPackage(
+    NAME games_frame_pacing
+    VERSION 2.1.3
+    URL "https://dl.google.com/android/maven2/androidx/games/games-frame-pacing/2.1.3/games-frame-pacing-2.1.3.aar"
+    URL_HASH SHA256=a9f83e0cf47d694ed2cea0ae995d5cf7411060d9d4b680610430d03d6b20ea27
+    DOWNLOAD_ONLY YES
+  )
 endif()
 
 # The OpenXR loader of Khronos finds the XR runtime of the system on Windows, Linux and Android, such as the one of a headset that a computer drives or the one of a standalone headset, and the engine links it as a static library without its API layers, tests and samples, with the JSON reader that it bundles, so an app carries the loader in its own binary.
@@ -424,7 +433,7 @@ CPMAddPackage(
 haylen_license(budoux NAME "BudouX" SPDX Apache-2.0 FILES "${budoux_SOURCE_DIR}/LICENSE" TARGETS haylen-engine PACKAGES budoux)
 # The libraries of AndroidX and Kotlin that the Android libraries of the engine bring hold no license file, so their license comes from BudouX, whose file holds the text of that license alone.
 if(ANDROID)
-  haylen_license(androidx NAME "AndroidX" SPDX Apache-2.0 FILES "${budoux_SOURCE_DIR}/LICENSE" TARGETS haylen-runtime haylen-game-activity PACKAGES games_activity)
+  haylen_license(androidx NAME "AndroidX" SPDX Apache-2.0 FILES "${budoux_SOURCE_DIR}/LICENSE" TARGETS haylen-runtime haylen-game-activity haylen-frame-pacing PACKAGES games_activity games_frame_pacing)
   haylen_license(kotlin NAME "Kotlin" SPDX Apache-2.0 FILES "${budoux_SOURCE_DIR}/LICENSE" TARGETS haylen-runtime)
 elseif(EMSCRIPTEN)
   # The programs of the web carry the runtime and the C library of Emscripten.
@@ -795,6 +804,12 @@ if(ANDROID)
   add_library(haylen-game-activity STATIC IMPORTED)
   set_target_properties(haylen-game-activity PROPERTIES IMPORTED_LOCATION "${game_activity_dir}/libs/android.${ANDROID_ABI}/libgame-activity_static.a")
   target_include_directories(haylen-game-activity SYSTEM INTERFACE "${game_activity_dir}/include")
+
+  set(frame_pacing_dir "${games_frame_pacing_SOURCE_DIR}/prefab/modules/swappy_static")
+  add_library(haylen-frame-pacing STATIC IMPORTED)
+  set_target_properties(haylen-frame-pacing PROPERTIES IMPORTED_LOCATION "${frame_pacing_dir}/libs/android.${ANDROID_ABI}/libswappy_static.a")
+  target_include_directories(haylen-frame-pacing SYSTEM INTERFACE "${frame_pacing_dir}/include")
+  target_link_libraries(haylen-frame-pacing INTERFACE android log)
 endif()
 
 add_library(haylen-stb INTERFACE)

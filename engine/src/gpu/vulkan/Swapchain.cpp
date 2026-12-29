@@ -103,6 +103,16 @@ VkPresentModeKHR Swapchain::choosePresentMode(std::span<const VkPresentModeKHR> 
     return VK_PRESENT_MODE_FIFO_KHR;
 }
 
+std::uint32_t Swapchain::chooseImageCount(const VkSurfaceCapabilitiesKHR& capabilities, std::size_t frames, bool holdsImages) noexcept {
+    constexpr std::uint32_t kHeldImages = 2;
+    std::uint32_t count = capabilities.minImageCount + 1;
+    if (holdsImages) {
+        count = std::max(count, kHeldImages + static_cast<std::uint32_t>(frames));
+    }
+
+    return capabilities.maxImageCount > 0 ? std::min(count, capabilities.maxImageCount) : count;
+}
+
 std::vector<VkPresentModeKHR> Swapchain::readPresentModes() const {
     std::uint32_t count = 0;
     Context::check(vkGetPhysicalDeviceSurfacePresentModesKHR(context->getPhysicalDevice(), surface, &count, nullptr), "read the present modes of the surface");
@@ -197,6 +207,8 @@ bool Swapchain::configure(const Settings& settings) {
         destroySwapchain();
     }
 
+    stopPacing();
+
     turns = toTurns(transform);
     presentedExtent = chosen;
     extent = chosen;
@@ -227,11 +239,9 @@ bool Swapchain::configure(const Settings& settings) {
         warnedVsync = true;
     }
 
-    std::uint32_t imageCount = capabilities.minImageCount + 1;
-    if (capabilities.maxImageCount > 0) {
-        imageCount = std::min(imageCount, capabilities.maxImageCount);
-    }
-
+    // Only a pacer keeps the frames from filling one image more, which would show every frame a refresh later.
+    const bool pacing = canPace(settings);
+    const std::uint32_t imageCount = chooseImageCount(capabilities, acquired.size(), settings.holdsImages && pacing);
     const VkSwapchainKHR old = handle;
     const VkSwapchainCreateInfoKHR info{
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
@@ -307,7 +317,29 @@ bool Swapchain::configure(const Settings& settings) {
 
     depth = makeAttachment(depthFormat, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
     context->setName(VK_OBJECT_TYPE_IMAGE, depth.image, "haylen-swapchain-depth");
-    return true;
+    if (!pacing) {
+        return true;
+    }
+
+    // A device whose pacer does not run takes the images of a swapchain without one.
+    pacer = SwapPacer::start(*context, settings.pacing, handle);
+    if (pacer != nullptr) {
+        return true;
+    }
+
+    pacerRefused = true;
+    return configure(settings);
+}
+
+// Frames without vertical sync show as soon as they are ready, so nothing paces them. A paced present carries no id, so the device never waits for the display to show it too.
+bool Swapchain::canPace(const Settings& settings) const noexcept {
+    return !pacerRefused && settings.pacing.isWanted() && presentMode == VK_PRESENT_MODE_FIFO_KHR && settings.vsync;
+}
+
+void Swapchain::stopPacing() noexcept {
+    pacer.reset();
+    pacedPresents = 0;
+    timedPresents = {};
 }
 
 // The surface must take copies into its images, and its format must copy between images with the linear filter, which Vulkan requires of the formats that `chooseFormat` prefers.
@@ -355,6 +387,10 @@ VkResult Swapchain::acquire(std::size_t frame, std::uint64_t timeout, std::uint3
 VkResult Swapchain::present(std::uint32_t index) {
     VkPresentInfoKHR info{.sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .pNext = nullptr, .waitSemaphoreCount = 1, .pWaitSemaphores = &images[index].finished, .swapchainCount = 1, .pSwapchains = &handle, .pImageIndices = &index, .pResults = nullptr};
 
+    if (pacer != nullptr) {
+        return presentPaced(info);
+    }
+
     const bool waits = context->hasPresentWait();
     if (waits) {
         ++presentId;
@@ -384,6 +420,13 @@ VkResult Swapchain::present(std::uint32_t index) {
     return result;
 }
 
+// The pacer adds the times of the present itself, so the swapchain only keeps the input of the frame under the number that the present takes.
+VkResult Swapchain::presentPaced(const VkPresentInfoKHR& info) {
+    timedPresents[pacedPresents % kTimedPresents] = {.id = pacedPresents, .inputNanoseconds = std::exchange(inputNanoseconds, 0)};
+    ++pacedPresents;
+    return pacer->present(info);
+}
+
 void Swapchain::markInput() noexcept {
     const auto now = std::chrono::steady_clock::now().time_since_epoch();
     inputNanoseconds = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
@@ -411,7 +454,7 @@ void Swapchain::readTimings() {
     for (std::uint32_t index = 0; index < count; ++index) {
         const VkPastPresentationTimingGOOGLE& timing = timings[index];
         const TimedPresent& kept = timedPresents[timing.presentID % kTimedPresents];
-        if (kept.id == timing.presentID && timing.actualPresentTime > kept.inputNanoseconds) {
+        if (kept.id == timing.presentID && kept.inputNanoseconds != 0 && timing.actualPresentTime > kept.inputNanoseconds) {
             inputAge = static_cast<double>(timing.actualPresentTime - kept.inputNanoseconds) / 1.0e9;
         }
     }
@@ -520,6 +563,7 @@ void Swapchain::destroyAttachment(Attachment& attachment) const {
 }
 
 void Swapchain::destroySwapchain() {
+    stopPacing();
     queuedPresent = 0;
     pendingPresent = 0;
     if (handle != VK_NULL_HANDLE) {

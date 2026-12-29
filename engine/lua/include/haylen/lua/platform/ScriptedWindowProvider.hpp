@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `ffa8912247bcb0c7cad9241e3de4a038cf73b76854b55dad12727935cae69b07`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bfcca70b2d655ca97aed082d4b00f7a6ce08dd0f9a0c82364db9b7e65b004ac8`.
 #pragma once
 
 #include <array>
@@ -491,6 +491,9 @@ class ScriptedWindowProvider final : public haylen::platform::WindowProvider, pu
         haylen::lua::ContractValues::readField(L, table, "vsync", [&] { result.vsync = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "transparent", [&] { result.transparent = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "detached", [&] { result.detached = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pacingVm", [&] { result.pacingVm = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pacingActivity", [&] { result.pacingActivity = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "refreshNanoseconds", [&] { result.refreshNanoseconds = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 

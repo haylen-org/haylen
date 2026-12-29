@@ -33,6 +33,7 @@
                 "resizable": {"type": "boolean"},
                 "vsync": {"type": "boolean"},
                 "frameRate": {"type": "integer", "minimum": 0, "maximum": 1000},
+                "framePacing": {"type": "boolean", "description": "Whether the frames that Vulkan draws into an Android window aim at the refreshes of the display through the Android Frame Pacing library, true by default."},
                 "sampleCount": {"enum": [1, 2, 4, 8], "description": "The samples of each pixel of the window."},
                 "decorated": {"type": "boolean"},
                 "transparent": {"type": "boolean"},

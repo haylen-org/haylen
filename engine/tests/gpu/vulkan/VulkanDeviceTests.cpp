@@ -458,6 +458,21 @@ TEST(VulkanSwapchainTest, PresentsWithoutVerticalSyncOnlyWhereTheSurfaceOffersIt
     EXPECT_EQ(Swapchain::choosePresentMode(fifo, false), VK_PRESENT_MODE_FIFO_KHR);
 }
 
+// A window system that holds images leaves one for each frame in flight only when the swapchain asks for them beside its own, whatever least it names, and no swapchain asks for more than its surface takes.
+TEST(VulkanSwapchainTest, TakesAnImageForEachFrameBesideTheOnesThatTheWindowSystemHolds) {
+    VkSurfaceCapabilitiesKHR surface{};
+    surface.minImageCount = 2;
+    EXPECT_EQ(Swapchain::chooseImageCount(surface, 2, false), 3U);
+    EXPECT_EQ(Swapchain::chooseImageCount(surface, 2, true), 4U);
+
+    surface.maxImageCount = 3;
+    EXPECT_EQ(Swapchain::chooseImageCount(surface, 2, true), 3U);
+
+    surface.minImageCount = 4;
+    surface.maxImageCount = 0;
+    EXPECT_EQ(Swapchain::chooseImageCount(surface, 2, true), 5U);
+}
+
 // A device meets the extensions and the features that the requests of its owners ask for, starts without an optional request that asks for what the GPU lacks and tells its owner why, and does not start with such a required request, so the platform tries the next graphics API.
 TEST_F(VulkanDeviceTest, MeetsTheRequestsOfItsOwnersAndRefusesWhatTheGpuLacks) {
     auto* const physicalDevice = reinterpret_cast<VkPhysicalDevice>(device->getNativeHandles().physicalDevice);

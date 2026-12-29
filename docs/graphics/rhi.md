@@ -685,10 +685,32 @@ The input of a frame reaches the screen as soon as the display allows when the f
 | --- | --- |
 | Metal | The slot of the next frame, once the GPU finished the frame before the last. The frames start at the refreshes of the display, so a frame rarely finds the three drawables of its layer taken, and the first of its passes into the window then waits for the next one. |
 | Direct3D 12 and Direct3D 11 | The frame latency waitable object of every swapchain that presented, which DXGI signals once the swapchain can take a frame. The swapchains let one frame wait to be shown, the fewest that DXGI allows, and a wait ends after one second at most, the bound that the documentation of DXGI waits with. |
-| Vulkan with `VK_KHR_present_id` and `VK_KHR_present_wait` | The display showing the frame that each swapchain with vsync presented before the last one, through `vkWaitForPresentKHR`, and the fence of the frame before the last, whose slot the next frame takes. A window system that holds the presents of a surface, such as a compositor whose outputs sleep, shows nothing while it holds them, so the wait ends after `gpu::Surface::kHeldPresentSeconds`, the time after which a window system counts as holding the frames of a surface. |
-| Vulkan without them | The fence of the frame before the last, whose slot the next frame takes. |
+| Vulkan with `VK_KHR_present_id` and `VK_KHR_present_wait`, besides the swapchains that the library of Android paces | The display showing the frame that each swapchain with vsync presented before the last one, through `vkWaitForPresentKHR`, and the fence of the frame before the last, whose slot the next frame takes. A window system that holds the presents of a surface, such as a compositor whose outputs sleep, shows nothing while it holds them, so the wait ends after `gpu::Surface::kHeldPresentSeconds`, the time after which a window system counts as holding the frames of a surface. |
+| Vulkan without them, and every swapchain that the library of Android paces | The fence of the frame before the last, whose slot the next frame takes. On Android the [Android Frame Pacing library](#paced-frames-on-android) then keeps the frames at the pace of the display. |
 | OpenGL and OpenGL ES | The fence of the frame before the last, since OpenGL tells nothing of when a display shows a frame. |
 | WebGL2 and WebGPU | Nothing. The browser paces the frames of a page by its animation frames, and a page may not wait for the GPU. |
+
+#### Paced frames on Android
+
+Android holds two images of a swapchain at once, the one that shows and the one that shows next, and names two as the least. With three images, a frame that keeps the GPU busy for about one refresh finds none free and waits, and the app falls to two pictures in three refreshes. With four, one for each frame in flight beside those two, no frame waits, but the queue of the window then fills with one more picture, and every input shows a refresh later.
+
+So a Vulkan swapchain of Android takes both together: four images, and the Android Frame Pacing library, which presents each frame at the refresh that it aims at and keeps the queue short. The library paces every phone that it runs on, also one whose driver has `VK_KHR_present_wait`, and the device then asks for no present wait, since the library already decides when each frame shows. A swapchain that nothing paces takes three images: one of an app with `"framePacing": false`, one without vertical sync and one of a device that the library does not run on. A phone with an Adreno 610 and Android 10 played three pages of the test project three times each. The table holds the worst of the nine plays of each way, from an input to its picture as the median of a play, and a picture is late when it comes more than 25 milliseconds after the one before it:
+
+| Swapchain | Frames a second | From an input to its picture | Late pictures |
+| --- | --- | --- | --- |
+| Three images | 59 | 51.6 ms | 23 of 880 |
+| Three images with the library | 40 | 79.5 ms | 337 of 674 |
+| Four images | 60 | 67.8 ms | 9 of 1007 |
+| Four images with the library | 60 | 48.2 ms | 6 of 882 |
+
+The library ran there with a longest interval of one and a half refreshes and one frame in flight ahead at all times, while the engine leaves both to the library, and no phone was measured with that yet. The driver of that phone has `VK_GOOGLE_display_timing` and no `VK_KHR_present_wait`. No phone with `VK_KHR_present_wait` was measured, so the table says nothing about one.
+
+Three images hold the pace only by luck: other plays of one of these pages stayed at 40 frames a second from their start to their end.
+
+The fourth image takes about 10 MB on a screen of 1080 by 2280 pixels. OpenGL ES shows its frames as soon as they are ready, for two reasons:
+
+- EGL has no call for the number of images of a window, and the library makes a swapchain of three images slower, as the table shows.
+- The version 2.1.3 of the library keeps a pointer to its first instance in a variable of the thread that swaps. Once an app let go of that instance and started another one, as it does when its window goes and comes back, the next swap on that thread calls freed memory and ends the app. Its Vulkan side keeps no such pointer.
 
 A device whose graphics API offers the frames of the window itself paces the window through `paceWindow(framesPerSecond, due)`, which calls `due` on the frame thread whenever the window can take another frame and returns `true`, so the platform plays a frame at each call. Every device of the engine returns `false`, and the platform plays the frames at its own display links, frame callbacks or animation frames, while a device of a plugin or a port may pace the window by what its graphics API offers. An empty `due` stops the pacing, as for a window that shows nothing.
 

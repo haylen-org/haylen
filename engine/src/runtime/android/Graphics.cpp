@@ -74,7 +74,7 @@ gpu::Surface Graphics::describeSurface(gpu::Api value) const {
         return {.kind = gpu::SurfaceKind::Gl, .gl = egl.get(), .size = size, .sampleCount = egl->getSampleCount(), .vsync = settings.vsync, .transactions = &transactions};
     }
 
-    return {.kind = gpu::SurfaceKind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync, .transactions = &transactions};
+    return {.kind = gpu::SurfaceKind::Android, .window = window.getNative(), .size = size, .sampleCount = settings.sampleCount, .vsync = settings.vsync, .transactions = &transactions, .pacing = pacing};
 }
 
 } // namespace haylen::platform::android

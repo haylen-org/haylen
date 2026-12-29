@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6db4f2e67d6f1a9dc63ee1f9d1ee14d5b326f37d86e4a759ea77dbe3ec841ea7`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2e6de196dff978a7a330345feb2ff2c46fa78042191193b7e49ffe397821a418`.
 #pragma once
 
 #include <array>
@@ -64,7 +64,7 @@ class NativeOverlayClientBinding final {
     }
 
     static void pushPlatformGpuSurface(lua_State* L, const haylen::platform::GpuSurface& value) {
-        lua_createtable(L, 0, 15);
+        lua_createtable(L, 0, 18);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.layer);
@@ -95,6 +95,12 @@ class NativeOverlayClientBinding final {
         lua_setfield(L, -2, "transparent");
         haylen::lua::Stack::push(L, value.detached);
         lua_setfield(L, -2, "detached");
+        haylen::lua::Stack::push(L, value.pacingVm);
+        lua_setfield(L, -2, "pacingVm");
+        haylen::lua::Stack::push(L, value.pacingActivity);
+        lua_setfield(L, -2, "pacingActivity");
+        haylen::lua::Stack::push(L, value.refreshNanoseconds);
+        lua_setfield(L, -2, "refreshNanoseconds");
     }
 
     [[nodiscard]] static haylen::platform::NativeOverlayClient::Frame readPlatformNativeOverlayFrame(lua_State* L, int index) {

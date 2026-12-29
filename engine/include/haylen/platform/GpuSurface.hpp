@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `352a2b8bef70cf29f80a744d4430a0a23f61846ebb61e18cfed11f701d52fa43`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eaa45d9e8fe439de5f4067ed62288cdd71eb340bccc6bbabf4174f3eb58d676a`.
 #pragma once
 
 #include <cstdint>
@@ -31,6 +31,9 @@ struct GpuSurface {
     bool vsync{};
     bool transparent{};
     bool detached{};
+    std::uint64_t pacingVm{};
+    std::uint64_t pacingActivity{};
+    std::uint64_t refreshNanoseconds{};
     const HaylenStruct* next = nullptr;
 
     [[nodiscard]] static HaylenPlatformGpuSurface toC(const GpuSurface& value) noexcept {
@@ -52,6 +55,9 @@ struct GpuSurface {
         result.vsync = value.vsync;
         result.transparent = value.transparent;
         result.detached = value.detached;
+        result.pacingVm = value.pacingVm;
+        result.pacingActivity = value.pacingActivity;
+        result.refreshNanoseconds = value.refreshNanoseconds;
         return result;
     }
     [[nodiscard]] static GpuSurface fromC(const HaylenPlatformGpuSurface& value) noexcept {
@@ -71,6 +77,9 @@ struct GpuSurface {
         result.vsync = value.vsync;
         result.transparent = value.transparent;
         result.detached = value.detached;
+        result.pacingVm = value.pacingVm;
+        result.pacingActivity = value.pacingActivity;
+        result.refreshNanoseconds = value.refreshNanoseconds;
         result.next = value.header.next;
         return result;
     }

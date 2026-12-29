@@ -68,6 +68,9 @@ struct AppConfig {
 
         // The frames per second the app aims for, or 0 for every refresh of the display, as `platform::Window::setFrameRate` describes.
         int frameRate = 0;
+
+        // Whether the frames that Vulkan draws into an Android window aim at the refreshes of the display through the Android Frame Pacing library. Without it each frame shows as soon as it is ready.
+        bool framePacing = true;
         int sampleCount = 1;
         bool decorated = true;
         bool transparent = false;

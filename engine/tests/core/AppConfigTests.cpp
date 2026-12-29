@@ -49,7 +49,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
         "identifier": "com.haylen.app.island",
         "version": "2.0.0",
         "build": 14,
-        "window": {"title": "Island", "width": 800, "height": 600, "fullscreen": true, "maxPixelDensity": 2, "resizable": false, "vsync": false, "sampleCount": 4},
+        "window": {"title": "Island", "width": 800, "height": 600, "fullscreen": true, "maxPixelDensity": 2, "resizable": false, "vsync": false, "framePacing": false, "sampleCount": 4},
         "design": {"width": 1280, "height": 720, "scaling": "fit"},
         "orientation": "portrait",
         "fixedRate": 30,
@@ -70,6 +70,7 @@ TEST_F(AppConfigTest, ReadsEveryField) {
     EXPECT_EQ(config.window.width, 800);
     EXPECT_TRUE(config.window.fullscreen);
     EXPECT_FLOAT_EQ(config.window.maxPixelDensity, 2.0F);
+    EXPECT_FALSE(config.window.framePacing);
     EXPECT_FALSE(config.window.resizable);
     EXPECT_FALSE(config.window.vsync);
     EXPECT_EQ(config.window.sampleCount, 4);

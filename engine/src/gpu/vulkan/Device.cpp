@@ -72,7 +72,7 @@ Device::Device(const std::optional<Surface>& surface, const Settings& settings) 
         if (surface) {
             SurfaceChain& window = *chains.front();
             window.swapchain->attach(*context, frames.size(), VK_FORMAT_UNDEFINED, colorSpace);
-            window.settings = {.size = surface->size, .sampleCount = chooseSamples(surface->sampleCount), .vsync = surface->vsync, .transparent = surface->transparent};
+            window.settings = {.size = surface->size, .sampleCount = chooseSamples(surface->sampleCount), .vsync = surface->vsync, .transparent = surface->transparent, .holdsImages = surface->kind == SurfaceKind::Android, .pacing = surface->pacing};
             window.swapchain->configure(window.settings);
             window.transactions = surface->transactions;
             configureWindowFrames(window);
@@ -1095,7 +1095,7 @@ void Device::attachSurface(const Surface& surface) {
     made->attach(*context, frames.size(), getDrawnFormat(), colorSpace);
     SurfaceChain& window = *chains.front();
     window.swapchain = std::move(made);
-    window.settings = {.size = surface.size, .sampleCount = chooseSamples(surface.sampleCount), .vsync = surface.vsync, .transparent = surface.transparent};
+    window.settings = {.size = surface.size, .sampleCount = chooseSamples(surface.sampleCount), .vsync = surface.vsync, .transparent = surface.transparent, .holdsImages = surface.kind == SurfaceKind::Android, .pacing = surface.pacing};
     window.transactions = surface.transactions;
     window.dirty = true;
 }
@@ -1113,7 +1113,7 @@ int Device::addSurface(const Surface& surface) {
         throw std::runtime_error("The surface takes another color format than the other surfaces of the app, whose pipelines the Vulkan device draws every surface with.");
     }
 
-    chain->settings = {.size = surface.size, .sampleCount = chains.front()->settings.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent};
+    chain->settings = {.size = surface.size, .sampleCount = chains.front()->settings.sampleCount, .vsync = surface.vsync, .transparent = surface.transparent, .holdsImages = surface.kind == SurfaceKind::Android};
     chain->dirty = true;
 
     const auto free = std::find(chains.begin() + 1, chains.end(), nullptr);

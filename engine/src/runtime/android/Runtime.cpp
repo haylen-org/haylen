@@ -352,6 +352,7 @@ void Runtime::openApp() {
     const core::AppConfig::Window& config = Player::getOpeningConfig().window;
     window.setMaxPixelDensity(config.maxPixelDensity);
     graphics.configure({.sampleCount = config.sampleCount, .vsync = config.vsync});
+    pacesFrames = config.framePacing;
 }
 
 // A display of a plugin that shows the app draws its frames at the refresh of the display, also without an activity.
@@ -495,6 +496,7 @@ void Runtime::openWindow(const MessageQueue::Window& message) {
     if (!resized) {
         voteFrameRate();
         refreshRate.setTarget(static_cast<int>(std::lround(getHighestRefreshRate())));
+        graphics.setPacing(describePacing());
         try {
             graphics.attachWindow(Player::getGpuDevice());
         } catch (const std::exception& error) {
@@ -558,6 +560,16 @@ void Runtime::voteFrameRate() {
     if (setWindowFrameRate(nativeWindow, rate, ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT) != 0) {
         core::Log::warning("Android refused the frame rate {} of the window.", rate);
     }
+}
+
+// A display whose refresh Android does not tell shows each frame as soon as it is ready.
+gpu::Surface::Pacing Runtime::describePacing() const {
+    const float rate = getHighestRefreshRate();
+    if (!pacesFrames || activity == nullptr || rate <= 0.0F) {
+        return {};
+    }
+
+    return {.vm = activity->vm, .activity = activity->javaGameActivity, .refreshNanoseconds = static_cast<std::uint64_t>(std::llround(1.0e9 / static_cast<double>(rate)))};
 }
 
 // The highest refresh among the modes of the display of the window, or 0 when the window lies on no display that Android lists.

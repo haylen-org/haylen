@@ -28,6 +28,9 @@ LentSurface::LentSurface(const Surface& value, const LentSurface* before) {
     surface.sampleCount = value.sampleCount;
     surface.vsync = value.vsync;
     surface.transparent = value.transparent;
+    surface.pacingVm = reinterpret_cast<std::uintptr_t>(value.pacing.vm);
+    surface.pacingActivity = reinterpret_cast<std::uintptr_t>(value.pacing.activity);
+    surface.refreshNanoseconds = value.pacing.refreshNanoseconds;
 }
 
 } // namespace haylen::gpu

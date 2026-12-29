@@ -37,6 +37,7 @@ ContractSurface::ContractSurface(const GraphicsDeviceClient::Surface& value, con
     surface.sampleCount = value.sampleCount;
     surface.vsync = value.vsync;
     surface.transparent = value.transparent;
+    surface.pacing = {.vm = reinterpret_cast<void*>(static_cast<std::uintptr_t>(value.pacingVm)), .activity = reinterpret_cast<void*>(static_cast<std::uintptr_t>(value.pacingActivity)), .refreshNanoseconds = value.refreshNanoseconds};
 }
 
 } // namespace haylen::gpu

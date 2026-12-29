@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 528 of the contract.
+The engine follows version 529 of the contract.
 
 ## The context ai
 
@@ -4905,6 +4905,9 @@ A window that a device draws into, as the platform hands it over.
 | `vsync` | `bool` | Whether the frames wait for the refresh of the display. |
 | `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels, which are premultiplied. |
 | `transactions` | `object<WindowTransactions> or none` | The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views, or none where the platform offers none. They last as long as the surface. |
+| `pacingVm` | `u64` | The `JavaVM` through which the frames of an Android window keep the pace of the display, or 0 for frames that present as soon as they are ready. |
+| `pacingActivity` | `u64` | The activity of the window whose frames keep that pace, a global reference that lasts as long as the surface, or 0. |
+| `refreshNanoseconds` | `u64` | The shortest refresh of the display of that window in nanoseconds, or 0. |
 
 #### The struct `GraphicsDevice.BufferUsage` of gpu
 
@@ -16168,6 +16171,9 @@ A surface that the GPU device of the app draws into, with the size of its drawab
 | `vsync` | `bool` | Whether the surface presents at the refresh of its display. |
 | `transparent` | `bool` | Whether the window shows what lies behind it through the alpha of its pixels. |
 | `detached` | `bool` | Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back. |
+| `pacingVm` | `u64` | The `JavaVM` through which the frames of an Android window keep the pace of the display, or 0 for frames that present as soon as they are ready. |
+| `pacingActivity` | `u64` | The activity of the window whose frames keep that pace, a global reference that lasts as long as the surface, or 0. |
+| `refreshNanoseconds` | `u64` | The shortest refresh of the display of that window in nanoseconds, or 0. |
 
 ### `haylen.platform.BackgroundHold`
 

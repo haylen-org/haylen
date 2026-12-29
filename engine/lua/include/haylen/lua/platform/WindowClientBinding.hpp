@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `9f56a38f1d5b237aba63d76d6193e3456831d8d460d7581bab28a935d9c53e01`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6f7243128313ceccd4f39bd061cafc08cc2dc036169620e386b0ba6f2e7a9b36`.
 #pragma once
 
 #include <array>
@@ -386,7 +386,7 @@ class WindowClientBinding final {
     }
 
     static void pushPlatformGpuSurface(lua_State* L, const haylen::platform::GpuSurface& value) {
-        lua_createtable(L, 0, 15);
+        lua_createtable(L, 0, 18);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.layer);
@@ -417,6 +417,12 @@ class WindowClientBinding final {
         lua_setfield(L, -2, "transparent");
         haylen::lua::Stack::push(L, value.detached);
         lua_setfield(L, -2, "detached");
+        haylen::lua::Stack::push(L, value.pacingVm);
+        lua_setfield(L, -2, "pacingVm");
+        haylen::lua::Stack::push(L, value.pacingActivity);
+        lua_setfield(L, -2, "pacingActivity");
+        haylen::lua::Stack::push(L, value.refreshNanoseconds);
+        lua_setfield(L, -2, "refreshNanoseconds");
     }
 
     [[nodiscard]] static haylen::platform::WindowClient::FullscreenTarget readPlatformWindowFullscreenTarget(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {

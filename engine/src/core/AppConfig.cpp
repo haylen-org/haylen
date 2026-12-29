@@ -567,7 +567,7 @@ void AppConfig::requirePluginManifests(const io::Package& package, const AppConf
 }
 
 void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
-    section.requireObject({"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "raiseOnLink", "position", "statusBar", "navigationBar", "statusBarColor", "systemGestures", "redraw", "dynamicRange", "colorSpace", "externalDisplays", "graphicsApis", "adapter"});
+    section.requireObject({"title", "width", "height", "fullscreen", "maxPixelDensity", "resizable", "vsync", "frameRate", "framePacing", "sampleCount", "decorated", "transparent", "alwaysOnTop", "showInTaskbar", "focusable", "mousePassthrough", "keepScreenOn", "raiseOnLink", "position", "statusBar", "navigationBar", "statusBarColor", "systemGestures", "redraw", "dynamicRange", "colorSpace", "externalDisplays", "graphicsApis", "adapter"});
     section.readInto("title", config.window.title);
     readPositive(section, "width", config.window.width);
     readPositive(section, "height", config.window.height);
@@ -575,6 +575,7 @@ void AppConfig::readWindow(const JsonReader& section, AppConfig& config) {
     readNonNegative(section, "maxPixelDensity", config.window.maxPixelDensity);
     section.readInto("resizable", config.window.resizable);
     section.readInto("vsync", config.window.vsync);
+    section.readInto("framePacing", config.window.framePacing);
     readPositive(section, "sampleCount", config.window.sampleCount);
     section.readInto("decorated", config.window.decorated);
     section.readInto("transparent", config.window.transparent);
@@ -903,7 +904,7 @@ Json AppConfig::toJson() const {
         splashJson["darkBackground"] = splash.darkBackground->toHex();
     }
 
-    Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", window.mousePassthrough}, {"keepScreenOn", window.keepScreenOn}, {"raiseOnLink", window.raiseOnLink}, {"externalDisplays", window.externalDisplays}, {"adapter", core::EnumNames<gpu::DeviceOptions::Adapter>::name(window.adapter)}};
+    Json windowJson = {{"title", window.title}, {"width", window.width}, {"height", window.height}, {"fullscreen", window.fullscreen}, {"maxPixelDensity", JsonNumber::fromFloat(window.maxPixelDensity)}, {"resizable", window.resizable}, {"vsync", window.vsync}, {"frameRate", window.frameRate}, {"framePacing", window.framePacing}, {"sampleCount", window.sampleCount}, {"decorated", window.decorated}, {"transparent", window.transparent}, {"alwaysOnTop", window.alwaysOnTop}, {"showInTaskbar", window.showInTaskbar}, {"focusable", window.focusable}, {"mousePassthrough", window.mousePassthrough}, {"keepScreenOn", window.keepScreenOn}, {"raiseOnLink", window.raiseOnLink}, {"externalDisplays", window.externalDisplays}, {"adapter", core::EnumNames<gpu::DeviceOptions::Adapter>::name(window.adapter)}};
     windowJson["statusBar"] = core::EnumNames<platform::Window::StatusBar>::name(window.statusBar);
     windowJson["navigationBar"] = window.navigationBar;
     windowJson["systemGestures"] = core::EnumNames<platform::Window::SystemGestures>::name(window.systemGestures);

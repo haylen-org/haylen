@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `c0ba62fe9aa3745b87eb3d0dfb70b85647fa87530b0b3666d727ca9403864791`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `bf94312bd91c40dd0c67b2802c97fee503e5277672d52f55d85cb012de88141a`.
 #pragma once
 
 #include <array>
@@ -164,6 +164,9 @@ class GraphicsDeviceClient final {
         bool vsync{};
         bool transparent{};
         WindowTransactionsClient transactions{};
+        std::uint64_t pacingVm{};
+        std::uint64_t pacingActivity{};
+        std::uint64_t refreshNanoseconds{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGpuGraphicsDeviceSurface toC(const Surface& value) noexcept {
@@ -181,6 +184,9 @@ class GraphicsDeviceClient final {
             result.vsync = value.vsync;
             result.transparent = value.transparent;
             result.transactions = value.transactions.getObject();
+            result.pacingVm = value.pacingVm;
+            result.pacingActivity = value.pacingActivity;
+            result.refreshNanoseconds = value.refreshNanoseconds;
             return result;
         }
         [[nodiscard]] static Surface fromC(const HaylenGpuGraphicsDeviceSurface& value) noexcept {
@@ -196,6 +202,9 @@ class GraphicsDeviceClient final {
             result.vsync = value.vsync;
             result.transparent = value.transparent;
             result.transactions = WindowTransactionsClient(value.transactions);
+            result.pacingVm = value.pacingVm;
+            result.pacingActivity = value.pacingActivity;
+            result.refreshNanoseconds = value.refreshNanoseconds;
             result.next = value.header.next;
             return result;
         }

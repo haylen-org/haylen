@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string_view>
 
 #include "haylen/gpu/SurfaceKind.hpp"
@@ -34,6 +35,17 @@ struct Surface {
         friend bool operator==(const Size&, const Size&) = default;
     };
 
+    // What the library that paces the frames of Android reads the display through: the `JavaVM` of the process, the activity of the window and the shortest refresh of its display. A surface without an activity presents each frame as soon as it is ready.
+    struct Pacing {
+        void* vm = nullptr;
+        void* activity = nullptr;
+        std::uint64_t refreshNanoseconds = 0;
+
+        [[nodiscard]] bool isWanted() const noexcept {
+            return vm != nullptr && activity != nullptr && refreshNanoseconds > 0;
+        }
+    };
+
     SurfaceKind kind = SurfaceKind::MetalLayer;
     void* layer = nullptr;
     void* window = nullptr;
@@ -49,6 +61,7 @@ struct Surface {
 
     // The transactions of the window, through which a device whose swapchain joins none presents the frames that move native views with the window, where the platform offers them.
     WindowTransactions* transactions = nullptr;
+    Pacing pacing{};
 };
 
 } // namespace haylen::gpu

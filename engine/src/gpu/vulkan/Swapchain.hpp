@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <span>
 #include <vector>
@@ -12,6 +13,7 @@
 
 #include <vk_mem_alloc.h>
 
+#include "gpu/vulkan/SwapPacer.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu::vulkan {
@@ -28,6 +30,10 @@ class Swapchain final {
         int sampleCount = 1;
         bool vsync = true;
         bool transparent = false;
+
+        // Whether the window system holds two images of the swapchain at once, the one that shows and the one that shows next, whatever least it names, as Android does.
+        bool holdsImages = false;
+        Surface::Pacing pacing{};
     };
 
     // Takes the surface of the instance, which it destroys with itself.
@@ -74,6 +80,9 @@ class Swapchain final {
 
     // The present mode of the frames, which is FIFO with vertical sync and where the surface offers no other.
     [[nodiscard]] static VkPresentModeKHR choosePresentMode(std::span<const VkPresentModeKHR> modes, bool vsync) noexcept;
+
+    // How many images the swapchain asks for, within the most that the surface takes: one more than its least, and beside the two that a window system holds at least one for each frame in flight, so no frame waits for an image while the GPU has nothing to draw.
+    [[nodiscard]] static std::uint32_t chooseImageCount(const VkSurfaceCapabilitiesKHR& capabilities, std::size_t frames, bool holdsImages) noexcept;
 
     // The present mode that the swapchain presents with since it was last configured.
     [[nodiscard]] VkPresentModeKHR getPresentMode() const noexcept {
@@ -182,6 +191,9 @@ class Swapchain final {
     void destroyAttachment(Attachment& attachment) const;
     void destroyImages();
     void destroySwapchain();
+    [[nodiscard]] bool canPace(const Settings& settings) const noexcept;
+    void stopPacing() noexcept;
+    [[nodiscard]] VkResult presentPaced(const VkPresentInfoKHR& info);
 
     VkInstance instance = VK_NULL_HANDLE;
     const Context* context = nullptr;
@@ -218,6 +230,11 @@ class Swapchain final {
     std::array<TimedPresent, kTimedPresents> timedPresents{};
     std::array<VkPastPresentationTimingGOOGLE, kTimedPresents> timings{};
     std::uint32_t timingId = 0;
+
+    // The library that presents the frames at the pace of the display where the platform has one, which numbers its presents from 0, and the number of its next present.
+    std::unique_ptr<SwapPacer> pacer;
+    std::uint32_t pacedPresents = 0;
+    bool pacerRefused = false;
     std::uint64_t inputNanoseconds = 0;
     std::optional<double> inputAge;
     int turns = 0;

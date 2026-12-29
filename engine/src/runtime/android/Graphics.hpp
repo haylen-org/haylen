@@ -27,6 +27,11 @@ class Graphics final {
         settings = value;
     }
 
+    // Paces the frames that Vulkan draws into the window through the activity and the display that shows it from the next window on, or shows each one as soon as it is ready without an activity.
+    void setPacing(const gpu::Surface::Pacing& value) noexcept {
+        pacing = value;
+    }
+
     // Whether the surfaces that the graphics describe from now on wait for the refresh of the display.
     void setVsync(bool value) noexcept {
         settings.vsync = value;
@@ -75,6 +80,7 @@ class Graphics final {
     const Window& window;
     gpu::WindowTransactions& transactions;
     Settings settings;
+    gpu::Surface::Pacing pacing{};
     gpu::Api api = gpu::Api::None;
     std::unique_ptr<EglContext> egl;
 };

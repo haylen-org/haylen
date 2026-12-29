@@ -33,6 +33,13 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
 else()
   target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/unavailable/HardwareBuffers.cpp")
 endif()
+# The Android Frame Pacing library presents the frames of Android at the pace of the display.
+if(ANDROID)
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/android/LibraryPacer.cpp" "${CMAKE_CURRENT_LIST_DIR}/android/SwapPacer.cpp")
+  target_link_libraries(haylen-gpu PRIVATE haylen-frame-pacing)
+else()
+  target_sources(haylen-gpu PRIVATE "${CMAKE_CURRENT_LIST_DIR}/unavailable/SwapPacer.cpp")
+endif()
 target_link_libraries(haylen-gpu PRIVATE haylen-vulkan-memory-allocator)
 target_compile_definitions(haylen-gpu PUBLIC HAYLEN_GPU_VULKAN)
 

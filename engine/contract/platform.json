@@ -62,7 +62,10 @@
         {"name": "sampleCount", "type": "i32", "documentation": "The samples of each pixel."},
         {"name": "vsync", "type": "bool", "documentation": "Whether the surface presents at the refresh of its display."},
         {"name": "transparent", "type": "bool", "documentation": "Whether the window shows what lies behind it through the alpha of its pixels."},
-        {"name": "detached", "type": "bool", "documentation": "Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back."}
+        {"name": "detached", "type": "bool", "documentation": "Whether the window of the surface is gone for now, such as the window of an Android activity in the background. A device that draws through the context of the window starts on it without a drawable, any other device starts without a surface, and the runtime hands the device the window once it comes back."},
+        {"name": "pacingVm", "type": "u64", "documentation": "The `JavaVM` through which the frames of an Android window keep the pace of the display, or 0 for frames that present as soon as they are ready."},
+        {"name": "pacingActivity", "type": "u64", "documentation": "The activity of the window whose frames keep that pace, a global reference that lasts as long as the surface, or 0."},
+        {"name": "refreshNanoseconds", "type": "u64", "documentation": "The shortest refresh of the display of that window in nanoseconds, or 0."}
       ]
     }
   ],

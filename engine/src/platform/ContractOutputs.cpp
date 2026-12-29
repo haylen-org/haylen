@@ -22,6 +22,9 @@ GpuSurface ContractOutputs::write(const gpu::Surface& surface) noexcept {
         .sampleCount = surface.sampleCount,
         .vsync = surface.vsync,
         .transparent = surface.transparent,
+        .pacingVm = toHandle(surface.pacing.vm),
+        .pacingActivity = toHandle(surface.pacing.activity),
+        .refreshNanoseconds = surface.pacing.refreshNanoseconds,
     };
 }
 
@@ -38,6 +41,7 @@ gpu::Surface ContractOutputs::read(const GpuSurface& surface) noexcept {
         .vsync = surface.vsync,
         .transparent = surface.transparent,
         .transactions = static_cast<gpu::WindowTransactions*>(toPointer(surface.transactions)),
+        .pacing = {.vm = toPointer(surface.pacingVm), .activity = toPointer(surface.pacingActivity), .refreshNanoseconds = surface.refreshNanoseconds},
     };
 }
 

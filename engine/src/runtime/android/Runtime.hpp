@@ -149,6 +149,7 @@ class Runtime final {
     void closeWindow(const MessageQueue::WindowDestroyed& message);
     void requestFrame();
     void voteFrameRate();
+    [[nodiscard]] gpu::Surface::Pacing describePacing() const;
     [[nodiscard]] float getHighestRefreshRate() const;
     void startApp();
     // Offers the frame driver of the process the frame of the time and draws the frame that it starts.
@@ -184,6 +185,9 @@ class Runtime final {
 
     // The frames per second that the app asks for, or 0 for every refresh, which the window votes for while the frame driver of the process decides which frames play.
     int frameRate = 0;
+
+    // Whether the frames of the window keep the pace of the display through the Android Frame Pacing library.
+    bool pacesFrames = true;
 
     // Paces the frames that present nothing at the refresh of the display, on devices whose loop the swap of each frame paces instead of the Choreographer.
     FrameRateGate refreshRate;

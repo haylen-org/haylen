@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `24480cd8c191ea11ec54d657fb27268f73b405b1da85ab082e337f6a5e0414f4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a700c1ec537e3b5f6d63f6f84575b7169ef1e6b7ec020690ae15a3acfce23f07`.
 #pragma once
 
 #include <exception>
@@ -119,7 +119,7 @@ class ScriptedOutputsProvider final : public haylen::platform::OutputsProvider, 
 
   private:
     static void pushPlatformGpuSurface(lua_State* L, const haylen::platform::GpuSurface& value) {
-        lua_createtable(L, 0, 15);
+        lua_createtable(L, 0, 18);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.layer);
@@ -150,6 +150,12 @@ class ScriptedOutputsProvider final : public haylen::platform::OutputsProvider, 
         lua_setfield(L, -2, "transparent");
         haylen::lua::Stack::push(L, value.detached);
         lua_setfield(L, -2, "detached");
+        haylen::lua::Stack::push(L, value.pacingVm);
+        lua_setfield(L, -2, "pacingVm");
+        haylen::lua::Stack::push(L, value.pacingActivity);
+        lua_setfield(L, -2, "pacingActivity");
+        haylen::lua::Stack::push(L, value.refreshNanoseconds);
+        lua_setfield(L, -2, "refreshNanoseconds");
     }
 
     static void pushPlatformOutputsOptions(lua_State* L, const haylen::platform::OutputsClient::Options& value) {
@@ -183,6 +189,9 @@ class ScriptedOutputsProvider final : public haylen::platform::OutputsProvider, 
         haylen::lua::ContractValues::readField(L, table, "vsync", [&] { result.vsync = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "transparent", [&] { result.transparent = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "detached", [&] { result.detached = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pacingVm", [&] { result.pacingVm = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "pacingActivity", [&] { result.pacingActivity = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "refreshNanoseconds", [&] { result.refreshNanoseconds = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         return result;
     }
 
