@@ -115,10 +115,16 @@ jobs:
         with:
           image: default
           name: haylen-gpu-tests
-      # The shaders compile before any C++, so the largest of them have the memory of the runner alone and their stages are saved whatever comes after them.
+      # The shaders compile before any C++, so the largest of them have the memory of the runner alone and their stages are saved whatever comes after them. The step writes every 30 seconds what memory the runner has left and what each running compile takes, since a runner that runs out of memory ends without a word.
       - name: Shaders
         id: shaders
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --build-only --cmake-target haylen-shader-packages
+        run: |
+          while sleep 30; do
+            free --mebi | awk '/^Mem/ { printf "Memory of the runner: %d MiB available of %d MiB", $7, $2 } /^Swap/ { printf ", %d MiB of swap used.\n", $3 }'
+            ps -C haylen-shaderc -o rss=,etimes=,args= | awk '{ source = "a shader"; for (part = 4; part <= NF; part++) if ($part ~ /\.glsl$/) { count = split($part, folders, "/"); source = folders[count] } printf "The shader compiler takes %d MiB after %d seconds for %s.\n", $1 / 1024, $2, source }'
+          done &
+          trap "kill $!" EXIT
+          uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --gpu --target android --build-only --cmake-target haylen-shader-packages
       - name: Save the stages of the shaders
         uses: ./.github/actions/shader-stages
         if: always()
