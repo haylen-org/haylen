@@ -324,7 +324,7 @@ TEST_F(VideoTest, ReportsFilesThatFailAndPlatformsWithoutADecoder) {
     EXPECT_EQ(fixture.lua("return table.concat(events, ' ')"), "failed: The file is no video this platform decodes.");
     EXPECT_EQ(fixture.lua("return broken.failure.message"), "The file is no video this platform decodes.");
     EXPECT_NE(fixture.lua("video.load('videos/missing.mp4')").find("content/videos/missing.mp4\" was not found."), std::string::npos);
-    EXPECT_NE(fixture.lua("video.load('videos/intro.mp4', {speed = 2})").find("Unknown option \"speed\"."), std::string::npos);
+    EXPECT_NE(fixture.lua("video.load('videos/intro.mp4', {tempo = 2})").find("Unknown option \"tempo\"."), std::string::npos);
     EXPECT_NE(fixture.lua("broken:on('paused', function() end)").find("The video has no event \"paused\". Its events are \"ready\", \"complete\" and \"error\"."), std::string::npos);
 
     // A decoder that breaks while the video plays fails it with its message.

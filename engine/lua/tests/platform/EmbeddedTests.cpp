@@ -184,7 +184,7 @@ TEST_F(EmbeddedTest, ShowsTheAppInAView) {
     ASSERT_TRUE(heardSomething());
     EXPECT_EQ(fixture.lua("return heard[1]"), "window Racer default false");
     EXPECT_EQ(fixture.lua("return math.type(runtime.id) .. ' ' .. tostring(runtime.id > 0) .. ' ' .. tostring(runtime.focused)"), "integer true false");
-    EXPECT_EQ(fixture.lua("return select(2, pcall(runtime.on, runtime, 'resize', function() end))"), "The embedded app has no event \"resize\". Its events are \"log\", \"error\", \"status\", \"message\", \"window\" and \"quit\".");
+    EXPECT_EQ(fixture.lua("return select(2, pcall(runtime.on, runtime, 'resize', function() end))"), "The embedded app has no event \"resize\". Its events are \"log\", \"error\", \"stateChanged\", \"message\", \"windowChanged\" and \"quit\".");
 }
 
 // The app moves by the seconds of its frames and by its input, so a recording that plays on the app that started again takes it to the same place.
