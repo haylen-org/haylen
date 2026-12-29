@@ -7,6 +7,7 @@
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/ForceField2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "support/AllocationTracker.hpp"
 
 namespace haylen::physics2d {
 
@@ -144,6 +145,38 @@ TEST_F(ForceField2DTest, BuoyancyFloatsBodiesAtTheirDensity) {
     water.destroy();
     simulate(world, 1.0F);
     EXPECT_GT(cork.getPosition().y, 100.0F);
+}
+
+// Water of thick drag stops what is far lighter than it at the speed of its flow instead of throwing it back and forth.
+TEST_F(ForceField2DTest, NeverDragsALightBodyPastTheSpeedOfTheWater) {
+    PhysicsWorld2D world({.gravity = {}}, backend);
+    const ForceField2D river(world, {.kind = ForceField2D::Kind::Buoyancy, .size = {2000.0F, 2000.0F}, .density = 1.0F, .linearDrag = 4.0F, .angularDrag = 200.0F, .flow = {60.0F, 0.0F}});
+    Body2D feather = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{40.0F, 40.0F}}), .material = {.density = 0.01F}, .angularVelocity = 2.0F});
+    for (int step = 0; step < 60; ++step) {
+        world.step(1.0F / 60.0F);
+        ASSERT_GE(feather.getLinearVelocity().x, 0.0F);
+        ASSERT_LE(feather.getLinearVelocity().x, 60.5F);
+        ASSERT_GE(feather.getAngularVelocity(), -0.01F);
+    }
+
+    EXPECT_NEAR(feather.getLinearVelocity().x, 60.0F, 0.5F);
+    EXPECT_NEAR(feather.getAngularVelocity(), 0.0F, 0.01F);
+}
+
+TEST_F(ForceField2DTest, FloatsManyBodiesWithoutAllocating) {
+    PhysicsWorld2D world({}, backend);
+    const ForceField2D water(world, {.kind = ForceField2D::Kind::Buoyancy, .position = {0.0F, 250.0F}, .size = {4000.0F, 500.0F}, .density = 1.0F, .linearDrag = 2.0F});
+    for (int index = 0; index < 60; ++index) {
+        const math::Vec2 place{static_cast<float>(index) * 50.0F - 1500.0F, 0.0F};
+        const CollisionShape2D::Geometry geometry = index % 3 == 0 ? CollisionShape2D::Geometry(CollisionShape2D::Circle{16.0F}) : index % 3 == 1 ? CollisionShape2D::Geometry(CollisionShape2D::Box{{32.0F, 32.0F}}) : CollisionShape2D::Geometry(CollisionShape2D::Capsule{.first = {-8.0F, 0.0F}, .second = {8.0F, 0.0F}, .radius = 10.0F});
+        world.addBody({.shape = CollisionShape2D::make(geometry), .material = {.density = 0.5F}, .position = place});
+    }
+
+    simulate(world, 1.0F);
+    const test::AllocationTracker tracker;
+    simulate(world, 0.5F);
+    EXPECT_EQ(tracker.getAllocations(), 0U);
+    EXPECT_EQ(water.getBodyCount(), 60U);
 }
 
 // A ball in the hold of a boat stays while the same ball outside drifts off, until the hold moves away with the boat. The field keeps its other rectangles once the boat is gone.

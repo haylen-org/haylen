@@ -133,17 +133,27 @@ class ForceField2D final : public WorldHelper2D {
     void wake();
     void update(float deltaSeconds);
     void push(Body2D body);
-    void floatShape(Body2D body, const Simulation2D::Part& part);
+    void floatShape(Body2D body, const Simulation2D::Part& part, float deltaSeconds);
+
+    // The share of its drag that the water gives the body whose parts start at the index, all of it unless a step of it would push a light body past the speed of the water.
+    [[nodiscard]] float limitDrag(const Body2D& body, std::size_t first, float deltaSeconds);
     void blowShape(const Simulation2D::Part& part);
-    [[nodiscard]] static std::vector<math::Vec2> outlineOf(const Simulation2D::Part& part);
-    // Clips a polygon against the convex area of the field.
-    [[nodiscard]] std::vector<math::Vec2> clip(std::vector<math::Vec2> polygon) const;
+
+    // Fills `outline` with the points of the part, none for a part without an area, and `submerged` with what the convex area of the field holds of that outline.
+    void readOutline(const Simulation2D::Part& part);
+    void clipOutline();
 
     PhysicsWorld2D& world;
     Options options;
     std::vector<math::Vec2> area;
     // The dynamic parts in the bounds of the area, in the world, sorted by their bodies.
     std::vector<Simulation2D::Part> targets;
+
+    // The outline of a part, what lies under water of it and the polygon that the clipping works on, which keep their memory from one step to the next.
+    std::vector<math::Vec2> outline;
+    std::vector<math::Vec2> submerged;
+    std::vector<math::Vec2> clipped;
+    float dragShare = 1.0F;
     std::size_t bodyCount = 0;
     core::Connection hook;
     bool destroyed = false;

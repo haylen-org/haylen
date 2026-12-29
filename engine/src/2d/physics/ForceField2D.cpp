@@ -231,7 +231,7 @@ void ForceField2D::wake() {
     }
 }
 
-void ForceField2D::update(float) {
+void ForceField2D::update(float deltaSeconds) {
     bodyCount = 0;
 
     if (!options.enabled) {
@@ -247,6 +247,7 @@ void ForceField2D::update(float) {
         if (firstPart) {
             excluded = isExcluded(body);
             bodyCount += excluded ? 0 : 1;
+            dragShare = options.kind == Kind::Buoyancy && !excluded ? limitDrag(body, index, deltaSeconds) : 1.0F;
         }
 
         if (excluded) {
@@ -254,7 +255,7 @@ void ForceField2D::update(float) {
         }
 
         if (options.kind == Kind::Buoyancy) {
-            floatShape(body, targets[index]);
+            floatShape(body, targets[index], deltaSeconds);
         } else if (options.kind == Kind::Wind) {
             blowShape(targets[index]);
         } else if (firstPart) {
@@ -299,13 +300,13 @@ void ForceField2D::push(Body2D body) {
 }
 
 // Lifts a shape by the weight of the water it displaces, at the centroid of its part under the surface, and drags that part toward the flow.
-void ForceField2D::floatShape(Body2D body, const Simulation2D::Part& part) {
-    const std::vector<math::Vec2> outline = outlineOf(part);
+void ForceField2D::floatShape(Body2D body, const Simulation2D::Part& part, float deltaSeconds) {
+    readOutline(part);
     if (outline.size() < 3) {
         return;
     }
 
-    const std::vector<math::Vec2> submerged = clip(outline);
+    clipOutline();
     const float wet = submerged.size() < 3 ? 0.0F : std::abs(math::Geometry2D::signedArea(submerged));
     if (wet <= 0.0F) {
         return;
@@ -315,13 +316,31 @@ void ForceField2D::floatShape(Body2D body, const Simulation2D::Part& part) {
     const float displaced = options.density * wet / (scale * scale);
     const math::Vec2 centroid = math::Geometry2D::centroid(submerged);
     math::Vec2 force = world.getGravity() * -displaced;
-    force -= (body.getVelocityAt(centroid) - options.flow) * (options.linearDrag * displaced);
+    force -= (body.getVelocityAt(centroid) - options.flow) * (options.linearDrag * displaced * dragShare);
     body.applyForce(force, centroid, false);
 
     if (options.angularDrag > 0.0F) {
         const float share = wet / std::abs(math::Geometry2D::signedArea(outline));
-        body.applyTorque(-options.angularDrag * share * body.getInertia() * body.getAngularVelocity(), false);
+        const float slowing = std::min(options.angularDrag, 1.0F / deltaSeconds) * share;
+        body.applyTorque(-slowing * body.getInertia() * body.getAngularVelocity(), false);
     }
+}
+
+// The drag of a step takes at most the whole speed of the body through the water, which the water around a body far lighter than it would take many times over.
+float ForceField2D::limitDrag(const Body2D& body, std::size_t first, float deltaSeconds) {
+    if (options.linearDrag <= 0.0F) {
+        return 1.0F;
+    }
+
+    float size = 0.0F;
+    for (std::size_t index = first; index < targets.size() && targets[index].body == targets[first].body; ++index) {
+        readOutline(targets[index]);
+        size += outline.size() < 3 ? 0.0F : std::abs(math::Geometry2D::signedArea(outline));
+    }
+
+    const float scale = world.getPixelsPerMeter();
+    const float pull = options.linearDrag * options.density * size / (scale * scale) * deltaSeconds;
+    return pull > body.getMass() ? body.getMass() / pull : 1.0F;
 }
 
 // Blows on a part whose middle lies in the area. The simulation pushes it with the air that passes it, by the size it shows that air, and turns the lift of the push across the wind.
@@ -336,22 +355,22 @@ void ForceField2D::blowShape(const Simulation2D::Part& part) {
 }
 
 // The part lies in the world, so a round part takes the points of its arcs around its centers there.
-std::vector<math::Vec2> ForceField2D::outlineOf(const Simulation2D::Part& part) {
-    std::vector<math::Vec2> points;
+void ForceField2D::readOutline(const Simulation2D::Part& part) {
+    outline.clear();
     // clang-format off
     const auto addArc = [&](math::Vec2 center, float start) {
         for (int step = 0; step <= kRoundSteps; ++step) {
             const float angle = start + math::Math::kPi * static_cast<float>(step) / static_cast<float>(kRoundSteps);
-            points.push_back(center + math::Vec2{math::Math::cos(angle), math::Math::sin(angle)} * part.radius);
+            outline.push_back(center + math::Vec2{math::Math::cos(angle), math::Math::sin(angle)} * part.radius);
         }
     };
     // clang-format on
     switch (part.kind) {
     case Simulation2D::Part::Kind::Circle:
         addArc(part.points[0], 0.0F);
-        points.pop_back();
+        outline.pop_back();
         addArc(part.points[0], math::Math::kPi);
-        points.pop_back();
+        outline.pop_back();
         break;
     case Simulation2D::Part::Kind::Capsule: {
         const float axis = (part.points[1] - part.points[0]).getAngle();
@@ -360,44 +379,40 @@ std::vector<math::Vec2> ForceField2D::outlineOf(const Simulation2D::Part& part) 
         break;
     }
     case Simulation2D::Part::Kind::Polygon:
-        points.assign(part.points.begin(), part.points.begin() + static_cast<std::ptrdiff_t>(part.pointCount));
+        outline.assign(part.points.begin(), part.points.begin() + static_cast<std::ptrdiff_t>(part.pointCount));
         break;
     case Simulation2D::Part::Kind::Segment:
     case Simulation2D::Part::Kind::ChainSegment:
         break;
     }
-
-    return points;
 }
 
 // Sutherland and Hodgman clipping keeps the part of the polygon on the inner side of every edge of the convex area.
-std::vector<math::Vec2> ForceField2D::clip(std::vector<math::Vec2> polygon) const {
+void ForceField2D::clipOutline() {
     const float winding = math::Geometry2D::signedArea(area) >= 0.0F ? 1.0F : -1.0F;
-    std::vector<math::Vec2> kept;
-    for (std::size_t edge = 0; edge < area.size() && !polygon.empty(); ++edge) {
+    submerged.assign(outline.begin(), outline.end());
+    for (std::size_t edge = 0; edge < area.size() && !submerged.empty(); ++edge) {
         const math::Vec2 from = area[edge] + options.position;
         const math::Vec2 to = area[(edge + 1) % area.size()] + options.position;
         const auto side = [&](math::Vec2 point) { return math::Vec2::cross(to - from, point - from) * winding; };
-        kept.clear();
-        for (std::size_t index = 0; index < polygon.size(); ++index) {
-            const math::Vec2 current = polygon[index];
-            const math::Vec2 next = polygon[(index + 1) % polygon.size()];
+        clipped.clear();
+        for (std::size_t index = 0; index < submerged.size(); ++index) {
+            const math::Vec2 current = submerged[index];
+            const math::Vec2 next = submerged[(index + 1) % submerged.size()];
             const float currentSide = side(current);
             const float nextSide = side(next);
 
             if (currentSide >= 0.0F) {
-                kept.push_back(current);
+                clipped.push_back(current);
             }
 
             if ((currentSide >= 0.0F) != (nextSide >= 0.0F)) {
-                kept.push_back(math::Vec2::lerp(current, next, currentSide / (currentSide - nextSide)));
+                clipped.push_back(math::Vec2::lerp(current, next, currentSide / (currentSide - nextSide)));
             }
         }
 
-        polygon.swap(kept);
+        submerged.swap(clipped);
     }
-
-    return polygon;
 }
 
 // The area, the kind, the filter and the bodies of the exclusions belong to the layout, so the state holds what the setters change besides them and the count of the last step.
