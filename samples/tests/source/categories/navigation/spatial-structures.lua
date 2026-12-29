@@ -41,6 +41,7 @@ function SpatialStructures:enter()
     self.probe = m.vec3(-3, 3, 2)
     self.aim = m.vec3(6, 3, -4)
     self.answers = {}
+    self.nearestOptions = {results = self.answers}
     self.lit = {}
     self:showItems()
     self:makeStructure()
@@ -185,7 +186,7 @@ function SpatialStructures:ask()
         end
         return self.answers
     end
-    return self.structure:kNearest(self.probe, self.limit, nil, self.answers)
+    return self.structure:kNearest(self.probe, self.limit, self.nearestOptions)
 end
 
 -- Paints the items that the query found and puts the others back to their plain material, touching only the items that changed.
@@ -280,7 +281,7 @@ function SpatialStructures:source()
         sphere = string.format('structure:querySphere(m.sphere3d(%s, %.1f), results)', probe, self.size),
         frustum = string.format('structure:queryFrustum(m.frustum3d(projection * m.lookAt(%s, aim)), results)', probe),
         ray = string.format('local hits = structure:raycast(m.ray3d(%s, aim - probe), {limit = %d})', probe, self.limit),
-        nearest = string.format('structure:kNearest(%s, %d, nil, results)', probe, self.limit),
+        nearest = string.format('structure:kNearest(%s, %d, {results = results})', probe, self.limit),
     }
     local lines = {makers[self.structureKind]}
     if self.structureKind == 'kdTree' then

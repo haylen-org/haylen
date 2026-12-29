@@ -27,7 +27,7 @@ class SpatialIndex2DBinding final {
     static constexpr std::array<std::string_view, 2> kQuadTreeFields{"maxEntries", "maxDepth"};
     static constexpr std::array<std::string_view, 1> kRaycastFields{"limit"};
     static constexpr std::array<std::string_view, 2> kNearestFields{"maxDistance", "accept"};
-    static constexpr std::array<std::string_view, 1> kKNearestFields{"maxDistance"};
+    static constexpr std::array<std::string_view, 2> kKNearestFields{"maxDistance", "results"};
 
     // Each entry of a batch of rectangles takes four numbers, its smallest corner and then its largest, and each entry of a batch of circles three, its center and its radius.
     static constexpr std::size_t kRectFloats = 4;

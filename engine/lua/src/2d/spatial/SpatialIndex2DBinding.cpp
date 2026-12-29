@@ -407,14 +407,19 @@ template <typename Structure> int SpatialIndex2DBinding::nearest(lua_State* L) {
     return 1;
 }
 
-// Lists the closest values with `kNearest(point, count[, {maxDistance = math.huge}[, results]])`, closest first.
+// Lists the closest values with `kNearest(point, count[, {maxDistance = math.huge, results = nil}])`, closest first.
 template <typename Structure> int SpatialIndex2DBinding::nearestList(lua_State* L) {
     ScriptedIndex2D<Structure>& self = lua::Userdata::check<ScriptedIndex2D<Structure>>(L, 1);
     const haylen::math::Vec2 point = lua::Stack::read<haylen::math::Vec2>(L, 2);
     const auto count = lua::Stack::read<std::size_t>(L, 3);
     float maxDistance = std::numeric_limits<float>::infinity();
+    int results = 0;
     if (const std::optional<lua::Options> options = lua::Options::find(L, 4, {kKNearestFields})) {
         options->read("maxDistance", maxDistance);
+        if (options->push("results")) {
+            lua::Table::requireType(L, "results", LUA_TTABLE);
+            results = lua_gettop(L);
+        }
     }
 
     self.index.nearest(point, count, maxDistance, self.neighbors);
@@ -424,7 +429,7 @@ template <typename Structure> int SpatialIndex2DBinding::nearestList(lua_State* 
         self.ids.push_back(neighbor.id);
     }
 
-    pushValues(L, self.ids, lua_isnoneornil(L, 5) ? 0 : 5);
+    pushValues(L, self.ids, results);
     return 1;
 }
 

@@ -74,7 +74,7 @@ TEST(Spatial2DTest, StoresLuaValuesInEveryStructure) {
                 structure:nearest({0, 0}, {accept = function(value) return value ~= goblin end}).name,
                 tostring(structure:nearest({300, 300}, {maxDistance = 5})),
                 names(structure:kNearest({190, 190}, 2)),
-                names(structure:kNearest({190, 190}, 5, {maxDistance = 100})),
+                names(structure:kNearest({190, 190}, 5, {maxDistance = 100, results = {goblin, goblin, goblin}})),
                 tostring(structure:remove(tree)) .. tostring(structure:remove(tree)) .. tostring(structure:has(tree)),
             }
 

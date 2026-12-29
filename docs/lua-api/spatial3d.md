@@ -28,7 +28,7 @@ The five structures are [`HashGrid3D`](#hashgrid3d), [`Octree3D`](#octree3d), [`
 - Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
 - The methods `query`, `querySphere`, `queryPoint` and `queryFrustum` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first.
 - Boxes that touch count as overlapping, so a box of size zero works as a point.
-- A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
+- A query takes an optional table `results` as its last argument, and `kNearest` as a key of its options, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
 
 The structures `HashGrid3D`, `Octree3D`, `AabbTree3D` and `Bvh3D` store boxes, which are `Box3D` values of [`haylen.math`](math.md#box3d). A box that is not finite or whose largest corner lies below its smallest corner on an axis raises `Spatial bounds must be finite, and no coordinate of their largest corner may lie below the one of their smallest corner.` A `KdTree3D` stores points with an optional radius instead, and its queries treat each point as a sphere.
 
@@ -205,9 +205,9 @@ local light = items:nearest({0, 0, 0}, {maxDistance = 10, accept = function(item
 print(light.name) -- coin
 ```
 
-#### structure:kNearest(point, count, options, results)
+#### structure:kNearest(point, count, options)
 
-Returns the list of up to `count` values whose bounds lie closest to the point `point`, closest first. The table `options` is optional, takes the `maxDistance` of [`structure:nearest`](#structurenearestpoint-options), which leaves out values farther away, and raises `Unknown option "<key>".` for any other key.
+Returns the list of up to `count` values whose bounds lie closest to the point `point`, closest first. The table `options` is optional. It takes the `maxDistance` of [`structure:nearest`](#structurenearestpoint-options), which leaves out values farther away, and `results`, the table that the list fills. Any other key raises `Unknown option "<key>".`.
 
 ```lua
 local m = require('haylen.math')

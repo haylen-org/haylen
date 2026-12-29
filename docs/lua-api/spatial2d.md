@@ -36,7 +36,7 @@ The four structures are [`HashGrid2D`](#hashgrid2d), [`QuadTree2D`](#quadtree2d)
 - Values are compared by identity, the way table keys are. A structure keeps every stored value alive until it is removed or the structure is cleared.
 - The methods `query`, `queryCircle` and `queryPoint` list the values in the order they were added, so results never depend on how the entries moved. The methods `raycast` and `kNearest` list them by distance, and a tie goes to the value added first. A value that is removed and stored again counts as added again.
 - Bounds that touch count as overlapping, so a rectangle of size zero works as a point.
-- A query takes an optional table `results` as its last argument, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
+- A query takes an optional table `results` as its last argument, and `kNearest` as a key of its options, which it fills from position 1, clears after the last value and returns. A query that runs every frame with the same table allocates nothing.
 
 The structures `HashGrid2D`, `QuadTree2D` and `AabbTree2D` store rectangles. A rectangle is a `Rect2D`, a table `{x, y, width, height}` or a table `{x = 0, y = 0, width = 0, height = 0}`. A rectangle with a negative size or a component that is not finite raises `Spatial bounds must be finite and have a non-negative size.` A `KdTree2D` stores points with an optional radius instead, and its queries treat each point as a circle. A point is a `Vec2` or a table `{x, y}`, and a circle is a table `{center = point, radius = 0}`.
 
@@ -227,9 +227,9 @@ local mine = hash:nearest({0, 0}, {accept = function(value) return value.kind ==
 print(closest.kind, mine.kind) -- tree gold
 ```
 
-#### structure:kNearest(point, count, options, results)
+#### structure:kNearest(point, count, options)
 
-Returns the list of up to `count` values whose bounds lie closest to the point `point`, closest first. The table `options` is optional, takes the `maxDistance` of [`structure:nearest`](#structurenearestpoint-options), which leaves out values farther away, and raises `Unknown option "<key>".` for any other key.
+Returns the list of up to `count` values whose bounds lie closest to the point `point`, closest first. The table `options` is optional. It takes the `maxDistance` of [`structure:nearest`](#structurenearestpoint-options), which leaves out values farther away, and `results`, the table that the list fills. Any other key raises `Unknown option "<key>".`.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')

@@ -160,7 +160,7 @@ Every structure answers the same questions:
 | What lies at this point, such as under a bullet? | [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointpoint-results) |
 | What does this ray cross, and in what order? | [`structure:raycast`](../lua-api/spatial2d.md#structureraycastray-options) |
 | What is closest, or what is the closest one that fits? | [`structure:nearest`](../lua-api/spatial2d.md#structurenearestpoint-options) |
-| What are the closest few? | [`structure:kNearest`](../lua-api/spatial2d.md#structureknearestpoint-count-options-results) |
+| What are the closest few? | [`structure:kNearest`](../lua-api/spatial2d.md#structureknearestpoint-count-options) |
 | What is under the cursor or the finger? | [`camera:screenToWorld`](../lua-api/graphics2d.md#camerascreentoworldx-y) and [`structure:queryPoint`](../lua-api/spatial2d.md#structurequerypointpoint-results) |
 
 The answers come in a fixed order. Area, circle and point queries list values in the order they were added, and ray and nearest queries list them by distance. So the same game state gives the same answer on every device and in every replay. That keeps a replay in step with the match it shows, and it keeps the players of a multiplayer game in step when their devices send only their inputs.

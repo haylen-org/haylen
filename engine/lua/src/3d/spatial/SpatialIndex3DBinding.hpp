@@ -26,7 +26,7 @@ class SpatialIndex3DBinding final {
     static constexpr std::array<std::string_view, 3> kOctreeFields{"maxEntries", "maxDepth", "looseness"};
     static constexpr std::array<std::string_view, 1> kRaycastFields{"limit"};
     static constexpr std::array<std::string_view, 2> kNearestFields{"maxDistance", "accept"};
-    static constexpr std::array<std::string_view, 1> kKNearestFields{"maxDistance"};
+    static constexpr std::array<std::string_view, 2> kKNearestFields{"maxDistance", "results"};
 
     // Each entry of a batch of boxes takes six numbers, its smallest corner and then its largest, and each entry of a batch of spheres four, its center and its radius.
     static constexpr std::size_t kBoxFloats = 6;
