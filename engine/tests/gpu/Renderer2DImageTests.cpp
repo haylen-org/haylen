@@ -1446,7 +1446,7 @@ TEST_P(GpuRenderer2DTest, KeepsTheDrawsOfALitWorldCanvasInsideItsViewport) {
     }
 }
 
-// Groups and masks draw the same pixels from images that hold only what they show as from images that hold the whole pass, which a transparent rectangle over it makes them take, whatever the view, the clip, the blend and the groups inside them.
+// Groups and masks draw the same pixels from images that hold only what they show as from images that hold the whole pass, which a transparent rectangle over it makes them take, whatever the view, the clip, the blend and the groups inside them. A channel may round to the step beside it, since the coordinates of a smaller quad round differently, as one channel of one pixel does on OpenGL.
 TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
     graphics2d::Camera2D camera;
     camera.position = {40.3F, 37.7F};
@@ -1494,7 +1494,7 @@ TEST_P(GpuRenderer2DTest, DrawsPartsOfGroupsAsWholeGroups) {
     }
 
     ASSERT_TRUE(images[0] && images[1]);
-    EXPECT_TRUE(std::ranges::equal(images[0]->getPixels(), images[1]->getPixels()));
+    EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
 // Blurs and drop shadows draw the same picture from images that hold only what they reach as from images that hold the whole pass, wherever the group lies, under a clip, turned and past the edge of the pass.
@@ -1539,15 +1539,7 @@ TEST_P(GpuRenderer2DTest, BlursPartsOfGroupsAsWholeGroups) {
     }
 
     ASSERT_TRUE(images[0] && images[1]);
-    const std::span<const std::uint8_t> part = images[0]->getPixels();
-    const std::span<const std::uint8_t> full = images[1]->getPixels();
-    ASSERT_EQ(part.size(), full.size());
-    int furthest = 0;
-    for (std::size_t index = 0; index < part.size(); ++index) {
-        furthest = std::max(furthest, std::abs(static_cast<int>(part[index]) - static_cast<int>(full[index])));
-    }
-
-    EXPECT_LE(furthest, 2);
+    EXPECT_EQ(countDifferences(*images[0], *images[1]), 0);
 }
 
 // A group faded by a dither and masks whose soft circles turn into patterns of whole cells, which stay put on the canvas, over stripes.

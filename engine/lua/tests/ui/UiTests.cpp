@@ -667,7 +667,7 @@ TEST(UiThemeTest, FollowsTheContrastAndTransparencyOfTheSystem) {
     EXPECT_NE(fixture.lua("ui.setTheme('lost')").find("The theme \"lost\" names the high contrast theme \"missing\", which the UI does not know."), std::string::npos);
 }
 
-// A panel, a card and a dialog with `glass` draw glass with the look of the theme, which makes the screen draw into an image the glass reads, where a glass shares the end of the pass of the glass before it while nothing drawn since then reaches what it reads, and reduced transparency draws them as plain surfaces of the opaque glass color, which reads nothing.
+// A panel, a card and a dialog with `glass` draw glass with the look of the theme, which makes the screen draw into an image the glass reads, where a glass shares the end of the pass and the blur of the glass before it while nothing drawn since then reaches what it reads, and reduced transparency draws them as plain surfaces of the opaque glass color, which reads nothing.
 TEST(UiThemeTest, DrawsGlassSurfacesPlainWhileTheSystemReducesTransparency) {
     test::LuaFixture fixture;
     // clang-format off
@@ -683,7 +683,7 @@ TEST(UiThemeTest, DrawsGlassSurfacesPlainWhileTheSystemReducesTransparency) {
     // clang-format on
     fixture.frames(3);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
-    EXPECT_EQ(fixture.lua("return graphics2d.stats().passes"), "26");
+    EXPECT_EQ(fixture.lua("return graphics2d.stats().passes"), "18");
 
     fixture.device().setAccessibilitySettings({.reducedTransparency = true});
     fixture.frames(2);
