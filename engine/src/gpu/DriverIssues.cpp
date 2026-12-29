@@ -80,6 +80,13 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
         },
         {
             .api = Api::OpenGlEs,
+            .issue = Issue::FlushCopiesBeforeCompute,
+            .renderer = "Adreno (TM) 610",
+            .version = "V@415.0",
+            .reason = "The OpenGL ES driver 415.0 of the Adreno 610 runs a dispatch before a \"glCopyBufferSubData\" in front of it when a dispatch came before that copy too, so the copy reads what the later dispatch wrote, which a phone of Android 10 showed, where a memory barrier changed nothing and a flush after the copy kept the order.",
+        },
+        {
+            .api = Api::OpenGlEs,
             .issue = Issue::NoDepthLayers,
             .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
             .version = "SwiftShader 4.0.0",

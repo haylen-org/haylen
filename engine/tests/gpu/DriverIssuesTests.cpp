@@ -66,6 +66,7 @@ class DriverIssuesTest : public ::testing::Test {
              .lacking = {mesaOfAmd, {.api = Api::Vulkan, .renderer = amd}, {.api = Api::OpenGl, .renderer = "NVIDIA GeForce MX110/PCIe/SSE2", .version = "4.6.0 NVIDIA 596.86"}}},
             {.name = "ClearLayersByDrawing", .issue = Issue::ClearLayersByDrawing, .having = {translator}, .lacking = {translatorOfAngle, translatorInVulkan, adreno}},
             {.name = "BlitLayersByDrawing", .issue = Issue::BlitLayersByDrawing, .having = {olderAdreno}, .lacking = {updatedAdreno, adreno, translatorOfAngle}},
+            {.name = "FlushCopiesBeforeCompute", .issue = Issue::FlushCopiesBeforeCompute, .having = {olderAdreno}, .lacking = {updatedAdreno, adreno, translatorOfAngle}},
             {.name = "NoDepthLayers", .issue = Issue::NoDepthLayers, .having = {translator}, .lacking = {translatorOfAngle, swiftShader, adreno}},
             {.name = "ClearSamplesByDrawing", .issue = Issue::ClearSamplesByDrawing, .having = {translator, swiftShader}, .lacking = {translatorOfAngle, translatorInVulkan, adreno}},
             {.name = "MakeFloatDepthWithStencil", .issue = Issue::MakeFloatDepthWithStencil, .having = {translator, swiftShader}, .lacking = {newerSwiftShader, translatorOfAngle, translatorInVulkan, adreno}},

@@ -30,6 +30,8 @@ class DriverIssues final {
         ClearLayersByDrawing,
         // The blits into an array or a volume texture reach only the first layer, so a pass resolves into a later layer by drawing.
         BlitLayersByDrawing,
+        // A dispatch runs before the buffer copies in front of it, so a dispatch that writes a buffer flushes the copies that read it first.
+        FlushCopiesBeforeCompute,
         // The clears of a multisampled color attachment reach only one of its samples, so a pass clears a multisampled attachment by drawing.
         ClearSamplesByDrawing,
         // Textures filter without anisotropy, since the anisotropic filtering of the driver ignores the slopes that a shader gives a lookup.

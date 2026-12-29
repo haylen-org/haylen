@@ -172,6 +172,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> callingThread = DriverIssues::find(driver, DriverIssues::Issue::CompileOnCallingThread);
     const std::optional<std::string_view> layerClears = DriverIssues::find(driver, DriverIssues::Issue::ClearLayersByDrawing);
     const std::optional<std::string_view> layerBlits = DriverIssues::find(driver, DriverIssues::Issue::BlitLayersByDrawing);
+    const std::optional<std::string_view> copiesOvertaken = DriverIssues::find(driver, DriverIssues::Issue::FlushCopiesBeforeCompute);
     const std::optional<std::string_view> sampleClears = DriverIssues::find(driver, DriverIssues::Issue::ClearSamplesByDrawing);
     const std::optional<std::string_view> noAnisotropy = DriverIssues::find(driver, DriverIssues::Issue::NoAnisotropy);
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
@@ -185,7 +186,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
     const std::optional<std::string_view> deletedPrograms = DriverIssues::find(driver, DriverIssues::Issue::AsksDeletedPrograms);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -197,6 +198,7 @@ void Device::applyDriverIssues() {
     floatDepthWithStencil = depthWithStencil.has_value();
     laterLayersByDrawing = layerClears.has_value();
     laterBlitsByDrawing = layerClears.has_value() || layerBlits.has_value();
+    copiesFlushBeforeCompute = copiesOvertaken.has_value();
     layersInvalidatedTogether = layerInvalidates.has_value();
     firstViewsLost = lostFirstViews.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
@@ -1352,10 +1354,11 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     }
 
     rules.requireNoPass(ContractError::Rule::BufferWrite);
-    const BufferRecord& from = buffers.get(source.id);
+    BufferRecord& from = buffers.get(source.id);
     const BufferRecord& to = buffers.get(destination.id);
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
     rules.copyBuffer(destination);
+    from.copies = copies;
 
     state.bindBuffer(Gl::kCopyReadBuffer, from.name);
     state.bindBuffer(Gl::kCopyWriteBuffer, to.name);
@@ -1413,7 +1416,8 @@ void Device::packBlockRows(Buffer source, std::size_t offset, std::size_t rowPit
         gl.genBuffers(1, &packedBlocks);
     }
 
-    const BufferRecord& from = buffers.get(source.id);
+    BufferRecord& from = buffers.get(source.id);
+    from.copies = copies;
     state.bindBuffer(Gl::kCopyReadBuffer, from.name);
     state.bindBuffer(Gl::kCopyWriteBuffer, packedBlocks);
     gl.bufferData(Gl::kCopyWriteBuffer, static_cast<Gl::SizeiPtr>(rowBytes * static_cast<std::size_t>(rows)), nullptr, Gl::kStreamCopy);
@@ -2366,6 +2370,7 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) try {
     }
 
     rules.applyComputeBindings(bindings, capabilities, [this](Buffer buffer) { return findBuffer(buffer); }, [this](Image image) { return findImage(image); }, [this](Sampler sampler) { return findSampler(sampler); });
+    flushCopies(bindings.storageBuffers);
     bindUniformBuffers(bindings.uniformBuffers);
     bindStorageBuffers(bindings.storageBuffers);
     bindStorageImages(bindings.storageImages);
@@ -2373,6 +2378,23 @@ void Device::applyComputeBindings(const ComputeBindings& bindings) try {
     bindApplied();
 } catch (const std::runtime_error&) {
     takeFailure();
+}
+
+// A driver that runs a dispatch before the copies in front of it gets those copies first, only once the program writes a buffer that one of them reads.
+void Device::flushCopies(std::span<const Buffer> bound) {
+    if (!copiesFlushBeforeCompute) {
+        return;
+    }
+
+    // clang-format off
+    const bool overtakes = std::ranges::any_of(appliedShader->getStorageBuffers(), [&](const StorageBinding& storage) {
+        return storage.writable && buffers.get(bound[static_cast<std::size_t>(storage.slot)].id).copies == copies;
+    });
+    // clang-format on
+    if (overtakes) {
+        gl.flush();
+        ++copies;
+    }
 }
 
 void Device::dispatch(int x, int y, int z) {
@@ -2650,9 +2672,10 @@ std::unique_ptr<Device::Readback> Device::readBuffer(Buffer buffer, std::size_t 
         return MappedReadback::lostBuffer();
     }
 
-    const BufferRecord& record = buffers.get(buffer.id);
+    BufferRecord& record = buffers.get(buffer.id);
     rules.readBuffer(buffer, record.description);
     BufferRules::checkRead(record.description, offset, size);
+    record.copies = copies;
 
     const bool indices = record.description.usage.index;
     auto copy = std::make_unique<Staging>(context, makeBufferName(indices), Staging::Description{.target = Gl::kCopyWriteBuffer, .usage = indices ? indexReadUsage : Gl::kStreamRead, .size = size, .rowPitch = size});

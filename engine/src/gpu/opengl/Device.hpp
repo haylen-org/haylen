@@ -181,6 +181,8 @@ class Device final : public gpu::Device {
     struct BufferRecord {
         Gl::Uint name = 0;
         BufferRules::Description description{};
+        // The group of copies whose last one reads the buffer, which `Device::copies` counts.
+        std::uint64_t copies = 0;
     };
 
     // An array view of the faces of a cube or a cube array that a pass of several views draws into from a face of a mip level, since a framebuffer attaches the views of an array texture alone, or of the later layers of an array on a driver that loses the first view there.
@@ -314,6 +316,7 @@ class Device final : public gpu::Device {
     void bindUniformBuffers(std::span<const BufferRange> ranges);
     void bindConversions(std::span<const Image> textures);
     void bindStorageBuffers(std::span<const Buffer> bound);
+    void flushCopies(std::span<const Buffer> bound);
     void packBlockRows(Buffer source, std::size_t offset, std::size_t rowPitch, std::size_t rowBytes, int rows);
     void bindStorageImages(std::span<const StorageImage> bound);
     void bindUnits(std::span<const Image> textures, std::span<const Sampler> bound);
@@ -411,6 +414,9 @@ class Device final : public gpu::Device {
     bool laterLayersByDrawing = false;
     // Whether a pass resolves into such a layer by drawing, which the driver issues ask of a driver whose blits reach only the first layer.
     bool laterBlitsByDrawing = false;
+    // Whether a dispatch that writes a buffer flushes the copies that read it first, which the driver issues ask of a driver that runs the dispatch before them, and the number of the group of copies since the last such flush.
+    bool copiesFlushBeforeCompute = false;
+    std::uint64_t copies = 1;
     // Whether a pass clears a layer of an array, a cube array or a volume whose contents it does not need and keeps one that it would discard, which the driver issues ask of a driver whose invalidates lose every layer of the mip level.
     bool layersInvalidatedTogether = false;
     // Whether a pass of several views attaches the later layers of an array through a view that starts at its layer, which the driver issues ask of a driver that loses the first view there.
