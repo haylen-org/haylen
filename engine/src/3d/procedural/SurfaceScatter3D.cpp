@@ -178,7 +178,7 @@ class SurfaceScatter3D::Spots final {
   private:
     [[nodiscard]] bool isExcluded(math::Vec3 point) const {
         // clang-format off
-        return std::ranges::any_of(options.exclusions, [point](const Exclusion& zone) {
+        return std::ranges::any_of(options.exclude, [point](const Exclusion& zone) {
             return std::visit([point](const auto& shape) { return shape.contains(point); }, zone);
         });
         // clang-format on

@@ -93,7 +93,7 @@ TEST_F(SurfaceScatter3DTest, KeepsOutOfMasksAndZones) {
     }
 
     const auto ground = SurfaceScatter3D::Surface::fromHeights(heights, 21, 21, 1.0F, {});
-    SurfaceScatter3D::Options options{.density = 8.0F, .mask = mask, .exclusions = {math::Sphere3D{{10.0F, 0.0F, 10.0F}, 3.0F}, math::Box3D{{15.0F, -1.0F, 0.0F}, {20.0F, 1.0F, 5.0F}}}};
+    SurfaceScatter3D::Options options{.density = 8.0F, .mask = mask, .exclude = {math::Sphere3D{{10.0F, 0.0F, 10.0F}, 3.0F}, math::Box3D{{15.0F, -1.0F, 0.0F}, {20.0F, 1.0F, 5.0F}}}};
     const Instances instances = generate(ground, options);
     EXPECT_GT(instances.size(), 1000U);
     for (const SurfaceScatter3D::Instance& instance : instances) {

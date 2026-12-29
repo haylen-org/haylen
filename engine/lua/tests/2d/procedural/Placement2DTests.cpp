@@ -21,7 +21,7 @@ TEST(Placement2DTest, PlacesKindsFromLua) {
                 {count = 200, shape = {kind = 'rectangle', width = 30, height = 12}, rotate = true, margin = 10},
                 {count = 2, shape = {kind = 'polygon', points = {{0, -10}, {10, 10}, {-10, 10}}}},
             },
-            forbidden = {{kind = 'circle', center = {200, 150}, radius = 60}},
+            exclude = {{kind = 'circle', center = {200, 150}, radius = 60}},
         }
 
         result = procedural2d.place(options)

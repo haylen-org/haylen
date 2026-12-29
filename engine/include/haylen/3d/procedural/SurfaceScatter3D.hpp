@@ -76,7 +76,7 @@ class SurfaceScatter3D final {
         int attempts = 30;
         std::span<const float> mask{};
         std::function<float(math::Vec3)> densityMap{};
-        std::vector<Exclusion> exclusions{};
+        std::vector<Exclusion> exclude{};
         std::vector<float> weights{};
         std::function<float(math::Vec3)> biome{};
         std::vector<Layer> layers{};

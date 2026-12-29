@@ -41,7 +41,7 @@ class Scatter2D final {
         float jitter = 1.0F;
         int attempts = 30;
         std::function<float(math::Vec2)> densityMap{};
-        std::vector<Region2D> exclusions{};
+        std::vector<Region2D> exclude{};
         std::vector<float> weights{};
         std::function<float(math::Vec2)> biome{};
         std::vector<Layer> layers{};

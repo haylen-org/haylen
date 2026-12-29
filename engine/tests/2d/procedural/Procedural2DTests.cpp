@@ -72,7 +72,7 @@ TEST_F(Procedural2DTest, ScatterMethodsExclusionsAndWeights) {
     EXPECT_EQ(grid.size(), 100U);
     EXPECT_EQ(grid.front().position, math::Vec2(20.0F, 20.0F));
 
-    const std::vector<Scatter2D::Point> poisson = Scatter2D::generate(area, {.method = Scatter2D::Method::Poisson, .spacing = 30.0F, .exclusions = {Region2D::circle({200.0F, 200.0F}, 80.0F)}}, random);
+    const std::vector<Scatter2D::Point> poisson = Scatter2D::generate(area, {.method = Scatter2D::Method::Poisson, .spacing = 30.0F, .exclude = {Region2D::circle({200.0F, 200.0F}, 80.0F)}}, random);
     EXPECT_GT(poisson.size(), 50U);
 
     for (std::size_t first = 0; first < poisson.size(); ++first) {

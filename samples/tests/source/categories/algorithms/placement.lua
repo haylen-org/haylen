@@ -16,7 +16,7 @@ local map = procedural2d.placeAsync({area = {-760, -320, 1520, 720}, order = 'li
     kinds = {{count = 5, shape = {kind = 'rectangle', width = 120, height = 70}, spacing = 40, margin = 30},
         {count = trees, shape = {kind = 'circle', radius = 10, center = {0, -4}}, spacing = 8, margin = 20},
         {count = rocks, shape = {kind = 'polygon', points = rock}, rotate = true, spacing = 4}},
-    forbidden = {lake, road}}):await()
+    exclude = {lake, road}}):await()
 print(#map.entities, map.missing[2])  -- What found no room, for each kind.]]
 
 local kMeadow = {-760, -400, 1520, 800}
@@ -70,7 +70,7 @@ function Placement:describe()
             {count = options.trees, shape = {kind = 'circle', radius = 10, center = {0, -4}}, spacing = 8, margin = 20},
             {count = options.rocks, shape = {kind = 'polygon', points = kRock}, rotate = true, spacing = 4},
         },
-        forbidden = {kLake, kRoad},
+        exclude = {kLake, kRoad},
     }
 end
 

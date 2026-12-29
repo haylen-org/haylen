@@ -14,7 +14,7 @@
 namespace haylen::procedural2d {
 
 bool Scatter2D::isExcluded(const Options& options, math::Vec2 point) noexcept {
-    return std::any_of(options.exclusions.begin(), options.exclusions.end(), [point](const Region2D& zone) { return zone.contains(point); });
+    return std::any_of(options.exclude.begin(), options.exclude.end(), [point](const Region2D& zone) { return zone.contains(point); });
 }
 
 bool Scatter2D::keepsByDensity(const Options& options, math::Vec2 point, math::Random& random) {

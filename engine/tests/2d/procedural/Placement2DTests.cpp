@@ -57,7 +57,7 @@ TEST_F(Placement2DTest, KeepsEveryFootprintApartAndInsideTheArea) {
     Placement2D::Options options{.area = {0.0F, 0.0F, 800.0F, 600.0F}};
     options.kinds.push_back({.count = 40, .footprint = {.center = {0.0F, 6.0F}, .radius = 12.0F}, .spacing = 10.0F, .margin = 30.0F});
     options.kinds.push_back({.count = 60, .footprint = {.radius = 6.0F}, .spacing = 2.0F, .margin = 4.0F});
-    options.forbidden.push_back({.center = {400.0F, 300.0F}, .radius = 120.0F});
+    options.exclude.push_back({.center = {400.0F, 300.0F}, .radius = 120.0F});
     haylen::math::Random random(7);
     const Placement2D::Result result = Placement2D::place(options, random);
     ASSERT_EQ(result.entities.size(), 100U);
@@ -134,7 +134,7 @@ TEST_F(Placement2DTest, MeasuresTheRealShapesOfRectanglesAndPolygons) {
     options.kinds.push_back({.count = 30, .footprint = {.kind = Placement2D::Shape::Kind::Rectangle, .size = {50.0F, 10.0F}, .rotation = 0.3F}, .rotate = true});
     options.kinds.push_back({.count = 30, .footprint = triangle, .spacing = 3.0F, .rotate = true});
     const Placement2D::Shape wall{.kind = Placement2D::Shape::Kind::Polygon, .center = {300.0F, 200.0F}, .points = {{-200.0F, -10.0F}, {200.0F, -10.0F}, {200.0F, 10.0F}, {-200.0F, 10.0F}}};
-    options.forbidden.push_back(wall);
+    options.exclude.push_back(wall);
     const Placement2D::Result result = Placement2D::place(options, random);
     ASSERT_GT(result.entities.size(), 40U);
 

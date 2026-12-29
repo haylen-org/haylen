@@ -91,9 +91,9 @@ void SurfaceScatter3DBinding::readExclusions(lua_State* L, const lua::Options& f
     for (lua_Integer zone = 1; zone <= count; ++zone) {
         lua_rawgeti(L, -1, zone);
         if (lua::Stack::is<haylen::math::Box3D>(L, -1)) {
-            work.options.exclusions.emplace_back(lua::Stack::read<haylen::math::Box3D>(L, -1));
+            work.options.exclude.emplace_back(lua::Stack::read<haylen::math::Box3D>(L, -1));
         } else {
-            work.options.exclusions.emplace_back(lua::Stack::read<haylen::math::Sphere3D>(L, -1));
+            work.options.exclude.emplace_back(lua::Stack::read<haylen::math::Sphere3D>(L, -1));
         }
         lua_pop(L, 1);
     }

@@ -177,7 +177,7 @@ haylen::procedural2d::Scatter2D::Options Procedural2DBinding::readScatter(lua_St
         const lua_Integer count = luaL_len(L, -1);
         for (lua_Integer zone = 1; zone <= count; ++zone) {
             lua_rawgeti(L, -1, zone);
-            options.exclusions.push_back(readRegion(L, -1));
+            options.exclude.push_back(readRegion(L, -1));
             lua_pop(L, 1);
         }
     }

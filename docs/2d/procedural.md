@@ -264,7 +264,7 @@ local map = procedural2d.place({
         {count = 120, shape = {kind = 'circle', radius = 18, center = {0, 40}}, spacing = 12, margin = 30},
         {count = 80, shape = {kind = 'polygon', points = {{-22, -10}, {0, -18}, {24, -6}, {16, 14}, {-18, 12}}}, rotate = true, spacing = 4},
     },
-    forbidden = {lake, road},
+    exclude = {lake, road},
     order = 'listed',
     seed = 12,
 })

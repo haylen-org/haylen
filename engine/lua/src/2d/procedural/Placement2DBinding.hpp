@@ -19,7 +19,7 @@ class Placement2DBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 7> kFields{"area", "kinds", "forbidden", "order", "attempts", "seed", "random"};
+    static constexpr std::array<std::string_view, 7> kFields{"area", "kinds", "exclude", "order", "attempts", "seed", "random"};
     static constexpr std::array<std::string_view, 5> kKindFields{"count", "shape", "spacing", "margin", "rotate"};
     static constexpr std::array<std::string_view, 7> kShapeFields{"kind", "center", "radius", "width", "height", "points", "rotation"};
 

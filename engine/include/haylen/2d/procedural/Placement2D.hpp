@@ -57,7 +57,7 @@ class Placement2D final {
     struct Options {
         math::Rect2D area{};
         std::vector<Kind> kinds{};
-        std::vector<Shape> forbidden{};
+        std::vector<Shape> exclude{};
         Order order = Order::Shuffled;
         int attempts = 30;
     };

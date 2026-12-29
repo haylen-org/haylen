@@ -59,12 +59,12 @@ haylen::procedural2d::Placement2D::Options Placement2DBinding::readOptions(lua_S
 
     lua_pop(L, 1);
 
-    if (lua_getfield(L, index, "forbidden") != LUA_TNIL) {
-        lua::Table::requireType(L, "forbidden", LUA_TTABLE);
+    if (lua_getfield(L, index, "exclude") != LUA_TNIL) {
+        lua::Table::requireType(L, "exclude", LUA_TTABLE);
         const lua_Integer count = luaL_len(L, -1);
         for (lua_Integer area = 1; area <= count; ++area) {
             lua_rawgeti(L, -1, area);
-            options.forbidden.push_back(readShape(L, lua_gettop(L)));
+            options.exclude.push_back(readShape(L, lua_gettop(L)));
             lua_pop(L, 1);
         }
     }

@@ -160,7 +160,7 @@ Places a count of entities of several kinds on a map, such as trees, rocks and h
 | --- | --- | --- | --- |
 | `area` | Rect | required | The map. The whole footprint of every entity lies inside it. |
 | `kinds` | list | required | The kinds to place, each a table of the keys below, counted from 1. |
-| `forbidden` | list of shapes | `{}` | Areas of the map that no entity enters, such as a lake, a road or a village, as shapes in map coordinates. |
+| `exclude` | list of shapes | `{}` | Areas of the map that no entity enters, such as a lake, a road or a village, as shapes in map coordinates. |
 | `order` | string | `'shuffled'` | The value `'shuffled'` places the entities of every kind in a random order, so the kinds share what does not fit. The value `'listed'` places every entity of a kind before the next kind, so the kinds listed first take the room first. |
 | `attempts` | integer | `30` | The random positions tried for each entity before it is left out, from 1 to 1000. |
 | `seed`, `random` | | | The generator, as [seeds, maps and promises](#seeds-maps-and-promises) describes. |
@@ -198,7 +198,7 @@ local map = procedural2d.place({
         {count = 120, shape = {kind = 'circle', radius = 18, center = {0, 40}}, spacing = 12, margin = 30},
         {count = 80, shape = {kind = 'polygon', points = {{-22, -10}, {0, -18}, {24, -6}, {16, 14}, {-18, 12}}}, rotate = true, spacing = 4},
     },
-    forbidden = {{kind = 'circle', center = {800, 600}, radius = 180}, {kind = 'rectangle', center = {800, 1100}, width = 1600, height = 60}},
+    exclude = {{kind = 'circle', center = {800, 600}, radius = 180}, {kind = 'rectangle', center = {800, 1100}, width = 1600, height = 60}},
     order = 'listed',
     seed = 12,
 })

@@ -34,7 +34,7 @@ class Placement2D::Placer final {
         rows = std::max(1, static_cast<int>(std::ceil(area.height / cell)));
         heads.assign(static_cast<std::size_t>(columns) * static_cast<std::size_t>(rows), kNone);
 
-        for (const Shape& shape : options.forbidden) {
+        for (const Shape& shape : options.exclude) {
             Solid zone = build(shape, {}, 0.0F, 0.0F);
             zone.anchor = zone.center;
             measure(zone);
@@ -298,7 +298,7 @@ void Placement2D::validate(const Options& options) {
         throw std::invalid_argument("A placement places at most 1048576 entities.");
     }
 
-    for (const Shape& shape : options.forbidden) {
+    for (const Shape& shape : options.exclude) {
         validateShape(shape);
     }
 }
