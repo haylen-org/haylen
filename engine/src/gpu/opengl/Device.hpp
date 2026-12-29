@@ -317,6 +317,7 @@ class Device final : public gpu::Device {
     void bindConversions(std::span<const Image> textures);
     void bindStorageBuffers(std::span<const Buffer> bound);
     void flushCopies(std::span<const Buffer> bound);
+    void renewUniforms(const BufferRecord& written) noexcept;
     void packBlockRows(Buffer source, std::size_t offset, std::size_t rowPitch, std::size_t rowBytes, int rows);
     void bindStorageImages(std::span<const StorageImage> bound);
     void bindUnits(std::span<const Image> textures, std::span<const Sampler> bound);
@@ -417,6 +418,8 @@ class Device final : public gpu::Device {
     // Whether a dispatch that writes a buffer flushes the copies that read it first, which the driver issues ask of a driver that runs the dispatch before them, and the number of the group of copies since the last such flush.
     bool copiesFlushBeforeCompute = false;
     std::uint64_t copies = 1;
+    // Whether a write to a uniform buffer binds its ranges again, which the driver issues ask of a driver whose dispatches keep the bytes from before the write.
+    bool writtenUniformsBindAgain = false;
     // Whether a pass clears a layer of an array, a cube array or a volume whose contents it does not need and keeps one that it would discard, which the driver issues ask of a driver whose invalidates lose every layer of the mip level.
     bool layersInvalidatedTogether = false;
     // Whether a pass of several views attaches the later layers of an array through a view that starts at its layer, which the driver issues ask of a driver that loses the first view there.

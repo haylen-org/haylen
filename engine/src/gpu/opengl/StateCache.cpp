@@ -533,15 +533,18 @@ void StateCache::forgetBuffer(Gl::Uint buffer) noexcept {
         }
     }
 
-    for (UniformRange& range : uniformRanges) {
-        if (range.buffer == buffer) {
-            range = {};
-        }
-    }
-
+    forgetUniformRanges(buffer);
     for (Gl::Uint& bound : storageBuffers) {
         if (bound == buffer) {
             bound = 0;
+        }
+    }
+}
+
+void StateCache::forgetUniformRanges(Gl::Uint buffer) noexcept {
+    for (UniformRange& range : uniformRanges) {
+        if (range.buffer == buffer) {
+            range = {};
         }
     }
 }

@@ -87,6 +87,13 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
         },
         {
             .api = Api::OpenGlEs,
+            .issue = Issue::BindWrittenUniforms,
+            .renderer = "Adreno (TM) 610",
+            .version = "V@415.0",
+            .reason = "The OpenGL ES driver 415.0 of the Adreno 610 runs a dispatch inside a \"GL_TIME_ELAPSED\" query with the uniforms of the dispatch before it when their buffer changed and stayed bound and a flush came between them, which a phone of Android 10 showed, while a binding of the same range, a storage buffer and a draw read the new bytes, so a write to a uniform buffer binds it again.",
+        },
+        {
+            .api = Api::OpenGlEs,
             .issue = Issue::NoDepthLayers,
             .renderer = "Android Emulator OpenGL ES Translator (Google SwiftShader)",
             .version = "SwiftShader 4.0.0",

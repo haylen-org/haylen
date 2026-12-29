@@ -173,6 +173,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> layerClears = DriverIssues::find(driver, DriverIssues::Issue::ClearLayersByDrawing);
     const std::optional<std::string_view> layerBlits = DriverIssues::find(driver, DriverIssues::Issue::BlitLayersByDrawing);
     const std::optional<std::string_view> copiesOvertaken = DriverIssues::find(driver, DriverIssues::Issue::FlushCopiesBeforeCompute);
+    const std::optional<std::string_view> keptUniforms = DriverIssues::find(driver, DriverIssues::Issue::BindWrittenUniforms);
     const std::optional<std::string_view> sampleClears = DriverIssues::find(driver, DriverIssues::Issue::ClearSamplesByDrawing);
     const std::optional<std::string_view> noAnisotropy = DriverIssues::find(driver, DriverIssues::Issue::NoAnisotropy);
     const std::optional<std::string_view> depthWithStencil = DriverIssues::find(driver, DriverIssues::Issue::MakeFloatDepthWithStencil);
@@ -186,7 +187,7 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
     const std::optional<std::string_view> deletedPrograms = DriverIssues::find(driver, DriverIssues::Issue::AsksDeletedPrograms);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, layerBlits, copiesOvertaken, keptUniforms, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads, deletedPrograms}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -199,6 +200,7 @@ void Device::applyDriverIssues() {
     laterLayersByDrawing = layerClears.has_value();
     laterBlitsByDrawing = layerClears.has_value() || layerBlits.has_value();
     copiesFlushBeforeCompute = copiesOvertaken.has_value();
+    writtenUniformsBindAgain = keptUniforms.has_value();
     layersInvalidatedTogether = layerInvalidates.has_value();
     firstViewsLost = lostFirstViews.has_value();
     samplesClearedByDrawing = sampleClears.has_value();
@@ -1330,6 +1332,7 @@ void Device::writeBuffer(Buffer buffer, std::size_t offset, std::span<const std:
     }
 
     beginFrame();
+    renewUniforms(record);
 
     if (!ring) {
         state.bindBuffer(Gl::kCopyWriteBuffer, record.name);
@@ -1359,6 +1362,7 @@ void Device::copyBuffer(Buffer source, std::size_t sourceOffset, Buffer destinat
     BufferRules::checkCopy(source, from.description, sourceOffset, destination, to.description, destinationOffset, size);
     rules.copyBuffer(destination);
     from.copies = copies;
+    renewUniforms(to);
 
     state.bindBuffer(Gl::kCopyReadBuffer, from.name);
     state.bindBuffer(Gl::kCopyWriteBuffer, to.name);
@@ -2394,6 +2398,12 @@ void Device::flushCopies(std::span<const Buffer> bound) {
     if (overtakes) {
         gl.flush();
         ++copies;
+    }
+}
+
+void Device::renewUniforms(const BufferRecord& written) noexcept {
+    if (writtenUniformsBindAgain && written.description.usage.uniform) {
+        state.forgetUniformRanges(written.name);
     }
 }
 

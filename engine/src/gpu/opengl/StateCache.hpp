@@ -132,6 +132,8 @@ class StateCache final {
 
     // Drops a deleted object from the bindings, since OpenGL may give its name to a new object.
     void forgetBuffer(Gl::Uint buffer) noexcept;
+    // Lets the next binding of a uniform range of the buffer reach the context again.
+    void forgetUniformRanges(Gl::Uint buffer) noexcept;
     void forgetTexture(Gl::Uint texture) noexcept;
     void forgetSampler(Gl::Uint sampler) noexcept;
     void forgetProgram(Gl::Uint program) noexcept;
