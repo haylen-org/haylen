@@ -650,6 +650,9 @@ jobs:
     name: glTF Models
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    env:
+      # A tree that builds tests also compiles the language of WebGL2 for the null device, which the proof never draws on, so the job names the languages of the Linux SDK and takes the shader packages that the job of that SDK saved.
+      HAYLEN_SHADER_LANGUAGES: spirv;glsl430
     steps:
       - name: Check out
         uses: actions/checkout@v7
