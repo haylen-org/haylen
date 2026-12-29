@@ -2,7 +2,7 @@
 export default class StartTests {
     async testAPilotFliesAndComesBackToTheMenu(page) {
         await page.waitFor("Fly now");
-        await page.click("Training");
+        await page.click("Fly now");
         await page.waitForStart("Rank 1");
         await page.saveScreenshot("sky");
 

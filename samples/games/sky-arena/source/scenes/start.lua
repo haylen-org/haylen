@@ -3,6 +3,7 @@ local scene = require('haylen.scene')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
+local preferences = require('systems.preferences')
 local sound = require('systems.sound')
 local widgets = require('ui.widgets')
 
@@ -15,8 +16,14 @@ end
 
 function Start:enter()
     window.setBackLeavesApp(false)
+    self.online = preferences.hasServer()
     local ways = self:invitation()
-    ways[#ways + 1] = self:way('practice', 'start.practice', 'default')
+    if self.online then
+        ways[#ways + 1] = self:way('practice', 'start.practice', 'default')
+    else
+        table.insert(ways, 1, ui.label{text = widgets.text('start.noServer'), textAlign = 'center', align = 'stretch'})
+        table.insert(ways, 1, self:way('practice', 'start.practice'))
+    end
 
     self.gui = ui.mount(ui.column{
         justify = 'center',
@@ -36,16 +43,16 @@ function Start:enter()
             end, {variant = 'default', sound = 'back'}),
         },
     }, {owner = self})
-    self.gui:command('host', 'focus')
+    self.gui:command(self.online and 'host' or 'practice', 'focus')
 end
 
 function Start:way(way, key, variant)
     return widgets.button(way, key, function()
         self:play(way)
-    end, {variant = variant, sound = 'confirm'})
+    end, {variant = variant, sound = 'confirm', enabled = self.online or way == 'practice'})
 end
 
--- A friend plays from the code that the host reads out, which the other one types here.
+-- A friend plays from the code that the host reads out, which the other one types here. Both need a server to meet at.
 function Start:invitation()
     return {
         self:way('host', self.mode == 'squad' and 'start.hostSquad' or 'start.host'),
@@ -58,6 +65,7 @@ function Start:invitation()
                 maxLength = 12,
                 autocapitalize = 'characters',
                 returnKey = 'go',
+                enabled = self.online,
                 onChange = function(event)
                     self.code = event.value
                 end,
@@ -67,7 +75,7 @@ function Start:invitation()
             },
             widgets.button('join', 'start.join', function()
                 self:join()
-            end, {width = 230, sound = 'confirm'}),
+            end, {width = 230, sound = 'confirm', enabled = self.online}),
         },
     }
 end

@@ -7,7 +7,7 @@ import org.junit.Test
 class StartTests : HaylenUiTestCase() {
     @Test
     fun aPilotFliesAndComesBackToTheMenu() {
-        tap("Training")
+        tap("Fly now")
         waitFor(Pattern.compile("Rank \\d+, .*"))
         saveScreenshot("sky")
 

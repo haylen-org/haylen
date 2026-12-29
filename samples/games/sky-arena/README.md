@@ -16,8 +16,8 @@ The commands run from the root of the repository. Start the server in one termin
 
 ```sh
 haylen app run samples/games/sky-arena --target server
-haylen app run samples/games/sky-arena
-haylen app run samples/games/sky-arena --target web --open
+haylen app run samples/games/sky-arena -- --server 127.0.0.1
+haylen app run samples/games/sky-arena --target web --open -- --server 127.0.0.1
 ```
 
 | Where | Command |
@@ -36,7 +36,7 @@ The option `--with-server` builds the server too, starts it first and ends it wi
 haylen app run samples/games/sky-arena --target web --open --with-server -- --mode arena --play enter
 ```
 
-The settings of the game hold the address of the server, which is `127.0.0.1` until the player changes it. That address is right for apps on the machine of the server. Another device takes the address of that machine in the local network, such as `192.168.1.20`. When no server answers, the game says so and offers the same sky with bots.
+The settings of the game hold the address of the server, which is empty until the player names one, so a page of a site or an app of a store never looks for a server that is not there. Without an address, `Fly now` flies against bots, and the screens of a duel and of a match with friends say that they need a server before anybody presses a button. The address `127.0.0.1` is right for apps on the machine of the server. Another device takes the address of that machine in the local network, such as `192.168.1.20`. When no server answers there, the game says so and offers the same sky with bots.
 
 A match against bots stands still while the app is not active, such as under a call or the app switcher. An online match flies on, because the other players do. A player of the arena whose connection drops keeps the plane and its stars for a minute, while a bot flies on, and comes back to it as soon as the network is back, in the page of a browser too.
 
@@ -47,8 +47,8 @@ To play a duel or a match with friends, one player opens the mode and invites, w
 The launch arguments open a match without the menus, which helps to try a change with two players at once. `--mode` takes `arena`, `duel` or `squad`, and `--play` takes `practice`, `host`, `join` or `enter`. A join also takes `--code`, and `--server` gives the address of the server for this run alone, with its first port after a colon when it is not `7400`.
 
 ```sh
-haylen app run samples/games/sky-arena -- --mode duel --play host
-haylen app run samples/games/sky-arena -- --mode duel --play join --code K7QX2M
+haylen app run samples/games/sky-arena -- --mode duel --play host --server 127.0.0.1
+haylen app run samples/games/sky-arena -- --mode duel --play join --code K7QX2M --server 127.0.0.1
 haylen app run samples/games/sky-arena -- --mode arena --play enter --server 192.168.1.20
 ```
 

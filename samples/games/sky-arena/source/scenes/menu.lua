@@ -7,6 +7,7 @@ local window = require('haylen.window')
 local Hangar = require('ui.hangar')
 local Practice = require('matches.practice')
 local Stage = require('view.stage')
+local preferences = require('systems.preferences')
 local sound = require('systems.sound')
 local widgets = require('ui.widgets')
 
@@ -26,6 +27,11 @@ end
 function Menu:enter()
     sound.wind()
     window.setBackLeavesApp(true)
+    self:mount()
+end
+
+function Menu:mount()
+    self.online = preferences.hasServer()
     local hangar = Hangar.new()
     self.gui = ui.mount(ui.row{
         padding = 48,
@@ -42,22 +48,23 @@ function Menu:enter()
     self.gui:command(self.last, 'focus')
 end
 
--- The first button flies at once into the arena, where the player meets everyone else.
+-- The first button flies at once into the arena, where the player meets everyone else. Without a server it flies there against bots, as the training does, so the training has a button of its own only beside a server.
 function Menu:buttons()
+    local more = {self:button('settings', 'menu.settings', function()
+        scene.push(require('scenes.settings').new(self))
+    end, {variant = 'default'})}
+    if self.online then
+        table.insert(more, 1, self:button('training', 'menu.training', function()
+            Menu.play('practice')
+        end, {variant = 'default', sound = 'confirm'}))
+    end
+
     local buttons = {
         self:button('arena', 'menu.fly', function()
-            Menu.play('enter')
+            Menu.play(self.online and 'enter' or 'practice')
         end, {sound = 'confirm'}),
         ui.row{gap = 16, self:opener('duel'), self:opener('squad')},
-        ui.row{
-            gap = 16,
-            self:button('training', 'menu.training', function()
-                Menu.play('practice')
-            end, {variant = 'default', sound = 'confirm'}),
-            self:button('settings', 'menu.settings', function()
-                scene.push(require('scenes.settings').new(self))
-            end, {variant = 'default'}),
-        },
+        ui.row{gap = 16, children = more},
     }
     if haylen.canQuit() then
         buttons[#buttons + 1] = self:button('quit', 'menu.quit', haylen.quit, {variant = 'default'})
@@ -90,8 +97,13 @@ function Menu:pause()
     self.gui.visible = false
 end
 
+-- The settings may have named a server or taken it out, which changes the ways to fly.
 function Menu:resume()
     window.setBackLeavesApp(true)
+    if self.online ~= preferences.hasServer() then
+        self.gui:close()
+        self:mount()
+    end
     self.gui.visible = true
     self.gui:command(self.last, 'focus')
 end

@@ -13,12 +13,14 @@
         "hostSquad": "Convidar amigos",
         "code": "Código do convite",
         "join": "Entrar",
+        "noServer": "Amigos se encontram em um servidor, e este jogo ainda não tem um. Informe o seu nos ajustes.",
         "back": "Voltar"
     },
     "settings": {
         "title": "Ajustes",
         "name": "Seu nome",
         "server": "Servidor",
+        "noServer": "Nenhum, como 192.168.1.20",
         "effects": "Som",
         "language": "Idioma",
         "help": "Tiro automático",

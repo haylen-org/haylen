@@ -9,10 +9,10 @@ local Profile = require('matches.profile')
 
 local Preferences = {}
 
--- The help with the guns starts on where a thumb or a remote flies the plane.
+-- The game knows no server until the player names one, so every way to fly plays against bots at first. The help with the guns starts on where a thumb or a remote flies the plane.
 function Preferences.defaults()
     local kind = system.info().deviceKind
-    return {name = 'Pilot', livery = 1, server = '127.0.0.1', effects = 0.8, language = localization.language(), touch = true, help = kind == 'phone' or kind == 'tablet' or kind == 'tv'}
+    return {name = 'Pilot', livery = 1, server = '', effects = 0.8, language = localization.language(), touch = true, help = kind == 'phone' or kind == 'tablet' or kind == 'tv'}
 end
 
 function Preferences.get(key)
@@ -51,8 +51,13 @@ function Preferences.useServer(address)
     Preferences.address = address
 end
 
+-- Returns the address of the server, which is empty while the game has none.
 function Preferences.server()
     return Preferences.address or Preferences.get('server')
+end
+
+function Preferences.hasServer()
+    return Preferences.server() ~= ''
 end
 
 -- Returns what the others see of this player, with a name that fits a message.

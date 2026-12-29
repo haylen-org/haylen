@@ -12,7 +12,7 @@ end
 
 function Widgets.button(id, key, action, options)
     options = options or {}
-    return ui.button{id = id, text = Widgets.text(key), variant = options.variant or 'primary', align = 'stretch', grow = options.grow, width = options.width, onClick = function()
+    return ui.button{id = id, text = Widgets.text(key), variant = options.variant or 'primary', align = 'stretch', grow = options.grow, width = options.width, enabled = options.enabled, onClick = function()
         sound.play(options.sound or 'click')
         action()
     end}

@@ -13,12 +13,14 @@
         "hostSquad": "Invite friends",
         "code": "Invite code",
         "join": "Join",
+        "noServer": "Friends meet at a server, and this game has none yet. Name yours in the settings.",
         "back": "Back"
     },
     "settings": {
         "title": "Settings",
         "name": "Your name",
         "server": "Server",
+        "noServer": "None, such as 192.168.1.20",
         "effects": "Sound",
         "language": "Language",
         "help": "Guns fire by themselves",
