@@ -23285,7 +23285,7 @@ O dono aprovou o jogo e reprovou o personagem, cujo sprite está deformado. A fo
 - **Type:** feature
 - **Priority:** medium
 - **Complexity:** 9
-- **Progress:** Na `main`, como Haylen Aces, em `samples/games/sky-arena`: a arena com servidor dedicado, predição e robôs, o duelo com rollback e o esquadrão por convite com estado replicado. As doze partidas com o servidor de verdade passaram, seis nativas e seis com páginas no WebGPU e no WebGL2, nas redes móvel e ruim. O menu, os ajustes e o voo respondem aos cinco tipos de controle. O dono recebeu as imagens. Faltam os testes de UI com o SDK de hoje, um celular, uma TV, a imagem do servidor em contêiner e alguém ouvir os sons e pilotar.
+- **Progress:** O Haylen Aces está na `main`, com os achados da revisão corrigidos: um duelo termina 3 a 0 quando deve, quem renasce não pisca nem espirra água duas vezes, e porta errada, jogador mudo e mensagem quebrada encerram sem travar. No Linux, nove partidas em rede de celular e em rede ruim passaram, com o servidor em todos os seus passos. Depois de uma parada de 1 segundo, o jogo volta ao normal em uns 4,5 s, contra 9 antes. Faltam a partida entre duas máquinas, a versão protegida do servidor, os testes de tela e uma pessoa jogando com som.
 - **Parent:** [KB-021](#kb-021)
 
 #### Description
