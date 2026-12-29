@@ -2,25 +2,16 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
+#include "haylen/core/BuiltInName.hpp"
 #include "text/MarkupParser.hpp"
 
 namespace haylen::text {
 
-RichTextRegistry::RichTextRegistry() {
-    addBuiltInEffects();
-}
-
-void RichTextRegistry::addBuiltInEffects() {
-    effects.add("fade", &Effect::fade, {});
-    effects.add("pulse", &Effect::pulse, {});
-    effects.add("rainbow", &Effect::rainbow, {});
-    effects.add("shake", &Effect::shake, {});
-    effects.add("tornado", &Effect::tornado, {});
-    effects.add("wave", &Effect::wave, {});
-}
+RichTextRegistry::RichTextRegistry() : builtInEffects{{"fade", &Effect::fade}, {"pulse", &Effect::pulse}, {"rainbow", &Effect::rainbow}, {"shake", &Effect::shake}, {"tornado", &Effect::tornado}, {"wave", &Effect::wave}} {}
 
 core::Connection RichTextRegistry::addEffect(std::string name, Effect::Function effect, core::Lifetime owner) {
     if (name.empty() || name.find_first_of(" \t\r\n=[]/") != std::string::npos) {
@@ -31,10 +22,7 @@ core::Connection RichTextRegistry::addEffect(std::string name, Effect::Function 
         throw std::invalid_argument("The name \"" + name + "\" belongs to a rich text tag, so no effect can take it.");
     }
 
-    if (std::ranges::find(kBuiltInEffects, name) != kBuiltInEffects.end()) {
-        throw std::invalid_argument("The name \"" + name + "\" belongs to a built-in text effect, so no other effect can take it.");
-    }
-
+    core::BuiltInName::refuse(name);
     if (!effect) {
         throw std::invalid_argument("The text effect \"" + name + "\" needs a function.");
     }
@@ -43,11 +31,21 @@ core::Connection RichTextRegistry::addEffect(std::string name, Effect::Function 
 }
 
 const Effect::Function* RichTextRegistry::findEffect(std::string_view name) const noexcept {
-    return effects.find(name);
+    const std::optional<std::string_view> full = core::BuiltInName::read(name);
+    if (const Effect::Function* added = full ? nullptr : effects.find(name)) {
+        return added;
+    }
+
+    const auto found = builtInEffects.find(full.value_or(name));
+    return found != builtInEffects.end() ? &found->second : nullptr;
 }
 
 std::vector<std::string> RichTextRegistry::getEffectNames() const {
     std::vector<std::string> names = effects.getNames();
+    for (const auto& [name, effect] : builtInEffects) {
+        names.push_back(effects.find(name) != nullptr ? core::BuiltInName::write(name) : name);
+    }
+
     std::ranges::sort(names);
     return names;
 }
@@ -96,7 +94,6 @@ std::uint64_t RichTextRegistry::getIconRevision() {
 void RichTextRegistry::clear() {
     effects.clear();
     icons.clear();
-    addBuiltInEffects();
 }
 
 } // namespace haylen::text

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 608 of the contract.
+The engine follows version 609 of the contract.
 
 ## The context ai
 
@@ -21486,7 +21486,7 @@ A glyph of a shaped run, with its lengths in font units and y pointing up.
 
 ### `haylen.text.Effects`
 
-A registry service. The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes. The C++ layer calls it through `text::EffectsClient` and implements it through `text::EffectsProvider`.
+A registry service. The effects that tags of rich text such as `[wave]` run, next to the effects of the engine. An effect that takes the name of one of the engine answers it, and the full name, such as `[haylen.wave]`, always runs the one of the engine. The C++ layer calls it through `text::EffectsClient` and implements it through `text::EffectsProvider`.
 
 In Lua: Scripts add effects with `text.addEffect`, whose functions change the fields of the glyphs in float buffers.
 

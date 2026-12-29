@@ -182,13 +182,13 @@ The table `attributes` holds the attributes of the tag, with numbers as numbers,
 
 A table plays keys without Lua. It takes `keys`, a list of keys in order of their time, `stagger`, the seconds each glyph starts after the glyph before it, 0 by default, and `loop`, whether the keys play again from the first once the last one passed, `true` by default, or hold the last key. Each key takes `time` in seconds, 0 by default, `offsetX` and `offsetY`, 0 by default, `color`, which multiplies the color of the glyph and is white by default, and `easing`, the [easing curve](tween.md#easing) to the next key, `'linear'` by default. A glyph holds the first key until its time comes, and the attribute `speed` of the tag multiplies the time, such as `[hop speed=2]`.
 
-The effect added last under a name answers it, and the one before it answers again once that one leaves, because its connection ends or is blocked or its owner ends. Text that already shows the tag follows from its next frame. While no effect answers the name, that text shows plain glyphs in the tag, and new markup cannot name it. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These raise an error:
+An effect that takes the name of one of the engine, such as `wave`, answers that name, and the full name, such as `[haylen.wave]`, always runs the effect of the engine, so an effect that a later version of the engine adds breaks no app. The effect added last under a name answers it, and the one before it answers again once that one leaves, because its connection ends or is blocked or its owner ends. Text that already shows the tag follows from its next frame. While no effect answers the name, that text shows plain glyphs in the tag, and new markup cannot name it. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These raise an error:
 
 | Error | Cause |
 | --- | --- |
 | `A text effect name must be a single word, not "<name>".` | The name is empty or has spaces, line breaks or one of `=`, `[`, `]` and `/`. |
 | `The name "<name>" belongs to a rich text tag, so no effect can take it.` | The name is a tag, such as `b` or `color`. |
-| `The name "<name>" belongs to a built-in text effect, so no other effect can take it.` | The name is `wave`, `shake`, `tornado`, `fade`, `rainbow` or `pulse`. |
+| `The name "<name>" starts with "haylen.", which only the engine gives. Use another name.` | The name starts as the full names of the effects of the engine do. |
 | `bad argument #2 to 'addEffect' (function or table expected, got <type>)` | The effect is neither a function nor a table. |
 | `A keyframe text effect needs at least one key.` | The list `keys` is empty. |
 | `The keys of a keyframe text effect need times of zero or more seconds, in order.` | A key has a negative time or an earlier time than the key before it. |
@@ -232,7 +232,7 @@ local hint = text.newRichText('Press [icon=confirm] to open the chest.', {size =
 
 #### text.effectNames()
 
-Returns the names of every registered text effect, the built-in ones included.
+Returns a sorted list of the names of every text effect, the built-in ones included. A built-in effect whose name an effect of the app answers stands under its full name, such as `haylen.wave`.
 
 ```lua
 local text = require('haylen.text')

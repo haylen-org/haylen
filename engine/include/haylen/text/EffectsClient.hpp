@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `10221d680a0cf359ba4af1cc6c30a7518b9545fbfc5494c708175db87b65a5ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `a9f6974ad5b50fd2aa5940271ec471b65a23e34fa893a85f6f87dd583eb3b528`.
 #pragma once
 
 #include <cstdint>
@@ -12,7 +12,7 @@
 
 namespace haylen::text {
 
-// The client of the service `haylen.text.Effects`, which calls the table of its provider. The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes.
+// The client of the service `haylen.text.Effects`, which calls the table of its provider. The effects that tags of rich text such as `[wave]` run, next to the effects of the engine. An effect that takes the name of one of the engine answers it, and the full name, such as `[haylen.wave]`, always runs the one of the engine.
 class EffectsClient final {
   public:
     static constexpr std::string_view kName = "haylen.text.Effects";

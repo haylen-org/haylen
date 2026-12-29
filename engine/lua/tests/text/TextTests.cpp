@@ -379,7 +379,6 @@ TEST_F(TextTest, RegistersEffectsIconsAndFonts) {
     fixture.runLua("lifted = text.newRichText('[lift by=3]axb[/lift]c')");
     EXPECT_EQ(lua("local moved, still = lifted:frame(), text.newRichText('axbc'):frame() return string.format('%.1f %.1f', still.glyphs[1].rect.y - moved.glyphs[1].rect.y, still.glyphs[3].rect.y - moved.glyphs[3].rect.y) .. ' ' .. tostring(moved.glyphs[2].visible) .. ' ' .. moved.glyphs[1].color:toHex() .. ' ' .. tostring(still.glyphs[4].rect.y == moved.glyphs[4].rect.y)"), "3.0 9.0 false #FFFF0000 true");
     EXPECT_NE(lua("local names = table.concat(text.effectNames(), ',') return names").find("lift"), std::string::npos);
-    EXPECT_NE(lua("text.addEffect('wave', function() end)").find("The name \"wave\" belongs to a built-in text effect, so no other effect can take it."), std::string::npos);
     EXPECT_NE(lua("text.newRichText('[unknown]x[/unknown]')").find("The markup \"[unknown]\" is neither a tag nor a registered text effect."), std::string::npos);
 
     EXPECT_EQ(lua("return text.escapeRichText('[b]a] ü')"), "[lb]b[rb]a[rb] ü");

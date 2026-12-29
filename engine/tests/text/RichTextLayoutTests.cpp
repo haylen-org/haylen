@@ -384,7 +384,7 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
 
     RichText broken = make("[wave amp=loud]x[/wave]");
     EXPECT_THROW(static_cast<void>(broken.getFrame()), std::invalid_argument);
-    EXPECT_THROW(registry()->addEffect("wave", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
+    EXPECT_THROW(registry()->addEffect("haylen.wave", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
     EXPECT_THROW(registry()->addEffect("b", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
     EXPECT_THROW(registry()->addEffect("gradient", [](const Effect::Run&, const Effect::Parameters&) {}), std::invalid_argument);
 
@@ -427,6 +427,32 @@ TEST_F(RichTextLayoutTest, RunsEffectsDeterministically) {
     unowned.disconnect();
     EXPECT_EQ(registry()->findEffect("blank"), nullptr);
     EXPECT_TRUE(glyphOf(hidden.getFrame(), U'c').visible);
+}
+
+// An effect of an app answers the name of a built-in one until its connection ends, also in text that shows, while the full name always runs the built-in one.
+TEST_F(RichTextLayoutTest, AnswersTheNameOfABuiltInEffectWithTheOneOfAnApp) {
+    RichText text = make("[wave]ab[/wave][haylen.wave]cd[/haylen.wave]");
+    text.update(0.1F);
+    const Layout before = text.getFrame();
+    // clang-format off
+    core::Connection covering = registry()->addEffect("wave", [](const Effect::Run& run, const Effect::Parameters&) {
+        for (Effect::Glyph& glyph : run.glyphs) {
+            glyph.visible = false;
+        }
+    });
+    // clang-format on
+    const std::vector<std::string> names = registry()->getEffectNames();
+    EXPECT_NE(std::ranges::find(names, "wave"), names.end());
+    EXPECT_NE(std::ranges::find(names, "haylen.wave"), names.end());
+
+    const Layout& covered = text.getFrame();
+    EXPECT_FALSE(glyphOf(covered, U'a').visible);
+    EXPECT_TRUE(glyphOf(covered, U'c').visible);
+    EXPECT_EQ(glyphOf(covered, U'c').position.y, glyphOf(before, U'c').position.y);
+
+    covering.disconnect();
+    EXPECT_TRUE(glyphOf(text.getFrame(), U'a').visible);
+    EXPECT_EQ(registry()->getEffectNames(), (std::vector<std::string>{"fade", "pulse", "rainbow", "shake", "tornado", "wave"}));
 }
 
 // An effect runs once for each tag and frame over every glyph of the tag, and a frame of effects allocates nothing once the text has drawn.

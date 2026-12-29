@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `5cfe7a7fbf8fc7be283826029088b66be17a95c3e6f44cfc7c56a3c3b5dddc99`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `81445187d52bb202cae1396ed6b72b5451eecbd32782eef82559410000fbc733`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -277,7 +277,7 @@ typedef struct HaylenTextShaperTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenTextEffectsTable`.
 static const char HAYLEN_TEXT_EFFECTS_SERVICE[] = "haylen.text.Effects";
 
-// The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes.
+// The effects that tags of rich text such as `[wave]` run, next to the effects of the engine. An effect that takes the name of one of the engine answers it, and the full name, such as `[haylen.wave]`, always runs the one of the engine.
 typedef struct HaylenTextEffectsTable {
     // Adds an effect under the name of its tag until its owner ends or it is removed. The effect added last under a name answers, and the one before it answers again once that one ends. Text that already shows the tag follows from its next frame, and shows plain glyphs in it while no effect answers.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject effect, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
