@@ -50,6 +50,7 @@ class FontBinding final {
     static constexpr std::array<std::string_view, 7> kFamilyFields{"regular", "bold", "italic", "boldItalic", "mono", "fallbacks", "systemFonts"};
     static constexpr std::array<std::string_view, 8> kGridFields{"characters", "cellWidth", "cellHeight", "spacing", "margin", "advance", "lineHeight", "baseline"};
     static constexpr std::array<std::string_view, 3> kStyleFields{"bold", "italic", "mono"};
+    static constexpr std::array<std::string_view, 1> kOutlineFields{"tolerance"};
     static constexpr std::array<std::string_view, 3> kShapeFields{"size", "direction", "language"};
 
     // Reads a character given as a string of one character or as a code point.
@@ -62,6 +63,7 @@ class FontBinding final {
 
     static int measure(lua_State* L);
     static int outlines(lua_State* L);
+    [[nodiscard]] static float readTolerance(lua_State* L, int index);
     static int familyOutlines(lua_State* L);
     static int layout(lua_State* L);
     [[nodiscard]] static float lineHeight(haylen::text::Font& font, float size);

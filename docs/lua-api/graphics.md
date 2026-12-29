@@ -1869,9 +1869,9 @@ scene.push({
 })
 ```
 
-### font:outlines(text, style, tolerance)
+### font:outlines(text, style, options)
 
-Lays `text` out like `font:layout` and returns the shape that its ink covers as a list of outlines, each a list of `Vec2` points in the units of the layout with `y` pointing down, which never cross. The holes of the letters wind the other way around, so a [`Path2D`](graphics2d.md#path2d), [`m.polygon`](math.md#polygon-operations) and [`primitives.extrude`](graphics3d.md#primitives) keep them open. The outlines hold the synthetic bold and slant, the underlines and the strikes, and letters that overlap become one outline. Glyphs that draw in their own colors, such as emoji, inline images and backgrounds leave none. The curves stray from the font by at most `tolerance`, or by a two hundredth of the size of each letter when it is 0, the default. A bitmap font raises `A bitmap font has no outlines. Use a TrueType or an OpenType font.`.
+Lays `text` out like `font:layout` and returns the shape that its ink covers as a list of outlines, each a list of `Vec2` points in the units of the layout with `y` pointing down, which never cross. The holes of the letters wind the other way around, so a [`Path2D`](graphics2d.md#path2d), [`m.polygon`](math.md#polygon-operations) and [`primitives.extrude`](graphics3d.md#primitives) keep them open. The outlines hold the synthetic bold and slant, the underlines and the strikes, and letters that overlap become one outline. Glyphs that draw in their own colors, such as emoji, inline images and backgrounds leave none. The optional table `options` takes `tolerance`, how far the curves may stray from the font, which is a two hundredth of the size of each letter when it is 0, the default. A bitmap font raises `A bitmap font has no outlines. Use a TrueType or an OpenType font.`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2231,7 +2231,7 @@ for _, quad in ipairs(layout.quads) do
 end
 ```
 
-### family:outlines(text, style, tolerance)
+### family:outlines(text, style, options)
 
 Returns the outlines of `text` like `font:outlines`, with the faces and the fallbacks of the family.
 

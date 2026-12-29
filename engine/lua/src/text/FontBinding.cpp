@@ -185,17 +185,26 @@ int FontBinding::measure(lua_State* L) {
     return 2;
 }
 
-// Returns the outlines of the letters of a text laid out by a style with `font:outlines(text, style, tolerance = 0)`, as lists of points with y pointing down.
+float FontBinding::readTolerance(lua_State* L, int index) {
+    float tolerance = 0.0F;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kOutlineFields})) {
+        fields->read("tolerance", tolerance);
+    }
+
+    return tolerance;
+}
+
+// Returns the outlines of the letters of a text laid out by a style with `font:outlines(text, style[, {tolerance}])`, as lists of points with y pointing down.
 int FontBinding::outlines(lua_State* L) {
     const auto layout = lua::Userdata::check<haylen::text::Font>(L, 1).layout(lua::Stack::read<std::string_view>(L, 2), lua::TypeConverter::readTextStyle(L, 3));
-    lua::Stack::push(L, haylen::text::Outlines::make(*layout, static_cast<float>(luaL_optnumber(L, 4, 0.0))));
+    lua::Stack::push(L, haylen::text::Outlines::make(*layout, readTolerance(L, 4)));
     return 1;
 }
 
 // Returns the outlines of the letters like a font does, with the faces and fallbacks of the family.
 int FontBinding::familyOutlines(lua_State* L) {
     const auto layout = lua::Userdata::check<haylen::text::FontFamily>(L, 1).layout(lua::Stack::read<std::string_view>(L, 2), lua::TypeConverter::readTextStyle(L, 3));
-    lua::Stack::push(L, haylen::text::Outlines::make(*layout, static_cast<float>(luaL_optnumber(L, 4, 0.0))));
+    lua::Stack::push(L, haylen::text::Outlines::make(*layout, readTolerance(L, 4)));
     return 1;
 }
 
