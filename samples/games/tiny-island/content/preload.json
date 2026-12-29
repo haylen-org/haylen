@@ -7,7 +7,7 @@
             {"path": "ui/logo.png", "options": {"filter": "linear"}}
         ],
         "menu": [
-            {"path": "maps/island.tmj", "options": {"filter": "linear"}},
+            {"path": "maps/island.tmj", "options": {"filter": "linear", "mipmaps": true}},
             {"path": "effects/campfire-flames.particles2d", "options": {"filter": "linear"}},
             {"path": "effects/campfire-embers.particles2d", "options": {"filter": "linear"}},
             {"path": "effects/campfire-smoke.particles2d", "options": {"filter": "linear"}},
