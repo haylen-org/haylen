@@ -24,7 +24,7 @@ Distortion.shield = {460, 250}
 Distortion.shieldInterval = 1.4
 
 function Distortion.newSystem(name)
-    return particles2d.newSystem(assets.load(Distortion.library .. name .. '.particles'), {seed = 5})
+    return particles2d.newSystem(assets.load(Distortion.library .. name .. '.particles2d'), {seed = 5})
 end
 
 function Distortion:init(entry)

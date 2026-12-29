@@ -1,6 +1,6 @@
 {
     "emitters": [
-        {"name": "smoke", "effect": "campfire-smoke.particles", "offset": [0, -110], "delay": 0.4},
+        {"name": "smoke", "effect": "campfire-smoke.particles2d", "offset": [0, -110], "delay": 0.4},
         {
             "name": "glow",
             "offset": [0, -40],
@@ -17,7 +17,7 @@
             "maxParticles": 16,
             "layer": 1
         },
-        {"name": "flames", "effect": "campfire-flames.particles"},
-        {"name": "embers", "effect": "campfire-embers.particles", "offset": [0, -30], "layerOffset": 1}
+        {"name": "flames", "effect": "campfire-flames.particles2d"},
+        {"name": "embers", "effect": "campfire-embers.particles2d", "offset": [0, -30], "layerOffset": 1}
     ]
 }

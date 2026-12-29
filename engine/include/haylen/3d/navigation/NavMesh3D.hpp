@@ -108,10 +108,10 @@ class NavMesh3D final : public assets::SharedAsset<NavMesh3D> {
     // Bakes on the task pool with the backend, which `recast` spreads over a job for each tile, and calls back on the frame thread with the mesh or the error. The end of the owner cancels the build and drops the call. Settings out of their range and geometry without triangles throw at once.
     static void buildAsync(core::JobSystem& jobs, const Backend3D& backend, std::shared_ptr<const SourceGeometry3D> source, const NavMeshSettings3D& settings, BuildCallback callback, core::Lifetime owner = {});
 
-    // Writes the mesh as the bytes of a `.navmesh` file of its backend, which `decode` with the same backend reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
+    // Writes the mesh as the bytes of a `.navmesh3d` file of its backend, which `decode` with the same backend reads back to the same mesh. Obstacles stay out of the file, since they belong to the running app.
     [[nodiscard]] std::vector<std::uint8_t> encode() const;
 
-    // Reads the bytes of a `.navmesh` file that the backend wrote. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this backend and this version of Haylen.
+    // Reads the bytes of a `.navmesh3d` file that the backend wrote. Throws `content::Error` with a sentence that names the file for bytes that are damaged or were not written by this backend and this version of Haylen.
     [[nodiscard]] static NavMesh3D decode(const Backend3D& backend, std::span<const std::uint8_t> bytes, std::string_view file);
 
     // What the backend of the mesh offers besides the nearest point and the paths.

@@ -13,7 +13,7 @@
 
 namespace haylen::lua::particles2d {
 
-// The provider of the service `haylen.particles2d.Modules2D` that a Lua table gives, calling the method of the table with the name of each function. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects.
+// The provider of the service `haylen.particles2d.Modules2D` that a Lua table gives, calling the method of the table with the name of each function. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles2d` files of their effects.
 class ScriptedModules2DProvider final : public haylen::particles2d::Modules2DProvider, public haylen::lua::ScriptedProvider {
   public:
     ScriptedModules2DProvider() noexcept : ScriptedProvider(kName) {}

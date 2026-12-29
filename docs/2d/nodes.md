@@ -67,7 +67,7 @@ A node shows what its component of the group `drawable2d` draws. The engine regi
 | `text2d` | A block of text in a font, with its size, colors, outline, shadow, wrapping and anchor. |
 | `frame2d` | A nine-slice frame of a texture, cut by its `borders`, at a `size` around its `pivot`. |
 | `skeleton2d` | The pose of a skeleton that the `animator2d` component of the node plays, in the space of the node. |
-| `particles2d` | The particles of a `.particles` effect file, or of an emitter that code gives it. |
+| `particles2d` | The particles of a `.particles2d` effect file, or of an emitter that code gives it. |
 
 Two more types carry the light of a [lit canvas](lighting.md#lights-of-nodes). They belong to no group, so a node holds them next to what it shows:
 
@@ -358,7 +358,7 @@ local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 local knight = tree:add({name = 'knight', x = 200, y = 300, components = {skeleton2d = {layer = 2}, animator2d = {clip = 'walk'}}})
 local animator = animation2d.animator(knight:component('animator2d'))
-animator.skeleton = assets.load('characters/knight.skeleton')
+animator.skeleton = assets.load('characters/knight.skeleton2d')
 ```
 
 ```lua
@@ -404,7 +404,7 @@ end
 
 ## Nodes with particles
 
-A node shows particles of [`haylen.particles2d`](particles.md) through a `particles2d` component, whose `effect` is the package path of a `.particles` file. The functions `particles2d.setEffect(component, effect)` and `particles2d.setEmitter(component, options)` play an effect or one emitter that code made instead. The node places the particles. They spawn where the node is, turned, scaled and mirrored with it, and the engine advances them every frame while their node is on, so you do not update them yourself. A clone of the node plays particles of its own.
+A node shows particles of [`haylen.particles2d`](particles.md) through a `particles2d` component, whose `effect` is the package path of a `.particles2d` file. The functions `particles2d.setEffect(component, effect)` and `particles2d.setEmitter(component, options)` play an effect or one emitter that code made instead. The node places the particles. They spawn where the node is, turned, scaled and mirrored with it, and the engine advances them every frame while their node is on, so you do not update them yourself. A clone of the node plays particles of its own.
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -415,7 +415,7 @@ local particles2d = require('haylen.particles2d')
 local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 local ship = tree:add({name = 'ship', x = 300, y = 200})
-ship:add({name = 'exhaust', x = -30, components = {particles2d = {effect = 'effects/exhaust.particles'}}})
+ship:add({name = 'exhaust', x = -30, components = {particles2d = {effect = 'effects/exhaust.particles2d'}}})
 local sparks = ship:add({name = 'sparks', components = {particles2d = {}}})
 particles2d.setEmitter(sparks:component('particles2d'), {texture = graphics.whiteTexture(), rate = 40})
 ```

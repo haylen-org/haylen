@@ -387,7 +387,7 @@ class EffectLibrary:
         layers = EffectLibrary.light_glowing(entry.layers)
         single = len(layers) == 1 and "offset" not in layers[0][1]
         document = layers[0][1] if single else {"emitters": [{"name": name, **layer} for name, layer in layers]}
-        (folder / f"{entry.id}.particles").write_text(json.dumps(document, indent=4) + "\n", encoding="utf-8")
+        (folder / f"{entry.id}.particles2d").write_text(json.dumps(document, indent=4) + "\n", encoding="utf-8")
 
     @staticmethod
     def main() -> None:

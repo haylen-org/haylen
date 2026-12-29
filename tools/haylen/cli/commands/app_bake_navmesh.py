@@ -16,7 +16,7 @@ class AppBakeNavmeshCommand(Command):
     def configure(self, parser: argparse.ArgumentParser) -> None:
         Arguments.add_app(parser)
         parser.add_argument("--model", required=True, help='The glTF file in the content of the app, such as "models/harbor.glb".')
-        parser.add_argument("--output", help='The ".navmesh" file of the content to write, beside the model and named after it by default.')
+        parser.add_argument("--output", help='The ".navmesh3d" file of the content to write, beside the model and named after it by default.')
         parser.add_argument("--agent-radius", type=float, help="The radius of the agent in meters, which the mesh keeps from walls and ledges, 0.6 by default.")
         parser.add_argument("--agent-height", type=float, help="The height that the agent needs above the ground in meters, 2 by default.")
         parser.add_argument("--agent-max-climb", type=float, help="The highest step that the agent climbs in meters, 0.9 by default.")

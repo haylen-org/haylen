@@ -122,7 +122,7 @@ class Skeletons2DServiceTest : public ::testing::Test {
         return {};
     }
 
-    test::EngineFixture app{{{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", makeImage()}, {"content/hero.skeleton", test::SkeletonFiles::kSkeleton}, {"content/bob.puppet", "Bob"}}, nullptr, {.appPlugins = {{.id = "c-puppets", .entry = &haylen_plugin_c_puppets}}}};
+    test::EngineFixture app{{{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", makeImage()}, {"content/hero.skeleton2d", test::SkeletonFiles::kSkeleton}, {"content/bob.puppet", "Bob"}}, nullptr, {.appPlugins = {{.id = "c-puppets", .entry = &haylen_plugin_c_puppets}}}};
     std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     nodes2d::Node2D hero = tree->add({.name = "Hero"});
@@ -153,7 +153,7 @@ TEST_F(Skeletons2DServiceTest, ACharacterPlaysTheSkeletonThatAPluginMade) {
 
 // The character holds the asset that the plugin let go of, so the next load finds it and the asset unloads only once the character takes the skeleton off.
 TEST_F(Skeletons2DServiceTest, ACharacterPlaysTheSkeletonOfAFileThatAPluginLoaded) {
-    constexpr std::string_view path = "hero.skeleton";
+    constexpr std::string_view path = "hero.skeleton2d";
     ASSERT_EQ(getPuppets().wear(puppetsObject.self, tree->getKey(), hero.getKey(), {path.data(), path.size()}, &failure), HAYLEN_RESULT_OK) << message;
     EXPECT_EQ(animator.getSkeleton(), app.engine().getAssets().load<std::shared_ptr<Skeleton2D>>("skeleton2d", path));
     EXPECT_TRUE(app.engine().getAssets().isLoaded("skeleton2d", path));

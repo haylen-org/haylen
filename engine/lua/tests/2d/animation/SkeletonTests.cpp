@@ -19,7 +19,7 @@ class Skeleton2DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static test::LuaFixture makeFixture() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
-        return test::LuaFixture({{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton", test::SkeletonFiles::kSkeleton}});
+        return test::LuaFixture({{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton2d", test::SkeletonFiles::kSkeleton}});
     }
 
     // A method of a plugin that takes the object of a script by a handle of its service and hands the object of the handle back.
@@ -36,7 +36,7 @@ TEST_F(Skeleton2DTest, PosesSkeletonsThroughClipPlayers) {
     EXPECT_EQ(fixture.lua(R"(
         animation2d = require('haylen.animation2d')
         assets = require('haylen.assets')
-        local skeleton = assets.load('hero.skeleton')
+        local skeleton = assets.load('hero.skeleton2d')
         hero = animation2d.newPose(skeleton, {x = 200, y = 300, skin = 'sword'})
         player = animation2d.newClipPlayer(skeleton, 'wave')
         heard = {}
@@ -75,7 +75,7 @@ TEST_F(Skeleton2DTest, PlaysOneClipIntoAPose) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local animation2d = require('haylen.animation2d')
-        local skeleton = require('haylen.assets').load('hero.skeleton')
+        local skeleton = require('haylen.assets').load('hero.skeleton2d')
         local player = animation2d.newClipPlayer(skeleton, 'wave', {loop = 'once'})
         local ends = {}
         player:on('complete', function(event) ends[#ends + 1] = event.name .. ' ' .. event.time end)
@@ -93,7 +93,7 @@ TEST_F(Skeleton2DTest, FollowsTheShareOfAnotherPlayer) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local animation2d = require('haylen.animation2d')
-        local skeleton = require('haylen.assets').load('hero.skeleton')
+        local skeleton = require('haylen.assets').load('hero.skeleton2d')
         local lead, follower = animation2d.newClipPlayer(skeleton, 'lift'), animation2d.newClipPlayer(skeleton, 'wave')
         local heard = {}
         follower:on('event', function(event) heard[#heard + 1] = event.name end)
@@ -112,7 +112,7 @@ TEST_F(Skeleton2DTest, AddsAClipToAPose) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local animation2d = require('haylen.animation2d')
-        local skeleton = require('haylen.assets').load('hero.skeleton')
+        local skeleton = require('haylen.assets').load('hero.skeleton2d')
         local player = animation2d.newClipPlayer(skeleton, 'wave')
         player:update(0.5)
         local pose = animation2d.newPose(skeleton)
@@ -129,7 +129,7 @@ TEST_F(Skeleton2DTest, SamplesAClipThroughABoneMask) {
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local animation2d = require('haylen.animation2d')
-        local skeleton = require('haylen.assets').load('hero.skeleton')
+        local skeleton = require('haylen.assets').load('hero.skeleton2d')
         local mask = animation2d.newBoneMask(skeleton, {upper = 1, body = 0.5})
         local player = animation2d.newClipPlayer(skeleton, 'lift', {loop = 'once'})
         player:update(2)
@@ -138,7 +138,7 @@ TEST_F(Skeleton2DTest, SamplesAClipThroughABoneMask) {
         return string.format('%.1f %.1f %.1f %s', pose:bone('body').y, mask:weight('body'), mask:weight('lower'), tostring(mask.skeleton == skeleton))
     )"), "-37.0 0.5 0.0 true");
     // clang-format on
-    EXPECT_NE(fixture.lua("local animation2d = require('haylen.animation2d') return select(2, pcall(animation2d.newBoneMask, require('haylen.assets').load('hero.skeleton'), {upper = 2}))").find("The weight of the bone \"upper\" in the bone mask must be from 0 to 1, while it was given 2."), std::string::npos);
+    EXPECT_NE(fixture.lua("local animation2d = require('haylen.animation2d') return select(2, pcall(animation2d.newBoneMask, require('haylen.assets').load('hero.skeleton2d'), {upper = 2}))").find("The weight of the bone \"upper\" in the bone mask must be from 0 to 1, while it was given 2."), std::string::npos);
 }
 
 // A plugin of any language hands a script the same skeleton and atlas that it took from one.
@@ -146,7 +146,7 @@ TEST_F(Skeleton2DTest, SharesSkeletonsAndAtlasesWithPlugins) {
     test::LuaFixture fixture = makeFixture();
     lua_register(fixture.lua(), "shareSkeleton", &Binding::native<&share<haylen::animation2d::Skeletons2DClient>>);
     lua_register(fixture.lua(), "shareAtlas", &Binding::native<&share<haylen::animation2d::SpriteAtlases2DClient>>);
-    fixture.runLua("assets = require('haylen.assets') skeleton = assets.load('hero.skeleton') atlas = assets.load('hero.json', 'spriteAtlas2d')");
+    fixture.runLua("assets = require('haylen.assets') skeleton = assets.load('hero.skeleton2d') atlas = assets.load('hero.json', 'spriteAtlas2d')");
     EXPECT_EQ(fixture.lua("return tostring(shareSkeleton(skeleton) == skeleton) .. ' ' .. tostring(shareAtlas(atlas) == atlas)"), "true true");
     EXPECT_NE(fixture.lua("return shareSkeleton(atlas)").find("The object is no skeleton."), std::string::npos);
 }

@@ -10,7 +10,7 @@ Burst.folder = 'particles-2d/library/'
 -- The argument `effect` is the path of an effect in the library, such as `'hits/hit-light'`, and `options` takes how many fire at once, its `count`, 4 by default, the `scale` of the effect, the `layer` it draws at and a `seed`.
 function Burst:init(effect, options)
     options = options or {}
-    local loaded = assets.load(Burst.folder .. effect .. '.particles')
+    local loaded = assets.load(Burst.folder .. effect .. '.particles2d')
     self.scale = options.scale or 1
     self.systems = {}
     for index = 1, options.count or 4 do

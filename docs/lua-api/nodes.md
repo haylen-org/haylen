@@ -46,7 +46,7 @@ The local state of a node takes the keys of its dimension: the [keys of 2D nodes
     "components": {"sprite2d": {"texture": "units/tank.png", "filter": "linear"}},
     "children": [
         {"name": "turret", "y": -8, "components": {"sprite2d": {"texture": "units/turret.png", "pivot": [0.2, 0.5]}}},
-        {"name": "smoke", "x": -30, "components": {"particles2d": {"effect": "effects/smoke.particles"}}}
+        {"name": "smoke", "x": -30, "components": {"particles2d": {"effect": "effects/smoke.particles2d"}}}
     ]
 }
 ```

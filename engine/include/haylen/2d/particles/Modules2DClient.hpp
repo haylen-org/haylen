@@ -12,7 +12,7 @@
 
 namespace haylen::particles2d {
 
-// The client of the service `haylen.particles2d.Modules2D`, which calls the table of its provider. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects.
+// The client of the service `haylen.particles2d.Modules2D`, which calls the table of its provider. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles2d` files of their effects.
 class Modules2DClient final {
   public:
     static constexpr std::string_view kName = "haylen.particles2d.Modules2D";

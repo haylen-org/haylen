@@ -41,7 +41,7 @@
 
 namespace haylen::navigation3d {
 
-// A plugin adds a backend of 3D navigation of its own through the registry of the contract, which the app picks in `haylen.json`: every bake, every `.navmesh` file and every crowd of the app goes through it, and it answers as the built-in backend does.
+// A plugin adds a backend of 3D navigation of its own through the registry of the contract, which the app picks in `haylen.json`: every bake, every `.navmesh3d` file and every crowd of the app goes through it, and it answers as the built-in backend does.
 class Backends3DTest : public ::testing::Test {
   protected:
     // A backend of a plugin that hands every bake and every file to the built-in backend through the tables of the contract and counts them, so every call of a mesh and a crowd crosses the contract to the plugin and back to the engine.
@@ -198,7 +198,7 @@ TEST_F(Backends3DTest, TheBackendOfAPluginBakesOnTheTaskPoolAndReadsTheNavMeshFi
     EXPECT_EQ(relay->backend->bakes, 1);
 
     const std::vector<std::uint8_t> bytes = result->getValue().encode();
-    const NavMesh3D read = NavMesh3D::decode(*navigation().getBackends().getSelected(), bytes, "levels/room.navmesh");
+    const NavMesh3D read = NavMesh3D::decode(*navigation().getBackends().getSelected(), bytes, "levels/room.navmesh3d");
     EXPECT_EQ(relay->backend->decodes, 1);
     EXPECT_EQ(read.encode(), bytes);
 }

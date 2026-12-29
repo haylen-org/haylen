@@ -37,7 +37,7 @@ A [description](nodes.md#descriptions) of 2D nodes names the `dimension` `2` at 
     "children": [
         {"name": "turret", "y": -8, "components": {"sprite2d": {"texture": "units/turret.png", "filter": "linear", "pivot": [0.2, 0.5]}}},
         {"name": "label", "y": -60, "components": {"text2d": {"text": "Tank", "size": 18, "anchor": [0.5, 1]}}},
-        {"name": "smoke", "x": -30, "components": {"particles2d": {"effect": "effects/smoke.particles"}}}
+        {"name": "smoke", "x": -30, "components": {"particles2d": {"effect": "effects/smoke.particles2d"}}}
     ]
 }
 ```
@@ -118,7 +118,7 @@ The particles of an effect or of one emitter, born at the place of their node, t
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `effect` | string | `''` | The package path of the `.particles` effect file, empty for particles that code gave. |
+| `effect` | string | `''` | The package path of the `.particles2d` effect file, empty for particles that code gave. |
 | `pauseOffscreen` | boolean | `true` | Whether endless particles pause while no view shows them, as [Particles that nobody sees](../2d/particles.md#particles-that-nobody-sees) explains. With `false` they always run. |
 
 #### light2d
@@ -312,7 +312,7 @@ local unit = tree:add({
     children = {
         {name = 'bar', y = -90, components = {frame2d = {texture = 'ui/panel.png', borders = {12, 12, 12, 12}, size = {64, 14}}}},
         {name = 'name', y = -110, components = {text2d = {text = 'Knight', size = 18, anchor = {0.5, 1}}}},
-        {name = 'dust', components = {particles2d = {effect = 'effects/dust.particles'}}},
+        {name = 'dust', components = {particles2d = {effect = 'effects/dust.particles2d'}}},
     },
 })
 print(unit.data.health, tree.size)

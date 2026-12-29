@@ -167,7 +167,7 @@ class ParticleTextures:
     @staticmethod
     def move_frames(atlas: str, before: dict[tuple[int, ...], str], regions: dict[str, list[int]]) -> None:
         """Rewrites the frames of every emitter of every effect file that draws from the atlas with the regions that its pieces have now, where the texture an emitter names comes before its frames."""
-        for path in sorted((ParticleTextures.CONTENT / "particles-2d").rglob("*.particles")):
+        for path in sorted((ParticleTextures.CONTENT / "particles-2d").rglob("*.particles2d")):
             text = path.read_text(encoding="utf-8")
             replace = functools.partial(ParticleTextures.moved, text, path, atlas, before, regions)
             path.write_text(ParticleTextures.FRAMES.sub(replace, text), encoding="utf-8")

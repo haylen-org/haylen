@@ -52,7 +52,7 @@ typedef struct HaylenParticles2DModule2DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles2DModules2DTable`.
 static const char HAYLEN_PARTICLES2D_MODULES2D_SERVICE[] = "haylen.particles2d.Modules2D";
 
-// The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects.
+// The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles2d` files of their effects.
 typedef struct HaylenParticles2DModules2DTable {
     // Adds a module under a name until its owner ends or it is removed.
     HaylenResult (*add)(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
@@ -65,7 +65,7 @@ typedef struct HaylenParticles2DModules2DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenParticles2DEmitters2DTable`.
 static const char HAYLEN_PARTICLES2D_EMITTERS2D_SERVICE[] = "haylen.particles2d.Emitters2D";
 
-// The particles of the 2D nodes, the `particles2d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles2d`: `haylen.assets.Assets.load` loads it from a `.particles` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks.
+// The particles of the 2D nodes, the `particles2d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles2d`: `haylen.assets.Assets.load` loads it from a `.particles2d` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks.
 typedef struct HaylenParticles2DEmitters2DTable {
     // Plays an effect in the component from its start, in the place of what it played. The component keeps the effect for as long as it plays, and saving the nodes leaves it out, unlike the path in its property `effect`.
     HaylenResult (*setEffect)(void* self, uint64_t tree, uint64_t node, HaylenInstance effect, HaylenError* error);

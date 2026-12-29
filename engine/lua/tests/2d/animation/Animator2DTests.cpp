@@ -32,7 +32,7 @@ class Animator2DTest : public ::testing::Test {
             animation = require('haylen.animation')
             animation2d = require('haylen.animation2d')
             nodes2d = require('haylen.nodes2d')
-            skeleton = require('haylen.assets').load('hero.skeleton')
+            skeleton = require('haylen.assets').load('hero.skeleton2d')
             nodesWorld = require('haylen.nodes').newWorld()
             tree = nodes2d.tree(nodesWorld)
             hero = tree:add({name = 'Hero', x = 200, y = 300, components = {skeleton2d = {}}})
@@ -44,7 +44,7 @@ class Animator2DTest : public ::testing::Test {
 
     [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
-        return {{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton", test::SkeletonFiles::kSkeleton}};
+        return {{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton2d", test::SkeletonFiles::kSkeleton}};
     }
 
     std::string lua(const std::string& source) {
@@ -215,7 +215,7 @@ class Animator2DPluginsTest : public ::testing::Test {
 
     [[nodiscard]] static std::map<std::string, std::string> makeFiles() {
         const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
-        return {{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/glow.skeleton", test::SkeletonFiles::kGlowingSkeleton}};
+        return {{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/glow.skeleton2d", test::SkeletonFiles::kGlowingSkeleton}};
     }
 
     // The engine keeps the entries of the owner 0 until it stops, so the providers outlive it.
@@ -231,7 +231,7 @@ TEST_F(Animator2DPluginsTest, BlendsLayersAndHandsTracksTheirValuesFromLua) {
         nodes2d = require('haylen.nodes2d')
         tree = nodes2d.tree(require('haylen.nodes').newWorld())
         animator = animation2d.animator(tree:add({name = 'Hero'}):addComponent('animator2d', {clip = 'idle', paused = true}))
-        animator.skeleton = require('haylen.assets').load('glow.skeleton')
+        animator.skeleton = require('haylen.assets').load('glow.skeleton2d')
         animator:addLayer('walk', {clip = 'walk', weight = 0})
         animator:addLayer('run', {clip = 'run', weight = 0})
         animator.blend = {node = 'test.stride', layers = {'walk', 'run'}}

@@ -121,10 +121,10 @@ class Skeleton2D final : public assets::SharedAsset<Skeleton2D> {
         std::string target;
     };
 
-    // Reads the JSON of a `.skeleton` file over the atlas its attachments show, and throws `std::invalid_argument` with a sentence that names the file and what is wrong, such as an unknown bone or a malformed track. The file is how people know the document, such as its path in the package.
+    // Reads the JSON of a `.skeleton2d` file over the atlas its attachments show, and throws `std::invalid_argument` with a sentence that names the file and what is wrong, such as an unknown bone or a malformed track. The file is how people know the document, such as its path in the package.
     [[nodiscard]] static Skeleton2D parse(const core::Json& document, std::string_view file, std::shared_ptr<const SpriteAtlas2D> frames);
 
-    // Returns the path of the atlas a `.skeleton` file names, relative to the file.
+    // Returns the path of the atlas a `.skeleton2d` file names, relative to the file.
     [[nodiscard]] static std::string atlasPath(const core::Json& document, std::string_view file);
 
     [[nodiscard]] const std::vector<Bone>& getBones() const noexcept {

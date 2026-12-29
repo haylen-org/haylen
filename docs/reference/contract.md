@@ -795,7 +795,7 @@ In Lua: Scripts make skeletons with `animation2d.newSkeleton` of `haylen.animati
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `create(owner: owner, options: struct<Options>)` | `handle<Skeleton2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a skeleton from the document that a `.skeleton` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks. |
+| `create(owner: owner, options: struct<Options>)` | `handle<Skeleton2D>` | `frame` | `invalid`, `stale`, `unsupported` | Makes a skeleton from the document that a `.skeleton2d` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks. |
 | `getInstance(skeleton: handle<Skeleton2D>)` | `instance` | `frame` | `stale` | Returns a skeleton as an object of the registered type `Skeleton2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Skeleton2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `Skeleton2D` hands it out too. The object is valid while the handle is. |
 | `fromInstance(instance: instance, owner: owner)` | `handle<Skeleton2D>` | `frame` | `invalid`, `stale` | Returns a handle of a skeleton that a script, C++ or `haylen.assets.Assets` handed over as an object of the registered type `Skeleton2D`, which both sides then share. The object of a script is valid only during the call that hands it over, so a plugin that keeps it takes its handle here. Fails with `invalid` for an object of another type. |
 | `release(skeleton: handle<Skeleton2D>)` | Nothing | `frame` | `stale` | Lets a skeleton go, which its animators keep for as long as they play it. |
@@ -806,7 +806,7 @@ What a skeleton is made of.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `document` | `string` | The JSON text of the skeleton, as a `.skeleton` file holds it, where `atlas` below takes the place of the file that its key `atlas` names. |
+| `document` | `string` | The JSON text of the skeleton, as a `.skeleton2d` file holds it, where `atlas` below takes the place of the file that its key `atlas` names. |
 | `atlas` | `handle<SpriteAtlas2D>` | The atlas, which the skeleton keeps. |
 
 ### `haylen.animation2d.SpriteAtlases2D`
@@ -10921,7 +10921,7 @@ In Lua: Backends bake on the workers of the task pool, where Lua never runs, and
 
 ### `haylen.navigation3d.NavMeshes3D`
 
-A singleton service. The 3D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh` file is the asset type `navMesh3d`, which `haylen.assets.Assets` loads, and a world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world. The C++ layer calls it through `navigation3d::NavMeshes3DClient` and implements it through `navigation3d::NavMeshes3DProvider`.
+A singleton service. The 3D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh3d` file is the asset type `navMesh3d`, which `haylen.assets.Assets` loads, and a world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world. The C++ layer calls it through `navigation3d::NavMeshes3DClient` and implements it through `navigation3d::NavMeshes3DProvider`.
 
 In Lua: Scripts hold the `NavMesh3D` and the `Crowd3D` themselves, which `haylen.navigation3d` makes, loads and finds in the worlds of nodes.
 
@@ -12280,7 +12280,7 @@ The particles of one emitter in one update, as views of the arrays of the emitte
 
 ### `haylen.particles2d.Modules2D`
 
-A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects. The C++ layer calls it through `particles2d::Modules2DClient` and implements it through `particles2d::Modules2DProvider`.
+A registry service. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles2d` files of their effects. The C++ layer calls it through `particles2d::Modules2DClient` and implements it through `particles2d::Modules2DProvider`.
 
 In Lua: the module `haylen.particles2d` reaches it.
 
@@ -12292,7 +12292,7 @@ In Lua: the module `haylen.particles2d` reaches it.
 
 ### `haylen.particles2d.Emitters2D`
 
-A singleton service. The particles of the 2D nodes, the `particles2d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles2d`: `haylen.assets.Assets.load` loads it from a `.particles` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks. The C++ layer calls it through `particles2d::Emitters2DClient` and implements it through `particles2d::Emitters2DProvider`.
+A singleton service. The particles of the 2D nodes, the `particles2d` components that plugins add, change and remove through `haylen.nodes.Trees`. This service plays an effect in a component and steers the emitters that play there, such as a burst of sparks at each hit. An effect is the value of an asset of the type `particles2d`: `haylen.assets.Assets.load` loads it from a `.particles2d` file, and `Assets.decode` makes it from the text of one that the plugin wrote itself. A node without the component fails with `notFound`, and so does a component that plays nothing yet and an emitter that its effect lacks. The C++ layer calls it through `particles2d::Emitters2DClient` and implements it through `particles2d::Emitters2DProvider`.
 
 In Lua: Scripts play an effect with `particles2d.setEffect` and take the emitter or the system that plays with `particles2d.emitter` and `particles2d.system` of `haylen.particles2d`, which offer the same functions.
 

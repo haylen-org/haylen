@@ -86,7 +86,7 @@ TEST_F(Navigation3DTest, AnswersWithClearSentencesForWrongOptionsAndAreas) {
     EXPECT_NE(lua("mesh:newFilter({costs = {lava = 3}})").find("The navigation mesh has no area \"lava\". Name it in the geometry that the mesh bakes from."), std::string::npos);
     EXPECT_NE(lua("mesh:addObstacle({shape = 'box', position = {0, 0, 0}})").find("This navigation mesh was baked without obstacles."), std::string::npos);
     EXPECT_NE(lua("navigation3d.buildNavMesh(navigation3d.newSourceGeometry())").find("The geometry of a navigation mesh holds no triangles, so there is nothing to bake."), std::string::npos);
-    EXPECT_NE(lua("navigation3d.decodeNavMesh('HNAV', 'levels/cave.navmesh')").find("The navigation mesh \"levels/cave.navmesh\" is damaged or was not made by this version of Haylen."), std::string::npos);
+    EXPECT_NE(lua("navigation3d.decodeNavMesh('HNAV', 'levels/cave.navmesh3d')").find("The navigation mesh \"levels/cave.navmesh3d\" is damaged or was not made by this version of Haylen."), std::string::npos);
 }
 
 TEST_F(Navigation3DTest, WeighsAndSkipsAreasByTheirNames) {
@@ -160,7 +160,7 @@ TEST_F(Navigation3DTest, SettlesTheRebuildOfAMeshThatTheAppLetGo) {
 }
 
 TEST_F(Navigation3DTest, WritesBytesThatDecodeIntoTheSameMesh) {
-    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings) bytes = mesh:encode() copy = navigation3d.decodeNavMesh(bytes, 'room.navmesh')");
+    fixture.runLua("mesh = navigation3d.buildNavMesh(room, settings) bytes = mesh:encode() copy = navigation3d.decodeNavMesh(bytes, 'room.navmesh3d')");
 
     EXPECT_EQ(lua("return tostring(copy:encode() == bytes) .. ' ' .. tostring(copy.polygonCount == mesh.polygonCount)"), "true true");
     EXPECT_EQ(lua("return tostring(mesh.capabilities.walls and navigation3d.capabilities().crowds and navigation3d.capabilities('recast').files)"), "true");

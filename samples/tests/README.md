@@ -409,7 +409,7 @@ Particle emitters from Lua tables, effect files and composite effects: bursts, d
 | `PRT-014` | Gravity and accelerations | Gravity, radial and tangential acceleration and damping on sliders. |  |
 | `PRT-015` | Color, size and frames | Color and size over the lifetime and frame animation. |  |
 | `PRT-016` | Blend modes | The same particles with alpha, additive, multiply, screen and premultiplied blending. |  |
-| `PRT-017` | Effect files | Effects loaded from ".particles" files in the content folder. |  |
+| `PRT-017` | Effect files | Effects loaded from ".particles2d" files in the content folder. |  |
 | `PRT-019` | Color stops and tints | Colors spread evenly, placed at "colorTimes" and held with "colorBlend" set to "steps", and confetti tinted from "tints" at random, in order or by the cycle time. |  |
 | `PRT-020` | Size, speed and spin curves | Pops whose "sizeCurve" grows past the end size, sizes kept with "endSizeScale", dust that stops with a "speedCurve" and coins that spin down with a "spinCurve". |  |
 | `PRT-021` | Rotation, stretch and frames | Random start rotations, "rotationStep", streaks aligned with their motion and stretched by their speed, leaves of many widths from "aspect", and the four "frameMode" values on a sheet cut by "frameGrid". |  |

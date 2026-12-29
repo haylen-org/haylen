@@ -119,7 +119,7 @@ TEST(Nodes2DTest, TellsOfAChildOnceItStandsWhole) {
 }
 
 TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
-    test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU))}, {"content/effects/spark.particles", R"({"texture": "../units/tank.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"}});
+    test::LuaFixture fixture({{"content/units/tank.png", test::TestFiles::toText(test::TestFiles::pngImage(16, 16, 0xFFFFFFFFU))}, {"content/effects/spark.particles2d", R"({"texture": "../units/tank.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"}});
     // clang-format off
     fixture.runLua(R"(
         graphics = require('haylen.graphics')
@@ -181,7 +181,7 @@ TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
     EXPECT_EQ(fixture.lua("return tostring(place(resting) == before[1]) .. ' ' .. tostring(place(running) == before[2])"), "true false");
 
     // A component plays the emitters of an effect that code gives it.
-    fixture.runLua("flash = tree:add({components = {particles2d = {}}}) particles2d.setEffect(flash:component('particles2d'), require('haylen.assets').load('effects/spark.particles'))");
+    fixture.runLua("flash = tree:add({components = {particles2d = {}}}) particles2d.setEffect(flash:component('particles2d'), require('haylen.assets').load('effects/spark.particles2d'))");
     fixture.frames(2);
     EXPECT_EQ(fixture.lua("return tostring(particles2d.system(flash:component('particles2d')).count > 0)"), "true");
     EXPECT_EQ(fixture.engine().getError(), nullptr);

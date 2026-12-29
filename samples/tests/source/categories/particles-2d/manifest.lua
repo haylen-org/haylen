@@ -10,7 +10,7 @@ return {
         {code = 'PRT-014', dimension = '2d', title = 'Gravity and accelerations', description = 'Gravity, radial and tangential acceleration and damping on sliders.', module = 'forces'},
         {code = 'PRT-015', dimension = '2d', title = 'Color, size and frames', description = 'Color and size over the lifetime and frame animation.', module = 'over-life'},
         {code = 'PRT-016', dimension = '2d', title = 'Blend modes', description = 'The same particles with alpha, additive, multiply, screen and premultiplied blending.', module = 'blend-modes'},
-        {code = 'PRT-017', dimension = '2d', title = 'Effect files', description = 'Effects loaded from ".particles" files in the content folder.', module = 'files'},
+        {code = 'PRT-017', dimension = '2d', title = 'Effect files', description = 'Effects loaded from ".particles2d" files in the content folder.', module = 'files'},
         {code = 'PRT-019', dimension = '2d', title = 'Color stops and tints', description = 'Colors spread evenly, placed at their times and held in steps, and confetti tinted at random, in order or by the cycle time.', module = 'color-stops'},
         {code = 'PRT-020', dimension = '2d', title = 'Size, speed and spin curves', description = 'Pops that grow past their end size, sizes kept by their scale, dust that stops and coins that spin down.', module = 'curves'},
         {code = 'PRT-021', dimension = '2d', title = 'Rotation, stretch and frames', description = 'Random start rotations, rotation steps, streaks stretched along their motion, aspects and the four frame modes.', module = 'rotation-frames'},

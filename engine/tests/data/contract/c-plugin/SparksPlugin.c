@@ -47,7 +47,7 @@ static HaylenResult sparksStrike2D(void* self, uint64_t tree, uint64_t node, uin
     HaylenParticles2DEmitters2DFacts facts;
     HaylenHandle asset = 0;
     HaylenInstance effect = {0};
-    HaylenResult result = sparksMakeEffect(state, "effects/strike.particles", &asset, &effect, error);
+    HaylenResult result = sparksMakeEffect(state, "effects/strike.particles2d", &asset, &effect, error);
     if (result != HAYLEN_RESULT_OK) {
         return result;
     }

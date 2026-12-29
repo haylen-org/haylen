@@ -328,7 +328,7 @@ static const char HAYLEN_ANIMATION2D_SKELETONS2D_SERVICE[] = "haylen.animation2d
 
 // The 2D skeletons that plugins make while the app runs, such as the character of an editor or of a server, and those of the files that the app loads. A skeleton holds the bones, the slots, the skins, the constraints and the clips that many characters share, and it stays as it was made. It lives until it is released or its owner ends, and for as long as an animator or a script holds it.
 typedef struct HaylenAnimation2DSkeletons2DTable {
-    // Makes a skeleton from the document that a `.skeleton` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks.
+    // Makes a skeleton from the document that a `.skeleton2d` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks.
     HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimation2DSkeletons2DOptions* options, HaylenHandle* result, HaylenError* error);
     // Returns a skeleton as an object of the registered type `Skeleton2D`, which an event, a result of a method or a value of a module hands to scripts, where it is the `Skeleton2D` of `haylen.animation2d`. An asset type of a plugin whose `value` is `Skeleton2D` hands it out too. The object is valid while the handle is.
     HaylenResult (*getInstance)(void* self, HaylenHandle skeleton, HaylenInstance* result, HaylenError* error);

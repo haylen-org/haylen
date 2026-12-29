@@ -9,9 +9,9 @@ from haylen.core.file_suffix import FileSuffix
 
 
 class NavmeshBake:
-    """Bakes the ground of the scene that a glTF file of an app shows into a `.navmesh` file of its content with the model tool of the desktop SDK, which the app loads as the asset `navMesh3d` to move agents over it."""
+    """Bakes the ground of the scene that a glTF file of an app shows into a `.navmesh3d` file of its content with the model tool of the desktop SDK, which the app loads as the asset `navMesh3d` to move agents over it."""
 
-    SUFFIX = ".navmesh"
+    SUFFIX = ".navmesh3d"
 
     # The options of the tool that take a number, which the tool checks with the values they depend on.
     NUMBERS: ClassVar[tuple[str, ...]] = (

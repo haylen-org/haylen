@@ -16,9 +16,9 @@ flame.glow = m.color('#FFFFB870')
 
 -- Each layer of the effect rises from its own height above the logs, with its place in the order of the prop. The flames draw behind the front logs, whose place is 2.
 local layers = {
-    {effect = 'effects/campfire-smoke.particles', lift = 70, order = 3},
-    {effect = 'effects/campfire-flames.particles', lift = 47, order = 1},
-    {effect = 'effects/campfire-embers.particles', lift = 56, order = 4},
+    {effect = 'effects/campfire-smoke.particles2d', lift = 70, order = 3},
+    {effect = 'effects/campfire-flames.particles2d', lift = 47, order = 1},
+    {effect = 'effects/campfire-embers.particles2d', lift = 56, order = 4},
 }
 local frontOrder = 2
 

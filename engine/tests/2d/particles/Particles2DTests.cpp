@@ -89,9 +89,9 @@ class Particles2DTest : public ::testing::Test {
     [[nodiscard]] static std::map<std::string, std::string> getFiles() {
         const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
         return {
-            {"content/effects/windy.particles", R"({"texture": "spark.png", "modules": ["test.wind"], "subEmitters": [{"effect": "calm.particles", "trigger": "death"}]})"},
-            {"content/effects/calm.particles", R"({"texture": "spark.png", "modules": ["test.wind"]})"},
-            {"content/effects/lost.particles", R"({"texture": "spark.png", "modules": ["test.lost"]})"},
+            {"content/effects/windy.particles2d", R"({"texture": "spark.png", "modules": ["test.wind"], "subEmitters": [{"effect": "calm.particles2d", "trigger": "death"}]})"},
+            {"content/effects/calm.particles2d", R"({"texture": "spark.png", "modules": ["test.wind"]})"},
+            {"content/effects/lost.particles2d", R"({"texture": "spark.png", "modules": ["test.lost"]})"},
             {"content/effects/spark.png", std::string(png.begin(), png.end())},
         };
     }
@@ -993,12 +993,12 @@ TEST_F(Particles2DTest, EffectFilesNameTheModulesOfPlugins) {
     fixture.engine().getClient<Modules2DClient>().add("test.wind", wind.getClient(), owner);
 
     assets::Manager& assets = fixture.engine().getAssets();
-    const auto effect = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/windy.particles");
+    const auto effect = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/windy.particles2d");
     ASSERT_EQ(effect->config.modules.size(), 1U);
     EXPECT_EQ(effect->config.modules.front().name, "test.wind");
     EXPECT_TRUE(effect->config.modules.front().client.isPresent());
     EXPECT_TRUE(effect->config.subEmitters.front().config->modules.front().client.isPresent());
-    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/lost.particles")), std::exception);
+    EXPECT_THROW(static_cast<void>(assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/lost.particles2d")), std::exception);
     lifetimes.end(owner);
 }
 
@@ -1395,7 +1395,7 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(8, 8, 0xFFFFFFFFU);
     test::EngineFixture loaded({
         // clang-format off
-        {"content/effects/sparks.particles", R"({
+        {"content/effects/sparks.particles2d", R"({
             "texture": "../images/spark.png", "frames": [[0, 0, 4, 4], [4, 0, 4, 4]], "rate": 0, "bursts": [{"time": 0, "count": 12}],
             "cycle": "loop", "duration": 0.5, "prewarm": 0, "maxParticles": 64, "lifetime": [0.4, 0.6], "speed": 80, "direction": -1.57, "spread": 1,
             "gravity": [0, 200], "radialAcceleration": 10, "tangentialAcceleration": [0, 5], "damping": 0.1, "startSize": [4, 6], "endSize": 0,
@@ -1403,7 +1403,7 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
         })"},
         // clang-format on
         // clang-format off
-        {"content/effects/everything.particles", R"({
+        {"content/effects/everything.particles2d", R"({
             "texture": "../images/spark.png", "filter": "linear", "wrap": "repeat", "frameGrid": {"columns": 2, "rows": 2, "count": 3}, "frameMode": "loopRandomStart", "frameRate": 12,
             "rateOverDistance": 0.5, "bursts": [{"time": 0.1, "count": [2, 5], "cycles": 3, "interval": 0.1, "probability": 0.5}], "delay": 0.25, "cycle": "once", "duration": 1,
             "speedCurve": "quadOut", "directionMode": "outward", "inheritVelocity": 0.3, "turbulence": {"strength": 30, "frequency": 0.02, "speed": 1},
@@ -1415,36 +1415,36 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
             "pixelSnap": 2, "particleOrder": "newestFirst", "trail": {"length": 6, "lifetime": 0.2, "widthStart": 4, "widthEnd": 0, "colors": ["#FFFFFFFF", "#00FFFFFF"], "texture": "../images/line.png"},
             "light": {"type": "point", "offset": [0, -10], "radius": 120, "color": "#FFFFB060", "intensity": 1.5, "flicker": {"speed": 8, "amount": 0.2}, "fade": "cycle"},
             "particleLights": {"radius": 20, "intensity": 0.4, "max": 8}, "sortOffset": 3, "visibility": 2, "emission": 1, "unshaded": true, "lightMask": 3, "distortion": 0.25,
-            "subEmitters": [{"effect": "sparks.particles", "trigger": "collision", "count": [1, 2], "probability": 0.5, "inheritVelocity": 0.2, "inheritColor": true, "overrides": {"localSpace": false, "texture": "../images/line.png"}}]
+            "subEmitters": [{"effect": "sparks.particles2d", "trigger": "collision", "count": [1, 2], "probability": 0.5, "inheritVelocity": 0.2, "inheritColor": true, "overrides": {"localSpace": false, "texture": "../images/line.png"}}]
         })"},
         // clang-format on
-        {"content/effects/outline.particles", R"({"texture": "../images/spark.png", "shape": "image", "shapeImage": {"path": "../images/spark.png", "source": [0, 0, 4, 4]}, "colorFromImage": true, "shapePoints": [[0, 0], [1, 1]]})"},
+        {"content/effects/outline.particles2d", R"({"texture": "../images/spark.png", "shape": "image", "shapeImage": {"path": "../images/spark.png", "source": [0, 0, 4, 4]}, "colorFromImage": true, "shapePoints": [[0, 0], [1, 1]]})"},
         // clang-format off
-        {"content/effects/explosion.particles", R"({"emitters": [
-            {"name": "flash", "effect": "sparks.particles", "offset": [0, -10], "scale": 2, "delay": 0.1, "layerOffset": 2, "overrides": {"rate": 5}},
+        {"content/effects/explosion.particles2d", R"({"emitters": [
+            {"name": "flash", "effect": "sparks.particles2d", "offset": [0, -10], "scale": 2, "delay": 0.1, "layerOffset": 2, "overrides": {"rate": 5}},
             {"name": "smoke", "texture": "../images/spark.png", "rate": 3, "delay": 0.2},
-            {"name": "torch", "effect": "everything.particles", "overrides": {"turbulence": {"strength": 5}, "light": {"radius": 60, "flicker": {"speed": 2}}, "particleLights": {"max": 2}}}
+            {"name": "torch", "effect": "everything.particles2d", "overrides": {"turbulence": {"strength": 5}, "light": {"radius": 60, "flicker": {"speed": 2}}, "particleLights": {"max": 2}}}
         ]})"},
         // clang-format on
-        {"content/effects/loop.particles", R"({"texture": "../images/spark.png", "subEmitters": [{"effect": "loop.particles"}]})"},
-        {"content/effects/nested.particles", R"({"texture": "../images/spark.png", "subEmitters": [{"effect": "explosion.particles"}]})"},
-        {"content/effects/broken.particles", R"({"texture": "../images/spark.png", "sped": 3})"},
-        {"content/effects/negative.particles", R"({"texture": "../images/spark.png", "bursts": [{"time": 0, "count": -1}]})"},
-        {"content/effects/unbounded.particles", R"({"texture": "../images/spark.png", "maxParticles": -1})"},
-        {"content/effects/high.particles", R"({"texture": "../images/spark.png", "layer": 1e20})"},
-        {"content/effects/half.particles", R"({"texture": "../images/spark.png", "layer": 2.5})"},
-        {"content/effects/fast.particles", R"({"texture": "../images/spark.png", "speed": 1e39})"},
-        {"content/effects/stacked.particles", R"({"emitters": [{"name": "top", "texture": "../images/spark.png", "layer": 2147483647, "layerOffset": 1}]})"},
-        {"content/effects/mode.particles", R"({"texture": "../images/spark.png", "boundsMode": "bounce"})"},
-        {"content/effects/overlay.particles", R"({"texture": "../images/spark.png", "blend": "overlay"})"},
-        {"content/effects/curve.particles", R"({"texture": "../images/spark.png", "sizeCurve": "wobble"})"},
-        {"content/effects/nested-key.particles", R"({"texture": "../images/spark.png", "turbulence": {"strenght": 3}})"},
-        {"content/effects/textureless.particles", R"({"rate": 3})"},
+        {"content/effects/loop.particles2d", R"({"texture": "../images/spark.png", "subEmitters": [{"effect": "loop.particles2d"}]})"},
+        {"content/effects/nested.particles2d", R"({"texture": "../images/spark.png", "subEmitters": [{"effect": "explosion.particles2d"}]})"},
+        {"content/effects/broken.particles2d", R"({"texture": "../images/spark.png", "sped": 3})"},
+        {"content/effects/negative.particles2d", R"({"texture": "../images/spark.png", "bursts": [{"time": 0, "count": -1}]})"},
+        {"content/effects/unbounded.particles2d", R"({"texture": "../images/spark.png", "maxParticles": -1})"},
+        {"content/effects/high.particles2d", R"({"texture": "../images/spark.png", "layer": 1e20})"},
+        {"content/effects/half.particles2d", R"({"texture": "../images/spark.png", "layer": 2.5})"},
+        {"content/effects/fast.particles2d", R"({"texture": "../images/spark.png", "speed": 1e39})"},
+        {"content/effects/stacked.particles2d", R"({"emitters": [{"name": "top", "texture": "../images/spark.png", "layer": 2147483647, "layerOffset": 1}]})"},
+        {"content/effects/mode.particles2d", R"({"texture": "../images/spark.png", "boundsMode": "bounce"})"},
+        {"content/effects/overlay.particles2d", R"({"texture": "../images/spark.png", "blend": "overlay"})"},
+        {"content/effects/curve.particles2d", R"({"texture": "../images/spark.png", "sizeCurve": "wobble"})"},
+        {"content/effects/nested-key.particles2d", R"({"texture": "../images/spark.png", "turbulence": {"strenght": 3}})"},
+        {"content/effects/textureless.particles2d", R"({"rate": 3})"},
         {"content/images/spark.png", std::string(png.begin(), png.end())},
         {"content/images/line.png", std::string(png.begin(), png.end())},
     });
     assets::Manager& assets = loaded.engine().getAssets();
-    const auto effect = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/sparks.particles");
+    const auto effect = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/sparks.particles2d");
     EXPECT_EQ(effect->files.texture, "images/spark.png");
     EXPECT_EQ(effect->config.texture, assets.load<graphics::Texture>("texture", "images/spark.png"));
     EXPECT_EQ(effect->config.bursts.front().count.max, 12U);
@@ -1454,10 +1454,10 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
     EXPECT_EQ(effect->config.colors.back(), math::Color::parse("#00FF4000"));
     EXPECT_EQ(effect->config.order.blend, graphics::BlendMode::Type::Additive);
     EXPECT_EQ(effect->config.order.layer, 4);
-    EXPECT_EQ(assets.getTypeForPath("effects/sparks.particles"), "particles2d");
+    EXPECT_EQ(assets.getTypeForPath("effects/sparks.particles2d"), "particles2d");
 
     // Every key of the format reads into the configuration, and the file filter applies unless the caller names another one.
-    const auto everything = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/everything.particles");
+    const auto everything = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/everything.particles2d");
     const EmitterConfig2D& config = everything->config;
     EXPECT_EQ(config.texture, assets.load<graphics::Texture>("texture", "images/spark.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Linear, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat})));
     EXPECT_EQ(config.frameGrid.count, 3);
@@ -1495,14 +1495,14 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
     EXPECT_FALSE(config.subEmitters.front().config->localSpace);
     EXPECT_EQ(config.subEmitters.front().config->texture, assets.load<graphics::Texture>("texture", "images/line.png"));
     EXPECT_NO_THROW(ParticleEmitter2D(config, 1).update(0.5F));
-    const auto nearest = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/everything.particles", {{"filter", "nearest"}});
+    const auto nearest = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/everything.particles2d", {{"filter", "nearest"}});
     EXPECT_EQ(nearest->config.texture, assets.load<graphics::Texture>("texture", "images/spark.png", graphics::TextureAssetOptions::write({.filter = graphics::Texture::Filter::Nearest, .wrapU = graphics::Texture::Wrap::Repeat, .wrapV = graphics::Texture::Wrap::Repeat, .wrapW = graphics::Texture::Wrap::Repeat})));
 
-    const auto outline = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/outline.particles");
+    const auto outline = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/outline.particles2d");
     EXPECT_EQ(outline->config.shapeImage->getPoints().size(), 16U);
 
     // A composite effect lists its emitters, each another file with overrides or the options themselves.
-    const auto explosion = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/explosion.particles");
+    const auto explosion = assets.load<std::shared_ptr<ParticleEffect2D>>("particles2d", "effects/explosion.particles2d");
     ASSERT_TRUE(explosion->isComposite());
     ASSERT_EQ(explosion->parts.size(), 3U);
     EXPECT_EQ(explosion->parts[0].name, "flash");
@@ -1534,21 +1534,21 @@ TEST(Effect2DTest, LoadsEffectFilesAsAssets) {
         return std::string("no error");
     };
     // clang-format on
-    EXPECT_EQ(failure("effects/broken.particles"), "The file \"effects/broken.particles\" has the unknown key \"sped\". Did you mean \"speed\"?");
-    EXPECT_EQ(failure("effects/negative.particles"), "The key \"bursts[0].count\" of \"effects/negative.particles\" needs a whole number of at least 0, not -1.");
-    EXPECT_EQ(failure("effects/unbounded.particles"), "The key \"maxParticles\" of \"effects/unbounded.particles\" needs a whole number of at least 0, not -1.");
-    EXPECT_EQ(failure("effects/high.particles"), "The key \"layer\" of \"effects/high.particles\" needs a whole number, not 1e+20.");
-    EXPECT_EQ(failure("effects/half.particles"), "The key \"layer\" of \"effects/half.particles\" needs a whole number, not 2.5.");
-    EXPECT_EQ(failure("effects/fast.particles"), "The key \"speed\" of \"effects/fast.particles\" needs a number of the range of a float, not 1e+39.");
-    EXPECT_EQ(failure("effects/stacked.particles"), "The emitter \"top\" of the composite particle effect \"effects/stacked.particles\" lands on a layer outside -2147483648 to 2147483647.");
-    EXPECT_EQ(failure("effects/mode.particles"), "The key \"boundsMode\" of \"effects/mode.particles\" needs \"kill\" or \"wrap\", not \"bounce\".");
-    EXPECT_EQ(failure("effects/overlay.particles"), "The key \"blend\" of \"effects/overlay.particles\" needs \"alpha\", \"additive\", \"multiply\", \"screen\", \"premultiplied\" or \"opaque\", not \"overlay\".");
-    EXPECT_TRUE(failure("effects/curve.particles").starts_with("The key \"sizeCurve\" of \"effects/curve.particles\" needs \"linear\", \"sineIn\""));
-    EXPECT_TRUE(failure("effects/curve.particles").ends_with(" or \"bounceInOut\", not \"wobble\"."));
-    EXPECT_EQ(failure("effects/nested-key.particles"), "The key \"turbulence\" of \"effects/nested-key.particles\" has the unknown key \"strenght\". It takes \"strength\", \"frequency\" or \"speed\".");
-    EXPECT_EQ(failure("effects/textureless.particles"), "The particle effect \"effects/textureless.particles\" needs a texture.");
-    EXPECT_EQ(failure("effects/loop.particles"), "The particle effect \"effects/loop.particles\" refers to itself through \"effects/loop.particles\".");
-    EXPECT_EQ(failure("effects/nested.particles"), "The particle effect \"effects/nested.particles\" refers to the composite effect \"effects/explosion.particles\", where it needs an effect of one emitter.");
+    EXPECT_EQ(failure("effects/broken.particles2d"), "The file \"effects/broken.particles2d\" has the unknown key \"sped\". Did you mean \"speed\"?");
+    EXPECT_EQ(failure("effects/negative.particles2d"), "The key \"bursts[0].count\" of \"effects/negative.particles2d\" needs a whole number of at least 0, not -1.");
+    EXPECT_EQ(failure("effects/unbounded.particles2d"), "The key \"maxParticles\" of \"effects/unbounded.particles2d\" needs a whole number of at least 0, not -1.");
+    EXPECT_EQ(failure("effects/high.particles2d"), "The key \"layer\" of \"effects/high.particles2d\" needs a whole number, not 1e+20.");
+    EXPECT_EQ(failure("effects/half.particles2d"), "The key \"layer\" of \"effects/half.particles2d\" needs a whole number, not 2.5.");
+    EXPECT_EQ(failure("effects/fast.particles2d"), "The key \"speed\" of \"effects/fast.particles2d\" needs a number of the range of a float, not 1e+39.");
+    EXPECT_EQ(failure("effects/stacked.particles2d"), "The emitter \"top\" of the composite particle effect \"effects/stacked.particles2d\" lands on a layer outside -2147483648 to 2147483647.");
+    EXPECT_EQ(failure("effects/mode.particles2d"), "The key \"boundsMode\" of \"effects/mode.particles2d\" needs \"kill\" or \"wrap\", not \"bounce\".");
+    EXPECT_EQ(failure("effects/overlay.particles2d"), "The key \"blend\" of \"effects/overlay.particles2d\" needs \"alpha\", \"additive\", \"multiply\", \"screen\", \"premultiplied\" or \"opaque\", not \"overlay\".");
+    EXPECT_TRUE(failure("effects/curve.particles2d").starts_with("The key \"sizeCurve\" of \"effects/curve.particles2d\" needs \"linear\", \"sineIn\""));
+    EXPECT_TRUE(failure("effects/curve.particles2d").ends_with(" or \"bounceInOut\", not \"wobble\"."));
+    EXPECT_EQ(failure("effects/nested-key.particles2d"), "The key \"turbulence\" of \"effects/nested-key.particles2d\" has the unknown key \"strenght\". It takes \"strength\", \"frequency\" or \"speed\".");
+    EXPECT_EQ(failure("effects/textureless.particles2d"), "The particle effect \"effects/textureless.particles2d\" needs a texture.");
+    EXPECT_EQ(failure("effects/loop.particles2d"), "The particle effect \"effects/loop.particles2d\" refers to itself through \"effects/loop.particles2d\".");
+    EXPECT_EQ(failure("effects/nested.particles2d"), "The particle effect \"effects/nested.particles2d\" refers to the composite effect \"effects/explosion.particles2d\", where it needs an effect of one emitter.");
 }
 
 } // namespace haylen::particles2d

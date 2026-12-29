@@ -1,0 +1,10 @@
+{
+    "emitters": [
+        {"name": "smoke", "effect": "explosion-smoke.particles2d", "delay": 0.12},
+        {"name": "debris", "effect": "explosion-debris.particles2d", "delay": 0.04},
+        {"name": "fireball", "effect": "explosion-fireball.particles2d"},
+        {"name": "sparks", "effect": "explosion-sparks.particles2d", "delay": 0.02},
+        {"name": "ring", "effect": "explosion-ring.particles2d", "delay": 0.03, "scale": 1.2, "overrides": {"colors": ["#C0FFD080", "#00FF6020"]}},
+        {"name": "flash", "effect": "explosion-flash.particles2d"}
+    ]
+}

@@ -12,7 +12,7 @@
 
 namespace haylen::lua::particles2d {
 
-// The client of the service `haylen.particles2d.Modules2D` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles` files of their effects.
+// The client of the service `haylen.particles2d.Modules2D` for scripts, a userdata whose methods call the functions of the object that the C++ layer handed over. The modules of particles that plugins add by name, which emitters name in the `modules` of their options and of the `.particles2d` files of their effects.
 class Modules2DClientBinding final {
   public:
     static constexpr const char* kMetatable = "haylen.particles2d.Modules2D";

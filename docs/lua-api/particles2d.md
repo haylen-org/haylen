@@ -1,6 +1,6 @@
 # 📖 `haylen.particles2d`
 
-The module `haylen.particles2d` simulates and draws particle effects: emitters, systems of several emitters, trails and `.particles` effect files. The [particles guide](../2d/particles.md) explains how particles are born, move and look, how effects fit together, the library of ready effects and what particles cost.
+The module `haylen.particles2d` simulates and draws particle effects: emitters, systems of several emitters, trails and `.particles2d` effect files. The [particles guide](../2d/particles.md) explains how particles are born, move and look, how effects fit together, the library of ready effects and what particles cost.
 
 ```lua
 local particles2d = require('haylen.particles2d')
@@ -247,13 +247,13 @@ scene.push({
 
 ### Effect files
 
-A `.particles` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect2D`](#particleeffect2d). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
+A `.particles2d` file is a JSON object with the [emitter options](#emitter-options). Load it with [`haylen.assets`](assets.md), which maps the extension to the `particles2d` asset type and returns a [`ParticleEffect2D`](#particleeffect2d). The file names the `filter` and `wrap` of its textures, `'nearest'` and `'clamp'` by default. The optional third argument of `assets.load` and `assets.loadAsync` replaces the keys it names, as in `assets.load('effects/sparks.particles2d', nil, {filter = 'nearest'})`. The textures share the texture cache with `assets.texture`.
 
 ```lua
 local assets = require('haylen.assets')
 local particles2d = require('haylen.particles2d')
 
-local sparks = assets.load('effects/sparks.particles')
+local sparks = assets.load('effects/sparks.particles2d')
 print(sparks.texturePath, sparks.config.rate, sparks.config.lifetime[1], sparks.config.lifetime[2])
 local slow = sparks.config
 slow.speed = {slow.speed[1] / 2, slow.speed[2] / 2}
@@ -311,7 +311,7 @@ The file takes the keys of the emitter options, except `seed` and `material`, wi
     "colors": ["#FFFFF0A0", "#FFFF8020", "#00FF2000"],
     "colorTimes": [0, 0.2, 1],
     "collision": {"type": "floor", "y": 80, "bounce": 0.3},
-    "subEmitters": [{"effect": "../dust/puff.particles", "trigger": "collision", "probability": 0.3}],
+    "subEmitters": [{"effect": "../dust/puff.particles2d", "trigger": "collision", "probability": 0.3}],
     "light": {"radius": 200, "color": "#FFFFC060", "fade": "count"},
     "blend": "additive",
     "layer": 5
@@ -334,10 +334,10 @@ A file whose only key is `emitters` describes a composite effect: a list of emit
 ```json
 {
     "emitters": [
-        {"name": "smoke", "effect": "../smoke/explosion-smoke.particles", "delay": 0.05},
-        {"name": "fireball", "effect": "fireball.particles"},
-        {"name": "ring", "effect": "shockwave.particles", "overrides": {"colors": ["#FFFF30C0", "#0040F0FF"]}},
-        {"name": "flash", "effect": "flash.particles", "scale": 0.5}
+        {"name": "smoke", "effect": "../smoke/explosion-smoke.particles2d", "delay": 0.05},
+        {"name": "fireball", "effect": "fireball.particles2d"},
+        {"name": "ring", "effect": "shockwave.particles2d", "overrides": {"colors": ["#FFFF30C0", "#0040F0FF"]}},
+        {"name": "flash", "effect": "flash.particles2d", "scale": 0.5}
     ]
 }
 ```
@@ -361,7 +361,7 @@ Loading a file can raise these errors, besides the [errors of emitter options](#
 
 ### Particles of nodes
 
-The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the particles of the `.particles` file that its `effect` names at the place of its node, and the engine advances them after the scenes update while their node is on. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. The components of a tree take their seeds in the order they were added, so two torches of one effect never burn alike. The value `pauseOffscreen` of the component, `true` by default, pauses [endless particles that nobody sees](../2d/particles.md#particles-that-nobody-sees). A component of another type raises `This call needs a component of the type "particles2d".`.
+The `particles2d` component of [2D nodes](nodes2d.md#particles2d) plays the particles of the `.particles2d` file that its `effect` names at the place of its node, and the engine advances them after the scenes update while their node is on. These functions hand it an effect or one emitter that code made, which a saved description leaves out, and give the system or the emitter that plays. The components of a tree take their seeds in the order they were added, so two torches of one effect never burn alike. The value `pauseOffscreen` of the component, `true` by default, pauses [endless particles that nobody sees](../2d/particles.md#particles-that-nobody-sees). A component of another type raises `This call needs a component of the type "particles2d".`.
 
 #### particles2d.setEffect(component, effect)
 
@@ -415,7 +415,7 @@ Creates a [`ParticleEmitter2D`](#particleemitter2d) from a loaded [`ParticleEffe
 local assets = require('haylen.assets')
 local particles2d = require('haylen.particles2d')
 
-local sparks = assets.load('effects/sparks.particles')
+local sparks = assets.load('effects/sparks.particles2d')
 local blue = particles2d.newEmitter(sparks, {colors = {'#FFA0E0FF', '#002080FF'}, seed = 7})
 ```
 
@@ -659,7 +659,7 @@ local particles2d = require('haylen.particles2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local explosion = particles2d.newEmitter(assets.load('effects/sparks.particles'))
+local explosion = particles2d.newEmitter(assets.load('effects/sparks.particles2d'))
 
 scene.push({
     update = function(self, dt)
@@ -681,7 +681,7 @@ scene.push({
 
 ## ParticleEffect2D
 
-A `ParticleEffect2D` is a loaded `.particles` file, the template of new emitters and systems. Two effect values compare equal with `==` when they are the same effect.
+A `ParticleEffect2D` is a loaded `.particles2d` file, the template of new emitters and systems. Two effect values compare equal with `==` when they are the same effect.
 
 ### Properties
 
@@ -695,7 +695,7 @@ A `ParticleEffect2D` is a loaded `.particles` file, the template of new emitters
 ```lua
 local assets = require('haylen.assets')
 
-local explosion = assets.load('effects/explosion.particles')
+local explosion = assets.load('effects/explosion.particles2d')
 print(explosion.composite)
 for _, part in ipairs(explosion.parts) do
     print(part.name, part.offset.x, part.offset.y, part.scale, part.config.delay)
@@ -714,7 +714,7 @@ Creates a [`ParticleSystem2D`](#particlesystem2d) from a loaded [`ParticleEffect
 local assets = require('haylen.assets')
 local particles2d = require('haylen.particles2d')
 
-local explosion = particles2d.newSystem(assets.load('effects/explosion.particles'), {seed = 2})
+local explosion = particles2d.newSystem(assets.load('effects/explosion.particles2d'), {seed = 2})
 explosion.position = {400, 300}
 ```
 
@@ -763,7 +763,7 @@ local particles2d = require('haylen.particles2d')
 local scene = require('haylen.scene')
 
 local camera = graphics2d.newCamera()
-local explosion = particles2d.newSystem(assets.load('effects/explosion.particles'))
+local explosion = particles2d.newSystem(assets.load('effects/explosion.particles2d'))
 local smoke = explosion:emitter('smoke')
 print(#explosion:emitters(), smoke and smoke.count)
 

@@ -17,7 +17,7 @@ local animations = {slash = 16, thrust = 16, explosion = 16, hit = 22, splash = 
 function effects.new()
     local self = setmetatable({emitters = {}, clips = {}, playing = {}, numbers = {}, font = assets.font('fonts/lilita-one-regular.ttf')}, effects)
     for _, name in ipairs(bursts) do
-        self.emitters[name] = particles2d.newEmitter(assets.load('effects/' .. name .. '.particles', nil, art.options))
+        self.emitters[name] = particles2d.newEmitter(assets.load('effects/' .. name .. '.particles2d', nil, art.options))
     end
     for name, framesPerSecond in pairs(animations) do
         self.clips[name] = art.effect(name, framesPerSecond)

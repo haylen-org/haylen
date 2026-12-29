@@ -39,7 +39,7 @@ namespace haylen::particles2d {
 // The `particles2d` component type of 2D nodes: the particles of an effect or of one emitter, born at the place of their node, turned and scaled with it, which advance after the scenes update while their node is on. The drawer leaves them out by where they flew and not by where their node is, and those that go on until the app stops them pause while no view shows them.
 class ParticlesComponent2D final : public nodes::ComponentType {
   public:
-    // The values of the particles: the package path of the `.particles` effect file that they play, empty for particles made in code, and whether endless ones pause while no view shows them.
+    // The values of the particles: the package path of the `.particles2d` effect file that they play, empty for particles made in code, and whether endless ones pause while no view shows them.
     struct Settings {
         std::string effect{};
         bool pauseOffscreen = true;

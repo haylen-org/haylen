@@ -86,7 +86,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
 
     manager.addType<std::shared_ptr<Skeleton2D>, DecodedSkeleton, Skeleton2D>({
         .name = "skeleton2d",
-        .extensions = {".skeleton"},
+        .extensions = {".skeleton2d"},
         .options = textureOptions,
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
         .decode = [](assets::Manager::Request& request) {

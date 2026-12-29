@@ -71,7 +71,7 @@ function PostProcessing.lut(grade)
 end
 
 function PostProcessing.newSystem(name)
-    return particles2d.newSystem(assets.load(PostProcessing.library .. name .. '.particles'), {seed = 9})
+    return particles2d.newSystem(assets.load(PostProcessing.library .. name .. '.particles2d'), {seed = 9})
 end
 
 function PostProcessing:init(entry)

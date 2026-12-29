@@ -538,7 +538,7 @@ typedef struct HaylenNavigation3DBackends3DTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenNavigation3DNavMeshes3DTable`.
 static const char HAYLEN_NAVIGATION3D_NAV_MESHES3D_SERVICE[] = "haylen.navigation3d.NavMeshes3D";
 
-// The 3D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh` file is the asset type `navMesh3d`, which `haylen.assets.Assets` loads, and a world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world.
+// The 3D navigation meshes and crowds that the app holds, which a plugin asks for paths, carves with obstacles and sends agents over. A mesh of a `.navmesh3d` file is the asset type `navMesh3d`, which `haylen.assets.Assets` loads, and a world of nodes holds meshes by their names, each with the crowd of its agents. The engine rebuilds the tiles that changed at the start of every frame and steps the crowds of the worlds, so a plugin calls neither `update` on a mesh nor `step` on the crowd of a world.
 typedef struct HaylenNavigation3DNavMeshes3DTable {
     // Shares the mesh that a world of nodes holds under a name. Its points lie at `getOrigin` in the world.
     HaylenResult (*find)(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error);

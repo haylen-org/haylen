@@ -45,7 +45,7 @@ std::vector<std::uint8_t> DamagedNavMeshes::damage(std::span<const std::uint8_t>
 
 void DamagedNavMeshes::read(std::span<const std::uint8_t> bytes) {
     try {
-        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::decode(NavMeshBackends3D::getRecast(), bytes, "fuzz.navmesh");
+        const navigation3d::NavMesh3D mesh = navigation3d::NavMesh3D::decode(NavMeshBackends3D::getRecast(), bytes, "fuzz.navmesh3d");
         math::Random random(1);
         static_cast<void>(mesh.findPath({-8.0F, 0.0F, 4.0F}, {8.0F, 0.0F, 4.0F}));
         static_cast<void>(mesh.raycast({-8.0F, 0.0F, 4.0F}, {8.0F, 0.0F, 4.0F}));

@@ -14,7 +14,7 @@
 
 namespace haylen::tools::model {
 
-// Bakes the ground of the scene that a glTF file of an app shows into a navigation mesh, a `.navmesh` file of the content that the built-in backend `recast` of 3D navigation reads. The meshes that stand still make the geometry, and what the file or the app moves stays out of it, since an obstacle carves it while the app runs.
+// Bakes the ground of the scene that a glTF file of an app shows into a navigation mesh, a `.navmesh3d` file of the content that the built-in backend `recast` of 3D navigation reads. The meshes that stand still make the geometry, and what the file or the app moves stays out of it, since an obstacle carves it while the app runs.
 class NavMeshBaker final {
   public:
     // The settings of the mesh, whose filters are on unless an option turns them off. The type `NavMeshBake` of the type registry describes them.

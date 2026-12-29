@@ -26,7 +26,7 @@ class Skeleton2DBinding final {
   public:
     static void install(lua_State* L);
 
-    // Pushes a skeleton, which the asset loader of `.skeleton` files hands to Lua.
+    // Pushes a skeleton, which the asset loader of `.skeleton2d` files hands to Lua.
     static void push(lua_State* L, std::shared_ptr<haylen::animation2d::Skeleton2D> skeleton);
 
     // Creates a skeleton with `animation2d.newSkeleton(description, atlas)`.

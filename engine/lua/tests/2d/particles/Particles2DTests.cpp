@@ -214,8 +214,8 @@ TEST(Particles2DTest, CreatesSystemsTrailsAndImageShapes) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFFFFFFU);
     const std::vector<std::uint8_t> faint = test::TestFiles::pngImage(2, 2, 0x20FFFFFFU);
     test::LuaFixture fixture({
-        {"content/effects/spark.particles", R"({"texture": "../images/dot.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"},
-        {"content/effects/blast.particles", R"({"emitters": [{"name": "core", "effect": "spark.particles"}, {"name": "ring", "effect": "spark.particles", "offset": [20, 0], "delay": 0.2}]})"},
+        {"content/effects/spark.particles2d", R"({"texture": "../images/dot.png", "rate": 0, "bursts": [{"time": 0, "count": 4}], "cycle": "once", "duration": 0.1, "speed": 0})"},
+        {"content/effects/blast.particles2d", R"({"emitters": [{"name": "core", "effect": "spark.particles2d"}, {"name": "ring", "effect": "spark.particles2d", "offset": [20, 0], "delay": 0.2}]})"},
         {"content/images/dot.png", std::string(png.begin(), png.end())},
         {"content/images/faint.png", std::string(faint.begin(), faint.end())},
     });
@@ -224,7 +224,7 @@ TEST(Particles2DTest, CreatesSystemsTrailsAndImageShapes) {
         assets = require('haylen.assets')
         particles2d = require('haylen.particles2d')
         graphics = require('haylen.graphics')
-        blast = assets.load('effects/blast.particles')
+        blast = assets.load('effects/blast.particles2d')
         system = particles2d.newSystem(blast, {seed = 3})
         system.position = {100, 0}
         system:update(0.05)
@@ -240,7 +240,7 @@ TEST(Particles2DTest, CreatesSystemsTrailsAndImageShapes) {
     EXPECT_EQ(fixture.lua("system:update(0.3) return system.count .. ' ' .. system:emitter('ring'):positions()[1].x .. ' ' .. tostring(system:emitter('smoke'))"), "8 120.0 nil");
     EXPECT_EQ(fixture.lua("system.emitting = false system:restart() return system.count .. ' ' .. tostring(system.emitting)"), "0 true");
     EXPECT_NE(fixture.lua("particles2d.newEmitter(blast)").find("create it with \"particles2d.newSystem\""), std::string::npos);
-    EXPECT_EQ(fixture.lua("return particles2d.newSystem(assets.load('effects/spark.particles')).alive"), "true");
+    EXPECT_EQ(fixture.lua("return particles2d.newSystem(assets.load('effects/spark.particles2d')).alive"), "true");
 
     // An emitter of a system keeps colliding with its world after the Lua values that gave it the world are collected, while the world of nodes that holds the physics world lives.
     // clang-format off
@@ -272,14 +272,14 @@ TEST(Particles2DTest, CreatesSystemsTrailsAndImageShapes) {
     // Options that C++ leaves out are the same as no options.
     haylen::assets::Manager& manager = fixture.engine().getAssets();
     EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ImageShape2D>>("imageShape2d", "images/dot.png", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ImageShape2D>>("imageShape2d", "images/dot.png"));
-    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ParticleEffect2D>>("particles2d", "effects/spark.particles", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ParticleEffect2D>>("particles2d", "effects/spark.particles"));
+    EXPECT_EQ(manager.load<std::shared_ptr<haylen::particles2d::ParticleEffect2D>>("particles2d", "effects/spark.particles2d", haylen::core::Json()), manager.load<std::shared_ptr<haylen::particles2d::ParticleEffect2D>>("particles2d", "effects/spark.particles2d"));
 }
 
 TEST(Particles2DTest, LoadsEffectFilesForLua) {
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(8, 8, 0xFFFFFFFFU);
     test::LuaFixture fixture({
         // clang-format off
-        {"content/effects/sparks.particles", R"({
+        {"content/effects/sparks.particles2d", R"({
             "texture": "../images/spark.png", "frames": [[0, 0, 4, 4], [4, 0, 4, 4]], "rate": 0, "bursts": [{"time": 0, "count": 12}],
             "cycle": "loop", "duration": 0.5, "maxParticles": 64, "lifetime": [0.4, 0.6], "speed": 80, "gravity": [0, 200],
             "tangentialAcceleration": [0, 5], "endSize": 0, "colors": ["#FFFFE080", "#00FF4000"], "shape": "cone", "shapeSize": [6, 0],
@@ -291,9 +291,9 @@ TEST(Particles2DTest, LoadsEffectFilesForLua) {
     // clang-format off
     fixture.runLua(R"(
         particles2d = require('haylen.particles2d')
-        sparks = particles2d.newEmitter(require('haylen.assets').load('effects/sparks.particles'), {seed = 5, rate = 2})
+        sparks = particles2d.newEmitter(require('haylen.assets').load('effects/sparks.particles2d'), {seed = 5, rate = 2})
         sparks:update(0.1)
-        plain = particles2d.newEmitter(require('haylen.assets').load('effects/sparks.particles'))
+        plain = particles2d.newEmitter(require('haylen.assets').load('effects/sparks.particles2d'))
     )");
     // clang-format on
     EXPECT_EQ(fixture.lua("return sparks.count .. ' ' .. tostring(sparks.emitting) .. ' ' .. tostring(math.abs(sparks.cycleTime - 0.1) < 1e-6)"), "12 true true");
@@ -303,9 +303,9 @@ TEST(Particles2DTest, LoadsEffectFilesForLua) {
     // Overrides change only the keys they name, so the draw order of the effect survives them.
     EXPECT_EQ(fixture.lua("return sparks.config.blend .. ' ' .. sparks.config.layer .. ' ' .. sparks.config.depth .. ' ' .. sparks.config.rate"), "additive 4 0.5 2.0");
 
-    fixture.runLua("effect = require('haylen.assets').load('effects/sparks.particles') config = effect.config");
+    fixture.runLua("effect = require('haylen.assets').load('effects/sparks.particles2d') config = effect.config");
     EXPECT_EQ(fixture.lua("return effect.texturePath .. ' ' .. tostring(effect.composite) .. ' ' .. tostring(config.texture == require('haylen.assets').texture('images/spark.png')) .. ' ' .. #config.frames .. ' ' .. config.frames[2].x"), "images/spark.png false true 2 4.0");
-    EXPECT_EQ(fixture.lua("return tostring(effect == require('haylen.assets').load('effects/sparks.particles'))"), "true");
+    EXPECT_EQ(fixture.lua("return tostring(effect == require('haylen.assets').load('effects/sparks.particles2d'))"), "true");
     EXPECT_EQ(fixture.lua("return config.bursts[1].time .. ':' .. config.bursts[1].count[1] .. ' ' .. config.cycle .. ' ' .. config.maxParticles .. ' ' .. config.speed[1] .. ',' .. config.speed[2] .. ' ' .. config.shape .. ' ' .. config.blend .. ' ' .. config.layer .. ' ' .. config.depth .. ' ' .. tostring(config.localSpace)"), "0.0:12 loop 64 80.0,80.0 cone additive 4 0.5 true");
     EXPECT_EQ(fixture.lua("return config.gravity.y .. ' ' .. config.shapeSize.x .. ' ' .. config.colors[2]:toHex() .. ' ' .. config.tangentialAcceleration[2] .. ' ' .. config.endSize[1]"), "200.0 6.0 #00FF4000 5.0 0.0");
 }

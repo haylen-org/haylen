@@ -117,7 +117,7 @@ class Skeleton2D::Reader final {
         return values;
     }
 
-    // Names a part of the skeleton with the file it comes from, such as `The bone "arm" of "hero.skeleton"`.
+    // Names a part of the skeleton with the file it comes from, such as `The bone "arm" of "hero.skeleton2d"`.
     [[nodiscard]] std::string describe(const std::string& part) const {
         return part + " of \"" + file + "\"";
     }

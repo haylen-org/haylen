@@ -11,7 +11,7 @@ An animation is only data: a list of frames. A player runs it over time and show
 | One character whose code picks its animations. | A `SpriteAnimator2D`, which plays named animations on its sprite, queues the next one and reports frames, events and the end of a one-shot animation. |
 | Many sprites of one texture, such as a crowd, bullets or coins. | An `AnimatedBatch2D`, which advances and draws every sprite in C++ with one call from Lua per frame. |
 | A character whose animation follows its state, such as idle, run, jump and fall. | A `StateGraph` of [`haylen.animation`](../core/animation.md) with a `StateGraphPlayer` for each character. It drives a sprite animator, a sprite of a batch, or an animator of a node or one of its layers, so only the changes of state reach Lua. |
-| A character made of parts, with smooth motion, aiming and equipment. | A `Skeleton2D` of a `.skeleton` file and a node for each character with the `animator2d` component, which plays clips on a pose with layers that mix them, crossfades, limbs that reach a target, skins and events, and the `skeleton2d` component, which draws the pose. |
+| A character made of parts, with smooth motion, aiming and equipment. | A `Skeleton2D` of a `.skeleton2d` file and a node for each character with the `animator2d` component, which plays clips on a pose with layers that mix them, crossfades, limbs that reach a target, skins and events, and the `skeleton2d` component, which draws the pose. |
 | One clip of a skeleton played by hand, such as a scrubber or a mix that the app computes. | A `ClipPlayer2D`, which plays one clip with its own time and speed and samples it into any pose with a weight. |
 | Legs, arms, bodies, tails and tentacles moved by code alone, such as procedural creatures. | A `Chain2D`, which reaches a target from its root or follows its head. |
 
@@ -248,7 +248,7 @@ scene.push({
 
 ## Skeletons
 
-A skeleton animates a character made of parts, such as cut-out pieces or bendable meshes, on a hierarchy of bones. One small set of images then gives smooth motion, many animations, equipment swaps and aiming. A `.skeleton` file describes the character in JSON, as the [reference](../lua-api/animation2d.md#skeleton-files) describes.
+A skeleton animates a character made of parts, such as cut-out pieces or bendable meshes, on a hierarchy of bones. One small set of images then gives smooth motion, many animations, equipment swaps and aiming. A `.skeleton2d` file describes the character in JSON, as the [reference](../lua-api/animation2d.md#skeleton-files) describes.
 
 The parts of a skeleton work like this:
 
@@ -278,7 +278,7 @@ scene.push({
         local tree = nodes2d.tree(scene.world(self))
         local hero = tree:add({name = 'Hero', x = 400, y = 600, components = {skeleton2d = {}}})
         self.animator = animation2d.animator(hero:addComponent('animator2d', {clip = 'idle'}))
-        self.animator.skeleton = assets.load('units/hero.skeleton')
+        self.animator.skeleton = assets.load('units/hero.skeleton2d')
         self.animator:on('complete', function()
             self.animator.clip, self.animator.loop = 'idle', 'loop'
         end, {owner = self})
@@ -344,7 +344,7 @@ scene.push({
         tree = nodes2d.tree(scene.world(self))
         knight = tree:add({name = 'knight', y = 200, components = {animator2d = {clip = 'walk'}, skeleton2d = {layer = 2}}})
         animator = animation2d.animator(knight:component('animator2d'))
-        animator.skeleton = assets.load('characters/knight.skeleton')
+        animator.skeleton = assets.load('characters/knight.skeleton2d')
         animator.pose.skin = 'blue'
         animator:addLayer('slash', {clip = 'slash', weight = 0})
         animator:on('event', function(event)
@@ -468,7 +468,7 @@ void StudioPlugin::watch(std::uint64_t tree, std::uint64_t guard, std::uint64_t 
 
 A failure of a function reaches the app with the words of the plugin, and the character keeps the pose of its clips. Once the kind is removed or its owner ends, its modifiers move nothing, and the plugin lets go of those that are left.
 
-The services `haylen.animation2d.Skeletons2D` and `haylen.animation2d.SpriteAtlases2D` make skeletons and atlases while the app runs, such as the character of an editor. An atlas takes a texture, its frames and its animations, and a skeleton takes the JSON of a [`.skeleton`](../lua-api/animation2d.md) file over an atlas:
+The services `haylen.animation2d.Skeletons2D` and `haylen.animation2d.SpriteAtlases2D` make skeletons and atlases while the app runs, such as the character of an editor. An atlas takes a texture, its frames and its animations, and a skeleton takes the JSON of a [`.skeleton2d`](../lua-api/animation2d.md) file over an atlas:
 
 ```cpp
 void StudioPlugin::dress(std::uint64_t tree, std::uint64_t node, HaylenHandle sheet) {
@@ -551,7 +551,7 @@ The function `draw` draws into the canvas that is open, such as one that `Canvas
 
 A plugin carries values of its own in the clips of characters through tracks, and blends the layers of an animator by a rule of its own through blend nodes. Both are entries that a plugin adds by name in C++ through the services `haylen.animation.Tracks` and `haylen.animation.BlendNodes` of the [plugin contract](../tools/contract.md), and the name starts with the id of the plugin and a dot, such as `effects.glow` or `locomotion.walk`. The interfaces have no dimension, so the animators of 3D can play the same tracks and blend nodes.
 
-A track is a value that animates with the bones, such as the glow of an aura, the volume of a sound or a parameter of a material. A clip of a `.skeleton` file keys it under `tracks`, by the name of the track and then by a target, with keys whose `value` is a number or a list of up to four numbers. The pose keeps the value of every target, and crossfades and layers mix it like the turn of a bone. A target that a clip leaves unkeyed holds its rest, the value that the track reports through `getRest` when the skeleton joins the animator, such as the color that a material has of its own, so a crossfade and a layer blend it toward that value as a bone blends toward its rest pose. Once in every update, after every animator moved, the animator hands the track the value of each of its targets, so the plugin applies it in one call for each target and character, and it may start another clip or remove an animator there.
+A track is a value that animates with the bones, such as the glow of an aura, the volume of a sound or a parameter of a material. A clip of a `.skeleton2d` file keys it under `tracks`, by the name of the track and then by a target, with keys whose `value` is a number or a list of up to four numbers. The pose keeps the value of every target, and crossfades and layers mix it like the turn of a bone. A target that a clip leaves unkeyed holds its rest, the value that the track reports through `getRest` when the skeleton joins the animator, such as the color that a material has of its own, so a crossfade and a layer blend it toward that value as a bone blends toward its rest pose. Once in every update, after every animator moved, the animator hands the track the value of each of its targets, so the plugin applies it in one call for each target and character, and it may start another clip or remove an animator there.
 
 ```json
 {

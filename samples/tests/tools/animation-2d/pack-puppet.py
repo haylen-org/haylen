@@ -80,7 +80,7 @@ class PuppetPacker:
             "ik": [{"name": "reach", "bones": ["frontUpper", "frontFore"], "target": "aim", "bendPositive": False, "mix": 0}],
             "clips": PuppetClips(rig).clips(),
         }
-        (PuppetPacker.CONTENT / "puppet.skeleton").write_text(PuppetPacker.text(skeleton, 5) + "\n", encoding="utf-8")
+        (PuppetPacker.CONTENT / "puppet.skeleton2d").write_text(PuppetPacker.text(skeleton, 5) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

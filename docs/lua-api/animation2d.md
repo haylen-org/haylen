@@ -85,7 +85,7 @@ Loading an atlas can also raise these errors:
 
 ### Skeleton files
 
-A `.skeleton` file is JSON in pixels and degrees, with y growing downward. The [skeletons section of the guide](../2d/animation.md#skeletons) explains bones, slots, skins, clips, layers and constraints. Every key that is not listed raises an error that names it.
+A `.skeleton2d` file is JSON in pixels and degrees, with y growing downward. The [skeletons section of the guide](../2d/animation.md#skeletons) explains bones, slots, skins, clips, layers and constraints. Every key that is not listed raises an error that names it.
 
 | Key | Meaning |
 | --- | --- |
@@ -685,11 +685,11 @@ scene.push({
 
 ## Skeleton2D
 
-A `Skeleton2D` is the shared, unchanging hierarchy of a `.skeleton` file: its bones, slots, skins, constraints and clips. It comes from `assets.load(path)` or `animation2d.newSkeleton`, and any number of poses, animators and clip players share it. Two values compare equal with `==` when they are the same skeleton.
+A `Skeleton2D` is the shared, unchanging hierarchy of a `.skeleton2d` file: its bones, slots, skins, constraints and clips. It comes from `assets.load(path)` or `animation2d.newSkeleton`, and any number of poses, animators and clip players share it. Two values compare equal with `==` when they are the same skeleton.
 
 ### animation2d.newSkeleton(description, atlas)
 
-Creates a [`Skeleton2D`](#skeleton2d) from a description table in the [`.skeleton` format](#skeleton-files), without its `atlas` key, and a `SpriteAtlas2D`. The function `assets.load(path)` loads `.skeleton` files with their atlas on a worker thread instead.
+Creates a [`Skeleton2D`](#skeleton2d) from a description table in the [`.skeleton2d` format](#skeleton-files), without its `atlas` key, and a `SpriteAtlas2D`. The function `assets.load(path)` loads `.skeleton2d` files with their atlas on a worker thread instead.
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -721,7 +721,7 @@ Returns the length of a clip in seconds. A clip the skeleton lacks raises `The s
 ```lua
 local assets = require('haylen.assets')
 
-local skeleton = assets.load('animation/puppet.skeleton')
+local skeleton = assets.load('animation/puppet.skeleton2d')
 print(#skeleton.bones, #skeleton.slots, skeleton.skins[1], #skeleton.events, skeleton:duration(skeleton.clips[1]))
 ```
 
@@ -739,7 +739,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local skeleton = assets.load('characters/knight.skeleton')
+local skeleton = assets.load('characters/knight.skeleton2d')
 local knight = animation2d.newPose(skeleton, {skin = 'blue', x = 0, y = 200})
 local camera = graphics2d.newCamera()
 
@@ -818,7 +818,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
-local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton'), {x = 400, y = 500})
+local puppet = animation2d.newPose(assets.load('animation/puppet.skeleton2d'), {x = 400, y = 500})
 puppet:setAttachment('hat', 'crown')
 puppet:setIkMix('aim', 0.8)
 puppet.x = 420
@@ -879,7 +879,7 @@ local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 local knight = tree:add({name = 'knight', components = {skeleton2d = {}}})
 local animator = animation2d.animator(knight:addComponent('animator2d', {clip = 'walk', speed = 1.5}))
-animator.skeleton = assets.load('characters/knight.skeleton')
+animator.skeleton = assets.load('characters/knight.skeleton2d')
 animator.pose.skin = 'blue'
 ```
 
@@ -982,7 +982,7 @@ scene.push({
         tree = nodes2d.tree(scene.world(self))
         puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
         animator = animation2d.animator(puppet:addComponent('animator2d', {clip = 'walk'}))
-        animator.skeleton = assets.load('animation/puppet.skeleton')
+        animator.skeleton = assets.load('animation/puppet.skeleton2d')
         animator:on('event', function(event) print(event.name, event.time, event.data and event.data.foot) end, {owner = self})
     end,
 })
@@ -1101,7 +1101,7 @@ local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 local scene = require('haylen.scene')
 
-local skeleton = assets.load('animation/puppet.skeleton')
+local skeleton = assets.load('animation/puppet.skeleton2d')
 local puppet = animation2d.newPose(skeleton, {x = 400, y = 500})
 local walk = animation2d.newClipPlayer(skeleton, 'walk')
 local wave = animation2d.newClipPlayer(skeleton, 'wave', {loop = 'pingPong', speed = 0.5})
@@ -1174,7 +1174,7 @@ local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 local scene = require('haylen.scene')
 
-local skeleton = assets.load('animation/puppet.skeleton')
+local skeleton = assets.load('animation/puppet.skeleton2d')
 local puppet = animation2d.newPose(skeleton, {x = 400, y = 500})
 local walk = animation2d.newClipPlayer(skeleton, 'walk')
 local aim = animation2d.newClipPlayer(skeleton, 'aim')

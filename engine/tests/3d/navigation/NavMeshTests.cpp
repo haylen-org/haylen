@@ -282,7 +282,7 @@ TEST_F(NavMesh3DTest, WritesAndReadsBackTheSameMesh) {
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, settings());
     const std::vector<std::uint8_t> bytes = mesh.encode();
 
-    const NavMesh3D read = NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh");
+    const NavMesh3D read = NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh3d");
     EXPECT_EQ(read.encode(), bytes);
     EXPECT_EQ(read.getTileCount(), mesh.getTileCount());
     EXPECT_EQ(read.getPolygonCount(), mesh.getPolygonCount());
@@ -291,7 +291,7 @@ TEST_F(NavMesh3DTest, WritesAndReadsBackTheSameMesh) {
     NavMeshSettings3D carved = settings();
     carved.obstacles = true;
     const std::vector<std::uint8_t> layers = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), source, carved).encode();
-    EXPECT_EQ(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), layers, "levels/room.navmesh").encode(), layers);
+    EXPECT_EQ(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), layers, "levels/room.navmesh3d").encode(), layers);
 }
 
 TEST_F(NavMesh3DTest, RefusesEveryCutOfAFileWithTheSentenceOfADamagedFile) {
@@ -300,14 +300,14 @@ TEST_F(NavMesh3DTest, RefusesEveryCutOfAFileWithTheSentenceOfADamagedFile) {
 
     for (std::size_t size = 0; size < bytes.size(); size += 7) {
         const std::vector<std::uint8_t> cut(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(size));
-        EXPECT_EQ(errorOf([&cut] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), cut, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+        EXPECT_EQ(errorOf([&cut] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), cut, "levels/room.navmesh3d")); }), "The navigation mesh \"levels/room.navmesh3d\" is damaged or was not made by this version of Haylen.");
     }
 }
 
 TEST_F(NavMesh3DTest, RefusesAPolygonWhoseDetailMarksNoEdgeOfItsOutline) {
     // The closest point of a polygon follows the edges of its outline, so a file whose detail triangles mark none of them would leave that search without an edge.
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), splitRoom(2.0F), settings());
-    recast::NavMeshFile3D::Contents contents = recast::NavMeshFile3D::decode(mesh.encode(), "levels/room.navmesh");
+    recast::NavMeshFile3D::Contents contents = recast::NavMeshFile3D::decode(mesh.encode(), "levels/room.navmesh3d");
     ASSERT_FALSE(contents.meshes.empty());
     recast::TileMesh3D& tile = contents.meshes.front();
     const std::uint32_t first = tile.detailMeshes[2];
@@ -317,17 +317,17 @@ TEST_F(NavMesh3DTest, RefusesAPolygonWhoseDetailMarksNoEdgeOfItsOutline) {
     }
 
     const std::vector<std::uint8_t> bytes = recast::NavMeshFile3D::encode(contents);
-    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh3d")); }), "The navigation mesh \"levels/room.navmesh3d\" is damaged or was not made by this version of Haylen.");
 }
 
 TEST_F(NavMesh3DTest, RefusesPointsSoFarAwayThatTheirDistancesOverflow) {
     // The square of the distance to a point this far away is past the floats, so a search for the closest edge would find none.
     const NavMesh3D mesh = NavMesh3D::build(test::NavMeshBackends3D::getRecast(), splitRoom(2.0F), settings());
-    recast::NavMeshFile3D::Contents contents = recast::NavMeshFile3D::decode(mesh.encode(), "levels/room.navmesh");
+    recast::NavMeshFile3D::Contents contents = recast::NavMeshFile3D::decode(mesh.encode(), "levels/room.navmesh3d");
     ASSERT_FALSE(contents.meshes.empty());
     contents.meshes.front().min[0] = -1.0e30F;
     const std::vector<std::uint8_t> bytes = recast::NavMeshFile3D::encode(contents);
-    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+    EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh3d")); }), "The navigation mesh \"levels/room.navmesh3d\" is damaged or was not made by this version of Haylen.");
 
     SourceGeometry3D far;
     EXPECT_EQ(errorOf([&far] { far.addSphere({.center = {2.0e12F, 0.0F, 0.0F}, .radius = 1.0F}); }), "Every center of a sphere of the geometry of a navigation mesh must be a finite number within a trillion meters of the origin.");
@@ -351,11 +351,11 @@ TEST_F(NavMesh3DTest, ReadsFlippedBytesOnlyIntoMeshesThatStillAnswerQueries) {
         std::vector<std::uint8_t> damaged = bytes;
         damaged[static_cast<std::size_t>(random.range(0, static_cast<int>(damaged.size()) - 1))] ^= static_cast<std::uint8_t>(1U << static_cast<unsigned>(random.range(0, 7)));
         try {
-            const NavMesh3D read = NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), damaged, "levels/room.navmesh");
+            const NavMesh3D read = NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), damaged, "levels/room.navmesh3d");
             static_cast<void>(read.findPath({-10.0F, 0.0F, 8.0F}, {10.0F, 0.0F, 8.0F}));
             static_cast<void>(read.getTriangles());
         } catch (const std::runtime_error& error) {
-            EXPECT_EQ(std::string(error.what()), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+            EXPECT_EQ(std::string(error.what()), "The navigation mesh \"levels/room.navmesh3d\" is damaged or was not made by this version of Haylen.");
         }
     }
 }
@@ -373,9 +373,9 @@ TEST_F(NavMesh3DTest, ReadsLayersWhoseDamagedVoxelsBreakTheRemovalOfCorners) {
         const auto& [input, refused] = inputs[index];
         const std::vector<std::uint8_t> bytes = test::DamagedNavMeshes::damage(input);
         std::optional<NavMesh3D> read;
-        const std::string error = errorOf([&bytes, &read] { read.emplace(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh")); });
+        const std::string error = errorOf([&bytes, &read] { read.emplace(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh3d")); });
         if (refused) {
-            EXPECT_EQ(error, "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+            EXPECT_EQ(error, "The navigation mesh \"levels/room.navmesh3d\" is damaged or was not made by this version of Haylen.");
             continue;
         }
 
@@ -399,7 +399,7 @@ TEST_F(NavMesh3DTest, RefusesLayersWhoseVoxelsMakePolygonsThatNoPathCrosses) {
 
     for (const std::vector<std::uint8_t>& input : inputs) {
         const std::vector<std::uint8_t> bytes = test::DamagedNavMeshes::damage(input);
-        EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh")); }), "The navigation mesh \"levels/room.navmesh\" is damaged or was not made by this version of Haylen.");
+        EXPECT_EQ(errorOf([&bytes] { static_cast<void>(NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/room.navmesh3d")); }), "The navigation mesh \"levels/room.navmesh3d\" is damaged or was not made by this version of Haylen.");
     }
 }
 

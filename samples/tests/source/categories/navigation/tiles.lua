@@ -149,13 +149,13 @@ function Tiles:setTileSize(size)
     self:bake()
 end
 
--- Writes the mesh as the bytes of a ".navmesh" file and reads it back, which keeps every tile, once no work changes it anymore.
+-- Writes the mesh as the bytes of a ".navmesh3d" file and reads it back, which keeps every tile, once no work changes it anymore.
 function Tiles:saveAndLoad()
     if self.workTime then
         return
     end
     local bytes = self.mesh:encode()
-    self.mesh = navigation3d.decodeNavMesh(bytes, 'field.navmesh')
+    self.mesh = navigation3d.decodeNavMesh(bytes, 'field.navmesh3d')
     self.work = string.format('Saved %d kB and loaded %d tiles back', math.floor(#bytes / 1024 + 0.5), self.mesh.tileCount)
     self:showMesh()
 end
@@ -214,7 +214,7 @@ function Tiles:source()
     local lines = {
         string.format('local mesh = navigation3d.buildNavMeshAsync(level, {agentRadius = 0.5, tileSize = %d}):await()', self.tileSize),
         string.format('mesh:rebuildAsync(%s, m.box3dFromCenter({0, 0.35, 0}, {4, 1, 8})):await()', self.bridged and 'levelWithBridge' or 'levelWithoutBridge'),
-        "local copy = navigation3d.decodeNavMesh(mesh:encode(), 'field.navmesh')",
+        "local copy = navigation3d.decodeNavMesh(mesh:encode(), 'field.navmesh3d')",
         'local path = mesh:findPath(start, goal)',
     }
     return table.concat(lines, '\n')

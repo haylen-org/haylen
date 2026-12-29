@@ -1,4 +1,4 @@
--- Effect files: every `.particles` file in `content/particles-2d/effects` is a JSON emitter that `assets.load` reads as a `ParticleEffect`, the template of new emitters, shown by its name with the file it comes from.
+-- Effect files: every `.particles2d` file in `content/particles-2d/effects` is a JSON emitter that `assets.load` reads as a `ParticleEffect`, the template of new emitters, shown by its name with the file it comes from.
 local assets = require('haylen.assets')
 local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
@@ -20,11 +20,11 @@ log.info(effect.texturePath, effect.config.rate, effect.config.lifetime[1])]]
 
 Files.ground = 330
 -- Effects that burn on the ground stay on the floor under the cursor, in the wood of the painted campfire, each with the size of its flames as they start.
-Files.grounded = {['particles-2d/effects/campfire.particles'] = 195}
+Files.grounded = {['particles-2d/effects/campfire.particles2d'] = 195}
 
--- The name of an effect from its file name, such as "Campfire" for "campfire.particles".
+-- The name of an effect from its file name, such as "Campfire" for "campfire.particles2d".
 function Files.title(path)
-    local name = path:match('([^/]+)%.particles$')
+    local name = path:match('([^/]+)%.particles2d$')
     return name:sub(1, 1):upper() .. name:sub(2):gsub('%-', ' ')
 end
 

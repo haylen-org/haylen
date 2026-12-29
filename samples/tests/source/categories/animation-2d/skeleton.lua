@@ -41,7 +41,7 @@ Skeletons.gait = {
 Skeletons.code = [[
 local knight = tree:add({components = {skeleton2d = {}, animator2d = {}}})
 local animator = animation2d.animator(knight:component('animator2d'))
-animator.skeleton = assets.load('animation-2d/puppet.skeleton')
+animator.skeleton = assets.load('animation-2d/puppet.skeleton2d')
 animator:addLayer('wave', {clip = 'wave', weight = 0})
 animator:fadeLayer('wave', 1, 0.2)
 animator:fadeSpeed(0, 1.5)  -- Slows its clip to a stop.
@@ -50,7 +50,7 @@ animator.pose:setIkTarget('reach', knight:toLocal(point):unpack())
 animator:on('event', function(event) self:record(event) end, {owner = self})]]
 
 function Skeletons:enter()
-    self.skeleton = assets.load('animation-2d/puppet.skeleton', 'skeleton2d', AnimationTest.linear)
+    self.skeleton = assets.load('animation-2d/puppet.skeleton2d', 'skeleton2d', AnimationTest.linear)
     self.backdrop = Backdrop()
     self.tree = nodes2d.tree(scene.world(self))
     self.puppet = self.tree:add({name = 'puppet', x = -170, y = Skeletons.ground, scaleX = Skeletons.scale, scaleY = Skeletons.scale, components = {skeleton2d = {layer = 1}, animator2d = {}}})

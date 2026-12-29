@@ -63,7 +63,7 @@ void Navigation3DPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<NavMesh3D>, std::shared_ptr<NavMesh3D>, NavMesh3D>({
         .name = "navMesh3d",
-        .extensions = {".navmesh"},
+        .extensions = {".navmesh3d"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [this](assets::Manager::Request& request) { return std::make_shared<NavMesh3D>(NavMesh3D::decode(*backends.getSelected(), request.bytes, request.path)); },
         .finalize = [this](std::shared_ptr<NavMesh3D> decoded, const assets::Manager::Request&) {

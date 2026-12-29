@@ -36,7 +36,7 @@ The bake of a level of many tiles takes long, so [`navigation3d.buildNavMeshAsyn
 
 ### A mesh in the content of the app
 
-A mesh that a level always uses bakes once, before the app ships. The command [`haylen app bake navmesh`](../reference/commands.md#app-bake-navmesh) reads the glTF file of the level and writes its mesh into a `.navmesh` file of the content, beside the model unless `--output` names another place:
+A mesh that a level always uses bakes once, before the app ships. The command [`haylen app bake navmesh`](../reference/commands.md#app-bake-navmesh) reads the glTF file of the level and writes its mesh into a `.navmesh3d` file of the content, beside the model unless `--output` names another place:
 
 ```sh
 haylen app bake navmesh my-app --model levels/harbor.glb --agent-radius 0.4 --area Lake=water --moving Gate
@@ -51,7 +51,7 @@ The function `assets.load` reads the file on a worker thread. The reader treats 
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 print(mesh.tileCount .. ' tiles, ' .. mesh.polygonCount .. ' polygons')
 ```
 
@@ -431,7 +431,7 @@ A C++ app that makes its own meshes, volumes and crowds hands them to `Navigatio
 
 A backend is the library that bakes the meshes, reads their files and answers their queries and crowds. The built-in backend is `recast`, which bakes with Recast, walks with Detour and carves obstacles with the tile cache of Detour. The [optional built-in plugin](../core/plugins.md#optional-built-in-plugins) `haylen.navigation3d.recast` adds it, and it is the only place of the engine that includes the headers of Recast and Detour. An app whose plugin brings another library removes `haylen.navigation3d.recast` in `engine.remove` and ships without Recast and Detour.
 
-The plugin of 3D navigation keeps the backends in a `navigation3d::BackendRegistry3D`. Every bake, every decode of a `.navmesh` file and every crowd goes through the backend that the registry selects, so the Lua API stays the same whatever library answers. The key `backend` of the `navigation3d` section of `haylen.json` names the backend of the app, such as `{"navigation3d": {"backend": "recast"}}`, and without it the registry selects the first backend it gets. A mesh keeps the part that its backend made for it, so a mesh baked before a backend left keeps answering.
+The plugin of 3D navigation keeps the backends in a `navigation3d::BackendRegistry3D`. Every bake, every decode of a `.navmesh3d` file and every crowd goes through the backend that the registry selects, so the Lua API stays the same whatever library answers. The key `backend` of the `navigation3d` section of `haylen.json` names the backend of the app, such as `{"navigation3d": {"backend": "recast"}}`, and without it the registry selects the first backend it gets. A mesh keeps the part that its backend made for it, so a mesh baked before a backend left keeps answering.
 
 A C++ plugin brings a backend by deriving `navigation3d::Backend3D`, which bakes and decodes, `navigation3d::NavMeshBackend3D`, which holds one mesh and answers its queries, obstacles, links and rebuilds, and `navigation3d::CrowdBackend3D`, which moves the agents of one crowd. `NavMesh3D` and `Crowd3D` check every value before it reaches the backend, so a backend never repeats those checks. The plugin adds its backend in its `start`, which runs after the plugin of 3D navigation:
 
@@ -492,7 +492,7 @@ Every backend bakes meshes that answer the nearest point and the paths. Everythi
 
 | Capability | What it opens to the app | Functions |
 | --- | --- | --- |
-| `files` | `.navmesh` files, and the bytes of [`mesh:encode`](../lua-api/navigation3d.md#meshencode) | `encode` of the mesh, `decode` of the backend |
+| `files` | `.navmesh3d` files, and the bytes of [`mesh:encode`](../lua-api/navigation3d.md#meshencode) | `encode` of the mesh, `decode` of the backend |
 | `walls` | `mesh:raycast`, `mesh:moveAlongSurface` and `mesh:findDistanceToWall` | `raycast`, `moveAlongSurface`, `findDistanceToWall` |
 | `randomPoints` | `mesh:findRandomPoint` and `mesh:findRandomPointAround` | `findRandomPoint`, `findRandomPointAround` |
 | `obstacles` | Obstacles, with the setting `obstacles` and the nodes with `obstacle3d` | `addObstacle`, `setObstacle`, `removeObstacle`, `getObstacle` |
@@ -512,7 +512,7 @@ The engine compares the functions with the capabilities: those of the backend as
 
 A plugin reaches the navigation of the app too, such as one that sends the guards of a level to a noise. Three things cross the contract:
 
-- The service `haylen.navigation3d.NavMeshes3D` finds the mesh that a world of nodes holds under a name, the crowd of its agents and its origin, by the key of the tree of the world. It also turns an object of the registered type `NavMesh3D` or `Crowd3D` into the interface of the same name, such as the asset of a `.navmesh` file that `getValue` of `haylen.assets.Assets` returns, or the mesh that a script passes to a method of the plugin.
+- The service `haylen.navigation3d.NavMeshes3D` finds the mesh that a world of nodes holds under a name, the crowd of its agents and its origin, by the key of the tree of the world. It also turns an object of the registered type `NavMesh3D` or `Crowd3D` into the interface of the same name, such as the asset of a `.navmesh3d` file that `getValue` of `haylen.assets.Assets` returns, or the mesh that a script passes to a method of the plugin.
 - The interface `NavMesh3D` answers paths, rays and walls and takes obstacles and links, and the interface `Crowd3D` takes agents of the plugin, which keep clear of the agents of the app. A plugin shares the object until it calls `release`. Their points are measured from the origin of the mesh.
 - The service `haylen.navigation3d.Agents3D` reaches the agent of a node by the keys of its tree and its node, as `haylen.nodes.Trees` names them. It sends the agent to a point of the tree, steers and stops it, sets its filter and tells what it does. The size, the speed and the mesh of an agent are properties of the component `agent3d`, which `haylen.nodes.Trees` sets, and `listenComponent` of that service calls a listener when the agent arrives or reaches a link.
 
@@ -561,7 +561,7 @@ The command `haylen engine bench --suite navigation3d` times the parts of 3D nav
 
 | Work | Time | Grows with | Advice |
 | --- | --- | --- | --- |
-| The bake of the yard on one thread | 116 ms | The voxels of every tile, so the area of the world over the square of `cellSize`. | Bake levels ahead into `.navmesh` files, and bake in the background with `buildNavMeshAsync`, which bakes the tiles side by side. |
+| The bake of the yard on one thread | 116 ms | The voxels of every tile, so the area of the world over the square of `cellSize`. | Bake levels ahead into `.navmesh3d` files, and bake in the background with `buildNavMeshAsync`, which bakes the tiles side by side. |
 | A path across the yard | 0.07 ms | The polygons it visits, bounded by `maxNodes`. | Plan once when the goal changes, and walk the path every frame. |
 | A crate that moves, with its tiles rebuilt | 0.65 ms | The voxels of the tiles around it, once for each tile at a time. | Keep tiles small for meshes with many obstacles. |
 | A step of 2000 agents on one thread | 9.3 ms | The agents times their neighbors. | Lower `collisionRange` for dense crowds, and `avoidance = 'low'` for far agents. |

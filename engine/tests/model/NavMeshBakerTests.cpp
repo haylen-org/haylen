@@ -54,13 +54,13 @@ class NavMeshBakerTest : public ::testing::Test {
 
     // Bakes the yard with the options and reads the file that the tool wrote, as an app does.
     [[nodiscard]] navigation3d::NavMesh3D bake(const std::vector<std::string>& options) {
-        std::vector<std::string> arguments{"navmesh", "--app", app.getPath().generic_string(), "--model", "levels/yard.glb", "--output", "levels/yard.navmesh"};
+        std::vector<std::string> arguments{"navmesh", "--app", app.getPath().generic_string(), "--model", "levels/yard.glb", "--output", "levels/yard.navmesh3d"};
         arguments.insert(arguments.end(), options.begin(), options.end());
         std::ostringstream errors;
         output.str("");
         EXPECT_EQ(ModelTool(output, errors).run(arguments), 0) << errors.str();
-        const std::vector<std::uint8_t> bytes = test::TestFiles::read(app.getPath() / "content/levels/yard.navmesh");
-        return navigation3d::NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/yard.navmesh");
+        const std::vector<std::uint8_t> bytes = test::TestFiles::read(app.getPath() / "content/levels/yard.navmesh3d");
+        return navigation3d::NavMesh3D::decode(test::NavMeshBackends3D::getRecast(), bytes, "levels/yard.navmesh3d");
     }
 
     // The twelve triangles of a box of eight corners, numbered by their bits along x, y and z, and the two of a floor that faces up, whose corners follow those of the box.

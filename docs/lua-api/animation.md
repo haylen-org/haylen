@@ -26,7 +26,7 @@ Clips, sprite animations and the options of players take these loop names:
 
 ### Interpolations
 
-The keys of a [track of 3D](animation3d.md#track3d) come between two keys in one of these ways, and the curves of the keys of a [`.skeleton` file](animation2d.md#skeleton-files) take `'step'` and `'linear'` with the same meaning, the name of an easing or the four numbers of a Bezier curve:
+The keys of a [track of 3D](animation3d.md#track3d) come between two keys in one of these ways, and the curves of the keys of a [`.skeleton2d` file](animation2d.md#skeleton-files) take `'step'` and `'linear'` with the same meaning, the name of an easing or the four numbers of a Bezier curve:
 
 | Name | Behavior |
 | --- | --- |
@@ -54,7 +54,7 @@ local animation2d = require('haylen.animation2d')
 local assets = require('haylen.assets')
 local log = require('haylen.log')
 
-local skeleton = assets.load('animation/puppet.skeleton')
+local skeleton = assets.load('animation/puppet.skeleton2d')
 local walk = animation2d.newClipPlayer(skeleton, 'walk')
 walk:on('event', function(event)
     log.info('The event ' .. event.name .. ' fired at ' .. event.time .. ' seconds.')
@@ -185,7 +185,7 @@ local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 local villager = tree:add({name = 'villager', components = {skeleton2d = {}}})
 local animator = animation2d.animator(villager:addComponent('animator2d'))
-animator.skeleton = assets.load('animation/puppet.skeleton')
+animator.skeleton = assets.load('animation/puppet.skeleton2d')
 animator:addLayer('arms', {clip = 'rest'})
 local legs = graph:newPlayer(animator)
 local arms = graph:newPlayer(animator, {layer = 'arms'})

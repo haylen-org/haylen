@@ -1118,7 +1118,7 @@
             {
               "name": "document",
               "type": "string",
-              "documentation": "The JSON text of the skeleton, as a `.skeleton` file holds it, where `atlas` below takes the place of the file that its key `atlas` names."
+              "documentation": "The JSON text of the skeleton, as a `.skeleton2d` file holds it, where `atlas` below takes the place of the file that its key `atlas` names."
             },
             {
               "name": "atlas",
@@ -1131,7 +1131,7 @@
       "functions": [
         {
           "name": "create",
-          "documentation": "Makes a skeleton from the document that a `.skeleton` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks.",
+          "documentation": "Makes a skeleton from the document that a `.skeleton2d` file holds, over an atlas that holds the frames of its attachments. Fails with `invalid` and a sentence that says what is wrong with the document, such as a slot on a bone that it lacks.",
           "thread": "frame",
           "errors": [
             "invalid",

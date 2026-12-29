@@ -15,7 +15,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`navigation3d.newSourceGeometry()`](#navigation3dnewsourcegeometry) | An empty source geometry | [SourceGeometry3D](#sourcegeometry3d) |
 | [`navigation3d.buildNavMesh(geometry, settings)`](#navigation3dbuildnavmeshgeometry-settings) | A baked navigation mesh | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.buildNavMeshAsync(geometry, settings)`](#navigation3dbuildnavmeshasyncgeometry-settings) | A promise of a baked navigation mesh | [NavMesh3D](#navmesh3d) |
-| [`navigation3d.decodeNavMesh(bytes, name)`](#navigation3ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh` file | [NavMesh3D](#navmesh3d) |
+| [`navigation3d.decodeNavMesh(bytes, name)`](#navigation3ddecodenavmeshbytes-name) | The navigation mesh of the bytes of a `.navmesh3d` file | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.capabilities(backend)`](#navigation3dcapabilitiesbackend) | What a backend offers besides paths | [NavMesh3D](#navmesh3d) |
 | [`navigation3d.newCrowd(mesh, options)`](#navigation3dnewcrowdmesh-options) | A crowd of agents on a mesh | [Crowd3D](#crowd3d) |
 | [`navigation3d.setMesh(world, mesh, options)`](#navigation3dsetmeshworld-mesh-options) | The crowd of the mesh in the world | [Agent3D](#agent3d) |
@@ -251,12 +251,12 @@ scene.push(level)
 
 ### navigation3d.decodeNavMesh(bytes, name)
 
-Reads the bytes of a `.navmesh` file, a Lua string that [`mesh:encode`](#meshencode) or the command [`haylen app bake navmesh`](../reference/commands.md#app-bake-navmesh) wrote, such as one read from the storage of the app, and returns a [`NavMesh3D`](#navmesh3d). The optional `name` names the file in errors. Bytes that are damaged raise `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.`. A `.navmesh` file of the package loads with `assets.load` of [`haylen.assets`](assets.md), as the asset type `navMesh3d`.
+Reads the bytes of a `.navmesh3d` file, a Lua string that [`mesh:encode`](#meshencode) or the command [`haylen app bake navmesh`](../reference/commands.md#app-bake-navmesh) wrote, such as one read from the storage of the app, and returns a [`NavMesh3D`](#navmesh3d). The optional `name` names the file in errors. Bytes that are damaged raise `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.`. A `.navmesh3d` file of the package loads with `assets.load` of [`haylen.assets`](assets.md), as the asset type `navMesh3d`.
 
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 print(mesh.polygonCount)
 ```
 
@@ -289,7 +289,7 @@ Returns the straight path from the start to the goal along the corridor of polyg
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local path = mesh:findPath({-40, 0, 12}, {35, 4, -8})
 if path.status == 'complete' then
     print(#path.points .. ' points over ' .. path.length .. ' meters')
@@ -303,7 +303,7 @@ Returns the point of the mesh closest to `point` within the search extents as `{
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local spot = mesh:findNearest({3, 10, 4}, {searchExtents = {1, 20, 1}})
 print(spot and spot.area)
 ```
@@ -315,7 +315,7 @@ Casts a ray along the surface from the start, which snaps to the mesh, toward th
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local wall = mesh:raycast({0, 0, 0}, {20, 0, 0})
 print(wall and wall.point)
 ```
@@ -327,7 +327,7 @@ Moves from the start toward the end along the surface, sliding along the walls i
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local moved = mesh:moveAlongSurface({0, 0, 0}, {0.5, 0, 0.2})
 print(moved and moved.position)
 ```
@@ -339,7 +339,7 @@ Returns the closest wall within `radius` of the point as `{distance, position, n
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local wall = mesh:findDistanceToWall({2, 0, 2}, 3)
 print(wall and wall.distance)
 ```
@@ -352,7 +352,7 @@ Return a random point of the mesh as `{position, polygon, area}`, where every sq
 local assets = require('haylen.assets')
 local m = require('haylen.math')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local random = m.random(7)
 for index = 1, 10 do
     local spawn = mesh:findRandomPoint({random = random})
@@ -369,7 +369,7 @@ Returns a [`NavQueryFilter3D`](#navqueryfilter3d) for this mesh. The option `cos
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local wader = mesh:newFilter({costs = {water = 4}, excluded = {'door'}})
 local path = mesh:findPath({-40, 0, 12}, {35, 0, -8}, {filter = wader})
 print(path.status, path.length)
@@ -386,7 +386,7 @@ Add, move and remove an obstacle that carves the mesh while it stands, on a mesh
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/yard.navmesh')
+local mesh = assets.load('levels/yard.navmesh3d')
 local truck = mesh:addObstacle({shape = 'box', position = {0, 1, 0}, halfExtents = {1.5, 1, 4}, yaw = 0.4})
 mesh:setObstacle(truck, {shape = 'box', position = {6, 1, 0}, halfExtents = {1.5, 1, 4}, yaw = 0.4})
 mesh:removeObstacle(truck)
@@ -403,7 +403,7 @@ Add a [link](#links) and return its id, remove one, and return the table of one 
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local ladder = mesh:addLink({10, 0, 4}, {10, 6, 5}, {kind = 'ladder'})
 print(mesh:link(ladder).kind) -- ladder
 ```
@@ -429,7 +429,7 @@ local scene = require('haylen.scene')
 local level = {}
 
 function level:enter()
-    self.mesh = assets.load('levels/harbor.navmesh')
+    self.mesh = assets.load('levels/harbor.navmesh3d')
     self.geometry = navigation3d.newSourceGeometry()
     self.geometry:addHeightfield({0, 0, 0, 0}, 2, 2, {origin = {-50, 0, -50}, spacing = 100})
 end
@@ -456,7 +456,7 @@ The optional table `options` takes:
 
 ### mesh:encode()
 
-Returns the bytes of the mesh as a Lua string in the `.navmesh` format, which [`navigation3d.decodeNavMesh`](#navigation3ddecodenavmeshbytes-name) reads back. Obstacles stay out, since they belong to the running app.
+Returns the bytes of the mesh as a Lua string in the `.navmesh3d` format, which [`navigation3d.decodeNavMesh`](#navigation3ddecodenavmeshbytes-name) reads back. Obstacles stay out, since they belong to the running app.
 
 ### mesh:triangles()
 
@@ -489,7 +489,7 @@ Return the cost of an area by its name and whether the filter skips it. A name t
 ```lua
 local assets = require('haylen.assets')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local filter = mesh:newFilter({costs = {water = 4}})
 print(filter:cost('water'), filter:excluded('water')) -- 4.0 false
 ```
@@ -544,7 +544,7 @@ Adds an agent and returns its id. The agent starts at the point of the mesh clos
 local assets = require('haylen.assets')
 local navigation3d = require('haylen.navigation3d')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local crowd = navigation3d.newCrowd(mesh, {maxAgents = 64, maxAgentRadius = 0.5})
 local guard = crowd:addAgent({position = {0, 0, 0}, radius = 0.5, maxSpeed = 2.5, linkTraversal = 'manual'})
 crowd:setTarget(guard, {20, 0, 10})
@@ -598,7 +598,7 @@ local collections = require('haylen.collections')
 local navigation3d = require('haylen.navigation3d')
 local scene = require('haylen.scene')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local crowd = navigation3d.newCrowd(mesh, {maxAgents = 1000})
 for index = 1, 1000 do
     local id = crowd:addAgent({position = {index % 40 - 20, 0, index // 40 - 12}})
@@ -634,7 +634,7 @@ Lists the agents that reached a link in the last step as `{agent, link, kind, st
 local assets = require('haylen.assets')
 local navigation3d = require('haylen.navigation3d')
 
-local mesh = assets.load('levels/harbor.navmesh')
+local mesh = assets.load('levels/harbor.navmesh3d')
 local crowd = navigation3d.newCrowd(mesh)
 crowd:step(1 / 60)
 for _, entry in ipairs(crowd:linkEntries()) do
@@ -669,7 +669,7 @@ local scene = require('haylen.scene')
 scene.push({
     enter = function(self)
         local world = scene.world(self)
-        navigation3d.setMesh(world, assets.load('levels/harbor.navmesh'), {maxAgents = 64})
+        navigation3d.setMesh(world, assets.load('levels/harbor.navmesh3d'), {maxAgents = 64})
 
         local guard = nodes3d.tree(world):add({name = 'guard', position = m.vec3(0, 0, 0)})
         local agent = navigation3d.agent(guard:addComponent('agent3d', {maxSpeed = 2.5}))
@@ -1383,13 +1383,13 @@ An [`Agent3D`](#agent3d) sends these events after the update that causes them. A
 | `The geometry of a navigation mesh holds no triangles, so there is nothing to bake.` | A bake got an empty geometry. |
 | `The tile <x>, <z> of a navigation mesh holds more <part> than one tile fits. Bake it with a smaller "tileSize" or a larger "cellSize".` | A tile holds more regions, polygons, floors or vertices than one tile of the mesh keeps. |
 | `The tile <x>, <z> of a navigation mesh spans more height than 8191 voxels of its "cellHeight" hold. Bake it with a larger "cellHeight".` | The geometry of a tile is taller than its voxels count. |
-| `The tile <x>, <z> of a navigation mesh did not assemble, since its voxels split into more regions or corners than one tile holds or the system ran out of memory. Bake the mesh again with a smaller "tileSize".` | A tile of a mesh with obstacles or of a `.navmesh` file holds more than one tile of Detour keeps. |
+| `The tile <x>, <z> of a navigation mesh did not assemble, since its voxels split into more regions or corners than one tile holds or the system ran out of memory. Bake the mesh again with a smaller "tileSize".` | A tile of a mesh with obstacles or of a `.navmesh3d` file holds more than one tile of Detour keeps. |
 | `A navigation mesh holds at most 65536 tiles on the ground, so bake a smaller world or a larger "tileSize".` | The bounds of a bake need too many tiles. |
 | `A navigation mesh holds at most 63 areas besides "none", so the area "<name>" does not fit.` | A geometry names a 64th area. |
 | `Every <part> of the geometry of a navigation mesh must be a finite number within a trillion meters of the origin.` | A point of the geometry is not finite or lies too far away. |
 | `The radius of a link of a navigation mesh must be a finite number above zero.` | A link of a geometry or of a mesh has a radius of zero or less. |
 | `The navigation mesh has no area "<name>". Name it in the geometry that the mesh bakes from.` | A filter or a link names an area that the mesh does not hold. |
-| `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.` | The bytes of a `.navmesh` file break a rule of the format. |
+| `The navigation mesh "<name>" is damaged or was not made by this version of Haylen.` | The bytes of a `.navmesh3d` file break a rule of the format. |
 | `This navigation mesh was baked without obstacles. Bake it with the setting "obstacles" to add them.` | An obstacle went to a mesh baked without `obstacles`. |
 | `The navigation mesh holds at most <count> obstacles, the "maxObstacles" it was baked with.` | A mesh holds all of its obstacles. |
 | `The navigation mesh has no obstacle <id>.` | `mesh:setObstacle` got an id that the mesh does not hold. |

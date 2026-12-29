@@ -1,4 +1,4 @@
--- Composite effects: a `.particles` file whose only key is `emitters` lists the parts of one effect, each another effect file or its own options, with an offset, a scale, a delay and a layer offset. The function `particles2d.newSystem` creates them together, the system moves, scales and turns them as one, and `system:emitter(name)` returns a part by its name, such as the smoke of the campfire to switch off.
+-- Composite effects: a `.particles2d` file whose only key is `emitters` lists the parts of one effect, each another effect file or its own options, with an offset, a scale, a delay and a layer offset. The function `particles2d.newSystem` creates them together, the system moves, scales and turns them as one, and `system:emitter(name)` returns a part by its name, such as the smoke of the campfire to switch off.
 local assets = require('haylen.assets')
 local haylen = require('haylen')
 local particles2d = require('haylen.particles2d')
@@ -10,7 +10,7 @@ local ParticleTest = require('categories.particles-2d.particle-test')
 local CompositeEffects = haylen.class('CompositeEffects', ParticleTest)
 
 CompositeEffects.code = [[
-local effect = assets.load('particles-2d/composites/campfire.particles')
+local effect = assets.load('particles-2d/composites/campfire.particles2d')
 local campfire = particles2d.newSystem(effect, {seed = 311})
 campfire.x, campfire.y = x, y
 campfire.scale, campfire.rotation = 1.5, 0.3  -- Every part scales and turns with it.
@@ -31,8 +31,8 @@ function CompositeEffects:init(entry)
     self.clock = 0
     self.spot = 1
 
-    local explosion = assets.load('particles-2d/composites/explosion.particles')
-    local campfire = assets.load('particles-2d/composites/campfire.particles')
+    local explosion = assets.load('particles-2d/composites/explosion.particles2d')
+    local campfire = assets.load('particles-2d/composites/campfire.particles2d')
     self.explosion = particles2d.newSystem(explosion, {seed = 301})
     self.campfire = particles2d.newSystem(campfire, {seed = 311})
     self.campfireSmoke = self.campfire:emitter('smoke')

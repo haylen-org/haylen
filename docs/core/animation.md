@@ -29,7 +29,7 @@ local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
 local puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
 local cutout = animation2d.animator(puppet:addComponent('animator2d', {clip = 'walk', loop = 'loop'}))
-cutout.skeleton = assets.load('animation/puppet.skeleton')
+cutout.skeleton = assets.load('animation/puppet.skeleton2d')
 cutout:on('event', function(event) print('2D', event.name, event.time) end)
 
 local document = gltf.read('models/robot.glb')
@@ -41,7 +41,7 @@ robot:on('event', function(event) print('3D', event.name, event.time) end)
 
 The loop mode of a clip says what it does at its ends. A clip of `'loop'` starts again from the other end, a clip of `'once'` stops at its end and reports `complete`, and a clip of `'pingPong'` turns and plays the other way. The same three names serve sprite animations, the clips of skeletons and the clips of 3D. A clip of `'once'` on an animator of either dimension holds its last pose once it ends, unless `holding` of the animator, or of its layer, is `false`: then the animator lets go of the pose at the end, and the bones go back to the rest pose under the layers, as a wave that ends hands the arm back to the walk.
 
-The interpolation of a track says how a value runs from one key to the next: `'step'` holds the value, `'linear'` runs in a straight line, `'cubicSpline'` follows the tangents of the keys and `'bezier'` follows the handles of the keys. The tracks of 3D name it for each track, and the keys of a `.skeleton` file take `'step'`, `'linear'`, an easing or the four numbers of one Bezier curve, which the one solver of `math::Easing::solveCubicBezierTime` turns into time.
+The interpolation of a track says how a value runs from one key to the next: `'step'` holds the value, `'linear'` runs in a straight line, `'cubicSpline'` follows the tangents of the keys and `'bezier'` follows the handles of the keys. The tracks of 3D name it for each track, and the keys of a `.skeleton2d` file take `'step'`, `'linear'`, an easing or the four numbers of one Bezier curve, which the one solver of `math::Easing::solveCubicBezierTime` turns into time.
 
 ## The playhead
 
@@ -234,7 +234,7 @@ scene.push({
         tree = nodes2d.tree(scene.world(self))
         puppet = tree:add({name = 'puppet', components = {skeleton2d = {}}})
         animator = animation2d.animator(puppet:addComponent('animator2d'))
-        animator.skeleton = assets.load('animation/puppet.skeleton')
+        animator.skeleton = assets.load('animation/puppet.skeleton2d')
         animator:addLayer('arms', {clip = 'rest'})
         legs = graph:newPlayer(animator)
         arms = graph:newPlayer(animator, {layer = 'arms'})

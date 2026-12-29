@@ -73,7 +73,7 @@ function Positional:enter()
     }
     self.flames = {}
     for index = 1, 2 do
-        local flame = particles2d.newSystem(assets.load('particles-2d/library/fire/campfire-realistic.particles'), {seed = index})
+        local flame = particles2d.newSystem(assets.load('particles-2d/library/fire/campfire-realistic.particles2d'), {seed = index})
         local emitter, wood = self.emitters[index], Campfire('embers', 230)
         flame.scale = 1.75
         flame.position = {wood:stand(emitter.x, emitter.y, 95 * flame.scale)}

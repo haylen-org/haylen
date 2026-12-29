@@ -36,7 +36,7 @@
             },
             "subEmitters": [
                 {
-                    "effect": "drip-splash.particles",
+                    "effect": "drip-splash.particles2d",
                     "trigger": "collision",
                     "count": [
                         5,

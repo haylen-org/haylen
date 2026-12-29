@@ -118,7 +118,7 @@ TEST_F(StateGraphTest, TurnsTheBlendSpaceWithHysteresisAndKeepsTheShareOfThePass
 
 TEST_F(StateGraphTest, PlaysOnEveryKindOfAnimationObject) {
     const std::vector<std::uint8_t> image = test::TestFiles::pngImage(64, 96, 0xFFFFFFFFU);
-    test::LuaFixture fixture({{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton", test::SkeletonFiles::kSkeleton}});
+    test::LuaFixture fixture({{"content/hero.json", test::SkeletonFiles::kAtlas}, {"content/hero.png", std::string(image.begin(), image.end())}, {"content/hero.skeleton2d", test::SkeletonFiles::kSkeleton}});
     // clang-format off
     EXPECT_EQ(fixture.lua(R"(
         local animation = require('haylen.animation')
@@ -128,7 +128,7 @@ TEST_F(StateGraphTest, PlaysOnEveryKindOfAnimationObject) {
         local world = require('haylen.nodes').newWorld()
         local hero = require('haylen.nodes2d').tree(world):add({name = 'Hero'})
         local animator = animation2d.animator(hero:addComponent('animator2d'))
-        animator.skeleton = assets.load('hero.skeleton')
+        animator.skeleton = assets.load('hero.skeleton2d')
         local player = graph:newPlayer(animator)
         local before = animator.clip
         player:set('lifting', true)

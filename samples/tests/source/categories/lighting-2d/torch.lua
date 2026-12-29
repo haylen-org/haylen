@@ -139,7 +139,7 @@ function Torch:addHero()
     local start = Torch.round[#Torch.round]
     self.hero = self.tree:add({name = 'hero', x = start[1], y = start[2], scaleX = Torch.scale, scaleY = Torch.scale, layer = 5, components = {skeleton2d = {}, animator2d = {}}})
     self.animator = animation2d.animator(self.hero:component('animator2d'))
-    self.animator.skeleton = assets.load('animation-2d/puppet.skeleton', 'skeleton2d', {filter = 'linear', mipmaps = true})
+    self.animator.skeleton = assets.load('animation-2d/puppet.skeleton2d', 'skeleton2d', {filter = 'linear', mipmaps = true})
     self.animator.speed = Torch.speed / (Torch.stride * Torch.scale)
     self.animator:addLayer('flap', {clip = 'flap'})
     self.gait = animation.newStateGraph(Torch.gait):newPlayer(self.animator)

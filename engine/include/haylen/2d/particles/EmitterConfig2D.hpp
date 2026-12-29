@@ -222,7 +222,7 @@ struct EmitterConfig2D {
         graphics::Texture texture{};
     };
 
-    // A module of a plugin that the emitter runs in every update, which `Particles2DPlugin::findModule` gives by its name, with the lifetime that ends when the module leaves the registry `haylen.particles2d.Modules2D`. A `.particles` file names its modules, which the loader of the effect resolves.
+    // A module of a plugin that the emitter runs in every update, which `Particles2DPlugin::findModule` gives by its name, with the lifetime that ends when the module leaves the registry `haylen.particles2d.Modules2D`. A `.particles2d` file names its modules, which the loader of the effect resolves.
     struct Module {
         std::string name;
         Module2DClient client{};

@@ -16,7 +16,7 @@ class SkeletonFiles final {
     // Reads a skeleton document as the file `hero.skeleton`, whose atlas is `kAtlas` over a blank texture of the device.
     [[nodiscard]] static std::shared_ptr<animation2d::Skeleton2D> load(graphics::Device& device, const char* document = kSkeleton) {
         auto atlas = std::make_shared<animation2d::SpriteAtlas2D>(animation2d::SpriteAtlas2D::parse(nlohmann::ordered_json::parse(kAtlas), device.createTexture(graphics::Image(64, 96))));
-        return std::make_shared<animation2d::Skeleton2D>(animation2d::Skeleton2D::parse(core::Json::parse(document), "hero.skeleton", atlas));
+        return std::make_shared<animation2d::Skeleton2D>(animation2d::Skeleton2D::parse(core::Json::parse(document), "hero.skeleton2d", atlas));
     }
 
     // clang-format off

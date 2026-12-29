@@ -84,7 +84,7 @@ void Particles2DPlugin::start(core::Engine& engine) {
     // clang-format off
     engine.getAssets().addType<std::shared_ptr<ParticleEffect2D>, std::shared_ptr<ParticleEffect2D>, ParticleEffect2D>({
         .name = "particles2d",
-        .extensions = {".particles"},
+        .extensions = {".particles2d"},
         .options = {graphics::TextureAssetOptions::kKeys.begin(), graphics::TextureAssetOptions::kKeys.end()},
         .normalize = [](const core::Json& options) { return normalizeEffectOptions(options); },
         .decode = [&decoders](assets::Manager::Request& request) {

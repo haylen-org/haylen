@@ -110,7 +110,7 @@ end
 
 -- Builds the skeleton of the puppet with three bones for its cape, whose mesh follows them row by row, and with the clips that move the body alone.
 function Cape.newSkeleton()
-    local document = assets.load('animation-2d/puppet.skeleton', 'json')
+    local document = assets.load('animation-2d/puppet.skeleton2d', 'json')
     local cape = document.skins.default.cape.cape
     local length = cape.vertices[#cape.vertices] / #Cape.bones
     local bones = table.move(document.bones, 1, #document.bones, 1, {})

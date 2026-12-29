@@ -50,7 +50,7 @@ Many options take a range: a number, or a pair `{min, max}`. Each particle picks
 
 ## Effect files
 
-An effect file, with the extension `.particles`, holds the options of an emitter as JSON. Artists can tune effects in files without touching code, and the same file serves many emitters.
+An effect file, with the extension `.particles2d`, holds the options of an emitter as JSON. Artists can tune effects in files without touching code, and the same file serves many emitters.
 
 Load a file with `assets.load`, which returns a `ParticleEffect2D`. Pass it to `particles2d.newEmitter`, with an optional table of overrides that replace some of its options, such as other colors. A table inside the overrides, such as `light` or `turbulence`, changes only the values it names. The file names the `filter` and `wrap` of its textures, and the options of `assets.load` can replace them.
 
@@ -62,8 +62,8 @@ An effect file can name other effect files, as entries of a composite file and a
 local assets = require('haylen.assets')
 local particles2d = require('haylen.particles2d')
 
-local sparks = particles2d.newEmitter(assets.load('effects/sparks.particles'), {colors = {'#FFA0E0FF', '#002080FF'}})
-local explosion = particles2d.newSystem(assets.load('effects/explosion.particles'))
+local sparks = particles2d.newEmitter(assets.load('effects/sparks.particles2d'), {colors = {'#FFA0E0FF', '#002080FF'}})
+local explosion = particles2d.newSystem(assets.load('effects/explosion.particles2d'))
 explosion.position = {400, 300}
 ```
 
@@ -373,7 +373,7 @@ class GpuWind final : public haylen::particles2d::Module2DProvider {
 
 A plugin plays particles in the nodes of the app too, such as one that throws sparks where two ships collide. It adds the component `particles2d` to a node through `haylen.nodes.Trees`, and the service `haylen.particles2d.Emitters2D` does the rest by the keys of the tree and of the node:
 
-- The function `setEffect` plays an effect in the component. An effect is an object of the registered type `ParticleEffect2D`, which `getValue` of `haylen.assets.Assets` returns for an asset of the type `particles2d`. The function `load` of that service loads a `.particles` file, and `decode` makes an effect from the text of one that the plugin wrote itself.
+- The function `setEffect` plays an effect in the component. An effect is an object of the registered type `ParticleEffect2D`, which `getValue` of `haylen.assets.Assets` returns for an asset of the type `particles2d`. The function `load` of that service loads a `.particles2d` file, and `decode` makes an effect from the text of one that the plugin wrote itself.
 - The functions `burst`, `start`, `stop`, `restart` and `clear` steer the emitter of a name of the effect, or every emitter for an empty name.
 - The function `getFacts` counts the particles and tells whether the emitters still emit or live, so a plugin removes a node whose effect ended.
 
@@ -387,7 +387,7 @@ void SparksPlugin::strike(std::uint64_t tree, std::uint64_t node) {
     const haylen::particles2d::Emitters2DClient emitters(emittersObject);
 
     // The image loads from the folder `effects/` of the content, where the name puts the effect.
-    const HaylenHandle effect = assets.decode("", "effects/strike.particles", std::as_bytes(std::span(kSparks)), {}, 0);
+    const HaylenHandle effect = assets.decode("", "effects/strike.particles2d", std::as_bytes(std::span(kSparks)), {}, 0);
     emitters.setEffect(tree, node, assets.getValue(effect));
     assets.release(effect);
     emitters.burst(tree, node, "", 40);
@@ -582,8 +582,8 @@ The file `samples/tests/tools/particles-2d/effect-library.json` defines every ef
 
 ### Using a library effect
 
-1. Copy the effect files you need into the `content` folder of your app, keeping their category folders, and copy the `textures` folder next to them, such as `content/effects/hits/hit-rays.particles` and `content/effects/textures/`. The effects draw from three atlases: `../textures/effects.png` for the painted pieces, `../textures/sequences.png` for the painted frame sequences and `../textures/pixel.png` for the pixel art. They name the `frames` of their pieces as rectangles of the atlas, so the folders must keep their places relative to each other, and the emitters of an effect batch together. The files `effects.json`, `sequences.json` and `pixel.json` name every piece of the atlases for code that builds emitters. A ribbon and the sheet of runes that `frameGrid` cuts stay images of their own. A composite effect that names other effect files, such as the full pixel art explosion, needs those files too, and so does an effect with sub-emitters.
-2. Load an effect with `assets.load('effects/fire/campfire-realistic.particles')`. Create it with `particles2d.newEmitter(effect)`, or with `particles2d.newSystem(effect)` for a composite effect. The effects of the painted atlas name the filter `linear` in the file, and the pixel effects keep `nearest`.
+1. Copy the effect files you need into the `content` folder of your app, keeping their category folders, and copy the `textures` folder next to them, such as `content/effects/hits/hit-rays.particles2d` and `content/effects/textures/`. The effects draw from three atlases: `../textures/effects.png` for the painted pieces, `../textures/sequences.png` for the painted frame sequences and `../textures/pixel.png` for the pixel art. They name the `frames` of their pieces as rectangles of the atlas, so the folders must keep their places relative to each other, and the emitters of an effect batch together. The files `effects.json`, `sequences.json` and `pixel.json` name every piece of the atlases for code that builds emitters. A ribbon and the sheet of runes that `frameGrid` cuts stay images of their own. A composite effect that names other effect files, such as the full pixel art explosion, needs those files too, and so does an effect with sub-emitters.
+2. Load an effect with `assets.load('effects/fire/campfire-realistic.particles2d')`. Create it with `particles2d.newEmitter(effect)`, or with `particles2d.newSystem(effect)` for a composite effect. The effects of the painted atlas name the filter `linear` in the file, and the pixel effects keep `nearest`.
 3. Place it with `position`, `scale`, `rotation` and `mirrored`. Adjust it with the overrides of `particles2d.newEmitter` or with `emitter:configure`, such as other `colors`. Restart a one-shot effect with `restart` when it fires again.
 
 The values of the library use the scale of the test project. They are world units at a design resolution of 1920 by 1080 with a camera zoom of 1. A character is about 128 units tall, and an art pixel of the pixel art is 4 units. Effects such as rain and snow cover the width of that view from just above it, and the app moves them with its camera.
@@ -594,7 +594,7 @@ The effects `fire/heat-haze`, `explosions/shockwave-distortion` and `scifi/shiel
 local assets = require('haylen.assets')
 local particles2d = require('haylen.particles2d')
 
-local campfire = particles2d.newSystem(assets.load('effects/fire/campfire-realistic.particles'))
+local campfire = particles2d.newSystem(assets.load('effects/fire/campfire-realistic.particles2d'))
 campfire.position = {640, 520}
 campfire.scale = 0.75
 ```
@@ -673,7 +673,7 @@ The classes live in `haylen/2d/particles/`, in the namespace `haylen::particles2
 
 - `ParticleEmitter2D` (`ParticleEmitter2D.hpp`) simulates and draws one emitter. Its method `getParticle(index)` returns a live particle with the sprite it draws as, for gameplay that reacts to particles and for tests.
 - `EmitterConfig2D` (`EmitterConfig2D.hpp`) holds the options, which a Lua table or an effect file fills with the same keys. Every enum of it has one table of names, such as `core::EnumNames<EmitterConfig2D::Shape>`, which the file parser and the Lua binding read with its `fromName` and `name`.
-- `ParticleEffect2D` (`ParticleEffect2D.hpp`) parses a `.particles` file. Its `ParticleEffect2D::parse(text, path, read, decoders)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
+- `ParticleEffect2D` (`ParticleEffect2D.hpp`) parses a `.particles2d` file. Its `ParticleEffect2D::parse(text, path, read, decoders)` reads the keys in one pass. It follows the effect files that sub-emitters and composite entries name through `read`, which the asset loader gives the package. It refuses an effect that refers to itself, and reads image shapes from their images. The particles plugin decodes the textures of every emitter of a file on the worker thread that loads it, and shares them with the texture cache on the frame thread.
 - `ParticleSystem2D` (`ParticleSystem2D.hpp`) holds the emitters of an effect, one for each entry of a composite file, or one for an effect of a single emitter.
 - `Modules2DClient` (`Modules2DClient.hpp`) is the registry of the [modules of plugins](#modules-of-plugins), and `Module2DProvider` (`Module2DProvider.hpp`) is the base of a module. The particles plugin finds a module by name with `Particles2DPlugin::findModule`, which fills an item of `EmitterConfig2D::modules`.
 - `Trail2D` (`Trail2D.hpp`) is the ribbon behind one moving point, and `Ribbon2D` draws the trails of particles as strokes of the renderer.

@@ -85,8 +85,8 @@ NavMeshBaker::NavMeshBaker(const graphics3d::ModelData3D& source, const Request&
 
 std::filesystem::path NavMeshBaker::placeOutput(const Request& request) {
     const std::filesystem::path name(request.output);
-    if (io::Path::lowercaseExtension(request.output) != ".navmesh") {
-        throw std::invalid_argument(std::format("The output \"{}\" is no navigation mesh. Name a \".navmesh\" file.", request.output));
+    if (io::Path::lowercaseExtension(request.output) != ".navmesh3d") {
+        throw std::invalid_argument(std::format("The output \"{}\" is no navigation mesh. Name a \".navmesh3d\" file.", request.output));
     }
 
     return request.app / "content" / name;

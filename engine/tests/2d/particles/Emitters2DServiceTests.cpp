@@ -65,7 +65,7 @@ class Emitters2DServiceTest : public ::testing::Test {
         return {png.begin(), png.end()};
     }
 
-    test::EngineFixture app{{{"content/effects/spark.png", getImage()}, {"content/effects/rain.particles", R"({"texture": "spark.png"})"}}, nullptr, {.appPlugins = {{.id = "c-sparks", .entry = &haylen_plugin_c_sparks}}}};
+    test::EngineFixture app{{{"content/effects/spark.png", getImage()}, {"content/effects/rain.particles2d", R"({"texture": "spark.png"})"}}, nullptr, {.appPlugins = {{.id = "c-sparks", .entry = &haylen_plugin_c_sparks}}}};
     std::shared_ptr<nodes::World> world = app.engine().getService<nodes::NodesPlugin>().createWorld();
     std::shared_ptr<nodes2d::NodeTree2D> tree = world->getTree<nodes2d::NodeTree2D>();
     nodes2d::Node2D node = tree->add({.name = "Anvil", .position = {100.0F, 50.0F}});
@@ -103,14 +103,14 @@ TEST_F(Emitters2DServiceTest, APluginPlaysAnEffectOfItsOwnAndSteersItsEmitters) 
 TEST_F(Emitters2DServiceTest, TheEffectOfAFileStaysLoadedWhileANodePlaysIt) {
     static_cast<void>(addParticles());
     const auto assets = app.engine().getClient<assets::AssetsClient>();
-    const HaylenHandle rain = assets.load("particles2d", "effects/rain.particles", {}, 0);
+    const HaylenHandle rain = assets.load("particles2d", "effects/rain.particles2d", {}, 0);
     app.engine().getClient<Emitters2DClient>().setEffect(tree->getKey(), node.getKey(), assets.getValue(rain));
     assets.release(rain);
-    EXPECT_TRUE(app.engine().getAssets().isLoaded("particles2d", "effects/rain.particles"));
+    EXPECT_TRUE(app.engine().getAssets().isLoaded("particles2d", "effects/rain.particles2d"));
 
     node.destroy();
     app.frames(1);
-    EXPECT_FALSE(app.engine().getAssets().isLoaded("particles2d", "effects/rain.particles"));
+    EXPECT_FALSE(app.engine().getAssets().isLoaded("particles2d", "effects/rain.particles2d"));
 }
 
 // The emitter whose module destroys its node ends its update first, and the particles of the other nodes go on.
