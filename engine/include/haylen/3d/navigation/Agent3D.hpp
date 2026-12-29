@@ -25,7 +25,7 @@ class Agent3D final {
         Link,
     };
 
-    // The end of a walk: where the agent stands, and whether that is short of its target because no way leads there.
+    // The end of a walk: where the agent stands, and whether that is short of its target because no way leads there. An agent that others hold off its target arrives beside them.
     struct Arrival {
         math::Vec3 position{};
         bool partial = false;

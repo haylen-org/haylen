@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <span>
@@ -76,9 +77,19 @@ class AgentComponent2D final : public nodes::ComponentType {
         // Whether the node took the place of its agent the last time, which a node under a parent scaled to nothing cannot.
         bool nodePlaced = true;
 
-        // Whether its values changed since the crowd took them, and how long it stands short of a target that no way reaches.
+        // Whether its values changed since the crowd took them, and how long it stands short of a target that no way reaches or comes no closer to one.
         bool changed = false;
         float standing = 0.0F;
+
+        // The closest that its walk took it to its target, and the target of the walk it ended last while it still stands there, both on the mesh.
+        float nearest = std::numeric_limits<float>::max();
+        std::optional<math::Vec2> reached{};
+
+        void beginWalk() noexcept {
+            standing = 0.0F;
+            nearest = std::numeric_limits<float>::max();
+            reached.reset();
+        }
 
         // Whether its component left its node, after which it tells nothing.
         bool removed = false;
@@ -179,6 +190,9 @@ class AgentComponent2D final : public nodes::ComponentType {
     // An agent turns its node only while it walks at least this share of its top speed, so one that is pushed around where it stands keeps its direction.
     static constexpr float kTurningSpeed = 0.1F;
 
+    // The share of its radius that an agent comes closer to its target before it counts as closer.
+    static constexpr float kCloser = 0.1F;
+
     // What an agent did in a phase, an arrival or a link that it reached.
     struct Notice {
         std::shared_ptr<Agent> agent{};
@@ -198,7 +212,10 @@ class AgentComponent2D final : public nodes::ComponentType {
     static void placeNode(Agent& agent, float deltaSeconds);
 
     // Ends the walk of an agent that reached its target, or that stands short of it for a while.
-    void checkArrival(const std::shared_ptr<Agent>& agent, float deltaSeconds) const;
+    void checkArrival(const std::shared_ptr<Agent>& agent, std::span<const std::shared_ptr<Agent>> agents, float deltaSeconds) const;
+
+    // Whether an agent that comes no closer to its target stands beside one that holds it off there: one at rest on the target or in the ring around it, or, near the target, another one that is sent there and comes no closer either.
+    [[nodiscard]] static bool isHeldOff(const Agent& agent, math::Vec2 target, std::span<const std::shared_ptr<Agent>> agents);
     void endWalk(const std::shared_ptr<Agent>& agent, bool partial) const;
 
     std::shared_ptr<const TreeMeshes2D> meshes;

@@ -1364,7 +1364,7 @@ end
 
 ## Events
 
-An [`Agent3D`](#agent3d) sends these events after the update that causes them. A walk whose way is cut off ends with `partial` set to `true` once the agent stood at its closest point for half a second.
+An [`Agent3D`](#agent3d) sends these events after the update that causes them. A walk whose way is cut off ends with `partial` set to `true` once the agent stood at its closest point for half a second. A walk to a place that other agents hold ends with `partial` set to `false` once the agent stands beside them there and came no closer for half a second.
 
 | Event | Sent when | Fields |
 | --- | --- | --- |

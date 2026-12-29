@@ -29,9 +29,13 @@ bool Agent3D::walkTo(math::Vec3 point) const {
         return false;
     }
 
+    // An app that sends its agent to one place in every frame leaves it on the walk it is on.
+    if (!agent.target || math::Vec3::distance(*agent.target, point) > agent.settings.stoppingDistance) {
+        agent.beginWalk();
+    }
+
     agent.target = point;
     agent.steering.reset();
-    agent.standing = 0.0F;
     return true;
 }
 
@@ -41,6 +45,7 @@ void Agent3D::steer(math::Vec3 velocity) const {
     }
 
     AgentComponent3D::Agent& agent = *AgentComponent3D::find(component).agent;
+    agent.beginWalk();
     agent.target.reset();
     agent.steering = velocity;
     if (Crowd3D* crowd = AgentComponent3D::findCrowd(agent)) {

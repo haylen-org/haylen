@@ -571,7 +571,25 @@ scene.push({
 })
 ```
 
-An agent tells the end of its walk with `arrive`. When no way leads to the target, the agent walks to the closest point it reaches, stands there for a moment and ends its walk with `partial`, so a script never waits for an arrival that cannot come. The method `agent:steer` moves it at a velocity instead, such as by a stick.
+An agent tells the end of its walk with `arrive`. When no way leads to the target, the agent walks to the closest point it reaches, stands there for a moment and ends its walk with `partial`, so a script never waits for an arrival that cannot come. Agents that walk to one place stand around it: the first one arrives, and each one that the others hold off there arrives in the ring around it once it comes no closer for a moment, with its `position` where it stands. The method `agent:steer` moves it at a velocity instead, such as by a stick.
+
+The event tells the three ends of a walk apart. With `partial` set to `true` no way led there. With `false` the agent arrived, and the distance from its `position` to the target says how: within its `stoppingDistance` it stands on the target, and farther away it stands beside the others that hold it.
+
+```lua
+local target = m.vec2(400, 0)
+agent:on('arrive', function(event)
+    if event.partial then
+        print('No way leads there.')
+    elseif (event.position - target):length() <= agent.component:get('stoppingDistance') then
+        print('There.')
+    else
+        print('Beside the others that are there.')
+    end
+end, {owner = self})
+agent:walkTo(target)
+```
+
+An agent that arrived beside the others stays there and never pushes on by itself. Once the place is free, such as after the first ones left, another `agent:walkTo` with the same target lets it go on to it. A game whose agents should wait for the place itself, such as a queue at a shop, asks again after a while for as long as the event tells of a place beside the others.
 
 The crowds step in the update of the world before its components run, and the agents place their nodes before the scene updates, so a script reads each node where it is in the frame. The node belongs to the agent while it walks: an app that sets its position moves the agent there. An app that moves the node by itself sets `movesNode` to `false`.
 

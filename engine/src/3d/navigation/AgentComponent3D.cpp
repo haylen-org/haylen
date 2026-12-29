@@ -154,7 +154,7 @@ void AgentComponent3D::join(const std::shared_ptr<Agent>& agent, const std::shar
     agent->placed = stands;
     agent->nodePlaced = true;
     agent->changed = false;
-    agent->standing = 0.0F;
+    agent->beginWalk();
     if (agent->steering) {
         crowd.setVelocity(agent->id, *agent->steering);
     } else if (agent->target && !crowd.setTarget(agent->id, place->toMesh(tree, *agent->target))) {
@@ -184,6 +184,10 @@ bool AgentComponent3D::update(Agent& agent) {
     if ((moved || lost) && !crowd.setPosition(agent.id, agent.place->toMesh(agent.node.getTree(), position))) {
         leaveCrowd(agent);
         return false;
+    }
+
+    if (moved || lost) {
+        agent.reached.reset();
     }
 
     return true;
@@ -225,7 +229,7 @@ void AgentComponent3D::placeNode(Agent& agent, float deltaSeconds) {
     agent.node.setWorldRotation(math::Quat::fromAxisAngle(math::Vec3::up(), std::clamp(turn, -limit, limit)) * rotation);
 }
 
-void AgentComponent3D::checkArrival(const std::shared_ptr<Agent>& agent, float deltaSeconds) const {
+void AgentComponent3D::checkArrival(const std::shared_ptr<Agent>& agent, std::span<const std::shared_ptr<Agent>> agents, float deltaSeconds) const {
     const Crowd3D& crowd = *agent->place->crowd;
     if (!agent->target || crowd.getState(agent->id) != Crowd3D::AgentState::Walking) {
         agent->standing = 0.0F;
@@ -233,21 +237,71 @@ void AgentComponent3D::checkArrival(const std::shared_ptr<Agent>& agent, float d
     }
 
     const std::optional<math::Vec3> target = crowd.getTarget(agent->id);
-    if (target && math::Vec3::distance(crowd.getPosition(agent->id), *target) <= agent->settings.stoppingDistance) {
+    const float distance = target ? math::Vec3::distance(crowd.getPosition(agent->id), *target) : 0.0F;
+    if (target && distance <= agent->settings.stoppingDistance) {
         endWalk(agent, false);
         return;
     }
 
-    const bool stands = !target || (crowd.isPartial(agent->id) && crowd.getVelocity(agent->id).getLength() < agent->settings.maxSpeed * kTurningSpeed);
-    agent->standing = stands ? agent->standing + deltaSeconds : 0.0F;
-    if (agent->standing >= kStandingTime) {
-        endWalk(agent, true);
+    if (!target || crowd.isPartial(agent->id)) {
+        const bool stands = !target || crowd.getVelocity(agent->id).getLength() < agent->settings.maxSpeed * kTurningSpeed;
+        agent->standing = stands ? agent->standing + deltaSeconds : 0.0F;
+        if (agent->standing >= kStandingTime) {
+            endWalk(agent, true);
+        }
+
+        return;
+    }
+
+    if (distance < agent->nearest - agent->settings.radius * kCloser) {
+        agent->nearest = distance;
+        agent->standing = 0.0F;
+        return;
+    }
+
+    // An agent in a queue asks again after each while, so many of them cost little.
+    const float turns = std::floor(agent->standing / kStandingTime);
+    agent->standing += deltaSeconds;
+    if (std::floor(agent->standing / kStandingTime) > turns && isHeldOff(*agent, *target, agents)) {
+        endWalk(agent, false);
     }
 }
 
+bool AgentComponent3D::isHeldOff(const Agent& agent, math::Vec3 target, std::span<const std::shared_ptr<Agent>> agents) {
+    const Crowd3D& crowd = *agent.place->crowd;
+    const math::Vec3 position = crowd.getPosition(agent.id);
+    const float distance = math::Vec3::distance(position, target);
+
+    // clang-format off
+    return std::ranges::any_of(agents, [&](const std::shared_ptr<Agent>& other) {
+        if (other.get() == &agent || other->place != agent.place || other->steering) {
+            return false;
+        }
+
+        // Agents keep apart as they walk around each other, so one that holds another off leaves less room between them than a third one takes.
+        const float together = agent.settings.radius + other->settings.radius;
+        const float room = together + agent.settings.radius * 2.0F;
+        const math::Vec3 stands = crowd.getPosition(other->id);
+        if (math::Vec3::distance(position, stands) >= room) {
+            return false;
+        }
+
+        const auto isThere = [&target, together](math::Vec3 point) { return math::Vec3::distance(point, target) < together; };
+        if (other->target) {
+            const std::optional<math::Vec3> goal = crowd.getTarget(other->id);
+            return distance < room && goal && isThere(*goal) && other->standing >= kStandingTime;
+        }
+
+        const bool nearer = math::Vec3::distance(stands, target) < distance;
+        return nearer && (isThere(stands) || (other->reached && isThere(*other->reached)));
+    });
+    // clang-format on
+}
+
 void AgentComponent3D::endWalk(const std::shared_ptr<Agent>& agent, bool partial) const {
+    agent->beginWalk();
     agent->target.reset();
-    agent->standing = 0.0F;
+    agent->reached = agent->place->crowd->getTarget(agent->id);
     agent->place->crowd->clearTarget(agent->id);
     notices->push_back({.agent = agent, .arrival = Agent3D::Arrival{.position = agent->getPosition(), .partial = partial}});
 }
@@ -339,7 +393,7 @@ void AgentComponent3D::Pool::run(nodes::Phase, const Batch& batch) {
             placeNode(*agent, batch.deltaSeconds);
         }
 
-        agentComponent.checkArrival(agent, batch.deltaSeconds);
+        agentComponent.checkArrival(agent, agents, batch.deltaSeconds);
     }
 
     if (!world) {

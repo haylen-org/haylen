@@ -29,9 +29,13 @@ bool Agent2D::walkTo(math::Vec2 point) const {
         return false;
     }
 
+    // An app that sends its agent to one place in every frame leaves it on the walk it is on.
+    if (!agent.target || math::Vec2::distance(*agent.target, point) > agent.settings.stoppingDistance) {
+        agent.beginWalk();
+    }
+
     agent.target = point;
     agent.steering.reset();
-    agent.standing = 0.0F;
     return true;
 }
 
@@ -41,6 +45,7 @@ void Agent2D::steer(math::Vec2 velocity) const {
     }
 
     AgentComponent2D::Agent& agent = *AgentComponent2D::find(component).agent;
+    agent.beginWalk();
     agent.target.reset();
     agent.steering = velocity;
     if (Crowd2D* crowd = AgentComponent2D::findCrowd(agent)) {

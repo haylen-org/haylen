@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -95,6 +96,84 @@ TEST_F(AgentComponent2DTest, EndsAWalkThatNoWayFinishes) {
     EXPECT_NEAR(arrived->position.y, 184.0F, 10.0F);
     EXPECT_EQ(getNode(agent).getWorldRotation(), 0.0F);
     EXPECT_FALSE(agent.getTarget().has_value());
+}
+
+// Guards that walk to one chest from all sides stand around it, and each of them tells that it arrived, also in the ring behind the first ones and when an app sends it there in every frame.
+TEST_F(AgentComponent2DTest, EndsTheWalkOfEveryAgentThatIsSentToOnePlace) {
+    constexpr math::Vec2 kChest{0.0F, 0.0F};
+    std::vector<Agent2D> guards;
+    std::vector<core::Connection> connections;
+    std::vector<int> arrivals(6, 0);
+    for (const math::Vec2 start : {math::Vec2{-200.0F, 0.0F}, math::Vec2{200.0F, 0.0F}, math::Vec2{-220.0F, 60.0F}, math::Vec2{-220.0F, -60.0F}, math::Vec2{220.0F, 80.0F}, math::Vec2{0.0F, -140.0F}}) {
+        const std::size_t index = guards.size();
+        guards.push_back(addAgent(start, {{"maxSpeed", 200.0F}}));
+        connections.push_back(guards.back().onArrive([&arrivals, index](const Agent2D::Arrival& arrival) { arrivals[index] += arrival.partial ? 100 : 1; }));
+        ASSERT_TRUE(guards.back().walkTo(kChest));
+    }
+
+    for (int frame = 0; frame < static_cast<int>(12.0 / kStep); ++frame) {
+        if (arrivals[1] == 0) {
+            static_cast<void>(guards[1].walkTo(kChest));
+        }
+
+        app.frames(1, kStep);
+    }
+
+    EXPECT_EQ(arrivals, std::vector<int>(6, 1));
+}
+
+// An agent that arrived in the ring around its target goes on to the target when the app asks again once the others left.
+TEST_F(AgentComponent2DTest, GoesOnToItsTargetOnceTheOthersLeft) {
+    std::vector<Agent2D> guards;
+    for (const math::Vec2 start : {math::Vec2{-200.0F, 0.0F}, math::Vec2{200.0F, 0.0F}, math::Vec2{-220.0F, 60.0F}, math::Vec2{-220.0F, -60.0F}, math::Vec2{220.0F, 80.0F}, math::Vec2{0.0F, -140.0F}}) {
+        guards.push_back(addAgent(start, {{"maxSpeed", 200.0F}}));
+        ASSERT_TRUE(guards.back().walkTo({}));
+    }
+
+    run(12.0);
+    const auto distance = [](const Agent2D& guard) { return getNode(guard).getWorldPosition().getLength(); };
+    std::ranges::sort(guards, {}, distance);
+    ASSERT_GT(distance(guards.back()), 16.0F);
+    for (std::size_t index = 0; index + 1 < guards.size(); ++index) {
+        ASSERT_TRUE(guards[index].walkTo({300.0F, -100.0F + static_cast<float>(index) * 50.0F}));
+    }
+
+    run(4.0);
+    ASSERT_FALSE(guards.back().getTarget().has_value());
+    ASSERT_TRUE(guards.back().walkTo({}));
+    run(3.0);
+    EXPECT_FALSE(guards.back().getTarget().has_value());
+    EXPECT_LT(distance(guards.back()), 2.5F);
+}
+
+// Two agents side by side whose walk to one place hardly moves, far from it, go on walking instead of telling that they arrived.
+TEST_F(AgentComponent2DTest, NeverArrivesFarFromItsTargetBesideAnotherAgent) {
+    const std::vector<Agent2D> walkers{addAgent({-200.0F, 0.0F}, {{"maxSpeed", 0.5F}}), addAgent({-240.0F, 0.0F}, {{"maxSpeed", 0.5F}})};
+    std::vector<core::Connection> connections;
+    int arrivals = 0;
+    for (const Agent2D& walker : walkers) {
+        connections.push_back(walker.onArrive([&arrivals](const Agent2D::Arrival&) { ++arrivals; }));
+        ASSERT_TRUE(walker.walkTo({300.0F, 0.0F}));
+    }
+
+    run(3.0);
+    EXPECT_EQ(arrivals, 0);
+    EXPECT_TRUE(walkers.front().getTarget().has_value());
+}
+
+// An agent that a queue holds up far from its target waits there and goes on once the way is free.
+TEST_F(AgentComponent2DTest, WaitsBehindAnAgentThatStandsInItsWay) {
+    const Agent2D walker = addAgent({-200.0F, 0.0F}, {{"maxSpeed", 200.0F}});
+    int arrivals = 0;
+    const core::Connection connection = walker.onArrive([&arrivals](const Agent2D::Arrival&) { ++arrivals; });
+    ASSERT_TRUE(walker.walkTo({220.0F, -100.0F}));
+    run(0.5);
+    const Agent2D blocker = addAgent(getNode(walker).getWorldPosition(), {{"maxSpeed", 200.0F}});
+    run(1.0);
+    EXPECT_EQ(arrivals, 0);
+    run(10.0);
+    EXPECT_EQ(arrivals, 1);
+    EXPECT_NEAR(math::Vec2::distance(getNode(walker).getWorldPosition(), math::Vec2{220.0F, -100.0F}), 0.0F, 4.0F);
 }
 
 // The app moves the node of an agent, takes the node off and puts it back, and the agent goes on to its target from where its node is.

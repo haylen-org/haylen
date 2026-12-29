@@ -13,6 +13,7 @@
 #include "haylen/core/Json.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/DVec3.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
@@ -124,6 +125,87 @@ TEST_F(AgentComponent3DTest, EndsAWalkThatNoWayFinishes) {
     EXPECT_TRUE(arrived->partial);
     EXPECT_NEAR(arrived->position.z, 9.4F, 0.6F);
     EXPECT_FALSE(agent.getTarget().has_value());
+}
+
+// Guards that walk to one chest from all sides stand around it, and each of them tells that it arrived, also in the ring behind the first ones and when an app sends it there in every frame.
+TEST_F(AgentComponent3DTest, EndsTheWalkOfEveryAgentThatIsSentToOnePlace) {
+    constexpr math::Vec3 kChest{0.0F, 0.0F, 0.0F};
+    std::vector<Agent3D> guards;
+    std::vector<core::Connection> connections;
+    std::vector<int> arrivals(6, 0);
+    for (const math::Vec3 start : {math::Vec3{-10.0F, 0.0F, 0.0F}, math::Vec3{10.0F, 0.0F, 0.0F}, math::Vec3{-12.0F, 0.0F, 3.0F}, math::Vec3{-12.0F, 0.0F, -3.0F}, math::Vec3{12.0F, 0.0F, 4.0F}, math::Vec3{0.0F, 0.0F, -8.0F}}) {
+        const std::size_t index = guards.size();
+        guards.push_back(addAgent(start, {{"maxSpeed", 5.0F}}));
+        connections.push_back(guards.back().onArrive([&arrivals, index](const Agent3D::Arrival& arrival) { arrivals[index] += arrival.partial ? 100 : 1; }));
+        ASSERT_TRUE(guards.back().walkTo(kChest));
+    }
+
+    for (int frame = 0; frame < static_cast<int>(12.0 / kStep); ++frame) {
+        if (arrivals[1] == 0) {
+            static_cast<void>(guards[1].walkTo(kChest));
+        }
+
+        app.frames(1, kStep);
+    }
+
+    EXPECT_EQ(arrivals, std::vector<int>(6, 1));
+}
+
+// An agent that arrived beside the one on its target goes on to the target when the app asks again once the place is free.
+TEST_F(AgentComponent3DTest, GoesOnToItsTargetOnceTheOthersLeft) {
+    const Agent3D first = addAgent({-3.0F, 0.0F, 0.0F}, {{"maxSpeed", 5.0F}});
+    ASSERT_TRUE(first.walkTo({}));
+    run(2.0);
+    ASSERT_FALSE(first.getTarget().has_value());
+
+    const Agent3D second = addAgent({-10.0F, 0.0F, 0.0F}, {{"maxSpeed", 5.0F}});
+    int arrivals = 0;
+    const core::Connection connection = second.onArrive([&arrivals](const Agent3D::Arrival& arrival) { arrivals += arrival.partial ? 100 : 1; });
+    ASSERT_TRUE(second.walkTo({}));
+    run(6.0);
+    ASSERT_EQ(arrivals, 1);
+    EXPECT_GT(math::Vec2(getNode(second).getWorldPosition().x, getNode(second).getWorldPosition().z).getLength(), 0.15F * 2.0F);
+
+    ASSERT_TRUE(first.walkTo({12.0F, 0.0F, 0.0F}));
+    run(3.0);
+    ASSERT_TRUE(second.walkTo({}));
+    run(3.0);
+    EXPECT_EQ(arrivals, 2);
+    EXPECT_LT(math::Vec2(getNode(second).getWorldPosition().x, getNode(second).getWorldPosition().z).getLength(), 0.15F);
+}
+
+// Two agents side by side whose walk to one place hardly moves, far from it, go on walking instead of telling that they arrived.
+TEST_F(AgentComponent3DTest, NeverArrivesFarFromItsTargetBesideAnotherAgent) {
+    const std::vector<Agent3D> walkers{addAgent({-10.0F, 0.0F, 0.0F}, {{"maxSpeed", 0.01F}}), addAgent({-11.5F, 0.0F, 0.0F}, {{"maxSpeed", 0.01F}})};
+    std::vector<core::Connection> connections;
+    int arrivals = 0;
+    for (const Agent3D& walker : walkers) {
+        connections.push_back(walker.onArrive([&arrivals](const Agent3D::Arrival&) { ++arrivals; }));
+        ASSERT_TRUE(walker.walkTo({15.0F, 0.0F, 0.0F}));
+    }
+
+    run(3.0);
+    EXPECT_EQ(arrivals, 0);
+    EXPECT_TRUE(walkers.front().getTarget().has_value());
+}
+
+// An agent that a queue holds up far from its target waits there and goes on once the way is free.
+TEST_F(AgentComponent3DTest, WaitsBehindAnAgentThatStandsInItsWay) {
+    const Agent3D walker = addAgent({-10.0F, 0.0F, 0.0F}, {{"maxSpeed", 5.0F}});
+    int arrivals = 0;
+    const core::Connection connection = walker.onArrive([&arrivals](const Agent3D::Arrival&) { ++arrivals; });
+    ASSERT_TRUE(walker.walkTo({15.0F, 0.0F, -6.0F}));
+    run(0.5);
+    const Agent3D blocker = addAgent(getNode(walker).getWorldPosition(), {{"maxSpeed", 5.0F}});
+    run(1.0);
+    EXPECT_EQ(arrivals, 0);
+    run(10.0);
+    EXPECT_EQ(arrivals, 1);
+
+    // The mesh lies a little over the ground, so only the way along it counts.
+    const math::Vec3 stands = getNode(walker).getWorldPosition();
+    EXPECT_NEAR(stands.x, 15.0F, 0.15F);
+    EXPECT_NEAR(stands.z, -6.0F, 0.15F);
 }
 
 // The app moves the node of an agent, takes the node off and puts it back, and the agent goes on to its target from where its node is.
