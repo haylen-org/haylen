@@ -12,12 +12,15 @@
 #include "haylen/3d/graphics/Quality3D.hpp"
 #include "haylen/3d/graphics/QualityAdaptation3D.hpp"
 #include "haylen/3d/graphics/RenderSettings3D.hpp"
+#include "haylen/3d/graphics/RenderWorld3D.hpp"
 #include "haylen/3d/graphics/Renderer3D.hpp"
 #include "haylen/3d/lighting/Light3D.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Json.hpp"
 #include "haylen/core/JsonReader.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/gpu/Device.hpp"
+#include "support/DrawingScene.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::graphics3d {
@@ -101,17 +104,28 @@ TEST_F(RenderSettings3DTest, StartsWithTheQualityThatSuitsTheDevice) {
     }
 }
 
-// The pace that the app asks for is no sign of a slow GPU: 30 frames in a second by its own cap, or frames that draw only what changed. The same rare frames without that wish shrink the views, until the whole size comes back because no smaller one brought the null device a better pace.
+// The pace that the app asks for is no sign of a slow GPU: 30 frames in a second by its own cap, or frames that draw only what changed. The same rare frames without that wish shrink the views, until the whole size comes back because no smaller one brought the null device a better pace. An app that draws no view of 3D keeps the quality however late its frames come.
 TEST_F(RenderSettings3DTest, HoldsThePaceOfTheFramesAgainstTheOneThatTheAppAsksFor) {
     struct Case {
         const char* window = "";
         double seconds = 0.0;
+        bool draws = true;
         bool shrinks = false;
     };
 
-    for (const Case& sample : {Case{R"({"frameRate": 30})", 1.0 / 30.0, false}, Case{R"({"redraw": "onChange"})", 1.0 / 60.0, false}, Case{"{}", 1.0 / 30.0, true}}) {
+    for (const Case& sample : {Case{R"({"frameRate": 30})", 1.0 / 30.0, true, false}, Case{R"({"redraw": "onChange"})", 1.0 / 60.0, true, false}, Case{"{}", 1.0 / 30.0, true, true}, Case{"{}", 1.0 / 30.0, false, false}}) {
         test::EngineFixture fixture({{"haylen.json", std::string(R"({"window": )") + sample.window + "}"}});
-        const Renderer3D& renderer = fixture.engine().getService<Renderer3D>();
+        ASSERT_TRUE(fixture.readShaders3D());
+        Renderer3D& renderer = fixture.engine().getService<Renderer3D>();
+        const auto world = std::make_shared<RenderWorld3D>();
+        // clang-format off
+        fixture.engine().getService<core::SceneManager>().replace(std::make_shared<test::DrawingScene>([&renderer, &world, &sample](core::Engine&) {
+            if (sample.draws) {
+                renderer.render(world, Camera3D{});
+            }
+        }));
+        // clang-format on
+
         bool shrank = false;
         for (int frame = 0; frame < 200; ++frame) {
             fixture.frames(1, sample.seconds);
@@ -120,7 +134,7 @@ TEST_F(RenderSettings3DTest, HoldsThePaceOfTheFramesAgainstTheOneThatTheAppAsksF
             shrank = shrank || adaptation->resolutionScale < 1.0F;
         }
 
-        EXPECT_EQ(shrank, sample.shrinks) << sample.window << ' ' << sample.seconds;
+        EXPECT_EQ(shrank, sample.shrinks) << sample.window << ' ' << sample.seconds << ' ' << sample.draws;
     }
 }
 

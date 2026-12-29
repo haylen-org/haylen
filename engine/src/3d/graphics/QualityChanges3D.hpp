@@ -57,6 +57,9 @@ class QualityChanges3D final {
     ViewPreparations3D& viewPreparations;
     QualityController3D qualityController;
     QualityController3D::Uses qualityUses;
+
+    // Whether the last frame drew a view of 3D, whose time alone tells of the quality.
+    bool drewViews = false;
 };
 
 } // namespace haylen::graphics3d

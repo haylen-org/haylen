@@ -675,7 +675,7 @@ Where the size of the area is not a whole number of times the size of the view, 
 
 ### Adaptive quality
 
-A scene costs more in some moments than in others, such as an explosion that covers the screen, and a phone gets slower as it gets hot. The adaptive quality keeps the frame rate through both: it measures the time that the GPU takes for each frame, gives up a little of the [quality](#quality) while that time passes a budget and the frames come late, and takes it back once there is room. It is on from the start of every app, so a game that is too heavy for a modest phone, a TV box or a 4K screen stays smooth without any work of the app. A device with room to spare draws the whole quality. An app that wants the same image at any cost turns it off:
+A scene costs more in some moments than in others, such as an explosion that covers the screen, and a phone gets slower as it gets hot. The adaptive quality keeps the frame rate through both: it measures the time that the GPU takes for each frame, gives up a little of the [quality](#quality) while that time passes a budget and the frames come late, and takes it back once there is room. It is on from the start of every app, so a game that is too heavy for a modest phone, a TV box or a 4K screen stays smooth without any work of the app. A device with room to spare draws the whole quality, and frames that draw no view of 3D change nothing, however late they come. An app that wants the same image at any cost turns it off:
 
 ```json
 {

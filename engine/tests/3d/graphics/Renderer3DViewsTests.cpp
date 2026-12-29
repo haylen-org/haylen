@@ -337,19 +337,31 @@ TEST_F(Renderer3DViewsTest, FollowsTheFrameRateOfARunningXrSessionInTheAdaptiveQ
     core::Engine& engine = fixture.engine();
     getGpu().measureFrames(0.016);
     getRenderer().setQuality({.adaptive = Quality3D::Adaptive{}});
+
+    std::shared_ptr<xr::Session> session;
+    // clang-format off
+    drawEachFrame([this, &session](core::Engine&) {
+        if (session != nullptr) {
+            getRenderer().renderSession(world, *session, group);
+        } else {
+            getRenderer().render(world, group);
+        }
+    });
+    // clang-format on
     fixture.frames(20, kPassed);
+    EXPECT_EQ(getRenderer().getStats().views, 1U);
     ASSERT_TRUE(getRenderer().getQualityAdaptation().has_value());
     EXPECT_EQ(getRenderer().getQualityAdaptation()->resolutionScale, 1.0F);
 
     runtime.grant(xr::Session::Mode::ImmersiveVr);
     engine.getClient<xr::RuntimesClient>().add(runtime.getClient(), test::Owners::make(engine));
-    std::shared_ptr<xr::Session> session;
     engine.getService<xr::Xr>().requestSession({.mode = xr::Session::Mode::ImmersiveVr}, {}, [&session](xr::Xr::Opening opening) { session = opening.session; });
     test::TestXrRuntime::Session* provided = runtime.getSession();
     ASSERT_NE(provided, nullptr);
     provided->report(xr::Session::State::Ready);
     provided->report(xr::Session::State::Focused);
     fixture.frames(20, kPassed);
+    EXPECT_EQ(getRenderer().getStats().views, 2U);
     EXPECT_LT(getRenderer().getQualityAdaptation()->resolutionScale, 1.0F);
     EXPECT_EQ(engine.getError(), nullptr);
 }

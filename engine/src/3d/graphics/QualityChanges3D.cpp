@@ -129,6 +129,7 @@ std::string_view QualityChanges3D::describeReason() const noexcept {
 
 // What the views of the frame drew by the values of the quality, which tells the next frame the steps that would save something. A tile of the smallest side has no texels to give.
 void QualityChanges3D::noteUses() noexcept {
+    drewViews = shared.viewCount > 0;
     qualityUses = {.reflectionProbes = shared.quality.reflectionProbes.facesPerFrame > 1 && reflectionProbes.isFollowingQuality()};
     const std::span<const ShadowCache3D::Entry> entries = shadowCache.getEntries();
     for (std::size_t index = 0; index < shared.viewCount; ++index) {
@@ -159,13 +160,15 @@ void QualityChanges3D::setHeat(platform::ThermalState thermal, bool powerSaving)
     qualityController.setHeat(thermal, powerSaving);
 }
 
+// A late frame that drew no view of 3D says nothing about the views, so it counts as a frame without time, after which the views still start at the size of the screen.
 void QualityChanges3D::setGpuTime(const std::optional<gpu::Device::GpuFrameTime>& time, double interval, double work) {
+    const bool drew = std::exchange(drewViews, false);
     shared.gpuTime = time;
     shared.frameInterval = interval;
-    if (time) {
+    if (time && drew) {
         qualityController.addFrame(*time, interval, static_cast<double>(shared.frameSeconds), qualityUses);
     } else if (!shared.device.getGpu().getCapabilities().gpuTiming) {
-        qualityController.addPace({.interval = interval, .passed = static_cast<double>(shared.frameSeconds), .work = work, .density = shared.pixelsPerPoint}, qualityUses);
+        qualityController.addPace({.interval = interval, .passed = drew ? static_cast<double>(shared.frameSeconds) : 0.0, .work = work, .density = shared.pixelsPerPoint}, qualityUses);
     }
 
     takeAdaptation();
