@@ -153,7 +153,7 @@ void Vehicle2D::update(float) {
     if (!isOnGround()) {
         if (forward != 0.0F) {
             // The throttle lifts the nose in the air, which turns the chassis counter-clockwise on screen.
-            body.applyTorque(-forward * options.airControl * body.getInertia(), true);
+            body.applyTorque(-forward * options.airControl * body.getInertia());
         }
 
         return;
@@ -173,8 +173,8 @@ void Vehicle2D::update(float) {
         const float sign = index == 1 ? 1.0F : -1.0F;
         const math::Vec2 push = axis * (sign * force);
         const math::Vec2 anchor = simulation.toWorldPoint(body.getId(), axles[index]);
-        body.applyForce(-push, anchor, true);
-        wheels[index].applyForce(push, std::nullopt, true);
+        body.applyForce(-push, anchor);
+        wheels[index].applyForce(push);
     }
 }
 

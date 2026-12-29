@@ -54,16 +54,13 @@ void Body2DBinding::pushDataSlot(lua_State* L, std::uint64_t id) {
 }
 
 // Reads the trailing options `{wake}` of a force or a torque, which wake the body unless they say otherwise.
-bool Body2DBinding::readWake(lua_State* L, int index) {
-    bool wake = true;
-    if (lua_isnoneornil(L, index)) {
-        return wake;
+haylen::physics2d::Body2D::PushOptions Body2DBinding::readPush(lua_State* L, int index) {
+    haylen::physics2d::Body2D::PushOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kPushFields})) {
+        fields->read("wake", options.wake);
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kPushFields});
-    fields.read("wake", wake);
-    return wake;
+    return options;
 }
 
 std::size_t Body2DBinding::checkChild(lua_State* L, const haylen::physics2d::Body2D& body, int index) {
@@ -333,7 +330,7 @@ int Body2DBinding::setData(lua_State* L) {
 // Pushes the body with `applyForce(force[, point][, {wake}])`, at the world point when the call names one.
 int Body2DBinding::applyForce(lua_State* L) {
     haylen::physics2d::Body2D& body = check(L);
-    body.applyForce(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<std::optional<haylen::math::Vec2>>(L, 3), readWake(L, 4));
+    body.applyForce(lua::Stack::read<haylen::math::Vec2>(L, 2), lua::Stack::read<std::optional<haylen::math::Vec2>>(L, 3), readPush(L, 4));
     return 0;
 }
 
@@ -344,7 +341,7 @@ int Body2DBinding::applyImpulse(lua_State* L) {
 }
 
 int Body2DBinding::applyTorque(lua_State* L) {
-    check(L).applyTorque(lua::Stack::read<float>(L, 2), readWake(L, 3));
+    check(L).applyTorque(lua::Stack::read<float>(L, 2), readPush(L, 3));
     return 0;
 }
 

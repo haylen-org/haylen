@@ -17,6 +17,8 @@
 
 namespace haylen::physics2d {
 
+const Body2D::PushOptions Body2D::kDefaultPush{};
+
 Body2D::Body2D(PhysicsWorld2D* owner, std::uint64_t handle) noexcept : world(owner), worldKey(owner != nullptr ? owner->key : 0), id(handle) {}
 
 void Body2D::describe(core::TypeBuilder<Body2D>& type) {
@@ -177,10 +179,10 @@ math::Vec2 Body2D::getWorldCenter() const {
     return checkedWorld().getSimulation().getBodyVector(id, Simulation2D::BodyVector::WorldCenter);
 }
 
-void Body2D::applyForce(math::Vec2 force, std::optional<math::Vec2> point, bool wake) {
+void Body2D::applyForce(math::Vec2 force, std::optional<math::Vec2> point, const PushOptions& options) {
     Simulation2D& simulation = checkedWorld().changeSimulation();
     ValueValidator2D::checkPush("force", force, point);
-    simulation.pushBody(id, Simulation2D::Push::Force, force, point, wake);
+    simulation.pushBody(id, Simulation2D::Push::Force, force, point, options.wake);
 }
 
 void Body2D::applyImpulse(math::Vec2 impulse, std::optional<math::Vec2> point) {
@@ -189,9 +191,9 @@ void Body2D::applyImpulse(math::Vec2 impulse, std::optional<math::Vec2> point) {
     simulation.pushBody(id, Simulation2D::Push::Impulse, impulse, point, true);
 }
 
-void Body2D::applyTorque(float torque, bool wake) {
+void Body2D::applyTorque(float torque, const PushOptions& options) {
     Simulation2D& simulation = checkedWorld().changeSimulation();
-    simulation.turnBody(id, Simulation2D::Push::Force, ValueValidator2D::checkBody("torque", torque), wake);
+    simulation.turnBody(id, Simulation2D::Push::Force, ValueValidator2D::checkBody("torque", torque), options.wake);
 }
 
 void Body2D::applyAngularImpulse(float impulse) {

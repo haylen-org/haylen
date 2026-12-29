@@ -115,8 +115,13 @@ class ParticleEmitter2D final {
     // Replaces the points of the polygon and polyline shapes, such as the path of a bolt that changes every frame.
     void setShapePoints(std::vector<math::Vec2> points);
 
+    // The categories of the bodies that the particles hit.
+    struct CollisionWorldOptions {
+        std::uint32_t mask = ~std::uint32_t{0};
+    };
+
     // Gives world collision the shapes of a physics world whose categories the mask holds, or none, and keeps the world alive while it uses it. The sub-emitters take the same.
-    void setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorld2D> world, std::uint32_t mask = ~std::uint32_t{0});
+    void setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorld2D> world, const CollisionWorldOptions& options = kDefaultCollisionWorld);
 
     // Gives field collision the shapes of a distance field in world coordinates, or none, and keeps the field alive while it uses it. The sub-emitters take the same. The particles read the field on the threads of the step, so it builds again only between steps.
     void setCollisionField(std::shared_ptr<const graphics2d::DistanceField2D> field);
@@ -129,6 +134,8 @@ class ParticleEmitter2D final {
     bool emitting = true;
 
   private:
+    static const CollisionWorldOptions kDefaultCollisionWorld;
+
     struct Particles {
         std::vector<math::Vec2> positions;
         std::vector<math::Vec2> velocities;

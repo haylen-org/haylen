@@ -93,7 +93,7 @@ template <typename Types> class BodiesService : public Types::BodiesProvider {
     }
 
     void applyForce(HaylenHandle world, HaylenHandle body, Vector force, const PushOptions& options) override {
-        change(world, body, [&](Body& pushed) { pushed.applyForce(force, getPoint(options), !options.keepsAsleep); });
+        change(world, body, [&](Body& pushed) { pushed.applyForce(force, getPoint(options), {.wake = !options.keepsAsleep}); });
     }
 
     void applyImpulse(HaylenHandle world, HaylenHandle body, Vector impulse, const PushOptions& options) override {
@@ -101,7 +101,7 @@ template <typename Types> class BodiesService : public Types::BodiesProvider {
     }
 
     void applyTorque(HaylenHandle world, HaylenHandle body, Turn torque, const PushOptions& options) override {
-        change(world, body, [&](Body& turned) { turned.applyTorque(torque, !options.keepsAsleep); });
+        change(world, body, [&](Body& turned) { turned.applyTorque(torque, {.wake = !options.keepsAsleep}); });
     }
 
     void applyAngularImpulse(HaylenHandle world, HaylenHandle body, Turn impulse) override {

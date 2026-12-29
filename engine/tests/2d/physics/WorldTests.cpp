@@ -61,13 +61,13 @@ TEST_F(World2DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
     Body2D crate = world.addBody({.shape = box({32.0F, 32.0F}), .position = {0.0F, 374.0F}});
 
     for (int step = 0; step < 180; ++step) {
-        crate.applyForce({0.0F, crate.getMass() * 100.0F}, std::nullopt, false);
+        crate.applyForce({0.0F, crate.getMass() * 100.0F}, std::nullopt, {.wake = false});
         world.step(1.0F / 60.0F);
     }
 
     ASSERT_FALSE(crate.isAwake());
-    crate.applyForce({crate.getMass() * 5000.0F, 0.0F}, std::nullopt, false);
-    crate.applyTorque(crate.getInertia() * 50.0F, false);
+    crate.applyForce({crate.getMass() * 5000.0F, 0.0F}, std::nullopt, {.wake = false});
+    crate.applyTorque(crate.getInertia() * 50.0F, {.wake = false});
     world.step(1.0F / 60.0F);
     EXPECT_FALSE(crate.isAwake());
     EXPECT_EQ(crate.getLinearVelocity(), haylen::math::Vec2{});

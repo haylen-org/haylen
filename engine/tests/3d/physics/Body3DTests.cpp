@@ -566,13 +566,13 @@ TEST_F(PhysicsBody3DTest, PushesWithoutWakingWhenTheForceOrTorqueSaysSo) {
     addFloor(world);
     Body3D resting = world.addBody({.shape = ball, .position = {0.0F, 0.25F, 0.0F}});
     for (int step = 0; step < 120; ++step) {
-        resting.applyForce({0.0F, -5.0F, 0.0F}, std::nullopt, false);
+        resting.applyForce({0.0F, -5.0F, 0.0F}, std::nullopt, {.wake = false});
         world.step(kStep);
     }
 
     ASSERT_FALSE(resting.isAwake());
-    resting.applyForce({50.0F, 0.0F, 0.0F}, std::nullopt, false);
-    resting.applyTorque({0.0F, 50.0F, 0.0F}, false);
+    resting.applyForce({50.0F, 0.0F, 0.0F}, std::nullopt, {.wake = false});
+    resting.applyTorque({0.0F, 50.0F, 0.0F}, {.wake = false});
     world.step(kStep);
     EXPECT_FALSE(resting.isAwake());
     EXPECT_TRUE(resting.getLinearVelocity().isZero());

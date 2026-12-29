@@ -198,13 +198,13 @@ int Articulation3DBinding::setJointTarget(lua_State* L) {
 // Pushes a link in the next step with `articulation:applyForce(index, force[, point][, {wake}])`, at the world point when the call names one.
 int Articulation3DBinding::applyForce(lua_State* L) {
     Articulation& articulation = check(L);
-    articulation.applyForce(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 4), Body3DBinding::readWake(L, 5));
+    articulation.applyForce(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 4), Body3DBinding::readPush(L, 5));
     return 0;
 }
 
 int Articulation3DBinding::applyTorque(lua_State* L) {
     Articulation& articulation = check(L);
-    articulation.applyTorque(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), Body3DBinding::readWake(L, 4));
+    articulation.applyTorque(readLinkIndex(L, 2, articulation), lua::Stack::read<haylen::math::Vec3>(L, 3), Body3DBinding::readPush(L, 4));
     return 0;
 }
 

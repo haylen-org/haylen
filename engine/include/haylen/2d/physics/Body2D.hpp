@@ -135,10 +135,14 @@ class Body2D final {
     void setInertia(float value);
     [[nodiscard]] math::Vec2 getWorldCenter() const;
 
-    // A force or torque that does not wake the body acts only while it is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, while one that wakes it starts the timer again.
-    void applyForce(math::Vec2 force, std::optional<math::Vec2> point = std::nullopt, bool wake = true);
+    // A push that does not wake the body acts only while it is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, while one that wakes it starts the timer again.
+    struct PushOptions {
+        bool wake = true;
+    };
+
+    void applyForce(math::Vec2 force, std::optional<math::Vec2> point = std::nullopt, const PushOptions& options = kDefaultPush);
     void applyImpulse(math::Vec2 impulse, std::optional<math::Vec2> point = std::nullopt);
-    void applyTorque(float torque, bool wake = true);
+    void applyTorque(float torque, const PushOptions& options = kDefaultPush);
     void applyAngularImpulse(float impulse);
 
     [[nodiscard]] float getLinearDamping() const;
@@ -218,6 +222,8 @@ class Body2D final {
     }
 
   private:
+    static const PushOptions kDefaultPush;
+
     // Returns the world of a live body. Throws `std::logic_error` once the world or the body was destroyed.
     [[nodiscard]] PhysicsWorld2D& checkedWorld() const;
     // Returns the children of the compound of the body, which a body without a shape has none of. Throws `std::logic_error` for a shape of another kind.

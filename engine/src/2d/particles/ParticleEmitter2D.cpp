@@ -26,6 +26,8 @@
 
 namespace haylen::particles2d {
 
+const ParticleEmitter2D::CollisionWorldOptions ParticleEmitter2D::kDefaultCollisionWorld{};
+
 debug::ObjectCounter& ParticleEmitter2D::emitterCounter = *new debug::ObjectCounter("ParticleEmitter", debug::ObjectCounter::Kind::Native);
 debug::ObjectCounter& ParticleEmitter2D::particleCounter = *new debug::ObjectCounter("Particle", debug::ObjectCounter::Kind::Native);
 
@@ -470,7 +472,7 @@ void ParticleEmitter2D::prepareSubEmitters(const std::vector<EmitterConfig2D::Su
         made->emitting = false;
         made->inheritsColor = sub.inheritColor;
         made->prepare();
-        made->setCollisionWorld(collisionWorld, collisionMask);
+        made->setCollisionWorld(collisionWorld, {.mask = collisionMask});
         made->setCollisionField(collisionField);
         kept[index] = std::move(made);
     }
@@ -564,19 +566,19 @@ void ParticleEmitter2D::requireWorld(const physics2d::PhysicsWorld2D& world, boo
     }
 }
 
-void ParticleEmitter2D::setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorld2D> world, std::uint32_t mask) {
+void ParticleEmitter2D::setCollisionWorld(std::shared_ptr<physics2d::PhysicsWorld2D> world, const CollisionWorldOptions& options) {
     if (world && config.collision.type == EmitterConfig2D::Collision::Type::World) {
         requireWorld(*world, gpuParticles != nullptr);
     }
 
     collisionWorld = std::move(world);
-    collisionMask = mask;
+    collisionMask = options.mask;
     if (gpuParticles) {
         gpuParticles->setCollisionWorld(collisionWorld.get(), collisionMask);
     }
 
     for (const std::unique_ptr<ParticleEmitter2D>& child : children) {
-        child->setCollisionWorld(collisionWorld, mask);
+        child->setCollisionWorld(collisionWorld, options);
     }
 }
 

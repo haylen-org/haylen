@@ -11,6 +11,8 @@
 
 namespace haylen::physics3d {
 
+const Body3D::PushOptions Body3D::kDefaultPush{};
+
 void Body3D::describe(core::TypeBuilder<Body3D>& type) {
     const core::TypeDescriptor::Flags kept{.serialize = true, .inspect = true};
     const core::TypeDescriptor::Flags moving{.serialize = true, .animate = true, .inspect = true};
@@ -319,14 +321,14 @@ math::Vec3 Body3D::getVelocityAt(math::Vec3 point) const {
     return simulation.getVelocityAt(id, point);
 }
 
-void Body3D::applyForce(math::Vec3 force, std::optional<math::Vec3> point, bool wake) {
+void Body3D::applyForce(math::Vec3 force, std::optional<math::Vec3> point, const PushOptions& options) {
     requireDynamic("takes forces");
     requireFinite("force", force);
     if (point) {
         requireFinite("point", *point);
     }
 
-    world->changeSimulation().pushBody(id, Push::Force, force, point, wake);
+    world->changeSimulation().pushBody(id, Push::Force, force, point, options.wake);
 }
 
 void Body3D::applyImpulse(math::Vec3 impulse, std::optional<math::Vec3> point) {
@@ -339,10 +341,10 @@ void Body3D::applyImpulse(math::Vec3 impulse, std::optional<math::Vec3> point) {
     world->changeSimulation().pushBody(id, Push::Impulse, impulse, point, true);
 }
 
-void Body3D::applyTorque(math::Vec3 torque, bool wake) {
+void Body3D::applyTorque(math::Vec3 torque, const PushOptions& options) {
     requireDynamic("takes torques");
     requireFinite("torque", torque);
-    world->changeSimulation().pushBody(id, Push::Torque, torque, std::nullopt, wake);
+    world->changeSimulation().pushBody(id, Push::Torque, torque, std::nullopt, options.wake);
 }
 
 void Body3D::applyAngularImpulse(math::Vec3 impulse) {
@@ -351,7 +353,7 @@ void Body3D::applyAngularImpulse(math::Vec3 impulse) {
     world->changeSimulation().pushBody(id, Push::AngularImpulse, impulse, std::nullopt, true);
 }
 
-bool Body3D::applyBuoyancy(const Water& water, float seconds, bool wake) {
+bool Body3D::applyBuoyancy(const Water& water, float seconds, const PushOptions& options) {
     requireDynamic("floats");
     requireFinite("surface", water.surface);
     requireFinite("flow", water.flow);
@@ -368,7 +370,7 @@ bool Body3D::applyBuoyancy(const Water& water, float seconds, bool wake) {
 
     PhysicsWorld3D& owner = checkedWorld();
     const Water level{.surface = water.surface, .normal = water.normal.getNormalized(), .buoyancy = water.buoyancy, .linearDrag = water.linearDrag, .angularDrag = water.angularDrag, .flow = water.flow};
-    return owner.changeSimulation().applyBuoyancy(id, level, owner.getGravity(), seconds, wake);
+    return owner.changeSimulation().applyBuoyancy(id, level, owner.getGravity(), seconds, options.wake);
 }
 
 float Body3D::getMass() const {

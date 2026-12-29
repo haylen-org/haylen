@@ -218,14 +218,19 @@ class Body3D final {
     // Returns the velocity of a world point that moves with the body, with the spin of the body, such as the speed of the ground under the feet of a character.
     [[nodiscard]] math::Vec3 getVelocityAt(math::Vec3 point) const;
 
-    // A force or impulse at a world point also turns the body, and one without a point acts at the center of mass. Forces and torques act over the next step. A force or torque that does not wake the body acts only while it is awake and leaves its sleep timer running, so a body that a field pushes still falls asleep, while one that wakes it starts the timer again. Throws `std::logic_error` unless the body is dynamic.
-    void applyForce(math::Vec3 force, std::optional<math::Vec3> point = std::nullopt, bool wake = true);
+    // A push that does not wake the body acts only while it is awake and leaves its sleep timer running, so a body that a steady push holds at rest still falls asleep, while one that wakes it starts the timer again.
+    struct PushOptions {
+        bool wake = true;
+    };
+
+    // A force or impulse at a world point also turns the body, and one without a point acts at the center of mass. Forces and torques act over the next step. Throws `std::logic_error` unless the body is dynamic.
+    void applyForce(math::Vec3 force, std::optional<math::Vec3> point = std::nullopt, const PushOptions& options = kDefaultPush);
     void applyImpulse(math::Vec3 impulse, std::optional<math::Vec3> point = std::nullopt);
-    void applyTorque(math::Vec3 torque, bool wake = true);
+    void applyTorque(math::Vec3 torque, const PushOptions& options = kDefaultPush);
     void applyAngularImpulse(math::Vec3 impulse);
 
     // Floats the body in the water for the next step of `seconds`, under the gravity of the world, with the volume of it under the surface, and tells whether it floated the body, which it does when any of it lies under the surface. Water that does not wake the body floats it only while it is awake and leaves its sleep timer running, as a force that does not wake does, so a body that floats in still water falls asleep. Throws `std::logic_error` unless the body is dynamic, and `std::invalid_argument` for values that are not finite, a normal of zero, a negative buoyancy or drag or a time that is not positive.
-    bool applyBuoyancy(const Water& water, float seconds, bool wake = true);
+    bool applyBuoyancy(const Water& water, float seconds, const PushOptions& options = kDefaultPush);
 
     // The mass in kilograms, the inertia around the center of mass along the axes of the body and the center of mass in the space of the body. Setting the mass alone scales the inertia with it, and `resetMass` takes every one from the shape and its density again. Throws `std::invalid_argument` for a mass or inertia that is not positive and finite.
     [[nodiscard]] float getMass() const;
@@ -318,6 +323,8 @@ class Body3D final {
     }
 
   private:
+    static const PushOptions kDefaultPush;
+
     // A rotation may be off a length of one by this much.
     static constexpr float kRotationTolerance = 1.0e-3F;
 

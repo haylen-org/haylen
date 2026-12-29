@@ -360,13 +360,13 @@ void Articulation3D::setJointTarget(std::size_t index, const math::Quat& value) 
     wake();
 }
 
-void Articulation3D::applyForce(std::size_t index, math::Vec3 force, std::optional<math::Vec3> point, bool wakes) {
+void Articulation3D::applyForce(std::size_t index, math::Vec3 force, std::optional<math::Vec3> point, const Body3D::PushOptions& push) {
     requireLink(index);
     if (!force.isFinite() || (point && !point->isFinite())) {
         throw std::invalid_argument("The force on a link of a 3D articulation and its point must be vectors of finite numbers.");
     }
 
-    if (wakes) {
+    if (push.wake) {
         wake();
     }
 
@@ -375,13 +375,13 @@ void Articulation3D::applyForce(std::size_t index, math::Vec3 force, std::option
     }
 }
 
-void Articulation3D::applyTorque(std::size_t index, math::Vec3 torque, bool wakes) {
+void Articulation3D::applyTorque(std::size_t index, math::Vec3 torque, const Body3D::PushOptions& push) {
     requireLink(index);
     if (!torque.isFinite()) {
         throw std::invalid_argument("The torque on a link of a 3D articulation must be a vector of finite numbers.");
     }
 
-    if (wakes) {
+    if (push.wake) {
         wake();
     }
 

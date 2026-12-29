@@ -305,7 +305,7 @@ void ForceField3D::actOn(Body3D& body, float deltaSeconds) {
         const float bodyDensity = volume > 0.0F ? body.getMass() / volume : 0.0F;
         const float buoyancy = bodyDensity > 0.0F ? options.density / bodyDensity : 0.0F;
         const Body3D::Water water{.surface = surface.point, .normal = surface.normal, .buoyancy = buoyancy, .linearDrag = options.linearDrag, .angularDrag = options.angularDrag, .flow = surface.velocity};
-        bodyCount += body.applyBuoyancy(water, deltaSeconds, false) ? 1U : 0U;
+        bodyCount += body.applyBuoyancy(water, deltaSeconds, {.wake = false}) ? 1U : 0U;
         return;
     }
 
@@ -318,7 +318,7 @@ void ForceField3D::actOn(Body3D& body, float deltaSeconds) {
     }
 
     if (!force.isZero()) {
-        body.applyForce(force, std::nullopt, false);
+        body.applyForce(force, std::nullopt, {.wake = false});
     }
 
     if (options.linearDrag > 0.0F) {

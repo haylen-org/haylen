@@ -30,7 +30,7 @@ class Body2DBinding final {
 
     // Pushes the data table of the world that owns the body at index 1 and the key of the body.
     static void pushDataSlot(lua_State* L, std::uint64_t id);
-    [[nodiscard]] static bool readWake(lua_State* L, int index);
+    [[nodiscard]] static haylen::physics2d::Body2D::PushOptions readPush(lua_State* L, int index);
     [[nodiscard]] static std::size_t checkChild(lua_State* L, const haylen::physics2d::Body2D& body, int index);
 
     static int isValid(lua_State* L);

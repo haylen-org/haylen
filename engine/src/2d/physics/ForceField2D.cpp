@@ -292,10 +292,10 @@ void ForceField2D::push(Body2D body) {
     const float mass = body.getMass();
     math::Vec2 force = options.acceleration ? pull * mass : pull;
     force -= (body.getLinearVelocity() - options.flow) * (options.linearDrag * mass);
-    body.applyForce(force, std::nullopt, false);
+    body.applyForce(force, std::nullopt, {.wake = false});
 
     if (options.angularDrag > 0.0F) {
-        body.applyTorque(-options.angularDrag * body.getInertia() * body.getAngularVelocity(), false);
+        body.applyTorque(-options.angularDrag * body.getInertia() * body.getAngularVelocity(), {.wake = false});
     }
 }
 
@@ -317,12 +317,12 @@ void ForceField2D::floatShape(Body2D body, const Simulation2D::Part& part, float
     const math::Vec2 centroid = math::Geometry2D::centroid(submerged);
     math::Vec2 force = world.getGravity() * -displaced;
     force -= (body.getVelocityAt(centroid) - options.flow) * (options.linearDrag * displaced * dragShare);
-    body.applyForce(force, centroid, false);
+    body.applyForce(force, centroid, {.wake = false});
 
     if (options.angularDrag > 0.0F) {
         const float share = wet / std::abs(math::Geometry2D::signedArea(outline));
         const float slowing = std::min(options.angularDrag, 1.0F / deltaSeconds) * share;
-        body.applyTorque(-slowing * body.getInertia() * body.getAngularVelocity(), false);
+        body.applyTorque(-slowing * body.getInertia() * body.getAngularVelocity(), {.wake = false});
     }
 }
 

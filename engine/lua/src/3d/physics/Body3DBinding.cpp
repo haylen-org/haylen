@@ -330,22 +330,19 @@ int Body3DBinding::moveTo(lua_State* L) {
     return 0;
 }
 
-bool Body3DBinding::readWake(lua_State* L, int index) {
-    bool wake = true;
-    if (lua_isnoneornil(L, index)) {
-        return wake;
+haylen::physics3d::Body3D::PushOptions Body3DBinding::readPush(lua_State* L, int index) {
+    haylen::physics3d::Body3D::PushOptions options;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {kPushFields})) {
+        fields->read("wake", options.wake);
     }
 
-    luaL_checktype(L, index, LUA_TTABLE);
-    const lua::Options fields(L, index, {kPushFields});
-    fields.read("wake", wake);
-    return wake;
+    return options;
 }
 
 // Pushes the body with `applyForce(force[, point][, {wake}])`, at the world point when the call names one.
 int Body3DBinding::applyForce(lua_State* L) {
     Body3D& body = check(L, 1);
-    body.applyForce(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 3), readWake(L, 4));
+    body.applyForce(lua::Stack::read<haylen::math::Vec3>(L, 2), lua::Stack::read<std::optional<haylen::math::Vec3>>(L, 3), readPush(L, 4));
     return 0;
 }
 
@@ -357,7 +354,7 @@ int Body3DBinding::applyImpulse(lua_State* L) {
 
 int Body3DBinding::applyTorque(lua_State* L) {
     Body3D& body = check(L, 1);
-    body.applyTorque(lua::Stack::read<haylen::math::Vec3>(L, 2), readWake(L, 3));
+    body.applyTorque(lua::Stack::read<haylen::math::Vec3>(L, 2), readPush(L, 3));
     return 0;
 }
 
@@ -379,7 +376,7 @@ int Body3DBinding::applyBuoyancy(lua_State* L) {
     fields.read("linearDrag", water.linearDrag);
     fields.read("angularDrag", water.angularDrag);
     fields.read("flow", water.flow);
-    lua::Stack::push(L, body.applyBuoyancy(water, lua::Stack::read<float>(L, 3), readWake(L, 4)));
+    lua::Stack::push(L, body.applyBuoyancy(water, lua::Stack::read<float>(L, 3), readPush(L, 4)));
     return 1;
 }
 

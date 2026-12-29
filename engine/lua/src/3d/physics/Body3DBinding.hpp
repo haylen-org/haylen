@@ -30,7 +30,7 @@ class Body3DBinding final {
     [[nodiscard]] static haylen::physics3d::Body3D& check(lua_State* L, int index);
 
     // Reads the trailing options `{wake}` of a force or a torque at the stack index, which wake what they push unless they say otherwise.
-    [[nodiscard]] static bool readWake(lua_State* L, int index);
+    [[nodiscard]] static haylen::physics3d::Body3D::PushOptions readPush(lua_State* L, int index);
 
   private:
     static constexpr std::array<std::string_view, 33> kOptionFields{"type", "shape", "position", "rotation", "linearVelocity", "angularVelocity", "motionQuality", "locks", "mass", "inertia", "centerOfMass", "linearDamping", "angularDamping", "gravityScale", "maxLinearSpeed", "maxAngularSpeed", "friction", "restitution", "frictionCombine", "restitutionCombine", "sleepEnabled", "sensor", "collideWithStatic", "enhancedInternalEdgeRemoval", "enabled", "category", "mask", "group", "contactEvents", "persistEvents", "hitEvents", "sensorEvents", "sleepEvents"};

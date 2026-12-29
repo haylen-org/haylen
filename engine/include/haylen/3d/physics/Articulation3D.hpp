@@ -109,8 +109,8 @@ class Articulation3D final : public WorldHelper3D {
     void setJointTarget(std::size_t index, const math::Quat& value);
 
     // Pushes a link in the next step with a force in newtons at a point of the world, or at its center of mass, or turns it with a torque in newton meters. A force or torque that does not wake the tree acts only while it is awake and leaves its sleep timer running, as on a body. Throws `std::out_of_range` for a link past the last one, `std::invalid_argument` for a value that is not finite and `std::logic_error` once the articulation is destroyed.
-    void applyForce(std::size_t index, math::Vec3 force, std::optional<math::Vec3> point = std::nullopt, bool wakes = true);
-    void applyTorque(std::size_t index, math::Vec3 torque, bool wakes = true);
+    void applyForce(std::size_t index, math::Vec3 force, std::optional<math::Vec3> point = std::nullopt, const Body3D::PushOptions& options = {});
+    void applyTorque(std::size_t index, math::Vec3 torque, const Body3D::PushOptions& options = {});
 
     // Where the root stands, its angular velocity and the velocity of its center of mass, as those of a body. Only a free root takes them, which the setters place at once and wake, so they throw `std::logic_error` for a root of another joint or once the articulation is destroyed, and `std::invalid_argument` for values that are not finite or a rotation without length.
     [[nodiscard]] Body3D::Transform getRootTransform() const;

@@ -913,7 +913,7 @@ int Particles2DBinding::emitterSetCollisionWorld(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    emitter.setCollisionWorld(world, mask);
+    emitter.setCollisionWorld(world, {.mask = mask});
     return 0;
 }
 

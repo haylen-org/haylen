@@ -391,7 +391,7 @@ TEST_F(Articulation3DTest, FallsAsleepOnceStillAndWakesWhenSomethingReachesIt) {
 
     ASSERT_FALSE(articulation.isAwake());
     const Body3D::Transform asleep = articulation.getRootTransform();
-    articulation.applyForce(0, {0.0F, 2000.0F, 0.0F}, std::nullopt, false);
+    articulation.applyForce(0, {0.0F, 2000.0F, 0.0F}, std::nullopt, {.wake = false});
     world.step(kStep);
     EXPECT_FALSE(articulation.isAwake());
     EXPECT_EQ(articulation.getRootTransform().position, asleep.position);
