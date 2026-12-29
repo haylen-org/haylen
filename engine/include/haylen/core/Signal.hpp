@@ -117,13 +117,12 @@ template <typename... Args> class Signal final {
         if (state->emitting == 0) {
             state->entries.clear();
         }
+
+        state->ended = state->entries.size();
     }
 
     [[nodiscard]] std::size_t size() const noexcept {
-        const auto live = [](const std::shared_ptr<Entry>& entry) { return entry->connected; };
-        const auto listed = std::count_if(state->entries.begin(), state->entries.end(), live);
-        const auto added = std::count_if(state->added.begin(), state->added.end(), live);
-        return static_cast<std::size_t>(listed + added);
+        return state->entries.size() + state->added.size() - state->ended;
     }
     [[nodiscard]] bool empty() const noexcept {
         return size() == 0;
@@ -199,9 +198,14 @@ template <typename... Args> class Signal final {
 
             connected = false;
 
+            // The slot goes with what it holds once the list is whole again, since it may own a connection of the same signal, while a slot that an emit may be running stays until that emit ends.
+            Slot leaving;
             if (const std::shared_ptr<State> owning = signal.lock()) {
-                owning->changed = true;
-                owning->compact();
+                if (owning->emitting == 0) {
+                    leaving = std::exchange(slot, {});
+                }
+
+                owning->countEnded();
             }
         }
         [[nodiscard]] bool isConnected() const noexcept override {
@@ -222,12 +226,29 @@ template <typename... Args> class Signal final {
         int emitting = 0;
         bool blocked = false;
 
-        // Whether a slot left or waits to join, so an emit of a signal that stays as it was only calls its slots.
+        // Whether a slot left or joined during an emit, so an emit of a signal that stays as it was only calls its slots.
         bool changed = false;
+
+        // How many slots of both lists disconnected and still stand in them.
+        std::size_t ended = 0;
+
+        // The slots that left outside an emit leave the list together once they are half of it, so thousands of listeners that end one after the other never walk it once each.
+        void countEnded() {
+            ++ended;
+            if (emitting > 0) {
+                changed = true;
+            } else if (ended * 2 >= entries.size()) {
+                changed = true;
+                compact();
+            }
+        }
 
         void dropEnded() {
             for (const std::shared_ptr<Entry>& entry : entries) {
-                entry->connected = entry->connected && !entry->owner.isEnded();
+                if (entry->connected && entry->owner.isEnded()) {
+                    entry->connected = false;
+                    ++ended;
+                }
             }
 
             changed = true;
@@ -241,6 +262,7 @@ template <typename... Args> class Signal final {
             }
 
             changed = false;
+            ended = 0;
 
             // The slots that leave go only once the list is whole again, since one that owns a connection of the same signal disconnects it as it goes.
             const auto kept = std::stable_partition(entries.begin(), entries.end(), [](const std::shared_ptr<Entry>& entry) { return entry->connected; });
@@ -277,9 +299,10 @@ template <typename... Args> class Signal final {
         return (std::is_copy_constructible_v<std::decay_t<Args>> && ...) && !((std::is_lvalue_reference_v<Args> && !std::is_const_v<std::remove_reference_t<Args>>) || ...);
     }
 
+    // The search starts at the end, where a slot of the priority of the last ones joins at once.
     static void insertByPriority(std::vector<std::shared_ptr<Entry>>& list, std::shared_ptr<Entry> entry) {
-        const auto position = std::find_if(list.begin(), list.end(), [&entry](const std::shared_ptr<Entry>& existing) { return existing->priority < entry->priority; });
-        list.insert(position, std::move(entry));
+        const auto before = std::find_if(list.rbegin(), list.rend(), [&entry](const std::shared_ptr<Entry>& existing) { return existing->priority >= entry->priority; });
+        list.insert(before.base(), std::move(entry));
     }
 
     // A once slot disconnects as it is called, so its queued call keeps it alive, while the queued calls of other slots are skipped once they disconnected.

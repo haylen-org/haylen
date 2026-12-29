@@ -13,6 +13,7 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/ScopedConnection.hpp"
 #include "haylen/core/Signal.hpp"
+#include "support/AllocationTracker.hpp"
 
 namespace haylen::core {
 
@@ -92,6 +93,53 @@ TEST(SignalTest, LetsGoOfSlotsThatOwnConnectionsOfTheSameSignal) {
     EXPECT_TRUE(signal.empty());
     signal.emit();
     EXPECT_EQ(calls, 11);
+}
+
+// Thousands of enemies listen for the end of a wave, and each one that dies lets go of what its listener holds at once, whatever the list of the signal keeps for later.
+TEST(SignalTest, EveryListenerLetsGoAsItEnds) {
+    Signal<> signal;
+    const auto held = std::make_shared<int>(0);
+    std::vector<Connection> connections;
+    for (int index = 0; index < 1000; ++index) {
+        connections.push_back(signal.connect([held] { ++*held; }));
+    }
+
+    for (std::size_t index = 0; index < connections.size(); index += 3) {
+        connections[index].disconnect();
+    }
+
+    EXPECT_EQ(signal.size(), 666U);
+    EXPECT_EQ(held.use_count(), 667);
+    signal.emit();
+    EXPECT_EQ(*held, 666);
+
+    const Connection late = signal.connect([held] { ++*held; }, {.priority = 1});
+    for (Connection& connection : connections) {
+        connection.disconnect();
+    }
+
+    EXPECT_EQ(signal.size(), 1U);
+    EXPECT_EQ(held.use_count(), 2);
+    signal.clear();
+    EXPECT_TRUE(signal.empty());
+    EXPECT_FALSE(late.isConnected());
+}
+
+// Listeners that leave one after the other move the list a few times and not once each, which the blocks that a move of the list takes show.
+TEST(SignalTest, ManyListenersLeaveWithoutMovingTheListForEach) {
+    Signal<> signal;
+    std::vector<Connection> connections;
+    for (int index = 0; index < 1000; ++index) {
+        connections.push_back(signal.connect([] {}));
+    }
+
+    const test::AllocationTracker tracker;
+    for (Connection& connection : connections) {
+        connection.disconnect();
+    }
+
+    EXPECT_LT(tracker.getAllocations(), 100U);
+    EXPECT_TRUE(signal.empty());
 }
 
 TEST(SignalTest, ConnectionsEndWithAClearOrTheSignal) {
