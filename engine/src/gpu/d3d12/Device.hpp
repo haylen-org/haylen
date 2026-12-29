@@ -401,7 +401,7 @@ class Device final : public gpu::Device {
     void submit(ID3D12GraphicsCommandList& list);
     [[nodiscard]] ID3D12GraphicsCommandList4& getTransferList();
     void moveInTransfers(ID3D12GraphicsCommandList4& list, BufferRecord& record, D3D12_RESOURCE_STATES state) const noexcept;
-    void waitFor(std::uint64_t value);
+    void waitFor(ID3D12Fence& passed, std::uint64_t value);
     void waitIdle();
     void release(std::uint64_t completedValue);
     void retire(Microsoft::WRL::ComPtr<IUnknown> object);

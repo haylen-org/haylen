@@ -18,14 +18,14 @@ ReadbackQueue::ReadbackQueue(const Context& owner) : context(owner) {
 
 ReadbackQueue::~ReadbackQueue() {
     for (const std::shared_ptr<Copy>& copy : copies) {
-        if (copy->fence != VK_NULL_HANDLE) {
-            context.getFunctions().vkWaitForFences(context.getDevice(), 1, &copy->fence, VK_TRUE, UINT64_MAX);
-        }
-
         release(*copy);
     }
 
     context.getFunctions().vkDestroyCommandPool(context.getDevice(), pool, nullptr);
+}
+
+bool ReadbackQueue::wait() const {
+    return std::ranges::all_of(copies, [this](const std::shared_ptr<Copy>& copy) { return copy->fence == VK_NULL_HANDLE || context.waitForFence(copy->fence) != VK_TIMEOUT; });
 }
 
 std::shared_ptr<ReadbackQueue::Copy> ReadbackQueue::start(const ImageSource& source) {

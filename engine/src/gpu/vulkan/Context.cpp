@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
 #include <format>
@@ -13,6 +14,7 @@
 #include <vector>
 
 #include "gpu/DriverIssues.hpp"
+#include "gpu/GpuWait.hpp"
 #include "gpu/vulkan/Conversions.hpp"
 #include "gpu/vulkan/HardwareBuffers.hpp"
 #include "gpu/vulkan/Instance.hpp"
@@ -536,6 +538,17 @@ bool Context::hasFormatFeatures(VkFormat format, VkFormatFeatureFlags features) 
     VkFormatProperties formatProperties{};
     vkGetPhysicalDeviceFormatProperties(physicalDevice, format, &formatProperties);
     return (formatProperties.optimalTilingFeatures & features) == features;
+}
+
+VkResult Context::waitForFence(VkFence fence) const {
+    VkResult result = VK_TIMEOUT;
+    // clang-format off
+    static_cast<void>(GpuWait::until([&](std::chrono::nanoseconds slice) {
+        result = getFunctions().vkWaitForFences(getDevice(), 1, &fence, VK_TRUE, static_cast<std::uint64_t>(slice.count()));
+        return result != VK_TIMEOUT;
+    }));
+    // clang-format on
+    return result;
 }
 
 void Context::check(VkResult result, std::string_view action) {

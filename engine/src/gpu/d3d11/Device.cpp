@@ -3,6 +3,7 @@
 #include <d3d11sdklayers.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -13,6 +14,7 @@
 
 #include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
+#include "gpu/GpuWait.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -1186,13 +1188,20 @@ void Device::openFrame() {
         context->Flush();
 
         HResult::check(fence->SetEventOnCompletion(value, fenceEvent.Get()), "wait for a frame of the GPU");
-        WaitForSingleObject(fenceEvent.Get(), INFINITE);
+        waitForEvent();
     }
 
     endFrames();
     collectQueries();
 
     timer->begin(*context.Get());
+}
+
+void Device::waitForEvent() noexcept {
+    if (!GpuWait::until([this](std::chrono::milliseconds slice) { return WaitForSingleObject(fenceEvent.Get(), static_cast<DWORD>(slice.count())) != WAIT_TIMEOUT; })) {
+        lost = true;
+        core::Log::error("{}", GpuWait::describeSilence());
+    }
 }
 
 // The producers of the video frames that the GPU no longer reads take their buffers back, in the order the device let go of them, and a removed device passes every value of the fence at once.
@@ -1215,7 +1224,7 @@ void Device::waitForFrames() noexcept {
     ++fenceValue;
     context->Flush();
     if (fence->GetCompletedValue() < fenceValue && SUCCEEDED(fence->SetEventOnCompletion(fenceValue, fenceEvent.Get()))) {
-        WaitForSingleObject(fenceEvent.Get(), INFINITE);
+        waitForEvent();
     }
 }
 

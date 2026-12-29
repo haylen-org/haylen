@@ -179,6 +179,9 @@ class Context final {
     // Throws the failure of a call of Vulkan as a sentence that names what failed.
     static void check(VkResult result, std::string_view action);
 
+    // Waits for the fence, and gives `VK_TIMEOUT` for a GPU that went silent.
+    [[nodiscard]] VkResult waitForFence(VkFence fence) const;
+
   private:
     struct Candidate {
         VkPhysicalDevice device = VK_NULL_HANDLE;

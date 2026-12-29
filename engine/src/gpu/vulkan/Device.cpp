@@ -17,6 +17,7 @@
 #include "gpu/BindingAccesses.hpp"
 #include "gpu/DriverIssues.hpp"
 #include "gpu/FrameHold.hpp"
+#include "gpu/GpuWait.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -304,13 +305,16 @@ std::uint8_t Device::getSampledCounts(VkFormat format, std::uint8_t sampleCounts
     return static_cast<std::uint8_t>(sampled & sampleCounts & ~1U);
 }
 
-// The device waits for the GPU and destroys what it made in the order its objects need: the ones that frames used, the frames, and the swapchains before the logical device.
+// The device waits for the GPU and destroys what it made in the order its objects need: the ones that frames used, the frames, and the swapchains before the logical device. A GPU that went silent is waited for no more, since it would hold the app for good.
 void Device::shutdown() noexcept {
     if (!context) {
         return;
     }
 
-    vk.vkDeviceWaitIdle(context->getDevice());
+    if (waitForWork()) {
+        vk.vkDeviceWaitIdle(context->getDevice());
+    }
+
     prepared->close();
     compiles.close();
     landPipelines();
@@ -687,7 +691,35 @@ void Device::markLost(VkResult result) {
     lost = true;
 }
 
+void Device::loseSilently() {
+    if (!lost) {
+        core::Log::error("{}", GpuWait::describeSilence());
+    }
+
+    lost = true;
+    silent = true;
+}
+
+// Vulkan gives the wait for an idle device no bound, so it follows the bounded waits for the frames and the readbacks, after which only the presents may still run.
+bool Device::waitForWork() {
+    if (silent) {
+        return false;
+    }
+
+    const bool finished = std::ranges::all_of(frames, [this](const Frame& frame) { return !frame.submitted || context->waitForFence(frame.fence) != VK_TIMEOUT; });
+    if (finished && readbacks.wait()) {
+        return true;
+    }
+
+    loseSilently();
+    return false;
+}
+
 void Device::waitIdle() {
+    if (!waitForWork()) {
+        return;
+    }
+
     const VkResult result = vk.vkDeviceWaitIdle(context->getDevice());
     if (result != VK_SUCCESS) {
         markLost(result);
@@ -919,7 +951,12 @@ void Device::waitForNextFrame() {
         return;
     }
 
-    const VkResult waited = vk.vkWaitForFences(context->getDevice(), 1, &frame.fence, VK_TRUE, UINT64_MAX);
+    const VkResult waited = context->waitForFence(frame.fence);
+    if (waited == VK_TIMEOUT) {
+        loseSilently();
+        return;
+    }
+
     if (waited != VK_SUCCESS) {
         markLost(waited);
         return;

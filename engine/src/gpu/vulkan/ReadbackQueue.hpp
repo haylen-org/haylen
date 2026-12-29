@@ -68,6 +68,9 @@ class ReadbackQueue final {
     // Whether a copy still runs on the GPU, which reads an image or a buffer that the device keeps until it finishes.
     [[nodiscard]] bool isCopying() const;
 
+    // Waits until the GPU finished the copies, and gives whether it did within the limit of a silent GPU.
+    [[nodiscard]] bool wait() const;
+
   private:
     [[nodiscard]] std::shared_ptr<Copy> open(VkDeviceSize size);
     void submit(const std::shared_ptr<Copy>& copy);

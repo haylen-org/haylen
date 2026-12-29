@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -16,6 +17,7 @@
 #include "core/WideText.hpp"
 #include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
+#include "gpu/GpuWait.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -540,22 +542,23 @@ D3D12_RESOURCE_BARRIER Device::makeTransition(ID3D12Resource* resource, D3D12_RE
     return barrier;
 }
 
-// A removed device passes every fence value at once, so no wait outlives it.
-void Device::waitFor(std::uint64_t value) {
-    if (fence->GetCompletedValue() >= value) {
+// A removed device passes every fence value at once, and one whose GPU went silent is waited for no more.
+void Device::waitFor(ID3D12Fence& passed, std::uint64_t value) {
+    if (lost || passed.GetCompletedValue() >= value || FAILED(passed.SetEventOnCompletion(value, fenceEvent.Get()))) {
         return;
     }
 
-    if (SUCCEEDED(fence->SetEventOnCompletion(value, fenceEvent.Get()))) {
-        WaitForSingleObject(fenceEvent.Get(), INFINITE);
+    if (!GpuWait::until([this](std::chrono::milliseconds slice) { return WaitForSingleObject(fenceEvent.Get(), static_cast<DWORD>(slice.count())) != WAIT_TIMEOUT; })) {
+        lost = true;
+        core::Log::error("{}", GpuWait::describeSilence());
     }
 }
 
 // The fence of the frames advances only with commits, which readbacks and released objects count on, so waiting for the queue to drain signals a fence of its own.
 void Device::waitIdle() {
     ++idleValue;
-    if (SUCCEEDED(queue->Signal(idleFence.Get(), idleValue)) && idleFence->GetCompletedValue() < idleValue && SUCCEEDED(idleFence->SetEventOnCompletion(idleValue, fenceEvent.Get()))) {
-        WaitForSingleObject(fenceEvent.Get(), INFINITE);
+    if (SUCCEEDED(queue->Signal(idleFence.Get(), idleValue))) {
+        waitFor(*idleFence.Get(), idleValue);
     }
 
     release(fence->GetCompletedValue());
@@ -635,7 +638,7 @@ void Device::openFrame() {
     }
 
     Frame& frame = frames[frameIndex];
-    waitFor(frame.fence);
+    waitFor(*fence.Get(), frame.fence);
     release(fence->GetCompletedValue());
     if (std::exchange(trims[frameIndex], false)) {
         uploads->trim(frameIndex);

@@ -423,6 +423,9 @@ class Device final : public gpu::Device {
     void applySamplers(const PipelineRecord& pipeline, std::span<const Sampler> boundSamplers);
     void endFrames() noexcept;
     void waitForFrames() noexcept;
+
+    // Waits for the event of the fence, and loses the device of a GPU that went silent.
+    void waitForEvent() noexcept;
     void drainMessages();
     static void setName(ID3D11DeviceChild& object, std::string_view label) noexcept;
 

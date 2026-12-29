@@ -525,6 +525,10 @@ class Device final : public gpu::Device {
     void markLost(VkResult result);
     void abandonFrame() noexcept;
     void waitIdle();
+
+    // Waits until the GPU finished the frames and the readbacks, and gives whether it did. A GPU that went silent loses the device.
+    [[nodiscard]] bool waitForWork();
+    void loseSilently();
     void finishTrim();
     void forgetDestroyedUniforms() noexcept;
 
@@ -680,6 +684,9 @@ class Device final : public gpu::Device {
     std::optional<std::size_t> timedPass;
     OpenQuery openQuery;
     bool lost = false;
+
+    // Whether the GPU went silent, after which nothing waits for it again.
+    bool silent = false;
     // The serial of the last frame that may use an object released before the trim, after which the empty memory blocks go.
     std::optional<std::uint64_t> trimSerial;
 

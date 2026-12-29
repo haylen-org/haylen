@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <format>
@@ -16,6 +17,7 @@
 #include "gpu/DriverIssues.hpp"
 #include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
+#include "gpu/GpuWait.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/MappedReadback.hpp"
@@ -1272,24 +1274,28 @@ void Device::endFrames() noexcept {
 }
 
 // The regions of the upload ring and of the uniform ring that the frame writes were read by the frame that ran as many frames ago as there are frames in flight, so the CPU waits for its fence, which bounds how far it runs ahead of the GPU.
-// A context without robustness never reports a GPU that stopped, so a frame that the GPU did not finish within `kFrameTimeout` loses the device.
+// A context without robustness never reports a GPU that stopped, so only the bound of the wait finds it.
 void Device::waitForFrame(std::size_t slot) {
     Gl::Sync& fence = frameFences[slot];
     if (fence == nullptr) {
         return;
     }
 
-    Gl::Uint64 waited = kWaitStep;
-    Gl::Enum result = gl.clientWaitSync(fence, Gl::kSyncFlushCommandsBit, kWaitStep);
-    while (result == Gl::kTimeoutExpired && !context->lost && waited < kFrameTimeout) {
-        checkLost();
-        result = gl.clientWaitSync(fence, 0, kWaitStep);
-        waited += kWaitStep;
-    }
+    // The first wait hands the commands of the frame to the GPU.
+    Gl::Bitfield flags = Gl::kSyncFlushCommandsBit;
+    // clang-format off
+    const bool finished = GpuWait::until([&](std::chrono::nanoseconds slice) {
+        if (gl.clientWaitSync(fence, std::exchange(flags, 0), static_cast<Gl::Uint64>(slice.count())) != Gl::kTimeoutExpired) {
+            return true;
+        }
 
-    if (result == Gl::kTimeoutExpired && !context->lost) {
+        checkLost();
+        return context->lost;
+    });
+    // clang-format on
+    if (!finished) {
         context->lost = true;
-        core::Log::error("The GPU did not finish a frame within {} seconds, so the OpenGL device stops drawing.", kFrameTimeout / 1'000'000'000);
+        core::Log::error("{}", GpuWait::describeSilence());
     }
 
     gl.deleteSync(fence);
