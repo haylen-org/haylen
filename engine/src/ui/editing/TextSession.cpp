@@ -558,6 +558,11 @@ void TextSession::publish() {
         actions.assign(1, platform::TextInput::Action::Dismissed);
     }
 
+    // A system asks for the fields of a form as soon as one of them edits, so the platform hears of the fields on the screen first, while a field that stops editing leaves them only after its end.
+    if (activeThisFrame && onWindow) {
+        publishVisibleFields();
+    }
+
     const bool composing = compositionStart >= 0 && compositionEnd > compositionStart;
     if (!activeThisFrame) {
         yielded = 0;
@@ -594,7 +599,7 @@ void TextSession::publish() {
     }
 
     noteFollowing();
-    if (onWindow) {
+    if (!activeThisFrame && onWindow) {
         publishVisibleFields();
     }
 

@@ -15,6 +15,8 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/TextInput.hpp"
+#include "haylen/ui/Gui.hpp"
+#include "haylen/ui/Ui.hpp"
 #include "runtime/headless/TextInput.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/UiFixture.hpp"
@@ -59,6 +61,22 @@ TEST_F(TextSessionTest, FollowsEachStepOfTheKeyboard) {
         const float bottom = ui.getBounds(*gui, "name").getBottom();
         EXPECT_NEAR(bottom, top - 16.0F, 1.0F) << "The field lags behind a keyboard whose top lies at " << top << ".";
     }
+}
+
+// A password manager reads the whole form as its first field starts to edit, also in the first frame of the form, so the platform knows every field by then.
+TEST_F(TextSessionTest, HandsThePlatformTheFieldsOfAFormBeforeOneOfThemEdits) {
+    ui.getFixture().device().setNativeTextInput(true);
+    // clang-format off
+    auto gui = ui.getUi().createGui(core::Json::parse(R"({"kind": "form", "children": [{"kind": "textField", "id": "user", "contentType": "username"}, {"kind": "secretField", "id": "password", "contentType": "password"}]})"), Placement::Screen);
+    // clang-format on
+    ui.getUi().mount(gui, 0);
+    gui->command(ui.getUi().getContext(), "user", "focus", core::Json::object());
+    for (int frame = 0; frame < 5 && getInput().getPublished().empty(); ++frame) {
+        ui.frames();
+    }
+
+    ASSERT_EQ(getInput().getPublished().size(), 1U);
+    EXPECT_EQ(getInput().getFieldsAtEdit(), 2U);
 }
 
 // The platform hears what each field holds and the form it belongs to, so the system fills the fields of a form together, and a field outside every form belongs to none.

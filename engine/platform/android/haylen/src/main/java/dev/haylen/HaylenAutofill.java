@@ -115,8 +115,14 @@ final class HaylenAutofill extends View {
         }
 
         Field field = toField(value);
-        fields.removeIf(known -> known.id == id);
-        fields.add(field);
+        // The service reads the fields in their order on the screen, so the field that edits keeps its place among them.
+        int place = fields.indexOf(find(fields, id));
+        if (place >= 0) {
+            fields.set(place, field);
+        } else {
+            fields.add(field);
+        }
+
         if (editing == null) {
             editing = field;
             manager.notifyViewEntered(this, field.virtualId, toScreen(field.bounds));

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -28,6 +29,7 @@ class TextInput final : public platform::TextInput {
     void edit(const Field& field) override {
         published.push_back(field);
         editing = true;
+        fieldsAtEdit = visibleFields.size();
     }
     void finish() override {
         editing = false;
@@ -59,6 +61,11 @@ class TextInput final : public platform::TextInput {
     [[nodiscard]] const std::vector<Field>& getVisibleFields() const noexcept {
         return visibleFields;
     }
+
+    // How many fields on the screen the platform knew when the last edit reached it, which a system that fills forms reads at that moment.
+    [[nodiscard]] std::size_t getFieldsAtEdit() const noexcept {
+        return fieldsAtEdit;
+    }
     [[nodiscard]] float getTapSlop() const noexcept {
         return tapSlop;
     }
@@ -72,6 +79,7 @@ class TextInput final : public platform::TextInput {
   private:
     std::vector<Field> published;
     std::vector<Field> visibleFields;
+    std::size_t fieldsAtEdit = 0;
     std::vector<std::uint64_t> submittedForms;
     std::optional<EditMenu> editMenu;
     float tapSlop = 0.0F;
