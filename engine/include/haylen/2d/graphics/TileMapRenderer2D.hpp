@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -30,7 +31,7 @@ namespace haylen::graphics2d {
 
 class Renderer2D;
 
-// Draws a Tiled map. It bakes each block of cells of a tile layer into static batches the first time the block comes into view, and a block close to the view ahead of it in a draw that bakes no other, so a view that moves on bakes one block at a time. So a map of any size opens at the cost of what it shows and lets go of the blocks that left the view long ago once it holds many batches. Before each draw it catches up with the edits of the map, so only the blocks of the cells an edit changed bake again.
+// Draws a Tiled map. It bakes each block of cells of a tile layer into static batches the first time the block comes into view, and one block close to the view in a frame that bakes no other, so a view that moves on bakes one block at a time. So a map of any size opens at the cost of what it shows and lets go of the blocks that left the view long ago once it holds many batches. Before each draw it catches up with the edits of the map, so only the blocks of the cells an edit changed bake again.
 class TileMapRenderer2D final {
   public:
     // The most copies of an image that a repeated image layer draws at once.
@@ -121,11 +122,10 @@ class TileMapRenderer2D final {
         bool visible = true;
     };
 
-    // The block that a draw may bake ahead of the view, with its layer and the square of its distance from the view.
+    // The block that a frame may bake ahead of the view, with its layer and the square of its distance from the view.
     struct Ahead {
-        const tiled::Layer2D* layer = nullptr;
+        std::uint32_t layer = 0;
         Inherited state{};
-        LayerCache* cache = nullptr;
         BlockKey key{};
         bool rows = false;
         float distance = 0.0F;
@@ -172,8 +172,11 @@ class TileMapRenderer2D final {
     // Bakes the cells of a block into one region, or into one for each y that they stand on for `ysort`.
     void bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, BlockKey key, bool rows) const;
 
-    // Keeps the waiting block of a layer that lies the closest around the view, and bakes the closest one of all the layers at the end of a draw that baked no other, unless the renderer keeps many batches already.
-    void findAhead(const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, const math::Rect2D& visible, bool rows);
+    // Starts a draw, which catches up with the map and takes the closest blocks that the draws of the frame before found for the first draw of a frame.
+    void beginDraw(const Renderer2D& renderer);
+
+    // Keeps the waiting blocks of a layer that lie the closest around the view for the next frame, and bakes the first one of the frame before that still waits at the end of a draw, unless this frame baked another one or the renderer keeps many batches already.
+    void findAhead(const tiled::Layer2D& layer, const Inherited& state, const LayerCache& cache, const math::Rect2D& visible, bool rows);
     void bakeAhead(Renderer2D& renderer);
 
     // Lets go of the blocks that left the view the longest ago while the renderer keeps more batches than its bound.
@@ -190,8 +193,10 @@ class TileMapRenderer2D final {
     float tileReach = 0.0F;
     std::uint64_t draws = 0;
     std::size_t keptBatches = 0;
+    std::uint64_t drawnFrame = 0;
     bool baked = false;
-    std::optional<Ahead> ahead;
+    std::array<std::optional<Ahead>, 2> ahead{};
+    std::array<std::optional<Ahead>, 2> found{};
     std::map<std::pair<std::uint32_t, bool>, LayerCache> caches;
     std::map<std::uint32_t, std::vector<std::size_t>> objectOrders;
     std::vector<SpriteInstance2D> imageCopies;

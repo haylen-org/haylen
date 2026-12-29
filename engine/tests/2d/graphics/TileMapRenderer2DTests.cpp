@@ -204,8 +204,8 @@ TEST(TileMapRenderer2DTest, BakesTheBlocksThatComeIntoViewAlone) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
-// A view that walks over a map finds the blocks that it reaches baked already, one in each draw, however many layers and blocks come near at once.
-TEST(TileMapRenderer2DTest, BakesOneBlockInADrawAheadOfAViewThatWalks) {
+// A view that walks over a map finds the blocks that it reaches baked already, one in each frame, however many layers and blocks come near at once, also when the app draws the layers one by one.
+TEST(TileMapRenderer2DTest, BakesOneBlockInAFrameAheadOfAViewThatWalks) {
     test::EngineFixture fixture(test::TiledMaps::packageFiles());
     const auto map = std::make_shared<tiled::Map2D>(*fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
     map->layers.clear();
@@ -216,26 +216,34 @@ TEST(TileMapRenderer2DTest, BakesOneBlockInADrawAheadOfAViewThatWalks) {
         map->fill(name, spatial2d::CellGrid2D(512, 128, 0), 1);
     }
 
-    TileMapRenderer2D drawing(map);
-    // clang-format off
-    const auto draw = [&](float x) {
-        const std::uint64_t before = StaticBatchResource2D::counter.getSnapshot().alive;
-        static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
-            engine.getService<Renderer2D>().beginWorld(Camera2D{});
-            drawing.draw(engine.getService<Renderer2D>(), {.visible = math::Rect2D::fromCenter({x, 1024.0F}, {1280.0F, 720.0F})});
-        }));
-        return StaticBatchResource2D::counter.getSnapshot().alive - before;
-    };
-    // clang-format on
-    EXPECT_GT(draw(800.0F), 1U);
-    std::uint64_t baked = 0;
-    for (int frame = 1; frame <= 400; ++frame) {
-        const std::uint64_t now = draw(800.0F + static_cast<float>(frame) * 10.0F);
-        EXPECT_LE(now, 1U) << frame;
-        baked += now;
-    }
+    for (const bool apart : {false, true}) {
+        TileMapRenderer2D drawing(map);
+        // clang-format off
+        const auto draw = [&](float x) {
+            const std::uint64_t before = StaticBatchResource2D::counter.getSnapshot().alive;
+            static_cast<void>(test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+                engine.getService<Renderer2D>().beginWorld(Camera2D{});
+                const TileMapRenderer2D::View view{.visible = math::Rect2D::fromCenter({x, 1024.0F}, {1280.0F, 720.0F})};
+                if (apart) {
+                    drawing.drawLayer(engine.getService<Renderer2D>(), "ground", view);
+                    drawing.drawLayer(engine.getService<Renderer2D>(), "plants", view);
+                } else {
+                    drawing.draw(engine.getService<Renderer2D>(), view);
+                }
+            }));
+            return StaticBatchResource2D::counter.getSnapshot().alive - before;
+        };
+        // clang-format on
+        EXPECT_GT(draw(800.0F), 1U);
+        std::uint64_t baked = 0;
+        for (int frame = 1; frame <= 400; ++frame) {
+            const std::uint64_t now = draw(800.0F + static_cast<float>(frame) * 10.0F);
+            EXPECT_LE(now, 1U) << frame;
+            baked += now;
+        }
 
-    EXPECT_GT(baked, 10U);
+        EXPECT_GT(baked, 10U);
+    }
 }
 
 // A view that crosses a map of more rows than the graphics device holds batches lets go of what it left long ago, and shows it again once it comes back.

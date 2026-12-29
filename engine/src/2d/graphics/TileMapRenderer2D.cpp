@@ -97,9 +97,7 @@ std::uint32_t TileMapRenderer2D::animatedTileId(const tiled::Tile2D& tile) const
 }
 
 void TileMapRenderer2D::draw(Renderer2D& renderer, const View& view, const DrawOptions& options) {
-    followMap();
-    baked = false;
-    ahead.reset();
+    beginDraw(renderer);
     for (const tiled::Layer2D& layer : map->layers) {
         drawTree(renderer, layer, {.origin = options.offset}, view, options);
     }
@@ -108,9 +106,7 @@ void TileMapRenderer2D::draw(Renderer2D& renderer, const View& view, const DrawO
 }
 
 void TileMapRenderer2D::drawLayer(Renderer2D& renderer, std::string_view name, const View& view, const DrawOptions& options) {
-    followMap();
-    baked = false;
-    ahead.reset();
+    beginDraw(renderer);
 
     // The inherited state of a nested layer comes from the groups above it, so the walk starts at the top.
     // clang-format off
@@ -295,8 +291,18 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, 
     cache.regions.merge(regions);
 }
 
-// The distance is the way from the edge of the view, so a view that walks finds what it walks toward first.
-void TileMapRenderer2D::findAhead(const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, const math::Rect2D& visible, bool rows) {
+// The layers of an app that draws them one by one share the block of a frame, so the choice falls once all of them drew.
+void TileMapRenderer2D::beginDraw(const Renderer2D& renderer) {
+    followMap();
+    if (drawnFrame != renderer.getFrame()) {
+        drawnFrame = renderer.getFrame();
+        ahead = std::exchange(found, {});
+        baked = false;
+    }
+}
+
+// The distance is the way from the edge of the view, so a view that walks finds what it walks toward first. The second block stands in for the first one, which this frame may still bake, and several views of one frame may find the same block.
+void TileMapRenderer2D::findAhead(const tiled::Layer2D& layer, const Inherited& state, const LayerCache& cache, const math::Rect2D& visible, bool rows) {
     const math::Vec2 reach = visible.getSize() * kAhead;
     const math::Rect2D around = math::Rect2D::fromMinMax(visible.getMin() - reach, visible.getMax() + reach);
     for (const auto& [key, block] : cache.blocks) {
@@ -305,21 +311,50 @@ void TileMapRenderer2D::findAhead(const tiled::Layer2D& layer, const Inherited& 
         }
 
         const math::Vec2 gap = math::Vec2::max(math::Vec2::max(block.bounds.getMin() - visible.getMax(), visible.getMin() - block.bounds.getMax()), {});
-        const float distance = gap.getLengthSquared();
-        if (!ahead || distance < ahead->distance) {
-            ahead = Ahead{.layer = &layer, .state = state, .cache = &cache, .key = key, .rows = rows, .distance = distance};
+        float distance = gap.getLengthSquared();
+        for (std::optional<Ahead>& known : found) {
+            if (known && known->layer == layer.id && known->rows == rows && known->key == key) {
+                distance = std::min(distance, known->distance);
+                known.reset();
+            }
+        }
+
+        if (!found[0]) {
+            std::swap(found[0], found[1]);
+        }
+
+        Ahead candidate{.layer = layer.id, .state = state, .key = key, .rows = rows, .distance = distance};
+        if (!found[0] || distance < found[0]->distance) {
+            found[1] = std::exchange(found[0], std::move(candidate));
+        } else if (!found[1] || distance < found[1]->distance) {
+            found[1] = std::move(candidate);
         }
     }
 }
 
-// Room stays for the blocks that views show, so a renderer near its bound bakes nothing that it would let go of again.
+// Room stays for the blocks that views show, so a renderer near its bound bakes nothing that it would let go of again. The map may have changed since the frame before.
 void TileMapRenderer2D::bakeAhead(Renderer2D& renderer) {
-    if (!ahead || baked || keptBatches > kMaxKeptBatches / 4 * 3) {
+    if (baked || keptBatches > kMaxKeptBatches / 4 * 3) {
         return;
     }
 
-    bake(renderer, *ahead->layer, ahead->state, *ahead->cache, ahead->key, ahead->rows);
-    keptBatches += ahead->cache->blocks.at(ahead->key).batches;
+    for (const std::optional<Ahead>& chosen : std::exchange(ahead, {})) {
+        const tiled::Layer2D* layer = chosen ? map->findLayerById(chosen->layer) : nullptr;
+        const auto cache = chosen ? caches.find({chosen->layer, chosen->rows}) : caches.end();
+        if (layer == nullptr || cache == caches.end()) {
+            continue;
+        }
+
+        const auto block = cache->second.blocks.find(chosen->key);
+        if (block == cache->second.blocks.end() || !block->second.waiting) {
+            continue;
+        }
+
+        bake(renderer, *layer, chosen->state, cache->second, chosen->key, chosen->rows);
+        keptBatches += block->second.batches;
+        baked = true;
+        return;
+    }
 }
 
 // The blocks that the last draw of each layer showed stay, so a view that needs more batches than the bound never bakes in every frame.

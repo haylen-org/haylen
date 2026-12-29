@@ -1926,6 +1926,10 @@ const Renderer2D::Stats& Renderer2D::getStats() const noexcept {
     return state->stats;
 }
 
+std::uint64_t Renderer2D::getFrame() const noexcept {
+    return state->frame;
+}
+
 void Renderer2D::reportStats(debug::Counters& counters) const {
     const Stats& stats = state->stats;
     counters.add("canvases", "Canvases", stats.canvases);

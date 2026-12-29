@@ -485,6 +485,12 @@ class Renderer2D final : public graphics::FrameSource {
     void reportStats(debug::Counters& counters) const override;
 
   private:
+    // The renderer of maps shares its work of a frame among the draws of its layers.
+    friend class TileMapRenderer2D;
+
+    // The number of the frame that the renderer records, which grows with every frame.
+    [[nodiscard]] std::uint64_t getFrame() const noexcept;
+
     static const CanvasOptions kDefaultCanvas;
     static const MetaballStyle kDefaultMetaballs;
     static const DistanceFieldStyle kDefaultDistanceField;
