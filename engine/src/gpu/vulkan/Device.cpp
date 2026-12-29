@@ -452,6 +452,7 @@ Device::NativeScope Device::beginNativeScope(std::span<const NativeUse> uses) {
             return {};
         }
 
+        bindRasterState();
         NativeScope inside = pass.native;
         inside.commands = Context::toHandle(commands);
         return inside;
@@ -2614,14 +2615,10 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
 }
 
 void Device::applyPassDefaults() {
-    const VkCommandBuffer commands = frames[frameIndex].graphics;
-    const VkViewport viewport{.x = 0.0F, .y = static_cast<float>(pass.extent.height), .width = static_cast<float>(pass.extent.width), .height = -static_cast<float>(pass.extent.height), .minDepth = 0.0F, .maxDepth = 1.0F};
-    const VkRect2D scissor{.offset = {0, 0}, .extent = pass.extent};
-    const std::array<float, 4> blendColor{};
-    vk.vkCmdSetViewport(commands, 0, 1, &viewport);
-    vk.vkCmdSetScissor(commands, 0, 1, &scissor);
-    vk.vkCmdSetBlendConstants(commands, blendColor.data());
-    vk.vkCmdSetStencilReference(commands, VK_STENCIL_FACE_FRONT_AND_BACK, 0);
+    raster = {
+        .viewport = {.x = 0.0F, .y = static_cast<float>(pass.extent.height), .width = static_cast<float>(pass.extent.width), .height = -static_cast<float>(pass.extent.height), .minDepth = 0.0F, .maxDepth = 1.0F},
+        .scissor = {.offset = {0, 0}, .extent = pass.extent},
+    };
 }
 
 // The depth and stencil and the multisampled color of the swapchain last while swapchain passes that keep them follow each other, while its image keeps what the passes of the frame drew until it is presented.
@@ -3034,8 +3031,8 @@ void Device::applyViewport(const math::Rect2D& window) {
     }
 
     const math::Rect2D pixels = getPassPixels(window);
-    const VkViewport viewport{.x = pixels.x, .y = pixels.y + pixels.height, .width = pixels.width, .height = -pixels.height, .minDepth = 0.0F, .maxDepth = 1.0F};
-    vk.vkCmdSetViewport(frames[frameIndex].graphics, 0, 1, &viewport);
+    raster.viewport = {.x = pixels.x, .y = pixels.y + pixels.height, .width = pixels.width, .height = -pixels.height, .minDepth = 0.0F, .maxDepth = 1.0F};
+    raster.viewportDirty = true;
 }
 
 // Vulkan takes a scissor inside the attachments with a positive origin, so the rectangle is rounded to pixels and clipped to them.
@@ -3056,8 +3053,8 @@ void Device::applyScissor(const math::Rect2D& window) {
     const long top = std::clamp(std::lround(pixels.y), 0L, height);
     const long right = std::clamp(std::lround(pixels.x + pixels.width), left, width);
     const long bottom = std::clamp(std::lround(pixels.y + pixels.height), top, height);
-    const VkRect2D scissor{.offset = {static_cast<std::int32_t>(left), static_cast<std::int32_t>(top)}, .extent = {static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top)}};
-    vk.vkCmdSetScissor(frames[frameIndex].graphics, 0, 1, &scissor);
+    raster.scissor = {.offset = {static_cast<std::int32_t>(left), static_cast<std::int32_t>(top)}, .extent = {static_cast<std::uint32_t>(right - left), static_cast<std::uint32_t>(bottom - top)}};
+    raster.scissorDirty = true;
 }
 
 // The renderer gives viewports and scissors in the pixels of the window, which the turned images of a swapchain pass hold turned.
@@ -3251,7 +3248,8 @@ void Device::applyStencilReference(std::uint8_t value) {
         return;
     }
 
-    vk.vkCmdSetStencilReference(frames[frameIndex].graphics, VK_STENCIL_FACE_FRONT_AND_BACK, value);
+    raster.stencilReference = value;
+    raster.stencilReferenceDirty = true;
 }
 
 void Device::applyBlendColor(math::Color value) {
@@ -3264,8 +3262,8 @@ void Device::applyBlendColor(math::Color value) {
         return;
     }
 
-    const std::array<float, 4> constants{value.r, value.g, value.b, value.a};
-    vk.vkCmdSetBlendConstants(frames[frameIndex].graphics, constants.data());
+    raster.blendColor = {value.r, value.g, value.b, value.a};
+    raster.blendColorDirty = true;
 }
 
 void Device::draw(int first, int count, int instances) {
@@ -3333,8 +3331,10 @@ void Device::drawIndirect(const IndirectDraws& indirect) {
     }
 }
 
-// The vertex buffers, the index buffer, the resources and the uniforms that changed since the last draw bind before the next one.
+// The state of the rasterizer, the vertex buffers, the index buffer, the resources and the uniforms that changed since the last draw bind before the next one.
 void Device::bindDrawState(bool indexed) {
+    bindRasterState();
+
     if (bound.vertexDirty) {
         bindVertexBuffers();
     }
@@ -3349,6 +3349,26 @@ void Device::bindDrawState(bool indexed) {
 
     if (bound.uniformsDirty) {
         bindUniforms();
+    }
+}
+
+// The state of the rasterizer waits for a draw, so a pass that draws nothing leaves none behind. The driver 512.415 of the Adreno 610 crashes on a null pointer in a dispatch that finds a new viewport or scissor while no graphics pipeline is bound.
+void Device::bindRasterState() {
+    const VkCommandBuffer commands = frames[frameIndex].graphics;
+    if (std::exchange(raster.viewportDirty, false)) {
+        vk.vkCmdSetViewport(commands, 0, 1, &raster.viewport);
+    }
+
+    if (std::exchange(raster.scissorDirty, false)) {
+        vk.vkCmdSetScissor(commands, 0, 1, &raster.scissor);
+    }
+
+    if (std::exchange(raster.blendColorDirty, false)) {
+        vk.vkCmdSetBlendConstants(commands, raster.blendColor.data());
+    }
+
+    if (std::exchange(raster.stencilReferenceDirty, false)) {
+        vk.vkCmdSetStencilReference(commands, VK_STENCIL_FACE_FRONT_AND_BACK, raster.stencilReference);
     }
 }
 
