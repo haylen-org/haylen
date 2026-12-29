@@ -1,11 +1,13 @@
 #include "2d/graphics/PathTessellation2D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <stdexcept>
+#include <utility>
 
 #include "2d/graphics/PolygonMesh2D.hpp"
 #include "2d/graphics/StrokeBuilder2D.hpp"
@@ -30,30 +32,34 @@ bool PathTessellation2D::isCurrent(const Build& build, float pixel) const noexce
     return build.revision == revision && build.pixel == pixel;
 }
 
-// A draw that matches no build makes the build drawn longest ago again, where a build never made counts as the oldest.
+// A draw that matches no build makes the build drawn longest ago again, where a build never made counts as the oldest. The outlines flatten and resolve for the smallest pixel of the step, so no size within it shows a corner of a curve.
 const PathTessellation2D::Triangles& PathTessellation2D::getFill(const Path2D& path, math::Polygon2D::FillRule rule, float pixel, PolygonMesh2D& polygons) {
     update(path);
     ++draws;
-    FillBuild* replaced = &fillBuilds.front();
+    const int step = static_cast<int>(std::floor(std::log2(pixel) * kStepsPerOctave + 0.001F));
+    FillBuild* chosen = &fillBuilds.front();
     for (FillBuild& kept : fillBuilds) {
-        if (isCurrent(kept.build, pixel) && kept.rule == rule) {
+        if (kept.build.revision == revision && kept.step == step && kept.rule == rule) {
             kept.build.used = draws;
+            placeEdges(kept, pixel);
             return kept.build.triangles;
         }
 
-        if (kept.build.used < replaced->build.used) {
-            replaced = &kept;
+        if (kept.build.used < chosen->build.used) {
+            chosen = &kept;
         }
     }
 
     ++builds;
-    Build& build = replaced->build;
+    const float finest = std::exp2(static_cast<float>(step) / kStepsPerOctave);
+    Build& build = chosen->build;
     build.revision = 0;
-    path.flatten(pixel * kFlatness, build.outlines);
-    replaced->rule = rule;
-    buildFill(*replaced, pixel, polygons);
+    path.flatten(finest * kFlatness, build.outlines);
+    chosen->rule = rule;
+    chosen->step = step;
+    buildFill(*chosen, finest, polygons);
+    placeEdges(*chosen, pixel);
     build.revision = revision;
-    build.pixel = pixel;
     build.used = draws;
     return build.triangles;
 }
@@ -64,6 +70,7 @@ void PathTessellation2D::buildFill(FillBuild& fill, float pixel, PolygonMesh2D& 
     const Path2D::Outlines& outlines = fill.build.outlines;
     triangles.vertices.clear();
     triangles.indices.clear();
+    fill.edge.clear();
 
     if (outlines.counts.empty()) {
         return;
@@ -83,10 +90,34 @@ void PathTessellation2D::buildFill(FillBuild& fill, float pixel, PolygonMesh2D& 
     triangles.vertices.assign(polygons.getVertices().begin(), polygons.getVertices().end());
     triangles.indices.assign(polygons.getIndices().begin(), polygons.getIndices().end());
 
-    const math::Vec2 size{std::max(bounds.width, 1.0e-6F), std::max(bounds.height, 1.0e-6F)};
-    for (GpuVertex2D& vertex : triangles.vertices) {
-        vertex.uv[0] = (vertex.position[0] - bounds.x) / size.x;
-        vertex.uv[1] = (vertex.position[1] - bounds.y) / size.y;
+    // The mesh gives every point an inner vertex and then an outer one, as far from it on both sides.
+    for (std::size_t index = 0; index + 1 < triangles.vertices.size(); index += 2) {
+        const std::array<float, 2>& inner = triangles.vertices[index].position;
+        const std::array<float, 2>& outer = triangles.vertices[index + 1].position;
+        const math::Vec2 inside{inner[0], inner[1]};
+        const math::Vec2 outside{outer[0], outer[1]};
+        fill.edge.push_back({.place = (inside + outside) * 0.5F, .offset = (outside - inside) * (0.5F / pixel)});
+    }
+
+    fill.bounds = {bounds.x, bounds.y, std::max(bounds.width, 1.0e-6F), std::max(bounds.height, 1.0e-6F)};
+    fill.build.pixel = 0.0F;
+}
+
+void PathTessellation2D::placeEdges(FillBuild& fill, float pixel) noexcept {
+    if (fill.build.pixel == pixel) {
+        return;
+    }
+
+    fill.build.pixel = pixel;
+    const math::Rect2D& bounds = fill.bounds;
+    std::vector<GpuVertex2D>& vertices = fill.build.triangles.vertices;
+    for (std::size_t index = 0; index < fill.edge.size(); ++index) {
+        const EdgePoint& point = fill.edge[index];
+        const math::Vec2 move = point.offset * pixel;
+        for (const auto& [vertex, place] : {std::pair(index * 2, point.place - move), std::pair(index * 2 + 1, point.place + move)}) {
+            vertices[vertex].position = {place.x, place.y};
+            vertices[vertex].uv = {(place.x - bounds.x) / bounds.width, (place.y - bounds.y) / bounds.height};
+        }
     }
 }
 

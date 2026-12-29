@@ -407,6 +407,23 @@ class Render2DBenchmark final {
         });
         // clang-format on
 
+        float zoomed = 0.0F;
+        // clang-format off
+        frames.measure("Paths, 200 filled under a camera that zooms", [&paths, &zoomed](core::Engine& current) {
+            zoomed += 1.0F / 60.0F;
+            graphics2d::Camera2D camera;
+            const float zoom = 1.0F + 0.5F * std::sin(zoomed);
+            camera.setZoom({zoom, zoom});
+            graphics2d::Renderer2D& renderer = current.getService<haylen::graphics2d::Renderer2D>();
+            renderer.beginWorld(camera);
+
+            for (std::size_t index = 0; index < paths.size(); ++index) {
+                const math::Transform2D place = math::Transform2D::compose({static_cast<float>(index % 20) * 92.0F - 910.0F, static_cast<float>(index / 20) * 100.0F - 480.0F}, 0.0F, {1.0F, 1.0F});
+                renderer.fillPath(paths[index], {.color = math::Color{0.3F, 0.5F, 0.9F, 1.0F}, .rule = math::Polygon2D::FillRule::EvenOdd}, {}, place);
+            }
+        });
+        // clang-format on
+
         graphics2d::Path2D wave;
         float time = 0.0F;
         // clang-format off

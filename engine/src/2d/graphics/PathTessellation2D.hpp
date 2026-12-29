@@ -17,7 +17,7 @@ namespace haylen::graphics2d {
 class PolygonMesh2D;
 class StrokeBuilder2D;
 
-// The triangles of the fill and the stroke of a path, kept between draws in the units of the path. It keeps a few builds of each, one for every size of a pixel, fill rule or look of a stroke that the path draws with, and builds again only the least recently drawn one when a draw matches none. So a path that draws again unchanged copies its triangles and allocates nothing, also when it draws at several scales, by both rules or with several strokes in every frame. A build reuses the storage of the build it replaces, so a path whose shape changes every frame allocates nothing either once that storage has grown, as long as its outlines neither cross nor touch and the bounds of no two of them meet. The vertices are white with the coverage of their point in their alpha, and the fill spans the texture coordinates over the bounds of the path, so a draw only tints and places them.
+// The triangles of the fill and the stroke of a path, kept between draws in the units of the path. It keeps a few builds of each, one for every fill rule and step of the size of a pixel that the fill draws with and one for every size of a pixel and look that the stroke draws with, and builds again only the least recently drawn one when a draw matches none. A fill keeps its triangles over a whole step, a quarter of an octave, and only moves their edges to the size of the pixel, so a camera that zooms resolves the outlines of a path once in each step. So a path that draws again unchanged copies its triangles and allocates nothing, also when it draws at several scales, by both rules or with several strokes in every frame. A build reuses the storage of the build it replaces, so a path whose shape changes every frame allocates nothing either once that storage has grown, as long as its outlines neither cross nor touch and the bounds of no two of them meet. The vertices are white with the coverage of their point in their alpha, and the fill spans the texture coordinates over the bounds of the path, so a draw only tints and places them.
 class PathTessellation2D final {
   public:
     struct Triangles {
@@ -39,6 +39,9 @@ class PathTessellation2D final {
   private:
     // The curves of a path stay within this share of a pixel of their lines.
     static constexpr float kFlatness = 0.25F;
+
+    // The steps of the size of a pixel in each octave, whose finest size flattens and resolves the outlines of a fill.
+    static constexpr float kStepsPerOctave = 4.0F;
 
     // The builds of the fill and of the stroke that a path keeps.
     static constexpr std::size_t kBuildsKept = 4;
@@ -69,9 +72,18 @@ class PathTessellation2D final {
         std::vector<float> dashes;
     };
 
+    // A point of the outlines of a fill, with the way that its inner vertex goes back and its outer one goes out for each unit of the size of a pixel.
+    struct EdgePoint {
+        math::Vec2 place;
+        math::Vec2 offset;
+    };
+
     struct FillBuild {
         Build build;
         math::Polygon2D::FillRule rule = math::Polygon2D::FillRule::NonZero;
+        int step = 0;
+        math::Rect2D bounds;
+        std::vector<EdgePoint> edge;
     };
 
     struct StrokeBuild {
@@ -92,6 +104,9 @@ class PathTessellation2D final {
     void update(const Path2D& path);
     [[nodiscard]] bool isCurrent(const Build& build, float pixel) const noexcept;
     void buildFill(FillBuild& fill, float pixel, PolygonMesh2D& polygons);
+
+    // Moves the vertices of a fill to the edges of a size of a pixel of its step.
+    static void placeEdges(FillBuild& fill, float pixel) noexcept;
     void resolveOutlines(const Path2D::Outlines& outlines, math::Polygon2D::FillRule rule, double scale);
     [[nodiscard]] bool isSimple(const Path2D::Outlines& outlines);
     [[nodiscard]] bool crossesItself(std::span<const math::Vec2> outline);

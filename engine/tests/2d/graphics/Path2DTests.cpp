@@ -269,6 +269,31 @@ TEST_F(PathCoverage2DTest, FadesEveryEdgeOverOnePixel) {
     }
 }
 
+// A camera that zooms resolves the outlines of a path once in each step of a quarter of an octave, while the edges stay one pixel wide in every frame, and the frames within a step allocate nothing.
+TEST_F(PathCoverage2DTest, KeepsAFillOverAStepOfAZoom) {
+    Path2D path = star();
+    PathTessellation2D& tessellation = path.getTessellation();
+    const float top = -100.0F * std::cos(haylen::math::Math::kTau / 5.0F);
+    for (int frame = 0; frame <= 120; ++frame) {
+        const float pixel = std::exp2(static_cast<float>(frame) / 120.0F);
+        const PathTessellation2D::Triangles& fill = tessellation.getFill(path, haylen::math::Polygon2D::FillRule::EvenOdd, pixel, polygons);
+        EXPECT_NEAR(coverage(fill, {0.0F, top}), 127.5F, 3.0F) << pixel;
+        EXPECT_NEAR(coverage(fill, {0.0F, top - pixel * 0.25F}), 191.25F, 3.0F) << pixel;
+        EXPECT_NEAR(coverage(fill, {0.0F, top + pixel * 0.5F}), 0.0F, 3.0F) << pixel;
+        for (const GpuVertex2D& vertex : fill.vertices) {
+            EXPECT_NEAR(vertex.uv[0], (vertex.position[0] + 95.1F) / 190.2F, 0.01F);
+        }
+    }
+
+    EXPECT_EQ(tessellation.getBuildCount(), 5U) << "The octave holds four steps, and its end starts the fifth.";
+
+    const test::AllocationTracker tracker;
+    static_cast<void>(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::EvenOdd, 1.9F, polygons));
+    static_cast<void>(tessellation.getFill(path, haylen::math::Polygon2D::FillRule::EvenOdd, 1.8F, polygons));
+    EXPECT_EQ(tracker.getTotal(), 0U);
+    EXPECT_EQ(tessellation.getBuildCount(), 5U);
+}
+
 // Every outline strokes on its own, closed where the path closes it, and the stroke builds again only when the commands, the pixel or the look change, so drawing the same path again allocates nothing, also after its commands are given again.
 TEST_F(PathCoverage2DTest, StrokesEveryOutlineAndKeepsItsTriangles) {
     Path2D path;
