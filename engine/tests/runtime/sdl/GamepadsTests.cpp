@@ -139,13 +139,16 @@ class SdlGamepadsTest : public ::testing::Test {
     std::vector<SDL_Joystick*> joysticks;
 };
 
-// SDL reads the buttons of a controller only through a mapping, so it takes every line of the list for the system that runs, among them controllers that its own list lacks.
+// SDL reads the buttons of a controller only through a mapping, so it takes every line of the list for the system that runs, among them controllers that its own list lacks. The one line whose key is the word `xinput` names no controller: SDL keeps it for the controllers of XInput on Windows and finds it by no GUID.
 TEST_F(SdlGamepadsTest, KnowsTheControllersThatPlayersMapped) {
     const std::span<const std::uint8_t> list = core::EmbeddedFiles::getGamepadMappings();
     std::istringstream lines(std::string(list.begin(), list.end()));
     std::vector<SDL_GUID> controllers;
     for (std::string line; std::getline(lines, line);) {
-        controllers.push_back(SDL_StringToGUID(line.substr(0, line.find(',')).c_str()));
+        const std::string key = line.substr(0, line.find(','));
+        if (key != "xinput") {
+            controllers.push_back(SDL_StringToGUID(key.c_str()));
+        }
     }
 
     const auto isUnknown = [](SDL_GUID controller) { return std::unique_ptr<char, decltype(&SDL_free)>(SDL_GetGamepadMappingForGUID(controller), &SDL_free) == nullptr; };
