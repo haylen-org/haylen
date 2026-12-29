@@ -39,7 +39,7 @@ class TextInputTest : public ::testing::Test {
         return {.id = 7, .bounds = {50.0F, 20.0F, 100.0F, 40.0F}, .caret = {70.0F, 30.0F, 1.0F, 20.0F}};
     }
 
-    Window window{nullptr};
+    Window window{CanvasPixels{}};
 };
 
 TEST_F(TextInputTest, TellsSdlTheLineOfTheCaretInTheCoordinatesOfTheWindow) {

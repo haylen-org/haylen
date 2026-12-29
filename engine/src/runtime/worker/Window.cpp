@@ -3,9 +3,6 @@
 #include <emscripten/em_macros.h>
 #include <emscripten/emscripten.h>
 
-#include <array>
-#include <cmath>
-
 #include "haylen/platform/PixelDensityCap.hpp"
 #include "runtime/web/Page.hpp"
 
@@ -17,19 +14,6 @@ EM_JS(void, haylen_js_name_canvas, (), {
     specialHTMLTargets["#canvas"] = Module.canvas;
 });
 
-EM_JS(void, haylen_js_canvas_box, (float* box), {
-    const values = Module.haylenRuntime.page.canvasBox();
-    for (let index = 0; index < 3; ++index) {
-        HEAPF32[(box >> 2) + index] = values[index];
-    }
-});
-
-EM_JS(void, haylen_js_size_canvas, (int width, int height), {
-    if (Module.canvas.width !== width || Module.canvas.height !== height) {
-        Module.canvas.width = width;
-        Module.canvas.height = height;
-    }
-});
 // clang-format on
 
 namespace haylen::platform::worker {
@@ -91,19 +75,10 @@ void Window::renewGlContext() {
 
 // The canvas takes every pixel of the screen under its box, as the canvas of a page does, and the drawable shrinks from there to the cap, with the scale after it. A box without area, such as the one of a canvas that the page hides, gives a drawable without area.
 void Window::refresh() {
-    std::array<float, 3> box{};
-    haylen_js_canvas_box(box.data());
-    const float density = box[2] > 0.0F ? box[2] : 1.0F;
-    const int pixelWidth = static_cast<int>(std::lround(box[0] * density));
-    const int pixelHeight = static_cast<int>(std::lround(box[1] * density));
-    size = PixelDensityCap::apply(pixelWidth, pixelHeight, density, maxPixelDensity);
-    scale = density * PixelDensityCap::getShare(size);
-
-    if (gl != nullptr) {
-        haylen_js_size_canvas(size.windowWidth, size.windowHeight);
-    }
-
-    platform::web::Page::setDrawableWidth(size.width);
+    const CanvasPixels::Count pixels = platform::web::Page::getCanvasPixels();
+    size = PixelDensityCap::apply(pixels.width, pixels.height, pixels.density, maxPixelDensity);
+    scale = pixels.density * PixelDensityCap::getShare(size);
+    platform::web::Page::resizeCanvas(size);
 }
 
 math::Vec2 Window::getPixelSize() const noexcept {

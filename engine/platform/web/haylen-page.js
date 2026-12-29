@@ -2317,10 +2317,12 @@ class HaylenPageLayout {
         this.drawableWidth = 0;
         this.safeArea = null;
         this.foldBounds = undefined;
+        this.reportedPixels = null;
     }
 
     follow() {
         const forget = () => this.forget();
+        this.followPixels();
         this.page.listen(window, "resize", forget);
         this.page.listen(window, "scroll", forget, { passive: true });
 
@@ -2345,6 +2347,33 @@ class HaylenPageLayout {
     setDrawableWidth(width) {
         this.drawableWidth = width;
         this.forget();
+    }
+
+    // Only the browser knows on which pixels of the screen the box of the canvas starts and ends, which it tells an observer of the pixels of a box, and Safari tells none.
+    followPixels() {
+        if (typeof ResizeObserverEntry === "undefined" || !("devicePixelContentBoxSize" in ResizeObserverEntry.prototype)) {
+            return;
+        }
+
+        const report = (entries) => {
+            const [size] = entries.at(-1).devicePixelContentBoxSize;
+            this.reportedPixels = [size.inlineSize, size.blockSize];
+        };
+        this.page.observeSize(Module.canvas, report, { box: "device-pixel-content-box" });
+    }
+
+    // The pixels of the screen under the box of a canvas, whose box may hold a part of a CSS pixel, such as the 411.43 of a phone of 1080 pixels at the density 2.625.
+    static pixelsOf(opened, canvas) {
+        const box = canvas.getBoundingClientRect();
+        return [Math.round(box.width * opened.devicePixelRatio), Math.round(box.height * opened.devicePixelRatio)];
+    }
+
+    // The pixels that the browser reported count while they are those of the box within a pixel, since the report comes after the box changed, and the emulation of a device in the developer tools reports the pixels of the real screen.
+    canvasPixels() {
+        const pixels = HaylenPageLayout.pixelsOf(window, Module.canvas);
+        const reported = this.reportedPixels;
+        const agrees = reported !== null && pixels.every((count, side) => Math.abs(count - reported[side]) <= 1);
+        return [...(agrees ? reported : pixels), window.devicePixelRatio || 1];
     }
 
     // Turns framebuffer pixels of the engine into page pixels over the canvas box.
@@ -2611,8 +2640,7 @@ class HaylenOutputs {
 
     // The canvas of an output in the pixels of the engine, which the target of the output covers.
     static pixelsOf(opened, canvas) {
-        const scale = opened.devicePixelRatio;
-        return [Math.max(1, Math.round(canvas.clientWidth * scale)), Math.max(1, Math.round(canvas.clientHeight * scale))];
+        return HaylenPageLayout.pixelsOf(opened, canvas).map((count) => Math.max(1, count));
     }
 
     reportSize(number, output) {
@@ -3510,9 +3538,10 @@ class HaylenPageInput {
         }
     }
 
-    // On the page, SDL follows window resizes only, so a canvas resized by the page layout and a change of the density announce themselves as a window resize, and SDL leaves out the units of scrolls.
+    // On the page, SDL follows window resizes only, so a canvas resized by the page layout and a change of the density announce themselves as a window resize, and SDL leaves out the units of scrolls. SDL sizes the canvas from whole points at every resize, so the engine sizes it after SDL by the pixels of the page.
     followCanvas() {
         const announceResize = () => window.dispatchEvent(new Event("resize"));
+        this.page.listen(window, "resize", () => this.page.callEngine("haylen_web_canvas_resized", [], []));
         this.page.observeSize(Module.canvas, announceResize);
         HaylenPageInput.watchDensity(this.page, announceResize);
         for (const type of ["pointerdown", "pointermove", "pointerup"]) {
@@ -6947,11 +6976,11 @@ class HaylenWorkerBridge {
         return Object.assign(new Error(message), { code });
     }
 
-    // The state of the page that the engine reads during a frame: the size of the canvas box in CSS pixels with the pixels of the screen in each, the safe area, the fold, the orientation, fullscreen, the text of the clipboard and the screens, which the page posts again whenever they change.
+    // The state of the page that the engine reads during a frame: the pixels of the screen under the canvas box with those in each CSS pixel, the safe area, the fold, the orientation, fullscreen, the text of the clipboard and the screens, which the page posts again whenever they change.
     pageState() {
         const page = this.page;
         return {
-            canvasBox: [Module.canvas.clientWidth, Module.canvas.clientHeight, window.devicePixelRatio || 1],
+            canvasPixels: page.layout.canvasPixels(),
             safeArea: page.layout.safeAreaInsets(),
             fold: page.layout.fold(),
             orientation: HaylenOrientation.current(),
@@ -7486,9 +7515,9 @@ class HaylenPage {
     }
 
     // Follows the size of an element of the page until the runtime ends.
-    observeSize(element, changed) {
+    observeSize(element, changed, options = {}) {
         const observer = new ResizeObserver(changed);
-        observer.observe(element);
+        observer.observe(element, options);
         this.whenEnded(() => observer.disconnect());
         return observer;
     }
@@ -7643,6 +7672,10 @@ class HaylenPage {
         }
 
         return "#" + CSS.escape(Module.canvas.id);
+    }
+
+    canvasPixels() {
+        return this.layout.canvasPixels();
     }
 
     setDrawableWidth(width) {

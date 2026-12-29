@@ -91,6 +91,9 @@ class WebChecks:
         "worker": "runs the app in the Worker mode",
         "noGraphics": "offers no graphics API to the canvas of the app",
     }
+    # The densities of the screens of the canvas check whose pixels are no whole number in each point, as on many phones and on desktops at 125 percent, and the steps of their windows, which the driver sizes.
+    CANVAS_DENSITIES = ("1.25", "2.75")
+    CANVAS_WINDOWS: ClassVar[list[str]] = ["ready", *(f"draws every pixel of a window of {size}" for size in ("803 by 707", "806 by 711", "811 by 723", "905 by 634", "907 by 641", "1001 by 777"))]
     # The text input check: a field that the app focuses on its own opens no keyboard of a phone, under the turn screen, without a tap or right after a tap on a button, and takes the keys of a desktop at once, then a press and a release that arrive at once on each field of a sheet, by a finger of a phone or by the mouse of a desktop, and keys typed right after them, which must reach the field pressed, also a text field while another one edits through the same text field of the page and the secret field while a text field edits, and a text area whose paragraph scrolls under a finger or the wheel and that keeps editing and taking the keys after it.
     TEXT_INPUT_STEPS: ClassVar[dict[str, list[str]]] = {
         "touch": [
@@ -686,7 +689,7 @@ class WebChecks:
         )
 
     def canvas(self, api: str | None) -> None:
-        """Opens the page on the API that `api` names, or on the first API that starts, opens it again without an API in a browser that offers no WebGPU adapter, so the page falls back to WebGL2, opens it in the Worker mode, and opens it in a browser that offers no graphics API to the canvas of the app, whose splash must show the failure. The browsers draw through SwiftShader, so WebGPU starts on a machine without a GPU for it."""
+        """Opens the page on the API that `api` names, or on the first API that starts, opens it again without an API in a browser that offers no WebGPU adapter, so the page falls back to WebGL2, opens it in the Worker mode, and opens it in a browser that offers no graphics API to the canvas of the app, whose splash must show the failure. Browsers on screens of a density that is no whole number must draw every pixel of windows of several sizes. The browsers draw through SwiftShader, so WebGPU starts on a machine without a GPU for it."""
         site = self.site(WebChecks.DATA / "web-canvas")
         with ServedSite(site) as served:
             for mode, steps in WebChecks.CANVAS_STEPS.items():
@@ -695,8 +698,15 @@ class WebChecks:
                 self.context.terminal.step(f"Running the canvas check of the web in a headless browser that {browser}")
                 report = self.drive("canvas-check.mjs", HeadlessBrowser.software_gpu(), "the canvas check of the web", served.page(query), mode)
                 WebChecks.check_steps(report, steps, f"The page of the canvas check in a browser that {browser}")
+            for density in WebChecks.CANVAS_DENSITIES:
+                for graphics_api in (api,) if api else ("webGpu", "webGl2"):
+                    screen = f'on a screen of density {density} through "{graphics_api}"'
+                    self.context.terminal.step(f"Running the canvas check of the web {screen}")
+                    flags = (*HeadlessBrowser.software_gpu(), f"--force-device-scale-factor={density}")
+                    report = self.drive("canvas-check.mjs", flags, "the canvas check of the web", served.page(WebChecks.query(graphics_api)), "fractional")
+                    WebChecks.check_steps(report, WebChecks.CANVAS_WINDOWS, f"The page of the canvas check {screen}")
         self.context.terminal.success(
-            "The canvas filled a page of density 2 and followed a resize and a move to a screen of density 1, also after the browser offered no WebGPU adapter and the page fell back to WebGL2, and in the Worker mode, and the splash showed the failure of a browser that offered no graphics API to the canvas of the app."
+            "The canvas filled a page of density 2 and followed a resize and a move to a screen of density 1, also after the browser offered no WebGPU adapter and the page fell back to WebGL2, and in the Worker mode, it drew every pixel of the screen at densities that are no whole number, and the splash showed the failure of a browser that offered no graphics API to the canvas of the app."
         )
 
     def text_input(self, api: str | None) -> None:

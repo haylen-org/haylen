@@ -13,6 +13,9 @@ class Main final {
     // Queues a scroll that the page read over the canvas for the runtime of SDL, with the modifiers as the bits of shift, control, alt and the super key, at the time stamp of its event in milliseconds of the page.
     static void scroll(math::Vec2 value, bool precise, int modifiers, double milliseconds);
 
+    // Sizes the drawable of the window of SDL again by the pixels that the page counts under the canvas.
+    static void followCanvas();
+
     // Takes the modifiers of the event of the page that SDL hears next, as the bits of shift, control, alt and the super key.
     static void correctModifiers(int modifiers) noexcept;
 

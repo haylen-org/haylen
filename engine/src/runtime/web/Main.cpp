@@ -60,15 +60,21 @@ int Main::run(int argc, char** argv) {
     return sdl::Runtime::run(argc, argv);
 }
 
-// A page draws into the canvas that it names, follows the size of its drawable, plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there. It hears what the player does with its apps and what every batch of a development server did, reads the scrolls over the canvas on its own and keeps the animation frames of the browser.
+// A page draws into the canvas that it names, counts the pixels under it and follows the size of its drawable, plays the mix through its own output, shows an app that cannot go on on its error screen and edits every package that it plays file by file, and its one thread delivers every message only once the frame returns, so the debugger never halts inside a frame there. It hears what the player does with its apps and what every batch of a development server did, reads the scrolls over the canvas on its own and keeps the animation frames of the browser.
 sdl::Runtime::Parts Main::getPageParts() {
-    return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .reportReloaded = &Editor::hearReload}, .playsOnAfterReturn = true, .hearPlayer = &Editor::hearPlayer, .readsWheel = false, .readsDrops = false, .followsAnimationFrames = true, .labelsGamepadsByVendor = true, .canvasSelector = Page::getCanvasSelector(), .followDrawableWidth = &Page::setDrawableWidth};
+    return {.player = {.keepsWindowAfterFailure = true, .overlaysEveryPackage = true, .reportReloaded = &Editor::hearReload}, .playsOnAfterReturn = true, .hearPlayer = &Editor::hearPlayer, .readsWheel = false, .readsDrops = false, .followsAnimationFrames = true, .labelsGamepadsByVendor = true, .canvasSelector = Page::getCanvasSelector(), .canvas = {.getPixels = &Page::getCanvasPixels, .resize = &Page::resizeCanvas}};
 }
 
 // The time stamp of the event counts in the clock of the page, which `emscripten_get_now` reads, so its age there turns it into the clock of the engine.
 void Main::scroll(math::Vec2 value, bool precise, int modifiers, double milliseconds) {
     const double age = emscripten_get_now() - milliseconds;
     sdl::Runtime::scroll(value, precise, PageModifiers::read(modifiers), InputClock::ago(static_cast<std::int64_t>(age * 1.0e6)));
+}
+
+void Main::followCanvas() {
+    if (sdl::Runtime* const runtime = sdl::Runtime::find()) {
+        runtime->getWindow().refresh();
+    }
 }
 
 void Main::correctModifiers(int modifiers) noexcept {

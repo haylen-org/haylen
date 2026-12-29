@@ -12,6 +12,7 @@
 #include "haylen/gpu/Surface.hpp"
 #include "haylen/platform/Display.hpp"
 #include "haylen/platform/NativeHandlesClient.hpp"
+#include "runtime/CanvasPixels.hpp"
 #include "runtime/NativeWindow.hpp"
 #include "runtime/sdl/GlContext.hpp"
 
@@ -20,8 +21,8 @@ namespace haylen::platform::sdl {
 // The window that SDL opens for the app, made for the graphics API that draws into it, as the system of each platform sees it. One object stands for the window of the process, which opens again whenever the runtime tries another graphics API whose window needs other flags.
 class Window final : public platform::NativeWindow {
   public:
-    // Takes what hears the width of the drawable whenever the window sizes it, which a platform without such a listener leaves empty.
-    explicit Window(std::function<void(int width)> listener);
+    // Takes the canvas of a page, which stays empty on the desktops and devices, whose windows SDL measures.
+    explicit Window(CanvasPixels value);
     ~Window() override;
 
     // Opens the window hidden, with the options of the app and what the graphics API draws through: a Metal layer, a Vulkan surface or a context of OpenGL. Throws `std::runtime_error` when the system cannot make such a window, so the runtime tries the next graphics API.
@@ -115,7 +116,7 @@ class Window final : public platform::NativeWindow {
     void readHandles() noexcept;
     [[nodiscard]] gpu::Surface getNativeSurface() const;
 
-    std::function<void(int width)> drawableWidthListener;
+    CanvasPixels canvas;
     SDL_Window* window = nullptr;
     gpu::Api api = gpu::Api::None;
     SDL_MetalView metalView = nullptr;

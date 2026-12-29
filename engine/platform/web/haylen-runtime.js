@@ -2164,8 +2164,8 @@ class HaylenPageLink {
         this.callPage("streamRoom", [key, room, received]);
     }
 
-    canvasBox() {
-        return this.state.canvasBox;
+    canvasPixels() {
+        return this.state.canvasPixels;
     }
 
     safeAreaInsets() {

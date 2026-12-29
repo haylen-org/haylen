@@ -20,7 +20,7 @@
 
 namespace haylen::platform::sdl {
 
-Window::Window(std::function<void(int width)> listener) : drawableWidthListener(std::move(listener)) {}
+Window::Window(CanvasPixels value) : canvas(std::move(value)) {}
 
 Window::~Window() {
     close();
@@ -144,20 +144,34 @@ void Window::renewMetalLayer(const std::function<void*(SDL_MetalView view)>& ren
     }
 }
 
-// The window always takes every pixel of its display, so its pixels per point are the scale of the display, and the drawable shrinks from there to the cap, with the scales after it. SDL measures the scales from the size of the window, so a window without pixels, such as a canvas that its page hides, keeps the scales it last had until it has pixels again.
+// The window always takes every pixel of its display, so its pixels per point are the scale of the display, and the drawable shrinks from there to the cap, with the scales after it. SDL measures the scales from the size of the window, so a window without pixels, such as a canvas that its page hides, keeps the scales it last had until it has pixels again. The points of SDL are whole, so a page counts the pixels of its canvas itself.
 void Window::refresh() noexcept {
     int pixelWidth = 0;
     int pixelHeight = 0;
-    SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
-    const float displayScale = SDL_GetWindowDisplayScale(window);
+    float displayScale = 1.0F;
+    float density = 1.0F;
+    if (canvas.getPixels) {
+        int points = 0;
+        SDL_GetWindowSize(window, &points, nullptr);
+        const CanvasPixels::Count pixels = canvas.getPixels();
+        pixelWidth = pixels.width;
+        pixelHeight = pixels.height;
+        displayScale = pixels.density;
+        density = points > 0 ? static_cast<float>(pixelWidth) / static_cast<float>(points) : displayScale;
+    } else {
+        SDL_GetWindowSizeInPixels(window, &pixelWidth, &pixelHeight);
+        displayScale = SDL_GetWindowDisplayScale(window);
+        density = SDL_GetWindowPixelDensity(window);
+    }
+
     const gpu::Surface::Size size = PixelDensityCap::apply(pixelWidth, pixelHeight, displayScale, maxPixelDensity);
 
     windowWidth.store(pixelWidth);
     windowHeight.store(pixelHeight);
     width.store(size.width);
     height.store(size.height);
-    if (drawableWidthListener) {
-        drawableWidthListener(size.width);
+    if (canvas.resize) {
+        canvas.resize(size);
     }
 
     if (pixelWidth <= 0 || pixelHeight <= 0) {
@@ -165,7 +179,7 @@ void Window::refresh() noexcept {
     }
 
     const float share = PixelDensityCap::getShare(size);
-    scale.store(SDL_GetWindowPixelDensity(window) * share);
+    scale.store(density * share);
     dpiScale.store(displayScale * share);
 }
 

@@ -11,7 +11,7 @@
 
 namespace haylen::platform::worker {
 
-// The window of the app in the Worker mode: the `OffscreenCanvas` that the page handed the worker, whose drawing buffer the worker sizes, while the page lays out the canvas element and reports its size in CSS pixels and the pixels of the screen in each of them.
+// The window of the app in the Worker mode: the `OffscreenCanvas` that the page handed the worker, whose drawing buffer the worker sizes, while the page lays out the canvas element and counts the pixels of the screen under it.
 class Window final : public platform::NativeWindow {
   public:
     Window() = default;
@@ -35,7 +35,7 @@ class Window final : public platform::NativeWindow {
     // Readies the WebGL2 context of the canvas, which the browser restored, for the device that replaces the lost one.
     void renewGlContext();
 
-    // Reads the size of the canvas box that the page reported and sizes the drawable after it and the pixel density cap, with the drawing buffer of a WebGL2 canvas, which WebGPU sizes as it configures the canvas.
+    // Reads the pixels that the page counted under the canvas and sizes the drawable after them and the pixel density cap, with the drawing buffer of the canvas.
     void refresh();
 
     // Whether the surfaces that the window describes from now on wait for the refresh of the display.

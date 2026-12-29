@@ -84,6 +84,11 @@ EMSCRIPTEN_KEEPALIVE void haylen_web_scroll(float x, float y, int precise, int m
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::Main::scroll({x, y}, precise != 0, modifiers, milliseconds); });
 }
 
+// The page tells that the pixels under the canvas changed, or that SDL sized the canvas again, once SDL heard the resize.
+EMSCRIPTEN_KEEPALIVE void haylen_web_canvas_resized() {
+    haylen::platform::BoundaryGuard::run(__func__, [] { haylen::platform::web::Main::followCanvas(); });
+}
+
 // The page hands the modifiers of each event of a key or a pointer that goes on to SDL, as the bits of a scroll, right before SDL hears it.
 EMSCRIPTEN_KEEPALIVE void haylen_web_modifiers(int modifiers) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::web::Main::correctModifiers(modifiers); });

@@ -10,6 +10,7 @@
 #include "haylen/platform/Orientation.hpp"
 #include "haylen/platform/SystemAnswer.hpp"
 #include "haylen/platform/Window.hpp"
+#include "runtime/CanvasPixels.hpp"
 
 namespace haylen::platform::web {
 
@@ -25,8 +26,11 @@ class Page final {
     // Whether the element that holds the canvas and the overlay of the page is fullscreen. SDL follows only a fullscreen of the canvas itself, so the page reports it.
     [[nodiscard]] static bool isFullscreen() noexcept;
 
-    // Tells the page the width of the drawable of the engine, which turns framebuffer pixels into page pixels over the canvas, whenever the window sizes it.
-    static void setDrawableWidth(int width);
+    // The pixels of the screen under the box of the canvas and those in each CSS pixel, which has no area while the page hides the canvas.
+    [[nodiscard]] static CanvasPixels::Count getCanvasPixels();
+
+    // Sizes the drawing buffer of the canvas to the window and tells the page the width of the drawable, which turns framebuffer pixels into page pixels over the canvas.
+    static void resizeCanvas(const gpu::Surface::Size& size);
 
     // The sentence that refuses a mode of the mouse that a browser cannot keep, which are the modes that keep the pointer inside the page.
     [[nodiscard]] static std::optional<std::string> refuseMouseMode(Window::MouseMode value);

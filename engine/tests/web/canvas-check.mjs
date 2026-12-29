@@ -1,5 +1,5 @@
 // Opens the page of the canvas check in a headless browser over its debugging protocol as a desktop window of density 2, resizes the page and moves it to a screen of density 1, then prints what happened as JSON. The canvas must fill the page each time, with a framebuffer of the pixels of the page, which the app logs. With "first" the page draws through the first graphics API that starts, with "fallback" the browser offers no WebGPU adapter, so the window of WebGPU closes and the window of WebGL2 opens on the same canvas, with "worker" the page runs the app in the Worker mode, whose canvas the worker draws into, and with "noGraphics" the browser offers no WebGPU adapter and no WebGL2 context on the canvas of the app, so the splash of the page must show that no graphics API started.
-// Run it with Node: `node canvas-check.mjs <debugging port> <page address> <first|fallback|worker|noGraphics>`.
+// Run it with Node: `node canvas-check.mjs <debugging port> <page address> <first|fallback|worker|noGraphics|fractional>`.
 import { DevtoolsSession } from "./support/devtools-session.mjs";
 
 class CanvasCheck {
@@ -7,6 +7,17 @@ class CanvasCheck {
     static kNoGraphicsReason = "No graphics API could start on this device";
     // The debugging protocol changes the density of the page without the change of its resolution that a browser reports when a window moves to another screen, so the page keeps the media queries of the resolution that it makes, and the check reports that change to them itself once it changed the density.
     static kResolutions = "const pageMatchMedia = window.matchMedia.bind(window); window.haylenResolutionQueries = []; window.matchMedia = (text) => { const list = pageMatchMedia(text); if (text.includes('resolution')) { window.haylenResolutionQueries.push(list); } return list; };";
+    // The pixels of the screen under the canvas as the browser counts them, once the page laid the canvas out again.
+    static kExactPixels = `new Promise((resolve) => {
+        const observer = new ResizeObserver((entries) => {
+            const [size] = entries.at(-1).devicePixelContentBoxSize;
+            observer.disconnect();
+            resolve([size.inlineSize, size.blockSize]);
+        });
+        observer.observe(document.getElementById("canvas"), { box: "device-pixel-content-box" });
+    })`;
+    // Windows whose canvas ends inside a CSS pixel on a screen of such a density, or whose pixels round another way from whole points than from the box.
+    static kFractionalWindows = [[803, 707], [806, 711], [811, 723], [905, 634], [907, 641], [1001, 777]];
     static kNoAdapter = "if (window.GPU) { GPU.prototype.requestAdapter = async () => null; }";
     // The loader of the page finds WebGL2 on a canvas of its own, so the page starts the runtime, whose canvas then gives no context, as a driver that refuses the attributes of the app does.
     static kNoWebGl = "const pageGetContext = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (type, ...options) { return type === 'webgl2' && this.id === 'canvas' ? null : pageGetContext.call(this, type, ...options); };";
@@ -49,6 +60,21 @@ class CanvasCheck {
         }
     }
 
+    // On a screen of a density that is no whole number, which only a browser started for it has, the drawable must hold each pixel of the screen under the canvas, or the browser stretches the picture.
+    async followFractionalDensity() {
+        const session = this.session;
+        const { windowId } = await session.send("Browser.getWindowForTarget", { targetId: session.pageTarget }, null);
+        for (const [width, height] of CanvasCheck.kFractionalWindows) {
+            const since = session.log.length;
+            await session.send("Browser.setWindowBounds", { windowId, bounds: { width, height } }, null);
+            await DevtoolsSession.pause(500);
+            const [pixelWidth, pixelHeight] = await session.evaluate(CanvasCheck.kExactPixels, { awaitPromise: true, seconds: 5 });
+            const logged = await session.waitForLine(`The canvas check draws ${pixelWidth} by ${pixelHeight} pixels.`, { since, seconds: 10 });
+            const shown = await session.evaluate(CanvasCheck.kCanvas);
+            session.step(`draws every pixel of a window of ${width} by ${height}`, logged && shown.pixelWidth === pixelWidth && shown.pixelHeight === pixelHeight);
+        }
+    }
+
     // The splash of the page shows the failure of a start that never reached the app, with the reason that the runtime reported.
     async showsFailure(text, seconds) {
         const deadline = Date.now() + seconds * 1000;
@@ -79,6 +105,11 @@ class CanvasCheck {
             await session.stepOnLine("fell back to WebGL2", 'The app draws through "webGl2"', { since: 0 });
         }
 
+        if (this.mode === "fractional") {
+            await this.followFractionalDensity();
+            return;
+        }
+
         await this.fills("fills the page", 1440, 900, 2, 0);
         let since = session.log.length;
         await this.size(1200, 760, 2);
@@ -92,7 +123,9 @@ class CanvasCheck {
         const session = await DevtoolsSession.attach(port);
         session.failsOn = (entry) => (entry.type === "error" && !(mode === "noGraphics" && entry.text.includes(CanvasCheck.kNoGraphicsReason)) ? entry.text : null);
         const check = new CanvasCheck(session, mode);
-        await check.size(1440, 900, 2);
+        if (mode !== "fractional") {
+            await check.size(1440, 900, 2);
+        }
         await session.addScript(CanvasCheck.kResolutions);
         if (mode === "fallback" || mode === "noGraphics") {
             await session.addScript(CanvasCheck.kNoAdapter);

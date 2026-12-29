@@ -86,8 +86,8 @@ class Runtime final {
         bool labelsGamepadsByVendor = false;
         // The CSS selector of the canvas that SDL draws into, which only a page has.
         std::string canvasSelector{};
-        // Hears the width of the drawable whenever the window sizes it, such as the page, which turns framebuffer pixels into page pixels over the canvas.
-        std::function<void(int width)> followDrawableWidth{};
+        // Counts the pixels of that canvas and sizes it.
+        CanvasPixels canvas{};
         // Finds the display of SDL that shows a display of the engine where the platform names its displays itself, such as the outputs of a Wayland session.
         std::function<SDL_DisplayID(const Display& display)> findDisplay{};
         // Follows the window of each output of the app as it shows and as its size or its display changes, such as the screen readers of the desktops, which read the GUIs on an output in its window.

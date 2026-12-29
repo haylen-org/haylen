@@ -2,6 +2,7 @@
 
 #include <emscripten/emscripten.h>
 
+#include <array>
 #include <cstdint>
 #include <cstdlib>
 #include <format>
@@ -15,8 +16,20 @@
 #include "runtime/Player.hpp"
 
 // clang-format off
-EM_JS(void, haylen_js_set_drawable_width, (int width), {
-    Module.haylenRuntime.page.setDrawableWidth(width);
+EM_JS(void, haylen_js_canvas_pixels, (float* pixels), {
+    const values = Module.haylenRuntime.page.canvasPixels();
+    for (let index = 0; index < 3; ++index) {
+        HEAPF32[(pixels >> 2) + index] = values[index];
+    }
+});
+
+EM_JS(void, haylen_js_resize_canvas, (int width, int height, int drawableWidth), {
+    if (width > 0 && height > 0 && (Module.canvas.width !== width || Module.canvas.height !== height)) {
+        Module.canvas.width = width;
+        Module.canvas.height = height;
+    }
+
+    Module.haylenRuntime.page.setDrawableWidth(drawableWidth);
 });
 
 EM_JS(void, haylen_js_end_splash, (float fadeOut), {
@@ -80,8 +93,14 @@ bool Page::isFullscreen() noexcept {
     return haylen_js_fullscreen() != 0;
 }
 
-void Page::setDrawableWidth(int width) {
-    haylen_js_set_drawable_width(width);
+CanvasPixels::Count Page::getCanvasPixels() {
+    std::array<float, 3> values{};
+    haylen_js_canvas_pixels(values.data());
+    return {.width = static_cast<int>(values[0]), .height = static_cast<int>(values[1]), .density = values[2]};
+}
+
+void Page::resizeCanvas(const gpu::Surface::Size& size) {
+    haylen_js_resize_canvas(size.windowWidth, size.windowHeight, size.width);
 }
 
 void Page::setFullscreen(bool value, std::string_view display, std::function<void(SystemAnswer answer)> callback) {
