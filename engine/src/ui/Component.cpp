@@ -12,6 +12,7 @@
 
 #include "haylen/input/Controls.hpp"
 #include "haylen/math/Insets.hpp"
+#include "haylen/platform/System.hpp"
 #include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Context.hpp"
 #include "haylen/ui/DisplayList.hpp"
@@ -30,6 +31,8 @@
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/StyleStats.hpp"
 #include "haylen/ui/tools/GuiInspector.hpp"
+#include "input/EditingKeys.hpp"
+#include "text/Editing.hpp"
 #include "ui/Typography.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/motion/MotionSet.hpp"
@@ -95,6 +98,39 @@ bool Component::takeNamedAction(InputContext& input, const ActionEvent& event) {
     if (isListening(Notice::Action)) {
         const ActionPressed pressed{.action = std::string(NavigationInput::ActionNames::name(event.action)), .down = event.down && !event.cancelled};
         input.getGui().emit(*this, pressed);
+    }
+
+    return true;
+}
+
+// A paste that finds no text on the clipboard, such as one of a picture, tells nothing, as in a field.
+bool Component::takeClipboardKey(InputContext& input, const KeyEvent& event, const platform::System& system) {
+    if ((listening & (toBit(Notice::Copy) | toBit(Notice::Cut) | toBit(Notice::Paste))) == 0U) {
+        return false;
+    }
+
+    const std::optional<input::EditingKeys::Binding> binding = input::EditingKeys::find(event.key, event.modifiers, input::EditingKeys::getConvention(system.getInfo().os));
+    if (!binding) {
+        return false;
+    }
+
+    const bool copies = binding->command == text::Editing::Command::Copy && isListening(Notice::Copy);
+    const bool cuts = binding->command == text::Editing::Command::Cut && isListening(Notice::Cut);
+    const bool pastes = binding->command == text::Editing::Command::Paste && isListening(Notice::Paste);
+    if (!copies && !cuts && !pastes) {
+        return false;
+    }
+
+    if (!event.down || event.repeat || event.cancelled) {
+        return true;
+    }
+
+    if (copies) {
+        input.getGui().emit(*this, Copied{});
+    } else if (cuts) {
+        input.getGui().emit(*this, Cut{});
+    } else if (std::string text = system.getClipboard(); !text.empty()) {
+        input.getGui().emit(*this, Pasted{.text = std::move(text)});
     }
 
     return true;
@@ -171,10 +207,11 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<ViewEntered>().event<ViewLeft>().event<Swiped>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
-    builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
+    builder.event<DragStarted>().event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
     builder.event<LaidOut>();
     builder.event<TransitionEnded>();
     builder.event<SelectionChanged>();
+    builder.event<Copied>().event<Cut>().event<Pasted>();
     builder.event<FilesEntered>().event<FilesOver>().event<FilesLeft>().event<FilesDropped>();
     builder.event<Loaded>().event<LoadFailed>();
 }
@@ -1688,6 +1725,9 @@ void Component::followDeparture(Context& context) {
 
     if (away && departure == nullptr) {
         departure = std::make_unique<Departure>(Departure{.drag = &drag, .item = drag.getPayload().item});
+        if (isDragNode() && isListening(Notice::DragStart)) {
+            context.emit(*this, DragStarted{.type = common.dragType, .item = departure->item});
+        }
     }
 }
 

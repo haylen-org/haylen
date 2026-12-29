@@ -10,7 +10,12 @@
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/ActionMaps.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/input/KeyModifiers.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/SystemInfo.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "support/UiFixture.hpp"
@@ -50,6 +55,35 @@ TEST_F(NodeKeyTest, HearsItsKeysFromTheFocusInsideIt) {
     EXPECT_EQ(getLastEvent().value.at("down"), false);
 
     key(input::Key::F3);
+    EXPECT_EQ(getEventNames().size(), 2U);
+}
+
+// The keys that copy, cut and paste on the system reach a node that listens from the focus inside it, once for a key that is held, a paste with the text of the clipboard. An empty clipboard, a node without a listener and a letter alone tell nothing.
+TEST_F(NodeKeyTest, HearsTheClipboardFromTheFocusInsideIt) {
+    auto gui = mountPanel();
+    gui->listen("panel", Component::Notice::Copy, true);
+    gui->listen("panel", Component::Notice::Paste, true);
+    const bool mac = getUi().getBackend().getSystem().getInfo().os == platform::SystemInfo::Os::MacOs;
+    const input::KeyModifiers shortcut = mac ? input::KeyModifiers{.super = true} : input::KeyModifiers{.control = true};
+    // clang-format off
+    const auto send = [this, &shortcut](input::Key code) {
+        for (const bool repeat : {false, true}) {
+            getEngine().handleEvent({.type = platform::Event::Type::KeyDown, .key = code, .repeat = repeat, .modifiers = shortcut});
+        }
+
+        getEngine().handleEvent({.type = platform::Event::Type::KeyUp, .key = code, .modifiers = shortcut});
+        frames(2);
+    };
+    // clang-format on
+    send(input::Key::V);
+    EXPECT_TRUE(getEventNames().empty());
+    getFixture().device().setClipboard("Three crates", [](platform::SystemAnswer) {});
+    send(input::Key::C);
+    send(input::Key::X);
+    send(input::Key::V);
+    EXPECT_EQ(getEventNames(), (std::vector<std::string>{"panel:copy", "panel:paste"}));
+    EXPECT_EQ(getLastEvent().value.at("text"), "Three crates");
+    key(input::Key::V);
     EXPECT_EQ(getEventNames().size(), 2U);
 }
 

@@ -110,7 +110,7 @@ bool LateEdit::holds(const text::Document& document, const Place& place, std::u3
 }
 
 // The field takes no more characters than its limit leaves room for.
-std::string LateEdit::prepare(const text::Editing& editing, const Place& place, std::u32string_view inserted) {
+std::string LateEdit::prepare(text::Editing& editing, const Place& place, std::u32string_view inserted) {
     std::string encoded;
     for (const char32_t codePoint : inserted) {
         core::Utf8::append(encoded, codePoint);

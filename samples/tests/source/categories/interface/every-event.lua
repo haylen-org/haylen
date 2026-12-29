@@ -38,6 +38,10 @@ EveryEvent.events = {
     {name = 'layout', how = 'Press Grow.'},
     {name = 'transitionEnd', how = 'Press Grow and wait until it rests.'},
     {name = 'selectionChange', how = 'Move the caret in the note.'},
+    {name = 'copy', how = 'Press the photo and the keys that copy.'},
+    {name = 'cut', how = 'Press the photo and the keys that cut.'},
+    {name = 'paste', how = 'Copy a text, press the photo and paste.'},
+    {name = 'refuse', how = 'Type a letter into the code.'},
     {name = 'filesEnter', how = kDrag},
     {name = 'filesOver', how = 'Move the files over the folder.'},
     {name = 'filesLeave', how = 'Drag the files out of the folder.'},
@@ -47,7 +51,7 @@ EveryEvent.events = {
 }
 
 -- The values of an event that a row shows, in this order, where an event has them.
-EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'width', 'height', 'property', 'path', 'code', 'from', 'to', 'anchor', 'head', 'cancelled', 'device'}
+EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'width', 'height', 'property', 'path', 'code', 'from', 'to', 'anchor', 'head', 'cancelled', 'device', 'text'}
 
 EveryEvent.pictures = {'interface/images/landscape.png', 'interface/images/sign.png', 'interface/images/missing.png'}
 
@@ -78,9 +82,9 @@ function EveryEvent:things()
     lines[#lines + 1] = self:hearing(ui.label{id = 'lastPage', text = 'The last page', font = 'heading'}, {'enterView', 'leaveView'})
     return {
         layout.section('A photo', {align = 'stretch',
-            self:hearing(ui.card{id = 'photo', height = layout.grown(260), align = 'stretch', accessibilityLabel = 'Photo of the island',
+            self:hearing(ui.card{id = 'photo', focusable = true, height = layout.grown(260), align = 'stretch', accessibilityLabel = 'Photo of the island',
                 ui.image{image = 'interface/images/island-map.png', grow = 1, fit = 'cover', radius = 10, align = 'stretch'},
-            }, {'hover', 'press', 'drag', 'release', 'longPress', 'swipe', 'pinchStart', 'pinch', 'pinchEnd'}),
+            }, {'hover', 'press', 'drag', 'release', 'longPress', 'swipe', 'pinchStart', 'pinch', 'pinchEnd', 'copy', 'cut', 'paste'}),
         }),
         layout.section('A list', {align = 'stretch',
             self:hearing(ui.scroll{id = 'book', height = layout.grown(180), ui.column{gap = 8, children = lines}}, {'scrollStart', 'offsetChange', 'scrollEnd'}),
@@ -93,6 +97,9 @@ function EveryEvent:things()
         }),
         layout.section('A note', {align = 'stretch',
             self:hearing(ui.textArea{id = 'note', value = 'Meet at the harbor.', height = layout.grown(90)}, {'selectionChange'}),
+        }),
+        layout.section('A code of digits', {align = 'stretch',
+            self:hearing(ui.textField{id = 'code', placeholder = 'Six digits', allowedCharacters = '0-9', maxLength = 6, keyboard = 'number', accessibilityLabel = 'Code'}, {'refuse'}),
         }),
         layout.section('A folder for files of the system', {align = 'stretch',
             self:hearing(ui.panel{id = 'folder', height = layout.grown(90), ui.label{text = 'Drop files here.'}}, {'filesEnter', 'filesOver', 'filesLeave', 'filesDrop'}),

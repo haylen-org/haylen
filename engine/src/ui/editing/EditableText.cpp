@@ -676,9 +676,9 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
         session.addField(id, context.getPointerPane(), bounds, context.getKeyboardLift(), input);
     }
 
-    editing.setOptions({.multiline = multiline, .secret = secret, .maxLength = static_cast<std::size_t>(std::max(0, options.input.maxLength))});
+    editing.setOptions({.multiline = multiline, .secret = secret, .maxLength = static_cast<std::size_t>(std::max(0, options.input.maxLength)), .allowed = options.allowed});
 
-    // A value that the system filled in or the owner changed replaces the text, within the length limit of the field, and the field hands back what it keeps of it, such as the spaces that stand for the line breaks of a field of one line.
+    // A value that the system filled in or the owner changed replaces the text, within the characters and the length limit of the field, and the field hands back what it keeps of it, such as the spaces that stand for the line breaks of a field of one line. The app gave that value, so what the field leaves out of it is no refusal.
     Result result{.item = id};
     result.changed = !editingNow && session.takeAutofill(id, value);
     if (const std::optional<TextSession::Replacement> replacement = session.takeReplacement(id)) {
@@ -686,16 +686,10 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     }
     if (value != kept) {
         const std::size_t limit = editing.getOptions().maxLength;
-        const bool shortened = limit != 0 && core::Utf8::countCodePoints(value) > limit;
-        if (shortened) {
-            value.resize(core::Utf8::getOffset(value, limit));
-        }
-
-        viewStale = editing.reset(value) || viewStale;
-        const text::Document& document = editing.getDocument();
-        kept.clear();
-        document.appendText(0, document.size(), kept);
-        result.changed = result.changed || shortened || kept != value;
+        kept = editing.prepare(value, limit != 0 ? std::optional(limit) : std::nullopt);
+        static_cast<void>(editing.takeRefused());
+        viewStale = editing.reset(kept) || viewStale;
+        result.changed = result.changed || kept != value;
         value.assign(kept);
     }
 
@@ -828,6 +822,7 @@ EditableText::Result EditableText::update(Context& context, const math::Rect2D& 
     const math::Rect2D inner = geometry.inner.translated(back);
     const Theme::Surface shownSurface = editingNow ? Theme::Surface::FieldFocused : Theme::Surface::Field;
 
+    result.refused = editing.takeRefused();
     result.submitted = submitted;
     result.cancelled = cancelled;
     result.ended = wasEditing && !editingNow;

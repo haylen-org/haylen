@@ -58,6 +58,9 @@ class EditableText final : public LoupeSource {
         // The padding of the style of the node, which keeps the text inside the field while the surface, the presses and the focus ring take its whole box.
         math::Insets padding{};
 
+        // The characters that the field takes, or every one without a set.
+        std::shared_ptr<const text::CharacterSet> allowed{};
+
         // Centers the text of a field of one line while it fits the area, such as the value of a number field between its buttons.
         bool centered = false;
 
@@ -103,6 +106,9 @@ class EditableText final : public LoupeSource {
         bool barChanged = false;
         bool selectionChanged = false;
         bool caretChanged = false;
+
+        // The characters that the field left out of what the person typed or pasted, since it does not take them.
+        std::string refused{};
 
         // The rows that the person moved down by in the list that the field leads, or up below zero.
         int listSteps = 0;

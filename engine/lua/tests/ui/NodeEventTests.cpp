@@ -9,8 +9,14 @@
 #include "haylen/core/Connection.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/input/KeyModifiers.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/Event.hpp"
+#include "haylen/platform/System.hpp"
+#include "haylen/platform/SystemAnswer.hpp"
+#include "haylen/platform/SystemInfo.hpp"
+#include "haylen/ui/Backend.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
@@ -47,6 +53,44 @@ TEST_F(NodeEventTest, HandsTheKeysAndActionsOfANodeToLua) {
     key(haylen::input::Key::Menu);
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "f2:true f2:false uiMenu:true uiMenu:false");
     EXPECT_EQ(getFixture().lua("return table.concat(page:get('panel').keys, ' ')"), "f2");
+}
+
+// A node hears the keys of the clipboard from the focus inside it, a paste with its text, and a field tells the characters that it does not take.
+TEST_F(NodeEventTest, HandsTheClipboardAndRefusedCharactersToLua) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        heard = {}
+        page = ui.mount(ui.column{onCopy = function() heard[#heard + 1] = 'copy' end, onPaste = function(event) heard[#heard + 1] = 'paste:' .. event.text end,
+            ui.button{id = 'save', text = 'Save', autofocus = true},
+            ui.textField{id = 'code', allowedCharacters = '0-9', onRefuse = function(event) heard[#heard + 1] = 'refuse:' .. event.text end},
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    getFixture().device().setClipboard("a7", [](haylen::platform::SystemAnswer) {});
+    const bool mac = getUi().getBackend().getSystem().getInfo().os == haylen::platform::SystemInfo::Os::MacOs;
+    const haylen::input::KeyModifiers shortcut = mac ? haylen::input::KeyModifiers{.super = true} : haylen::input::KeyModifiers{.control = true};
+    // clang-format off
+    const auto press = [&](haylen::input::Key code) {
+        for (const auto type : {haylen::platform::Event::Type::KeyDown, haylen::platform::Event::Type::KeyUp}) {
+            getEngine().handleEvent({.type = type, .key = code, .modifiers = shortcut});
+        }
+
+        frames(3);
+    };
+    // clang-format on
+    press(haylen::input::Key::C);
+    press(haylen::input::Key::V);
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "copy paste:a7");
+
+    getFixture().device().setNativeTextInput(false);
+    getFixture().lua("page:command('code', 'focus')");
+    frames(3);
+    press(haylen::input::Key::V);
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "copy paste:a7 refuse:a");
+    EXPECT_EQ(getFixture().lua("return page:get('code').value"), "7");
+    EXPECT_EQ(getFixture().lua("return page:get('code').allowedCharacters"), "0-9");
 }
 
 // The keyboard carries a node onto a node that accepts its type, and Lua hears the payload come over the target and drop on it.
@@ -110,6 +154,7 @@ TEST_F(NodeEventTest, TellsTheEndOfADragWhoseSourceTheDropRemoves) {
         page = ui.mount(ui.column{padding = 20, gap = 20,
             ui.column{id = 'desk',
                 ui.card{id = 'letter', width = 120, height = 80, draggable = true, dragType = 'mail',
+                    onDragStart = function(event) heard[#heard + 1] = 'start:' .. event.type .. ':' .. event.item end,
                     onDragEnd = function(event) heard[#heard + 1] = 'end:' .. event.type .. ':' .. event.item .. ':' .. tostring(event.dropped) end},
             },
             ui.card{id = 'mailbox', width = 200, height = 120, accepts = {'mail'}, onDrop = function(event)
@@ -127,7 +172,7 @@ TEST_F(NodeEventTest, TellsTheEndOfADragWhoseSourceTheDropRemoves) {
     frames(2);
     key(haylen::input::Key::Enter);
     frames(3);
-    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "drop:letter end:mail:letter:true");
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "start:mail:letter drop:letter end:mail:letter:true");
 }
 
 // The files that the person drags from the system come over the innermost node that takes files, also through a control inside it, and drop there, while the app hears the ones that fall beside it.

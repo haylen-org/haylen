@@ -815,6 +815,7 @@ set(HAYLEN_TEST_SOURCES
   text/BitmapFontTests.cpp
   text/BufferTests.cpp
   text/ChangeSetTests.cpp
+  text/CharacterSetTests.cpp
   text/ColorGlyphTests.cpp
   text/DocumentTests.cpp
   text/EditingTests.cpp

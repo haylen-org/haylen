@@ -189,8 +189,8 @@ Editing::Result Editing::take(std::string_view value, std::size_t selectionStart
     const std::optional<std::size_t> room = options.maxLength != 0 ? std::optional(options.maxLength > outside ? options.maxLength - outside : 0) : std::nullopt;
     const std::string prepared = prepare(value, room);
     const std::size_t length = core::Utf8::countCodePoints(prepared);
-    const std::size_t anchor = window.getBegin() + core::Utf8::getOffset(prepared, std::min(selectionStart, length));
-    const std::size_t head = window.getBegin() + core::Utf8::getOffset(prepared, std::min(selectionEnd, length));
+    const std::size_t anchor = window.getBegin() + core::Utf8::getOffset(prepared, std::min(countTaken(value, selectionStart), length));
+    const std::size_t head = window.getBegin() + core::Utf8::getOffset(prepared, std::min(countTaken(value, selectionEnd), length));
     Selection after({{.anchor = anchor, .head = head}});
 
     const ChangeSet::Change change = window.diff(document, prepared);
@@ -390,7 +390,7 @@ CaretPlace Editing::fromView(CaretPlace target) const {
     return {.position = toBytes(document, target.position), .endsRow = target.endsRow};
 }
 
-std::string Editing::prepare(std::string_view value, std::optional<std::size_t> room) const {
+std::string Editing::prepare(std::string_view value, std::optional<std::size_t> room) {
     std::string prepared;
     prepared.reserve(value.size());
     std::size_t kept = 0;
@@ -405,11 +405,36 @@ std::string Editing::prepare(std::string_view value, std::optional<std::size_t> 
             codePoint = options.multiline ? U'\n' : U' ';
         }
 
+        if (!takes(codePoint)) {
+            core::Utf8::append(refused, codePoint);
+            continue;
+        }
+
         core::Utf8::append(prepared, codePoint);
         ++kept;
     }
 
     return prepared;
+}
+
+// A field of many lines always takes its line breaks.
+bool Editing::takes(char32_t codePoint) const noexcept {
+    const bool breaks = codePoint == U'\r' || codePoint == U'\n';
+    return !options.allowed || (breaks && options.multiline) || options.allowed->contains(breaks ? U' ' : codePoint);
+}
+
+std::size_t Editing::countTaken(std::string_view value, std::size_t codePoints) const {
+    if (!options.allowed) {
+        return codePoints;
+    }
+
+    std::size_t count = 0;
+    std::size_t offset = 0;
+    for (std::size_t passed = 0; passed < codePoints && offset < value.size(); ++passed) {
+        count += takes(core::Utf8::decode(value, offset)) ? 1 : 0;
+    }
+
+    return count;
 }
 
 // Without a view every line is one row.

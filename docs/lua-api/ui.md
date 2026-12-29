@@ -964,6 +964,7 @@ The focused field edits through the native text input of the platform. On phones
 | `value` | string | `''` | The text. The text the player typed stays when `set` changes other properties. |
 | `placeholder` | text | none | A hint shown while the field is empty, where its text starts. The caret of the focused empty field stands before the hint, a theme `caretWidth` apart from it. |
 | `maxLength` | integer from 0 to 1048576 | `0` | The largest length in characters, which are Unicode code points. The field cuts a longer text that the app sets as it cuts what the player types, and reports `change` with what it kept. The value `0` sets no limit. |
+| `allowedCharacters` | string | `''` | The characters that the field takes, single ones and ranges, such as `'0-9'`, `'A-Z0-9'` or `'a-zà-ÿ '`. Capital and small letters are different characters. A dash at the start or the end stands for itself. An empty text takes every character. A `textArea` always takes line breaks. A range that runs backward, such as `'9-0'`, raises an error that names it. |
 | `keyboard` | string | `'text'` | The on-screen keyboard: `'text'` for letters, `'number'` for digits, `'decimal'` for digits with a decimal separator, `'phone'` for a phone pad, and `'email'`, `'url'` or `'search'` for letters with the keys of addresses, links or searches. Text areas and secret fields have keyboards of their own. |
 | `returnKey` | string | `'default'` | The label of the return key of the on-screen keyboard: `'default'`, `'done'`, `'go'`, `'next'`, `'search'` or `'send'`. With `'next'`, the return key, and Enter on every keyboard, move the editing to the next text field of its `form`, or to the next field outside every form, instead of reporting `submit`, and the last field of the form reports `submit`, which sends the form. |
 | `autocorrect` | boolean | `false` | Whether the on-screen keyboard corrects spelling and offers suggestions in its bar. Inline predictions never show, and macOS never corrects a field, since the hidden native field would change text the user does not see. A field without autocorrection asks the keyboard for no suggestions, and some keyboards of Android, such as Gboard, still show their candidates, whose tap types into the field like any key. |
@@ -971,6 +972,8 @@ The focused field edits through the native text input of the platform. On phones
 | `contentType` | string | `'none'` | What the field holds, so the system offers to fill it from its password and autofill services, such as a saved password, a code that arrived in a message or the address of the person: `'none'`, `'username'`, `'password'`, `'newPassword'`, `'oneTimeCode'`, `'email'`, `'phone'`, `'name'`, `'givenName'`, `'familyName'`, `'streetAddress'`, `'postalCode'`, `'city'`, `'country'`, `'creditCardNumber'`, `'creditCardExpiration'`, `'creditCardSecurityCode'`, `'url'`. |
 
 Escape brings back the text the field had when it took the focus, and lets the focus go. So does the escape key of a hardware keyboard on a phone. Closing the on-screen keyboard, or leaving the field, lets the focus go and keeps the text.
+
+A field with `allowedCharacters` takes no other character, however it comes: typed, pasted, filled in or written by an input method. What it left out of what the person typed or pasted arrives as `refuse`, with those characters in order as `text`, so the app can say why nothing showed. The limit of `maxLength` counts only what is left. A `value` of the app loses the other characters too, and the field then reports `change` with what it kept, without a `refuse`.
 
 ```lua
 local ui = require('haylen.ui')
@@ -5264,6 +5267,7 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `scroll` | `deltaX`, `deltaY` (numbers) | The mouse wheel or a trackpad scrolled over the node, in UI units: the theme `scrollLine` for each step of a wheel, and the points a trackpad moved. A positive `deltaY` scrolls up. |
 | `key` | `key` (string), `down`, `repeat`, `shift`, `control`, `alt`, `super` (booleans) | A key that the node names in its `keys` went down, repeated or went up. |
 | `action` | `action` (string), `down` (boolean) | A navigation action that the node names in its `actions` went down or up. |
+| `dragStart` | `type`, `item` (strings) | The person started to drag the node, which has `draggable`, or picked it up with accept. The value `item` is the id of the node. A `list`, a `slotGrid` and a reorderable `collection` report one of their own for the entry that leaves them. |
 | `dragEnter` | `type`, `source`, `sourceItem` (strings) | A payload of a type that the node `accepts` came over it, under the pointer or under the focus that carries it. |
 | `dragOver` | `x`, `y` (numbers) | The pointer moved a payload that the node accepts over it. |
 | `dragLeave` | none | The payload left the node without dropping on it. |
@@ -5272,6 +5276,8 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `layout` | `x`, `y`, `width`, `height` (numbers) | The layout gave the node its first place, or another place or size, as [places, transitions and selections](#places-transitions-and-selections) describe. |
 | `transitionEnd` | `property`, `part` (strings), `cancelled` (boolean) | A transition of the node ended, or something broke it off. |
 | `selectionChange` | `from`, `to`, `anchor`, `head`, `carets` (integers) | The caret or the selection of a text that the node edits moved. |
+| `copy`, `cut` | none | The person pressed the keys that copy or cut on the system while the focus was on the node or on a node inside it, as [copying and pasting](#copying-and-pasting) describe. |
+| `paste` | `text` (string) | The person pressed the keys that paste, and `text` is the text on the clipboard. |
 | `filesEnter` | `x`, `y` (numbers) | Files that the person drags from the system came over the node, as [files from the system](#files-from-the-system) describe. |
 | `filesOver` | `x`, `y` (numbers) | The files moved over the node. |
 | `filesLeave` | none | The files left the node without dropping on it. |
@@ -5337,6 +5343,27 @@ ui.mount(ui.column{gap = 12,
             if not event.cancelled then print('The ' .. event.property .. ' rests.') end
         end,
     },
+})
+```
+
+#### Copying and pasting
+
+A node with a handler of `copy`, `cut` or `paste` hears the keys that do it on the system, Command with C, X and V on Apple platforms and Control with them elsewhere, also Shift with Insert and Delete there. The keys go to the node with the focus and out from it to the first node that listens, so a handler on a board hears them from every card inside it. Give the node `focusable = true` when nothing inside it takes the focus. A text field that edits keeps these keys for its own text, and keys that the node names in its `keys` stay a `key`.
+
+The events `copy` and `cut` put nothing on the clipboard by themselves. The handler writes what the app copies as text with [`system.writeClipboardAsync`](system.md#systemwriteclipboardasynctext-options). The event `paste` brings the text, so the system asks the person nothing more on a desktop or in a browser. It does not come when the clipboard holds no text. A key that is held reports once. On a device without a keyboard, offer a button that reads the clipboard with [`system.readClipboardAsync`](system.md#systemreadclipboardasyncoptions).
+
+```lua
+local system = require('haylen.system')
+local ui = require('haylen.ui')
+
+ui.mount(ui.column{gap = 12,
+    ui.card{id = 'note', focusable = true, autofocus = true, padding = 20,
+        onCopy = function(event) system.writeClipboardAsync(event.gui:get('text').text) end,
+        onPaste = function(event) event.gui:set('text', {text = event.text}) end,
+        ui.label{id = 'text', text = 'Meet at the harbor.'},
+    },
+    ui.textField{placeholder = 'Invite code', maxLength = 6, allowedCharacters = 'A-Z0-9', autocapitalize = 'characters',
+        onRefuse = function(event) print('A code has no "' .. event.text .. '".') end},
 })
 ```
 

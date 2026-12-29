@@ -322,7 +322,8 @@ bool GuiLayer::handleKey(const KeyEvent& event) {
         return false;
     }
 
-    const auto take = [&event](Component& node, InputContext& input) { return node.handleKey(input, event) || node.takeNamedKey(input, event); };
+    const platform::System& system = backend.getSystem();
+    const auto take = [&event, &system](Component& node, InputContext& input) { return node.handleKey(input, event) || node.takeNamedKey(input, event) || node.takeClipboardKey(input, event, system); };
     const bool taken = route(keyHolders[index], event.down && !event.repeat, !event.down, take);
     heldKeys.set(index, !keyHolders[index].isEmpty());
     if (taken) {

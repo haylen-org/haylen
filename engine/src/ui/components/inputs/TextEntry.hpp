@@ -1,5 +1,6 @@
 #pragma once
 
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -13,6 +14,7 @@
 #include "haylen/ui/NodeStateStore.hpp"
 #include "haylen/ui/editing/TextValue.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "text/CharacterSet.hpp"
 #include "ui/editing/EditableText.hpp"
 #include "ui/editing/SelectionNotice.hpp"
 
@@ -40,6 +42,17 @@ class TextEntry : public Component {
 
         static void describe(core::TypeBuilder<Submitted>& type) {
             type.name("TextEntrySubmitted").category(core::TypeDescriptor::Category::Event).field<&Submitted::value>("value");
+        }
+    };
+
+    // The characters that the person typed or pasted and that the field does not take, which left the text.
+    struct Refused {
+        static constexpr std::string_view kName = "refuse";
+
+        std::string text;
+
+        static void describe(core::TypeBuilder<Refused>& type) {
+            type.name("TextEntryRefused").category(core::TypeDescriptor::Category::Event).field<&Refused::text>("text");
         }
     };
 
@@ -75,10 +88,12 @@ class TextEntry : public Component {
         builder.template property<&TextEntry::value>("value", {.invalidation = measured, .flags = inspected, .player = true});
         builder.template property<&TextEntry::placeholder>("placeholder", {.invalidation = measured});
         builder.template property<&TextEntry::maxLength>("maxLength", {.invalidation = Invalidation::kLayout, .minimum = 0, .maximum = kMaxLengthLimit, .flags = inspected});
+        builder.template custom<&TextEntry::readAllowed, &TextEntry::writeAllowed>("allowedCharacters", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template choice<&TextEntry::returnKey>("returnKey", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template property<&TextEntry::autocorrect>("autocorrect", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template choice<&TextEntry::capitalization>("autocapitalize", {.invalidation = Invalidation::kNone, .flags = inspected});
         builder.template choice<&TextEntry::contentType>("contentType", {.invalidation = Invalidation::kNone, .flags = inspected});
+        builder.template event<Refused>();
     }
 
     // The keyboard the entry types with, which also tells an entry of many lines and a password.
@@ -98,6 +113,9 @@ class TextEntry : public Component {
   private:
     static constexpr int kMaxLengthLimit = 1 << 20;
 
+    void readAllowed(PropertyReader& reader, std::string_view name, Invalidation what);
+    [[nodiscard]] core::Json writeAllowed(std::string_view name) const;
+
     void recordSelection(Context& context);
     void recordCaret(Context& context);
 
@@ -107,6 +125,7 @@ class TextEntry : public Component {
     SelectionNotice selection;
     TextValue placeholder;
     int maxLength = 0;
+    std::shared_ptr<const text::CharacterSet> allowed;
     platform::TextInput::ReturnKey returnKey = platform::TextInput::ReturnKey::Default;
     std::optional<platform::TextInput::Capitalization> capitalization;
     bool autocorrect = false;

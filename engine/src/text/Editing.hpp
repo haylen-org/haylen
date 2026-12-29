@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,6 +15,7 @@
 #include "haylen/text/Selection.hpp"
 #include "haylen/text/Transaction.hpp"
 #include "text/CaretPlace.hpp"
+#include "text/CharacterSet.hpp"
 #include "text/EditingWindow.hpp"
 
 namespace haylen::text {
@@ -54,11 +56,12 @@ class Editing final {
         Redo,
     };
 
-    // How the text of the field edits: on one line, where every line break it receives becomes a space, or on many, whether copying is refused, as a secret field does, and the most code points it holds, or no limit at zero.
+    // How the text of the field edits: on one line, where every line break it receives becomes a space, or on many, whether copying is refused, as a secret field does, the most code points it holds, or no limit at zero, and the characters it takes, or every one without a set.
     struct Options {
         bool multiline = false;
         bool secret = false;
         std::size_t maxLength = 0;
+        std::shared_ptr<const CharacterSet> allowed{};
     };
 
     // What a command reads besides the document: the text as it shows, which moves the caret on screen, the height of a page in the points of that view, the text on the clipboard that a paste inserts, and the time in seconds, which joins quick edits of one kind into one step of undo.
@@ -109,8 +112,13 @@ class Editing final {
     [[nodiscard]] const Options& getOptions() const noexcept {
         return options;
     }
-    void setOptions(const Options& value) noexcept {
-        options = value;
+    void setOptions(Options value) noexcept {
+        options = std::move(value);
+    }
+
+    // Takes the characters outside the allowed ones that the edits since the last call left out, in the order they came in.
+    [[nodiscard]] std::string takeRefused() noexcept {
+        return std::exchange(refused, {});
     }
 
     [[nodiscard]] const Document& getDocument() const noexcept {
@@ -168,8 +176,8 @@ class Editing final {
     // Replaces ranges that are sorted and lie apart at once, as one step of undo, such as every match of a search.
     Result replace(std::vector<ChangeSet::Change> changes, const Selection& after, Transaction::Kind kind, double time);
 
-    // Turns the text that reaches the field into what the field holds: line breaks become line feeds, or spaces on one line, and the text keeps no more code points than `room` allows when it is limited.
-    [[nodiscard]] std::string prepare(std::string_view value, std::optional<std::size_t> room) const;
+    // Turns the text that reaches the field into what the field holds: line breaks become line feeds, or spaces on one line, the characters that the field does not take leave, and the text keeps no more code points than `room` allows when it is limited.
+    [[nodiscard]] std::string prepare(std::string_view value, std::optional<std::size_t> room);
 
     // Takes the whole text that the native field of the platform or the system reports for the field, with its selection from `selectionStart` to `selectionEnd` in code points, within the length limit of the field. The change between the document and the text is one edit, so undo steps back by what the platform changed alone.
     Result take(std::string_view value, std::size_t selectionStart, std::size_t selectionEnd, double time);
@@ -228,6 +236,12 @@ class Editing final {
     [[nodiscard]] static std::size_t toBytes(const Document& content, std::size_t codePoint);
     [[nodiscard]] static std::size_t toCodePoints(const Document& content, std::size_t offset);
 
+    // Whether the field takes a character, a line break as what it becomes in the field.
+    [[nodiscard]] bool takes(char32_t codePoint) const noexcept;
+
+    // How many of the first code points of a text the field takes, which is where a place among them lands once the others left.
+    [[nodiscard]] std::size_t countTaken(std::string_view value, std::size_t codePoints) const;
+
     // Places in the code points of the view, which the document counts in bytes.
     [[nodiscard]] CaretPlace toView(CaretPlace target) const;
     [[nodiscard]] CaretPlace fromView(CaretPlace target) const;
@@ -250,6 +264,7 @@ class Editing final {
     Result place(Selection value);
 
     Options options;
+    std::string refused;
     Document document;
     std::uint64_t textRevision = 0;
     Selection selection;

@@ -48,7 +48,7 @@ class LateEdit final {
     [[nodiscard]] static std::optional<Place> findPlace(const text::Editing& editing, const Base& base, const Change& change, const Place& selection);
 
     [[nodiscard]] static bool holds(const text::Document& document, const Place& place, std::u32string_view text);
-    [[nodiscard]] static std::string prepare(const text::Editing& editing, const Place& place, std::u32string_view inserted);
+    [[nodiscard]] static std::string prepare(text::Editing& editing, const Place& place, std::u32string_view inserted);
     static text::Editing::Result select(text::Editing& editing, const Base& base, const platform::TextInput::Edit& edit, const Place& selection);
 };
 

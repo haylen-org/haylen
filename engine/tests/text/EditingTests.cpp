@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -8,6 +9,7 @@
 #include "haylen/text/Selection.hpp"
 #include "haylen/text/Transaction.hpp"
 #include "support/AllocationTracker.hpp"
+#include "text/CharacterSet.hpp"
 #include "text/Editing.hpp"
 
 namespace haylen::text {
@@ -75,6 +77,25 @@ TEST_F(EditingTest, KeepsLinesAndTheLengthLimitOfTheField) {
     limited.press({3}, 1, true);
     limited.insert("éé", time);
     EXPECT_EQ(limited.getDocument().getText(), "aééd");
+}
+
+// A field that names its characters leaves out the others of what it types, pastes or takes from the platform, before its limit counts, tells them once, and keeps the caret beside the character that it followed.
+TEST_F(EditingTest, LeavesOutTheCharactersThatTheFieldDoesNotTake) {
+    Editing digits({.maxLength = 4, .allowed = std::make_shared<const CharacterSet>("0-9")});
+    digits.insert("1a2 b3", time);
+    EXPECT_EQ(digits.getDocument().getText(), "123");
+    EXPECT_EQ(digits.takeRefused(), "a b");
+    EXPECT_EQ(digits.takeRefused(), "");
+    EXPECT_FALSE(digits.insert("x", time).isChanged());
+    EXPECT_EQ(digits.takeRefused(), "x");
+
+    digits.take("1x923", 3, 3, time);
+    EXPECT_EQ(digits.getDocument().getText(), "1923");
+    EXPECT_EQ(digits.getSelection().getMain().head, 2U);
+
+    Editing lines({.multiline = true, .allowed = std::make_shared<const CharacterSet>("a-z")});
+    lines.insert("ab\ncd!", time);
+    EXPECT_EQ(lines.getDocument().getText(), "ab\ncd");
 }
 
 // Backspace and delete take a whole character, a letter with its marks or an emoji with its skin tone, and never leave half of one.

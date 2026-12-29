@@ -1158,6 +1158,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/text/Buffer.cpp
   src/text/CaseFolding.cpp
   src/text/ChangeSet.cpp
+  src/text/CharacterSet.cpp
   src/text/ColorGlyphImage.cpp
   src/text/ColorRun.cpp
   src/text/ContractEffect.cpp

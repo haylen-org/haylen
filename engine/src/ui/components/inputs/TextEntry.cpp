@@ -1,6 +1,9 @@
 #include "ui/components/inputs/TextEntry.hpp"
 
 #include <algorithm>
+#include <format>
+#include <memory>
+#include <stdexcept>
 #include <string>
 
 #include "haylen/platform/AccessibilityElement.hpp"
@@ -21,6 +24,25 @@ math::Vec2 TextEntry::measureContent(LayoutContext& layout, const Constraints& c
     return size;
 }
 
+void TextEntry::readAllowed(PropertyReader& reader, std::string_view name, Invalidation what) {
+    std::string characters = allowed ? allowed->getText() : std::string();
+    reader.read(name, what, characters);
+    if (characters.empty()) {
+        allowed.reset();
+        return;
+    }
+
+    try {
+        allowed = std::make_shared<const text::CharacterSet>(characters);
+    } catch (const std::invalid_argument& error) {
+        reader.fail(name, std::format("must be the characters that the field takes, such as \"0-9\", but {}", error.what()));
+    }
+}
+
+core::Json TextEntry::writeAllowed(std::string_view) const {
+    return allowed ? core::Json(allowed->getText()) : core::Json("");
+}
+
 platform::TextInput::Options TextEntry::getInputOptions(platform::TextInput::Keyboard keyboard) const noexcept {
     const bool prose = keyboard == platform::TextInput::Keyboard::Text || keyboard == platform::TextInput::Keyboard::Multiline;
     return {.keyboard = keyboard, .returnKey = returnKey, .capitalization = capitalization.value_or(prose ? platform::TextInput::Capitalization::Sentences : platform::TextInput::Capitalization::None), .autocorrect = autocorrect, .maxLength = maxLength, .contentType = contentType};
@@ -30,7 +52,7 @@ platform::TextInput::Options TextEntry::getInputOptions(platform::TextInput::Key
 void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd, EditableText::Scrolling* scrolling) {
     const std::string_view hint = context.getText(placeholder);
     const math::Vec2 offset = getBounds().getMin() - getLayoutBounds().getMin();
-    const EditableText::Options options{.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .padding = getStylePadding(), .scrolling = scrolling};
+    const EditableText::Options options{.placeholder = hint, .input = getInputOptions(getKeyboard()), .focus = takeFocusRequest(), .reserveStart = reserveStart, .reserveEnd = reserveEnd, .padding = getStylePadding(), .allowed = allowed, .scrolling = scrolling};
     const EditableText::Result result = field.update(context, getBounds(), offset, value, options);
     if (result.fieldChanged) {
         invalidatePaint();
@@ -56,6 +78,10 @@ void TextEntry::drawEntry(Context& context, float reserveStart, float reserveEnd
     if (result.changed) {
         context.playSound(Theme::Sound::Type);
         context.emit(*this, Changed{.value = value});
+    }
+
+    if (!result.refused.empty()) {
+        context.emit(*this, Refused{.text = result.refused});
     }
 
     selection.follow(context, *this, field.isEditing() ? &field.getSelection() : nullptr);

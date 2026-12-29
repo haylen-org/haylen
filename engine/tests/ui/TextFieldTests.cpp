@@ -288,6 +288,26 @@ TEST_F(TextFieldTest, TellsTheTextOfTheAppThatTheLimitCuts) {
     EXPECT_EQ(getLastEvent(), R"(name:change {"value":"Fern"})");
 }
 
+// A field that names the characters it takes leaves out the others that the platform typed, pushes its text back to the native field and tells what it refused, while a value of the app loses them in silence.
+TEST_F(TextFieldTest, RefusesTheCharactersThatItDoesNotTake) {
+    auto gui = mount(R"({"kind": "textField", "id": "code", "value": "a7-1", "allowedCharacters": "0-9"})");
+    fixture.frames(2);
+    EXPECT_EQ(events, std::vector<std::string>{R"(code:change {"value":"71"})"});
+    focus(*gui, "code");
+    events.clear();
+
+    const std::uint64_t revision = getPublished().revision;
+    edit("71x", 3, 3);
+    EXPECT_EQ(events, std::vector<std::string>{R"(code:refuse {"text":"x"})"});
+    EXPECT_EQ(getPublished().text, "71");
+    EXPECT_GT(getPublished().revision, revision);
+
+    events.clear();
+    edit("712", 3, 3);
+    EXPECT_EQ(events, std::vector<std::string>{R"(code:change {"value":"712"})"});
+    EXPECT_THROW(mount(R"({"kind": "textField", "allowedCharacters": "9-0"})"), std::invalid_argument);
+}
+
 // Keys held in play, with fields on screen that nobody edits, never turn on the text input of the platform, so no input method, such as the accent menu of macOS, opens for them.
 TEST_F(TextFieldTest, LeavesTheTextInputOfThePlatformOffInPlay) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "jump", "text": "Jump"}, {"kind": "textField", "id": "name"}]})");

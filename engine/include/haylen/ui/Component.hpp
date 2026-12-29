@@ -68,6 +68,10 @@
 #include "haylen/ui/style/StyleCache.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
 
+namespace haylen::platform {
+class System;
+}
+
 namespace haylen::ui {
 
 class ComponentRegistry;
@@ -208,6 +212,7 @@ class Component {
         Scroll,
         Key,
         Action,
+        DragStart,
         DragEnter,
         DragOver,
         DragLeave,
@@ -227,6 +232,9 @@ class Component {
         Layout,
         TransitionEnd,
         SelectionChange,
+        Copy,
+        Cut,
+        Paste,
         FilesEnter,
         FilesOver,
         FilesLeave,
@@ -588,6 +596,18 @@ class Component {
         }
     };
 
+    // The person started to drag a node that drags itself, or picked it up to carry it with the focus: its type and its id, as its `DragEnded` tells them. A kind whose entries leave it tells of the entry with an event of its own under the same name.
+    struct DragStarted {
+        static constexpr std::string_view kName = "dragStart";
+
+        std::string type;
+        std::string item;
+
+        static void describe(core::TypeBuilder<DragStarted>& builder) {
+            builder.name("ComponentDragStarted").category(core::TypeDescriptor::Category::Event).field<&DragStarted::type>("type").field<&DragStarted::item>("item");
+        }
+    };
+
     // What left the node by drag and drop, or an item that a collection reorders, ended its way: its type, the entry that left, which is the id of a node that drags itself, and whether a target took it. The pointer that lets go over nothing, a cancel and a source that leaves end it without a target.
     struct DragEnded {
         static constexpr std::string_view kName = "dragEnd";
@@ -643,6 +663,31 @@ class Component {
         }
 
         friend bool operator==(const SelectionChanged&, const SelectionChanged&) = default;
+    };
+
+    // The person copies, cuts or pastes with the keys of the system while the node or a node inside it has the focus and no text edits, where a paste carries the text on the clipboard. The node puts what it copies on the clipboard itself, through `platform::System::setClipboard`.
+    struct Copied {
+        static constexpr std::string_view kName = "copy";
+
+        static void describe(core::TypeBuilder<Copied>& type) {
+            type.name("ComponentCopied").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Cut {
+        static constexpr std::string_view kName = "cut";
+
+        static void describe(core::TypeBuilder<Cut>& type) {
+            type.name("ComponentCut").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct Pasted {
+        static constexpr std::string_view kName = "paste";
+
+        std::string text;
+
+        static void describe(core::TypeBuilder<Pasted>& type) {
+            type.name("ComponentPasted").category(core::TypeDescriptor::Category::Event).field<&Pasted::text>("text");
+        }
     };
 
     // The files that the person drags from the system come over the node, move over it, leave it or drop on it, for a node that listens to `filesDrop`, where the point is in design units. The innermost such node takes the files, which then reach no listener of `core::Engine::FilesDropped`.
@@ -832,6 +877,9 @@ class Component {
     // Whether the node takes a key or an action through its `keys` or `actions`, and hands it to the listeners of its `key` or `action` events when it does.
     bool takeNamedKey(InputContext& input, const KeyEvent& event);
     bool takeNamedAction(InputContext& input, const ActionEvent& event);
+
+    // Whether the node listens to the command of the clipboard that a key asks for by the conventions of the system, such as Control and V, and tells it as the key goes down, once for a key that is held.
+    bool takeClipboardKey(InputContext& input, const KeyEvent& event, const platform::System& system);
 
     // The pointers that the GUI layer handed the node since it last drew, which its kind reads while it draws, such as the press of a button or the hover of a link.
     [[nodiscard]] PointerState& getPointerState() noexcept {
@@ -1651,7 +1699,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 38> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}, {"selectionChange", Value::SelectionChange}, {"filesEnter", Value::FilesEnter}, {"filesOver", Value::FilesOver}, {"filesLeave", Value::FilesLeave}, {"filesDrop", Value::FilesDrop}, {"load", Value::Load}, {"fail", Value::Fail}}};
+    static constexpr std::array<Entry, 42> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragStart", Value::DragStart}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}, {"selectionChange", Value::SelectionChange}, {"copy", Value::Copy}, {"cut", Value::Cut}, {"paste", Value::Paste}, {"filesEnter", Value::FilesEnter}, {"filesOver", Value::FilesOver}, {"filesLeave", Value::FilesLeave}, {"filesDrop", Value::FilesDrop}, {"load", Value::Load}, {"fail", Value::Fail}}};
 };
 
 } // namespace haylen::core
