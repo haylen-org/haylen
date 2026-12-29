@@ -118,9 +118,9 @@ final class HaylenAccessibilityTree extends ExploreByTouchHelper implements Acce
             return live != 0 && (previous == null || !label.equals(previous.label) || !value.equals(previous.value));
         }
 
-        // A service lists the elements that do something or say something, and a touch finds those that do something or have a label.
+        // A service lists the elements that do something or say something and those whose node shows a native view, which it reads as their child, and a touch finds those that do something or have a label.
         boolean isListed() {
-            return actions != 0 || !label.isEmpty() || !value.isEmpty();
+            return actions != 0 || !label.isEmpty() || !value.isEmpty() || nativeView != 0;
         }
 
         boolean isTouchable() {
