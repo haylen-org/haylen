@@ -13,16 +13,17 @@ from haylen.model.verification_report import VerificationReport
 from haylen.native.elf_file import ElfFile
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.machine_folders import MachineFolders
+from haylen.native.pe_file import PeFile
 from haylen.native.symbol_resolution import SymbolResolution
 from haylen.pipeline.product_files import ProductFiles
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.pdb_symbols import PdbSymbols
-from haylen.platforms.desktop.windows_resources import WindowsResources
+from haylen.platforms.desktop.windows_libraries import WindowsLibraries
 
 
 class DesktopVerifier:
-    """Checks an installed Windows or Linux app: the protected release and the symbols of a Release build, and what only a desktop knows, the executable, the package and the native libraries where the engine finds them, the application manifest of a Windows executable with what the engine needs from it, and the desktop entry of a Linux app named after its identifier."""
+    """Checks an installed Windows or Linux app: the protected release and the symbols of a Release build, and what only a desktop knows, the executable, the package and the native libraries where the engine finds them, the application manifest of a Windows executable with what the engine needs from it, the DLLs that a Windows release needs, and the desktop entry of a Linux app named after its identifier."""
 
     SOURCE = "desktop"
     # What the engine needs from the application manifest of a Windows executable, each with the text that shows it in the manifest.
@@ -47,7 +48,25 @@ class DesktopVerifier:
             source = ReleasePackage.of(resolved)
             checks += ReleaseTool.of(self.context, resolved).inspection(source).checks(ReleaseEntry.of_folder(product.path), layout.package)
             checks += self.symbols(product, layout)
+            if resolved.platform == "windows":
+                engine = resolved.request.engine_configuration
+                checks.append(DesktopVerifier.libraries(layout.folder, WindowsLibraries.of(self.context.environment), engine))
         return VerificationReport(checks=tuple(checks))
+
+    @staticmethod
+    def libraries(folder: Path, windows: WindowsLibraries, engine: Configuration) -> VerificationCheck:
+        """Checks that a Windows app starts on a computer that holds Windows alone: every DLL that its executables and its libraries need ships with it or belongs to Windows. A Debug engine needs the debug runtime of the compiler, which nobody may ship, so its app only warns."""
+        shown = Repository.shown(folder)
+        if engine is Configuration.DEBUG:
+            detail = f'The app `{shown}` links the Debug engine, whose C++ runtime only computers with Visual Studio hold. Build it with "--engine-config Release" before anyone else gets it.'
+            return VerificationCheck.warning("libraries", detail, DesktopVerifier.SOURCE)
+        lacking = windows.missing(folder)
+        if not lacking:
+            return VerificationCheck.passed("libraries", f"Every DLL that the app `{shown}` needs ships with it or belongs to Windows.", DesktopVerifier.SOURCE)
+
+        needs = ", ".join(f'"{library}" for {" and ".join(f'"{file}"' for file in files)}' for library, files in sorted(lacking.items()))
+        detail = f'The app does not start on a computer that lacks a DLL that neither the app nor Windows holds: {needs}. Ship the DLL of a plugin with its contribution "productLibrary". The runtime of the compiler comes from the C++ build tools of Visual Studio, so repair their installation when one of its DLLs is missing.'
+        return VerificationCheck.failed("libraries", detail, DesktopVerifier.SOURCE)
 
     def symbols(self, product: BuildProduct, layout: DesktopLayout) -> list[VerificationCheck]:
         """Checks that the executable of a release ships stripped on Linux and that its symbols resolve an address of the engine: the debug file on Linux, whose line tables the tooling reads, and the PDB with DbgHelp on Windows. On Linux the executable, the native libraries beside it and the debug file name no folder of this machine, while MSVC keeps the full paths of the sources of a Windows build, which no documented option maps."""
@@ -90,7 +109,7 @@ class DesktopVerifier:
             failed.append(f'The built app lacks the file "{relative}" that a plugin puts into the folder of the app. The project of the app installs it, so prepare the app again.')
 
         if platform == "windows" and executable.is_file():
-            manifest = b"".join(WindowsResources.read(executable.read_bytes(), WindowsResources.MANIFEST)).decode("utf-8", "replace")
+            manifest = b"".join(PeFile.read(executable).resources(PeFile.MANIFEST)).decode("utf-8", "replace")
             for need, marker in DesktopVerifier.WINDOWS_MANIFEST_NEEDS.items():
                 if marker not in manifest:
                     failed.append(f'The application manifest of the executable lacks {need}. Keep the manifest of the engine that "haylen_add_app" adds.')

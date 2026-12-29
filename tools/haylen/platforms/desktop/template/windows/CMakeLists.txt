@@ -15,6 +15,11 @@ install(DIRECTORY "${HAYLEN_APP_CONTENT}/" DESTINATION app)
 install(DIRECTORY "${HAYLEN_APP_NATIVE}/" DESTINATION .)
 install(DIRECTORY "${HAYLEN_APP_FILES}/" DESTINATION . USE_SOURCE_PERMISSIONS)
 
+# A release carries the C++ runtime of the compiler beside the executable, since Windows holds none and the package of Microsoft that installs it for every app asks for an administrator. The app, its plugins and the libraries of others share that one runtime, so memory passes between them.
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS_SKIP ON)
+include(InstallRequiredSystemLibraries)
+install(PROGRAMS ${CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS} DESTINATION . CONFIGURATIONS Release)
+
 # Release builds sign every executable and library of the app that carries no valid signature of its own, the installer and its uninstaller when the environment of the build names a certificate, which `app.cmake` tells, as `signing.cmake` describes, and stay unsigned otherwise.
 if(HAYLEN_APP_SIGNED)
   install(CODE "

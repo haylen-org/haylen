@@ -18,6 +18,7 @@ from haylen.model.package_request import PackageRequest
 from haylen.model.preparation_state import PreparationState
 from haylen.model.prepared_project import PreparedProject
 from haylen.model.verification_check import VerificationCheck
+from haylen.native.pe_file import PeFile
 from haylen.pipeline.generic_verifier import GenericVerifier
 from haylen.platforms.desktop.desktop_app import DesktopApp
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
@@ -26,9 +27,11 @@ from haylen.platforms.desktop.desktop_layout import DesktopLayout
 from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
 from haylen.platforms.desktop.linux_categories import LinuxCategories
 from haylen.platforms.desktop.linux_entries import LinuxEntries
+from haylen.platforms.desktop.windows_libraries import WindowsLibraries
 from haylen.platforms.desktop.windows_resources import WindowsResources
 from haylen.resolution.project_resolver import ProjectResolver
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
+from tests.support.pe_binaries import PeBinaries
 
 
 class DesktopProjectTest:
@@ -264,36 +267,8 @@ class DesktopProjectTest:
         plugins = (project / "HaylenAppPlugins.cpp").read_text(encoding="utf-8")
         assert "haylen::core::Application::create()" in plugins and "AppModules" not in plugins
 
-    @staticmethod
-    def executable(manifest: bytes) -> bytes:
-        """Builds the smallest PE file whose resource section holds one application manifest."""
-        resources = bytearray(0x58)
-        resources[14:16] = (1).to_bytes(2, "little")
-        resources[16:24] = (24).to_bytes(4, "little") + (0x80000000 | 0x18).to_bytes(4, "little")
-        resources[0x18 + 14 : 0x18 + 16] = (1).to_bytes(2, "little")
-        resources[0x18 + 16 : 0x18 + 24] = (1).to_bytes(4, "little") + (0x80000000 | 0x30).to_bytes(4, "little")
-        resources[0x30 + 14 : 0x30 + 16] = (1).to_bytes(2, "little")
-        resources[0x30 + 16 : 0x30 + 24] = (0x409).to_bytes(4, "little") + (0x48).to_bytes(4, "little")
-        resources[0x48:0x50] = (0x1058).to_bytes(4, "little") + len(manifest).to_bytes(4, "little")
-        resources += manifest
-        header = bytearray(0x200)
-        header[0:2] = b"MZ"
-        header[0x3C:0x40] = (0x40).to_bytes(4, "little")
-        header[0x40:0x44] = b"PE\0\0"
-        header[0x46:0x48] = (1).to_bytes(2, "little")
-        header[0x54:0x56] = (240).to_bytes(2, "little")
-        header[0x58:0x5A] = (0x20B).to_bytes(2, "little")
-        header[0x58 + 128 : 0x58 + 136] = (0x1000).to_bytes(4, "little") + len(resources).to_bytes(4, "little")
-        section = 0x58 + 240
-        header[section : section + 8] = b".rsrc\0\0\0"
-        header[section + 8 : section + 24] = len(resources).to_bytes(4, "little") + (0x1000).to_bytes(4, "little") + len(resources).to_bytes(4, "little") + (0x200).to_bytes(4, "little")
-        return bytes(header + resources)
-
     def test_the_manifest_of_a_windows_executable_selects_what_the_engine_needs(self, tmp_path: Path):
         manifest = (Repository.ENGINE / "platform" / "windows" / "haylen.manifest").read_bytes()
-        assert WindowsResources.read(DesktopProjectTest.executable(manifest), WindowsResources.MANIFEST) == [manifest]
-        assert WindowsResources.read(b"not an executable", WindowsResources.MANIFEST) == []
-
         app = DesktopApp("Sky Garden", "com.haylen.app.skygarden", "1.0", 1, AppCategory.GAME, "", "", "", "", "sky-garden", False, "asInvoker", "sky-garden")
         installed = tmp_path / "installed"
         native = tmp_path / "native"
@@ -302,13 +277,13 @@ class DesktopProjectTest:
         native.mkdir()
         (native / "glue.dll").write_bytes(b"glue")
         (installed / "glue.dll").write_bytes(b"glue")
-        (installed / "sky-garden.exe").write_bytes(DesktopProjectTest.executable(manifest))
+        (installed / "sky-garden.exe").write_bytes(PeBinaries.build(resources={PeFile.MANIFEST: manifest}))
         layout = DesktopLayout.of("windows", app, installed)
         checks = DesktopVerifier.checks("windows", app, layout, Configuration.DEBUG, native, tmp_path / "files")
         assert [check.outcome for check in checks] == [VerificationCheck.Outcome.PASSED]
 
         legacy = b"<assembly><application><windowsSettings><activeCodePage>Legacy</activeCodePage></windowsSettings></application></assembly>"
-        (installed / "sky-garden.exe").write_bytes(DesktopProjectTest.executable(legacy))
+        (installed / "sky-garden.exe").write_bytes(PeBinaries.build(resources={PeFile.MANIFEST: legacy}))
         (installed / "glue.dll").unlink()
         details = [check.detail for check in DesktopVerifier.checks("windows", app, layout, Configuration.DEBUG, native, tmp_path / "files")]
         assert details == [
@@ -316,6 +291,30 @@ class DesktopProjectTest:
             'The application manifest of the executable lacks the Common Controls of version 6, which give the task dialogs and the controls that native libraries show the current look of Windows. Keep the manifest of the engine that "haylen_add_app" adds.',
             'The application manifest of the executable lacks UTF-8 as the code page of the process, which the text of Haylen needs. Keep the manifest of the engine that "haylen_add_app" adds.',
         ]
+
+    def test_a_windows_release_names_each_dll_that_neither_the_app_nor_windows_holds(self, tmp_path: Path):
+        installed, system = tmp_path / "installed", tmp_path / "Windows" / "System32"
+        (installed / "tools").mkdir(parents=True)
+        system.mkdir(parents=True)
+        (installed / "island.exe").write_bytes(PeBinaries.build(imports=["KERNEL32.dll", "WININET.dll", "api-ms-win-crt-heap-l1-1-0.dll", "MSVCP140.dll", "maps.dll"]))
+        (installed / "maps.dll").write_bytes(PeBinaries.build(imports=["MSVCP140.dll", "tiles.dll"]))
+        (installed / "tools" / "crash.exe").write_bytes(PeBinaries.build(imports=["MSVCP140.dll"], wide=False))
+        (system / "kernel32.dll").write_bytes(PeBinaries.build(resources={PeFile.VERSION: WindowsLibraries.PRODUCT}))
+        # A part of Windows that names another product, with the mark of the builds of Windows.
+        (system / "wininet.dll").write_bytes(PeBinaries.build(resources={PeFile.VERSION: "Internet Explorer 11.00.26100.1 (WinBuild.160101.0800)".encode("utf-16-le")}))
+        # The runtime that another installer wrote into the folder of Windows on the machine that builds.
+        (system / "msvcp140.dll").write_bytes(PeBinaries.build(resources={PeFile.VERSION: "Microsoft® Visual Studio®".encode("utf-16-le")}))
+        windows = WindowsLibraries.of({"SystemRoot": str(system.parent)})
+
+        assert windows.missing(installed) == {"MSVCP140.dll": ["island.exe", "maps.dll", "tools/crash.exe"], "tiles.dll": ["maps.dll"]}
+        check = DesktopVerifier.libraries(installed, windows, Configuration.RELEASE)
+        assert check.outcome is VerificationCheck.Outcome.FAILED
+        assert '"MSVCP140.dll" for "island.exe" and "maps.dll" and "tools/crash.exe", "tiles.dll" for "maps.dll"' in check.detail
+        assert DesktopVerifier.libraries(installed, windows, Configuration.DEBUG).outcome is VerificationCheck.Outcome.WARNING
+
+        for place in ("msvcp140.dll", "tiles.dll", "tools/msvcp140.dll"):
+            (installed / place).write_bytes(PeBinaries.build(imports=["KERNEL32.dll"]))
+        assert DesktopVerifier.libraries(installed, windows, Configuration.RELEASE).outcome is VerificationCheck.Outcome.PASSED
 
     def test_a_linux_app_needs_its_desktop_entry_named_after_the_identifier(self, tmp_path: Path):
         app = DesktopApp("Sky Garden", "com.haylen.app.skygarden", "1.0", 1, AppCategory.GAME, "", "", "", "", "sky-garden", False, "asInvoker", "sky-garden")

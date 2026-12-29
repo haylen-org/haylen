@@ -1,6 +1,8 @@
 import shutil
 from pathlib import Path
 
+from haylen.core.errors.build_error import BuildError
+from haylen.core.repository import Repository
 from haylen.core.tooling_context import ToolingContext
 from haylen.model.prebuild_request import PrebuildRequest
 from haylen.model.prebuilt_engine_part import PrebuiltEnginePart
@@ -12,7 +14,7 @@ from haylen.native.elf_static_part import ElfStaticPart
 from haylen.native.engine_part_symbols import EnginePartSymbols
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.library_build import LibraryBuild
-from haylen.native.pe_exports import PeExports
+from haylen.native.pe_file import PeFile
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
@@ -44,7 +46,10 @@ class SharedEnginePart:
     def check(self, title: str, library: Path, system: str, entries: tuple[str, ...]) -> None:
         """Checks the symbols of the library with the tools of its system: the export table of a DLL, the dynamic symbols of an ELF library and the external symbols of a Mach-O library."""
         if system == "windows":
-            EnginePartSymbols.check_exports(title, library, PeExports.names(library), entries)
+            dll = PeFile.read(library)
+            if not dll.is_wide:
+                raise BuildError(f"The file `{Repository.shown(library)}` is a 32-bit DLL, and Haylen builds x64 and ARM64 on Windows. Build it for one of them.")
+            EnginePartSymbols.check_exports(title, library, dll.exports(), entries)
             return
         if system == "linux":
             nm = LinuxToolchain.tool(LinuxToolchain.NM)
