@@ -26549,6 +26549,7 @@ Na rodada inteira dos testes de GPU na Radeon, `PlaysFramesWhileAThousandPipelin
 - **Type:** bug
 - **Priority:** medium
 - **Complexity:** 2
+- **Progress:** Em 29/12 também ficou vermelho no Vulkan da mesma Radeon, então não é do Direct3D. Falta saber se é da nossa captura em pedaços ou da placa.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
