@@ -152,11 +152,11 @@ void ScriptedPageSource::load(std::size_t page) {
 int ScriptedPageSource::awaitPage(lua_State* L) {
     lua_getfield(L, 1, "await");
     lua_pushvalue(L, 1);
-    lua_callk(L, 1, 2, 0, &finishPage);
+    lua_callk(L, 1, 3, 0, &finishPage);
     return finishPage(L, LUA_OK, 0);
 }
 
-// The promise answers with the list, or with nothing and the reason it failed. A server that does not answer is no mistake of the app, so the app goes on, while a list that does not fit its page stops it.
+// The promise answers with the list, or with nothing, the reason it failed and the failure with its code, where it has one. A server that does not answer is no mistake of the app, so the app goes on, while a list that does not fit its page stops it.
 int ScriptedPageSource::finishPage(lua_State* L, int, lua_KContext) {
     // clang-format off
     return lua::Binding::guarded(L, [L] {
@@ -166,14 +166,14 @@ int ScriptedPageSource::finishPage(lua_State* L, int, lua_KContext) {
             return 0;
         }
 
-        if (!lua_isnil(L, -1)) {
-            const haylen::core::Failure failure = readFailure(L, -1);
+        if (!lua_isnil(L, -2)) {
+            const haylen::core::Failure failure = readFailure(L, lua_istable(L, -1) ? -1 : -2);
             source->fail(request.page, request.ticket, failure);
             return 0;
         }
 
         try {
-            source->store(L, request.page, request.ticket, -2);
+            source->store(L, request.page, request.ticket, -3);
         } catch (...) {
             source->dropPending(request.page, request.ticket);
             throw;
