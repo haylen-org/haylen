@@ -9,17 +9,32 @@ namespace haylen::core {
 FrameClock::FrameClock(double fixedStepSeconds, double maxFrameSeconds, std::uint32_t maxFixedSteps) noexcept : fixedStep(fixedStepSeconds), maxFrameTime(maxFrameSeconds), maxSteps(maxFixedSteps) {}
 
 // The time beyond the steps a frame may run leaves the scaled time of the frame too, so the variable updates, timers and tweens slow down with the simulation and stay in step with it.
-void FrameClock::advance(double frameSeconds) noexcept {
-    unscaledDelta = skipNext ? 0.0 : std::clamp(frameSeconds, 0.0, maxFrameTime);
+void FrameClock::advance(double frameSeconds, int framesPerSecond) noexcept {
+    double longest = maxFrameTime;
+    std::uint32_t most = maxSteps;
+    if (framesPerSecond > 0) {
+        // The room beyond one frame takes the frames that come late and the part of a step that the frame before left.
+        const double period = 1.0 / framesPerSecond;
+        if (period >= maxFrameTime) {
+            longest = period * 2.0;
+        }
+
+        const double steps = std::ceil((period / fixedStep) - kEdgeShare);
+        if (steps > maxSteps) {
+            most = static_cast<std::uint32_t>(steps) + 1;
+        }
+    }
+
+    unscaledDelta = skipNext ? 0.0 : std::clamp(frameSeconds, 0.0, longest);
     skipNext = false;
     delta = unscaledDelta * timeScale;
     dropped = 0.0;
     const double before = accumulator;
     if (!paused) {
-        // The time that the frame keeps comes from the limit rather than from what it drops, so a huge time scale loses no precision of the steps it runs.
+        // The time that the frame keeps comes from the limit rather than from what it drops, so a huge time scale loses no precision of the steps it runs. The part of a step that a frame leaves for the next one is no step that it owes.
         const double owed = accumulator + delta;
-        const double limit = fixedStep * maxSteps;
-        if (owed > limit) {
+        const double limit = fixedStep * most;
+        if (owed >= limit + fixedStep) {
             dropped = owed - limit;
             delta = std::max(0.0, limit - accumulator);
             accumulator = limit;
@@ -34,7 +49,7 @@ void FrameClock::advance(double frameSeconds) noexcept {
     elapsed += delta;
     ++frameIndex;
     fixedSteps = 0;
-    owedSteps = countOwedSteps();
+    owedSteps = std::min(countOwedSteps(), most);
 }
 
 // A frame that ends on neither side of the edge runs the steps that it holds, and one that comes near an edge tells on which side of it the frames are.

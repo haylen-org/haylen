@@ -584,9 +584,14 @@ void Runtime::startApp() {
     Player::initialize();
 }
 
-// The pacer measures the seconds since the last offer or tick, so the offers that play no frame keep their time in the driver for the frame that plays next.
+// Counts the seconds since the last offer or tick at a time of the monotonic clock. The Choreographer tells when the display refreshes, which is more exact than the rate that the display says, so the timer finds the pace in the times alone.
+double Runtime::takeElapsed(double now) noexcept {
+    return timer.next(static_cast<std::uint64_t>(now * 1.0e9), 0.0);
+}
+
+// The offers that play no frame keep their time in the driver for the frame that plays next.
 void Runtime::offerFrame(double now) {
-    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(now, pacer.takeElapsed(now));
+    const FrameDriverClient::Start start = Process::getCurrent().getFrameDriver().offer(now, takeElapsed(now));
     if (start.plays) {
         drawFrame(start.seconds);
     }
@@ -615,7 +620,7 @@ void Runtime::changeAmbient(const Ambient& value) {
     runOnFrameThread([this, active = value.active] {
         pacer.setAmbient(active);
         if (pacer.isAmbientShown()) {
-            drawFrame(pacer.takeElapsed(getTime()));
+            drawFrame(takeElapsed(getTime()));
         }
     });
     // clang-format on
@@ -625,7 +630,7 @@ void Runtime::updateAmbient() {
     // clang-format off
     runOnFrameThread([this] {
         if (pacer.isAmbientShown()) {
-            drawFrame(pacer.takeElapsed(getTime()));
+            drawFrame(takeElapsed(getTime()));
         }
     });
     // clang-format on
@@ -636,7 +641,7 @@ int Runtime::tick() {
     const double now = getTime();
     if (pacer.takeTick(now)) {
         parts.outputs->beginFrame();
-        Player::frame(pacer.takeElapsed(now));
+        Player::frame(takeElapsed(now));
         parts.outputs->endFrame();
         finishFrame();
     }

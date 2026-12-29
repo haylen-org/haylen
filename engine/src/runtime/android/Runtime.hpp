@@ -17,6 +17,7 @@
 #include "haylen/platform/Ambient.hpp"
 #include "haylen/platform/Event.hpp"
 #include "runtime/FrameRateGate.hpp"
+#include "runtime/FrameTimer.hpp"
 #include "runtime/android/FramePacer.hpp"
 #include "runtime/android/Graphics.hpp"
 #include "runtime/android/KeyClaims.hpp"
@@ -158,6 +159,7 @@ class Runtime final {
     void reportBack();
     void end();
     [[nodiscard]] static double getTime() noexcept;
+    [[nodiscard]] double takeElapsed(double now) noexcept;
 
     Window window;
     Graphics graphics;
@@ -178,6 +180,7 @@ class Runtime final {
     // What only the frame thread reaches: the activity attached to the app, its looper, the Choreographer that paces its frames from Android 10 on, and the state of the app.
     GameActivity* activity = nullptr;
     FramePacer pacer;
+    FrameTimer timer;
 
     // The frames per second that the app asks for, or 0 for every refresh, which the window votes for while the frame driver of the process decides which frames play.
     int frameRate = 0;

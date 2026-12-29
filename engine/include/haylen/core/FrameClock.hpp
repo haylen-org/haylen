@@ -18,7 +18,8 @@ class FrameClock final {
 
     explicit FrameClock(double fixedStepSeconds = 1.0 / 60.0, double maxFrameSeconds = 0.25, std::uint32_t maxFixedSteps = kDefaultMaxFixedSteps) noexcept;
 
-    void advance(double frameSeconds) noexcept;
+    // Starts a frame that lasts the seconds, in an app that asks for the frames per second, or for every refresh of the display with 0. A frame that the app itself asks to last longer than `maxFrameSeconds`, or longer than `maxFixedSteps` steps, keeps its whole time, so an app of 3 frames per second runs at its usual speed.
+    void advance(double frameSeconds, int framesPerSecond = 0) noexcept;
     [[nodiscard]] bool consumeFixedStep() noexcept;
 
     // Treats the next frame as taking no time, so a resume after the app was halted does not jump timers, tweens and physics forward.

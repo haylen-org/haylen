@@ -228,6 +228,27 @@ TEST_F(FrameClockTest, RunsTheSameStepsInEveryTickOfAServer) {
     }
 }
 
+// An app that asks for fewer frames than the limits of a frame hold still runs at its usual speed, also with frames that come a little early or late, while a frame that nobody asked for keeps the limits.
+TEST_F(FrameClockTest, RunsAnAppOfFewFramesAtItsUsualSpeed) {
+    for (const int rate : {1, 3, 4, 5, 7, 8, 10, 30}) {
+        FrameClock clock(kStep);
+        std::uint32_t steps = 0;
+        for (const double seconds : getFrames(rate, 0.002, 3)) {
+            clock.advance(seconds, rate);
+            EXPECT_DOUBLE_EQ(clock.getDroppedTime(), 0.0) << rate;
+            steps += consume(clock);
+        }
+
+        EXPECT_NEAR(steps, 3600.0, 1.2) << rate;
+        EXPECT_NEAR(clock.getElapsed(), 60.0, 0.003) << rate;
+    }
+
+    FrameClock clock(kStep);
+    clock.advance(5.0, 60);
+    EXPECT_DOUBLE_EQ(clock.getUnscaledDelta(), 0.25);
+    EXPECT_EQ(consume(clock), FrameClock::kDefaultMaxFixedSteps);
+}
+
 // The place between two steps never leaves them, also in the frames whose step runs a little early or late, and the owed steps count down while they run.
 TEST_F(FrameClockTest, KeepsTheInterpolationBetweenTheLastTwoSteps) {
     FrameClock clock(kStep);

@@ -406,7 +406,7 @@ void Engine::frame(double frameSeconds) {
     // A system that suspends apps in the background runs no work on the GPU there. The app around an embedded app takes the work of both.
     current.composer->holdWork(hidden && !current.embedded && findClient<platform::BackgroundHoldsClient>().isPresent());
     runner.beginFrame(platform.canDraw() && !restoring);
-    current.clock.advance(halted ? 0.0 : frameSeconds);
+    current.clock.advance(halted ? 0.0 : frameSeconds, getWindow().getFrameRate());
     const double delta = current.clock.getDelta();
 
     debug::Profiler& profiler = current.profiler;

@@ -65,11 +65,4 @@ TEST(AndroidFramePacerTest, TicksAStartedAppWhilePaused) {
     EXPECT_FALSE(pacer.takeTick(3.0));
 }
 
-TEST(AndroidFramePacerTest, CountsTheSecondsSinceTheFrameBefore) {
-    FramePacer pacer;
-    EXPECT_DOUBLE_EQ(pacer.takeElapsed(5.0), 0.0);
-    EXPECT_DOUBLE_EQ(pacer.takeElapsed(5.25), 0.25);
-    EXPECT_DOUBLE_EQ(pacer.takeElapsed(5.25), 0.0);
-}
-
 } // namespace haylen::platform::android
