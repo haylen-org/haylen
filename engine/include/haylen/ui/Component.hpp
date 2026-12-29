@@ -222,6 +222,7 @@ class Component {
         Close,
         EnterView,
         LeaveView,
+        Layout,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -587,6 +588,20 @@ class Component {
 
         static void describe(core::TypeBuilder<DragEnded>& builder) {
             builder.name("ComponentDragEnded").category(core::TypeDescriptor::Category::Event).field<&DragEnded::type>("type").field<&DragEnded::item>("item").field<&DragEnded::dropped>("dropped");
+        }
+    };
+
+    // The layout gave the node its first place, or another place or size: the rectangle that the node draws in, in design units. Scrolling, the offset of a transform and a motion move only how the node draws, and a change of screens tells the place once the screen rests.
+    struct LaidOut {
+        static constexpr std::string_view kName = "layout";
+
+        float x = 0.0F;
+        float y = 0.0F;
+        float width = 0.0F;
+        float height = 0.0F;
+
+        static void describe(core::TypeBuilder<LaidOut>& type) {
+            type.name("ComponentLaidOut").category(core::TypeDescriptor::Category::Event).field<&LaidOut::x>("x").field<&LaidOut::y>("y").field<&LaidOut::width>("width").field<&LaidOut::height>("height");
         }
     };
 
@@ -1253,6 +1268,9 @@ class Component {
     [[nodiscard]] static std::string_view getButtonName(int button);
     [[nodiscard]] static PointerReading readPointer(const PointerFrame& pointer) noexcept;
     void reportFocus(Context& context, FocusNavigator::Notice notice);
+
+    // Reports the place that the layout gave the node once it differs from the one that the node told before.
+    void reportLayout(Context& context);
     void drawTooltip(Context& context);
 
     void renderPainted(Context& context, const math::Rect2D& bounds);
@@ -1418,6 +1436,9 @@ class Component {
     // Whether a part of the node showed inside the clip of the areas around it in the last frame, for a node that listens to it.
     bool inView = false;
 
+    // The place that the node last told its listeners, which it keeps while it listens to its layout.
+    std::unique_ptr<math::Rect2D> toldLayout;
+
     // The pinch on a node that listens to one, while two fingers hold it.
     std::unique_ptr<input::PinchMotion> pinch;
 
@@ -1496,7 +1517,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 29> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}}};
+    static constexpr std::array<Entry, 30> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}}};
 };
 
 } // namespace haylen::core

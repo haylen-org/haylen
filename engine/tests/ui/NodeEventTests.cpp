@@ -5,12 +5,14 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/Pen.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/NodeEvent.hpp"
 #include "support/UiFixture.hpp"
 
 namespace haylen::ui {
@@ -154,6 +156,58 @@ TEST_F(NodeEventTest, ReportsWhenAScrollBringsANodeIntoItsView) {
     gui->set("last", {{"visible", false}});
     frames(2);
     EXPECT_EQ(getEventNames(), (std::vector<std::string>{"last:leaveView", "last:hide"}));
+}
+
+// A node tells its first place and then one place for each change, however many nodes moved it, and a handler that changes the node itself ends once the place stays. Scrolling and a transform move only how it draws.
+TEST_F(NodeEventTest, ReportsThePlaceThatTheLayoutGivesANode) {
+    // clang-format off
+    auto gui = mountListening(R"({"kind": "scroll", "id": "area", "width": 400, "height": 300, "anchor": "topLeft", "children": [{"kind": "column", "children": [
+        {"kind": "card", "id": "above", "width": 200, "height": 40},
+        {"kind": "card", "id": "card", "width": 200, "height": 100},
+        {"kind": "card", "id": "below", "width": 200, "height": 900}
+    ]}]})", {{"card", {Notice::Layout}}});
+    // clang-format on
+    // clang-format off
+    const auto expectPlace = [&] {
+        const math::Rect2D place = getUi().getContext().toDesign(getBounds(*gui, "card"));
+        EXPECT_EQ(getLastEvent().value, (core::Json{{"x", place.x}, {"y", place.y}, {"width", place.width}, {"height", place.height}}));
+    };
+    // clang-format on
+    EXPECT_EQ(getEventNames(), std::vector<std::string>{"card:layout"});
+    expectPlace();
+
+    clearEvents();
+    gui->set("above", {{"height", 60}});
+    gui->set("card", {{"height", 120}});
+    frames(5);
+    EXPECT_EQ(getEventNames(), std::vector<std::string>{"card:layout"});
+    expectPlace();
+
+    clearEvents();
+    getComponent(*gui, "card").getTransform()->offset = {12.0F, 0.0F};
+    wheel(getBounds(*gui, "card").getCenter(), -1.0F);
+    frames(kSettleFrames);
+    EXPECT_EQ(countEvents("card:layout"), 0U);
+
+    // The handler keeps the card at one height.
+    // clang-format off
+    const core::Connection following = getUi().events.connect([](Gui& source, const NodeEvent& event) {
+        if (event.is<Component::LaidOut>()) {
+            source.set("card", {{"height", 90}});
+        }
+    });
+    // clang-format on
+    gui->set("above", {{"height", 180}});
+    frames(6);
+    EXPECT_EQ(countEvents("card:layout"), 2U);
+    EXPECT_FLOAT_EQ(findLastEvent("layout").value.at("height").get<float>(), 90.0F);
+
+    // A node that nobody listens to any longer tells nothing.
+    clearEvents();
+    gui->listen("card", Notice::Layout, false);
+    gui->set("above", {{"height", 20}});
+    frames(3);
+    EXPECT_EQ(countEvents("card:layout"), 0U);
 }
 
 // A finger that lifts takes the pointer with it, so the button it tapped clicks once and stops being hovered.

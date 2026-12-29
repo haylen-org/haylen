@@ -92,6 +92,9 @@ bool Component::takeNamedAction(InputContext& input, const ActionEvent& event) {
 
 void Component::setListening(Notice notice, bool value) noexcept {
     listening = value ? listening | toBit(notice) : listening & ~toBit(notice);
+    if (notice == Notice::Layout && !value) {
+        toldLayout.reset();
+    }
 }
 
 void Component::describe(KindBuilder<Component>& builder) {
@@ -153,6 +156,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<ViewEntered>().event<ViewLeft>().event<Swiped>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
+    builder.event<LaidOut>();
 }
 
 void Component::readAnchor(PropertyReader& reader, std::string_view name, Invalidation what) {
@@ -1208,6 +1212,10 @@ void Component::draw(Context& context) {
     }
 
     context.dropItems(*this);
+    if (isListening(Notice::Layout)) {
+        reportLayout(context);
+    }
+
     if (!enabled) {
         context.endDisabled();
     }
@@ -1852,6 +1860,22 @@ void Component::reportFocus(Context& context, FocusNavigator::Notice notice) {
         context.emit(*this, Cancelled{});
         break;
     }
+}
+
+// The layout runs before the node draws, so the node tells the place that every change of the frame led to, once. A node that places itself, such as a window, tells the place it took without the lift of the keyboard.
+void Component::reportLayout(Context& context) {
+    const math::Rect2D& place = isFloating() ? unliftedBounds : layoutBounds;
+    if (context.isPosed() || (toldLayout != nullptr && *toldLayout == place)) {
+        return;
+    }
+
+    if (toldLayout == nullptr) {
+        toldLayout = std::make_unique<math::Rect2D>();
+    }
+
+    *toldLayout = place;
+    const math::Rect2D shown = context.toDesign(drawnBounds);
+    context.emit(*this, LaidOut{.x = shown.x, .y = shown.y, .width = shown.width, .height = shown.height});
 }
 
 void Component::drawTooltip(Context& context) {

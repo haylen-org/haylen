@@ -882,7 +882,9 @@ void Gui::draw(Context& context, const math::Rect2D& area, const Transform& pose
 
     GuiInspector& inspector = context.getInspector();
     const std::size_t firstRecorded = inspector.getRecordedCount();
+    context.setPosed(pose.offset != math::Vec2{});
     root->draw(context);
+    context.setPosed(false);
 
     if (reshaped) {
         context.popReshape();

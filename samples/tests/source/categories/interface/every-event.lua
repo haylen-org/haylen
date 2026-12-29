@@ -31,10 +31,11 @@ EveryEvent.events = {
     {name = 'leaveView', how = 'Scroll the list up again.'},
     {name = 'open', how = 'Open the choice of the harbor.'},
     {name = 'close', how = 'Pick a harbor or press outside.'},
+    {name = 'layout', how = 'Press Grow.'},
 }
 
 -- The values of an event that a row shows, in this order, where an event has them.
-EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'cancelled', 'device'}
+EveryEvent.values = {'x', 'y', 'deltaX', 'deltaY', 'offset', 'maximum', 'scale', 'rotation', 'speed', 'direction', 'button', 'clicks', 'hovered', 'inside', 'width', 'height', 'cancelled', 'device'}
 
 function EveryEvent:enter()
     self:frame{
@@ -73,7 +74,16 @@ function EveryEvent:things()
         layout.section('A choice', {align = 'stretch',
             self:hearing(ui.combo{id = 'harbor', items = {{id = 'north', text = 'North harbor'}, {id = 'south', text = 'South harbor'}}, selected = 'north', accessibilityLabel = 'Harbor'}, {'open', 'close'}),
         }),
+        layout.section('A button that grows', {
+            self:hearing(ui.button{id = 'grow', text = 'Grow', width = layout.grown(160), style = {transition = {duration = 0.3}}, onClick = function() self:grow() end}, {'layout'}),
+        }),
     }
+end
+
+-- The button takes the other of its two looks, whose width and opacity move there.
+function EveryEvent:grow()
+    self.grown = not self.grown
+    self:set('grow', {style = {transition = {duration = 0.3}, width = layout.grown(self.grown and 240 or 160), opacity = self.grown and 0.7 or 1}})
 end
 
 function EveryEvent:rows()

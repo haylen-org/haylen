@@ -581,6 +581,14 @@ class Context final {
         drawingNode = value;
     }
 
+    // Whether the GUI being drawn moves with a change of screens, so its nodes lie away from the place that their layout gives them at rest.
+    [[nodiscard]] bool isPosed() const noexcept {
+        return posed;
+    }
+    void setPosed(bool value) noexcept {
+        posed = value;
+    }
+
     // Names the entry that an area of the node being drawn shows, such as a row of a list, which the presses and the long presses of the node over the area name as their item. The name lasts until the node drew, and a node that listens to neither keeps none.
     void nameItem(std::string_view item, const math::Rect2D& area);
 
@@ -898,6 +906,7 @@ class Context final {
     NodeTable* nodeTable = nullptr;
     NativeViewCompositor* nativeViews = nullptr;
     int ignoringPointer = 0;
+    bool posed = false;
     Component* drawingNode = nullptr;
     std::vector<NamedItem> namedItems;
     const EventRedirect* redirect = nullptr;
