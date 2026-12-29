@@ -42,8 +42,8 @@ local input = require('haylen.input')
 local camera = graphics2d.newCamera()
 
 local worldX, worldY = camera:screenToWorld(input.mousePosition())
-local x1, y1, x2, y2 = camera:screenRay(input.mousePosition())
-print(worldX, worldY, x1, y1, x2, y2)
+local ray = camera:screenRay(input.mousePosition())
+print(worldX, worldY, ray.origin, ray:endPoint())
 ```
 
 ## Units

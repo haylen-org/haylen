@@ -101,13 +101,10 @@ int Camera2DBinding::screenToWorld(lua_State* L) {
     return pushPoint(L, lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 1).screenToWorld(readPoint(L, 2), getScreen(L)));
 }
 
-// Returns the world ray from the center of the view to the point under a screen point with `screenRay(x, y)`, as `x1, y1, x2, y2`.
+// Returns the world ray from the center of the view to the point under a screen point with `screenRay(x, y)`, as a `Ray2D`.
 int Camera2DBinding::screenRay(lua_State* L) {
-    const haylen::math::Ray2D ray = lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 1).screenRay(readPoint(L, 2), getScreen(L));
-    const haylen::math::Vec2 end = ray.getEndPoint();
-    pushPoint(L, ray.origin);
-    pushPoint(L, end);
-    return 4;
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics2d::Camera2D>(L, 1).screenRay(readPoint(L, 2), getScreen(L)));
+    return 1;
 }
 
 int Camera2DBinding::drawDebug(lua_State* L) {

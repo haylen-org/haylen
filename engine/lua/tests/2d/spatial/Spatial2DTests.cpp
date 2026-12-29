@@ -30,7 +30,7 @@ TEST(Spatial2DTest, PicksTheWorldPointUnderAScreenPoint) {
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("local x1, y1, x2, y2 = camera:screenRay(cx + 50, cy) local ox, oy = camera:screenToWorld(cx, cy) return tostring(x1 == ox and y1 == oy and math.abs(x2 - wx) < 1e-3 and math.abs(y2 - wy) < 1e-3)"), "true");
+    EXPECT_EQ(fixture.lua("local ray = camera:screenRay(cx + 50, cy) local reached = ray:endPoint() local ox, oy = camera:screenToWorld(cx, cy) return tostring(ray.origin.x == ox and ray.origin.y == oy and math.abs(reached.x - wx) < 1e-3 and math.abs(reached.y - wy) < 1e-3)"), "true");
     EXPECT_EQ(fixture.lua("return #hash:queryPoint({camera:screenToWorld(cx + 50, cy)}) .. ' ' .. hash:queryPoint({wx, wy})[1].name .. ' ' .. #hash:queryPoint({camera:screenToWorld(cx - 300, cy)})"), "1 crate 0");
     EXPECT_EQ(fixture.lua("local tree = spatial2d.newAabbTree() tree:set(crate, {wx - 5, wy - 5, 10, 10}) return #tree:queryPoint({camera:screenToWorld(cx + 50, cy)})"), "1");
 }

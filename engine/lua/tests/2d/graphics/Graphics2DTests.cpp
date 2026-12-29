@@ -283,7 +283,7 @@ TEST_F(Graphics2DTest, ControlsCameras) {
     EXPECT_EQ(lua("return camera.x .. ',' .. camera.y"), "480.0,400.0");
 
     // A screen ray runs in the world from the middle of the view to the point under the screen point.
-    EXPECT_EQ(lua("camera.pixelSnap = false camera.zoom = {2, 2} local x1, y1, x2, y2 = camera:screenRay(1060, 540) local ox, oy = camera:screenToWorld(960, 540) return tostring(x1 == ox and y1 == oy) .. ' ' .. (x2 - x1) .. ' ' .. (y2 - y1)"), "true 50.0 0.0");
+    EXPECT_EQ(lua("camera.pixelSnap = false camera.zoom = {2, 2} local ray = camera:screenRay(1060, 540) local reached = ray:endPoint() - ray.origin local ox, oy = camera:screenToWorld(960, 540) return tostring(ray.origin.x == ox and ray.origin.y == oy) .. ' ' .. reached.x .. ' ' .. reached.y"), "true 50.0 0.0");
     lua("camera.rotationMode = 'smooth' camera.rotationSmoothingSpeed = 3");
     lua("camera.maxZoom = 3 camera.minZoom = 0.5 camera.zoom = {10, 0.1}");
     EXPECT_EQ(lua("return camera.zoom.x .. ' ' .. camera.zoom.y .. ' ' .. camera.minZoom .. ' ' .. camera.maxZoom"), "3.0 0.5 0.5 3.0");

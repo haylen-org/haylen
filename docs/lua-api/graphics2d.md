@@ -2567,7 +2567,7 @@ scene.push({
 
 ### camera:screenRay(x, y)
 
-Returns the world ray from the center of the view to the world point under the screen point `x`, `y`, as `x1, y1, x2, y2`. A raycast of [`haylen.spatial2d`](spatial2d.md) or [`haylen.physics2d`](physics2d.md) takes it to find what lies along the line of sight from the middle of the view to the pointer.
+Returns the [`Ray2D`](math.md#ray2d) in the world from the center of the view to the world point under the screen point `x`, `y`, where it stops. A ray cast of [`haylen.spatial2d`](spatial2d.md) or [`haylen.physics2d`](physics2d.md) takes it to find what lies along the line of sight from the middle of the view to the pointer.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -2579,8 +2579,9 @@ local camera = graphics2d.newCamera()
 scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
-        local x1, y1, x2, y2 = camera:screenRay(input.mousePosition())
-        graphics2d.drawLine(x1, y1, x2, y2, 2, '#FFFFFF00')
+        local ray = camera:screenRay(input.mousePosition())
+        local target = ray:endPoint()
+        graphics2d.drawLine(ray.origin.x, ray.origin.y, target.x, target.y, 2, '#FFFFFF00')
     end,
 })
 ```
