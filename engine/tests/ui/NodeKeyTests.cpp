@@ -143,6 +143,24 @@ TEST_F(NodeKeyTest, TakesTheFocusForTheClipboard) {
     EXPECT_EQ(copy(), Names{"note"});
 }
 
+// A node that the pointer drags hears the clipboard too, and the command, Tab and a click each give it the focus.
+TEST_F(NodeKeyTest, GivesTheFocusToADraggableNodeThatCopies) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "save", "text": "Save"}, {"kind": "card", "id": "photo", "width": 200, "height": 100, "draggable": true}]})");
+    gui->listen("photo", Component::Notice::Copy, true);
+    gui->command(getUi().getContext(), "photo", "focus", core::Json::object());
+    frames(2);
+    EXPECT_EQ(copy(), Names{"photo"});
+
+    click(*gui, "save");
+    EXPECT_TRUE(copy().empty());
+    key(input::Key::Tab);
+    EXPECT_EQ(copy(), Names{"photo"});
+
+    click(*gui, "save");
+    click(*gui, "photo");
+    EXPECT_EQ(copy(), Names{"photo"});
+}
+
 // A request for the focus that a node cannot take ends at once: that of a card out of the navigation and that of a board whose button has its place, which takes nothing once the button is gone.
 TEST_F(NodeKeyTest, DropsARequestForTheFocusThatItCannotTake) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "card", "id": "note", "width": 200, "height": 100}, {"kind": "card", "id": "still", "width": 200, "height": 100, "focusable": false}, {"kind": "column", "id": "board", "width": 200, "height": 100, "children": [{"kind": "button", "id": "save", "text": "Save"}]}]})");
