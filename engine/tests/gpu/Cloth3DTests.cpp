@@ -185,7 +185,8 @@ TEST_P(GpuCloth3DTest, FallsIntoAHeapWhoseLayersStayApart) {
         SCOPED_TRACE(simulation == Simulation::Cpu ? "The task pool moves the cloth." : "The compute programs move the cloth where the device runs them.");
         EXPECT_GT(covered[0], 0.03F) << "The cloth never showed.";
         EXPECT_LT(covered[0], 0.2F);
-        EXPECT_GT(covered[1], 0.35F);
+        // The folds of a heap grow from the last bits of each step, so every driver lays another heap, from 0.34 to 0.57 square meters where it was measured, and the same cloth without its layers apart, on the same device, tells how far they keep it open.
+        EXPECT_GT(covered[1], 2.0F * covered[0]);
     }
 }
 
