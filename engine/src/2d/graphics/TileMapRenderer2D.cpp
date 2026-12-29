@@ -1,11 +1,10 @@
 #include "haylen/2d/graphics/TileMapRenderer2D.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
-#include <limits>
 #include <optional>
-#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -15,13 +14,14 @@
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/tiled/MapQuery2D.hpp"
 #include "haylen/2d/tiled/Object2D.hpp"
+#include "haylen/math/Geometry2D.hpp"
 #include "haylen/text/Font.hpp"
 
 namespace haylen::graphics2d {
 
 const TileMapRenderer2D::DrawOptions& TileMapRenderer2D::kDefaultOptions = *new const DrawOptions();
 
-TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::Font> textFont) : map(std::move(source)), font(std::move(textFont)), revision(map->getRevision()) {}
+TileMapRenderer2D::TileMapRenderer2D(std::shared_ptr<const tiled::Map2D> source, std::shared_ptr<text::Font> textFont) : map(std::move(source)), font(std::move(textFont)), revision(map->getRevision()), tileReach(computeTileReach()) {}
 
 SpriteFlip2D TileMapRenderer2D::flipsOf(std::uint32_t gid, bool diagonal) noexcept {
     return {.horizontal = (gid & tiled::Map2D::kFlipHorizontal) != 0, .vertical = (gid & tiled::Map2D::kFlipVertical) != 0, .diagonal = diagonal && (gid & tiled::Map2D::kFlipDiagonal) != 0};
@@ -167,26 +167,65 @@ void TileMapRenderer2D::drawTree(Renderer2D& renderer, const tiled::Layer2D& lay
     }
 }
 
-TileMapRenderer2D::RegionKey TileMapRenderer2D::regionOf(int column, int row, float ground, bool rows) noexcept {
-    // Rows group the cells that stand on the same y, which covers the diagonals of isometric maps too.
-    const int block = static_cast<int>(std::floor(static_cast<float>(column) / kRegionCells));
-    const long band = rows ? std::lround(ground) : static_cast<long>(std::floor(static_cast<float>(row) / kRegionCells));
-    return {band, block};
+int TileMapRenderer2D::blockOf(int cell) noexcept {
+    return cell >= 0 ? cell / kBlockCells : (cell + 1) / kBlockCells - 1;
 }
 
-void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, bool rows) const {
+void TileMapRenderer2D::addWaiting(LayerCache& cache, const tiled::Map2D::CellArea& area) const {
+    for (int row = blockOf(area.top); row <= blockOf(area.bottom - 1); ++row) {
+        for (int column = blockOf(area.left); column <= blockOf(area.right - 1); ++column) {
+            Block& block = cache.blocks[{row, column}];
+            block.bounds = getBlockBounds({row, column}, cache.offset);
+            block.waiting = true;
+        }
+    }
+}
+
+// The corners of the block hold every anchor of its cells between them in each orientation, besides the half cell by which staggered maps shift every other row or column.
+math::Rect2D TileMapRenderer2D::getBlockBounds(BlockKey block, math::Vec2 offset) const noexcept {
+    const int left = block.second * kBlockCells;
+    const int top = block.first * kBlockCells;
+    const int right = left + kBlockCells - 1;
+    const int bottom = top + kBlockCells - 1;
+    const std::array<math::Vec2, 4> corners{map->getCellAnchor(left, top), map->getCellAnchor(right, top), map->getCellAnchor(left, bottom), map->getCellAnchor(right, bottom)};
+    const math::Vec2 reach = math::Vec2{tileReach, tileReach} + map->tileSize;
+    const math::Rect2D anchors = math::Geometry2D::bounds(corners);
+    return math::Rect2D::fromMinMax(anchors.getMin() - reach, anchors.getMax() + reach).translated(offset);
+}
+
+// A tile stands on its corner within its own diagonal, however its flags turn it.
+float TileMapRenderer2D::computeTileReach() const {
+    float reach = 0.0F;
+    // clang-format off
+    const auto cover = [this, &reach](const tiled::Tileset2D& tileset, std::uint32_t tile) {
+        const tiled::Map2D::PlacedTile placed = map->placeTile(tileset, tile, 0, {});
+        reach = std::max(reach, placed.size.getLength() + (tileset.tileOffset * placed.scale).getLength());
+    };
+    // clang-format on
+
+    for (const tiled::Map2D::TilesetReference& reference : map->tilesets) {
+        const tiled::Tileset2D& tileset = *reference.tileset;
+        if (tileset.columns > 0) {
+            cover(tileset, 0);
+        }
+
+        for (const auto& [id, tile] : tileset.tiles) {
+            if (!tile.image.empty()) {
+                cover(tileset, id);
+            }
+        }
+    }
+
+    return reach;
+}
+
+void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, BlockKey key, bool rows) const {
     std::map<RegionKey, Region> regions;
     const math::Color color = state.tint;
-    const bool partial = cache.baked;
 
     // clang-format off
     const auto place = [&](int column, int row, std::uint32_t gid) {
-        const math::Vec2 anchor = map->getCellAnchor(column, row) + state.offset;
-        const RegionKey key = regionOf(column, row, anchor.y, rows);
-        if (partial && !cache.stale.contains(key)) {
-            return;
-        }
-
+        const math::Vec2 anchor = map->getCellAnchor(column, row) + cache.offset;
         const tiled::Map2D::TilesetReference* reference = map->findTileset(gid);
         if (reference == nullptr) {
             throw std::invalid_argument("A tile layer uses the tile \"" + std::to_string(tiled::Map2D::tileId(gid)) + "\", which no tileset of the map holds.");
@@ -197,7 +236,8 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, 
         SpriteInstance2D instance = tileInstance(tileset, localId, gid, anchor);
         instance.color = color;
 
-        Region& region = regions[key];
+        // Rows group the cells that stand on the same y, which covers the diagonals of isometric maps too.
+        Region& region = regions[{rows ? std::lround(anchor.y) : key.first, key}];
         region.ground = anchor.y;
         region.bounds = region.runs.empty() ? instanceBounds(instance) : region.bounds.merged(instanceBounds(instance));
 
@@ -217,62 +257,107 @@ void TileMapRenderer2D::bake(Renderer2D& renderer, const tiled::Layer2D& layer, 
     };
     // clang-format on
 
-    if (partial) {
-        for (const tiled::Map2D::CellArea& area : findStaleAreas(cache, rows)) {
-            map->forEachCell(layer, area, place);
-        }
-    } else {
-        map->forEachCell(layer, place);
-    }
-
-    // Stale regions whose cells all emptied disappear, and the others replace their old batches.
-    if (partial) {
-        for (const RegionKey& key : cache.stale) {
-            cache.regions.erase(key);
-        }
-    }
-
-    for (auto& [key, region] : regions) {
+    const int left = key.second * kBlockCells;
+    const int top = key.first * kBlockCells;
+    map->forEachCell(layer, {.left = left, .top = top, .right = left + kBlockCells, .bottom = top + kBlockCells}, place);
+    std::size_t batches = 0;
+    for (auto& [regionKey, region] : regions) {
         for (Run& run : region.runs) {
             if (!run.instances.empty()) {
                 run.batch = renderer.createStaticBatch(run.texture, run.instances);
                 run.instances = {};
+                ++batches;
             }
         }
-
-        cache.regions.insert_or_assign(key, std::move(region));
     }
 
-    cache.stale.clear();
-    cache.offset = state.offset;
-    cache.baked = true;
+    // The new regions take the place of the old ones of the block, which has none once its cells emptied.
+    Block& block = cache.blocks.at(key);
+    for (const RegionKey& held : block.regions) {
+        cache.regions.erase(held);
+    }
+
+    block.regions.clear();
+    for (const auto& [regionKey, region] : regions) {
+        block.regions.push_back(regionKey);
+    }
+
+    block.batches = batches;
+    block.waiting = false;
+    cache.regions.merge(regions);
 }
 
-// Regions that stand on one y share their block of columns with others, whose cells the bake skips, so each block is walked once.
-std::vector<tiled::Map2D::CellArea> TileMapRenderer2D::findStaleAreas(const LayerCache& cache, bool rows) {
-    std::vector<tiled::Map2D::CellArea> areas;
-    std::set<int> blocks;
-    for (const auto& [band, block] : cache.stale) {
-        const int left = block * kRegionCells;
-        if (!rows) {
-            const int top = static_cast<int>(band) * kRegionCells;
-            areas.push_back({.left = left, .top = top, .right = left + kRegionCells, .bottom = top + kRegionCells});
-        } else if (blocks.insert(block).second) {
-            areas.push_back({.left = left, .top = std::numeric_limits<int>::min(), .right = left + kRegionCells, .bottom = std::numeric_limits<int>::max()});
+// The blocks that the last draw of each layer showed stay, so a view that needs more batches than the bound never bakes in every frame.
+void TileMapRenderer2D::trim() {
+    std::size_t kept = 0;
+    std::vector<std::pair<Block*, LayerCache*>> unseen;
+    for (auto& [layer, cache] : caches) {
+        const bool rests = cache.drawn + kRestingDraws < draws;
+        for (auto& [key, block] : cache.blocks) {
+            kept += block.batches;
+            if (block.batches > 0 && (rests || block.seen != cache.drawn)) {
+                unseen.emplace_back(&block, &cache);
+            }
         }
     }
 
-    return areas;
+    if (kept <= kMaxKeptBatches) {
+        return;
+    }
+
+    // A quarter of the room goes at once, so a view that moves on trims once in a while.
+    std::ranges::sort(unseen, {}, [](const auto& entry) { return entry.first->seen; });
+    for (const auto& [block, cache] : unseen) {
+        if (kept <= kMaxKeptBatches / 4 * 3) {
+            return;
+        }
+
+        for (const RegionKey& held : block->regions) {
+            cache->regions.erase(held);
+        }
+
+        kept -= block->batches;
+        block->regions.clear();
+        block->batches = 0;
+        block->waiting = true;
+    }
 }
 
 void TileMapRenderer2D::drawTiles(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options) {
     LayerCache& cache = caches[{layer.id, options.ysort}];
-    if (!cache.baked || !cache.stale.empty()) {
-        bake(renderer, layer, state, cache, options.ysort);
+    if (!cache.listed) {
+        cache.offset = state.offset;
+        if (!layer.infinite) {
+            addWaiting(cache, {.right = layer.width, .bottom = layer.height});
+        }
+
+        for (const tiled::Layer2D::Chunk& chunk : layer.chunks) {
+            addWaiting(cache, {.left = chunk.x, .top = chunk.y, .right = chunk.x + chunk.width, .bottom = chunk.y + chunk.height});
+        }
+
+        cache.listed = true;
     }
 
     // Baked batches hold the layer offsets, so only the map origin and the parallax move them at draw time.
     const math::Vec2 shift = state.origin + parallaxOffset(state, view);
+    cache.drawn = ++draws;
+    bool baked = false;
+    for (auto& [key, block] : cache.blocks) {
+        if (view.visible && !block.bounds.translated(shift).intersects(*view.visible)) {
+            continue;
+        }
+
+        block.seen = draws;
+        if (block.waiting) {
+            bake(renderer, layer, state, cache, key, options.ysort);
+            baked = true;
+        }
+    }
+
+    if (baked) {
+        trim();
+    }
+
     for (const auto& [key, region] : cache.regions) {
         if (view.visible && !region.bounds.translated(shift).intersects(*view.visible)) {
             continue;
@@ -417,6 +502,7 @@ void TileMapRenderer2D::followMap() {
 
     const std::optional<std::span<const tiled::Map2D::Change>> changes = map->getChangesSince(revision);
     revision = map->getRevision();
+    tileReach = computeTileReach();
     if (!changes) {
         caches.clear();
         objectOrders.clear();
@@ -425,7 +511,7 @@ void TileMapRenderer2D::followMap() {
 
     for (const tiled::Map2D::Change& change : *changes) {
         if (change.kind == tiled::Map2D::Change::Kind::Cells) {
-            markStale(change);
+            followCells(change);
             continue;
         }
 
@@ -435,18 +521,12 @@ void TileMapRenderer2D::followMap() {
     }
 }
 
-// Only the regions of the changed cells bake again, in every cache of the layer that baked already.
-void TileMapRenderer2D::markStale(const tiled::Map2D::Change& change) {
+// Only the blocks of the changed cells bake again, in every cache of the layer that drew already.
+void TileMapRenderer2D::followCells(const tiled::Map2D::Change& change) {
     for (const bool rows : {false, true}) {
         const auto cache = caches.find({change.layer, rows});
-        if (cache == caches.end() || !cache->second.baked) {
-            continue;
-        }
-
-        for (int row = change.row; row < change.row + change.height; ++row) {
-            for (int column = change.column; column < change.column + change.width; ++column) {
-                cache->second.stale.insert(regionOf(column, row, map->getCellAnchor(column, row).y + cache->second.offset.y, rows));
-            }
+        if (cache != caches.end() && cache->second.listed) {
+            addWaiting(cache->second, {.left = change.column, .top = change.row, .right = change.column + change.width, .bottom = change.row + change.height});
         }
     }
 }

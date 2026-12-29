@@ -1,6 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <map>
 #include <memory>
@@ -8,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "2d/graphics/StaticBatchResource2D.hpp"
 #include "haylen/2d/graphics/Camera2D.hpp"
 #include "haylen/2d/graphics/Renderer2D.hpp"
 #include "haylen/2d/graphics/TileMapRenderer2D.hpp"
@@ -18,6 +22,8 @@
 #include "haylen/assets/Manager.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/graphics/Image.hpp"
+#include "haylen/math/Rect2D.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/text/FontLibrary.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/DrawingScene.hpp"
@@ -137,6 +143,100 @@ TEST(TileMapRenderer2DTest, BakesTheRegionsOfChangedCellsAgain) {
         map->setTile("ground", 1, 0, 0);
         EXPECT_EQ(sprites({}, ysort), 1U);
     }
+}
+
+// A large map opens at the cost of what the view shows. Wherever the view goes then, it shows what a map shows whose blocks all baked before, in every orientation, with tiles as tall as two cells and turned ones.
+TEST(TileMapRenderer2DTest, BakesTheBlocksThatComeIntoViewAlone) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    const auto loaded = fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj");
+    using Orientation = tiled::Map2D::Orientation;
+    for (const Orientation orientation : {Orientation::Orthogonal, Orientation::Isometric, Orientation::Staggered, Orientation::Hexagonal, Orientation::Oblique}) {
+        const auto map = std::make_shared<tiled::Map2D>(*loaded);
+        map->layers.clear();
+        map->orientation = orientation;
+        map->width = 128;
+        map->height = 128;
+        map->tileSize = {16.0F, 8.0F};
+        map->skew = {6.0F, 2.0F};
+        map->addLayer({.name = "wide", .offset = {5.0F, -3.0F}});
+        constexpr std::array<std::uint32_t, 4> kTiles{1U, 100U, 2U | tiled::Map2D::kFlipDiagonal, 3U | tiled::Map2D::kFlipHorizontal};
+        for (int cell = 0; cell < 128 * 128; ++cell) {
+            map->setTile("wide", cell % 128, cell / 128, kTiles[static_cast<std::size_t>((cell % 128 / 32 + cell / 4096) % 4)]);
+        }
+
+        for (const bool ysort : {false, true}) {
+            TileMapRenderer2D whole(map);
+            TileMapRenderer2D viewed(map);
+            // clang-format off
+            const auto draw = [&](TileMapRenderer2D& drawing, const TileMapRenderer2D::View& view) {
+                return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+                    engine.getService<Renderer2D>().beginWorld(Camera2D{});
+                    drawing.draw(engine.getService<Renderer2D>(), view, {.ysort = ysort});
+                }).sprites;
+            };
+            // clang-format on
+
+            const math::Rect2D area = map->getPixelBounds();
+            const math::Vec2 middle = map->cellToWorld(48, 48);
+            const std::int64_t before = StaticBatchResource2D::counter.getSnapshot().bytes;
+            ASSERT_GT(draw(viewed, {.visible = math::Rect2D::fromCenter(middle, {60.0F, 60.0F})}), 0U);
+            const std::int64_t opened = StaticBatchResource2D::counter.getSnapshot().bytes - before;
+            ASSERT_EQ(draw(whole, {}), 16384U);
+            const std::int64_t everything = StaticBatchResource2D::counter.getSnapshot().bytes - before - opened;
+            EXPECT_LT(opened * 2, everything);
+
+            for (int place = 0; place < 49; ++place) {
+                const math::Vec2 center = area.getMin() + area.getSize() * math::Vec2{static_cast<float>(place % 7) / 6.0F, static_cast<float>(place / 7) / 6.0F};
+                const TileMapRenderer2D::View view{.visible = math::Rect2D::fromCenter(center, {60.0F, 60.0F})};
+                EXPECT_EQ(draw(viewed, view), draw(whole, view)) << "The orientation " << static_cast<int>(orientation) << " at " << center.x << ", " << center.y << ".";
+            }
+
+            // A change out of the view shows once the view comes there.
+            const std::size_t all = draw(viewed, {});
+            EXPECT_EQ(all, 16384U);
+            map->setTile("wide", 127, 127, 0);
+            static_cast<void>(draw(viewed, {.visible = math::Rect2D::fromCenter(map->cellToWorld(0, 0), {60.0F, 60.0F})}));
+            EXPECT_EQ(draw(viewed, {}), all - 1);
+            map->setTile("wide", 127, 127, 1);
+        }
+    }
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// A view that crosses a map of more rows than the graphics device holds batches lets go of what it left long ago, and shows it again once it comes back.
+TEST(TileMapRenderer2DTest, LetsGoOfTheBlocksThatLeftTheViewLongAgo) {
+    test::EngineFixture fixture(test::TiledMaps::packageFiles());
+    const auto map = std::make_shared<tiled::Map2D>(*fixture.engine().getAssets().load<std::shared_ptr<tiled::Map2D>>("tiled", "maps/island.tmj"));
+    map->layers.clear();
+    map->width = 512;
+    map->height = 512;
+    map->addLayer({.name = "wide"});
+    map->fill("wide", spatial2d::CellGrid2D(512, 512, 0), 1);
+    TileMapRenderer2D drawing(map);
+    // clang-format off
+    const auto draw = [&](math::Vec2 center) {
+        return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
+            engine.getService<Renderer2D>().beginWorld(Camera2D{});
+            drawing.draw(engine.getService<Renderer2D>(), {.visible = math::Rect2D::fromCenter(center, {700.0F, 700.0F})}, {.ysort = true});
+        }).sprites;
+    };
+    // clang-format on
+
+    const std::uint64_t before = StaticBatchResource2D::counter.getSnapshot().alive;
+    const std::size_t first = draw({400.0F, 400.0F});
+    std::uint64_t most = 0;
+    for (int place = 0; place < 256; ++place) {
+        const int row = place / 16;
+        const int column = row % 2 == 0 ? place % 16 : 15 - place % 16;
+        EXPECT_GT(draw({(static_cast<float>(column) + 0.5F) * 512.0F, (static_cast<float>(row) + 0.5F) * 512.0F}), 0U);
+        most = std::max(most, StaticBatchResource2D::counter.getSnapshot().alive - before);
+    }
+
+    // The map holds 8192 rows of a block, and the graphics device 4096 buffers in all.
+    EXPECT_LT(most, 1500U);
+    EXPECT_EQ(draw({400.0F, 400.0F}), first);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
 // A tile object stands on its bottom edge, so the top of a tall one still shows while its feet lie far below the view, and a turned one shows while any corner may reach it.

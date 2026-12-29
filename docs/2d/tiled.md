@@ -110,7 +110,7 @@ The `camera` gives the position for parallax. Culling, which skips what the view
 
 ### How a map draws fast
 
-A tile layer bakes its tiles into static batches on the GPU, in regions of cells, the first time it draws. After that, only the regions that the camera sees are drawn. Before each draw, the renderer reads the revisions of the map since its last draw, so a change of one cell bakes only its region again. Animated tiles are drawn every frame, with the frame that matches the time of the renderer. So call [`renderer:update(dt)`](../lua-api/graphics2d.md#rendererupdatedt) in the `update` of the scene to move that time on.
+A tile layer bakes its tiles into static batches on the GPU, in blocks of 32 by 32 cells. A block bakes the first time the camera sees it, so a map of any size opens at the cost of what its first view shows, and the GPU holds only the blocks that were seen. A renderer that keeps more than about a thousand batches lets go of the blocks that left the view the longest ago, which bake again when the camera comes back. So a view that jumps between two places keeps both, while a jump to a place that it never showed, or that the renderer let go of long ago, bakes the blocks of that view in the frame of the jump. A game that jumps far, such as through a portal, hides that frame behind its transition, and one whose map screen shows a whole large map draws a small picture of it instead. After that, only the blocks that the camera sees are drawn. Before each draw, the renderer reads the revisions of the map since its last draw, so a change of one cell bakes only its block again. Animated tiles are drawn every frame, with the frame that matches the time of the renderer. So call [`renderer:update(dt)`](../lua-api/graphics2d.md#rendererupdatedt) in the `update` of the scene to move that time on.
 
 ### Layers in front and behind
 
@@ -274,7 +274,7 @@ A game can build a map in code, such as a generated dungeon or the map of a leve
 
 Several tiles of a Wang set may show the same terrain, such as four floors with other stones. The method `map:paintTerrain` mixes them by the `Probability` that the author of the tileset gave each tile in the editor, 1 by default, so a tile with 3 comes three times as often as one with 1. Each cell picks by its place and the option `seed` alone, so the same map, cell and seed give the same tile on every machine, and the players of a match paint the same ground without sending it to each other. Another `seed` gives another mix. For one fixed tile, give the other tiles of that terrain the `Probability` 0, or write the cell with [`map:setTile`](../lua-api/tiled.md#mapsettilelayer-column-row-gid).
 
-Every change makes a revision, so the renderers of the map bake the regions it changed again on their next draw, and its collision traces them again before the next step. For a grid that changes every frame and needs none of the features of Tiled, a [`TileLayer2D`](../lua-api/graphics2d.md#tilelayer2d) of `haylen.graphics2d` is lighter, because it bakes only the chunks that change.
+Every change makes a revision, so the renderers of the map bake the blocks it changed again once they show them, and its collision traces them again before the next step. For a grid that changes every frame and needs none of the features of Tiled, a [`TileLayer2D`](../lua-api/graphics2d.md#tilelayer2d) of `haylen.graphics2d` is lighter, because it bakes only the chunks that change.
 
 ```lua
 local spatial2d = require('haylen.spatial2d')
@@ -535,7 +535,7 @@ The runtime is plain C++ under `haylen/2d/tiled/`, in the namespace `haylen::til
 
 - The class `tiled::Map2D`, in `Map2D.hpp`, holds the parsed data, which its methods edit, such as `setTile`, `fill`, `addLayer` and `paintTerrain`. Every edit makes a revision with a `Map2D::Change`, and `Map2D::getChangesSince` hands the changes since a revision to whatever follows the map. Each part of the model has a header of its own, such as `Layer2D`, `Object2D`, `Tileset2D`, `Tile2D`, `WangSet2D` and `Properties2D`.
 - The class `tiled::TiledWorld2D`, in `TiledWorld2D.hpp`, reads `.world` files.
-- The class `graphics2d::TileMapRenderer2D`, in `haylen/2d/graphics/TileMapRenderer2D.hpp`, draws a map through a `graphics2d::Renderer2D` and bakes again the regions of the cells that the revisions of its map changed.
+- The class `graphics2d::TileMapRenderer2D`, in `haylen/2d/graphics/TileMapRenderer2D.hpp`, draws a map through a `graphics2d::Renderer2D` in blocks of cells that bake as they come into view, and bakes again the blocks of the cells that the revisions of its map changed.
 - The class `physics2d::TileCollision2D`, in `haylen/2d/physics/TileCollision2D.hpp`, holds the bodies of the collision of a map in a `physics2d::PhysicsWorld2D`. It merges the solid shapes of touching cells into chain loops, and before each step of its world traces the regions around the cells that the revisions of its map changed again.
 - The class `tiled::ObjectFactories2D`, in `ObjectFactories2D.hpp`, registers one factory per object class and spawns them, like `map:spawn` does in Lua.
 - The class `tiled::AutoMapper2D`, in `AutoMapper2D.hpp`, applies automapping rules with `AutoMapper2D::apply`, like `map:automap` does in Lua.

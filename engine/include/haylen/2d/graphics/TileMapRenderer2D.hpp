@@ -5,7 +5,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -31,7 +30,7 @@ namespace haylen::graphics2d {
 
 class Renderer2D;
 
-// Draws a Tiled map. It bakes each tile layer into static batches the first time it draws it, and before each draw it catches up with the edits of the map, so only the regions of the cells an edit changed bake again.
+// Draws a Tiled map. It bakes each block of cells of a tile layer into static batches the first time the block comes into view, so a map of any size opens at the cost of what it shows and lets go of the blocks that left the view long ago once it holds many batches. Before each draw it catches up with the edits of the map, so only the blocks of the cells an edit changed bake again.
 class TileMapRenderer2D final {
   public:
     // The most copies of an image that a repeated image layer draws at once.
@@ -90,15 +89,28 @@ class TileMapRenderer2D final {
         std::vector<Run> runs;
     };
 
-    // Regions are keyed by their band of rows, or by the y their cells stand on with `ysort`, and by their block of columns, which is the order they draw in.
-    using RegionKey = std::pair<long, int>;
+    // A block of 32 by 32 cells, by its row and its column among the blocks.
+    using BlockKey = std::pair<int, int>;
 
-    // Stale regions bake again on the next draw, and the offset the layer baked with finds the region of a cell.
+    // Regions are keyed by the row of their block, or by the y their cells stand on with `ysort`, and then by their block, which is the order they draw in.
+    using RegionKey = std::pair<long, BlockKey>;
+
+    // A block bakes once its bounds come into view while it waits, at first, after its cells changed and after it was let go of. It knows its regions, their batches and the draw that last saw it.
+    struct Block {
+        math::Rect2D bounds{};
+        std::vector<RegionKey> regions{};
+        std::size_t batches = 0;
+        std::uint64_t seen = 0;
+        bool waiting = true;
+    };
+
+    // The offset is the one that the layer had as it first drew, which every bake of it takes, and the draw is the last one of the layer.
     struct LayerCache {
         std::map<RegionKey, Region> regions;
-        std::set<RegionKey> stale;
+        std::map<BlockKey, Block> blocks;
         math::Vec2 offset{};
-        bool baked = false;
+        std::uint64_t drawn = 0;
+        bool listed = false;
     };
 
     struct Inherited {
@@ -110,7 +122,11 @@ class TileMapRenderer2D final {
     };
 
     static const DrawOptions& kDefaultOptions;
-    static constexpr int kRegionCells = 32;
+    static constexpr int kBlockCells = 32;
+
+    // The batches that a renderer keeps before it lets go of blocks out of view, a quarter of what the graphics device holds in all, and the draws after which a layer that draws no longer lets go of those it showed last.
+    static constexpr std::size_t kMaxKeptBatches = 1024;
+    static constexpr std::uint64_t kRestingDraws = 1024;
 
     // Returns the draw order that makes a draw standing on `standing` sort by the ground in canvases that sort by depth and in canvases that sort by y.
     [[nodiscard]] static DrawOrder2D groundOrder(const DrawOrder2D& order, float ground, float standing) noexcept;
@@ -118,11 +134,11 @@ class TileMapRenderer2D final {
     [[nodiscard]] static math::Rect2D instanceBounds(const SpriteInstance2D& instance) noexcept;
     [[nodiscard]] static math::Color fade(math::Color color, float opacity) noexcept;
     [[nodiscard]] static Inherited inherit(const Inherited& parent, const tiled::Layer2D& layer) noexcept;
-    [[nodiscard]] static RegionKey regionOf(int column, int row, float ground, bool rows) noexcept;
+    [[nodiscard]] static int blockOf(int cell) noexcept;
 
-    // Catches up with the edits of the map since the last draw: changed cells mark their regions stale, changed and removed layers drop what they baked, and a map that fell too far behind bakes everything again.
+    // Catches up with the edits of the map since the last draw: the blocks of changed cells wait to bake again, changed and removed layers drop what they baked, and a map that fell too far behind bakes everything again.
     void followMap();
-    void markStale(const tiled::Map2D::Change& change);
+    void followCells(const tiled::Map2D::Change& change);
 
     [[nodiscard]] SpriteInstance2D tileInstance(const tiled::Tileset2D& tileset, std::uint32_t localId, std::uint32_t gid, math::Vec2 anchor) const;
 
@@ -131,11 +147,20 @@ class TileMapRenderer2D final {
     void drawObjects(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOptions& options);
     void drawImage(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, const View& view, const DrawOrder2D& order);
 
-    // Bakes a tile layer into regions of 32 by 32 cells, or into rows of cells that stand on the same y for `ysort`. A layer that baked before bakes only its stale regions again.
-    void bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, bool rows) const;
+    // Lets the blocks of an area of cells wait until they come into view.
+    void addWaiting(LayerCache& cache, const tiled::Map2D::CellArea& area) const;
 
-    // The areas of cells that hold every cell of the stale regions of a layer.
-    [[nodiscard]] static std::vector<tiled::Map2D::CellArea> findStaleAreas(const LayerCache& cache, bool rows);
+    // The area that no tile of the block reaches past, whatever its cells hold.
+    [[nodiscard]] math::Rect2D getBlockBounds(BlockKey block, math::Vec2 offset) const noexcept;
+
+    // How far the image of any tile of the map reaches from the corner of its cell.
+    [[nodiscard]] float computeTileReach() const;
+
+    // Bakes the cells of a block into one region, or into one for each y that they stand on for `ysort`.
+    void bake(Renderer2D& renderer, const tiled::Layer2D& layer, const Inherited& state, LayerCache& cache, BlockKey key, bool rows) const;
+
+    // Lets go of the blocks that left the view the longest ago while the renderer keeps more batches than its bound.
+    void trim();
 
     // Lists the indices of the objects an object layer draws, visible tile and text objects, in the order they draw.
     [[nodiscard]] static std::vector<std::size_t> drawnObjects(const tiled::Layer2D& layer);
@@ -145,6 +170,8 @@ class TileMapRenderer2D final {
     std::shared_ptr<const tiled::Map2D> map;
     std::shared_ptr<text::Font> font;
     std::uint64_t revision = 0;
+    float tileReach = 0.0F;
+    std::uint64_t draws = 0;
     std::map<std::pair<std::uint32_t, bool>, LayerCache> caches;
     std::map<std::uint32_t, std::vector<std::size_t>> objectOrders;
     std::vector<SpriteInstance2D> imageCopies;
