@@ -25291,7 +25291,7 @@ Achado pela leitura do código, ainda sem uma medida: a grade da neblina custa d
 - **Type:** performance
 - **Priority:** high
 - **Complexity:** 5
-- **Progress:** Uma explosão de cem blocos custa o mesmo que um bloco, o que dorme longe do buraco continua dormindo, e um mapa de 1000 por 1000 abre em 49 ms no lugar de 2555 (Linux, Debug). No Moto em Release, cavar ainda custa 34 ms, dois quadros. Falta entrar o contorno por blocos de 32 por 32, que no Linux em Debug leva cavar um bloco de 183 para 0,9 ms, medir isso no Moto e medir em Release a abertura do mapa isométrico de 200 por 200.
+- **Progress:** No Moto, na versão final, cavar um bloco num chão de 200 por 200 caiu de 34 para 0,3 ms, e cem blocos custam 0,7. Uma explosão não acorda o que dorme longe, e um mapa abre em 22 ms no lugar de 47. Num terreno de morros, só as duas primeiras escavações ainda levam 18 ms, e as seguintes levam 1,2. Andar pelo mapa ainda tem um quadro de 33 ms de vez em quando.
 - **Parent:** [KB-010](#kb-010)
 
 #### Description
