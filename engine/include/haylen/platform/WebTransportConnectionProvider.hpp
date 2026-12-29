@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5514a44f25a1e79e729582d91123aafeb1894090156e647bc9a3b662ef02f0d1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3fb3a8703e973aba2eaf1f3e779f0ed02762a90176768f285cedaa1d467b2892`.
 #pragma once
 
 #include <cstddef>
@@ -7,6 +7,7 @@
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/ContractChain.hpp"
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
@@ -41,7 +42,7 @@ class WebTransportConnectionProvider {
         return {};
     }
 
-    [[nodiscard]] virtual std::int64_t openStream(bool bidirectional) = 0;
+    [[nodiscard]] virtual std::int64_t openStream(const WebTransportConnectionClient::StreamOptions& options) = 0;
     virtual void write(std::int64_t stream, std::span<const std::byte> data) = 0;
     virtual void finishStream(std::int64_t stream) = 0;
     virtual void resetStream(std::int64_t stream, std::uint32_t errorCode) = 0;
@@ -54,8 +55,13 @@ class WebTransportConnectionProvider {
     WebTransportConnectionProvider() = default;
 
   private:
-    static HaylenResult openStreamEntry(void* self, bool bidirectional, int64_t* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "openStream", {}}, [&] { *result = static_cast<WebTransportConnectionProvider*>(self)->openStream(bidirectional); });
+    static HaylenResult openStreamEntry(void* self, const HaylenPlatformWebTransportConnectionStreamOptions* options, int64_t* result, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WebTransportConnectionClient::kName, "openStream", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_OPTIONS_TYPE, "haylen.platform.WebTransportConnection.StreamOptions"}}}, [&] {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<WebTransportConnectionProvider*>(self)->getKnownChains(), WebTransportConnectionClient::kName, "openStream");
+            *result = static_cast<WebTransportConnectionProvider*>(self)->openStream(WebTransportConnectionClient::StreamOptions::fromC(*options));
+        });
+        // clang-format on
     }
 
     static HaylenResult writeEntry(void* self, int64_t stream, HaylenBytes data, HaylenError* error) noexcept {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 595 of the contract.
+The engine follows version 596 of the contract.
 
 ## The context ai
 
@@ -16369,7 +16369,7 @@ In Lua: the module `haylen.net` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `openStream(bidirectional: bool)` | `i64` | `frame` | `failed` | Opens a stream of the open connection. The connection takes its bytes at once, whether or not the server knows it yet, and the server hears of it with its first bytes at the latest. It fails while the server allows no more streams, besides on the page of a browser, where the stream and its bytes wait until the server allows it. |
+| `openStream(options: struct<StreamOptions>)` | `i64` | `frame` | `unsupported`, `failed` | Opens a stream of the open connection. The connection takes its bytes at once, whether or not the server knows it yet, and the server hears of it with its first bytes at the latest. It fails while the server allows no more streams, besides on the page of a browser, where the stream and its bytes wait until the server allows it. |
 | `write(stream: i64, data: bytes)` | Nothing | `frame` | `failed` | Writes bytes on a stream. The bytes for a stream that the server stopped, or that ended with its connection, are dropped, since the events of the connection tell it. |
 | `finishStream(stream: i64)` | Nothing | `frame` | `failed` | Ends the writing on a stream once the bytes before it left, so the server reads the end of the stream. |
 | `resetStream(stream: i64, errorCode: u32)` | Nothing | `frame` | `failed` | Gives up both directions of a stream at once with an application error code: the bytes that wait are dropped, the server hears the code, and the stream reports nothing more. |
@@ -16377,6 +16377,14 @@ In Lua: the module `haylen.net` reaches it.
 | `getBufferedAmount()` | `u64` | `frame` | None | Returns the bytes written on the streams that still wait to be written to the network. |
 | `close(errorCode: u32, reason: string)` | Nothing | `frame` | None | Closes the session with an application error code and a reason, after which the connection reports nothing more. |
 | `release()` | Nothing | `frame` | None | Closes the session, when it still lasts, without reporting anything more and lets the object go. |
+
+#### The struct `WebTransportConnection.StreamOptions` of platform
+
+A stream to open.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `bidirectional` | `bool` | Whether the server writes on the stream too, or only reads it. |
 
 ### `haylen.platform.NativeView`
 

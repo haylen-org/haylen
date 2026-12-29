@@ -91,12 +91,12 @@ int WebTransportBinding::connectWebTransport(lua_State* L) {
 // Opens a stream with `openStream({bidirectional = true or false})`, which both sides write on unless the option says otherwise.
 int WebTransportBinding::openStream(lua_State* L) {
     haylen::net::WebTransport& transport = checkTransport(L);
-    bool bidirectional = true;
+    haylen::net::WebTransport::StreamOptions options;
     if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kStreamOptions})) {
-        fields->read("bidirectional", bidirectional);
+        fields->read("bidirectional", options.bidirectional);
     }
 
-    lua::Userdata::emplace<haylen::net::WebTransportStream>(L, transport.openStream(bidirectional));
+    lua::Userdata::emplace<haylen::net::WebTransportStream>(L, transport.openStream(options));
     return 1;
 }
 

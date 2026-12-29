@@ -143,8 +143,8 @@ void WebTransportSession::open() {
 // The server takes the stream that opened first as the one of the ordered messages, by its ID.
 bool WebTransportSession::openStreams() {
     try {
-        orderedStream = connection.openStream(true);
-        unorderedStream = connection.openStream(true);
+        orderedStream = connection.openStream({.bidirectional = true});
+        unorderedStream = connection.openStream({.bidirectional = true});
         return true;
     } catch (const core::ContractError& error) {
         end({.kind = EventKind::Failed}, error.what());

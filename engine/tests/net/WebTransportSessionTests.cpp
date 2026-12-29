@@ -172,7 +172,7 @@ class WebTransportSessionTest : public ::testing::Test {
           public:
             Connection(Transports& owner, int value, HaylenCallback events) : transports(owner), id(value), listener(events) {}
 
-            [[nodiscard]] std::int64_t openStream(bool) override {
+            [[nodiscard]] std::int64_t openStream(const platform::WebTransportConnectionClient::StreamOptions&) override {
                 return nextStream++;
             }
 

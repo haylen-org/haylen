@@ -356,8 +356,8 @@ TEST_F(WebTransportServerTest, GivesAPlayerItsPlaceBackForItsKeyAlone) {
             client->transport->pump();
             return client->transport->getState() == WebTransport::State::Open;
         });
-        client->ordered = client->transport->openStream(true);
-        client->unordered = client->transport->openStream(true);
+        client->ordered = client->transport->openStream({});
+        client->unordered = client->transport->openStream({});
         client->ordered->received.connect([held = std::weak_ptr<Client>(client)](std::span<const std::byte> bytes) {
             const std::shared_ptr<Client> target = held.lock();
             MessageFraming::Message message;

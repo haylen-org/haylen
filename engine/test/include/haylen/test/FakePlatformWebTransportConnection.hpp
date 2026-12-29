@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c554b11affc8bd9b7ab96c99b61da34f7dbf93227e608548baf9002531829e04`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3ebf5df4ced91ced7c008da6fbd1700c22d87c8cc520fc1e5beb4ac963bc79b5`.
 #pragma once
 
 #include <functional>
@@ -13,7 +13,7 @@ namespace haylen::test {
 class FakePlatformWebTransportConnection final : public haylen::platform::WebTransportConnectionProvider {
   public:
     struct Answers {
-        std::function<std::int64_t(bool bidirectional)> openStream;
+        std::function<std::int64_t(const haylen::platform::WebTransportConnectionClient::StreamOptions& options)> openStream;
         std::function<void(std::int64_t stream, std::span<const std::byte> data)> write;
         std::function<void(std::int64_t stream)> finishStream;
         std::function<void(std::int64_t stream, std::uint32_t errorCode)> resetStream;
@@ -26,10 +26,10 @@ class FakePlatformWebTransportConnection final : public haylen::platform::WebTra
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] std::int64_t openStream(bool bidirectional) override {
+    [[nodiscard]] std::int64_t openStream(const haylen::platform::WebTransportConnectionClient::StreamOptions& options) override {
         calls.emplace_back("openStream");
         if (answers.openStream) {
-            return answers.openStream(bidirectional);
+            return answers.openStream(options);
         }
         return {};
     }

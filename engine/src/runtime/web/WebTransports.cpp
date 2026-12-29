@@ -85,8 +85,8 @@ void WebTransports::report(int connection, const WebTransportsClient::Event& eve
 
 WebTransports::PageConnection::PageConnection(WebTransports& owner, int value, HaylenCallback events) : transports(owner), id(value), listener(events) {}
 
-std::int64_t WebTransports::PageConnection::openStream(bool bidirectional) {
-    const int stream = haylen_js_transport_open_stream(id, bidirectional ? 1 : 0);
+std::int64_t WebTransports::PageConnection::openStream(const WebTransportConnectionClient::StreamOptions& options) {
+    const int stream = haylen_js_transport_open_stream(id, options.bidirectional ? 1 : 0);
     if (stream < 0) {
         throw std::runtime_error("The WebTransport session ended.");
     }

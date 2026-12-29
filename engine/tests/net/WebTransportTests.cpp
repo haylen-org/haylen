@@ -43,8 +43,8 @@ class WebTransportTest : public ::testing::Test {
             listener.emplace(events);
             return connection.getClient();
         };
-        connection.answers.openStream = [this](bool bidirectional) {
-            directions.push_back(bidirectional);
+        connection.answers.openStream = [this](const platform::WebTransportConnectionClient::StreamOptions& options) {
+            directions.push_back(options.bidirectional);
             return static_cast<std::int64_t>(directions.size() * 4);
         };
         connection.answers.write = [this](std::int64_t stream, std::span<const std::byte> data) {
@@ -126,7 +126,7 @@ TEST_F(WebTransportTest, HandsThePlatformTheAddressAndTheHeaders) {
     EXPECT_EQ(url, "https://play.example.com/match");
     EXPECT_EQ(headers, std::vector<std::string>{"authorization: Bearer token"});
     EXPECT_EQ(transport->getState(), WebTransport::State::Connecting);
-    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(transport->openStream()); }), "notOpen");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(transport->openStream({})); }), "notOpen");
     EXPECT_EQ(test::ContractFailure::codeOf([&] { transport->sendDatagram({}); }), "notOpen");
 }
 
@@ -152,8 +152,8 @@ TEST_F(WebTransportTest, IsUnsupportedWhereThePlatformHasNoWebTransport) {
 
 TEST_F(WebTransportTest, WritesOnTheStreamsThatItOpens) {
     const std::shared_ptr<WebTransport> transport = open();
-    const std::shared_ptr<WebTransportStream> both = transport->openStream();
-    const std::shared_ptr<WebTransportStream> outgoing = transport->openStream(false);
+    const std::shared_ptr<WebTransportStream> both = transport->openStream({});
+    const std::shared_ptr<WebTransportStream> outgoing = transport->openStream({.bidirectional = false});
     EXPECT_EQ(directions, (std::vector<bool>{true, false}));
     EXPECT_TRUE(both->isReadable() && both->isWritable());
     EXPECT_FALSE(outgoing->isReadable());
@@ -196,7 +196,7 @@ TEST_F(WebTransportTest, HearsTheStreamsOfTheServerFromTheirFirstByte) {
 
 TEST_F(WebTransportTest, TellsTheCodesOfAServerThatGivesAStreamUp) {
     const std::shared_ptr<WebTransport> transport = open();
-    const std::shared_ptr<WebTransportStream> stream = transport->openStream();
+    const std::shared_ptr<WebTransportStream> stream = transport->openStream({});
     listen(*stream, "stream");
 
     report({.kind = EventKind::Stopped, .stream = 4, .closeCode = 7});
@@ -212,7 +212,7 @@ TEST_F(WebTransportTest, TellsTheCodesOfAServerThatGivesAStreamUp) {
 
 TEST_F(WebTransportTest, ReportsNothingMoreOfAStreamThatItGaveUp) {
     const std::shared_ptr<WebTransport> transport = open();
-    const std::shared_ptr<WebTransportStream> stream = transport->openStream();
+    const std::shared_ptr<WebTransportStream> stream = transport->openStream({});
     listen(*stream, "stream");
 
     report({.kind = EventKind::Received, .stream = 4, .data = toBytes("late")});
@@ -252,7 +252,7 @@ TEST_F(WebTransportTest, ClosesWithItsCodeAndReportsTheEndAlone) {
         actions.push_back("heard " + std::to_string(code) + " " + std::string(reason));
     });
     // clang-format on
-    const std::shared_ptr<WebTransportStream> stream = transport->openStream();
+    const std::shared_ptr<WebTransportStream> stream = transport->openStream({});
     report({.kind = EventKind::Datagram, .data = toBytes("late")});
     transport->close(3, "The match ended.");
     EXPECT_EQ(transport->getState(), WebTransport::State::Closing);

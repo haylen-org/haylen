@@ -1,6 +1,6 @@
 {
-  "version": 595,
-  "digest": "09533fd9ce9576b75528454cac11ef4700418eb94bdcd3e323669a8b32ceac88",
+  "version": 596,
+  "digest": "b02c4bc22f93bdc1ae1414ee6304ea04750d885c535d3440e7c9be2bb9831405",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -742,6 +742,7 @@
     "haylen.platform.VideoStream.Frame": 5,
     "haylen.platform.VideoStream.Released": 1,
     "haylen.platform.WebSockets.Event": 7,
+    "haylen.platform.WebTransportConnection.StreamOptions": 1,
     "haylen.platform.WebTransports.Event": 9,
     "haylen.platform.WebTransports.Header": 2,
     "haylen.platform.WebTransports.Request": 4,

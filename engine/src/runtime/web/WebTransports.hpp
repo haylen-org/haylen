@@ -36,7 +36,7 @@ class WebTransports final : public WebTransportsProvider {
         PageConnection(const PageConnection&) = delete;
         PageConnection& operator=(const PageConnection&) = delete;
 
-        [[nodiscard]] std::int64_t openStream(bool bidirectional) override;
+        [[nodiscard]] std::int64_t openStream(const WebTransportConnectionClient::StreamOptions& options) override;
         void write(std::int64_t stream, std::span<const std::byte> data) override;
         void finishStream(std::int64_t stream) override;
         void resetStream(std::int64_t stream, std::uint32_t errorCode) override;

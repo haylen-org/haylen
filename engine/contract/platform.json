@@ -223,14 +223,23 @@
       "name": "WebTransportConnection",
       "documentation": "One connection of `haylen.platform.WebTransports`, one session with its streams and its datagrams, which writes on the frame thread. The one who opened it lets it go once with `release`, also from inside its events, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.",
       "lua": {"module": "haylen.net"},
+      "structs": [
+        {
+          "name": "StreamOptions",
+          "documentation": "A stream to open.",
+          "fields": [
+            {"name": "bidirectional", "type": "bool", "documentation": "Whether the server writes on the stream too, or only reads it."}
+          ]
+        }
+      ],
       "functions": [
         {
           "name": "openStream",
           "documentation": "Opens a stream of the open connection. The connection takes its bytes at once, whether or not the server knows it yet, and the server hears of it with its first bytes at the latest. It fails while the server allows no more streams, besides on the page of a browser, where the stream and its bytes wait until the server allows it.",
           "thread": "frame",
-          "errors": ["failed"],
+          "errors": ["unsupported", "failed"],
           "parameters": [
-            {"name": "bidirectional", "type": "bool", "documentation": "Whether the server writes on the stream too, or only reads it."}
+            {"name": "options", "type": "struct<StreamOptions>", "documentation": "The stream."}
           ],
           "returns": {"type": "i64", "documentation": "The ID of the stream, which no other stream of the connection has."}
         },

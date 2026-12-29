@@ -44,6 +44,11 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
     static constexpr float kIdleTimeout = 30.0F;
     static constexpr float kDefaultKeepAlive = 10.0F;
 
+    // A stream that both sides write on, or one that this side alone writes on.
+    struct StreamOptions {
+        bool bidirectional = true;
+    };
+
     struct Options {
         // The headers that the request carries besides its own, such as an authorization, whose names are lowercase on the wire. The page of a browser sends none.
         std::vector<Header> headers{};
@@ -68,8 +73,8 @@ class WebTransport final : public std::enable_shared_from_this<WebTransport> {
     WebTransport& operator=(const WebTransport&) = delete;
     ~WebTransport();
 
-    // Opens a stream that both sides write on, or one that this side alone writes on, which takes bytes at once. Throws a failure of the code `notOpen` while the session is not open and of the code `busy` while the server allows no more streams.
-    [[nodiscard]] std::shared_ptr<WebTransportStream> openStream(bool bidirectional = true);
+    // Opens a stream, which takes bytes at once. Throws a failure of the code `notOpen` while the session is not open and of the code `busy` while the server allows no more streams.
+    [[nodiscard]] std::shared_ptr<WebTransportStream> openStream(const StreamOptions& options);
 
     // Sends one datagram, which arrives whole at most once, in any order, or never. Throws a failure of the code `notOpen` while the session is not open and of the code `tooLarge` for more bytes than `getMaxDatagramSize` answers.
     void sendDatagram(std::span<const std::byte> data);

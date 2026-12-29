@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9610f12cbe10fdd8b579dff0be21bdff9df210c9214e16c5ff6c06f3afcc21e7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6c96a45a1c1d421c536efa9782d471d29ad021a7a56c3436adb894c09afb54a0`.
 #pragma once
 
 #include <cstddef>
@@ -16,6 +16,29 @@ namespace haylen::platform {
 // The client of the interface `haylen.platform.WebTransportConnection`, which calls the table of its provider. One connection of `haylen.platform.WebTransports`, one session with its streams and its datagrams, which writes on the frame thread. The one who opened it lets it go once with `release`, also from inside its events, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.
 class WebTransportConnectionClient final {
   public:
+    // A stream to open.
+    struct StreamOptions {
+        static constexpr std::uint64_t kType = HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.platform.WebTransportConnection.StreamOptions";
+
+        bool bidirectional{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenPlatformWebTransportConnectionStreamOptions toC(const StreamOptions& value) noexcept {
+            HaylenPlatformWebTransportConnectionStreamOptions result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.bidirectional = value.bidirectional;
+            return result;
+        }
+        [[nodiscard]] static StreamOptions fromC(const HaylenPlatformWebTransportConnectionStreamOptions& value) noexcept {
+            StreamOptions result;
+            result.bidirectional = value.bidirectional;
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
     static constexpr std::string_view kName = "haylen.platform.WebTransportConnection";
 
     WebTransportConnectionClient() = default;
@@ -57,10 +80,11 @@ class WebTransportConnectionClient final {
         return {};
     }
 
-    [[nodiscard]] std::int64_t openStream(bool bidirectional) const {
+    [[nodiscard]] std::int64_t openStream(const WebTransportConnectionClient::StreamOptions& options) const {
+        const HaylenPlatformWebTransportConnectionStreamOptions optionsValue = WebTransportConnectionClient::StreamOptions::toC(options);
         int64_t result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->openStream(self, bidirectional, &result, failure.getError());
+        const HaylenResult code = table->openStream(self, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "openStream");
         return result;
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f728fb4493b8a4c396cff811ae0cd352c777437cce5ee3d34c8f1d47c4241c5b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f9784c3bf17d689a18c670998e4a688677476e856f00b9d6065d51edec7e40fc`.
 #pragma once
 
 #include <array>
@@ -37,8 +37,8 @@ class WebTransportConnectionClientBinding final {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::WebTransportConnectionClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
-            const auto bidirectional = haylen::lua::Stack::read<bool>(L, 2);
-            const auto result = client.openStream(bidirectional);
+            const auto options = readPlatformWebTransportConnectionStreamOptions(L, 2);
+            const auto result = client.openStream(options);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
@@ -126,6 +126,14 @@ class WebTransportConnectionClientBinding final {
             return 0;
         });
         // clang-format on
+    }
+
+    [[nodiscard]] static haylen::platform::WebTransportConnectionClient::StreamOptions readPlatformWebTransportConnectionStreamOptions(lua_State* L, int index) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::platform::WebTransportConnectionClient::StreamOptions result;
+        haylen::lua::ContractValues::readField(L, table, "bidirectional", [&] { result.bidirectional = haylen::lua::Stack::read<bool>(L, -1); });
+        return result;
     }
 };
 

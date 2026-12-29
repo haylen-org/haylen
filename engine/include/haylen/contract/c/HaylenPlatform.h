@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bf5b9f45bd6e44551b23143e4749ff218d678d252a965f69c60aaff790b01662`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `23f79e9dbcd8a600476246f774fc9fd3d0c3b18a5273869b38905c4182ff03d6`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -91,6 +91,15 @@ enum HaylenPlatformWebSocketConnectionMessageKind { HAYLEN_PLATFORM_WEB_SOCKET_C
 
 // How a channel delivers its messages.
 enum HaylenPlatformPeerConnectionChannel { HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_ORDERED = 0, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_UNORDERED = 1, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_UNRELIABLE = 2 };
+
+// A stream to open.
+typedef struct HaylenPlatformWebTransportConnectionStreamOptions {
+    HaylenStruct header;
+    bool bidirectional;
+} HaylenPlatformWebTransportConnectionStreamOptions;
+
+// The id of the type of `HaylenPlatformWebTransportConnectionStreamOptions`, the hash of `haylen.platform.WebTransportConnection.StreamOptions`.
+static const uint64_t HAYLEN_PLATFORM_WEB_TRANSPORT_CONNECTION_STREAM_OPTIONS_TYPE = 0xA41208FC73ECF872ULL;
 
 // Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
 enum HaylenPlatformNativeViewFocusEntry { HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_FIRST = 0, HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_LAST = 1 };
@@ -1543,7 +1552,7 @@ typedef struct HaylenPlatformPeerConnectionTable {
 // One connection of `haylen.platform.WebTransports`, one session with its streams and its datagrams, which writes on the frame thread. The one who opened it lets it go once with `release`, also from inside its events, which closes the session without reporting anything more, so the server hears it close, and no call reaches it after that.
 typedef struct HaylenPlatformWebTransportConnectionTable {
     // Opens a stream of the open connection. The connection takes its bytes at once, whether or not the server knows it yet, and the server hears of it with its first bytes at the latest. It fails while the server allows no more streams, besides on the page of a browser, where the stream and its bytes wait until the server allows it.
-    HaylenResult (*openStream)(void* self, bool bidirectional, int64_t* result, HaylenError* error);
+    HaylenResult (*openStream)(void* self, const HaylenPlatformWebTransportConnectionStreamOptions* options, int64_t* result, HaylenError* error);
     // Writes bytes on a stream. The bytes for a stream that the server stopped, or that ended with its connection, are dropped, since the events of the connection tell it.
     HaylenResult (*write)(void* self, int64_t stream, HaylenBytes data, HaylenError* error);
     // Ends the writing on a stream once the bytes before it left, so the server reads the end of the stream.

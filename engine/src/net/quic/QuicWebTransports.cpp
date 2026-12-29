@@ -302,8 +302,8 @@ bool QuicWebTransports::Connection::canWrite() const {
     return state == State::Open;
 }
 
-std::int64_t QuicWebTransports::Connection::openStream(bool bidirectional) {
-    const std::int64_t stream = canWrite() ? http->openStream(bidirectional) : -1;
+std::int64_t QuicWebTransports::Connection::openStream(const platform::WebTransportConnectionClient::StreamOptions& options) {
+    const std::int64_t stream = canWrite() ? http->openStream(options.bidirectional) : -1;
     if (stream < 0) {
         throw state == State::Open ? Failure::makeError(Failure::Code::Busy, "The WebTransport server allows no more streams at once.") : Failure::makeError(Failure::Code::NotOpen, "The WebTransport session ended.");
     }

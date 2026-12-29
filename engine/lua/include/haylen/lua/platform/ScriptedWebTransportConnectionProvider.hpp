@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `557489ef5a6fb26dd8ab41d578e558a99413f04831312aaf745e54b6bab35e83`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dbcf8640319eec41fb7f5bd9d37eaebbeb48e269c6a8e49fbb10aa54b0a3b0ab`.
 #pragma once
 
 #include <exception>
@@ -9,6 +9,7 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/WebTransportConnectionClient.hpp"
 #include "haylen/platform/WebTransportConnectionProvider.hpp"
 
 namespace haylen::lua::platform {
@@ -28,11 +29,11 @@ class ScriptedWebTransportConnectionProvider final : public haylen::platform::We
         return nameMissing(L, index, {"openStream", "write", "finishStream", "resetStream", "sendDatagram", "getBufferedAmount", "close"});
     }
 
-    [[nodiscard]] std::int64_t openStream(bool bidirectional) override {
+    [[nodiscard]] std::int64_t openStream(const haylen::platform::WebTransportConnectionClient::StreamOptions& options) override {
         std::int64_t result{};
         // clang-format off
         runMethod("openStream", [&](lua_State* L) {
-            haylen::lua::Stack::push(L, bidirectional);
+            pushPlatformWebTransportConnectionStreamOptions(L, options);
             callMethod(L, 1, 1);
             result = haylen::lua::Stack::read<std::int64_t>(L, -1);
         });
@@ -120,6 +121,13 @@ class ScriptedWebTransportConnectionProvider final : public haylen::platform::We
             }
         }
         finish();
+    }
+
+  private:
+    static void pushPlatformWebTransportConnectionStreamOptions(lua_State* L, const haylen::platform::WebTransportConnectionClient::StreamOptions& value) {
+        lua_createtable(L, 0, 1);
+        haylen::lua::Stack::push(L, value.bidirectional);
+        lua_setfield(L, -2, "bidirectional");
     }
 };
 

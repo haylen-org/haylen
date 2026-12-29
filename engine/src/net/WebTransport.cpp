@@ -107,10 +107,10 @@ void WebTransport::checkOpen() const {
     }
 }
 
-std::shared_ptr<WebTransportStream> WebTransport::openStream(bool bidirectional) {
+std::shared_ptr<WebTransportStream> WebTransport::openStream(const StreamOptions& options) {
     checkOpen();
-    const std::int64_t id = connection.openStream(bidirectional);
-    auto stream = std::make_shared<WebTransportStream>(weak_from_this(), id, bidirectional, false);
+    const std::int64_t id = connection.openStream({.bidirectional = options.bidirectional});
+    auto stream = std::make_shared<WebTransportStream>(weak_from_this(), id, options.bidirectional, false);
     streams.insert_or_assign(id, stream);
     return stream;
 }
