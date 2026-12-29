@@ -278,7 +278,7 @@ function MatchTools:draw(area)
     self:drawLane(-offset, 'The server')
     self:drawBoat(-offset, self.places, Harbor.looks.blue)
     if self.replay then
-        self:drawLane(offset, string.format('The recording, %.1f of %.1f seconds', self.replay.time, self.replay.length))
+        self:drawLane(offset, string.format('The recording, %.1f of %.1f seconds', self.replay.time, self.replay.duration))
         self:drawBoat(offset, self.played, Harbor.looks.orange)
     else
         self:drawLane(offset, self.recording and 'The player, which records' or 'The player')

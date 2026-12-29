@@ -44,7 +44,7 @@ class PeerToolsBinding final {
     static int advance(lua_State* L);
     static int receiveSent(lua_State* L);
     static int getTime(lua_State* L);
-    static int getLength(lua_State* L);
+    static int getDuration(lua_State* L);
     static int isFinished(lua_State* L);
 };
 

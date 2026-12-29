@@ -78,7 +78,7 @@ void MatchReplay::read() {
         moment += passed;
         Entry entry{.time = static_cast<double>(moment) / 1000000.0};
         if (record == MatchRecorder::Record::End) {
-            length = entry.time;
+            duration = entry.time;
             break;
         }
 
@@ -135,7 +135,7 @@ void MatchReplay::advance(double seconds) {
         throw std::logic_error("A replay plays through its peer. Add the peer before the replay advances.");
     }
 
-    time = std::min(time + seconds, length);
+    time = std::min(time + seconds, duration);
     while (played < entries.size() && entries[played].time <= time) {
         const Entry& entry = entries[played];
         if (!entry.sent) {

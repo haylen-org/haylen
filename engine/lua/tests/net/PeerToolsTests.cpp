@@ -62,13 +62,13 @@ TEST_F(PeerToolsTest, PlaysTheRecordingOfAPeerAgain) {
     fixture.runLua(R"(
         replay = net.newReplay(server:stopRecording())
         actor = replay:addPeer()
-        replay:advance(replay.length)
+        replay:advance(replay.duration)
         events = actor:receive()
         sent = replay:receiveSent()
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("return actor.role .. ' ' .. actor.localPlayer .. ' ' .. tostring(replay.finished) .. ' ' .. tostring(replay.time == replay.length)"), "server 1 true true");
+    EXPECT_EQ(fixture.lua("return actor.role .. ' ' .. actor.localPlayer .. ' ' .. tostring(replay.finished) .. ' ' .. tostring(replay.time == replay.duration)"), "server 1 true true");
     EXPECT_EQ(fixture.lua("return #events .. ' ' .. events[1].kind .. ' ' .. events[1].player .. ' ' .. events[2].kind .. ' ' .. events[2].data"), "2 joined 2 received Jump");
     EXPECT_EQ(fixture.lua("return #sent .. ' ' .. sent[1].player .. ' ' .. sent[1].channel .. ' ' .. sent[1].data"), "1 2 unreliable Jumped");
 

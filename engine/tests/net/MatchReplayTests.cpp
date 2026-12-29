@@ -85,7 +85,7 @@ class MatchReplayTest : public ::testing::Test {
 TEST_F(MatchReplayTest, PlaysWhatThePeerHeardAndSentAtTheSameTimes) {
     play();
     const std::shared_ptr<MatchReplay> replay = MatchReplay::create(watch->stopRecording(peers[0].getClient()));
-    EXPECT_NEAR(replay->getLength(), 2.25, 0.0001);
+    EXPECT_NEAR(replay->getDuration(), 2.25, 0.0001);
 
     const Peer peer = replay->addPeer();
     EXPECT_EQ(peer.getLocalPlayer(), peers[0].getLocalPlayer());
@@ -128,7 +128,7 @@ TEST_F(MatchReplayTest, HandsOverTheRecordingOfAPeerThatLeft) {
     peers.clear();
     EXPECT_TRUE(ended.empty());
     step(0.0);
-    EXPECT_NEAR(MatchReplay::create(ended)->getLength(), 2.25, 0.0001);
+    EXPECT_NEAR(MatchReplay::create(ended)->getDuration(), 2.25, 0.0001);
 }
 
 TEST_F(MatchReplayTest, KeepsARecordingWithinItsBytes) {
@@ -137,8 +137,8 @@ TEST_F(MatchReplayTest, KeepsARecordingWithinItsBytes) {
     const std::vector<std::byte> bytes = watch->stopRecording(peers[0].getClient());
     EXPECT_LE(bytes.size(), kMost);
     const std::shared_ptr<MatchReplay> replay = MatchReplay::create(bytes);
-    EXPECT_GT(replay->getLength(), 0.0);
-    EXPECT_LT(replay->getLength(), 2.0);
+    EXPECT_GT(replay->getDuration(), 0.0);
+    EXPECT_LT(replay->getDuration(), 2.0);
 }
 
 TEST_F(MatchReplayTest, RefusesADamagedRecording) {

@@ -126,7 +126,7 @@ TEST_F(NetworkToolsPluginTest, WritesTheRecordingOnceItStops) {
     static_cast<void>(run("network record"));
     frame();
     static_cast<void>(run("network record"));
-    EXPECT_GT(MatchReplay::create(readRecording())->getLength(), 0.0);
+    EXPECT_GT(MatchReplay::create(readRecording())->getDuration(), 0.0);
 }
 
 TEST_F(NetworkToolsPluginTest, LeavesTheRecordingOfTheAppAlone) {
@@ -134,8 +134,8 @@ TEST_F(NetworkToolsPluginTest, LeavesTheRecordingOfTheAppAlone) {
     watch().startRecording(peers[0].getClient());
     frame();
     static_cast<void>(run("network record"));
-    EXPECT_GT(MatchReplay::create(readRecording())->getLength(), 0.0);
-    EXPECT_GT(MatchReplay::create(watch().stopRecording(peers[0].getClient()))->getLength(), 0.0);
+    EXPECT_GT(MatchReplay::create(readRecording())->getDuration(), 0.0);
+    EXPECT_GT(MatchReplay::create(watch().stopRecording(peers[0].getClient()))->getDuration(), 0.0);
 }
 
 // A peer that came to carry the session of a lobby while the tool recorded it.

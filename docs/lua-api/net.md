@@ -1337,12 +1337,12 @@ Read-only number with the seconds that the clock of the replay reached.
 print(replay.time)
 ```
 
-#### replay.length
+#### replay.duration
 
 Read-only number with the seconds that the recording took.
 
 ```lua
-replay:advance(replay.length)
+replay:advance(replay.duration)
 ```
 
 #### replay.finished

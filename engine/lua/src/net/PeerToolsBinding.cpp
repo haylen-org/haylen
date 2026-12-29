@@ -156,8 +156,8 @@ int PeerToolsBinding::getTime(lua_State* L) {
     return 1;
 }
 
-int PeerToolsBinding::getLength(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchReplay>(L, 1).getLength());
+int PeerToolsBinding::getDuration(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::net::MatchReplay>(L, 1).getDuration());
     return 1;
 }
 
@@ -178,7 +178,7 @@ void PeerToolsBinding::addFunctions(lua_State* L) {
 }
 
 void PeerToolsBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::net::MatchReplay>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addPeer>>).function("advance", &lua::Binding::native<&Failures::coded<&advance>>).function("receiveSent", &lua::Binding::native<&Failures::coded<&receiveSent>>).property("time", &lua::Binding::native<&Failures::coded<&getTime>>).property("length", &lua::Binding::native<&Failures::coded<&getLength>>).property("finished", &lua::Binding::native<&Failures::coded<&isFinished>>).install();
+    lua::ClassBuilder<haylen::net::MatchReplay>(L).function("addPeer", &lua::Binding::native<&Failures::coded<&addPeer>>).function("advance", &lua::Binding::native<&Failures::coded<&advance>>).function("receiveSent", &lua::Binding::native<&Failures::coded<&receiveSent>>).property("time", &lua::Binding::native<&Failures::coded<&getTime>>).property("duration", &lua::Binding::native<&Failures::coded<&getDuration>>).property("finished", &lua::Binding::native<&Failures::coded<&isFinished>>).install();
 }
 
 } // namespace haylen::lua::net

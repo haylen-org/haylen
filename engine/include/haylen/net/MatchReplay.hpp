@@ -48,12 +48,12 @@ class MatchReplay final : public std::enable_shared_from_this<MatchReplay> {
     }
 
     // The seconds that the recording took.
-    [[nodiscard]] double getLength() const noexcept {
-        return length;
+    [[nodiscard]] double getDuration() const noexcept {
+        return duration;
     }
 
     [[nodiscard]] bool isFinished() const noexcept {
-        return time >= length;
+        return time >= duration;
     }
 
   private:
@@ -83,7 +83,7 @@ class MatchReplay final : public std::enable_shared_from_this<MatchReplay> {
     std::uint64_t maxReliableSize = 0;
     std::uint64_t maxUnreliableSize = 0;
     double time = 0.0;
-    double length = 0.0;
+    double duration = 0.0;
 
     // The entries that the clock reached and the ones whose sent messages the app read.
     std::size_t played = 0;
