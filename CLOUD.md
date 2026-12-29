@@ -11,7 +11,7 @@
 | 🟢 | 🟣 Scaleway | The M4 Mac haylen-batch-mac3, which runs the whole test programs for the lines and, between them, the jobs of its queue that wait since 2026-12-25 | About €105 before tax: €97.20 by the consumption of Scaleway of 2026-12-24 and about €7.50 for the Linux machine of 2026-12-25 | The runners to the end of January that the owner approved on 2026-12-17 and 2026-12-18 | 🟡 |
 | 🟢 | ⚙️ CI | The engine on Linux, macOS, Windows and the web at every push to main, and the GPU tests of the web and of Linux and the browsers by hand on a branch | Not measured | Public repository | 🟢 |
 
-Last updated: 2026-12-29 00:08, with the first Linux machine kept until 09:00
+Last updated: 2026-12-29 01:30, with a third Linux machine until 10:00
 
 ## 🏃 Running Now
 
@@ -28,6 +28,7 @@ Last updated: 2026-12-29 00:08, with the first Linux machine kept until 09:00
 | 🟢 | haylen-batch-mac3 | 🍎 macOS | M4-S Mac mini with 16 GB | Hourly, with a lease of at least 24 hours | fr-par-1 | 2026-12-15 13:35 | The end of January 2027 at the latest, on hourly billing with the go of the owner on 2026-12-17. The coordinator looks at its load every day, and a day without work is reported to the owner the same day. Once the lines stop it runs a queue of about 110 jobs alone until 2026-12-28, each with a log of its own, by the word of the owner of 2026-12-24 | The builds and the engine tests of main, the whole shader compiles of the lines through a queue of two at once, the comparison of the GPU calls of the 3D renderer before and after its split, the pending checks of the cards on Apple platforms, and two GitHub Actions runners with the label haylen-mac, which the repository variable HAYLEN_MAC_RUNNER sends the macOS jobs of the runs started by hand | About €0.22 | €47.30 |
 | 🟢 | haylen-batch-linux | 🐧 Linux | POP2-HC-32C-64G with a volume of 300 GB | Hourly | fr-par-2 | 2026-12-28 15:35 | 09:00 of 2026-12-29, by a script that deletes it and a shutdown timer on the machine | The builds and the whole engine tests of the lines, the matches of Haylen Aces and the GPU tests of Linux | About €0.90 with its volume and address | About €16 at its end |
 | 🟢 | haylen-batch-linux2 | 🐧 Linux | POP2-32C-128G with a volume of 300 GB | Hourly | fr-par-2 | 2026-12-28 18:11 | 09:00 of 2026-12-29, by a script that deletes it and a shutdown timer on the machine | The queue of the lines that filled haylen-batch-linux, with one compiler cache that its trees share | About €1.23 with its volume and address | About €18 at its end |
+| 🟢 | haylen-batch-linux3 | 🐧 Linux | POP2-HM-32C-256G with a volume of 300 GB | Hourly | pl-waw-2 | 2026-12-29 01:20 | 10:00 of 2026-12-29, by a script that deletes it and a shutdown timer on the machine | The checks and builds that waited on the two others, for the test round of the morning | About €1.70 with its volume and address | About €15 at its end |
 | 🟢 | haylen-batch-mac5 | 🍎 macOS | M4-M Mac mini with 32 GB | Hourly, with a lease of 24 hours | fr-par-1 | 2026-12-28 16:09 | Wednesday 2026-12-30, by the word of the owner, once the Apple tests ended | The Apple slices, the GPU tests on Metal, the simulators and the UI tests of the test phase | About €0.29 (estimate from the earlier M4-M) | €10 to €14 at its end |
 
 ### 🔷 Azure
