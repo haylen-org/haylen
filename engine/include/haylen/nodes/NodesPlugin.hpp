@@ -162,7 +162,7 @@ class NodesPlugin final : public core::Plugin, private core::NamedEntries<Compon
         core::Variant value;
     };
 
-    void run(Phase phase, float seconds);
+    void run(core::Engine& engine, Phase phase, float seconds);
     void run(const ComponentType& type, Phase phase, float seconds);
     void deliverEvents();
 

@@ -33,7 +33,7 @@
 
 namespace haylen::core {
 
-// Stack of scenes that changes through one pipeline. A change starts at the next update, loads the next scene of a push or a replace through its load hook and plays its transition on real time, so it runs even while the game is paused. An effect that covers the screen covers the current scenes, changes the stack at full cover, holds the covered frame while the next scene loads and then reveals it. An effect that shows both scenes loads the next scene while the current scenes stay on screen, and then plays with both scenes alive until the leaving scenes exit at its exit point. A change without an effect loads and then switches at once. Changes requested during a change wait for it in request order, and scenes publish their lifecycle and the phases of each transition on the event bus of the engine.
+// Stack of scenes that changes through one pipeline. A change starts at the next update, loads the next scene of a push or a replace through its load hook and plays its transition on real time, so it runs even while the game is paused. An effect that covers the screen covers the current scenes, changes the stack at full cover, holds the covered frame while the next scene loads and then reveals it. An effect that shows both scenes loads the next scene while the current scenes stay on screen, and then plays with both scenes alive until the leaving scenes exit at its exit point. A change without an effect loads and then switches at once. Changes requested during a change wait for it in request order, besides those that the frames of a scene ask for again and again, which `FrameScope` drops, and scenes publish their lifecycle and the phases of each transition on the event bus of the engine.
 class SceneManager final {
   public:
     struct Transition {
@@ -314,6 +314,23 @@ class SceneManager final {
     // Draws the effect of the transition for a view that has one. While the loading view fades out, the current view renders the view over the covered frame into an image of its own, and the effect blends that image over the covered frame of the screen.
     void renderTransition(const SceneView& view);
 
+    // Marks the code that the scene on top runs in every frame while it lives: the update hooks of the scene and the components of its world. Such code asks for a change in every frame in which its condition holds, such as a level whose player died, and gets it once: while a change that takes the scene off the stack waits or runs, no later frame asks for another one, and while a push does, no later frame asks for another push. What it asks for beyond that is dropped, its completion hears `Dropped` and the log says it once for each scene. Scopes nest.
+    class FrameScope final {
+      public:
+        explicit FrameScope(SceneManager& manager) noexcept : scenes(manager) {
+            scenes.scopes += scenes.scopeDepth++ == 0 ? 1U : 0U;
+        }
+        ~FrameScope() {
+            --scenes.scopeDepth;
+        }
+
+        FrameScope(const FrameScope&) = delete;
+        FrameScope& operator=(const FrameScope&) = delete;
+
+      private:
+        SceneManager& scenes;
+    };
+
   private:
     // An effect that a renderer named and the link of its connection, which ends once the effect leaves.
     struct EffectEntry final : Connection::Link {
@@ -361,6 +378,10 @@ class SceneManager final {
         std::size_t level = 0;
         Options options;
         Phase phase = Phase::Start;
+
+        // The scene whose frame asked for the change and the frame scope that it asked in, or none for a change that anything else asked for.
+        std::weak_ptr<Scene> asker{};
+        std::uint64_t scope = 0;
         std::shared_ptr<Scene> from{};
         std::optional<core::AppError> failure{};
         float elapsed = 0.0F;
@@ -389,6 +410,10 @@ class SceneManager final {
     [[nodiscard]] static SceneLoad::Progress getLoadingProgress(const Change& change);
 
     void request(Change change);
+
+    // Whether the frames of the scene on top asked for the change before, so it asks for nothing new.
+    [[nodiscard]] bool isRepeated(const Change& change) const;
+    void drop(Change change);
     void advance(float deltaSeconds);
     [[nodiscard]] bool step(const std::shared_ptr<Change>& change, float& remaining);
     [[nodiscard]] bool stepLoad(const std::shared_ptr<Change>& change, float& remaining);
@@ -464,6 +489,11 @@ class SceneManager final {
     SceneView plainView;
     std::shared_ptr<Change> pending;
     std::deque<std::shared_ptr<Change>> queue;
+
+    // The frame scopes that opened so far, the ones open now and the scene whose dropped changes the log told about last.
+    std::uint64_t scopes = 0;
+    int scopeDepth = 0;
+    std::weak_ptr<Scene> reported;
     std::map<std::string, std::shared_ptr<EffectEntry>, std::less<>> effects;
 };
 

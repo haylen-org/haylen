@@ -127,6 +127,19 @@ class SceneManagerTest : public ::testing::Test {
         std::function<void(SceneLoad&)> run;
     };
 
+    // Scene that runs a function of the test in each of its updates, as a level that looks at its player in every frame does.
+    class UpdatingScene final : public Scene {
+      public:
+        explicit UpdatingScene(std::function<void()> body) : run(std::move(body)) {}
+
+        void update(Engine&, float) override {
+            run();
+        }
+
+      private:
+        std::function<void()> run;
+    };
+
     // Loading view that writes its hooks to a log and keeps the last progress it received.
     class RecordingView final : public LoadingView {
       public:
@@ -835,6 +848,58 @@ TEST_F(SceneManagerTest, QueuesChangesInRequestOrder) {
     EXPECT_EQ(order, (std::vector<std::string>{"replace", "push", "pop"}));
     EXPECT_EQ(log, (std::vector<std::string>{"first:load", "menu:exitTransitionStarted", "menu:exit", "menu:unload", "first:enter", "first:enterTransitionFinished", "second:load", "first:exitTransitionStarted", "first:pause", "second:enter", "second:enterTransitionFinished", "second:exitTransitionStarted", "second:exit", "second:unload", "first:resume", "first:enterTransitionFinished"}));
     EXPECT_EQ(scenes.getTop(), first.get());
+}
+
+// The player of a level stays dead while the level fades out, so its update asks for the next scene in every frame of the fade and gets it once.
+TEST_F(SceneManagerTest, AChangeThatAnUpdateAsksForInEveryFrameRunsOnce) {
+    std::vector<std::string> log;
+    std::vector<haylen::scenes::Outcome> outcomes;
+    test::EngineFixture fixture;
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const LifetimeSource owner;
+    int asked = 0;
+    // clang-format off
+    auto level = std::make_shared<UpdatingScene>([&] {
+        ++asked;
+        scenes.replace(std::make_shared<test::RecordingScene>("over", log), {.transition = {.duration = 0.2F, .effect = std::make_shared<test::RecordingEffect>(0.5F, 0.0F)}, .completion = [&](const SceneManager::Result& result) { outcomes.push_back(result.outcome); }, .owner = owner.getLifetime()});
+    });
+    // clang-format on
+    scenes.push(level);
+    ASSERT_TRUE(fixture.frameUntil([&] { return !log.empty() && !scenes.isTransitioning(); }));
+    fixture.frames(3);
+    EXPECT_GT(asked, 3);
+    EXPECT_EQ(std::ranges::count(log, "over:load"), 1);
+    EXPECT_EQ(scenes.size(), 1U);
+    EXPECT_FALSE(scenes.isTransitioning());
+
+    // Whoever asked for the others hears that they were dropped.
+    EXPECT_EQ(std::ranges::count(outcomes, haylen::scenes::Outcome::Completed), 1);
+    EXPECT_EQ(std::ranges::count(outcomes, haylen::scenes::Outcome::Dropped), asked - 1);
+}
+
+// A level that opens the pause menu while its button is down opens one menu, the death of the player while the menu opens still counts, and one call may ask for several changes in a row.
+TEST_F(SceneManagerTest, AnUpdateAsksForDifferentChangesInOrder) {
+    std::vector<std::string> log;
+    test::EngineFixture fixture;
+    SceneManager& scenes = fixture.engine().getService<SceneManager>();
+    const auto fade = [] { return SceneManager::Transition{.duration = 0.2F, .effect = std::make_shared<test::RecordingEffect>(0.5F, 0.0F)}; };
+    int updates = 0;
+    // clang-format off
+    auto level = std::make_shared<UpdatingScene>([&] {
+        ++updates;
+        if (updates < 4) {
+            scenes.push(std::make_shared<test::RecordingScene>("menu", log), {.transition = fade()});
+        } else {
+            scenes.replace(std::make_shared<test::RecordingScene>("over", log), {.transition = fade()});
+            scenes.push(std::make_shared<test::RecordingScene>("score", log));
+        }
+    });
+    // clang-format on
+    scenes.push(level);
+    ASSERT_TRUE(fixture.frameUntil([&] { return updates > 4 && !scenes.isTransitioning(); }));
+    EXPECT_EQ(std::ranges::count(log, "menu:load"), 1);
+    EXPECT_EQ(std::ranges::count(log, "over:load"), 1);
+    EXPECT_EQ(std::ranges::count(log, "score:load"), 1);
 }
 
 // A change whose hook fails ends there, so once the app recovers no step runs again and pops one scene more.

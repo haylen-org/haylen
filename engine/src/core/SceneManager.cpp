@@ -15,6 +15,7 @@
 #include "haylen/core/EventBus.hpp"
 #include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FailureList.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/ScreenCanvas.hpp"
@@ -91,6 +92,17 @@ void SceneManager::request(Change change) {
 
     // The completion of an owner that ended never runs, whatever ends the change.
     change.options.completion = change.options.owner.guard(std::move(change.options.completion));
+
+    if (scopeDepth > 0) {
+        if (isRepeated(change)) {
+            drop(std::move(change));
+            return;
+        }
+
+        change.asker = getTopShared();
+        change.scope = scopes;
+    }
+
     auto shared = std::make_shared<Change>(std::move(change));
     if (pending) {
         queue.push_back(std::move(shared));
@@ -98,6 +110,48 @@ void SceneManager::request(Change change) {
     }
 
     pending = std::move(shared);
+}
+
+// A scene leaves once, so what its later frames ask for counts no more, while one frame may ask for several changes in a row, such as a pop and a push.
+bool SceneManager::isRepeated(const Change& change) const {
+    const std::shared_ptr<Scene> asker = getTopShared();
+    if (!asker) {
+        return false;
+    }
+
+    bool repeated = false;
+    bool follows = false;
+    std::vector<std::shared_ptr<Change>> asked(queue.begin(), queue.end());
+    if (pending) {
+        asked.push_back(pending);
+    }
+
+    for (const std::shared_ptr<Change>& earlier : asked) {
+        if (earlier->asker.lock() != asker) {
+            continue;
+        }
+
+        if (change.operation == Operation::Replace && earlier->operation == Operation::Replace) {
+            return true;
+        }
+
+        follows = follows || earlier->scope == scopes;
+        repeated = repeated || earlier->operation != Operation::Push || change.operation == Operation::Push;
+    }
+
+    return repeated && !follows;
+}
+
+void SceneManager::drop(Change change) {
+    const std::shared_ptr<Scene> asker = getTopShared();
+    if (reported.lock() != asker) {
+        reported = asker;
+        Log::warning("A scene asked for a change of the scenes again while the change that it asked for before still waits or plays, so only the first one counts. Ask for it once, or only while \"scene.transitioning()\" is false.");
+    }
+
+    if (change.options.completion) {
+        engine->getJobs().postToFrame([completion = std::move(change.options.completion)] { completion({.outcome = scenes::Outcome::Dropped}); });
+    }
 }
 
 void SceneManager::preload(std::shared_ptr<Scene> scene, Variant parameters, Completion completion, Lifetime owner) {
@@ -455,12 +509,14 @@ void SceneManager::update(const FrameClock& clock) {
     }
 
     if (canProcessTop(clock)) {
+        const FrameScope scope(*this);
         getTopShared()->update(*engine, static_cast<float>(clock.getDelta()));
     }
 }
 
 void SceneManager::lateUpdate(const FrameClock& clock) {
     if (canProcessTop(clock)) {
+        const FrameScope scope(*this);
         getTopShared()->lateUpdate(*engine, static_cast<float>(clock.getDelta()));
     }
 }
@@ -1153,6 +1209,7 @@ bool SceneManager::isFinished(const Change& change) const {
 
 void SceneManager::fixedUpdate(const FrameClock& clock) {
     if (canProcessTop(clock)) {
+        const FrameScope scope(*this);
         getTopShared()->fixedUpdate(*engine, static_cast<float>(clock.getFixedStep()));
     }
 }

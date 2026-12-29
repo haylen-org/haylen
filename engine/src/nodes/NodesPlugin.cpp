@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -32,6 +33,7 @@
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Names.hpp"
+#include "haylen/core/SceneManager.hpp"
 #include "haylen/core/Stages.hpp"
 #include "haylen/core/TypesClient.hpp"
 #include "haylen/nodes/ComponentTypesClient.hpp"
@@ -328,20 +330,20 @@ void NodesPlugin::blendSteps(core::Engine&, const core::Plugin::StageContext&) {
     // clang-format on
 }
 
-void NodesPlugin::fixedUpdate(core::Engine&, const core::Plugin::StageContext& context) {
+void NodesPlugin::fixedUpdate(core::Engine& engine, const core::Plugin::StageContext& context) {
     const float stepSeconds = context.step;
-    run(Phase::FixedUpdate, stepSeconds);
+    run(engine, Phase::FixedUpdate, stepSeconds);
 }
 
-void NodesPlugin::update(core::Engine&, const core::Plugin::StageContext& context) {
+void NodesPlugin::update(core::Engine& engine, const core::Plugin::StageContext& context) {
     const float deltaSeconds = context.delta;
-    run(Phase::Update, deltaSeconds);
+    run(engine, Phase::Update, deltaSeconds);
 }
 
 // The components that move nodes run before the scenes update late, so a camera of a scene follows a body where it is in this frame. The nodes that follow others run after every one of them, whichever plugin or script added it.
 void NodesPlugin::moveNodes(core::Engine& engine, const core::Plugin::StageContext& context) {
     const float deltaSeconds = context.delta;
-    run(Phase::LateUpdate, deltaSeconds);
+    run(engine, Phase::LateUpdate, deltaSeconds);
     run(*follows, Phase::LateUpdate, deltaSeconds);
     updateTrees(engine);
 }
@@ -350,7 +352,7 @@ void NodesPlugin::moveNodes(core::Engine& engine, const core::Plugin::StageConte
 void NodesPlugin::placeFollowers(core::Engine& engine, const core::Plugin::StageContext& context) {
     updateTrees(engine);
     const float deltaSeconds = context.delta;
-    run(Phase::AfterTransforms, deltaSeconds);
+    run(engine, Phase::AfterTransforms, deltaSeconds);
 }
 
 // The trees of paused worlds update too, since a paused scene still draws.
@@ -360,7 +362,13 @@ void NodesPlugin::updateTrees(core::Engine& engine) {
 }
 
 // The types run one after the other in the order they registered, so what a type reads of an earlier one holds whatever order the nodes took their components in, and a script adds or removes types without changing the ones that this phase runs.
-void NodesPlugin::run(Phase phase, float seconds) {
+void NodesPlugin::run(core::Engine& engine, Phase phase, float seconds) {
+    // A component asks for a change of the scenes in every frame in which its condition holds, as the hooks of a scene do.
+    std::optional<core::SceneManager::FrameScope> scope;
+    if (core::SceneManager* scenes = engine.findService<core::SceneManager>()) {
+        scope.emplace(*scenes);
+    }
+
     phaseTypes.clear();
     for (const std::shared_ptr<const ComponentType>& type : types.getTypes()) {
         if (type->runsIn(phase)) {

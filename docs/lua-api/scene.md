@@ -77,7 +77,7 @@ scene.push(Level.new('Forest'), {parameters = {difficulty = 'hard'}})
 
 ### Changes
 
-The functions `scene.push`, `scene.replace`, `scene.pop`, `scene.popTo` and `scene.popToRoot` ask for a change of the stack. A change starts in the next update of the scenes, not inside the call. A change asked for while another one runs waits for it, and the changes run in the order they were asked for.
+The functions `scene.push`, `scene.replace`, `scene.pop`, `scene.popTo` and `scene.popToRoot` ask for a change of the stack. A change starts in the next update of the scenes, not inside the call. A change asked for while another one runs waits for it, and the changes run in the order they were asked for. An update of a scene that asks for the same change in every frame, such as `if self.health <= 0 then scene.replace(gameOver) end`, gets it once, as the [lifecycle guide](../core/lifecycle.md#queues-the-pause-and-the-background) explains.
 
 These functions are commands that return nothing. The [scene events](#scene-events) tell how a change goes: `sceneEnterTransitionFinished` once it ended on the scene left on top, `sceneLoadFailed` when its next scene failed to load, and `sceneExited` for each scene that left. A listener that consumes `sceneLoadFailed` takes the failure, as [errors](#errors) describes.
 
