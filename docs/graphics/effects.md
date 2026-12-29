@@ -223,7 +223,7 @@ The compiler makes a [program of the shader for each kind of draw](shaders.md#co
 
 ## Cost and budget
 
-A glass costs passes over its own region, never over the whole screen, and one copy of the screen when the screen holds glass. The table shows the time the GPU spent on a frame of the test `EFX-008` of the test project, with five surfaces of glass over a moving landscape, a bar, a card and a lens in the world and a panel and a card of the interface, against the same frame without them. It was measured with `debug.frame().gpuMilliseconds` on an Apple M5 Pro while other builds ran on the machine. A frame at 60 frames per second has 16.7 milliseconds.
+A glass costs passes over its own region, never over the whole screen, and one copy of the screen when the screen holds glass. The table shows the time the GPU spent on a frame of the test `EFX-008` of the test project, with five surfaces of glass over a moving landscape, a bar, a card and a lens in the world and a panel and a card of the interface, against the same frame without them. It was measured with `debug.frame().gpuTime` on an Apple M5 Pro while other builds ran on the machine. A frame at 60 frames per second has 16.7 milliseconds.
 
 | Device | Pixels | Without glass | With glass | Five surfaces |
 | --- | --- | --- | --- | --- |

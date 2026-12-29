@@ -162,8 +162,8 @@ Returns a snapshot of the statistics of the engine as a table. The numbers of re
 
 | Field | Contents |
 | --- | --- |
-| `frame` | `fps`, the frames per second over the recent frames, from the intervals at which the display showed them. The work of the frames in milliseconds: `milliseconds` of the last frame, and `average`, `minimum`, `maximum` and `onePercentLow`, the average of the slowest one percent, over the recent frames. And `fixedSteps` of the current frame, with `droppedTime`, the milliseconds of game time it dropped beyond the most fixed steps that a frame runs, `maxFixedSteps` of `haylen.json`. Where the GPU device reports when the display showed a frame, `inputAge` holds the milliseconds from the moment the platform read the input of the last frame that the window showed until the display showed it, and elsewhere the field is `nil`, as [frame pacing](../graphics/rhi.md#frame-pacing) lists. |
-| `eventLoop` | The last poll of the event loop of Varn: its `budget` in milliseconds, which is a quarter of the frame time between 1 and 8. Then `ran`, whether any job, timer or socket callback ran, and `pending`, whether work remains. And `idle`, the milliseconds that the loop can wait before it has work of its own, which is `0` when the budget ended the poll with work still ready, and `-1` when only sockets, workers or the platform can bring work. |
+| `frame` | `fps`, the frames per second over the recent frames, from the intervals at which the display showed them. The work of the frames in seconds: `time` of the last frame, and `average`, `minimum`, `maximum` and `onePercentLow`, the average of the slowest one percent, over the recent frames. And `fixedSteps` of the current frame, with `droppedTime`, the seconds of game time it dropped beyond the most fixed steps that a frame runs, `maxFixedSteps` of `haylen.json`. Where the GPU device reports when the display showed a frame, `inputAge` holds the seconds from the moment the platform read the input of the last frame that the window showed until the display showed it, and elsewhere the field is `nil`, as [frame pacing](../graphics/rhi.md#frame-pacing) lists. |
+| `eventLoop` | The last poll of the event loop of Varn: its `budget` in seconds, which is a quarter of the frame time between 1 and 8 milliseconds. Then `ran`, whether any job, timer or socket callback ran, and `pending`, whether work remains. And `idle`, the seconds that the loop can wait before it has work of its own, which is `0` when the budget ended the poll with work still ready, and `-1` when only sockets, workers or the platform can bring work. |
 | `rendering` | The counters of the frame composer and of every renderer by name, where the counters of one name add up, so `drawCalls`, `passes` and `uploadedBytes` count the whole frame. The counters `pipelinesCompiled` and `pipelinesRestored` count the pipelines that the driver compiled since the start and those that the device took from an earlier start of the app, as the [graphics device](../graphics/rhi.md#pipelines-that-outlive-the-run) keeps them. The 2D renderer adds `canvases`, `sprites`, `instances`, `vertices`, `indices`, `pathBuilds`, `lights`, `occluders`, `shadows` and `textureSwitches`, and the 3D renderer adds `views3D`, `stereoViews3D`, the views of the two eyes of an XR session that drew both eyes in one pass of two views, `stillViews3D`, the views that held still since the frame before, `settledViews3D`, the views that hold still and finished gathering the frames of their effects and their antialiasing, so the next frames draw the same image while nothing changes, as the [antialiasing of 3D](../3d/rendering.md#antialiasing) describes, `instances3D`, `culled3D`, `distanceCulled3D`, the instances past their draw distances, `occlusionCulled3D`, the instances that occluders hid, `testedCopies3D`, the copies of batches and runs that the GPU tested against the frustum, the occluders and the cascades of shadows, `lodDraws3D`, the instances drawn at a coarser level of detail, `triangles3D`, the triangles that every pass of 3D sent to the GPU, `lights3D`, `lightsCut3D`, `decals3D`, the decals that the views drew, `decalsCut3D`, the decals past the limit of a view, `reflectionProbes3D`, the reflection probes that the views took, `reflectionProbesCut3D`, those past the limit of a view, `reflectionProbeFaces3D`, the faces of their captures that the frame drew, `lightProbeGrids3D`, the grids of light probes that the views took, `lightProbeGridsCut3D`, those past the limit of a view, `lightProbeFaces3D`, the faces of their captures that the frame drew, `lightProbeRays3D`, the rays that the grids that follow their world sent in the frame, `fogVolumes3D`, the volumes of fog that the views showed, `fogVolumesCut3D`, those past the limit of a view, `shadowCasters3D`, the instances that the shadow maps drew, `shadowTiles3D`, the tiles of the shadow atlas that the frame drew, `shadowTilesCached3D`, the tiles of spot and point lights that the atlas kept without a draw, `pipelineChanges3D`, `waitingDraws3D`, the draws that the frame skipped while their pipelines compiled in the background, `effects3D`, the effects that the views ran, and `degraded3D`, the count of the [features that the views drew with less](../3d/performance.md#what-a-device-draws-with-less) than the app asked for. |
 | `memory` | Bytes of `scripts`, the memory of the scripts of the app, which is the heap of Lua in a Lua app. Estimated bytes of `textures`, of `targets` for render targets, of `batches` for the GPU instance buffers of static sprite batches, of `meshes` for the vertices, indices, skins and morph targets of 3D meshes and for the buffers of their pools, of `buffers` for the vertex, index and instance buffers through which the renderer streams sprites, shapes, text and batches every frame, and of `sounds`. The bytes of `copies`, the compressed content that brings textures, buffers and meshes back [after a lost GPU device](../graphics/rhi.md#the-app-goes-on). And `gpuSpare`, the bytes of memory that the GPU device holds for later beyond what its objects take, such as empty memory blocks and the parts of its upload memory that the last frames left empty, which [`graphics.trim`](graphics.md#graphicstrim) gives back. And `tracked`, a table that maps each category under which a plugin counts the memory it allocates itself through the service `haylen.core.Memory` of the plugin contract, such as `maps.tiles`, to a table with its `bytes` now and its `peak`. |
 | `layout` | What the [layout](../ui/ui.md#how-the-layout-works) of the UI did in the last frame. `measures` counts the measures that worked out the size of a node, and `cacheHits` the measures that the cache of a node answered without work. `arranges` counts the nodes that placed their content, which skips a node that keeps its place and holds nothing that changed. `roots` holds the subtrees that laid out again by their reason: `area`, a GUI that got another area or display, `environment`, a change that every node reads, such as the theme, the fonts, the text scale or the language, and `change`, a node that changed, such as a property or its text. In a frame where nothing changed, `measures`, `arranges` and `roots` stay at `0`, while the nodes that lay out what they show as they draw, such as the cells of a collection and the content of a dialog, add only `cacheHits`. The windows of the debug tools stay out of these numbers. |
@@ -178,16 +178,16 @@ local timer = require('haylen.timer')
 
 timer.every(5, function()
     local stats = debug.stats()
-    print(string.format('%.0f FPS, 1%% low %.2f ms, scripts %.1f MB', stats.frame.fps, stats.frame.onePercentLow, stats.memory.scripts / 1048576))
+    print(string.format('%.0f FPS, 1%% low %.2f ms, scripts %.1f MB', stats.frame.fps, stats.frame.onePercentLow * 1000, stats.memory.scripts / 1048576))
     if stats.frame.inputAge then
-        print(string.format('Input reaches the screen after %.1f ms.', stats.frame.inputAge))
+        print(string.format('Input reaches the screen after %.1f ms.', stats.frame.inputAge * 1000))
     end
     print(stats.rendering.drawCalls .. ' draw calls, ' .. stats.pools.images.used .. ' of ' .. stats.pools.images.size .. ' images')
     if stats.layout.measures > 0 then
         print(stats.layout.measures .. ' measures, ' .. stats.layout.cacheHits .. ' answered by the cache')
     end
     if stats.eventLoop.idle == 0 then
-        print(string.format('The event loop left work for the next frame after its budget of %.2f ms.', stats.eventLoop.budget))
+        print(string.format('The event loop left work for the next frame after its budget of %.2f ms.', stats.eventLoop.budget * 1000))
     end
     local sprites = stats.objects['haylen.Sprite2D']
     if sprites then
@@ -479,10 +479,10 @@ Returns the measurements of the last finished frame as a table. Before the first
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `milliseconds` | number | The work of the last frame, from the start of its update to the end of its rendering, in milliseconds. |
-| `average` | number | The average work of the recent frames, in milliseconds. |
+| `time` | number | The work of the last frame in seconds, from the start of its update to the end of its rendering. |
+| `average` | number | The average work of the recent frames in seconds. |
 | `fps` | number | The frames per second that the display showed over the recent frames, or `0` before the second frame. It comes from the intervals that the platform reports for the frames it shows: the display link on Apple platforms, the timestamps of `requestAnimationFrame` on the web, the Choreographer on Android and the time between presented frames on the desktops. So it holds the wait for the display and the frames it missed, unlike the work of the frames. |
-| `gpuMilliseconds` | number or `nil` | The time that the GPU took for the last frame it finished, which lags a frame or two behind. It is `nil` where the GPU device does not measure it, which the [capability matrix](../graphics/rhi.md#capability-matrix) lists for each graphics API, and before the GPU finished a frame. |
+| `gpuTime` | number or `nil` | The seconds that the GPU took for the last frame it finished, which lags a frame or two behind. It is `nil` where the GPU device does not measure it, which the [capability matrix](../graphics/rhi.md#capability-matrix) lists for each graphics API, and before the GPU finished a frame. |
 | `gpuPasses` | list or `nil` | The passes of the last frame that the GPU finished, in the order they ran, while [`debug.setPassTiming`](#debugsetpasstimingenabled) is on. It is `nil` while it is off, where the GPU device does not measure passes and until the GPU finished the first measured frame. |
 | `scopes` | list | The scopes of the last frame, parents before their children. |
 
@@ -491,7 +491,7 @@ Every scope is a table with these fields:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `name` | string | The name of the scope. |
-| `milliseconds` | number | The time spent in the scope during the frame, added over every call. |
+| `time` | number | The seconds spent in the scope during the frame, added over every call. |
 | `calls` | integer | How many times the scope ran during the frame. |
 | `depth` | integer | The nesting level, where `0` is a top level scope. |
 
@@ -500,7 +500,7 @@ Every pass of `gpuPasses` is a table with these fields:
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `name` | string | The name that the renderer gave the pass. |
-| `milliseconds` | number | The time that the GPU took for the pass, counted from the end of the pass before it. |
+| `time` | number | The seconds that the GPU took for the pass, counted from the end of the pass before it. |
 | `compute` | boolean | Whether the pass ran compute programs instead of draws. |
 
 ```lua
@@ -509,9 +509,9 @@ local timer = require('haylen.timer')
 
 timer.every(1, function()
     local frame = debug.frame()
-    print(string.format('%.0f FPS, %.2f ms', frame.fps, frame.milliseconds))
+    print(string.format('%.0f FPS, %.2f ms', frame.fps, frame.time * 1000))
     for _, scope in ipairs(frame.scopes) do
-        print(string.rep('  ', scope.depth) .. scope.name .. ' ' .. string.format('%.2f ms', scope.milliseconds) .. ' x' .. scope.calls)
+        print(string.rep('  ', scope.depth) .. scope.name .. ' ' .. string.format('%.2f ms', scope.time * 1000) .. ' x' .. scope.calls)
     end
 end)
 ```
@@ -527,7 +527,7 @@ local timer = require('haylen.timer')
 debug.setPassTiming(true)
 timer.every(1, function()
     for _, pass in ipairs(debug.frame().gpuPasses or {}) do
-        print(string.format('%s took %.2f ms', pass.name, pass.milliseconds))
+        print(string.format('%s took %.2f ms', pass.name, pass.time * 1000))
     end
 end)
 ```
@@ -538,7 +538,7 @@ Returns whether `debug.setPassTiming` turned the measuring of the passes on.
 
 #### debug.frameHistory()
 
-Returns the durations of the recent frames in milliseconds, oldest first. The history holds up to 240 frames.
+Returns the durations of the recent frames in seconds, oldest first. The history holds up to 240 frames.
 
 ```lua
 local debug = require('haylen.debug')
@@ -546,10 +546,10 @@ local timer = require('haylen.timer')
 
 timer.every(5, function()
     local slowest = 0
-    for _, milliseconds in ipairs(debug.frameHistory()) do
-        slowest = math.max(slowest, milliseconds)
+    for _, seconds in ipairs(debug.frameHistory()) do
+        slowest = math.max(slowest, seconds)
     end
-    print(string.format('The slowest recent frame took %.2f ms.', slowest))
+    print(string.format('The slowest recent frame took %.2f ms.', slowest * 1000))
 end)
 ```
 

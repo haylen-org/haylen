@@ -21,7 +21,7 @@ haylen.spawn(function()
     assets.loadAsync('development/settings.json'):await()  -- Shows as read, decode and create spans.
     while debugging.tracing() do timer.waitAsync(0.05):await() end
     local trace = debugging.stopTraceAsync('traces/test-project.json'):await()  -- Written on the I/O pool.
-    print(trace.path, trace.spans, trace.dropped, debugging.frame().gpuMilliseconds)
+    print(trace.path, trace.spans, trace.dropped, debugging.frame().gpuTime)
 end, {owner = self})]]
 -- The kinds of spans that the bars compare, by the names of their spans or the step that starts the name of a load.
 Traces.kinds = {
@@ -121,8 +121,8 @@ function Traces:report(trace)
     end
     self:set('state', {text = 'Written', tone = 'success'})
     self.files:add(string.format('Wrote "%s"', trace.path), string.format('%d spans, with %d dropped. The load of the asset: %s.', trace.spans, trace.dropped, #loads > 0 and table.concat(loads, ', ') or 'cached, so not read again'))
-    local gpu = debugging.frame().gpuMilliseconds
-    self:set('gpu', {text = gpu and string.format('The GPU took %.3f ms for a frame.', gpu) or 'This graphics API does not measure the GPU time of a frame.'})
+    local gpu = debugging.frame().gpuTime
+    self:set('gpu', {text = gpu and string.format('The GPU took %.3f ms for a frame.', gpu * 1000) or 'This graphics API does not measure the GPU time of a frame.'})
 end
 
 return Traces

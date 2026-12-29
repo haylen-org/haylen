@@ -28,7 +28,7 @@ void Profiler::beginFrame(double shownSeconds) {
     open.clear();
 
     if (shownSeconds > 0.0) {
-        intervals[nextInterval] = static_cast<float>(shownSeconds * 1000.0);
+        intervals[nextInterval] = static_cast<float>(shownSeconds);
         nextInterval = (nextInterval + 1) % intervals.size();
         intervalCount = std::min(intervalCount + 1, intervals.size());
     }
@@ -63,8 +63,8 @@ void Profiler::endFrame() {
         tracer->record("frame", frameStart, now);
     }
 
-    lastFrameMilliseconds = (now - frameStart - pausedSeconds) * 1000.0;
-    history[next] = static_cast<float>(lastFrameMilliseconds);
+    lastFrameTime = now - frameStart - pausedSeconds;
+    history[next] = static_cast<float>(lastFrameTime);
     next = (next + 1) % history.size();
     recorded = std::min(recorded + 1, history.size());
     finished.swap(current);
@@ -91,7 +91,7 @@ void Profiler::beginScope(std::string_view name) {
 
         ProfileSample& sample = current[currentCount];
         sample.name.assign(name);
-        sample.milliseconds = 0.0;
+        sample.seconds = 0.0;
         sample.calls = 0;
         sample.depth = static_cast<int>(open.size());
         sample.parent = parent;
@@ -133,7 +133,7 @@ void Profiler::endScope() {
     open.pop_back();
     const double end = clock();
     ProfileSample& sample = current[static_cast<std::size_t>(scope.sample)];
-    sample.milliseconds += (end - scope.start) * 1000.0;
+    sample.seconds += end - scope.start;
 
     if (tracer) {
         tracer->record(sample.name, scope.start, end);
@@ -153,7 +153,7 @@ void Profiler::endScopesTo(std::size_t depth) noexcept {
 }
 
 // The ring of the history fills from its start, so its first entries are the recorded ones in some order, which a sum ignores.
-double Profiler::getAverageFrameMilliseconds() const noexcept {
+double Profiler::getAverageFrameTime() const noexcept {
     if (recorded == 0) {
         return 0.0;
     }
@@ -163,7 +163,7 @@ double Profiler::getAverageFrameMilliseconds() const noexcept {
 
 double Profiler::getFramesPerSecond() const noexcept {
     const double total = std::accumulate(intervals.begin(), intervals.begin() + static_cast<std::ptrdiff_t>(intervalCount), 0.0);
-    return total > 0.0 ? 1000.0 * static_cast<double>(intervalCount) / total : 0.0;
+    return total > 0.0 ? static_cast<double>(intervalCount) / total : 0.0;
 }
 
 // The vector takes the room of the whole history at once, so it never grows again while the history fills.

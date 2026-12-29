@@ -26,7 +26,7 @@ TEST(DebugPluginTest, ProfilesFromLua) {
         local frame = debugging.frame()
         local found
         for _, scope in ipairs(frame.scopes) do if scope.name == 'work' then found = scope end end
-        return found.depth .. ' ' .. found.calls .. ' ' .. tostring(frame.milliseconds >= 0 and frame.fps >= 0 and frame.average >= 0) .. ' ' .. tostring(#debugging.frameHistory() >= 2)
+        return found.depth .. ' ' .. found.calls .. ' ' .. tostring(frame.time >= 0 and frame.fps >= 0 and frame.average >= 0) .. ' ' .. tostring(#debugging.frameHistory() >= 2)
     )"), "1 1 true true");
     // clang-format on
 

@@ -19,7 +19,7 @@ class DebugBinding final {
   public:
     static void install(lua_State* L);
 
-    // Pushes the list `{name, milliseconds, compute}` of the passes that the GPU timed.
+    // Pushes the list `{name, time, compute}` of the passes that the GPU timed.
     static void pushPasses(lua_State* L, std::span<const gpu::Device::PassTime> passes);
 
   private:

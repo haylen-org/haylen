@@ -156,8 +156,8 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_createtable(L, 0, 9);
     lua::Stack::push(L, snapshot.frame.fps);
     lua_setfield(L, -2, "fps");
-    lua::Stack::push(L, snapshot.frame.milliseconds);
-    lua_setfield(L, -2, "milliseconds");
+    lua::Stack::push(L, snapshot.frame.time);
+    lua_setfield(L, -2, "time");
     lua::Stack::push(L, snapshot.frame.average);
     lua_setfield(L, -2, "average");
     lua::Stack::push(L, snapshot.frame.minimum);
@@ -394,21 +394,21 @@ int DebugBinding::passTiming(lua_State* L) {
     return 1;
 }
 
-// Returns the last finished frame as `{milliseconds, average, fps, gpuMilliseconds, gpuPasses = {{name, milliseconds, compute}}, scopes = {{name, milliseconds, calls, depth}}}`.
+// Returns the last finished frame as `{time, average, fps, gpuTime, gpuPasses = {{name, time, compute}}, scopes = {{name, time, calls, depth}}}`, with every time in seconds.
 int DebugBinding::frame(lua_State* L) {
     const haylen::debug::Profiler& profiler = lua::Runtime::getEngine(L).getProfiler();
-    const double average = profiler.getAverageFrameMilliseconds();
+    const double average = profiler.getAverageFrameTime();
     lua_createtable(L, 0, 4);
-    lua::Stack::push(L, profiler.getLastFrameMilliseconds());
-    lua_setfield(L, -2, "milliseconds");
+    lua::Stack::push(L, profiler.getLastFrameTime());
+    lua_setfield(L, -2, "time");
     lua::Stack::push(L, average);
     lua_setfield(L, -2, "average");
     lua::Stack::push(L, profiler.getFramesPerSecond());
     lua_setfield(L, -2, "fps");
 
     if (const std::optional<gpu::Device::GpuFrameTime> gpu = lua::Runtime::getEngine(L).getGraphics().getGpuFrameTime()) {
-        lua::Stack::push(L, gpu->seconds * 1000.0);
-        lua_setfield(L, -2, "gpuMilliseconds");
+        lua::Stack::push(L, gpu->seconds);
+        lua_setfield(L, -2, "gpuTime");
     }
 
     if (const std::span<const gpu::Device::PassTime> passes = lua::Runtime::getEngine(L).getGraphics().getPassTimes(); !passes.empty()) {
@@ -423,8 +423,8 @@ int DebugBinding::frame(lua_State* L) {
         lua_createtable(L, 0, 4);
         lua::Stack::push(L, sample.name);
         lua_setfield(L, -2, "name");
-        lua::Stack::push(L, sample.milliseconds);
-        lua_setfield(L, -2, "milliseconds");
+        lua::Stack::push(L, sample.seconds);
+        lua_setfield(L, -2, "time");
         lua::Stack::push(L, sample.calls);
         lua_setfield(L, -2, "calls");
         lua::Stack::push(L, sample.depth);
@@ -443,8 +443,8 @@ void DebugBinding::pushPasses(lua_State* L, std::span<const gpu::Device::PassTim
         lua_createtable(L, 0, 3);
         lua::Stack::push(L, pass.label);
         lua_setfield(L, -2, "name");
-        lua::Stack::push(L, pass.seconds * 1000.0);
-        lua_setfield(L, -2, "milliseconds");
+        lua::Stack::push(L, pass.seconds);
+        lua_setfield(L, -2, "time");
         lua::Stack::push(L, pass.compute);
         lua_setfield(L, -2, "compute");
         lua_rawseti(L, -2, static_cast<lua_Integer>(index + 1));

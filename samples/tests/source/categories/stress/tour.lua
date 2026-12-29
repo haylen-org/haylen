@@ -26,7 +26,7 @@ end
 function Tour:next()
     if self.index > 0 then
         local frame = debugging.stats().frame
-        self.test:log('Step %d of %d, %s: average frame %.2f ms, one percent low %.2f ms.', self.index, #self.steps, self.described, frame.average, frame.onePercentLow)
+        self.test:log('Step %d of %d, %s: average frame %.2f ms, one percent low %.2f ms.', self.index, #self.steps, self.described, frame.average * 1000, frame.onePercentLow * 1000)
     end
     self.index = self.index + 1
     local step = self.steps[self.index]

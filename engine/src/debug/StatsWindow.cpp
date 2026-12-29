@@ -248,23 +248,25 @@ void StatsWindow::hear(ui::Gui&, const ui::NodeEvent& event) {
 
 void StatsWindow::updateFrame(ui::Gui& gui) {
     const Stats::Frame& frame = stats.frame;
-    showText(gui, "frame", formatLine("{:.0f} FPS, {:.2f} ms average, {:.2f} ms last frame", frame.fps, frame.average, frame.milliseconds));
-    showText(gui, "frameDetail", formatLine("Fastest {:.2f} ms, slowest {:.2f} ms, 1% low {:.2f} ms, {} fixed steps, {:.2f} ms of game time dropped", frame.minimum, frame.maximum, frame.onePercentLow, frame.fixedSteps, frame.droppedTime), "textMuted");
+    showText(gui, "frame", formatLine("{:.0f} FPS, {:.2f} ms average, {:.2f} ms last frame", frame.fps, frame.average * 1000.0, frame.time * 1000.0));
+    showText(gui, "frameDetail", formatLine("Fastest {:.2f} ms, slowest {:.2f} ms, 1% low {:.2f} ms, {} fixed steps, {:.2f} ms of game time dropped", frame.minimum * 1000.0, frame.maximum * 1000.0, frame.onePercentLow * 1000.0, frame.fixedSteps, frame.droppedTime * 1000.0), "textMuted");
     if (history != shownHistory) {
         shownHistory = history;
-        gui.set("frames", {{"series", core::Json::array({{{"id", "frames"}, {"values", history}}})}});
+        std::vector<float> milliseconds(history.size());
+        std::ranges::transform(history, milliseconds.begin(), [](float seconds) { return seconds * 1000.0F; });
+        gui.set("frames", {{"series", core::Json::array({{{"id", "frames"}, {"values", milliseconds}}})}});
     }
 
     const Stats::EventLoop& loop = stats.eventLoop;
     const std::string_view activity = loop.ran ? "work ran" : "nothing ran";
     if (!loop.pending) {
-        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, nothing pending", loop.budget, activity));
+        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, nothing pending", loop.budget * 1000.0, activity));
     } else if (loop.idle == 0) {
-        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, work left for the next frame", loop.budget, activity));
+        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, work left for the next frame", loop.budget * 1000.0, activity));
     } else if (loop.idle > 0) {
-        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, next timer in {} ms", loop.budget, activity, loop.idle));
+        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, next timer in {:.0f} ms", loop.budget * 1000.0, activity, loop.idle * 1000.0));
     } else {
-        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, waiting for sockets and workers", loop.budget, activity));
+        showText(gui, "eventLoop", formatLine("Event loop budget {:.2f} ms, {}, waiting for sockets and workers", loop.budget * 1000.0, activity));
     }
 
     const std::size_t stale = countStale(events) + countStale(signals);
@@ -276,7 +278,7 @@ void StatsWindow::updateProfiler() {
     for (const ProfileSample& sample : owner.getProfiler().getLastFrame()) {
         const std::span<std::string> cells = addRow(tables[kProfiler]);
         cells[0].append(static_cast<std::size_t>(sample.depth) * 2, ' ').append(sample.name);
-        std::format_to(std::back_inserter(cells[1]), "{:.2f}", sample.milliseconds);
+        std::format_to(std::back_inserter(cells[1]), "{:.2f}", sample.seconds * 1000.0);
         std::format_to(std::back_inserter(cells[2]), "{}", sample.calls);
     }
 }
@@ -399,7 +401,7 @@ void StatsWindow::updateContent(ui::Gui& gui) {
     const content::ContentManager& content = owner.getContent();
     const content::ContentManager::Statistics statistics = content.getStatistics();
     showText(gui, "contentRelease", formatLine("Generation {}, {} files, {}", statistics.generation, statistics.catalogFiles, content.isProtected() ? "protected release" : "folder of the app"));
-    showText(gui, "contentReads", formatLine("Shards open {}, reads running {}, chunks decoded {} ({} in {:.1f} ms)", statistics.openShards, statistics.activeReads, statistics.decodedChunks, formatBytes(0, static_cast<std::int64_t>(statistics.decodedBytes)), statistics.decodeMilliseconds));
+    showText(gui, "contentReads", formatLine("Shards open {}, reads running {}, chunks decoded {} ({} in {:.1f} ms)", statistics.openShards, statistics.activeReads, statistics.decodedChunks, formatBytes(0, static_cast<std::int64_t>(statistics.decodedBytes)), statistics.decodeTime * 1000.0));
     showText(gui, "contentShards", formatLine("Shards installed {}, from the store or the server {}, chunks missing {}, of them prefetched {}", statistics.installedShards, statistics.remoteShards, statistics.missingChunks, statistics.pendingPrefetch));
     showText(gui, "contentStore", formatLine("Store {} records ({})", statistics.storedRecords, formatBytes(0, static_cast<std::int64_t>(statistics.storedBytes))));
     showText(gui, "contentDownloads", formatLine("Downloaded {} in {} requests, {}/s, {} records waiting, {} transfers, {} resumed", formatBytes(0, static_cast<std::int64_t>(statistics.downloadedBytes)), statistics.requests, formatBytes(1, static_cast<std::int64_t>(statistics.downloadRate)), statistics.wantedRecords, statistics.activeTransfers, statistics.resumedRecords));

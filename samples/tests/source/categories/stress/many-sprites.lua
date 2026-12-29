@@ -19,7 +19,7 @@ sprites[slot + 2] = math.atan(dy, dx)
 sprites[slot + 3] = column + phase // 1 % 6 * 128
 buffer:set(1, sprites)  -- One copy hands the school to the renderer.
 graphics2d.drawBatch(texture, buffer, {fields = {'x', 'y', 'rotation', 'sourceX'}, width = 26, height = 16, source = {0, 0, 128, 80}}, {layer = 2})
-print(debug.stats().rendering.sprites, debug.frame().gpuMilliseconds)]]
+print(debug.stats().rendering.sprites, debug.frame().gpuTime)]]
 
 -- The code of the other hand-overs, which the card shows while they draw the school.
 ManySprites.handOverCode = {
@@ -30,14 +30,14 @@ batch:resize(count, {width = 26, height = 16, source = {0, 0, 128, 80}})
 buffer:set(1, sprites)
 batch:writeFields(buffer, {'x', 'y', 'rotation', 'sourceX'})  -- The size and source stay in C++.
 batch:draw({layer = 2})
-print(debug.stats().rendering.sprites, debug.frame().gpuMilliseconds)]],
+print(debug.stats().rendering.sprites, debug.frame().gpuTime)]],
     tables = [[
 for index, fish in ipairs(school) do  -- One Lua table for each fish.
     fish.x, fish.y, fish.rotation = sprites[slot], sprites[slot + 1], sprites[slot + 2]
     fish.source = sources[sprites[slot + 3] // 128]
 end
 graphics2d.drawBatch(texture, school, {layer = 2})  -- Reads every table key by key.
-print(debug.stats().rendering.sprites, debug.frame().gpuMilliseconds)]],
+print(debug.stats().rendering.sprites, debug.frame().gpuTime)]],
 }
 
 ManySprites.start = 20000

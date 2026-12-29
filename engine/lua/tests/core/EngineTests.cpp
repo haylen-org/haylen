@@ -342,7 +342,7 @@ TEST_F(EngineTest, BoundsThePollOfTheEventLoopByTheFrameTime) {
     EXPECT_EQ(polled.idleMilliseconds, 0);
     const std::string first = fixture.lua("return steps");
     EXPECT_TRUE(fixture.frameUntil([&] { return fixture.lua("return steps") != first; }));
-    EXPECT_EQ(fixture.lua("local loop = require('haylen.debug').stats().eventLoop return string.format('%.3f %s %s %d', loop.budget, loop.ran, loop.pending, loop.idle)"), "4.167 true true 0");
+    EXPECT_EQ(fixture.lua("local loop = require('haylen.debug').stats().eventLoop return string.format('%.6f %s %s %d', loop.budget, loop.ran, loop.pending, loop.idle)"), "0.004167 true true 0");
 
     // The budget is a quarter of the frame time, never less than 1 millisecond and never more than 8.
     fixture.frames(1, 1.0);

@@ -70,7 +70,7 @@ class ContentManager final {
         std::uint64_t reusedBytes = 0;
     };
 
-    // The content and its downloads for debugging. The reads count since the content was mounted: the shards open now, the chunks decoded with their plain bytes and the milliseconds that reading, decrypting, decompressing and checking them took, and the reads that run now. The downloads count since the app started, with the records that still wait, the range requests that run, the bytes per second over the last half second and the bytes that the last update offer reuses. A survey on a worker, at most once a second while something reads the statistics, counts the shards of the content that the device holds as files, installed with the app or by a store, the shards it does not, whose records the local store or the server brings, the chunks that the device holds in neither, and the prefetched chunks among them.
+    // The content and its downloads for debugging. The reads count since the content was mounted: the shards open now, the chunks decoded with their plain bytes and the seconds that reading, decrypting, decompressing and checking them took, and the reads that run now. The downloads count since the app started, with the records that still wait, the range requests that run, the bytes per second over the last half second and the bytes that the last update offer reuses. A survey on a worker, at most once a second while something reads the statistics, counts the shards of the content that the device holds as files, installed with the app or by a store, the shards it does not, whose records the local store or the server brings, the chunks that the device holds in neither, and the prefetched chunks among them.
     struct Statistics {
         std::uint64_t generation = 0;
         std::uint64_t catalogFiles = 0;
@@ -79,7 +79,7 @@ class ContentManager final {
         std::uint64_t openShards = 0;
         std::uint64_t decodedChunks = 0;
         std::uint64_t decodedBytes = 0;
-        double decodeMilliseconds = 0.0;
+        double decodeTime = 0.0;
         std::uint64_t activeReads = 0;
         std::uint64_t downloadedBytes = 0;
         std::uint64_t requests = 0;

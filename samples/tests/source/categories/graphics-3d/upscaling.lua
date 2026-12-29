@@ -223,9 +223,9 @@ function Upscaling:reading()
     end
     local scale = adaptation and adaptation.resolutionScale or tonumber(self.size) or 1
     local text = string.format('The right view draws %.0f%% of its size on each side, %.0f%% of the pixels', scale * 100, scale * scale * 100)
-    local milliseconds = debugging.frame().gpuMilliseconds
-    if adaptation and milliseconds then
-        return string.format('%s, and the GPU takes %.1f of %.1f milliseconds', text, milliseconds, self.budget)
+    local seconds = debugging.frame().gpuTime
+    if adaptation and seconds then
+        return string.format('%s, and the GPU takes %.1f of %.1f milliseconds', text, seconds * 1000, self.budget)
     end
     return text
 end

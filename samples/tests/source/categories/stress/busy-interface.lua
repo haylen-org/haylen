@@ -23,7 +23,7 @@ if shown[id] ~= text then  -- A card changes only when what it shows changes.
 end
 vessels:reload(changed)  -- Binds again only the rows in view.
 feed:insert(#events + 1, {port:nextEvent()})
-print(debug.frame().milliseconds, debug.stats().objects.UiCell.alive)]]
+print(debug.frame().time, debug.stats().objects.UiCell.alive)]]
 
 BusyInterface.cardCounts = {{id = '6', text = '6'}, {id = '12', text = '12'}, {id = '24', text = '24'}, {id = '48', text = '48'}}
 BusyInterface.itemCounts = {{id = '1000', text = '1,000'}, {id = '10000', text = '10,000'}, {id = '100000', text = '100,000'}}

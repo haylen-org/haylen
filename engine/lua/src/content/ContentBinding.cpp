@@ -262,8 +262,8 @@ int ContentBinding::stats(lua_State* L) {
     setInteger(L, "openShards", statistics.openShards);
     setInteger(L, "decodedChunks", statistics.decodedChunks);
     setInteger(L, "decodedBytes", statistics.decodedBytes);
-    lua_pushnumber(L, statistics.decodeMilliseconds);
-    lua_setfield(L, -2, "decodeMilliseconds");
+    lua_pushnumber(L, statistics.decodeTime);
+    lua_setfield(L, -2, "decodeTime");
     setInteger(L, "activeReads", statistics.activeReads);
     setInteger(L, "downloadedBytes", statistics.downloadedBytes);
     setInteger(L, "requests", statistics.requests);

@@ -46,8 +46,8 @@ end
 -- Returns the milliseconds of the last frame that ran the profiler scope `name`, and keeps it until the scope runs again, because the profiler only holds the last frame.
 function AlgorithmTest:timing(name)
     for _, scope in ipairs(profiler.frame().scopes) do
-        if scope.name == name and scope.milliseconds > 0 then
-            self.timings[name] = scope.milliseconds
+        if scope.name == name and scope.time > 0 then
+            self.timings[name] = scope.time * 1000
         end
     end
     return self.timings[name] or 0

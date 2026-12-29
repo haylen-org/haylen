@@ -31,10 +31,10 @@ class Stats final {
         bool processing = true;
     };
 
-    // Frame times in milliseconds over the recent frames, where the one percent low is the average of the slowest one percent of them, the fixed steps of the current frame with the milliseconds of game time it dropped beyond the most steps a frame runs, and the age of the input of the last frame that the window showed, where the GPU device reports it.
+    // Frame times in seconds over the recent frames, where the one percent low is the average of the slowest one percent of them, the fixed steps of the current frame with the seconds of game time it dropped beyond the most steps a frame runs, and the age of the input of the last frame that the window showed, where the GPU device reports it.
     struct Frame {
         double fps = 0.0;
-        double milliseconds = 0.0;
+        double time = 0.0;
         double average = 0.0;
         double minimum = 0.0;
         double maximum = 0.0;
@@ -58,12 +58,12 @@ class Stats final {
         std::vector<core::MemoryClient::Category> tracked;
     };
 
-    // The last poll of the event loop of Varn: the milliseconds it could take, whether anything ran, whether work remains and the milliseconds the loop can wait before it has work of its own, which is -1 when only work from outside can bring any.
+    // The last poll of the event loop of Varn: the seconds it could take, whether anything ran, whether work remains and the seconds the loop can wait before it has work of its own, which is -1 when only work from outside can bring any.
     struct EventLoop {
         double budget = 0.0;
         bool ran = false;
         bool pending = false;
-        long long idle = -1;
+        double idle = -1.0;
     };
 
     struct Counts {

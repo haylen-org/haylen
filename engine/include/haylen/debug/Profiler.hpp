@@ -69,15 +69,17 @@ class Profiler final {
     }
     // The seconds that the running frame has worked so far, or 0 between frames.
     [[nodiscard]] double getElapsedSeconds() const;
-    [[nodiscard]] double getLastFrameMilliseconds() const noexcept {
-        return lastFrameMilliseconds;
+
+    // The seconds that the engine and the app worked on the last frame, and on the frames of the history on average.
+    [[nodiscard]] double getLastFrameTime() const noexcept {
+        return lastFrameTime;
     }
-    [[nodiscard]] double getAverageFrameMilliseconds() const noexcept;
+    [[nodiscard]] double getAverageFrameTime() const noexcept;
 
     // The frames per second over the history, or 0 before the second frame.
     [[nodiscard]] double getFramesPerSecond() const noexcept;
 
-    // Fills `frames` with the frame times of the history, oldest first, in the storage it holds, so a reader that keeps the vector allocates nothing once it grew.
+    // Fills `frames` with the frame times of the history in seconds, oldest first, in the storage it holds, so a reader that keeps the vector allocates nothing once it grew.
     void readFrameHistory(std::vector<float>& frames) const;
 
     // Hands every scope that closes from now on to the sink, until the owner ends. The sink runs on the frame thread where the scope closes, so it neither throws nor opens or closes scopes.
@@ -118,7 +120,7 @@ class Profiler final {
     double frameStart = 0.0;
     double pauseStart = 0.0;
     double pausedSeconds = 0.0;
-    double lastFrameMilliseconds = 0.0;
+    double lastFrameTime = 0.0;
     bool inFrame = false;
 };
 

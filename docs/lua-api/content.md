@@ -178,7 +178,7 @@ Returns counters of the content for debugging, which the Content section of the 
 | `storedRecords`, `storedBytes` | What the local store of downloads holds. |
 | `openShards` | The shard files open now. |
 | `decodedChunks`, `decodedBytes` | The chunks read since the content was mounted, and their plain bytes. |
-| `decodeMilliseconds` | The time that reading, decrypting, decompressing and checking those chunks took, on every thread. |
+| `decodeTime` | The seconds that reading, decrypting, decompressing and checking those chunks took, on every thread. |
 | `activeReads` | The chunk reads that run now. |
 | `downloadedBytes`, `requests` | The bytes downloaded and the requests made since the app started. |
 | `resumedRecords` | The downloads that went on from where an earlier one stopped. |

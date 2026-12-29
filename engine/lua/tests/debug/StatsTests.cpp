@@ -315,15 +315,15 @@ TEST(StatsTest, ReturnsStatisticsToLua) {
     // clang-format on
 }
 
-// A frame that owes more fixed steps than `maxFixedSteps` runs that many and drops the rest of its time, and the statistics tell the milliseconds of game time it dropped.
+// A frame that owes more fixed steps than `maxFixedSteps` runs that many and drops the rest of its time, and the statistics tell the seconds of game time it dropped.
 TEST(StatsTest, ReportsTheGameTimeThatAFrameDroppedBeyondItsFixedSteps) {
     test::LuaFixture fixture({{"haylen.json", R"({"name": "Slow Motion", "identifier": "com.haylen.app.slow", "fixedRate": 20, "maxFixedSteps": 2})"}});
     fixture.runLua("debugging = require('haylen.debug') haylen = require('haylen') steps = 0 require('haylen.scene').push({fixedUpdate = function() steps = steps + 1 end})");
     fixture.frames(1, 0.0);
     fixture.frames(1, 0.25);
-    EXPECT_EQ(fixture.lua("local frame = debugging.stats().frame return string.format('%d %d %.0f %.2f', steps, frame.fixedSteps, frame.droppedTime, haylen.delta())"), "2 2 150 0.10");
+    EXPECT_EQ(fixture.lua("local frame = debugging.stats().frame return string.format('%d %d %.2f %.2f', steps, frame.fixedSteps, frame.droppedTime, haylen.delta())"), "2 2 0.15 0.10");
     fixture.frames(1, 0.05);
-    EXPECT_EQ(fixture.lua("return string.format('%.0f', debugging.stats().frame.droppedTime)"), "0");
+    EXPECT_EQ(fixture.lua("return string.format('%.3f', debugging.stats().frame.droppedTime)"), "0.000");
 }
 
 // The rendering of the statistics holds the counters of the frame composer and of every renderer by their names, where the counters of one name add up, such as the draw calls of the renderers of 2D and of 3D.
@@ -382,7 +382,7 @@ TEST(StatsTest, ReturnsTheLayoutCountersOfTheUi) {
     EXPECT_EQ(fixture.lua("local layout = debugging.stats().layout return table.concat({tostring(layout.measures > 0), tostring(layout.arranges > 0), layout.roots.change}, ' ')"), "true true 1");
 }
 
-// The age of the input reaches Lua in milliseconds where the GPU device reports when the display showed a frame, and stays out of the statistics elsewhere.
+// The age of the input reaches Lua in seconds where the GPU device reports when the display showed a frame, and stays out of the statistics elsewhere.
 TEST(StatsTest, ReturnsTheAgeOfTheInputWhereTheDeviceReportsIt) {
     test::LuaFixture fixture;
     fixture.runLua("debugging = require('haylen.debug')");
@@ -390,7 +390,7 @@ TEST(StatsTest, ReturnsTheAgeOfTheInputWhereTheDeviceReportsIt) {
     EXPECT_EQ(fixture.lua("return tostring(debugging.stats().frame.inputAge)"), "nil");
 
     fixture.device().getGpu().setInputAge(0.0125);
-    EXPECT_EQ(fixture.lua("return string.format('%.1f', debugging.stats().frame.inputAge)"), "12.5");
+    EXPECT_EQ(fixture.lua("return string.format('%.4f', debugging.stats().frame.inputAge)"), "0.0125");
 }
 
 TEST(StatsTest, PublishesObjectEventsWhenAsked) {

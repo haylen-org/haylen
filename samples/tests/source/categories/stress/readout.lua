@@ -36,7 +36,7 @@ end
 function Readout.scope(name)
     for _, scope in ipairs(debugging.frame().scopes) do
         if scope.name == name then
-            return scope.milliseconds
+            return scope.time * 1000
         end
     end
     return 0
@@ -88,13 +88,13 @@ function Readout:update(dt)
     self.span, self.elapsed = self.elapsed, 0
     local stats = debugging.stats()
     local frame = stats.frame
-    local gpu = debugging.frame().gpuMilliseconds
+    local gpu = debugging.frame().gpuTime
     self:show('graphicsApi', Readout.apiNames[haylen.graphicsApi])
-    self:show('frameTime', Readout.milliseconds(frame.milliseconds))
-    self:show('averageTime', Readout.milliseconds(frame.average))
-    self:show('lowTime', Readout.milliseconds(frame.onePercentLow))
+    self:show('frameTime', Readout.milliseconds(frame.time * 1000))
+    self:show('averageTime', Readout.milliseconds(frame.average * 1000))
+    self:show('lowTime', Readout.milliseconds(frame.onePercentLow * 1000))
     self:show('frameRate', string.format('%.0f', frame.fps))
-    self:show('gpuTime', gpu and Readout.milliseconds(gpu) or 'Not measured')
+    self:show('gpuTime', gpu and Readout.milliseconds(gpu * 1000) or 'Not measured')
     self:show('drawCalls', Readout.count(stats.rendering.drawCalls))
     self.stats = stats
     return true

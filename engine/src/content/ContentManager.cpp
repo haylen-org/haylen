@@ -1113,7 +1113,7 @@ ContentManager::Statistics ContentManager::getStatistics() const {
             statistics.openShards += reads.openShards;
             statistics.decodedChunks += reads.decodedChunks;
             statistics.decodedBytes += reads.decodedBytes;
-            statistics.decodeMilliseconds += static_cast<double>(reads.decodeNanoseconds) / 1.0e6;
+            statistics.decodeTime += static_cast<double>(reads.decodeNanoseconds) / 1.0e9;
             statistics.activeReads += reads.activeReads;
         }
     }

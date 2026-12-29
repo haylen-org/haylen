@@ -83,8 +83,8 @@ function Glass:update(dt)
     options.rim, options.refraction = look.rim, look.refraction
     -- The time of the GPU shows what the glass costs next to the frame without it, where the graphics API measures it.
     local stats = graphics2d.stats()
-    local gpu = debug.frame().gpuMilliseconds
-    local timing = gpu and string.format(' The GPU took %.2f ms for the last frame.', gpu) or ''
+    local gpu = debug.frame().gpuTime
+    local timing = gpu and string.format(' The GPU took %.2f ms for the last frame.', gpu * 1000) or ''
     self:report('The glass blurs over %.0f units with a refraction of %.0f, and the frame takes %d passes and %d draw calls.%s', look.blur, look.refraction, stats.passes, stats.drawCalls, timing)
 end
 

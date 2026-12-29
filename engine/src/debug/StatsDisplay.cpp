@@ -81,7 +81,7 @@ void StatsDisplay::formatItem(core::Engine& engine, const Counters& rendering, I
     const auto out = std::back_inserter(line);
     switch (item) {
     case Item::FrameRate:
-        std::format_to(out, "FPS {:.1f}, frame {:.2f} ms", engine.getProfiler().getFramesPerSecond(), engine.getProfiler().getLastFrameMilliseconds());
+        std::format_to(out, "FPS {:.1f}, frame {:.2f} ms", engine.getProfiler().getFramesPerSecond(), engine.getProfiler().getLastFrameTime() * 1000.0);
         break;
     case Item::DrawCalls:
         std::format_to(out, "Draw calls {}, passes {}", rendering.get("drawCalls"), rendering.get("passes"));

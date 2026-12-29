@@ -37,15 +37,15 @@ TEST(ProfilerTest, AddsUpScopesPerFrame) {
     const std::span<const ProfileSample> samples = profiler.getLastFrame();
     ASSERT_EQ(samples.size(), 3U);
     EXPECT_EQ(samples[0].name, "update");
-    EXPECT_NEAR(samples[0].milliseconds, 6.0, 1e-9);
+    EXPECT_NEAR(samples[0].seconds, 0.006, 1e-12);
     EXPECT_EQ(samples[1].name, "physics");
-    EXPECT_NEAR(samples[1].milliseconds, 3.0, 1e-9);
+    EXPECT_NEAR(samples[1].seconds, 0.003, 1e-12);
     EXPECT_EQ(samples[1].calls, 2U);
     EXPECT_EQ(samples[1].depth, 1);
     EXPECT_EQ(samples[1].parent, 0);
     EXPECT_EQ(samples[2].name, "render");
     EXPECT_EQ(samples[2].depth, 0);
-    EXPECT_NEAR(profiler.getLastFrameMilliseconds(), 16.0, 1e-9);
+    EXPECT_NEAR(profiler.getLastFrameTime(), 0.016, 1e-12);
 }
 
 // Frames of the same scopes reuse the samples of the frames before them, so a scope whose name is longer than the text a string keeps in place allocates nothing, as on the web, where that text is shortest.
@@ -98,7 +98,7 @@ TEST(ProfilerTest, ScopesCloseWhatTheyContain) {
 TEST(ProfilerTest, KeepsARingOfFrameTimes) {
     double now = 0.0;
     Profiler profiler(4, [&now] { return now; });
-    EXPECT_EQ(profiler.getAverageFrameMilliseconds(), 0.0);
+    EXPECT_EQ(profiler.getAverageFrameTime(), 0.0);
     std::vector<float> history;
     profiler.readFrameHistory(history);
     EXPECT_TRUE(history.empty());
@@ -111,9 +111,9 @@ TEST(ProfilerTest, KeepsARingOfFrameTimes) {
 
     profiler.readFrameHistory(history);
     ASSERT_EQ(history.size(), 4U);
-    EXPECT_NEAR(history.front(), 3.0F, 1e-4F);
-    EXPECT_NEAR(history.back(), 6.0F, 1e-4F);
-    EXPECT_NEAR(profiler.getAverageFrameMilliseconds(), 4.5, 1e-4);
+    EXPECT_NEAR(history.front(), 0.003F, 1e-7F);
+    EXPECT_NEAR(history.back(), 0.006F, 1e-7F);
+    EXPECT_NEAR(profiler.getAverageFrameTime(), 0.0045, 1e-7);
 
     // A scope an error left open closes with the frame.
     profiler.beginFrame(0.0);
@@ -122,7 +122,7 @@ TEST(ProfilerTest, KeepsARingOfFrameTimes) {
     profiler.endFrame();
     ASSERT_FALSE(profiler.getLastFrame().empty());
     EXPECT_EQ(profiler.getLastFrame().front().name, "broken");
-    EXPECT_NEAR(profiler.getLastFrame().front().milliseconds, 2.0, 1e-6);
+    EXPECT_NEAR(profiler.getLastFrame().front().seconds, 0.002, 1e-9);
 
     EXPECT_THROW(profiler.endScope(), std::logic_error);
     EXPECT_THROW(profiler.endFrame(), std::logic_error);
@@ -147,10 +147,10 @@ TEST(ProfilerTest, MeasuresTheFrameRateFromTheFramesTheDisplayShowed) {
 
     const test::AllocationTracker tracker;
     const double rate = profiler.getFramesPerSecond();
-    const double work = profiler.getAverageFrameMilliseconds();
+    const double work = profiler.getAverageFrameTime();
     EXPECT_EQ(tracker.getTotal(), 0U);
     EXPECT_NEAR(rate, 8.0 / (10.0 / 60.0), 0.01);
-    EXPECT_NEAR(work, 2.0, 1e-4);
+    EXPECT_NEAR(work, 0.002, 1e-7);
 }
 
 // A script closes only the scopes it opened, so closing one too many leaves the scope of the engine around it open.

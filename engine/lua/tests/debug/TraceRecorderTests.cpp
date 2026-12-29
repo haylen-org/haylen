@@ -155,7 +155,7 @@ TEST_F(TraceTest, HoldsTheTimeOfEachPassOfTheGpu) {
     fixture.frames(2);
     const std::string pass = fixture.lua("return debugging.frame().gpuPasses[1].name");
     EXPECT_FALSE(pass.empty());
-    EXPECT_EQ(fixture.lua("local pass = debugging.frame().gpuPasses[1] return pass.milliseconds .. ' ' .. tostring(pass.compute)"), "2.0 false");
+    EXPECT_EQ(fixture.lua("local pass = debugging.frame().gpuPasses[1] return pass.time .. ' ' .. tostring(pass.compute)"), "0.002 false");
 
     const haylen::core::Json trace = haylen::core::Json::parse(fixture.lua("return require('haylen.storage').readText('traces/passes.json')"));
     const std::map<std::string, int> lanes = lanesOf(trace);

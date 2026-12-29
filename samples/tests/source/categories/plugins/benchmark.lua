@@ -108,7 +108,7 @@ function Benchmark.frameWork(frames, each)
             each()
         end
         Benchmark.nextFrame()
-        total = total + debug.frame().milliseconds
+        total = total + debug.frame().time * 1000
     end
     return total / frames
 end

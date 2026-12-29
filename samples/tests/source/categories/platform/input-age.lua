@@ -20,7 +20,7 @@ InputAge.scaleMilliseconds = 100
 InputAge.code = [[
 local stats = debug.stats()
 if stats.frame.inputAge then
-    print(string.format('Input reaches the screen after %.1f ms.', stats.frame.inputAge))
+    print(string.format('Input reaches the screen after %.1f ms.', stats.frame.inputAge * 1000))
 end]]
 
 function InputAge:enter()
@@ -67,7 +67,7 @@ function InputAge:update(dt)
     local age = debug.stats().frame.inputAge
     local samples = self.samples
     if age then
-        samples[#samples + 1] = {time = self.time, age = age}
+        samples[#samples + 1] = {time = self.time, age = age * 1000}
     end
     while samples[1] and samples[1].time < self.time - InputAge.span do
         table.remove(samples, 1)

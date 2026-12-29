@@ -86,8 +86,8 @@ end
 -- The milliseconds that the profiler scope of the name took in the last frame that ran it, kept in the table `timings` until it runs again, since the profiler holds only the last frame.
 function NavDrawing.timing(timings, name)
     for _, scope in ipairs(debugging.frame().scopes) do
-        if scope.name == name and scope.milliseconds > 0 then
-            timings[name] = scope.milliseconds
+        if scope.name == name and scope.time > 0 then
+            timings[name] = scope.time * 1000
         end
     end
     return timings[name] or 0

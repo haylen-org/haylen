@@ -577,14 +577,14 @@ core::Json Editor::getFrameStatistics(core::Engine& engine) {
         rendering[std::string(counter.name)] = counter.value;
     }
 
-    const double average = profiler.getAverageFrameMilliseconds();
+    const double average = profiler.getAverageFrameTime() * 1000.0;
     core::Json scopes = core::Json::array();
     for (const debug::ProfileSample& sample : profiler.getLastFrame()) {
-        scopes.push_back({{"name", sample.name}, {"milliseconds", sample.milliseconds}, {"calls", sample.calls}, {"depth", sample.depth}});
+        scopes.push_back({{"name", sample.name}, {"milliseconds", sample.seconds * 1000.0}, {"calls", sample.calls}, {"depth", sample.depth}});
     }
 
     return {
-        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameMilliseconds()}, {"averageMilliseconds", average}, {"rendering", std::move(rendering)}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getClient<haylen::audio::MixerClient>().getVoiceCount()}, {"scopes", std::move(scopes)},
+        {"fps", profiler.getFramesPerSecond()}, {"frameMilliseconds", profiler.getLastFrameTime() * 1000.0}, {"averageMilliseconds", average}, {"rendering", std::move(rendering)}, {"assets", engine.getAssets().getCachedCount()}, {"voices", engine.getClient<haylen::audio::MixerClient>().getVoiceCount()}, {"scopes", std::move(scopes)},
     };
 }
 

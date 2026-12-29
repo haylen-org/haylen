@@ -62,6 +62,9 @@ function Resume:draw(area)
     graphics2d.drawText(nil, badge, left + width - 40 - badgeWidth / 2, top + 62, {size = 22, color = color, anchor = {0.5, 0.5}})
 
     local history = debugging.frameHistory()
+    for index, seconds in ipairs(history) do
+        history[index] = seconds * 1000
+    end
     local first = math.max(1, #history - Resume.history + 1)
     local slowest, total = 0, 0
     for index = first, #history do

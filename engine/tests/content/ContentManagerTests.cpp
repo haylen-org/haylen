@@ -296,7 +296,7 @@ TEST_F(ContentManagerTest, LoadsAnAssetOnDemandOnlyAsynchronously) {
     EXPECT_GE(statistics.openShards, 1U);
     EXPECT_GE(statistics.decodedChunks, 2U);
     EXPECT_GT(statistics.decodedBytes, 0U);
-    EXPECT_GT(statistics.decodeMilliseconds, 0.0);
+    EXPECT_GT(statistics.decodeTime, 0.0);
     EXPECT_EQ(statistics.activeReads, 0U);
     EXPECT_GT(statistics.downloadedBytes, 0U);
     EXPECT_EQ(statistics.wantedRecords, 0U);

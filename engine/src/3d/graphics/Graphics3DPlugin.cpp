@@ -816,7 +816,7 @@ void Graphics3DPlugin::beginFrame(core::Engine& engine, const core::Plugin::Stag
     renderer.setFrameSeconds(static_cast<float>(engine.getClock().getUnscaledDelta()));
     renderer.setHeat(engine.getSystem().getThermalState(), engine.getSystem().getPowerSaving().value_or(false));
     renderer.setPixelsPerPoint(engine.getWindow().getDpiScale());
-    renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine), engine.getProfiler().getLastFrameMilliseconds() / 1000.0);
+    renderer.setGpuTime(engine.getGraphics().getGpuFrameTime(), getFrameInterval(engine), engine.getProfiler().getLastFrameTime());
     const platform::AccessibilitySettings& accessibility = engine.getAccessibility().getSettings();
     renderer.setReducedMotion(accessibility.reducedMotion);
     billboards->setReading(accessibility.textCurve, accessibility.highContrast);

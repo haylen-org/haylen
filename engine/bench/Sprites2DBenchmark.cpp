@@ -139,7 +139,7 @@ class Sprites2DBenchmark final : public core::Application {
             double total = 0.0;
             for (const debug::ProfileSample& sample : profiler.getLastFrame()) {
                 if (sample.depth == 0 && sample.name != "submit") {
-                    total += sample.milliseconds;
+                    total += sample.seconds * 1000.0;
                 }
             }
 

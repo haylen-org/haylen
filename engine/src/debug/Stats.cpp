@@ -32,7 +32,7 @@ const ObjectCounter::Snapshot* Stats::findObject(std::string_view name) const no
 void Stats::measureFrames(core::Engine& engine) {
     const Profiler& profiler = engine.getProfiler();
     const std::optional<double> inputAge = engine.getGraphics().getInputAge();
-    frame = {.milliseconds = profiler.getLastFrameMilliseconds(), .fixedSteps = engine.getClock().getFixedStepCount(), .droppedTime = engine.getClock().getDroppedTime() * 1000.0, .inputAge = inputAge ? std::optional<double>(*inputAge * 1000.0) : std::nullopt};
+    frame = {.time = profiler.getLastFrameTime(), .fixedSteps = engine.getClock().getFixedStepCount(), .droppedTime = engine.getClock().getDroppedTime(), .inputAge = inputAge};
     profiler.readFrameHistory(frameTimes);
     if (frameTimes.empty()) {
         return;
@@ -86,7 +86,7 @@ void Stats::addBus(void* user, const void* item) {
 void Stats::update(core::Engine& engine, const Counters& lastFrame) {
     measureFrames(engine);
     const core::Engine::EventLoopPoll& polled = engine.getEventLoopPoll();
-    eventLoop = {.budget = std::chrono::duration<double, std::milli>(polled.budget).count(), .ran = polled.ran, .pending = polled.pending, .idle = polled.idleMilliseconds};
+    eventLoop = {.budget = std::chrono::duration<double>(polled.budget).count(), .ran = polled.ran, .pending = polled.pending, .idle = polled.idleMilliseconds < 0 ? -1.0 : static_cast<double>(polled.idleMilliseconds) / 1000.0};
     rendering = lastFrame;
     engine.getGraphics().readPools(pools);
     const auto mixer = engine.findClient<audio::MixerClient>();
