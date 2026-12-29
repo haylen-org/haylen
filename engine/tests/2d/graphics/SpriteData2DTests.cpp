@@ -94,7 +94,7 @@ TEST_F(SpriteData2DTest, DrawsTheSpritesOfSeveralTexturesInOneCall) {
 }
 
 TEST_F(SpriteData2DTest, RejectsTexturesThatCannotShareABatch) {
-    const graphics::Texture nearest = makeTexture();
+    const graphics::Texture nearest = makeTexture(8, {.filter = graphics::Texture::Filter::Nearest});
     const graphics::Texture linear = makeTexture(8, {.filter = graphics::Texture::Filter::Linear});
     const std::vector<SpriteInstance2D> sprites(2);
     Renderer2D& renderer = fixture.engine().getService<Renderer2D>();
@@ -103,7 +103,7 @@ TEST_F(SpriteData2DTest, RejectsTexturesThatCannotShareABatch) {
     EXPECT_THROW(renderer.drawBatch(std::vector<graphics::Texture>{nearest, linear}, sprites, {}), std::invalid_argument);
     EXPECT_THROW(renderer.drawBatch(std::vector<graphics::Texture>(9, nearest), sprites, {}), std::invalid_argument);
     EXPECT_THROW(renderer.drawBatch(std::vector<graphics::Texture>{}, sprites, {}), std::invalid_argument);
-    const std::vector<graphics::Texture> pair{nearest, makeTexture()};
+    const std::vector<graphics::Texture> pair{nearest, makeTexture(8, {.filter = graphics::Texture::Filter::Nearest})};
     EXPECT_THROW(renderer.drawBatch(pair, sprites, std::vector<SpriteData2D>{{.texture = 2}}), std::invalid_argument);
     EXPECT_THROW(renderer.drawBatch(pair, sprites, {}, {.order = {.partMask = nearest}}), std::invalid_argument);
     renderer.beginWorld(Camera2D{}, {.ambientLight = math::Color::white()});

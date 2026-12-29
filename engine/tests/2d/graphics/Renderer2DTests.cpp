@@ -299,7 +299,7 @@ TEST(Renderer2DTest, DrawsTheSceneAloneWhileEveryDrawTakesTheLightsAlike) {
 
 // The background of a screen is often one opaque rectangle. The pass starts with its color instead of drawing it, which a GPU that works in tiles does for free, and what lies under it draws nothing. A rectangle that lets anything through or leaves a pixel out draws as any other.
 TEST(Renderer2DTest, StartsThePassWithTheColorOfARectangleThatCoversItWhole) {
-    const math::Color blue = math::Color::fromHex(0x204080FFU);
+    const math::Color blue = math::Color::fromHex(0xFF204080U);
     // clang-format off
     const auto renderIn = [&](test::EngineFixture& window, const std::function<void(Renderer2D&, const math::Rect2D&)>& draw) {
         window.device().resize({800.0F, 600.0F});

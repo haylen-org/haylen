@@ -21,7 +21,7 @@ TEST_F(ModelView3DTest, ShowsAModelFromLua) {
     ASSERT_TRUE(getLuaFixture().readShaders3D());
     getLuaFixture().runLua("ui = require('haylen.ui') gui = ui.mount(ui.column{ui.modelView3d{id = 'view', model = 'character.glb', animation = 'Wave', accessibilityLabel = 'Character', width = 240, height = 180}}, {placement = 'screen'})");
     ASSERT_TRUE(getLuaFixture().frameUntil([this] { return !test::UiFixture::inspect(getUi()).images.empty(); }));
-    EXPECT_EQ(getLuaFixture().lua("local view = gui:get('view') return table.concat({view.model, view.animation, view.background, view.text}, ' ')"), "character.glb Wave #FF2A2F38 Character");
+    EXPECT_EQ(getLuaFixture().lua("local view = gui:get('view') return table.concat({view.model, view.animation, view.background, view.accessibilityLabel}, ' ')"), "character.glb Wave #FF2A2F38 Character");
     EXPECT_NE(getLuaFixture().lua("gui:set('view', {background = '#80000000'})").find("\"background\""), std::string::npos);
     EXPECT_EQ(getEngine().getError(), nullptr);
 

@@ -117,7 +117,7 @@ TEST_F(LocalizationFormatTest, FormatsAndPicksPluralFormsFromLua) {
         EXPECT_NE(fixture.lua(std::string("localization.formatDate(") + moment + ")").find("A moment to format is a finite number of seconds within the range of 64-bit integers."), std::string::npos) << moment;
     }
 
-    EXPECT_NE(fixture.lua("localization.formatDate(math.maxinteger - 1023, {timeZoneOffset = 60})").find("The moment is too far from 1970 to shift by the time zone offset."), std::string::npos);
+    EXPECT_NE(fixture.lua("localization.formatDate(math.maxinteger - 1023, {timeZoneOffset = 3600})").find("The moment is too far from 1970 to shift by the time zone offset."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatDate(9e18)").find("The system cannot express the moment 9000000000000000000 in the time zone of the device."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.formatList({'a'}, {type = 'xor'})").find("The type of a list must be \"and\" or \"or\"."), std::string::npos);
 }

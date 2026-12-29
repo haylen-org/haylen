@@ -141,7 +141,8 @@ TEST_F(NavigationTest, KeepsTheSelectionThatTheRootOfATabMakes) {
             {id = 'account', root = function() tabs:select('login') return open() end},
             {id = 'login', root = open},
             {id = 'leave', root = function() tabs:close() return open() end},
-        }, onChange = function(event) changes[#changes + 1] = event.previous .. ' to ' .. event.selected end}
+        }}
+        tabs:on('change', function(event) changes[#changes + 1] = event.previous .. ' to ' .. event.selected end)
         tabs:select('account')
         selected = tabs.selected
         tabs:select('leave')

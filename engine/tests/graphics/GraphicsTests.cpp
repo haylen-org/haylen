@@ -388,7 +388,7 @@ TEST(DeviceTest, KeepsMipmapsOfLinearTexturesByDefault) {
     // Decoding for a linear texture makes the smaller copies on the thread that decodes, and decoding for pixel art makes none.
     const std::vector<std::uint8_t> png = test::TestFiles::pngImage(4, 4, 0xFFFF0000U);
     EXPECT_EQ(graphics::TextureImage::decode(png, {.filter = kLinear}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().size(), 2U);
-    EXPECT_TRUE(graphics::TextureImage::decode(png, {}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().empty());
+    EXPECT_TRUE(graphics::TextureImage::decode(png, {.filter = graphics::Texture::Filter::Nearest}, gpu::Device::Capabilities{}, graphics::ImageDecoders{}).getImage().getMipmaps().empty());
 }
 
 // A render target asked for mipmaps keeps every smaller level, which the GPU generates after each canvas and each capture that draws into it, while a target of several colors, of which canvases draw only the first, takes none.

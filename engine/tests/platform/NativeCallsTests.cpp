@@ -22,6 +22,7 @@
 #include "platform/RuntimeServices.hpp"
 #include "runtime/Process.hpp"
 #include "support/EngineFixture.hpp"
+#include "support/Owners.hpp"
 #include "support/TestDevice.hpp"
 #include "varn/dataview/DataView.h"
 #include "varn/dataview/DataViewJson.h"
@@ -104,7 +105,7 @@ TEST_F(NativeCallsTest, ReportsAFailureWithTextThatIsNotUtf8Replaced) {
 TEST_F(NativeCallsTest, HandsTheEventsOfTheEngineToNativeListeners) {
     test::EngineFixture fixture;
     const NativeRepliesClient replies = RuntimeServices::require<NativeRepliesClient>(Process::getCurrent().getKernel());
-    const HaylenHandle listener = replies.listen("appErrorRaised", 0);
+    const HaylenHandle listener = replies.listen("appErrorRaised", test::Owners::make(Process::getCurrent().getKernel()));
     fixture.frames(1);
 
     const core::AppError::Frame frame{.source = "source/main.lua", .line = 3, .function = "main chunk", .kind = core::AppError::Frame::Kind::Main};

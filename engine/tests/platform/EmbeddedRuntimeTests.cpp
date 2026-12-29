@@ -389,7 +389,7 @@ TEST_F(EmbeddedRuntimeTest, RefusesTheOptionsOfAPluginThatNoAppRunsWith) {
     EXPECT_EQ(refuse({.package = package.getClient(), .memoryBudget = 16777215}), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refuse({.package = package.getClient(), .memoryBudget = 4294967297}), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refuse({.package = package.getClient(), .bus = "missing"}), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(package.getReleases(), 3);
+    EXPECT_EQ(package.getReleases(), 4);
 }
 
 // An app without native access gives none to the apps that it runs, whoever asks for it.

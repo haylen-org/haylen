@@ -394,7 +394,7 @@ TEST_F(CollectionTest, LoadsAPageThatFailedAgain) {
     // clang-format off
     fixture.runLua(R"(
         ui = require('haylen.ui')
-        jobs = require('haylen.jobs')
+        async = require('async')
         loads, failures = 0, {}
         gui = ui.mount(ui.column{ui.collection{id = 'pages', height = 600, placeholder = 'wait', onFail = function(event) failures[#failures + 1] = event end, types = {
             entry = {template = ui.label{part = 'title', bind = {text = 'title'}, height = 60}},
@@ -404,12 +404,12 @@ TEST_F(CollectionTest, LoadsAPageThatFailedAgain) {
         pages:setPages({count = 10, pageSize = 10, load = function(first, count)
             loads = loads + 1
             local attempt = loads
-            return jobs.spawn(function()
+            return async.promise(function()
                 if attempt == 1 then error({code = 'timeout', message = 'The server did not answer.'}, 0) end
                 local page = {}
                 for i = 1, count do page[i] = {id = 'e' .. i, type = 'entry', title = 'Entry'} end
                 return page
-            end).promise
+            end)
         end})
     )");
     // clang-format on

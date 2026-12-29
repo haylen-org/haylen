@@ -100,7 +100,7 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
     fixture.engine().getEvents().on<Outputs::OutputClosed>([&heard](const Outputs::OutputClosed& event, core::EventBus::Event&) { heard.push_back("closed " + std::to_string(static_cast<int>(event.ending))); }, {.owner = owner.getLifetime()});
 
     // The display joins the list in the next frame, after the displays of the system, with its plugin, its appearance and the headroom of standard range, which its plugin does not know.
-    const HaylenHandle dash = provider->client().add(describe(), 0);
+    const HaylenHandle dash = provider->client().add(describe(), test::Owners::make(fixture.engine()));
     EXPECT_EQ(fixture.engine().getDisplays().find("test.car.dash"), nullptr);
     fixture.frames(1);
     const Display* display = fixture.engine().getDisplays().find("test.car.dash");
@@ -142,7 +142,7 @@ TEST_F(DisplaysTest, ListsADisplayOfAPluginAndShowsAnOutputOnItsSurface) {
     EXPECT_EQ(heard, (std::vector<std::string>{"connected test.car.dash", "shown 1600", "changed test.car.dash", "hidden", "closed 2"}));
 }
 
-// A plugin that stops ends its owners, so nothing of its display stays, while a display that belongs to none lasts for the process.
+// A plugin that stops ends its owners, so nothing of its display stays.
 TEST_F(DisplaysTest, RemovesADisplayOnceItsOwnerEnds) {
     Provider* provider = nullptr;
     Fixture fixture(provider);
@@ -173,7 +173,7 @@ TEST_F(DisplaysTest, RefusesDisplaysAndInputThatItCannotTakeWithTheReason) {
     DisplaysClient::Description foreign = describe();
     foreign.id = "other.dash";
     try {
-        static_cast<void>(provider->client().add(foreign, 0));
+        static_cast<void>(provider->client().add(foreign, test::Owners::make(fixture.engine())));
         FAIL() << "A display whose id does not start with its plugin was added.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -183,16 +183,16 @@ TEST_F(DisplaysTest, RefusesDisplaysAndInputThatItCannotTakeWithTheReason) {
     DisplaysClient::Description dim = describe();
     dim.headroom = 0.5F;
     try {
-        static_cast<void>(provider->client().add(dim, 0));
+        static_cast<void>(provider->client().add(dim, test::Owners::make(fixture.engine())));
         FAIL() << "A display whose brightest light is below the white of standard content was added.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
         EXPECT_STREQ(error.what(), "The display \"test.car.dash\" needs a headroom of 1 or more, the brightest light that it shows as a multiple of the white of standard content, or 0 when the plugin does not know it.");
     }
 
-    const HaylenHandle dash = provider->client().add(describe(), 0);
+    const HaylenHandle dash = provider->client().add(describe(), test::Owners::make(fixture.engine()));
     try {
-        static_cast<void>(provider->client().add(describe(), 0));
+        static_cast<void>(provider->client().add(describe(), test::Owners::make(fixture.engine())));
         FAIL() << "A display was added twice.";
     } catch (const core::ContractError& error) {
         EXPECT_EQ(error.getResult(), HAYLEN_RESULT_INVALID);
@@ -220,7 +220,7 @@ TEST_F(DisplaysTest, HandsTheInputOfADisplayToTheInputWithTheIdOfTheDisplay) {
     Fixture fixture(provider);
     fixture.frames(1);
     ASSERT_NE(provider, nullptr);
-    const HaylenHandle dash = provider->client().add(describe(), 0);
+    const HaylenHandle dash = provider->client().add(describe(), test::Owners::make(fixture.engine()));
     fixture.frames(1);
     std::vector<std::string> heard;
     core::LifetimeSource owner;
@@ -245,7 +245,7 @@ TEST_F(DisplaysTest, KeepsTheAppInTheForegroundWhileADisplayOfAPluginShowsIt) {
     Fixture fixture(provider);
     fixture.frames(1);
     ASSERT_NE(provider, nullptr);
-    const HaylenHandle dash = provider->client().add(describe(), 0);
+    const HaylenHandle dash = provider->client().add(describe(), test::Owners::make(fixture.engine()));
     fixture.frames(1);
     const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
     fixture.frames(1);
@@ -284,7 +284,7 @@ TEST_F(DisplaysTest, DrawsTheOutputsOfAnEngineWithoutAWindowAndAllocatesNothingI
     EXPECT_EQ(fixture.engine().getService<graphics::Viewport>().getFramebufferSize(), fixture.engine().getConfig().designSize);
 
     // A display of a plugin that shows the app keeps it in the foreground, and the frames draw its output alone.
-    static_cast<void>(provider->client().add(describe(), 0));
+    static_cast<void>(provider->client().add(describe(), test::Owners::make(fixture.engine())));
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getAppState(), core::Engine::AppState::Inactive);
     const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
@@ -325,7 +325,7 @@ TEST_F(DisplaysTest, HandsTheImageOfEveryOutputToTheTapsOfPlugins) {
     Fixture fixture(provider);
     fixture.frames(1);
     ASSERT_NE(provider, nullptr);
-    static_cast<void>(provider->client().add(describe(), 0));
+    static_cast<void>(provider->client().add(describe(), test::Owners::make(fixture.engine())));
     fixture.frames(1);
     const std::shared_ptr<Output> output = fixture.engine().getOutputs().open("test.car.dash", {});
     fixture.frames(2);

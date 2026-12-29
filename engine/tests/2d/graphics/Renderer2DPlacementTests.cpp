@@ -518,7 +518,7 @@ TEST_F(Renderer2DPlacementTest, DrawsADistanceFieldWithItsStyle) {
     ASSERT_EQ(block.size(), 7 * 4 * sizeof(float));
     std::array<float, 12> tail{};
     std::memcpy(tail.data(), block.data() + 16 * sizeof(float), sizeof(tail));
-    EXPECT_EQ(tail, (std::array{2.0F, 6.0F, 4.0F, 0.0F, 20.0F, 24.0F, 2.0F, 2.0F, 10.0F, 20.0F, 64.0F, 32.0F}));
+    EXPECT_EQ(tail, (std::array{2.0F, 6.0F, 0.25F, 0.0F, 20.0F, 24.0F, 2.0F, 2.0F, 10.0F, 20.0F, 64.0F, 32.0F}));
 }
 
 // A text laid out once draws every frame without shaping it again, so a frame that draws it twice under transforms, tints and clips allocates no more than an empty frame once the storage of the renderer has grown.

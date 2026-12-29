@@ -20,7 +20,7 @@ TEST(ConversationTest, LoadsAssetsLocalizesLinesAndEndsListenersWithTheirOwner) 
     fixture.runLua(R"(
         local assets = require('haylen.assets')
         conversation = require('haylen.conversation')
-        require('haylen.localization').add('en', {smith = {hello = 'Welcome, you have {gold} coins.'}, choice = {buy = 'Buy', leave = 'Leave'}})
+        require('haylen.localization').addTexts('en', {smith = {hello = 'Welcome, you have {gold} coins.'}, choice = {buy = 'Buy', leave = 'Leave'}})
         require('haylen.localization').setLanguage('en')
         talk = assets.load('talk/smith.conversation')
         state = talk:start('start', {variables = {gold = 12}, seed = 5})

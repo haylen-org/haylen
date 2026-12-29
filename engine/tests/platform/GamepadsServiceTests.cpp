@@ -146,11 +146,11 @@ TEST_F(GamepadsServiceTest, ReadsNoControllerOnAPlatformWithoutGamepads) {
     read[4] = makeController();
 
     ContractGamepads::read(client.poll(), read);
-    client.rumble(4, {.low = 1.0F, .high = 1.0F, .duration = 1.0F});
 
     EXPECT_FALSE(read[4].connected);
     EXPECT_TRUE(read[4].name.empty());
     EXPECT_TRUE(read[4].motionSensors.none());
+    EXPECT_THROW(client.rumble(4, {.low = 1.0F, .high = 1.0F, .duration = 1.0F}), core::ContractError);
 }
 
 } // namespace haylen::platform

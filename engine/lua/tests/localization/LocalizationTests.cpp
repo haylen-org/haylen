@@ -31,7 +31,7 @@ TEST(LocalizationTest, LoadsLanguageFoldersFromThePackage) {
     EXPECT_EQ(fixture.lua("localization.setPseudo(true) local text = localization.text('hud.day', {day = 5}) localization.setPseudo(false) return text .. ' ' .. tostring(localization.pseudo())"), "« Díá 5 . » false");
 
     EXPECT_EQ(fixture.lua("localization.addTexts('ar', {['@direction'] = 'rightToLeft', hud = {day = 'اليوم {day}'}}) return localization.direction('ar') .. ' ' .. localization.direction()"), "rightToLeft leftToRight");
-    EXPECT_EQ(fixture.lua("local patch = localization.addTexts('en', {hud = {day = 'Dawn {day}'}}) local shown = localization.format(localization.text('hud.day'), {day = 1}) patch:disconnect() return shown .. ' ' .. tostring(localization.text('hud.day') ~= 'Dawn {day}')"), "Dawn 1 true");
+    EXPECT_EQ(fixture.lua("local patch = localization.addTexts('pt-BR', {hud = {day = 'Alvorada {day}'}}) local shown = localization.format(localization.text('hud.day'), {day = 1}) patch:disconnect() return shown .. ' ' .. tostring(localization.text('hud.day') == 'Dia {day}')"), "Alvorada 1 true");
     EXPECT_NE(fixture.lua("localization.loadFolder('broken')").find("The file \"broken/en.json\" is not valid JSON. Check line 2, column 10."), std::string::npos);
     EXPECT_NE(fixture.lua("localization.loadFolder('partial')").find("The key \"hud.day\" of \"partial/ja.json\" needs"), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(localization.findBestMatch('it'))"), "nil");

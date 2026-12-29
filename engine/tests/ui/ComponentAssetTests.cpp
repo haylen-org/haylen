@@ -176,7 +176,7 @@ TEST_F(ComponentAssetTest, LoadsImagesWithTheFilterOfTheTheme) {
     EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Linear);
 
     getUi().loadTheme(getEngine(), "themes/sharp.json");
-    getUi().setTheme("smooth");
+    getUi().setTheme("sharp");
     EXPECT_FALSE(loaded().isValid());
     ASSERT_TRUE(fixture->frameUntil([&] { return loaded().isValid(); }));
     EXPECT_EQ(loaded().getOptions().filter, graphics::Texture::Filter::Nearest);

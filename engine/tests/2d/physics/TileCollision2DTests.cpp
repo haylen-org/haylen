@@ -129,7 +129,7 @@ TEST_F(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
 
     // A tile layer that joins gets a body after the bodies of the layers under it, and a group that leaves takes the bodies of its layers along.
     map->addLayer({.name = "extra", .kind = tiled::Layer2D::Kind::Tile});
-    map->fill("extra", 1, 3, spatial2d::CellGrid2D(1, 1, 1));
+    map->fill("extra", 3, 0, spatial2d::CellGrid2D(1, 1, 1), {.firstGid = 1});
     collision.update();
     const std::vector<Body2D> joined = collision.getBodies();
     ASSERT_EQ(joined.size(), 6U);

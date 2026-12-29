@@ -47,14 +47,15 @@ TEST_F(ModuleLoaderTest, TheTableOfAPluginStaysATableToItsUsers) {
 }
 
 TEST_F(ModuleLoaderTest, APluginThatAnswersItsNamesItselfKeepsItsAnswers) {
-    test::LuaFixture answering(package("return setmetatable({}, {__index = function(_, name) return 'made ' .. name end})"));
-    EXPECT_EQ(answering.lua("return require('device-camera').lens"), "made lens");
-
-    test::LuaFixture prototype(package("local Camera = {} Camera.__index = Camera function Camera.new() return setmetatable({}, Camera) end return Camera"));
-    EXPECT_EQ(prototype.lua("return tostring(require('device-camera').new().lens)"), "nil");
-
-    test::LuaFixture callable(package("return function() return 'called' end"));
-    EXPECT_EQ(callable.lua("return require('device-camera')()"), "called");
+    // clang-format off
+    const auto answer = [](const std::string& module, const std::string& code) {
+        test::LuaFixture fixture(package(module));
+        return fixture.lua(code);
+    };
+    // clang-format on
+    EXPECT_EQ(answer("return setmetatable({}, {__index = function(_, name) return 'made ' .. name end})", "return require('device-camera').lens"), "made lens");
+    EXPECT_EQ(answer("local Camera = {} Camera.__index = Camera function Camera.new() return setmetatable({}, Camera) end return Camera", "return tostring(require('device-camera').new().lens)"), "nil");
+    EXPECT_EQ(answer("return function() return 'called' end", "return require('device-camera')()"), "called");
 }
 
 TEST_F(ModuleLoaderTest, APluginRunsAsAnAutoloadWithoutTheHooksThatItLeavesOut) {
