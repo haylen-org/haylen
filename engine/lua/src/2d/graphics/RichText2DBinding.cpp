@@ -129,6 +129,11 @@ int RichText2DBinding::newRichText(lua_State* L) {
     return 1;
 }
 
+int RichText2DBinding::escapeRichText(lua_State* L) {
+    lua::Stack::push(L, haylen::text::RichText::escape(lua::Stack::read<std::string_view>(L, 1)));
+    return 1;
+}
+
 haylen::math::Color RichText2DBinding::readTint(lua_State* L, int index) {
     haylen::math::Color tint = haylen::math::Color::white();
     if (!lua_isnoneornil(L, index)) {

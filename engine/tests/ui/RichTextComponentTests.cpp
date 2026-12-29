@@ -1,9 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "haylen/2d/graphics/Renderer2D.hpp"
@@ -18,6 +20,7 @@
 #include "haylen/math/Color.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/text/RichTextRegistry.hpp"
 #include "haylen/text/TextPlugin.hpp"
@@ -158,7 +161,28 @@ TEST_F(RichTextComponentTest, DrawsThroughTheRendererAndRevealsOverTime) {
     // Text without links never takes the focus.
     EXPECT_THROW(gui->command(getUi().getContext(), "story", "focus", core::Json::object()), std::invalid_argument);
     EXPECT_THROW(gui->set("story", core::Json{{"textAlign", "middle"}}), std::invalid_argument);
-    EXPECT_THROW(gui->set("story", core::Json{{"text", "[b]open"}}), std::invalid_argument);
+}
+
+// The message of another player may hold anything, so what is no markup shows as it was written, in a text that the app sets and in one that a message of the catalog brings.
+TEST_F(RichTextComponentTest, ShowsWhatIsNoMarkupAsPlainText) {
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "richText", "id": "story", "text": "[gg]"}]})");
+    getEngine().getAccessibility().setTreeEnabled(true);
+    // clang-format off
+    const auto isRead = [this](std::string_view text) {
+        return std::ranges::any_of(getEngine().getAccessibility().getElements(), [text](const platform::AccessibilityElement& element) { return element.label == text; });
+    };
+    // clang-format on
+    for (const std::string_view message : {"[gg] ", "[b]never closed", "well played :[", "[/b]", "[]", "[size=big]x[/size]", "[font=missing]x[/font]"}) {
+        gui->set("story", core::Json{{"text", message}});
+        frames(2);
+        EXPECT_TRUE(isRead(message)) << message;
+        EXPECT_EQ(getEngine().getError(), nullptr);
+    }
+
+    // The next message is markup again.
+    gui->set("story", core::Json{{"text", "[b]well[/b] [url=go]played[/url]"}});
+    frames(2);
+    EXPECT_TRUE(isRead("well played"));
 }
 
 // A dialogue skips to the end of its line with -1, and shows the same line again from its first character with 0.

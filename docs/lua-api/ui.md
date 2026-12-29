@@ -590,7 +590,7 @@ The tags `[font=name]` name the families of the font library, which `graphics.ad
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `text` | text | none | The markup. Broken markup raises the error of `graphics2d.newRichText`. |
+| `text` | text | none | The markup. Markup that breaks its form, such as `[b]` without its end, a name that is no tag and no effect or a font that does not exist, shows as the text that it is, with its brackets, and the log says what is wrong. So a message of another player never stops the app. [`graphics2d.escapeRichText`](graphics2d.md#graphics2descaperichtexttext) keeps its valid tags from working too. |
 | `font` | string | `'body'` | The font role: `'body'`, `'caption'`, `'button'`, `'heading'`, `'title'` or `'monospace'`. |
 | `color` | theme color | `'text'` | The color of text without a `[color]` tag. |
 | `textAlign` | string | `'start'` | The alignment of paragraphs without their own: `'start'`, `'end'`, `'left'`, `'center'`, `'right'` or `'fill'`. Start and end follow the direction of the UI, while left and right name fixed sides. Every paragraph reads in the direction of its first strong letter, unless its markup sets `[p dir]`. |

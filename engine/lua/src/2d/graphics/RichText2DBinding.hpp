@@ -34,6 +34,7 @@ class RichText2DBinding final {
     static void install(lua_State* L);
 
     static int newRichText(lua_State* L);
+    static int escapeRichText(lua_State* L);
     static int drawRichText(lua_State* L);
     static int drawRichTextOnPath(lua_State* L);
     static int measureRichText(lua_State* L);

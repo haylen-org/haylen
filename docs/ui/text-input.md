@@ -252,7 +252,7 @@ A field lines its text up with the side where the direction of the UI starts, wh
 Some limits remain:
 
 - On Windows and Linux, word jumps with a modifier key follow the reading order of the text rather than the order on screen. Home and End go to the start and the end of the row in reading order.
-- Backspace deletes one code point, which removes the last mark of a letter before the letter itself.
+- Backspace on Windows and Linux deletes the whole character before the caret, with every vowel sign and accent on it, such as a syllable of Thai or Hindi. Where a native field edits, the platform decides.
 - A caret at the boundary between a left-to-right and a right-to-left run has two places on screen. It stands on one of them: the side of the character it follows.
 
 ## From C++

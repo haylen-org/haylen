@@ -2,10 +2,12 @@
 
 #include <algorithm>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "haylen/core/Log.hpp"
 #include "haylen/core/Utf8.hpp"
 #include "haylen/platform/AccessibilityElement.hpp"
 #include "haylen/text/FontFamily.hpp"
@@ -35,10 +37,10 @@ void RichText::describe(KindBuilder<RichText>& builder) {
     builder.property<&RichText::visibleCharacters>("visibleCharacters", {.invalidation = Invalidation::kPaint, .minimum = -1, .flags = animated});
 }
 
-// Literal markup is read at once, so malformed markup fails the change that brings it. The count of visible characters moves the reveal at the next draw whenever the app sets it, also to the value that it has, so 0 reveals a line again that shows already.
+// Literal markup is read at once, so the node knows its links. The count of visible characters moves the reveal at the next draw whenever the app sets it, also to the value that it has, so 0 reveals a line again that shows already.
 void RichText::completeProperties(const PropertyReader& reader) {
     if (reader.has("text")) {
-        linked = text.key.empty() && !text::RichText::parse(text.literal).links.empty();
+        linked = text.key.empty() && !readDocument(text.literal).links.empty();
     }
 
     counted = counted || reader.has("visibleCharacters");
@@ -63,7 +65,7 @@ text::RichText& RichText::refreshText(Context& context) {
 
     // The same message in another language keeps the share of it that shows, which is read before anything lays the text out anew.
     const bool shown = richText != nullptr;
-    const bool changed = shown && markup != richText->getMarkup();
+    const bool changed = shown && markup != shownMarkup;
     const std::optional<float> keptShare = changed && !text.key.empty() && isSameMessage() ? std::optional(richText->getVisibleRatio()) : std::nullopt;
     bool restarted = !shown || (current->revealSpeed > 0.0F && revealSpeed == 0.0F);
     if (!sameOptions) {
@@ -75,8 +77,8 @@ text::RichText& RichText::refreshText(Context& context) {
         if (richText) {
             richText->setOptions(std::move(options));
         } else {
-            richText = std::make_shared<text::RichText>(std::string(markup), std::move(options), context.getTextRegistry());
-            labels = readLabels(richText->getDocument());
+            richText = std::make_shared<text::RichText>(std::string(), std::move(options), context.getTextRegistry());
+            showMarkup(markup);
         }
     }
 
@@ -85,9 +87,8 @@ text::RichText& RichText::refreshText(Context& context) {
             leftLink = richText->getDocument().links[*hoveredLink];
         }
 
-        richText->setMarkup(std::string(markup));
         hoveredLink.reset();
-        labels = readLabels(richText->getDocument());
+        showMarkup(markup);
         if (keptShare && (revealSpeed > 0.0F || visibleCharacters < 0)) {
             richText->setVisibleRatio(*keptShare);
         } else {
@@ -111,6 +112,28 @@ text::RichText& RichText::refreshText(Context& context) {
     }
 
     return *richText;
+}
+
+// The names of effects and fonts are known only here, so laying the text out finds the rest of what markup gets wrong. The next markup starts from nothing.
+void RichText::showMarkup(std::string_view markup) {
+    shownMarkup = markup;
+    try {
+        richText->setMarkup(shownMarkup);
+        static_cast<void>(richText->getLayout(0.0F));
+    } catch (const std::invalid_argument& error) {
+        core::Log::warning("A \"richText\" shows its markup as plain text: {}", error.what());
+        richText->setMarkup(text::RichText::escape(shownMarkup));
+    }
+
+    labels = readLabels(richText->getDocument());
+}
+
+text::RichTextDocument RichText::readDocument(std::string_view markup) {
+    try {
+        return text::RichText::parse(markup);
+    } catch (const std::invalid_argument&) {
+        return text::RichText::parse(text::RichText::escape(markup));
+    }
 }
 
 bool RichText::isSameMessage() const noexcept {
@@ -312,10 +335,10 @@ void RichText::showHint(Context& context, math::Vec2 origin) {
 bool RichText::describeAccessibility(Context& context, platform::AccessibilityElement& element) const {
     const std::string_view markup = context.getText(text);
     element.role = platform::AccessibilityElement::Role::Text;
-    if (richText != nullptr && richText->getMarkup() == markup) {
+    if (richText != nullptr && shownMarkup == markup) {
         element.label.assign(labels.text);
     } else {
-        element.label = readLabels(text::RichText::parse(markup)).text;
+        element.label = readLabels(readDocument(markup)).text;
     }
 
     return true;

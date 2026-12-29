@@ -23,7 +23,7 @@
 
 namespace haylen::ui {
 
-// Rich text markup in a theme font, painted by the 2D renderer inside the clip of the UI in the language of the node, lined up with the side of the UI its alignment names. Links are focusable items that report `link` when activated and `linkHover` when the pointer enters or leaves them, hints show as tooltips, and images load through the UI.
+// Rich text markup in a theme font, painted by the 2D renderer inside the clip of the UI in the language of the node, lined up with the side of the UI its alignment names. Links are focusable items that report `link` when activated and `linkHover` when the pointer enters or leaves them, hints show as tooltips, and images load through the UI. Markup that breaks its form shows as the text that it is, with its brackets, and the log says what is wrong with it, so the message of another person never stops the app.
 class RichText final : public Component {
   public:
     // The link that the person activated, as the markup names it.
@@ -83,6 +83,10 @@ class RichText final : public Component {
 
     // Makes the rich text match the properties and the theme, where only another text starts its effects and reveal over.
     [[nodiscard]] text::RichText& refreshText(Context& context);
+    void showMarkup(std::string_view markup);
+
+    // Reads the markup, or the text that it is when it breaks its form.
+    [[nodiscard]] static text::RichTextDocument readDocument(std::string_view markup);
 
     // Whether the text still names the message of the catalog that shows, so other words of it are another language or a catalog that changed.
     [[nodiscard]] bool isSameMessage() const noexcept;
@@ -103,6 +107,9 @@ class RichText final : public Component {
     bool counted = false;
     bool linked = false;
     std::shared_ptr<text::RichText> richText;
+
+    // The markup that the text shows as the app gave it.
+    std::string shownMarkup;
 
     // The message of the catalog that shows, with an empty key for a literal text.
     std::string shownKey;

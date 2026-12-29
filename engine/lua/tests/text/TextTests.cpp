@@ -378,6 +378,8 @@ TEST_F(TextTest, RegistersEffectsIconsAndFonts) {
     EXPECT_NE(lua("graphics2d.addTextEffect('wave', function() end)").find("The name \"wave\" belongs to a built-in text effect, so no other effect can take it."), std::string::npos);
     EXPECT_NE(lua("graphics2d.newRichText('[unknown]x[/unknown]')").find("The markup \"[unknown]\" is neither a tag nor a registered text effect."), std::string::npos);
 
+    EXPECT_EQ(lua("return graphics2d.escapeRichText('[b]a] ü')"), "[lb]b[rb]a[rb] ü");
+
     fixture.runLua("graphics2d.addTextEffect('broken', function(run) error('effect failed') end)");
     EXPECT_NE(lua("graphics2d.newRichText('[broken]x[/broken]'):frame()").find("effect failed"), std::string::npos);
 

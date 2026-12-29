@@ -29,6 +29,22 @@ RichTextDocument RichText::parse(std::string_view markup) {
     return MarkupParser(markup).parse();
 }
 
+std::string RichText::escape(std::string_view text) {
+    std::string markup;
+    markup.reserve(text.size());
+    for (const char letter : text) {
+        if (letter == '[') {
+            markup += "[lb]";
+        } else if (letter == ']') {
+            markup += "[rb]";
+        } else {
+            markup += letter;
+        }
+    }
+
+    return markup;
+}
+
 void RichText::validate(const RichTextOptions& value) {
     if (!value.family) {
         throw std::invalid_argument("Rich text needs a font family.");

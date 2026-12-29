@@ -72,6 +72,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.drawTextOnPath(font, text, path, style)`](#graphics2ddrawtextonpathfont-text-path-style) | Nothing | [TextPath2D](#textpath2d) |
 | [`graphics2d.drawTextOnPath(layout, path, style)`](#graphics2ddrawtextonpathlayout-path-style) | Nothing | [TextPath2D](#textpath2d) |
 | [`graphics2d.drawRichTextOnPath(markup, path, options)`](#graphics2ddrawrichtextonpathmarkup-path-options) | Nothing | [TextPath2D](#textpath2d) |
+| [`graphics2d.escapeRichText(text)`](#graphics2descaperichtexttext) | The markup that shows a text as it is | [RichText](#richtext) |
 | [`graphics2d.newRichText(markup, options)`](#graphics2dnewrichtextmarkup-options) | A laid out rich text | [RichText](#richtext) |
 | [`graphics2d.drawRichText(markup, x, y, options)`](#graphics2ddrawrichtextmarkup-x-y-options) | Nothing | [RichText](#richtext) |
 | [`graphics2d.measureRichText(markup, options)`](#graphics2dmeasurerichtextmarkup-options) | The width and height of a rich text block | [RichText](#richtext) |
@@ -4669,6 +4670,17 @@ scene.push({
 | `ligatures` | boolean | `true` | Joins letters into the ligatures of the font, like the text style option. The text of `[code]` never takes ligatures. |
 | `code` | boolean | `false` | Lays all of the text out as code, like the text of `[code]` but in the faces the markup picks, as the text style option of the same name does. |
 | `fonts` | table | none | The families or fonts that `[font=name]` tags name, as `{name = family}`, which come before the families of the [font library](graphics.md#graphicsaddfontfamilyname-family-options). A key that is not a string raises `The "fonts" option maps font names to families, so its keys must be strings.`. |
+
+### graphics2d.escapeRichText(text)
+
+Returns the markup that shows the string `text` as it is, with its brackets, so no tag in it works. Text of other people, such as a name or a message of a chat, goes through it before it joins markup of the app.
+
+```lua
+local graphics2d = require('haylen.graphics2d')
+
+local line = '[b]' .. graphics2d.escapeRichText('[gg] Ana') .. '[/b] joined.'
+print(line) -- [b][lb]gg[rb] Ana[/b] joined.
+```
 
 ### graphics2d.drawRichText(markup, x, y, options)
 

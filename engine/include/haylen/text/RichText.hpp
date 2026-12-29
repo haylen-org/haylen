@@ -28,6 +28,9 @@ class RichText final {
     // Reads markup into its paragraphs, runs and objects. Malformed markup throws `std::invalid_argument` naming the line and column of the problem.
     [[nodiscard]] static RichTextDocument parse(std::string_view markup);
 
+    // Returns the markup that shows the text as it is, with its brackets, such as the message of another player.
+    [[nodiscard]] static std::string escape(std::string_view text);
+
     // Replaces the markup, which starts the effects and the reveal again, while the markup that the text has already changes nothing. Effects must be registered by then.
     void setMarkup(std::string value);
     [[nodiscard]] const std::string& getMarkup() const noexcept {

@@ -680,7 +680,7 @@ Rich text is text with tags in square brackets:
 | `[table=3]` with `[cell bg=c border=c padding=4]` | A table of 1 to 64 columns whose cells read row by row. Columns take the width their content wants. When the table is too wide, they shrink in proportion to the room of their widest word. |
 | `[dropcap size=64 font=name color=c margin=4]W[/dropcap]` | A large first letter, three times the base size unless sized. Its capital lines up with the top of the capitals of the first line: the height of a capital H, or the ascent of a font without one. The lines whose capitals start above its foot flow around it, so a drop cap sized to span whole lines also stands on the baseline of the last of them. It must start its paragraph. |
 
-Markup may come from other people, such as the messages of a chat, so every number in it has a bound: lengths, sizes and times reach 1000000 at most, and the factors of tags inside each other multiply to at most 1000. The functions that read, lay out and draw the text raise the error of a message that breaks one, so an app builds the text of others and its first frame under `pcall` and shows a message that fails as plain text. A message that should hold no tags at all writes its brackets as `[lb]` and `[rb]`.
+Markup may come from other people, such as the messages of a chat, so every number in it has a bound: lengths, sizes and times reach 1000000 at most, and the factors of tags inside each other multiply to at most 1000. The functions that read, lay out and draw the text raise the error of a message that breaks one, so an app builds the text of others and its first frame under `pcall` and shows a message that fails as plain text. A [`richText`](../lua-api/ui.md#uirichtextproperties) of the UI does this by itself. A message that should hold no tags at all goes through `graphics2d.escapeRichText`, which writes its brackets as `[lb]` and `[rb]`.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -699,8 +699,7 @@ function Chat.read(message)
         return text
     end
 
-    local plain = message:gsub('[%[%]]', {['['] = '[lb]', [']'] = '[rb]'})
-    return Chat.build(plain)
+    return Chat.build(graphics2d.escapeRichText(message))
 end
 ```
 
@@ -1100,7 +1099,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The class `text::FontFamily` selects faces and resolves fallbacks. Its `Faces::systemFonts` takes the `text::SystemFonts` of `text::FontLibrary::getSystemFonts`, which the engine fills with the fonts of the system that the families ask for. The text plugin finds and reads them through the service `haylen.platform.SystemFonts` of the plugin contract, which the runtime of each platform provides, so a plugin can provide the fonts of the system of a platform too.
 - The class `text::Gradient` holds the 1 to 4 color stops and the angle of the `gradient` of a `text::Style`, of a run of rich text and of a `text::Layout::Look`.
 - The types `text::Direction` and `text::Alignment` set the direction and alignment of a `text::Style`. Their names, which Lua, markup and GUIs share, come from `core::EnumNames<text::Alignment>` and `core::EnumNames<text::Direction>` in the headers that declare them.
-- The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons, which plugins of any language add to through the services `haylen.text.Effects` and `haylen.text.Icons`, lays it out into a `text::Layout` and animates it.
+- The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons, which plugins of any language add to through the services `haylen.text.Effects` and `haylen.text.Icons`, lays it out into a `text::Layout` and animates it. The method `text::RichText::escape` returns the markup that shows a text as it is.
 - The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
 - The font library and the registry of an engine belong to `text::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
