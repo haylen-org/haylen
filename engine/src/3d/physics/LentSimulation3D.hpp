@@ -34,7 +34,7 @@ class LentSimulation3D final : public Simulation3DProvider {
     [[nodiscard]] bool restoreState(std::span<const std::byte> state) noexcept override;
     [[nodiscard]] std::uint64_t computeLayoutHash() noexcept override;
     [[nodiscard]] HaylenHandle addBody(const Simulation3DClient::BodyOptions& options) override;
-    void destroyBody(HaylenHandle body) noexcept override;
+    void removeBody(HaylenHandle body) noexcept override;
     [[nodiscard]] bool isBodyValid(HaylenHandle body) noexcept override;
     [[nodiscard]] Simulation3DClient::BodyOwner getBodyOwner(HaylenHandle body) noexcept override;
     void setBodyOwner(HaylenHandle body, Simulation3DClient::BodyOwner value) noexcept override;
@@ -81,7 +81,7 @@ class LentSimulation3D final : public Simulation3DProvider {
     void removeChild(HaylenHandle body, std::uint64_t index) noexcept override;
     void setChildTransform(HaylenHandle body, std::uint64_t index, const BodyTransform3D& value) override;
     [[nodiscard]] HaylenHandle addJoint(const Simulation3DClient::JointOptions& options) override;
-    void destroyJoint(HaylenHandle joint) noexcept override;
+    void removeJoint(HaylenHandle joint) noexcept override;
     [[nodiscard]] bool isJointValid(HaylenHandle joint) noexcept override;
     [[nodiscard]] Simulation3DClient::JointType getJointType(HaylenHandle joint) noexcept override;
     [[nodiscard]] Simulation3DClient::JointBodies getJointBodies(HaylenHandle joint) noexcept override;

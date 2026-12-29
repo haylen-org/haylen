@@ -3,6 +3,38 @@
   "documentation": "The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the speakers of its route, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.",
   "enums": [
     {
+      "name": "PointerPhase",
+      "documentation": "What a pointer did over the UI or over the node of a native view.",
+      "values": [
+        {"name": "down", "documentation": "It pressed."},
+        {"name": "move", "documentation": "It moved, pressed or not."},
+        {"name": "up", "documentation": "It released."},
+        {"name": "cancel", "documentation": "Its press ended without a release, such as when a layer above took it or a drag scrolled the area around the node."},
+        {"name": "wheel", "documentation": "A wheel or a trackpad scrolled under it."},
+        {"name": "enter", "documentation": "It came over the UI or the node, such as a mouse that entered the window or a pen that came near the screen."},
+        {"name": "leave", "documentation": "It left the UI or the node."}
+      ]
+    },
+    {
+      "name": "PointerDevice",
+      "documentation": "What a pointer is.",
+      "values": [
+        {"name": "mouse", "documentation": "A mouse, or what moves its cursor, such as a trackpad."},
+        {"name": "touch", "documentation": "A finger."},
+        {"name": "pen", "documentation": "A pen."}
+      ]
+    },
+    {
+      "name": "GamepadLabels",
+      "documentation": "How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.",
+      "values": [
+        {"name": "unknown", "documentation": "The layout is not known."},
+        {"name": "letters", "documentation": "Letters with A at the bottom and B on the right."},
+        {"name": "swappedLetters", "documentation": "Letters with B at the bottom and A on the right."},
+        {"name": "shapes", "documentation": "Shapes, such as a cross at the bottom."}
+      ]
+    },
+    {
       "name": "AnswerState",
       "documentation": "How the system answered a call that it may refuse.",
       "values": [
@@ -273,28 +305,6 @@
       "lua": {"module": "haylen.ui"},
       "enums": [
         {
-          "name": "PointerKind",
-          "documentation": "What a pointer did over the node of a view.",
-          "values": [
-            {"name": "down", "documentation": "The pointer went down."},
-            {"name": "move", "documentation": "The pointer moved."},
-            {"name": "up", "documentation": "The pointer went up."},
-            {"name": "cancel", "documentation": "The GUI took the pointer away, such as a drag that scrolls an area around the node, so the press ends without a release."},
-            {"name": "wheel", "documentation": "A wheel or a trackpad scrolled."},
-            {"name": "enter", "documentation": "The mouse or a pen that hovers came onto the node."},
-            {"name": "leave", "documentation": "The mouse or a pen that hovers left the node."}
-          ]
-        },
-        {
-          "name": "PointerDevice",
-          "documentation": "What the pointer is.",
-          "values": [
-            {"name": "mouse", "documentation": "The mouse, or a trackpad that moves it."},
-            {"name": "touch", "documentation": "A finger."},
-            {"name": "pen", "documentation": "A pen."}
-          ]
-        },
-        {
           "name": "FocusEntry",
           "documentation": "Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.",
           "values": [
@@ -318,7 +328,7 @@
           "name": "Pointer",
           "documentation": "A pointer over the node of a view, in framebuffer pixels from the top left of the view before the transform of its node.",
           "fields": [
-            {"name": "kind", "type": "enum<PointerKind>", "documentation": "What the pointer did."},
+            {"name": "phase", "type": "enum<PointerPhase>", "documentation": "What the pointer did."},
             {"name": "device", "type": "enum<PointerDevice>", "documentation": "What the pointer is."},
             {"name": "id", "type": "u64", "documentation": "The id of the pointer among those of its device, which is 0 for the mouse."},
             {"name": "position", "type": "vec2", "documentation": "Where the pointer is."},
@@ -760,23 +770,12 @@
       "name": "ReloadHandler",
       "documentation": "Decides how a changed file of a folder or an extension reloads in development, such as the sources of the runtime of another language, in the place of the rules of hot reload for those files.",
       "lua": {"reason": "Scripts add their handlers with `hotReload.addHandler`, which reaches hot reload through its C++ API."},
-      "enums": [
-        {
-          "name": "Change",
-          "documentation": "What the reload of a file did.",
-          "values": [
-            {"name": "inPlace", "documentation": "The file applied in place."},
-            {"name": "nextLoad", "documentation": "The next load of the file reads it."},
-            {"name": "restart", "documentation": "The file restarts the app."}
-          ]
-        }
-      ],
       "structs": [
         {
           "name": "Result",
           "documentation": "What the reload of a file did and why.",
           "fields": [
-            {"name": "change", "type": "enum<Change>", "documentation": "What the reload did."},
+            {"name": "change", "type": "enum<core.Application.Change>", "documentation": "What the reload did."},
             {"name": "reason", "type": "string", "documentation": "The sentence that tells why, which the report of the batch shows."}
           ]
         }
@@ -4295,18 +4294,6 @@
       "documentation": "The gamepads of the platform in their slots, with their buttons, sticks, triggers, motion sensors and touchpads, and their rumble. The runtime of a platform provides it where the platform reads gamepads.",
       "lua": {"module": "haylen.input"},
       "absent": "This platform reads no gamepads, so none connects, none rumbles and none runs its motion sensors.",
-      "enums": [
-        {
-          "name": "Labels",
-          "documentation": "How a gamepad labels its face buttons, by their layout.",
-          "values": [
-            {"name": "unknown", "documentation": "The layout is unknown."},
-            {"name": "letters", "documentation": "Letters with A at the bottom and B on the right."},
-            {"name": "swappedLetters", "documentation": "Letters with B at the bottom and A on the right."},
-            {"name": "shapes", "documentation": "Shapes."}
-          ]
-        }
-      ],
       "structs": [
         {
           "name": "Finger",
@@ -4324,7 +4311,7 @@
           "fields": [
             {"name": "connected", "type": "bool", "documentation": "Whether a gamepad is in the slot, which none of the other fields describe without one."},
             {"name": "name", "type": "string", "documentation": "The name of the gamepad that its system reports."},
-            {"name": "labels", "type": "enum<Labels>", "documentation": "How the gamepad labels its face buttons."},
+            {"name": "labels", "type": "enum<GamepadLabels>", "documentation": "How the gamepad labels its face buttons."},
             {"name": "vendor", "type": "u32", "documentation": "The USB vendor id of the maker of the gamepad, or 0 where its system reports none, such as the GameController framework of Apple platforms."},
             {"name": "product", "type": "u32", "documentation": "The USB product id of the gamepad, or 0 where its system reports none."},
             {"name": "buttons", "type": "list<bool>", "documentation": "Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad."},

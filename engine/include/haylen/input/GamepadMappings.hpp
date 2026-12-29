@@ -7,7 +7,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
-#include "haylen/input/GamepadLabels.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::input {
 
@@ -18,7 +18,7 @@ class GamepadMappings final {
     struct Mapping {
         std::uint32_t vendor = 0;
         std::uint32_t product = 0;
-        GamepadLabels labels = GamepadLabels::Unknown;
+        platform::GamepadLabels labels = platform::GamepadLabels::Unknown;
     };
 
     static constexpr std::uint32_t kMaxId = 0xFFFF;
@@ -27,7 +27,7 @@ class GamepadMappings final {
     core::Connection add(const Mapping& mapping, core::Lifetime owner);
 
     // The labels of the mapping added last that names a gamepad, or none.
-    [[nodiscard]] std::optional<GamepadLabels> find(std::uint16_t vendor, std::uint16_t product) const noexcept;
+    [[nodiscard]] std::optional<platform::GamepadLabels> find(std::uint16_t vendor, std::uint16_t product) const noexcept;
 
     void clear() noexcept {
         entries.clear();

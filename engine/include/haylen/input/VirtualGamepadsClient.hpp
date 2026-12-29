@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `4c1d73a84ecaebc652292452549391fbe0a7bbb60150048b0fd6702e1fb269db`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `d9e225df1fd01ff78edc9d86ea7ec46b457cdf73ffa75a13e4f1d5f0eb2be175`.
 #pragma once
 
 #include <cstdint>
@@ -9,8 +9,8 @@
 #include "haylen/contract/c/HaylenInput.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/VirtualGamepadClient.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::input {
 
@@ -23,7 +23,7 @@ class VirtualGamepadsClient final {
         static constexpr std::string_view kTypeName = "haylen.input.VirtualGamepads.Description";
 
         std::string_view name{};
-        GamepadLabels labels{};
+        haylen::platform::GamepadLabels labels{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputVirtualGamepadsDescription toC(const Description& value) noexcept {
@@ -37,7 +37,7 @@ class VirtualGamepadsClient final {
         [[nodiscard]] static Description fromC(const HaylenInputVirtualGamepadsDescription& value) noexcept {
             Description result;
             result.name = haylen::core::ContractValues::fromC(value.name);
-            result.labels = static_cast<GamepadLabels>(value.labels);
+            result.labels = static_cast<haylen::platform::GamepadLabels>(value.labels);
             result.next = value.header.next;
             return result;
         }

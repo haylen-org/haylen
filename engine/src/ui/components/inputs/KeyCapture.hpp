@@ -10,10 +10,10 @@
 #include "haylen/core/TypeBuilder.hpp"
 #include "haylen/input/ActionMap.hpp"
 #include "haylen/input/Controls.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/EngineTexts.hpp"
 #include "haylen/ui/KindBuilder.hpp"
@@ -50,7 +50,7 @@ class KeyCapture final : public Component {
     [[nodiscard]] bool describeAccessibility(Context& context, platform::AccessibilityElement& element) const override;
 
     // Writes a binding for people in English, in the case of a sentence, such as Left shift for `key:leftShift`, and a face button by the labels of the gamepad, such as Button A for `button:south` on a gamepad with letters.
-    [[nodiscard]] static std::string describeBinding(std::string_view binding, input::GamepadLabels labels);
+    [[nodiscard]] static std::string describeBinding(std::string_view binding, platform::GamepadLabels labels);
 
     [[nodiscard]] bool answersAccept() const noexcept override {
         return true;
@@ -96,13 +96,13 @@ class KeyCapture final : public Component {
     static constexpr std::string_view kEllipsis = "\xE2\x80\xA6";
 
     // Returns the key of the texts of the app that names the control of a binding, such as `haylen.ui.controls.key.leftShift`, where a face button goes by the letter or the shape on it.
-    [[nodiscard]] static std::string getTextKey(std::string_view binding, input::GamepadLabels labels);
+    [[nodiscard]] static std::string getTextKey(std::string_view binding, platform::GamepadLabels labels);
 
     // Takes the sign of an axis from the end of a name, and returns it as a text follows with it, such as ` +`, or nothing for a name without a sign.
     [[nodiscard]] static std::string takeSign(std::string& name);
     [[nodiscard]] static std::string toInnerWords(std::string label);
-    [[nodiscard]] static std::optional<std::string> getFaceLabel(std::string_view place, input::GamepadLabels labels);
-    [[nodiscard]] static input::GamepadLabels getLabels(const input::Input& devices);
+    [[nodiscard]] static std::optional<std::string> getFaceLabel(std::string_view place, platform::GamepadLabels labels);
+    [[nodiscard]] static platform::GamepadLabels getLabels(const input::Input& devices);
     void readSources(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeSources(std::string_view name) const;
     void readCancelWith(PropertyReader& reader, std::string_view name, Invalidation what);
@@ -126,7 +126,7 @@ class KeyCapture final : public Component {
     std::string bindingText;
     std::string describedValue;
     std::uint64_t describedTexts = 0;
-    input::GamepadLabels describedLabels = input::GamepadLabels::Unknown;
+    platform::GamepadLabels describedLabels = platform::GamepadLabels::Unknown;
 };
 
 } // namespace haylen::ui

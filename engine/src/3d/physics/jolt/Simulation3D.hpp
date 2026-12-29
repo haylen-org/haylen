@@ -55,7 +55,7 @@ class Simulation3D final : public physics3d::Simulation3D {
     [[nodiscard]] std::uint64_t computeLayoutHash() const override;
 
     [[nodiscard]] std::optional<BodyId> addBody(const Body3D::Options& options) override;
-    void destroyBody(BodyId id) override;
+    void removeBody(BodyId id) override;
     [[nodiscard]] bool isBodyValid(BodyId id) const noexcept override;
     [[nodiscard]] BodyOwner getBodyOwner(BodyId id) const noexcept override;
     void setBodyOwner(BodyId id, BodyOwner owner) override;
@@ -142,7 +142,7 @@ class Simulation3D final : public physics3d::Simulation3D {
     void queryBox(const math::Box3D& box, const QueryFilter& filter, std::vector<BodyId>& bodies) const override;
 
     [[nodiscard]] JointId addJoint(Joint3D::Type type, BodyId first, std::optional<BodyId> second, const Joint3D::Options& options) override;
-    void destroyJoint(JointId id) override;
+    void removeJoint(JointId id) override;
     [[nodiscard]] bool isJointValid(JointId id) const noexcept override;
     [[nodiscard]] Joint3D::Type getJointType(JointId id) const override;
     [[nodiscard]] std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId id) const override;

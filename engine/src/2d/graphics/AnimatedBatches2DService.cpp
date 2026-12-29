@@ -298,7 +298,7 @@ void AnimatedBatches2DService::draw(HaylenHandle batch, const AnimatedBatches2DC
 HaylenHandle AnimatedBatches2DService::makeStateGraphPlayer(HaylenHandle batch, std::uint32_t sprite, HaylenHandle graph, HaylenOwner owner) {
     const std::shared_ptr<AnimatedBatch2D> crowd = batches.get(batch);
     requireRange(*crowd, sprite, 1);
-    return animation::ContractStateGraphs::makePlayer(*engine, graph, std::make_shared<animation2d::BatchAnimator2D::StateGraphTarget>(shareAnimator(crowd), sprite), owner);
+    return animation::ContractStateGraphs::createPlayer(*engine, graph, std::make_shared<animation2d::BatchAnimator2D::StateGraphTarget>(shareAnimator(crowd), sprite), owner);
 }
 
 HaylenHandle AnimatedBatches2DService::getTexture(HaylenHandle batch, HaylenOwner owner) {

@@ -294,7 +294,7 @@ Scripts and plugins share graphs and players. The function `getInstance` of both
 
 ### Characters that a plugin animates
 
-A plugin with a character runtime of its own, such as one that plays the rigs of another format, takes the state graphs of the app too. It implements the interface `StateGraphTarget` for its character and hands it to `makePlayer` of `haylen.animation.StateGraphPlayers`. The player then picks the states, and the plugin plays what the states name:
+A plugin with a character runtime of its own, such as one that plays the rigs of another format, takes the state graphs of the app too. It implements the interface `StateGraphTarget` for its character and hands it to `create` of `haylen.animation.StateGraphPlayers`. The player then picks the states, and the plugin plays what the states name:
 
 - The functions `hasClip`, `canBlend` and `getDuration` tell what the character can play. The player asks for every clip of the graph as it starts, so a graph that names a missing clip fails at once with the name.
 - The function `getPlayback` tells where the clip that plays stands, which the exit shares of the transitions read.
@@ -329,7 +329,7 @@ class RigTarget final : public haylen::animation::StateGraphTargetProvider {
 };
 
 void RigPlugin::addWalker(HaylenHandle graph) {
-    walker = haylen::animation::StateGraphPlayersClient(playersObject).makePlayer(graph, target.getClient(), owner);
+    walker = haylen::animation::StateGraphPlayersClient(playersObject).create(owner, {.graph = graph, .target = target.getClient()});
 }
 ```
 

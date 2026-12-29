@@ -49,7 +49,7 @@ void Gamepads::read(const Record& record, input::GamepadState& state) {
     const std::optional<std::uint16_t> vendor = GamepadVendors::findInBrowserId(record.id);
     state.connected = true;
     state.name.assign(record.id);
-    state.labels = vendor ? GamepadVendors::getLabels(*vendor) : input::GamepadLabels::Unknown;
+    state.labels = vendor ? GamepadVendors::getLabels(*vendor) : GamepadLabels::Unknown;
     state.vendor = vendor.value_or(0);
     state.product = GamepadVendors::findProductInBrowserId(record.id).value_or(0);
 

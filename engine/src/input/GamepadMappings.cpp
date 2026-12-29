@@ -25,7 +25,7 @@ core::Connection GamepadMappings::add(const Mapping& mapping, core::Lifetime own
 }
 
 // The mapping added last that names a gamepad answers, whether it names its product or its whole maker.
-std::optional<GamepadLabels> GamepadMappings::find(std::uint16_t vendor, std::uint16_t product) const noexcept {
+std::optional<platform::GamepadLabels> GamepadMappings::find(std::uint16_t vendor, std::uint16_t product) const noexcept {
     if (vendor == 0) {
         return std::nullopt;
     }

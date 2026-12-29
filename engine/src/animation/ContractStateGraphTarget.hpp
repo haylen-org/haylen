@@ -14,7 +14,7 @@
 
 namespace haylen::animation {
 
-// A character that a plugin animates by itself, which the players of `StateGraphPlayers.makePlayer` play on until the owner of the target ends.
+// A character that a plugin animates by itself, which the players of `StateGraphPlayers.create` play on until the owner of the target ends.
 class ContractStateGraphTarget final : public StateGraphPlayer::Target {
   public:
     ContractStateGraphTarget(StateGraphTargetClient target, core::Lifetime owner);

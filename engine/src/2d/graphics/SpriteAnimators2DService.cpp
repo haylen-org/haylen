@@ -206,7 +206,7 @@ void SpriteAnimators2DService::getPoints(HaylenHandle animator, std::uint64_t tr
 }
 
 HaylenHandle SpriteAnimators2DService::makeStateGraphPlayer(HaylenHandle animator, HaylenHandle graph, HaylenOwner owner) {
-    return animation::ContractStateGraphs::makePlayer(*engine, graph, std::make_shared<animation2d::SpriteAnimator2D::StateGraphTarget>(animators.get(animator)), owner);
+    return animation::ContractStateGraphs::createPlayer(*engine, graph, std::make_shared<animation2d::SpriteAnimator2D::StateGraphTarget>(animators.get(animator)), owner);
 }
 
 void SpriteAnimators2DService::listen(HaylenHandle animator, animation2d::SpriteAnimators2DClient::Event event, HaylenCallback heard, HaylenOwner owner) {

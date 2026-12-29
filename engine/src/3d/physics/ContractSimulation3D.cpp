@@ -125,8 +125,8 @@ std::optional<Simulation3D::BodyId> ContractSimulation3D::addBody(const Body3D::
     return id;
 }
 
-void ContractSimulation3D::destroyBody(BodyId id) {
-    client.destroyBody(id);
+void ContractSimulation3D::removeBody(BodyId id) {
+    client.removeBody(id);
     forgetBody(id);
 }
 
@@ -388,8 +388,8 @@ Simulation3D::JointId ContractSimulation3D::addJoint(Joint3D::Type type, BodyId 
     return core::ContractError::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
 }
 
-void ContractSimulation3D::destroyJoint(JointId id) {
-    client.destroyJoint(id);
+void ContractSimulation3D::removeJoint(JointId id) {
+    client.removeJoint(id);
 }
 
 bool ContractSimulation3D::isJointValid(JointId id) const noexcept {

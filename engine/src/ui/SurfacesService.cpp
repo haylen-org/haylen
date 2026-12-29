@@ -172,10 +172,10 @@ Surface::Options SurfacesService::toOptions(const SurfacesClient::Options& optio
 
 // The phases and the devices of the contract have the names of those of the UI.
 PointerEvent SurfacesService::toPointer(const LayerClient::Pointer& pointer) {
-    using Phases = core::EnumNames<LayerClient::PointerPhase>;
-    using Devices = core::EnumNames<LayerClient::PointerDevice>;
+    using Phases = core::EnumNames<platform::PointerPhase>;
+    using Devices = core::EnumNames<platform::PointerDevice>;
     if (!Phases::indexOf(pointer.phase) || !Devices::indexOf(pointer.device)) {
-        throw core::ContractError(HAYLEN_RESULT_INVALID, "A pointer of a surface needs a phase and a device of \"haylen.ui.Layer\".");
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A pointer of a surface needs a phase, such as \"down\", and a device, such as \"mouse\".");
     }
 
     const PointerEvent::Kind kind = core::EnumNames<PointerEvent::Kind>::fromName(Phases::name(pointer.phase)).value();

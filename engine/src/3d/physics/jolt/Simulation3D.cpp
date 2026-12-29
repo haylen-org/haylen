@@ -421,7 +421,7 @@ void Simulation3D::setCharacterBodyShape(BodyId id, std::shared_ptr<const physic
 // The joints and the contacts of the body end with it, as they do for a body that the world destroys.
 void Simulation3D::releaseCharacterBody(BodyId id) {
     wakeInside(getReach(id));
-    joints.destroyJointsOf(id);
+    joints.removeJointsOf(id);
     recorder.removeBody(id);
     getRecord(id) = {};
 }
@@ -579,7 +579,7 @@ std::optional<Simulation3D::BodyId> Simulation3D::addBody(const Body3D::Options&
 }
 
 // The body leaves the simulation before its joints go, so it does not wake with the bodies that they held.
-void Simulation3D::destroyBody(BodyId id) {
+void Simulation3D::removeBody(BodyId id) {
     const std::optional<JPH::AABox> reach = getReach(id);
     recorder.removeBody(id);
     JPH::BodyInterface& interface = system.GetBodyInterfaceNoLock();
@@ -588,7 +588,7 @@ void Simulation3D::destroyBody(BodyId id) {
         interface.RemoveBody(body);
     }
 
-    joints.destroyJointsOf(id);
+    joints.removeJointsOf(id);
     interface.DestroyBody(body);
     getRecord(id) = {};
     wakeInside(reach);
@@ -1248,7 +1248,7 @@ Simulation3D::JointId Simulation3D::addJoint(Joint3D::Type type, BodyId first, s
     return joints.create(type, first, second, options);
 }
 
-void Simulation3D::destroyJoint(JointId id) {
+void Simulation3D::removeJoint(JointId id) {
     joints.destroy(id);
 }
 

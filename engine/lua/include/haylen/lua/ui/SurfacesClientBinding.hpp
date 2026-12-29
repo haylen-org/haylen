@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dfe4c5f07b7fe431e7fb9521c3b1f126b080d4608d7542c949f6713a67d95d37`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8c1c7feaa05b8f811fd2a63dbf3a4dbc78015927e05c254b47fb093c9d45ed68`.
 #pragma once
 
 #include <array>
@@ -11,6 +11,8 @@
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
+#include "haylen/platform/PointerDevice.hpp"
+#include "haylen/platform/PointerPhase.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/SurfacesClient.hpp"
 
@@ -236,9 +238,9 @@ class SurfacesClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LayerClient::Pointer result;
-        haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::ui::LayerClient::PointerPhase>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::platform::PointerPhase>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::ui::LayerClient::PointerDevice>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::PointerDevice>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "scroll", [&] { result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         return result;

@@ -2472,8 +2472,8 @@ class HaylenNativeViewsLink {
         this.link.callPage("nativeViews.setParams", [id, params]);
     }
 
-    pointer(id, kind, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers) {
-        this.link.callPage("nativeViews.pointer", [id, kind, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers]);
+    pointer(id, phase, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers) {
+        this.link.callPage("nativeViews.pointer", [id, phase, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers]);
     }
 
     key(id, key, down, repeat, modifiers) {

@@ -135,7 +135,7 @@ void NativeViews::PageView::setParams(std::string_view params) noexcept {
 
 void NativeViews::PageView::pointer(const NativeViewClient::Pointer& pointer) {
     const int modifiers = toBits(pointer.modifiers);
-    haylen_js_native_view_pointer(static_cast<double>(id), static_cast<int>(pointer.kind), static_cast<int>(pointer.device), static_cast<double>(pointer.id), pointer.position.x, pointer.position.y, static_cast<int>(pointer.button), pointer.scroll.x, pointer.scroll.y, pointer.precise ? 1 : 0, modifiers);
+    haylen_js_native_view_pointer(static_cast<double>(id), static_cast<int>(pointer.phase), static_cast<int>(pointer.device), static_cast<double>(pointer.id), pointer.position.x, pointer.position.y, static_cast<int>(pointer.button), pointer.scroll.x, pointer.scroll.y, pointer.precise ? 1 : 0, modifiers);
 }
 
 void NativeViews::PageView::key(const NativeViewClient::Key& key) {

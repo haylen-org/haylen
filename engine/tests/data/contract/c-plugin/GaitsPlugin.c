@@ -195,6 +195,7 @@ static HaylenResult gaitsPlayOnPuppet(void* self, HaylenError* error) {
     const HaylenAnimationStateGraphPlayersTable* players = (const HaylenAnimationStateGraphPlayersTable*)state->players.table;
     const HaylenObject puppet = {&target, state};
     HaylenAnimationStateGraphsOptions options;
+    HaylenAnimationStateGraphPlayersOptions playing;
     HaylenHandle graph = 0;
     HaylenHandle player = 0;
     HaylenResult result = HAYLEN_RESULT_OK;
@@ -206,7 +207,11 @@ static HaylenResult gaitsPlayOnPuppet(void* self, HaylenError* error) {
         return result;
     }
 
-    result = players->makePlayer(state->players.self, graph, puppet, state->owner, &player, error);
+    memset(&playing, 0, sizeof playing);
+    playing.header.type = HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_OPTIONS_TYPE;
+    playing.graph = graph;
+    playing.target = puppet;
+    result = players->create(state->players.self, state->owner, &playing, &player, error);
     return result == HAYLEN_RESULT_OK ? gaitsKeep(state, player, error) : result;
 }
 

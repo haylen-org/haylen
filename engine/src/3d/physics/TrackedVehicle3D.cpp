@@ -62,7 +62,7 @@ void TrackedVehicle3D::destroy() noexcept {
     world.removeHelper(*this);
     ending.disconnect();
     motion.reset();
-    world.changeSimulation().destroyBody(body.getId());
+    world.changeSimulation().removeBody(body.getId());
     world.forgetBody(body.getId());
     lifetime.end();
 }

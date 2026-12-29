@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `d15495186a3ec3c81894bf1a552326ed78f5f9513e92f5e9579dfc4a9e7989fe`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `65c39fb33286ae7154c8ef04ade9da20b0b715a8869c0480712ad8d98d4ce718`.
 #pragma once
 
 #include <array>
@@ -1526,8 +1526,8 @@ class Simulation3DClient final {
         if (table->addBody == nullptr) {
             return "the function \"addBody\"";
         }
-        if (table->destroyBody == nullptr) {
-            return "the function \"destroyBody\"";
+        if (table->removeBody == nullptr) {
+            return "the function \"removeBody\"";
         }
         if (table->isBodyValid == nullptr) {
             return "the function \"isBodyValid\"";
@@ -1682,7 +1682,7 @@ class Simulation3DClient final {
         if (const auto found = haylen::core::ContractCapabilities::find("mutableCompounds", capabilities.mutableCompounds, {{"getChildCount", table->getChildCount != nullptr}, {"addChild", table->addChild != nullptr}, {"removeChild", table->removeChild != nullptr}, {"setChildTransform", table->setChildTransform != nullptr}})) {
             return found;
         }
-        if (const auto found = haylen::core::ContractCapabilities::find("joints", capabilities.joints, {{"addJoint", table->addJoint != nullptr}, {"destroyJoint", table->destroyJoint != nullptr}, {"isJointValid", table->isJointValid != nullptr}, {"getJointType", table->getJointType != nullptr}, {"getJointBodies", table->getJointBodies != nullptr}, {"isJointEnabled", table->isJointEnabled != nullptr}, {"enableJoint", table->enableJoint != nullptr}, {"disableJoint", table->disableJoint != nullptr}, {"getJointPriority", table->getJointPriority != nullptr}, {"setJointPriority", table->setJointPriority != nullptr}, {"getJointLoad", table->getJointLoad != nullptr}, {"getJointValue", table->getJointValue != nullptr}, {"setJointValue", table->setJointValue != nullptr}, {"setJointLimits", table->setJointLimits != nullptr}, {"getLimitSpring", table->getLimitSpring != nullptr}, {"setLimitSpring", table->setLimitSpring != nullptr}, {"getJointMotor", table->getJointMotor != nullptr}, {"setJointMotor", table->setJointMotor != nullptr}, {"collectJoints", table->collectJoints != nullptr}})) {
+        if (const auto found = haylen::core::ContractCapabilities::find("joints", capabilities.joints, {{"addJoint", table->addJoint != nullptr}, {"removeJoint", table->removeJoint != nullptr}, {"isJointValid", table->isJointValid != nullptr}, {"getJointType", table->getJointType != nullptr}, {"getJointBodies", table->getJointBodies != nullptr}, {"isJointEnabled", table->isJointEnabled != nullptr}, {"enableJoint", table->enableJoint != nullptr}, {"disableJoint", table->disableJoint != nullptr}, {"getJointPriority", table->getJointPriority != nullptr}, {"setJointPriority", table->setJointPriority != nullptr}, {"getJointLoad", table->getJointLoad != nullptr}, {"getJointValue", table->getJointValue != nullptr}, {"setJointValue", table->setJointValue != nullptr}, {"setJointLimits", table->setJointLimits != nullptr}, {"getLimitSpring", table->getLimitSpring != nullptr}, {"setLimitSpring", table->setLimitSpring != nullptr}, {"getJointMotor", table->getJointMotor != nullptr}, {"setJointMotor", table->setJointMotor != nullptr}, {"collectJoints", table->collectJoints != nullptr}})) {
             return found;
         }
         if (const auto found = haylen::core::ContractCapabilities::find("jointDrives", capabilities.jointDrives, {{"getTargetRotation", table->getTargetRotation != nullptr}, {"setTargetRotation", table->setTargetRotation != nullptr}, {"getTargetAngularVelocity", table->getTargetAngularVelocity != nullptr}, {"setTargetAngularVelocity", table->setTargetAngularVelocity != nullptr}, {"getJointAxis", table->getJointAxis != nullptr}, {"setJointAxis", table->setJointAxis != nullptr}})) {
@@ -1813,8 +1813,8 @@ class Simulation3DClient final {
         return result;
     }
 
-    void destroyBody(HaylenHandle body) const noexcept {
-        table->destroyBody(self, body);
+    void removeBody(HaylenHandle body) const noexcept {
+        table->removeBody(self, body);
     }
 
     [[nodiscard]] bool isBodyValid(HaylenHandle body) const noexcept {
@@ -2135,11 +2135,11 @@ class Simulation3DClient final {
         return result;
     }
 
-    void destroyJoint(HaylenHandle joint) const noexcept {
-        if (table->destroyJoint == nullptr) {
+    void removeJoint(HaylenHandle joint) const noexcept {
+        if (table->removeJoint == nullptr) {
             return;
         }
-        table->destroyJoint(self, joint);
+        table->removeJoint(self, joint);
     }
 
     [[nodiscard]] bool isJointValid(HaylenHandle joint) const noexcept {

@@ -52,8 +52,8 @@ std::uint32_t VirtualGamepadsService::getGamepad(HaylenHandle gamepad) {
 }
 
 // A plugin of another language hands the labels as a number, which names labels only within the names of the labels.
-bool VirtualGamepadsService::isKnown(input::GamepadLabels labels) noexcept {
-    return core::EnumNames<input::GamepadLabels>::indexOf(labels).has_value();
+bool VirtualGamepadsService::isKnown(platform::GamepadLabels labels) noexcept {
+    return core::EnumNames<platform::GamepadLabels>::indexOf(labels).has_value();
 }
 
 // The buttons and axes past the end of the lists of the plugin are up and at 0.

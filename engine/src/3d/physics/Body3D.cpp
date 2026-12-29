@@ -184,7 +184,7 @@ void Body3D::destroy() {
     }
 
     requireOwnBody();
-    world->changeSimulation().destroyBody(id);
+    world->changeSimulation().removeBody(id);
     world->forgetBody(id);
 }
 

@@ -49,7 +49,7 @@ void SessionsService::getSupport(RuntimeClient::Mode mode, HaylenOwner owner, Ha
     // clang-format off
     callbacks.begin(answered, *owners, owner, [&](HaylenHandle pending) {
         const auto done = [this, pending](const platform::SystemAnswer& answer) {
-            const auto state = core::ContractEnums::convert<RuntimeClient::SupportState>(answer.state, "answer");
+            const auto state = core::ContractEnums::convert<platform::AnswerState>(answer.state, "answer");
             callbacks.answer(pending, RuntimeClient::Support{.state = state, .reason = answer.message});
         };
         xr->getSupport(core::ContractEnums::check(mode, "mode"), owners->toLifetime(owner), done);

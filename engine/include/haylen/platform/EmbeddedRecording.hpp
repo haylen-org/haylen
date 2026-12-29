@@ -10,8 +10,8 @@
 
 #include "haylen/core/Json.hpp"
 #include "haylen/input/Controls.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::core {
 class JsonReader;
@@ -27,7 +27,7 @@ class EmbeddedRecording final {
         std::size_t slot = 0;
         bool connected = false;
         std::string name{};
-        input::GamepadLabels labels = input::GamepadLabels::Unknown;
+        platform::GamepadLabels labels = platform::GamepadLabels::Unknown;
         std::array<bool, input::Controls::kGamepadButtonCount> buttons{};
         std::array<bool, input::Controls::kGamepadButtonCount> pressed{};
         std::array<float, input::Controls::kGamepadAxisCount> axes{};

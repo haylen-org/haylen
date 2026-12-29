@@ -6,9 +6,9 @@
 #include <string>
 
 #include "haylen/input/Controls.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/MotionState.hpp"
 #include "haylen/input/TouchpadFinger.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::input {
 
@@ -16,7 +16,7 @@ namespace haylen::input {
 struct GamepadState {
     bool connected = false;
     std::string name{};
-    GamepadLabels labels = GamepadLabels::Unknown;
+    platform::GamepadLabels labels = platform::GamepadLabels::Unknown;
     // The USB ids of the maker and the product, 0 where the system of the gamepad reports none.
     std::uint16_t vendor = 0;
     std::uint16_t product = 0;

@@ -18,16 +18,6 @@
           ]
         },
         {
-          "name": "SupportState",
-          "documentation": "Whether the runtime runs a mode, in the vocabulary of the answers of the system.",
-          "values": [
-            {"name": "granted", "documentation": "The runtime opens sessions of the mode."},
-            {"name": "prompt", "documentation": "The runtime opens sessions of the mode once the person agrees, such as a browser that asks inside a gesture of the person."},
-            {"name": "denied", "documentation": "The person or the system refused sessions of the mode to the app."},
-            {"name": "unsupported", "documentation": "The runtime has no sessions of the mode, such as a device without a headset."}
-          ]
-        },
-        {
           "name": "ActionType",
           "documentation": "What an action of the app reads.",
           "values": [
@@ -43,7 +33,7 @@
           "documentation": "Whether the runtime runs a mode, which stays valid while the callback runs.",
           "failure": {"state": "state", "states": ["denied", "unsupported"], "message": "reason"},
           "fields": [
-            {"name": "state", "type": "enum<SupportState>", "documentation": "Whether the runtime runs the mode."},
+            {"name": "state", "type": "enum<platform.AnswerState>", "documentation": "Whether the runtime runs the mode."},
             {"name": "reason", "type": "string", "documentation": "The sentence that says why the runtime does not grant the mode and what the person or the developer can do, or an empty text for `granted`."}
           ]
         },

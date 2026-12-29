@@ -27,7 +27,7 @@ GamepadsClient::Pads ContractGamepads::Pads::write(std::span<const input::Gamepa
         const math::Vec3 acceleration{motion.acceleration[0], motion.acceleration[1], motion.acceleration[2]};
         const math::Vec3 rotationRate{motion.rotationRate[0], motion.rotationRate[1], motion.rotationRate[2]};
         const math::Quat attitude{.x = motion.attitude[0], .y = motion.attitude[1], .z = motion.attitude[2], .w = motion.attitude[3]};
-        pads[index] = GamepadsClient::Pad::toC({.connected = state.connected, .name = state.name, .labels = ContractGamepads::write(state.labels), .vendor = state.vendor, .product = state.product, .buttons = state.buttons, .presses = state.presses, .axes = state.axes, .sensors = slot.sensors, .readings = slot.readings, .acceleration = acceleration, .rotationRate = rotationRate, .attitude = attitude, .fingers = slot.fingers});
+        pads[index] = GamepadsClient::Pad::toC({.connected = state.connected, .name = state.name, .labels = state.labels, .vendor = state.vendor, .product = state.product, .buttons = state.buttons, .presses = state.presses, .axes = state.axes, .sensors = slot.sensors, .readings = slot.readings, .acceleration = acceleration, .rotationRate = rotationRate, .attitude = attitude, .fingers = slot.fingers});
     }
 
     return {.slots = std::span<const HaylenPlatformGamepadsPad>(pads.data(), count)};
@@ -44,7 +44,7 @@ void ContractGamepads::read(const GamepadsClient::Pads& pads, std::span<input::G
         const GamepadsClient::Pad pad = GamepadsClient::Pad::fromC(pads.slots[index]);
         state.connected = pad.connected;
         state.name.assign(pad.name);
-        state.labels = read(pad.labels);
+        state.labels = pad.labels;
         state.vendor = static_cast<std::uint16_t>(pad.vendor);
         state.product = static_cast<std::uint16_t>(pad.product);
 
@@ -90,16 +90,6 @@ input::GamepadMotion::Sensors ContractGamepads::read(std::span<const bool> value
     }
 
     return sensors;
-}
-
-GamepadsClient::Labels ContractGamepads::write(input::GamepadLabels value) noexcept {
-    static_assert(static_cast<GamepadsClient::Labels>(input::GamepadLabels::Unknown) == GamepadsClient::Labels::Unknown && static_cast<GamepadsClient::Labels>(input::GamepadLabels::Letters) == GamepadsClient::Labels::Letters);
-    static_assert(static_cast<GamepadsClient::Labels>(input::GamepadLabels::SwappedLetters) == GamepadsClient::Labels::SwappedLetters && static_cast<GamepadsClient::Labels>(input::GamepadLabels::Shapes) == GamepadsClient::Labels::Shapes);
-    return static_cast<GamepadsClient::Labels>(value);
-}
-
-input::GamepadLabels ContractGamepads::read(GamepadsClient::Labels value) noexcept {
-    return static_cast<input::GamepadLabels>(value);
 }
 
 } // namespace haylen::platform

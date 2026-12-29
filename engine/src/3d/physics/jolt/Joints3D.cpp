@@ -392,7 +392,7 @@ void Joints3D::destroy(JointId id) {
     }
 }
 
-void Joints3D::destroyJointsOf(BodyId body) {
+void Joints3D::removeJointsOf(BodyId body) {
     for (std::size_t index = 0; index < records.size(); ++index) {
         const Record& record = records[index];
         if (record.constraint != nullptr && (record.first == body || record.second == body)) {

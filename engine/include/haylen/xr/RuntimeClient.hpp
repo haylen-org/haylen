@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `878672f150b66a91dc0e284f443ef91085209ca15e02b0aa4f68b07452f792dc`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `4a63b307911fb0a27cc90b2ee184b5f3d3955ce06dafb8d28a3a4a4620ab9870`.
 #pragma once
 
 #include <array>
@@ -11,6 +11,7 @@
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
 #include "haylen/core/EnumTable.hpp"
+#include "haylen/platform/AnswerState.hpp"
 #include "haylen/xr/SessionClient.hpp"
 #include "haylen/xr/TrackingClient.hpp"
 
@@ -26,14 +27,6 @@ class RuntimeClient final {
         ImmersiveAr,
     };
 
-    // Whether the runtime runs a mode, in the vocabulary of the answers of the system.
-    enum class SupportState : std::uint32_t {
-        Granted,
-        Prompt,
-        Denied,
-        Unsupported,
-    };
-
     // What an action of the app reads.
     enum class ActionType : std::uint32_t {
         Button,
@@ -46,7 +39,7 @@ class RuntimeClient final {
         static constexpr std::uint64_t kType = HAYLEN_XR_RUNTIME_SUPPORT_TYPE;
         static constexpr std::string_view kTypeName = "haylen.xr.Runtime.Support";
 
-        RuntimeClient::SupportState state{};
+        haylen::platform::AnswerState state{};
         std::string_view reason{};
         const HaylenStruct* next = nullptr;
 
@@ -60,7 +53,7 @@ class RuntimeClient final {
         }
         [[nodiscard]] static Support fromC(const HaylenXrRuntimeSupport& value) noexcept {
             Support result;
-            result.state = static_cast<RuntimeClient::SupportState>(value.state);
+            result.state = static_cast<haylen::platform::AnswerState>(value.state);
             result.reason = haylen::core::ContractValues::fromC(value.reason);
             result.next = value.header.next;
             return result;
@@ -194,10 +187,6 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::xr::RuntimeClient::Mode> : EnumTable<haylen::xr::RuntimeClient::Mode> {
     static constexpr std::array<Entry, 3> kNames{{{"inline", Value::Inline}, {"immersiveVr", Value::ImmersiveVr}, {"immersiveAr", Value::ImmersiveAr}}};
-};
-
-template <> struct EnumNames<haylen::xr::RuntimeClient::SupportState> : EnumTable<haylen::xr::RuntimeClient::SupportState> {
-    static constexpr std::array<Entry, 4> kNames{{{"granted", Value::Granted}, {"prompt", Value::Prompt}, {"denied", Value::Denied}, {"unsupported", Value::Unsupported}}};
 };
 
 template <> struct EnumNames<haylen::xr::RuntimeClient::ActionType> : EnumTable<haylen::xr::RuntimeClient::ActionType> {

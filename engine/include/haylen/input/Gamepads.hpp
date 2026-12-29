@@ -17,9 +17,9 @@
 #include "haylen/core/FailureList.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/input/Controls.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 
 namespace haylen::input {
@@ -32,7 +32,7 @@ class Gamepads final {
     // A virtual gamepad: its name and labels, which the app reads as those of a gamepad, and what runs the rumbles that the app sends it, which may be empty.
     struct Virtual {
         std::string name;
-        GamepadLabels labels = GamepadLabels::Unknown;
+        platform::GamepadLabels labels = platform::GamepadLabels::Unknown;
         std::function<void(float low, float high, float seconds)> rumble;
     };
 

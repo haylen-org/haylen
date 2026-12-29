@@ -10,7 +10,7 @@ LayerClient::Pointer ContractInput::toPointer(const PointerEvent& event) noexcep
     return {
         .phase = toPhase(event.kind),
         .id = event.id,
-        .device = static_cast<LayerClient::PointerDevice>(event.device),
+        .device = static_cast<platform::PointerDevice>(event.device),
         .position = event.position,
         .scroll = event.scroll,
     };
@@ -30,25 +30,25 @@ LayerClient::Action ContractInput::toAction(const ActionEvent& event) noexcept {
     return {.action = static_cast<LayerClient::NavigationAction>(event.action), .down = event.down, .cancelled = event.cancelled};
 }
 
-LayerClient::PointerPhase ContractInput::toPhase(PointerEvent::Kind kind) noexcept {
+platform::PointerPhase ContractInput::toPhase(PointerEvent::Kind kind) noexcept {
     switch (kind) {
     case PointerEvent::Kind::Down:
-        return LayerClient::PointerPhase::Down;
+        return platform::PointerPhase::Down;
     case PointerEvent::Kind::Move:
-        return LayerClient::PointerPhase::Move;
+        return platform::PointerPhase::Move;
     case PointerEvent::Kind::Up:
-        return LayerClient::PointerPhase::Up;
+        return platform::PointerPhase::Up;
     case PointerEvent::Kind::Cancel:
-        return LayerClient::PointerPhase::Cancel;
+        return platform::PointerPhase::Cancel;
     case PointerEvent::Kind::Wheel:
-        return LayerClient::PointerPhase::Wheel;
+        return platform::PointerPhase::Wheel;
     case PointerEvent::Kind::Enter:
-        return LayerClient::PointerPhase::Enter;
+        return platform::PointerPhase::Enter;
     case PointerEvent::Kind::Leave:
-        return LayerClient::PointerPhase::Leave;
+        return platform::PointerPhase::Leave;
     }
 
-    return LayerClient::PointerPhase::Move;
+    return platform::PointerPhase::Move;
 }
 
 std::uint32_t ContractInput::toModifiers(const input::KeyModifiers& modifiers) noexcept {

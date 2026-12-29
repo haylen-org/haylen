@@ -161,7 +161,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
     // The object of a node of the shelf kind: whether its switch is on and the phases of the pointers it heard.
     struct Shelf {
         bool on = false;
-        std::vector<LayerClient::PointerPhase> phases;
+        std::vector<platform::PointerPhase> phases;
     };
 
     // A kind of nodes that lays its children out in a row from the end to the start, as a plugin lays out a container of its own.
@@ -324,7 +324,7 @@ class UiServicesTest : public ::testing::Test, public test::UiFixture {
 
         static constexpr math::Color kColor{0.9F, 0.3F, 0.1F, 1.0F};
         math::Rect2D area;
-        std::vector<LayerClient::PointerPhase> phases;
+        std::vector<platform::PointerPhase> phases;
         bool takesActions = false;
         int draws = 0;
     };
@@ -980,8 +980,8 @@ TEST_F(UiServicesTest, AddsALayerThatTakesThePointerAndPaints) {
 
     click(cover.area.getCenter());
     EXPECT_EQ(countEvents("play:click"), 0U);
-    EXPECT_TRUE(std::ranges::find(cover.phases, LayerClient::PointerPhase::Down) != cover.phases.end());
-    EXPECT_TRUE(std::ranges::find(cover.phases, LayerClient::PointerPhase::Up) != cover.phases.end());
+    EXPECT_TRUE(std::ranges::find(cover.phases, platform::PointerPhase::Down) != cover.phases.end());
+    EXPECT_TRUE(std::ranges::find(cover.phases, platform::PointerPhase::Up) != cover.phases.end());
 
     layers.remove(handle);
     EXPECT_EQ(resultOf([&] { layers.remove(handle); }), HAYLEN_RESULT_STALE);

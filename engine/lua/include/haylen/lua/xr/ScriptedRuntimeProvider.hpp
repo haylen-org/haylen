@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f6dbaa15d172c8ef84f292cfc154ba7ca1a36b17ec31b7b15e726f4fae889601`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `fc63ab44b9b51d65ff91e2b0b59b940dac84342b6f4b1499d43738056c3cf928`.
 #pragma once
 
 #include <array>
@@ -16,6 +16,7 @@
 #include "haylen/lua/ScriptedProvider.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/xr/ScriptedSessionProvider.hpp"
+#include "haylen/platform/AnswerState.hpp"
 #include "haylen/xr/RuntimeClient.hpp"
 #include "haylen/xr/RuntimeProvider.hpp"
 #include "haylen/xr/SessionClient.hpp"
@@ -149,7 +150,7 @@ class ScriptedRuntimeProvider final : public haylen::xr::RuntimeProvider, public
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::xr::RuntimeClient::Support result;
-        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::xr::RuntimeClient::SupportState>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "state", [&] { result.state = haylen::lua::Stack::read<haylen::platform::AnswerState>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "reason", [&] { result.reason = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

@@ -63,7 +63,7 @@ final class NativeDemoIslandView: NSObject, HaylenView {
     }
 
     func pointer(_ event: [String: Any]) {
-        if event["kind"] as? String == "up" {
+        if event["phase"] as? String == "up" {
             tap()
         }
     }

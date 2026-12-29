@@ -238,7 +238,7 @@ core::Json EmbeddedRecording::writeGamepad(const Gamepad& gamepad) {
     }
 
     object["name"] = gamepad.name;
-    object["labels"] = core::EnumNames<input::GamepadLabels>::name(gamepad.labels);
+    object["labels"] = core::EnumNames<GamepadLabels>::name(gamepad.labels);
     object["buttons"] = writeButtons(gamepad.buttons);
     object["pressed"] = writeButtons(gamepad.pressed);
     object["axes"] = core::Json::array();
@@ -261,7 +261,7 @@ EmbeddedRecording::Gamepad EmbeddedRecording::readGamepad(const core::JsonReader
     }
 
     gamepad.name = reader.at("name").readText();
-    gamepad.labels = reader.at("labels").readName<input::GamepadLabels>();
+    gamepad.labels = reader.at("labels").readName<GamepadLabels>();
     gamepad.buttons = readButtons(reader.at("buttons"));
     gamepad.pressed = readButtons(reader.at("pressed"));
     const core::JsonReader axes = reader.at("axes").requireList();

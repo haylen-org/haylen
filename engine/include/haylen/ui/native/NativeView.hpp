@@ -152,7 +152,6 @@ class NativeView final : public Component {
     // The common properties of a native view, which keeps out of the order of the focus unless the app makes it `focusable`.
     [[nodiscard]] static CommonProperties makeDefaults();
 
-    [[nodiscard]] static platform::NativeViewClient::PointerKind convert(PointerEvent::Kind kind) noexcept;
     [[nodiscard]] static platform::NativeViewClient::Modifiers convert(input::KeyModifiers modifiers) noexcept;
 
     [[nodiscard]] std::array<float, 4> getCornerRadii(const math::Rect2D& bounds, bool rightToLeft) const noexcept;

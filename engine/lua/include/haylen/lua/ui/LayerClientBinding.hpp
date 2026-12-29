@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7b6adfc3ab6ed90d9ec9889af0658e6cc6404d6cb9c8417cfb9aa5ddebd8172a`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `743c8224938869a7c1a77d64a327d9a7974e2ec1b8b2b4f1cc20ae99d14f3ae0`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,8 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/ui/ScriptedPainterProvider.hpp"
+#include "haylen/platform/PointerDevice.hpp"
+#include "haylen/platform/PointerPhase.hpp"
 #include "haylen/ui/LayerClient.hpp"
 #include "haylen/ui/PainterClient.hpp"
 
@@ -135,9 +137,9 @@ class LayerClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LayerClient::Pointer result;
-        haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::ui::LayerClient::PointerPhase>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::platform::PointerPhase>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::ui::LayerClient::PointerDevice>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::PointerDevice>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "scroll", [&] { result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         return result;

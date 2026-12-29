@@ -14,12 +14,12 @@
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/input/GamepadButton.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Gamepads.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/VirtualGamepadProvider.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::input {
@@ -49,7 +49,7 @@ class GamepadsTest : public ::testing::Test {
     }
 
     [[nodiscard]] HaylenHandle addRemote() {
-        return virtualGamepads.add(remote.getClient(), {.name = "Remote", .labels = GamepadLabels::Shapes}, owner);
+        return virtualGamepads.add(remote.getClient(), {.name = "Remote", .labels = platform::GamepadLabels::Shapes}, owner);
     }
 
     [[nodiscard]] const Input& input() const {
@@ -94,7 +94,7 @@ TEST_F(GamepadsTest, ReadsAVirtualGamepadNextToTheGamepadsOfThePlatform) {
     const GamepadState& pad = input().getGamepad(1);
     EXPECT_TRUE(pad.connected);
     EXPECT_EQ(pad.name, "Remote");
-    EXPECT_EQ(pad.labels, GamepadLabels::Shapes);
+    EXPECT_EQ(pad.labels, platform::GamepadLabels::Shapes);
     EXPECT_TRUE(input().isGamepadDown(1, GamepadButton::South));
     EXPECT_FALSE(input().isGamepadDown(1, GamepadButton::East));
     EXPECT_FLOAT_EQ(pad.axes[0], -0.5F);
@@ -147,7 +147,7 @@ TEST_F(GamepadsTest, HearsATapThatAPluginWroteBetweenTwoFrames) {
 TEST_F(GamepadsTest, StopsEveryGamepadWhenOneOfThemFails) {
     Gamepads& gamepads = engine->getService<Gamepads>();
     // clang-format off
-    static_cast<void>(gamepads.add({.name = "Broken", .labels = GamepadLabels::Unknown, .rumble = [](float low, float, float) {
+    static_cast<void>(gamepads.add({.name = "Broken", .labels = platform::GamepadLabels::Unknown, .rumble = [](float low, float, float) {
         if (low == 0.0F) {
             throw std::runtime_error("The motors of the test do not stop.");
         }
@@ -172,7 +172,7 @@ TEST_F(GamepadsTest, RefusesAStateOutsideTheGamepadAndLeavesWithItsOwner) {
     EXPECT_EQ(resultOf([&] { virtualGamepads.write(id, {.buttons = {}, .axes = outside}); }), HAYLEN_RESULT_INVALID);
     const std::array<bool, 16> buttons{};
     EXPECT_EQ(resultOf([&] { virtualGamepads.write(id, {.buttons = buttons, .axes = {}}); }), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(resultOf([&] { virtualGamepads.add(remote.getClient(), {.name = "Odd", .labels = static_cast<GamepadLabels>(9)}, owner); }), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(resultOf([&] { virtualGamepads.add(remote.getClient(), {.name = "Odd", .labels = static_cast<platform::GamepadLabels>(9)}, owner); }), HAYLEN_RESULT_INVALID);
 
     fixture.frames(1);
     EXPECT_EQ(input().getGamepad(0).name, "Remote");

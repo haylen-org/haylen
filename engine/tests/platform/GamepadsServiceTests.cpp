@@ -8,11 +8,11 @@
 #include <vector>
 
 #include "haylen/input/GamepadButton.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/input/MotionSensor.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 #include "platform/ContractGamepads.hpp"
 #include "platform/GamepadsService.hpp"
@@ -49,7 +49,7 @@ class GamepadsServiceTest : public ::testing::Test {
 
     // A controller with shapes on its face buttons, a stick and a trigger held, every motion sensor with its readings and a finger on its touchpad.
     [[nodiscard]] static input::GamepadState makeController() {
-        input::GamepadState state{.connected = true, .name = "Wireless Controller", .labels = input::GamepadLabels::Shapes};
+        input::GamepadState state{.connected = true, .name = "Wireless Controller", .labels = GamepadLabels::Shapes};
         state.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
         state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadRight)] = true;
         state.presses[static_cast<std::size_t>(input::GamepadButton::South)] = 3;

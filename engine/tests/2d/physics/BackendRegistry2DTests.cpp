@@ -128,7 +128,7 @@ class BackendRegistry2DTest : public ::testing::Test {
                 shapes.push_back({.shape = options.shape, .material = options.material, .filter = options.filter, .sensor = options.sensor, .events = options.events});
                 return transforms.size();
             }
-            void destroyBody(BodyId) override {
+            void removeBody(BodyId) override {
                 throw std::logic_error(kUnused);
             }
             [[nodiscard]] bool isBodyValid(BodyId id) const noexcept override {
@@ -255,7 +255,7 @@ class BackendRegistry2DTest : public ::testing::Test {
             [[nodiscard]] JointId addJoint(Joint2D::Type, BodyId, std::optional<BodyId>, const Joint2D::Options&) override {
                 throw std::logic_error(kUnused);
             }
-            void destroyJoint(JointId) override {
+            void removeJoint(JointId) override {
                 throw std::logic_error(kUnused);
             }
             [[nodiscard]] bool isJointValid(JointId) const noexcept override {

@@ -105,8 +105,8 @@ HaylenHandle LentSimulation2D::addBody(const Simulation2DClient::BodyOptions& op
     return core::ContractError::asInvalidResult([this, &received] { return simulation->addBody(received); });
 }
 
-void LentSimulation2D::destroyBody(HaylenHandle body) noexcept {
-    simulation->destroyBody(body);
+void LentSimulation2D::removeBody(HaylenHandle body) noexcept {
+    simulation->removeBody(body);
 }
 
 bool LentSimulation2D::isBodyValid(HaylenHandle body) noexcept {
@@ -297,8 +297,8 @@ HaylenHandle LentSimulation2D::addJoint(const Simulation2DClient::JointOptions& 
     return core::ContractError::asInvalidResult([this, type, &options, second, &received] { return simulation->addJoint(type, options.first, second, received); });
 }
 
-void LentSimulation2D::destroyJoint(HaylenHandle joint) noexcept {
-    simulation->destroyJoint(joint);
+void LentSimulation2D::removeJoint(HaylenHandle joint) noexcept {
+    simulation->removeJoint(joint);
 }
 
 bool LentSimulation2D::isJointValid(HaylenHandle joint) noexcept {

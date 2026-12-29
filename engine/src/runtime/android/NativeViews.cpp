@@ -119,8 +119,8 @@ void NativeViews::finishFrame() {
 
 std::string NativeViews::describe(const NativeViewClient::Pointer& pointer) const {
     core::Json event = describe(pointer.modifiers);
-    event["kind"] = core::EnumNames<NativeViewClient::PointerKind>::name(pointer.kind);
-    event["device"] = core::EnumNames<NativeViewClient::PointerDevice>::name(pointer.device);
+    event["phase"] = core::EnumNames<PointerPhase>::name(pointer.phase);
+    event["device"] = core::EnumNames<PointerDevice>::name(pointer.device);
     event["id"] = pointer.id;
     event["x"] = pointer.position.x;
     event["y"] = pointer.position.y;

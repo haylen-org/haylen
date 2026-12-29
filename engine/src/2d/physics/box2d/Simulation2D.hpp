@@ -64,7 +64,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     [[nodiscard]] std::uint64_t computeLayoutHash() const override;
 
     [[nodiscard]] BodyId addBody(const Body2D::Options& options) override;
-    void destroyBody(BodyId id) override;
+    void removeBody(BodyId id) override;
     [[nodiscard]] bool isBodyValid(BodyId id) const noexcept override;
     [[nodiscard]] std::size_t getBodySlot(BodyId id) const noexcept override;
     [[nodiscard]] Body2D::Type getBodyType(BodyId id) const override;
@@ -113,7 +113,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     [[nodiscard]] math::Vec2 toWorldVector(BodyId id, math::Vec2 local) const override;
 
     [[nodiscard]] JointId addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) override;
-    void destroyJoint(JointId id) override;
+    void removeJoint(JointId id) override;
     [[nodiscard]] bool isJointValid(JointId id) const noexcept override;
     [[nodiscard]] Joint2D::Type getJointType(JointId id) const override;
     [[nodiscard]] std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId id) const override;

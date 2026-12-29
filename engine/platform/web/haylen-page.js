@@ -5063,7 +5063,7 @@ class HaylenNativeViews {
     static kModes = ["layered", "texture", "stream"];
     static kInteractions = ["cooperative", "nativeFirst", "none"];
     static kEvents = { ready: 0, failed: 1, preferredSize: 2, focused: 3, blurred: 4, focusNext: 5, focusPrevious: 6, plugin: 7 };
-    static kPointerKinds = ["down", "move", "up", "cancel", "wheel", "enter", "leave"];
+    static kPointerPhases = ["down", "move", "up", "cancel", "wheel", "enter", "leave"];
     static kPointerDevices = ["mouse", "touch", "pen"];
     static kPointerButtons = ["left", "right", "middle", "back", "forward"];
     static kForwarded = ["pointerdown", "pointermove", "pointerup", "pointercancel", "pointerover", "pointerout", "pointerenter", "pointerleave", "wheel"];
@@ -5430,8 +5430,8 @@ class HaylenNativeViews {
     }
 
     // The pointer, the keys and the text of a view of the `stream` mode, which the GUI takes over the picture of the view, with positions in framebuffer pixels from the top left of the view.
-    pointer(id, kind, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers) {
-        const event = { kind: HaylenNativeViews.kPointerKinds[kind], device: HaylenNativeViews.kPointerDevices[device], id: pointerId, x, y, button: HaylenNativeViews.kPointerButtons[button], scrollX, scrollY, precise, ...HaylenNativeViews.readModifiers(modifiers) };
+    pointer(id, phase, device, pointerId, x, y, button, scrollX, scrollY, precise, modifiers) {
+        const event = { phase: HaylenNativeViews.kPointerPhases[phase], device: HaylenNativeViews.kPointerDevices[device], id: pointerId, x, y, button: HaylenNativeViews.kPointerButtons[button], scrollX, scrollY, precise, ...HaylenNativeViews.readModifiers(modifiers) };
         this.takeInput(id, "pointer", (view) => view.pointer?.(event));
     }
 

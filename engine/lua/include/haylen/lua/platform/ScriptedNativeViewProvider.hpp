@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2c59b4a46347062db4b06543eb14130b1e31c94ed11e63c907f0632815e12d28`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8437bd2064388a682ec1d8960230990f85fc32f78993f4e830545f6c05b9316a`.
 #pragma once
 
 #include <cstddef>
@@ -193,8 +193,8 @@ class ScriptedNativeViewProvider final : public haylen::platform::NativeViewProv
 
     static void pushPlatformNativeViewPointer(lua_State* L, const haylen::platform::NativeViewClient::Pointer& value) {
         lua_createtable(L, 0, 8);
-        haylen::lua::Stack::push(L, value.kind);
-        lua_setfield(L, -2, "kind");
+        haylen::lua::Stack::push(L, value.phase);
+        lua_setfield(L, -2, "phase");
         haylen::lua::Stack::push(L, value.device);
         lua_setfield(L, -2, "device");
         haylen::lua::Stack::push(L, value.id);

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `2a4b401fad7fae8c665a95b6ad560cd91c21a40fca464ddd81108998db2397c6`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `a4dd0bbe56e5c58652e4770ffa498b2cf79b4d607a97b5f2c84da4f0f518f584`.
 #pragma once
 
 #include <array>
@@ -15,13 +15,39 @@
 
 namespace haylen::animation {
 
-// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
+// The client of the service `haylen.animation.StateGraphPlayers`, which calls the table of its provider. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `create` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
 class StateGraphPlayersClient final {
   public:
     // What a player reports.
     enum class Event : std::uint32_t {
         StateChanged,
         Update,
+    };
+
+    // What a player of a state graph is made of.
+    struct Options {
+        static constexpr std::uint64_t kType = HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.animation.StateGraphPlayers.Options";
+
+        HaylenHandle graph{};
+        StateGraphTargetClient target{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenAnimationStateGraphPlayersOptions toC(const Options& value) noexcept {
+            HaylenAnimationStateGraphPlayersOptions result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.graph = value.graph;
+            result.target = value.target.getObject();
+            return result;
+        }
+        [[nodiscard]] static Options fromC(const HaylenAnimationStateGraphPlayersOptions& value) noexcept {
+            Options result;
+            result.graph = value.graph;
+            result.target = StateGraphTargetClient(value.target);
+            result.next = value.header.next;
+            return result;
+        }
     };
 
     // Where a player stands.
@@ -100,11 +126,12 @@ class StateGraphPlayersClient final {
         return {table, self};
     }
 
-    [[nodiscard]] HaylenHandle makePlayer(HaylenHandle graph, StateGraphTargetClient target, HaylenOwner owner) const {
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const StateGraphPlayersClient::Options& options) const {
+        const HaylenAnimationStateGraphPlayersOptions optionsValue = StateGraphPlayersClient::Options::toC(options);
         HaylenHandle result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->makePlayer(self, graph, target.getObject(), owner, &result, failure.getError());
-        failure.check(code, kName, "makePlayer");
+        const HaylenResult code = table->create(self, owner, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "create");
         return result;
     }
 

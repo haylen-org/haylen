@@ -5,10 +5,10 @@
 
 #include "haylen/contract/c/HaylenPlatform.h"
 #include "haylen/input/Controls.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/GamepadMotion.hpp"
 #include "haylen/input/GamepadState.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 
 namespace haylen::platform {
@@ -39,9 +39,6 @@ class ContractGamepads final {
 
     [[nodiscard]] static Sensors write(const input::GamepadMotion::Sensors& value) noexcept;
     [[nodiscard]] static input::GamepadMotion::Sensors read(std::span<const bool> value) noexcept;
-
-    [[nodiscard]] static GamepadsClient::Labels write(input::GamepadLabels value) noexcept;
-    [[nodiscard]] static input::GamepadLabels read(GamepadsClient::Labels value) noexcept;
 };
 
 } // namespace haylen::platform

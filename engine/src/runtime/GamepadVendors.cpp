@@ -7,9 +7,9 @@
 
 namespace haylen::platform {
 
-input::GamepadLabels GamepadVendors::getLabels(std::uint16_t vendor) noexcept {
-    const auto found = std::ranges::find(kVendors, vendor, &std::pair<std::uint16_t, input::GamepadLabels>::first);
-    return found == kVendors.end() ? input::GamepadLabels::Unknown : found->second;
+GamepadLabels GamepadVendors::getLabels(std::uint16_t vendor) noexcept {
+    const auto found = std::ranges::find(kVendors, vendor, &std::pair<std::uint16_t, GamepadLabels>::first);
+    return found == kVendors.end() ? GamepadLabels::Unknown : found->second;
 }
 
 std::optional<std::uint16_t> GamepadVendors::findInBrowserId(std::string_view id) noexcept {

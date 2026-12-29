@@ -16,7 +16,6 @@
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/input/GamepadAxis.hpp"
 #include "haylen/input/GamepadButton.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
 #include "haylen/lua/Options.hpp"
@@ -25,6 +24,7 @@
 #include "haylen/lua/Table.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/Userdata.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::input {
@@ -44,7 +44,7 @@ std::uint64_t VirtualGamepadBinding::requireGamepad(lua_State* L) {
 
 // Adds a gamepad with `addGamepad({name, labels, onRumble, owner})`, which the app reads as a gamepad from the next frame on, where `onRumble(low, high, seconds)` hears the rumbles that the app sends it and the end of the owner removes it.
 int VirtualGamepadBinding::addGamepad(lua_State* L) {
-    haylen::input::Gamepads::Virtual gamepad{.name = "Virtual Gamepad", .labels = haylen::input::GamepadLabels::Unknown, .rumble = {}};
+    haylen::input::Gamepads::Virtual gamepad{.name = "Virtual Gamepad", .labels = haylen::platform::GamepadLabels::Unknown, .rumble = {}};
     const std::optional<lua::Options> fields = lua::Options::find(L, 1, {kAddOptions});
     if (fields) {
         fields->read("name", gamepad.name);

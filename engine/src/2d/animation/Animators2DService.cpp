@@ -65,7 +65,7 @@ void Animators2DService::readPose(std::uint64_t tree, std::uint64_t node, Animat
 }
 
 HaylenHandle Animators2DService::makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, std::string_view layer, HaylenOwner owner) {
-    return animation::ContractStateGraphs::makePlayer(getEngine(), graph, std::make_shared<Animator2D::StateGraphTarget>(find(tree, node), std::string(layer)), owner);
+    return animation::ContractStateGraphs::createPlayer(getEngine(), graph, std::make_shared<Animator2D::StateGraphTarget>(find(tree, node), std::string(layer)), owner);
 }
 
 std::shared_ptr<const nodes::ComponentType> Animators2DService::getAnimatorType() const {

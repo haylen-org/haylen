@@ -215,7 +215,7 @@ void Articulation3D::destroy() noexcept {
         }
 
         if (link.isValid()) {
-            world.changeSimulation().destroyBody(link.getId());
+            world.changeSimulation().removeBody(link.getId());
             world.forgetBody(link.getId());
         }
     }

@@ -15,12 +15,12 @@
 #include "haylen/input/ControlKind.hpp"
 #include "haylen/input/DeviceProvider.hpp"
 #include "haylen/input/DevicesClient.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/Input.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/platform/System.hpp"
 #include "haylen/platform/SystemInfo.hpp"
 #include "support/LuaFixture.hpp"
@@ -221,7 +221,7 @@ TEST_F(InputTest, RecognizesTheGesturesOfTheApp) {
 
 // A set of glyphs of the app answers the pictures of the controls that it knows, with the labels of the gamepad that the prompt names.
 TEST_F(InputTest, FindsTheGlyphsOfTheControls) {
-    fixture.device().setGamepad(1, {.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes});
+    fixture.device().setGamepad(1, {.connected = true, .name = "Pad", .labels = haylen::platform::GamepadLabels::Shapes});
     fixture.frames(1);
     // clang-format off
     lua(R"(
@@ -991,7 +991,7 @@ TEST_F(InputTest, AMapOfAScriptComesBackFromThePluginThatKeptIt) {
 
 // The mapping added last that names a gamepad by the USB ids of its maker and product gives it its labels, before the labels that its system reports, until the mapping is removed.
 TEST_F(InputTest, MappingsNameTheFaceButtonsOfGamepadsByTheirUsbIds) {
-    fixture.device().setGamepad(0, {.connected = true, .name = "Arcade Stick", .labels = haylen::input::GamepadLabels::Letters, .vendor = 0x2DC8, .product = 0x3106});
+    fixture.device().setGamepad(0, {.connected = true, .name = "Arcade Stick", .labels = haylen::platform::GamepadLabels::Letters, .vendor = 0x2DC8, .product = 0x3106});
     fixture.device().setGamepad(1, {.connected = true, .name = "Other Stick", .vendor = 0x2DC8, .product = 0x0001});
     lua("maker = input.addGamepadMapping({vendor = 0x2DC8, labels = 'swappedLetters'}) product = input.addGamepadMapping({vendor = 0x2DC8, product = 0x3106, labels = 'shapes'})");
     fixture.frames(1);
@@ -1012,7 +1012,7 @@ TEST_F(InputTest, MappingsNameTheFaceButtonsOfGamepadsByTheirUsbIds) {
 }
 
 TEST_F(InputTest, RumblesGamepadsAndNamesTheirFaceButtons) {
-    haylen::input::GamepadState pad{.connected = true, .name = "Pad", .labels = haylen::input::GamepadLabels::Shapes};
+    haylen::input::GamepadState pad{.connected = true, .name = "Pad", .labels = haylen::platform::GamepadLabels::Shapes};
     fixture.device().setGamepad(1, pad);
     fixture.device().setGamepad(2, {.connected = true, .name = "Other"});
     fixture.frames(1);

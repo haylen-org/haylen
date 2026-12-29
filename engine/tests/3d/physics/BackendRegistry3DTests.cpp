@@ -95,7 +95,7 @@ class BackendRegistry3DTest : public ::testing::Test {
             [[nodiscard]] std::optional<BodyId> addBody(const Body3D::Options&) override {
                 throw std::logic_error(kNoBodies);
             }
-            void destroyBody(BodyId) override {
+            void removeBody(BodyId) override {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] bool isBodyValid(BodyId) const noexcept override {
@@ -349,7 +349,7 @@ class BackendRegistry3DTest : public ::testing::Test {
             [[nodiscard]] JointId addJoint(Joint3D::Type, BodyId, std::optional<BodyId>, const Joint3D::Options&) override {
                 throw std::logic_error(kNoBodies);
             }
-            void destroyJoint(JointId) override {
+            void removeJoint(JointId) override {
                 throw std::logic_error(kNoBodies);
             }
             [[nodiscard]] Joint3D::Type getJointType(JointId) const override {

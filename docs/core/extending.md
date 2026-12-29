@@ -1080,7 +1080,7 @@ class DustSimulation final : public haylen::physics2d::Simulation2DProvider {
         return grain.handle;
     }
 
-    void destroyBody(HaylenHandle body) noexcept override {
+    void removeBody(HaylenHandle body) noexcept override {
         at(body).alive = false;
     }
 
@@ -1396,7 +1396,7 @@ class DustSimulation final : public haylen::physics3d::Simulation3DProvider {
         return grain.handle;
     }
 
-    void destroyBody(HaylenHandle body) noexcept override {
+    void removeBody(HaylenHandle body) noexcept override {
         at(body).handle = 0;
     }
 

@@ -58,7 +58,7 @@ class SmallBackend2DTest : public ::testing::Test {
             alive = true;
             return kBody;
         }
-        void destroyBody(HaylenHandle) noexcept override {
+        void removeBody(HaylenHandle) noexcept override {
             alive = false;
         }
         [[nodiscard]] bool isBodyValid(HaylenHandle body) noexcept override {

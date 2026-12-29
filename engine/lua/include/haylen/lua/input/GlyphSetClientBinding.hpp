@@ -1,14 +1,14 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a16ea227e025ce47789de6f967f2f5a07a48df8a95f168505c4907718111ee13`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `19496c4b25252c4e3afc961a5aabc4157eab0b478cb2832455f5eb28e6434e42`.
 #pragma once
 
 #include <array>
 #include <lua.hpp>
 
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/GlyphSetClient.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ContractValues.hpp"
 #include "haylen/lua/Stack.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::lua::input {
 
@@ -46,7 +46,7 @@ class GlyphSetClientBinding final {
         haylen::input::GlyphSetClient::Request result;
         haylen::lua::ContractValues::readField(L, table, "binding", [&] { result.binding = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "gamepad", [&] { result.gamepad = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "labels", [&] { result.labels = haylen::lua::Stack::read<haylen::input::GamepadLabels>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "labels", [&] { result.labels = haylen::lua::Stack::read<haylen::platform::GamepadLabels>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "gamepadName", [&] { result.gamepadName = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }

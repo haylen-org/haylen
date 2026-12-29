@@ -44,7 +44,7 @@ template <typename T> T Runtime::readName(std::string_view name) {
 void Runtime::getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback done) {
     core::ContractCallback answer(done);
     if (!onPage) {
-        const haylen::xr::RuntimeClient::Support support{.state = haylen::xr::RuntimeClient::SupportState::Unsupported, .reason = kWorkerReason};
+        const haylen::xr::RuntimeClient::Support support{.state = haylen::platform::AnswerState::Unsupported, .reason = kWorkerReason};
         answer.invoke(haylen::xr::RuntimeClient::Support::toC(support).header);
         return;
     }
@@ -85,7 +85,7 @@ void Runtime::answer(std::uint64_t question, std::string_view state, std::string
 
     const core::ContractCallback done = std::move(found->second);
     questions.erase(found);
-    const haylen::xr::RuntimeClient::Support support{.state = readName<haylen::xr::RuntimeClient::SupportState>(state), .reason = reason};
+    const haylen::xr::RuntimeClient::Support support{.state = readName<haylen::platform::AnswerState>(state), .reason = reason};
     done.invoke(haylen::xr::RuntimeClient::Support::toC(support).header);
 }
 

@@ -1499,7 +1499,7 @@
           "fields": [
             {
               "name": "phase",
-              "type": "enum<PointerPhase>",
+              "type": "enum<platform.PointerPhase>",
               "documentation": "What the pointer did."
             },
             {
@@ -1509,7 +1509,7 @@
             },
             {
               "name": "device",
-              "type": "enum<PointerDevice>",
+              "type": "enum<platform.PointerDevice>",
               "documentation": "The device of the pointer."
             },
             {
@@ -1578,58 +1578,6 @@
         }
       ],
       "enums": [
-        {
-          "name": "PointerPhase",
-          "documentation": "What a pointer did.",
-          "values": [
-            {
-              "name": "down",
-              "documentation": "It pressed."
-            },
-            {
-              "name": "move",
-              "documentation": "It moved, pressed or not."
-            },
-            {
-              "name": "up",
-              "documentation": "It released."
-            },
-            {
-              "name": "cancel",
-              "documentation": "Its press ended without a release, such as when a layer above took it."
-            },
-            {
-              "name": "wheel",
-              "documentation": "A wheel or a trackpad scrolled under it."
-            },
-            {
-              "name": "enter",
-              "documentation": "It came over the UI, such as a mouse that entered the window or a pen that came near the screen."
-            },
-            {
-              "name": "leave",
-              "documentation": "It left the UI."
-            }
-          ]
-        },
-        {
-          "name": "PointerDevice",
-          "documentation": "The device of a pointer.",
-          "values": [
-            {
-              "name": "mouse",
-              "documentation": "A mouse or a trackpad."
-            },
-            {
-              "name": "touch",
-              "documentation": "A finger."
-            },
-            {
-              "name": "pen",
-              "documentation": "A pen."
-            }
-          ]
-        },
         {
           "name": "Modifier",
           "documentation": "The bits of the modifier keys held with a key.",

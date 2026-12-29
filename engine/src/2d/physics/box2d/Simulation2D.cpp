@@ -672,7 +672,7 @@ Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
     try {
         BodyParts2D(*this, id).build();
     } catch (...) {
-        destroyBody(id);
+        removeBody(id);
         throw;
     }
 
@@ -680,7 +680,7 @@ Simulation2D::BodyId Simulation2D::addBody(const Body2D::Options& options) {
     return id;
 }
 
-void Simulation2D::destroyBody(BodyId id) {
+void Simulation2D::removeBody(BodyId id) {
     b2DestroyBody(b2LoadBodyId(id));
     std::erase_if(droppingBodies, [id](const DroppingBody& dropping) { return dropping.body == id; });
     std::erase_if(heldVelocities, [id](const HeldVelocity& held) { return held.body == id; });
@@ -1226,7 +1226,7 @@ Simulation2D::JointId Simulation2D::addJoint(Joint2D::Type type, BodyId first, s
     return id;
 }
 
-void Simulation2D::destroyJoint(JointId id) {
+void Simulation2D::removeJoint(JointId id) {
     b2DestroyJoint(b2LoadJointId(id));
     targetJoints.erase(id);
     forgetFriction(id);

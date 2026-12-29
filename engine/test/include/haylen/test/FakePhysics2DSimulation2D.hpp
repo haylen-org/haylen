@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7c4fd7e6cb7bc3e01e65c37a6cb93fbe3d0281b741ea3017d7b855a03952918d`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `049e8651b5e7b94813805f7420b728595c065abe7204884f0f863470455a1ae8`.
 #pragma once
 
 #include <functional>
@@ -29,7 +29,7 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<bool(std::span<const std::byte> state)> restoreState;
         std::function<std::uint64_t()> computeLayoutHash;
         std::function<HaylenHandle(const haylen::physics2d::Simulation2DClient::BodyOptions& options)> addBody;
-        std::function<void(HaylenHandle body)> destroyBody;
+        std::function<void(HaylenHandle body)> removeBody;
         std::function<bool(HaylenHandle body)> isBodyValid;
         std::function<std::uint64_t(HaylenHandle body)> getBodySlot;
         std::function<haylen::physics2d::Simulation2DClient::BodyType(HaylenHandle body)> getBodyType;
@@ -71,7 +71,7 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         std::function<haylen::math::Vec2(HaylenHandle body, haylen::math::Vec2 point)> toLocalPoint;
         std::function<haylen::math::Vec2(HaylenHandle body, haylen::math::Vec2 local)> toWorldVector;
         std::function<HaylenHandle(const haylen::physics2d::Simulation2DClient::JointOptions& options)> addJoint;
-        std::function<void(HaylenHandle joint)> destroyJoint;
+        std::function<void(HaylenHandle joint)> removeJoint;
         std::function<bool(HaylenHandle joint)> isJointValid;
         std::function<haylen::physics2d::Simulation2DClient::JointType(HaylenHandle joint)> getJointType;
         std::function<haylen::physics2d::Simulation2DClient::JointBodies(HaylenHandle joint)> getJointBodies;
@@ -241,10 +241,10 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return {};
     }
 
-    void destroyBody(HaylenHandle body) noexcept override {
-        calls.emplace_back("destroyBody");
-        if (answers.destroyBody) {
-            answers.destroyBody(body);
+    void removeBody(HaylenHandle body) noexcept override {
+        calls.emplace_back("removeBody");
+        if (answers.removeBody) {
+            answers.removeBody(body);
         }
     }
 
@@ -577,13 +577,13 @@ class FakePhysics2DSimulation2D final : public haylen::physics2d::Simulation2DPr
         return haylen::physics2d::Simulation2DProvider::addJoint(options);
     }
 
-    void destroyJoint(HaylenHandle joint) noexcept override {
-        calls.emplace_back("destroyJoint");
-        if (answers.destroyJoint) {
-            answers.destroyJoint(joint);
+    void removeJoint(HaylenHandle joint) noexcept override {
+        calls.emplace_back("removeJoint");
+        if (answers.removeJoint) {
+            answers.removeJoint(joint);
             return;
         }
-        haylen::physics2d::Simulation2DProvider::destroyJoint(joint);
+        haylen::physics2d::Simulation2DProvider::removeJoint(joint);
     }
 
     [[nodiscard]] bool isJointValid(HaylenHandle joint) noexcept override {

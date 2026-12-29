@@ -3844,7 +3844,7 @@
           }
         },
         {
-          "name": "destroyBody",
+          "name": "removeBody",
           "documentation": "Destroys a body with its joints.",
           "thread": "any",
           "errors": [],
@@ -4789,7 +4789,7 @@
           }
         },
         {
-          "name": "destroyJoint",
+          "name": "removeJoint",
           "documentation": "Destroys a joint, with the gears and the racks and pinions that follow it.",
           "capability": "joints",
           "thread": "any",

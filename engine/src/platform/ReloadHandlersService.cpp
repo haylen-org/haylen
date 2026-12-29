@@ -33,11 +33,11 @@ ReloadHandlersService::ContractHandler::Result ReloadHandlersService::ContractHa
     const ReloadHandlerClient::Result answer = client.reload(path);
     std::string reason(answer.reason);
     switch (answer.change) {
-    case ReloadHandlerClient::Change::InPlace:
+    case core::ApplicationClient::Change::InPlace:
         return {.change = HotReloadPlugin::Change::InPlace, .reason = std::move(reason)};
-    case ReloadHandlerClient::Change::NextLoad:
+    case core::ApplicationClient::Change::NextLoad:
         return {.change = HotReloadPlugin::Change::NextLoad, .reason = std::move(reason)};
-    case ReloadHandlerClient::Change::Restart:
+    case core::ApplicationClient::Change::Restart:
         return {.change = HotReloadPlugin::Change::Restart, .reason = std::move(reason)};
     }
 

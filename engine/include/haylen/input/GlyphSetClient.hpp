@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `61b403fae418770c24d159ecde3747a1af249a537aa114f95494357e4f434ba1`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `ec58fee9dfac5e9debce1e345841d17dae16121d9fe3f2e4f0cbbb952c290a76`.
 #pragma once
 
 #include <cstdint>
@@ -8,7 +8,7 @@
 #include "haylen/contract/c/HaylenInput.h"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/input/GamepadLabels.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::input {
 
@@ -22,7 +22,7 @@ class GlyphSetClient final {
 
         std::string_view binding{};
         std::uint32_t gamepad{};
-        GamepadLabels labels{};
+        haylen::platform::GamepadLabels labels{};
         std::string_view gamepadName{};
         const HaylenStruct* next = nullptr;
 
@@ -40,7 +40,7 @@ class GlyphSetClient final {
             Request result;
             result.binding = haylen::core::ContractValues::fromC(value.binding);
             result.gamepad = value.gamepad;
-            result.labels = static_cast<GamepadLabels>(value.labels);
+            result.labels = static_cast<haylen::platform::GamepadLabels>(value.labels);
             result.gamepadName = haylen::core::ContractValues::fromC(value.gamepadName);
             result.next = value.header.next;
             return result;

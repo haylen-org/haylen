@@ -21,6 +21,7 @@
 #include "haylen/ui/paint/PaintContext.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/ResolvedStyle.hpp"
+#include "ui/ContractInput.hpp"
 #include "ui/Widgets.hpp"
 #include "ui/native/NativeViewCompositor.hpp"
 #include "ui/native/PlatformView.hpp"
@@ -90,8 +91,8 @@ void NativeView::handlePointer(InputContext&, const PointerEvent& event) {
     }
 
     platform::NativeViewClient::Pointer pointer;
-    pointer.kind = convert(event.kind);
-    pointer.device = convert<platform::NativeViewClient::PointerDevice>(event.device);
+    pointer.phase = ContractInput::toPhase(event.kind);
+    pointer.device = convert<platform::PointerDevice>(event.device);
     pointer.id = event.id;
     pointer.button = convert<platform::EventQueueClient::MouseButton>(event.button);
     pointer.scroll = event.scroll;
@@ -451,28 +452,6 @@ std::array<float, 4> NativeView::getCornerRadii(const math::Rect2D& bounds, bool
 
 bool NativeView::showsPicture() const noexcept {
     return isShowingView() && platformView->getPicture().isValid();
-}
-
-platform::NativeViewClient::PointerKind NativeView::convert(PointerEvent::Kind kind) noexcept {
-    using Kind = platform::NativeViewClient::PointerKind;
-    switch (kind) {
-    case PointerEvent::Kind::Down:
-        return Kind::Down;
-    case PointerEvent::Kind::Move:
-        return Kind::Move;
-    case PointerEvent::Kind::Up:
-        return Kind::Up;
-    case PointerEvent::Kind::Cancel:
-        return Kind::Cancel;
-    case PointerEvent::Kind::Wheel:
-        return Kind::Wheel;
-    case PointerEvent::Kind::Enter:
-        return Kind::Enter;
-    case PointerEvent::Kind::Leave:
-        return Kind::Leave;
-    }
-
-    return Kind::Move;
 }
 
 platform::NativeViewClient::Modifiers NativeView::convert(input::KeyModifiers modifiers) noexcept {

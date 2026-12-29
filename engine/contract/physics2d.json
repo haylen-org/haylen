@@ -2182,7 +2182,7 @@
           }
         },
         {
-          "name": "destroyBody",
+          "name": "removeBody",
           "documentation": "Destroys a body with its joints.",
           "thread": "any",
           "errors": [],
@@ -3063,7 +3063,7 @@
           }
         },
         {
-          "name": "destroyJoint",
+          "name": "removeJoint",
           "documentation": "Destroys a joint.",
           "capability": "joints",
           "thread": "any",

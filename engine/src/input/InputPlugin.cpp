@@ -229,7 +229,7 @@ void InputPlugin::readGamepads(core::Engine& owner) {
     gamepadMotion.update(owner.getAppState() != core::Engine::AppState::Background);
     gamepads.update(gamepadStates);
     for (input::GamepadState& state : gamepadStates) {
-        if (const std::optional<input::GamepadLabels> labels = input.getGamepadMappings().find(state.vendor, state.product)) {
+        if (const std::optional<platform::GamepadLabels> labels = input.getGamepadMappings().find(state.vendor, state.product)) {
             state.labels = *labels;
         }
     }

@@ -46,7 +46,7 @@ class LentSimulation2D final : public Simulation2DProvider {
     [[nodiscard]] bool restoreState(std::span<const std::byte> state) noexcept override;
     [[nodiscard]] std::uint64_t computeLayoutHash() noexcept override;
     [[nodiscard]] HaylenHandle addBody(const Simulation2DClient::BodyOptions& options) override;
-    void destroyBody(HaylenHandle body) noexcept override;
+    void removeBody(HaylenHandle body) noexcept override;
     [[nodiscard]] bool isBodyValid(HaylenHandle body) noexcept override;
     [[nodiscard]] std::uint64_t getBodySlot(HaylenHandle body) noexcept override;
     [[nodiscard]] Simulation2DClient::BodyType getBodyType(HaylenHandle body) noexcept override;
@@ -88,7 +88,7 @@ class LentSimulation2D final : public Simulation2DProvider {
     [[nodiscard]] math::Vec2 toLocalPoint(HaylenHandle body, math::Vec2 point) noexcept override;
     [[nodiscard]] math::Vec2 toWorldVector(HaylenHandle body, math::Vec2 local) noexcept override;
     [[nodiscard]] HaylenHandle addJoint(const Simulation2DClient::JointOptions& options) override;
-    void destroyJoint(HaylenHandle joint) noexcept override;
+    void removeJoint(HaylenHandle joint) noexcept override;
     [[nodiscard]] bool isJointValid(HaylenHandle joint) noexcept override;
     [[nodiscard]] Simulation2DClient::JointType getJointType(HaylenHandle joint) noexcept override;
     [[nodiscard]] Simulation2DClient::JointBodies getJointBodies(HaylenHandle joint) noexcept override;

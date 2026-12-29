@@ -74,7 +74,7 @@ void Joint3D::destroy() {
         return;
     }
 
-    world->destroyJoint(id);
+    world->removeJoint(id);
 }
 
 Joint3D::Type Joint3D::getType() const {

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 572 of the contract.
+The engine follows version 573 of the contract.
 
 ## The context ai
 
@@ -580,13 +580,13 @@ A parameter of a graph.
 
 ### `haylen.animation.StateGraphPlayers`
 
-A singleton service. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation::StateGraphPlayersClient` and implements it through `animation::StateGraphPlayersProvider`.
+A singleton service. The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `create` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it. The C++ layer calls it through `animation::StateGraphPlayersClient` and implements it through `animation::StateGraphPlayersProvider`.
 
 In Lua: Scripts make players with `graph:newPlayer` of a `StateGraph` of `haylen.animation`, which offer the same functions.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `makePlayer(graph: handle<StateGraph>, target: object<StateGraphTarget>, owner: owner)` | `handle<StateGraphPlayer>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Makes a player of a graph on a target that the plugin wrote, which the player keeps for as long as it lives. Fails with `invalid` for a graph whose clips the target lacks or whose trees it does not blend. The target serves until the owner ends, and a player that a script still holds then fails with the sentence that says so. |
+| `create(owner: owner, options: struct<Options>)` | `handle<StateGraphPlayer>` | `frame` | `invalid`, `stale`, `failed`, `unsupported` | Makes a player of a graph on a target that the plugin wrote, which the player keeps for as long as it lives. Fails with `invalid` for a graph whose clips the target lacks or whose trees it does not blend. The target serves until the owner ends, and a player that a script still holds then fails with the sentence that says so. |
 | `setParameter(player: handle<StateGraphPlayer>, name: string, value: variant)` | Nothing | `frame` | `invalid`, `stale` | Sets a parameter: a number, a boolean, a vector of two numbers, or `true` for a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks and for a value of another kind or one that is not finite. |
 | `getParameter(player: handle<StateGraphPlayer>, name: string)` | `variant` | `frame` | `invalid`, `stale` | Returns the value of a parameter, which is `false` for a trigger. Fails with `invalid` for a parameter that the graph lacks. |
 | `trigger(player: handle<StateGraphPlayer>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Fires a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks or that is no trigger. |
@@ -607,6 +607,15 @@ What a player reports.
 | --- | --- |
 | `stateChanged` | It left a state and entered another one. |
 | `update` | It starts an update, before it reads a parameter, so a listener sets there a parameter that a condition cannot compute, such as a distance to the ground. |
+
+#### The struct `StateGraphPlayers.Options` of animation
+
+What a player of a state graph is made of.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `graph` | `handle<StateGraph>` | The handle of the graph, which the player keeps, so the plugin may release it. |
+| `target` | `object<StateGraphTarget>` | What the player plays on. |
 
 #### The struct `StateGraphPlayers.State` of animation
 
@@ -8799,17 +8808,6 @@ Where a finger is in its touch.
 | `ended` | The finger left the screen in this frame. |
 | `cancelled` | The system took the finger in this frame, such as for a gesture of its own. |
 
-#### The enum `GamepadLabels` of input
-
-How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.
-
-| Value | Description |
-| --- | --- |
-| `unknown` | The layout is not known. |
-| `letters` | Letters with A at the bottom and B on the right. |
-| `swappedLetters` | Letters with B at the bottom and A on the right. |
-| `shapes` | Shapes, such as a cross at the bottom. |
-
 #### The enum `InputDevice` of input
 
 The kind of device the player used last, which lets an app show matching prompts.
@@ -8967,7 +8965,7 @@ The control whose glyph a prompt shows.
 | --- | --- | --- |
 | `binding` | `string` | The binding that names the control, such as `button:south`, `key:space` or `<wheel>/horn`. |
 | `gamepad` | `u32` | The gamepad that the prompt shows the control of, from 1, or 0 for none. |
-| `labels` | `enum<GamepadLabels>` | How that gamepad labels its face buttons. |
+| `labels` | `enum<platform.GamepadLabels>` | How that gamepad labels its face buttons. |
 | `gamepadName` | `string` | The name of that gamepad, or an empty text without one. |
 
 ### `haylen.input.VirtualGamepad`
@@ -9362,7 +9360,7 @@ How the gamepads of a maker, or of one product of it, label their face buttons.
 | --- | --- | --- |
 | `vendor` | `u32` | The USB vendor id of the maker, such as 0x054C, from 1 to 0xFFFF. |
 | `product` | `u32` | The USB product id of the gamepad, at most 0xFFFF, or 0 for every gamepad of the maker. |
-| `labels` | `enum<platform.Gamepads.Labels>` | How the gamepads label their face buttons. |
+| `labels` | `enum<platform.GamepadLabels>` | How the gamepads label their face buttons. |
 
 ### `haylen.input.GlyphSets`
 
@@ -9396,7 +9394,7 @@ What a virtual gamepad is.
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The name of the gamepad that people read, which the app reads as the name of the gamepad. |
-| `labels` | `enum<GamepadLabels>` | How the gamepad labels its face buttons. |
+| `labels` | `enum<platform.GamepadLabels>` | How the gamepad labels its face buttons. |
 
 #### The struct `VirtualGamepads.State` of input
 
@@ -12734,7 +12732,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `restoreState(state: bytes)` | `bool` | `any` | `unsupported` | Takes back a state that `saveState` wrote in a simulation of the same layout, so the steps after it run as they ran after the save, bit for bit, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. The world first gives the bodies back the shapes, materials, filters, sensor flags and events that they had with that state, through `setBodyShape`. The target joints of the state come back with their ids, and those made since the save end. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
 | `computeLayoutHash()` | `u64` | `any` | `unsupported` | Hashes which bodies and joints the simulation holds, with its scale, so a state restores only into a simulation that holds the same. The target joints stay out, since grabbers make and drop them. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
 | `addBody(options: struct<BodyOptions>)` | `handle<Body>` | `any` | `invalid`, `unsupported` | Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot build a part of the shape at its scale, which leaves no body behind. |
-| `destroyBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
+| `removeBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
 | `isBodyValid(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body lives. |
 | `getBodySlot(body: handle<Body>)` | `u64` | `any` | None | Returns the place of a body below the count of bodies that the simulation ever held at once, which the world keeps data of each body at. |
 | `getBodyType(body: handle<Body>)` | `enum<BodyType>` | `any` | None | Returns how a body moves. |
@@ -12776,7 +12774,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `toLocalPoint(body: handle<Body>, point: vec2)` | `vec2` | `any` | `unsupported` | Turns a point in the world into the space of a body. **Optional.** Without it, a call fails with `unsupported`: "The world works the point out from the transform of the body." |
 | `toWorldVector(body: handle<Body>, local: vec2)` | `vec2` | `any` | `unsupported` | Turns a vector in the space of a body into the world. **Optional.** Without it, a call fails with `unsupported`: "The world works the vector out from the rotation of the body." |
 | `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence that says what to change for a joint that the simulation cannot hold at its scale. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
-| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `removeJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint keeps. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
@@ -14613,7 +14611,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `restoreState(state: bytes)` | `bool` | `any` | `unsupported` | Takes back a state that `saveState` wrote in a simulation of the same layout, and returns false for a state it cannot read to its end, after which the simulation may hold a part of it. The world first gives the bodies back the shapes and the characters the shapes and options that they had with that state, through `setBodyShape`, `setShape` and `configure`. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
 | `computeLayoutHash()` | `u64` | `any` | `unsupported` | Hashes which bodies, soft bodies, joints, vehicles and characters the simulation holds, so a state restores only into a simulation that holds the same. **Capability `snapshots`.** A backend that names it gives the function, and every other one leaves it out. |
 | `addBody(options: struct<BodyOptions>)` | `handle<Body>` | `any` | `invalid`, `unsupported` | Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already. |
-| `destroyBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
+| `removeBody(body: handle<Body>)` | Nothing | `any` | None | Destroys a body with its joints. |
 | `isBodyValid(body: handle<Body>)` | `bool` | `any` | None | Tells whether a body lives. |
 | `getBodyOwner(body: handle<Body>)` | `enum<BodyOwner>` | `any` | None | Returns who a body belongs to. |
 | `setBodyOwner(body: handle<Body>, value: enum<BodyOwner>)` | Nothing | `any` | None | Hands a body to its owner, which it goes with. |
@@ -14660,7 +14658,7 @@ In Lua: The world calls its simulation on the threads of its steps and queries, 
 | `removeChild(body: handle<Body>, index: u64)` | Nothing | `any` | `unsupported` | Removes a child of the own copy of a mutable compound of a body. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
 | `setChildTransform(body: handle<Body>, index: u64, value: struct<BodyTransform3D>)` | Nothing | `any` | `unsupported` | Moves a child of the own copy of a mutable compound of a body. **Capability `mutableCompounds`.** A backend that names it gives the function, and every other one leaves it out. |
 | `addJoint(options: struct<JointOptions>)` | `handle<Joint>` | `any` | `invalid`, `unsupported` | Makes a joint of options that the world checked, failing with `invalid` and a sentence when the simulation cannot hold it. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
-| `destroyJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint, with the gears and the racks and pinions that follow it. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
+| `removeJoint(joint: handle<Joint>)` | Nothing | `any` | None | Destroys a joint, with the gears and the racks and pinions that follow it. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `isJointValid(joint: handle<Joint>)` | `bool` | `any` | None | Tells whether a joint lives. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getJointType(joint: handle<Joint>)` | `enum<JointType>` | `any` | None | Returns what a joint holds. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
 | `getJointBodies(joint: handle<Joint>)` | `struct<JointBodies>` | `any` | None | Returns the bodies of a joint. **Capability `joints`.** A backend that names it gives the function, and every other one leaves it out. |
@@ -16166,6 +16164,41 @@ The events of one step of a world.
 
 The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the speakers of its route, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
 
+#### The enum `PointerPhase` of platform
+
+What a pointer did over the UI or over the node of a native view.
+
+| Value | Description |
+| --- | --- |
+| `down` | It pressed. |
+| `move` | It moved, pressed or not. |
+| `up` | It released. |
+| `cancel` | Its press ended without a release, such as when a layer above took it or a drag scrolled the area around the node. |
+| `wheel` | A wheel or a trackpad scrolled under it. |
+| `enter` | It came over the UI or the node, such as a mouse that entered the window or a pen that came near the screen. |
+| `leave` | It left the UI or the node. |
+
+#### The enum `PointerDevice` of platform
+
+What a pointer is.
+
+| Value | Description |
+| --- | --- |
+| `mouse` | A mouse, or what moves its cursor, such as a trackpad. |
+| `touch` | A finger. |
+| `pen` | A pen. |
+
+#### The enum `GamepadLabels` of platform
+
+How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.
+
+| Value | Description |
+| --- | --- |
+| `unknown` | The layout is not known. |
+| `letters` | Letters with A at the bottom and B on the right. |
+| `swappedLetters` | Letters with B at the bottom and A on the right. |
+| `shapes` | Shapes, such as a cross at the bottom. |
+
 #### The enum `AnswerState` of platform
 
 How the system answered a call that it may refuse.
@@ -16323,30 +16356,6 @@ In Lua: the module `haylen.ui` reaches it.
 | `blur()` | Nothing | `frame` | None | Takes the focus of the keyboard from the view as the focus of the GUI moves off its node, so the keys reach the GUI again. **Optional.** Without it, a call does nothing. |
 | `release()` | Nothing | `frame` | None | Removes the view without reporting anything more and lets the object go. |
 
-#### The enum `NativeView.PointerKind` of platform
-
-What a pointer did over the node of a view.
-
-| Value | Description |
-| --- | --- |
-| `down` | The pointer went down. |
-| `move` | The pointer moved. |
-| `up` | The pointer went up. |
-| `cancel` | The GUI took the pointer away, such as a drag that scrolls an area around the node, so the press ends without a release. |
-| `wheel` | A wheel or a trackpad scrolled. |
-| `enter` | The mouse or a pen that hovers came onto the node. |
-| `leave` | The mouse or a pen that hovers left the node. |
-
-#### The enum `NativeView.PointerDevice` of platform
-
-What the pointer is.
-
-| Value | Description |
-| --- | --- |
-| `mouse` | The mouse, or a trackpad that moves it. |
-| `touch` | A finger. |
-| `pen` | A pen. |
-
 #### The enum `NativeView.FocusEntry` of platform
 
 Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
@@ -16373,7 +16382,7 @@ A pointer over the node of a view, in framebuffer pixels from the top left of th
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `kind` | `enum<PointerKind>` | What the pointer did. |
+| `phase` | `enum<PointerPhase>` | What the pointer did. |
 | `device` | `enum<PointerDevice>` | What the pointer is. |
 | `id` | `u64` | The id of the pointer among those of its device, which is 0 for the mouse. |
 | `position` | `vec2` | Where the pointer is. |
@@ -16569,23 +16578,13 @@ In Lua: Scripts add their handlers with `hotReload.addHandler`, which reaches ho
 | --- | --- | --- | --- | --- |
 | `reload(path: string)` | `struct<Result>` | `frame` | `invalid`, `failed` | Reloads a file that changed or went away. A failure rejects the file with its sentence until the next save. |
 
-#### The enum `ReloadHandler.Change` of platform
-
-What the reload of a file did.
-
-| Value | Description |
-| --- | --- |
-| `inPlace` | The file applied in place. |
-| `nextLoad` | The next load of the file reads it. |
-| `restart` | The file restarts the app. |
-
 #### The struct `ReloadHandler.Result` of platform
 
 What the reload of a file did and why.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `change` | `enum<Change>` | What the reload did. |
+| `change` | `enum<core.Application.Change>` | What the reload did. |
 | `reason` | `string` | The sentence that tells why, which the report of the batch shows. |
 
 ### `haylen.platform.ScreenOpener`
@@ -18680,17 +18679,6 @@ In Lua: the module `haylen.input` reaches it.
 | `setMotion(sensors: list<bool>)` | Nothing | `frame` | None | Runs the motion sensors whose places are set on every gamepad that has them, also on those that connect later, or stops them all with none set. |
 | `rumble(slot: u32, low: f32, high: f32, seconds: f32)` | Nothing | `frame` | None | Runs the low and the high frequency motors of the gamepad in a slot, each from 0 to 1, for the seconds, where the gamepad rumbles, and stops them with 0. |
 
-#### The enum `Gamepads.Labels` of platform
-
-How a gamepad labels its face buttons, by their layout.
-
-| Value | Description |
-| --- | --- |
-| `unknown` | The layout is unknown. |
-| `letters` | Letters with A at the bottom and B on the right. |
-| `swappedLetters` | Letters with B at the bottom and A on the right. |
-| `shapes` | Shapes. |
-
 #### The struct `Gamepads.Finger` of platform
 
 A finger on a touchpad of a gamepad.
@@ -18710,7 +18698,7 @@ What a slot of gamepads holds in a frame. The axes of the motion sensors follow 
 | --- | --- | --- |
 | `connected` | `bool` | Whether a gamepad is in the slot, which none of the other fields describe without one. |
 | `name` | `string` | The name of the gamepad that its system reports. |
-| `labels` | `enum<Labels>` | How the gamepad labels its face buttons. |
+| `labels` | `enum<GamepadLabels>` | How the gamepad labels its face buttons. |
 | `vendor` | `u32` | The USB vendor id of the maker of the gamepad, or 0 where its system reports none, such as the GameController framework of Apple platforms. |
 | `product` | `u32` | The USB product id of the gamepad, or 0 where its system reports none. |
 | `buttons` | `list<bool>` | Whether each button is down, in the order of the buttons of `haylen.input`: south, east, west, north, the shoulders, back, start, guide, the sticks and the four directions of the pad. |
@@ -22228,30 +22216,6 @@ In Lua: the module `haylen.plugins` reaches it.
 | `draw(painter: object<Painter>)` | Nothing | `frame` | `failed`, `invalid` | Draws the layer in its turn, after the layers under it. |
 | `isAnimating()` | `bool` | `frame` | None | Returns whether what the layer shows still moves, so an app that redraws on change keeps drawing frames. **Optional.** Without it, a call answers `false`. An app that redraws on change draws the layer again only when something else asks for a frame. |
 
-#### The enum `Layer.PointerPhase` of ui
-
-What a pointer did.
-
-| Value | Description |
-| --- | --- |
-| `down` | It pressed. |
-| `move` | It moved, pressed or not. |
-| `up` | It released. |
-| `cancel` | Its press ended without a release, such as when a layer above took it. |
-| `wheel` | A wheel or a trackpad scrolled under it. |
-| `enter` | It came over the UI, such as a mouse that entered the window or a pen that came near the screen. |
-| `leave` | It left the UI. |
-
-#### The enum `Layer.PointerDevice` of ui
-
-The device of a pointer.
-
-| Value | Description |
-| --- | --- |
-| `mouse` | A mouse or a trackpad. |
-| `touch` | A finger. |
-| `pen` | A pen. |
-
 #### The enum `Layer.Modifier` of ui
 
 The bits of the modifier keys held with a key.
@@ -22288,9 +22252,9 @@ An event of a pointer over the UI.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `phase` | `enum<PointerPhase>` | What the pointer did. |
+| `phase` | `enum<platform.PointerPhase>` | What the pointer did. |
 | `id` | `u64` | The pointer, which keeps its id from its press to its release. |
-| `device` | `enum<PointerDevice>` | The device of the pointer. |
+| `device` | `enum<platform.PointerDevice>` | The device of the pointer. |
 | `position` | `vec2` | Where the pointer is, in units of the UI. |
 | `scroll` | `vec2` | How far a wheel or a trackpad scrolls, in points of the screen, for the phase `wheel`. |
 
@@ -23226,17 +23190,6 @@ What a session shows.
 | `immersiveVr` | The views of the session fill a headset and hide the world around the person. |
 | `immersiveAr` | The views of the session draw over the world around the person, through the passthrough of a headset or the camera of a phone. |
 
-#### The enum `Runtime.SupportState` of xr
-
-Whether the runtime runs a mode, in the vocabulary of the answers of the system.
-
-| Value | Description |
-| --- | --- |
-| `granted` | The runtime opens sessions of the mode. |
-| `prompt` | The runtime opens sessions of the mode once the person agrees, such as a browser that asks inside a gesture of the person. |
-| `denied` | The person or the system refused sessions of the mode to the app. |
-| `unsupported` | The runtime has no sessions of the mode, such as a device without a headset. |
-
 #### The enum `Runtime.ActionType` of xr
 
 What an action of the app reads.
@@ -23253,7 +23206,7 @@ Whether the runtime runs a mode, which stays valid while the callback runs.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `state` | `enum<SupportState>` | Whether the runtime runs the mode. |
+| `state` | `enum<platform.AnswerState>` | Whether the runtime runs the mode. |
 | `reason` | `string` | The sentence that says why the runtime does not grant the mode and what the person or the developer can do, or an empty text for `granted`. |
 
 #### The struct `Runtime.ActionBinding` of xr

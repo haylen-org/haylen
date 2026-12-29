@@ -472,11 +472,11 @@ class TestXrRuntime final : public xr::RuntimeProvider {
             return;
         }
 
-        xr::RuntimeClient::Support support{.state = xr::RuntimeClient::SupportState::Unsupported, .reason = "The test runtime does not run this mode."};
+        xr::RuntimeClient::Support support{.state = platform::AnswerState::Unsupported, .reason = "The test runtime does not run this mode."};
         if (granted.contains(mode)) {
-            support = {.state = xr::RuntimeClient::SupportState::Granted};
+            support = {.state = platform::AnswerState::Granted};
         } else if (deniedModes.contains(mode)) {
-            support = {.state = xr::RuntimeClient::SupportState::Denied, .reason = "The person turned XR off for the app."};
+            support = {.state = platform::AnswerState::Denied, .reason = "The person turned XR off for the app."};
         }
 
         answer.invoke(xr::RuntimeClient::Support::toC(support).header);
@@ -512,7 +512,7 @@ class TestXrRuntime final : public xr::RuntimeProvider {
     void grantHeldSupport() {
         const std::vector<core::ContractCallback> held = std::exchange(heldSupport, {});
         for (const core::ContractCallback& answer : held) {
-            answer.invoke(xr::RuntimeClient::Support::toC({.state = xr::RuntimeClient::SupportState::Granted}).header);
+            answer.invoke(xr::RuntimeClient::Support::toC({.state = platform::AnswerState::Granted}).header);
         }
     }
 

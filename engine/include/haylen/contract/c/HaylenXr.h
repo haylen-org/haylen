@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `198a17c4b26764d6e4e1991a2fbb01cc1d397fcd5923c3ce8b2f321dc0822b47`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `de308544eb22738ac92e28a38bec0a5540965cf583b96d185b29524e4d11c65a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenGpu.h"
+#include "haylen/contract/c/HaylenPlatform.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -12,9 +13,6 @@ extern "C" {
 
 // What a session shows.
 enum HaylenXrRuntimeMode { HAYLEN_XR_RUNTIME_MODE_INLINE = 0, HAYLEN_XR_RUNTIME_MODE_IMMERSIVE_VR = 1, HAYLEN_XR_RUNTIME_MODE_IMMERSIVE_AR = 2 };
-
-// Whether the runtime runs a mode, in the vocabulary of the answers of the system.
-enum HaylenXrRuntimeSupportState { HAYLEN_XR_RUNTIME_SUPPORT_STATE_GRANTED = 0, HAYLEN_XR_RUNTIME_SUPPORT_STATE_PROMPT = 1, HAYLEN_XR_RUNTIME_SUPPORT_STATE_DENIED = 2, HAYLEN_XR_RUNTIME_SUPPORT_STATE_UNSUPPORTED = 3 };
 
 // What an action of the app reads.
 enum HaylenXrRuntimeActionType { HAYLEN_XR_RUNTIME_ACTION_TYPE_BUTTON = 0, HAYLEN_XR_RUNTIME_ACTION_TYPE_AXIS = 1, HAYLEN_XR_RUNTIME_ACTION_TYPE_VECTOR = 2 };

@@ -166,21 +166,21 @@ bool Gamepads::isButtonDown() {
 #endif
 
 // The symbol of the bottom face button names the label printed on it.
-input::GamepadLabels Gamepads::getLabels(GCExtendedGamepad* pad) {
+GamepadLabels Gamepads::getLabels(GCExtendedGamepad* pad) {
     NSString* symbol = pad.buttonA.sfSymbolsName;
     if ([symbol hasPrefix:@"a."]) {
-        return input::GamepadLabels::Letters;
+        return GamepadLabels::Letters;
     }
 
     if ([symbol hasPrefix:@"b."]) {
-        return input::GamepadLabels::SwappedLetters;
+        return GamepadLabels::SwappedLetters;
     }
 
     if ([symbol hasPrefix:@"xmark"]) {
-        return input::GamepadLabels::Shapes;
+        return GamepadLabels::Shapes;
     }
 
-    return input::GamepadLabels::Unknown;
+    return GamepadLabels::Unknown;
 }
 
 void Gamepads::rumble(std::size_t slot, float low, float high, float seconds) {

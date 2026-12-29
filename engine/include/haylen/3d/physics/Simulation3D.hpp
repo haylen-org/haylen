@@ -184,7 +184,7 @@ class Simulation3D {
 
     // Makes a body of options that the world checked, whose unset internal edge removal it set, and returns its id, or nothing when the world holds `maxBodies` already.
     [[nodiscard]] virtual std::optional<BodyId> addBody(const Body3D::Options& options) = 0;
-    virtual void destroyBody(BodyId id) = 0;
+    virtual void removeBody(BodyId id) = 0;
     [[nodiscard]] virtual bool isBodyValid(BodyId id) const noexcept = 0;
 
     // The owner of a body: the world, or a character, a vehicle or an articulation that made it and moves it, which the body goes with.
@@ -266,7 +266,7 @@ class Simulation3D {
     [[nodiscard]] virtual JointId addJoint(Joint3D::Type type, BodyId first, std::optional<BodyId> second, const Joint3D::Options& options) = 0;
 
     // A gear and a rack and pinion go with the first of the joints they follow.
-    virtual void destroyJoint(JointId id) = 0;
+    virtual void removeJoint(JointId id) = 0;
     [[nodiscard]] virtual bool isJointValid(JointId id) const noexcept = 0;
     [[nodiscard]] virtual Joint3D::Type getJointType(JointId id) const = 0;
     [[nodiscard]] virtual std::pair<BodyId, std::optional<BodyId>> getJointBodies(JointId id) const = 0;

@@ -388,8 +388,8 @@ Joint3D PhysicsWorld3D::addJoint(Joint3D::Type type, const Body3D& first, const 
     return {this, key, id};
 }
 
-void PhysicsWorld3D::destroyJoint(Simulation3D::JointId id) {
-    changeSimulation().destroyJoint(id);
+void PhysicsWorld3D::removeJoint(Simulation3D::JointId id) {
+    changeSimulation().removeJoint(id);
     std::erase_if(breakables, [id](const Breakable& each) { return each.id == id; });
 }
 
@@ -427,7 +427,7 @@ void PhysicsWorld3D::breakJoints() {
         const auto [firstId, secondId] = simulation->getJointBodies(breakable.id);
         const std::optional<Body3D> second = secondId ? std::optional<Body3D>(Body3D{this, key, *secondId}) : std::nullopt;
         jointBreaks.push_back({.joint = {this, key, breakable.id}, .first = {this, key, firstId}, .second = second, .load = load});
-        simulation->destroyJoint(breakable.id);
+        simulation->removeJoint(breakable.id);
         breakables[index] = breakables.back();
         breakables.pop_back();
     }

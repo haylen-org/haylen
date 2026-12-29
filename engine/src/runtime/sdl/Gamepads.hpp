@@ -37,7 +37,7 @@ class Gamepads final {
     // Runs the accelerometer and the gyroscope in the set on every controller that has them, and on those that connect later, or stops them.
     void setMotion(input::GamepadMotion::Sensors sensors);
 
-    [[nodiscard]] static input::GamepadLabels getLabels(SDL_GamepadButtonLabel south) noexcept;
+    [[nodiscard]] static GamepadLabels getLabels(SDL_GamepadButtonLabel south) noexcept;
 
     // The position of a stick from -1 to 1, with down and right positive, as the engine reads them.
     [[nodiscard]] static float readStick(Sint16 value) noexcept;

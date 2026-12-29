@@ -1,7 +1,6 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `77e62dcf09df1c82edb0fb2e11b5bb5ded7df597c9c457fc70068309739eb098`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c83ba5eb20b268a0799a731cd507795b45476d78884bae22c027dfe1af8ce32a`.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -12,24 +11,16 @@
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumTable.hpp"
 #include "haylen/math/Quat.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec3.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::platform {
 
 // The client of the service `haylen.platform.Gamepads`, which calls the table of its provider. The gamepads of the platform in their slots, with their buttons, sticks, triggers, motion sensors and touchpads, and their rumble. The runtime of a platform provides it where the platform reads gamepads.
 class GamepadsClient final {
   public:
-    // How a gamepad labels its face buttons, by their layout.
-    enum class Labels : std::uint32_t {
-        Unknown,
-        Letters,
-        SwappedLetters,
-        Shapes,
-    };
-
     // A finger on a touchpad of a gamepad.
     struct Finger {
         static constexpr std::uint64_t kType = HAYLEN_PLATFORM_GAMEPADS_FINGER_TYPE;
@@ -69,7 +60,7 @@ class GamepadsClient final {
 
         bool connected{};
         std::string_view name{};
-        GamepadsClient::Labels labels{};
+        GamepadLabels labels{};
         std::uint32_t vendor{};
         std::uint32_t product{};
         std::span<const bool> buttons{};
@@ -113,7 +104,7 @@ class GamepadsClient final {
             Pad result;
             result.connected = value.connected;
             result.name = haylen::core::ContractValues::fromC(value.name);
-            result.labels = static_cast<GamepadsClient::Labels>(value.labels);
+            result.labels = static_cast<GamepadLabels>(value.labels);
             result.vendor = value.vendor;
             result.product = value.product;
             result.buttons = value.buttonsCount == 0 ? std::span<const bool>() : std::span<const bool>(value.buttons, value.buttonsCount);
@@ -196,11 +187,3 @@ class GamepadsClient final {
 };
 
 } // namespace haylen::platform
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::platform::GamepadsClient::Labels> : EnumTable<haylen::platform::GamepadsClient::Labels> {
-    static constexpr std::array<Entry, 4> kNames{{{"unknown", Value::Unknown}, {"letters", Value::Letters}, {"swappedLetters", Value::SwappedLetters}, {"shapes", Value::Shapes}}};
-};
-
-} // namespace haylen::core

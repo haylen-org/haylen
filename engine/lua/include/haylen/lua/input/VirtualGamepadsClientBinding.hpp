@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `3fb42cda016d3ca9eba1f59fee3a3c708f8699932eedcdac78b9e03866b01f2b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bcdb662bd588dc797a99deb1574731261efb669f2106a72332fdfcfd556ac2e5`.
 #pragma once
 
 #include <array>
@@ -8,7 +8,6 @@
 #include <span>
 #include <string>
 
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/VirtualGamepadClient.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
 #include "haylen/lua/Binding.hpp"
@@ -16,6 +15,7 @@
 #include "haylen/lua/Reference.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/input/ScriptedVirtualGamepadProvider.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::lua::input {
 
@@ -135,7 +135,7 @@ class VirtualGamepadsClientBinding final {
         const int table = lua_absindex(L, index);
         haylen::input::VirtualGamepadsClient::Description result;
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
-        haylen::lua::ContractValues::readField(L, table, "labels", [&] { result.labels = haylen::lua::Stack::read<haylen::input::GamepadLabels>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "labels", [&] { result.labels = haylen::lua::Stack::read<haylen::platform::GamepadLabels>(L, -1); });
         return result;
     }
 

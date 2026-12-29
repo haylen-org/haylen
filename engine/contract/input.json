@@ -130,28 +130,6 @@
       ]
     },
     {
-      "name": "GamepadLabels",
-      "documentation": "How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.",
-      "values": [
-        {
-          "name": "unknown",
-          "documentation": "The layout is not known."
-        },
-        {
-          "name": "letters",
-          "documentation": "Letters with A at the bottom and B on the right."
-        },
-        {
-          "name": "swappedLetters",
-          "documentation": "Letters with B at the bottom and A on the right."
-        },
-        {
-          "name": "shapes",
-          "documentation": "Shapes, such as a cross at the bottom."
-        }
-      ]
-    },
-    {
       "name": "InputDevice",
       "documentation": "The kind of device the player used last, which lets an app show matching prompts.",
       "values": [
@@ -559,7 +537,7 @@
             },
             {
               "name": "labels",
-              "type": "enum<GamepadLabels>",
+              "type": "enum<platform.GamepadLabels>",
               "documentation": "How that gamepad labels its face buttons."
             },
             {
@@ -2632,7 +2610,7 @@
           "fields": [
             {"name": "vendor", "type": "u32", "documentation": "The USB vendor id of the maker, such as 0x054C, from 1 to 0xFFFF."},
             {"name": "product", "type": "u32", "documentation": "The USB product id of the gamepad, at most 0xFFFF, or 0 for every gamepad of the maker."},
-            {"name": "labels", "type": "enum<platform.Gamepads.Labels>", "documentation": "How the gamepads label their face buttons."}
+            {"name": "labels", "type": "enum<platform.GamepadLabels>", "documentation": "How the gamepads label their face buttons."}
           ]
         }
       ],
@@ -2755,7 +2733,7 @@
             },
             {
               "name": "labels",
-              "type": "enum<GamepadLabels>",
+              "type": "enum<platform.GamepadLabels>",
               "documentation": "How the gamepad labels its face buttons."
             }
           ]

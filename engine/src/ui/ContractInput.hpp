@@ -16,9 +16,9 @@ class ContractInput final {
     [[nodiscard]] static LayerClient::Pointer toPointer(const PointerEvent& event) noexcept;
     [[nodiscard]] static LayerClient::Key toKey(const KeyEvent& event) noexcept;
     [[nodiscard]] static LayerClient::Action toAction(const ActionEvent& event) noexcept;
+    [[nodiscard]] static platform::PointerPhase toPhase(PointerEvent::Kind kind) noexcept;
 
   private:
-    [[nodiscard]] static LayerClient::PointerPhase toPhase(PointerEvent::Kind kind) noexcept;
     [[nodiscard]] static std::uint32_t toModifiers(const input::KeyModifiers& modifiers) noexcept;
 };
 

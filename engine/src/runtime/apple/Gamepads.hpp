@@ -65,7 +65,7 @@ class Gamepads final {
         GCController* device = nil;
         std::shared_ptr<Held> held;
         std::string name;
-        input::GamepadLabels labels = input::GamepadLabels::Unknown;
+        GamepadLabels labels = GamepadLabels::Unknown;
     };
 
     // Takes the controllers that connected, lets go of those that disconnected and reads the labels again, which the person changes in the settings of the system.
@@ -82,7 +82,7 @@ class Gamepads final {
     static void follow(GCControllerButtonInput* element, GamepadTriggers::Side side, const std::shared_ptr<Held>& held);
     void readMotion(GCController* controller, input::GamepadState& state) const;
     static void readTouchpads(GCController* controller, input::GamepadState& state);
-    [[nodiscard]] static input::GamepadLabels getLabels(GCExtendedGamepad* pad);
+    [[nodiscard]] static GamepadLabels getLabels(GCExtendedGamepad* pad);
 
     std::vector<Controller> controllers;
     std::vector<const void*> connected;

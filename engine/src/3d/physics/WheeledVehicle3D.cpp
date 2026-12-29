@@ -75,7 +75,7 @@ void WheeledVehicle3D::destroy() noexcept {
     ending.disconnect();
     steering.disconnect();
     motion.reset();
-    world.changeSimulation().destroyBody(body.getId());
+    world.changeSimulation().removeBody(body.getId());
     world.forgetBody(body.getId());
     lifetime.end();
 }

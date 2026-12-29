@@ -126,16 +126,16 @@ void Gamepads::applyMotion(SDL_Gamepad* pad) const {
     }
 }
 
-input::GamepadLabels Gamepads::getLabels(SDL_GamepadButtonLabel south) noexcept {
+GamepadLabels Gamepads::getLabels(SDL_GamepadButtonLabel south) noexcept {
     switch (south) {
     case SDL_GAMEPAD_BUTTON_LABEL_A:
-        return input::GamepadLabels::Letters;
+        return GamepadLabels::Letters;
     case SDL_GAMEPAD_BUTTON_LABEL_B:
-        return input::GamepadLabels::SwappedLetters;
+        return GamepadLabels::SwappedLetters;
     case SDL_GAMEPAD_BUTTON_LABEL_CROSS:
-        return input::GamepadLabels::Shapes;
+        return GamepadLabels::Shapes;
     default:
-        return input::GamepadLabels::Unknown;
+        return GamepadLabels::Unknown;
     }
 }
 

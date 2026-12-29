@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `0c6f1a955ea107b726d0c564991af27dfea822e656a980e0c4fd88bbaef3d155`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `08f85839e722f2fb1cb0ea342d188a916f49c673a0a74361ad44205a7085f0cc`.
 #pragma once
 
 #include <cstdint>
@@ -7,7 +7,7 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenInput.h"
 #include "haylen/core/ContractGuard.hpp"
-#include "haylen/platform/GamepadsClient.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::input {
 
@@ -21,7 +21,7 @@ class GamepadMappingsClient final {
 
         std::uint32_t vendor{};
         std::uint32_t product{};
-        haylen::platform::GamepadsClient::Labels labels{};
+        haylen::platform::GamepadLabels labels{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenInputGamepadMappingsMapping toC(const Mapping& value) noexcept {
@@ -37,7 +37,7 @@ class GamepadMappingsClient final {
             Mapping result;
             result.vendor = value.vendor;
             result.product = value.product;
-            result.labels = static_cast<haylen::platform::GamepadsClient::Labels>(value.labels);
+            result.labels = static_cast<haylen::platform::GamepadLabels>(value.labels);
             result.next = value.header.next;
             return result;
         }

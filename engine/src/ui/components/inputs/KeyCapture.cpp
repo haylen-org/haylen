@@ -17,7 +17,7 @@
 
 namespace haylen::ui {
 
-std::string KeyCapture::describeBinding(std::string_view binding, input::GamepadLabels labels) {
+std::string KeyCapture::describeBinding(std::string_view binding, platform::GamepadLabels labels) {
     const std::size_t separator = binding.find(':');
     const std::optional<Prefix> prefix = core::EnumNames<Prefix>::fromName(binding.substr(0, separator));
     std::string name(separator == std::string_view::npos ? std::string_view{} : binding.substr(separator + 1));
@@ -58,7 +58,7 @@ std::string KeyCapture::describeBinding(std::string_view binding, input::Gamepad
     return toInnerWords(label + sign);
 }
 
-std::string KeyCapture::getTextKey(std::string_view binding, input::GamepadLabels labels) {
+std::string KeyCapture::getTextKey(std::string_view binding, platform::GamepadLabels labels) {
     const std::size_t separator = binding.find(':');
     const std::string_view prefix = binding.substr(0, separator);
     std::string name(separator == std::string_view::npos ? std::string_view{} : binding.substr(separator + 1));
@@ -97,20 +97,20 @@ std::string KeyCapture::toInnerWords(std::string label) {
 }
 
 // A face button reads as the letter or the shape the gamepad prints on it, and by its place while the labels are unknown.
-std::optional<std::string> KeyCapture::getFaceLabel(std::string_view place, input::GamepadLabels labels) {
+std::optional<std::string> KeyCapture::getFaceLabel(std::string_view place, platform::GamepadLabels labels) {
     const auto index = static_cast<std::size_t>(std::ranges::find(kFacePlaces, place) - kFacePlaces.begin());
     if (index == kFacePlaces.size()) {
         return std::nullopt;
     }
 
     switch (labels) {
-    case input::GamepadLabels::Letters:
+    case platform::GamepadLabels::Letters:
         return std::string(kLetters[index]);
-    case input::GamepadLabels::SwappedLetters:
+    case platform::GamepadLabels::SwappedLetters:
         return std::string(kSwappedLetters[index]);
-    case input::GamepadLabels::Shapes:
+    case platform::GamepadLabels::Shapes:
         return std::string(kShapes[index]);
-    case input::GamepadLabels::Unknown:
+    case platform::GamepadLabels::Unknown:
         return std::nullopt;
     }
 
@@ -118,14 +118,14 @@ std::optional<std::string> KeyCapture::getFaceLabel(std::string_view place, inpu
 }
 
 // The labels of the first connected gamepad, which prompts and the controls of a settings screen show.
-input::GamepadLabels KeyCapture::getLabels(const input::Input& devices) {
+platform::GamepadLabels KeyCapture::getLabels(const input::Input& devices) {
     for (std::size_t index = 0; index < input::Input::kMaxGamepads; ++index) {
         if (const input::GamepadState& gamepad = devices.getGamepad(index); gamepad.connected) {
             return gamepad.labels;
         }
     }
 
-    return input::GamepadLabels::Unknown;
+    return platform::GamepadLabels::Unknown;
 }
 
 void KeyCapture::describe(KindBuilder<KeyCapture>& builder) {
@@ -330,7 +330,7 @@ void KeyCapture::finish(Context& context, const std::string& binding) {
 }
 
 bool KeyCapture::refreshBindingText(Context& context) {
-    const input::GamepadLabels labels = getLabels(context.getInput());
+    const platform::GamepadLabels labels = getLabels(context.getInput());
     const std::uint64_t texts = context.getTextRevision();
     if (value == describedValue && labels == describedLabels && texts == describedTexts) {
         return false;

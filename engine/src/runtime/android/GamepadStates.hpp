@@ -45,7 +45,7 @@ class GamepadStates final {
     // What Android tells of a controller that it adds.
     struct Controller {
         std::string name;
-        input::GamepadLabels labels = input::GamepadLabels::Unknown;
+        GamepadLabels labels = GamepadLabels::Unknown;
         std::uint16_t vendor = 0;
         std::uint16_t product = 0;
 

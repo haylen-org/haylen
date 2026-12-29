@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `723372bdb65bded2ac8f712c22c4fee55c5b1ea2fbcafed8d0547533531443d8`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `131adfe0017e75e62c4033cdeff8e13f0f4528cf0819c9aadcd0d9a72f938c64`.
 #pragma once
 
 #include <functional>
@@ -25,7 +25,7 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         std::function<bool(std::span<const std::byte> state)> restoreState;
         std::function<std::uint64_t()> computeLayoutHash;
         std::function<HaylenHandle(const haylen::physics3d::Simulation3DClient::BodyOptions& options)> addBody;
-        std::function<void(HaylenHandle body)> destroyBody;
+        std::function<void(HaylenHandle body)> removeBody;
         std::function<bool(HaylenHandle body)> isBodyValid;
         std::function<haylen::physics3d::Simulation3DClient::BodyOwner(HaylenHandle body)> getBodyOwner;
         std::function<void(HaylenHandle body, haylen::physics3d::Simulation3DClient::BodyOwner value)> setBodyOwner;
@@ -72,7 +72,7 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         std::function<void(HaylenHandle body, std::uint64_t index)> removeChild;
         std::function<void(HaylenHandle body, std::uint64_t index, const haylen::physics3d::BodyTransform3D& value)> setChildTransform;
         std::function<HaylenHandle(const haylen::physics3d::Simulation3DClient::JointOptions& options)> addJoint;
-        std::function<void(HaylenHandle joint)> destroyJoint;
+        std::function<void(HaylenHandle joint)> removeJoint;
         std::function<bool(HaylenHandle joint)> isJointValid;
         std::function<haylen::physics3d::Simulation3DClient::JointType(HaylenHandle joint)> getJointType;
         std::function<haylen::physics3d::Simulation3DClient::JointBodies(HaylenHandle joint)> getJointBodies;
@@ -240,10 +240,10 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         return {};
     }
 
-    void destroyBody(HaylenHandle body) noexcept override {
-        calls.emplace_back("destroyBody");
-        if (answers.destroyBody) {
-            answers.destroyBody(body);
+    void removeBody(HaylenHandle body) noexcept override {
+        calls.emplace_back("removeBody");
+        if (answers.removeBody) {
+            answers.removeBody(body);
         }
     }
 
@@ -609,13 +609,13 @@ class FakePhysics3DSimulation3D final : public haylen::physics3d::Simulation3DPr
         return haylen::physics3d::Simulation3DProvider::addJoint(options);
     }
 
-    void destroyJoint(HaylenHandle joint) noexcept override {
-        calls.emplace_back("destroyJoint");
-        if (answers.destroyJoint) {
-            answers.destroyJoint(joint);
+    void removeJoint(HaylenHandle joint) noexcept override {
+        calls.emplace_back("removeJoint");
+        if (answers.removeJoint) {
+            answers.removeJoint(joint);
             return;
         }
-        haylen::physics3d::Simulation3DProvider::destroyJoint(joint);
+        haylen::physics3d::Simulation3DProvider::removeJoint(joint);
     }
 
     [[nodiscard]] bool isJointValid(HaylenHandle joint) noexcept override {

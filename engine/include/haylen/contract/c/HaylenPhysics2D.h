@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `7b07d909a96de4c43425bf26548b9b1e3dae3abad8ce6913e86265398dcb4e8a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d77e6505c3740dfaf03a34792921e7bfc66c2abe84ee698120e478acbdce0dfb`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1115,7 +1115,7 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     // Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot build a part of the shape at its scale, which leaves no body behind.
     HaylenResult (*addBody)(void* self, const HaylenPhysics2DSimulation2DBodyOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a body with its joints.
-    void (*destroyBody)(void* self, HaylenHandle body);
+    void (*removeBody)(void* self, HaylenHandle body);
     // Tells whether a body lives.
     bool (*isBodyValid)(void* self, HaylenHandle body);
     // Returns the place of a body below the count of bodies that the simulation ever held at once, which the world keeps data of each body at.
@@ -1222,7 +1222,7 @@ typedef struct HaylenPhysics2DSimulation2DTable {
     HaylenResult (*addJoint)(void* self, const HaylenPhysics2DSimulation2DJointOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a joint.
     // The pointer is null unless the backend names the capability `joints`.
-    void (*destroyJoint)(void* self, HaylenHandle joint);
+    void (*removeJoint)(void* self, HaylenHandle joint);
     // Tells whether a joint lives.
     // The pointer is null unless the backend names the capability `joints`.
     bool (*isJointValid)(void* self, HaylenHandle joint);

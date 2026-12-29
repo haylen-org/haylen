@@ -15,7 +15,7 @@ class HeadsetRuntime final : public haylen::xr::RuntimeProvider {
 
     void getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback done) override {
         const haylen::core::ContractCallback answer(done);
-        const auto state = mode == haylen::xr::RuntimeClient::Mode::ImmersiveVr ? haylen::xr::RuntimeClient::SupportState::Granted : haylen::xr::RuntimeClient::SupportState::Unsupported;
+        const auto state = mode == haylen::xr::RuntimeClient::Mode::ImmersiveVr ? haylen::platform::AnswerState::Granted : haylen::platform::AnswerState::Unsupported;
         answer.invoke(haylen::xr::RuntimeClient::Support::toC({.state = state}).header);
     }
 

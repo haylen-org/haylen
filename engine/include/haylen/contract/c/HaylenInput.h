@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `2706b86deda803ff33f44d91242ca99e90d7b8e82e61a6f678d5efd5cf1a5e8e`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `a7306202e9c2576165ab938d16a8d60298602d320ef7cb642b5eefe58068d774`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -21,9 +21,6 @@ enum HaylenInputActionEvent { HAYLEN_INPUT_ACTION_EVENT_PRESSED = 0, HAYLEN_INPU
 
 // Where a finger is in its touch.
 enum HaylenInputTouchPhase { HAYLEN_INPUT_TOUCH_PHASE_BEGAN = 0, HAYLEN_INPUT_TOUCH_PHASE_MOVED = 1, HAYLEN_INPUT_TOUCH_PHASE_STATIONARY = 2, HAYLEN_INPUT_TOUCH_PHASE_ENDED = 3, HAYLEN_INPUT_TOUCH_PHASE_CANCELLED = 4 };
-
-// How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.
-enum HaylenInputGamepadLabels { HAYLEN_INPUT_GAMEPAD_LABELS_UNKNOWN = 0, HAYLEN_INPUT_GAMEPAD_LABELS_LETTERS = 1, HAYLEN_INPUT_GAMEPAD_LABELS_SWAPPED_LETTERS = 2, HAYLEN_INPUT_GAMEPAD_LABELS_SHAPES = 3 };
 
 // The kind of device the player used last, which lets an app show matching prompts.
 enum HaylenInputInputDevice { HAYLEN_INPUT_INPUT_DEVICE_KEYBOARD_MOUSE = 0, HAYLEN_INPUT_INPUT_DEVICE_TOUCH = 1, HAYLEN_INPUT_INPUT_DEVICE_GAMEPAD = 2 };

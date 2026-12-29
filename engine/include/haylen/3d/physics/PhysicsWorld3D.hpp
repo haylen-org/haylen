@@ -468,7 +468,7 @@ class PhysicsWorld3D final {
     // Moves each attached vertex to where its body carries its point by the end of the step, and lets go of the vertices whose body or soft body is gone, which stay pinned where they are.
     void moveAttachedVertices(float deltaSeconds);
 
-    void destroyJoint(Simulation3D::JointId id);
+    void removeJoint(Simulation3D::JointId id);
     [[nodiscard]] BreakLimits getBreakLimits(Simulation3D::JointId id) const;
     void setBreakLimits(Simulation3D::JointId id, const BreakLimits& limits);
     void breakJoints();

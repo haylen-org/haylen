@@ -156,8 +156,8 @@ void NativeViews::HostView::setParams(std::string_view params) noexcept {
 
 void NativeViews::HostView::pointer(const NativeViewClient::Pointer& pointer) {
     NSMutableDictionary<NSString*, id>* event = describe(pointer.modifiers);
-    event[@"kind"] = Strings::toNSString(core::EnumNames<NativeViewClient::PointerKind>::name(pointer.kind));
-    event[@"device"] = Strings::toNSString(core::EnumNames<NativeViewClient::PointerDevice>::name(pointer.device));
+    event[@"phase"] = Strings::toNSString(core::EnumNames<PointerPhase>::name(pointer.phase));
+    event[@"device"] = Strings::toNSString(core::EnumNames<PointerDevice>::name(pointer.device));
     event[@"id"] = @(pointer.id);
     event[@"x"] = @(pointer.position.x);
     event[@"y"] = @(pointer.position.y);

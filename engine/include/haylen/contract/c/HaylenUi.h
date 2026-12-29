@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a86818c37b7842057747005fac7c5a29f076f3914b7f209f6ba031cfb0aef757`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `52d3261c58f2b48062e18ab23e323d4b33a36429afc6d388010ce6bf2284034d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -177,12 +177,6 @@ typedef struct HaylenUiGuiAnchorSpot {
 
 // The id of the type of `HaylenUiGuiAnchorSpot`, the hash of `haylen.ui.GuiAnchor.Spot`.
 static const uint64_t HAYLEN_UI_GUI_ANCHOR_SPOT_TYPE = 0xDE28A83E679337B2ULL;
-
-// What a pointer did.
-enum HaylenUiLayerPointerPhase { HAYLEN_UI_LAYER_POINTER_PHASE_DOWN = 0, HAYLEN_UI_LAYER_POINTER_PHASE_MOVE = 1, HAYLEN_UI_LAYER_POINTER_PHASE_UP = 2, HAYLEN_UI_LAYER_POINTER_PHASE_CANCEL = 3, HAYLEN_UI_LAYER_POINTER_PHASE_WHEEL = 4, HAYLEN_UI_LAYER_POINTER_PHASE_ENTER = 5, HAYLEN_UI_LAYER_POINTER_PHASE_LEAVE = 6 };
-
-// The device of a pointer.
-enum HaylenUiLayerPointerDevice { HAYLEN_UI_LAYER_POINTER_DEVICE_MOUSE = 0, HAYLEN_UI_LAYER_POINTER_DEVICE_TOUCH = 1, HAYLEN_UI_LAYER_POINTER_DEVICE_PEN = 2 };
 
 // The bits of the modifier keys held with a key.
 enum HaylenUiLayerModifier { HAYLEN_UI_LAYER_MODIFIER_SHIFT = 0, HAYLEN_UI_LAYER_MODIFIER_CONTROL = 1, HAYLEN_UI_LAYER_MODIFIER_ALT = 2, HAYLEN_UI_LAYER_MODIFIER_SUPER = 3 };

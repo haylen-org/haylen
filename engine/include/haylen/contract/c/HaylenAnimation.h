@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `53774bc169f4c4b4ad263451c179da623b95011d4556c3747e31adf1ba29d1b8`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `009bd6b9990714f9e2ba09ee3d03b78d8492d0657eb8951ae3efc34bfb4ba492`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -160,6 +160,16 @@ static const uint64_t HAYLEN_ANIMATION_STATE_GRAPHS_PARAMETER_TYPE = 0x519BCB579
 // What a player reports.
 enum HaylenAnimationStateGraphPlayersEvent { HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_EVENT_STATE_CHANGED = 0, HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_EVENT_UPDATE = 1 };
 
+// What a player of a state graph is made of.
+typedef struct HaylenAnimationStateGraphPlayersOptions {
+    HaylenStruct header;
+    HaylenHandle graph;
+    HaylenObject target;
+} HaylenAnimationStateGraphPlayersOptions;
+
+// The id of the type of `HaylenAnimationStateGraphPlayersOptions`, the hash of `haylen.animation.StateGraphPlayers.Options`.
+static const uint64_t HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_OPTIONS_TYPE = 0x3E1A9DCED88503EDULL;
+
 // Where a player stands.
 typedef struct HaylenAnimationStateGraphPlayersState {
     HaylenStruct header;
@@ -264,10 +274,10 @@ typedef struct HaylenAnimationStateGraphsTable {
 // The qualified name by which plugins provide and require the service whose table is `HaylenAnimationStateGraphPlayersTable`.
 static const char HAYLEN_ANIMATION_STATE_GRAPH_PLAYERS_SERVICE[] = "haylen.animation.StateGraphPlayers";
 
-// The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `makePlayer` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
+// The players of state graphs, each of which keeps the values of the parameters and the state of one character and switches the clips of what it plays on. The function `makeStateGraphPlayer` of `haylen.animation2d.Animators2D` and of `haylen.animation3d.Animators3D` makes a player on the animator of a node, that of `haylen.animation2d.SpriteAnimators2D` one on a sprite animator, that of `haylen.graphics2d.AnimatedBatches2D` one on a sprite of a crowd, the function `create` here one on a target that the plugin wrote itself, and a player that a script made joins with `fromInstance`. A player moves only when `update` moves it, once in each update of the game and before its animator, and it never advances the clips, which the animator does. It lives until it is released or its owner ends, and for as long as a script holds it.
 typedef struct HaylenAnimationStateGraphPlayersTable {
     // Makes a player of a graph on a target that the plugin wrote, which the player keeps for as long as it lives. Fails with `invalid` for a graph whose clips the target lacks or whose trees it does not blend. The target serves until the owner ends, and a player that a script still holds then fails with the sentence that says so.
-    HaylenResult (*makePlayer)(void* self, HaylenHandle graph, HaylenObject target, HaylenOwner owner, HaylenHandle* result, HaylenError* error);
+    HaylenResult (*create)(void* self, HaylenOwner owner, const HaylenAnimationStateGraphPlayersOptions* options, HaylenHandle* result, HaylenError* error);
     // Sets a parameter: a number, a boolean, a vector of two numbers, or `true` for a trigger, which stays set until a transition takes it. Fails with `invalid` for a parameter that the graph lacks and for a value of another kind or one that is not finite.
     HaylenResult (*setParameter)(void* self, HaylenHandle player, HaylenString name, HaylenVariant value, HaylenError* error);
     // Returns the value of a parameter, which is `false` for a trigger. Fails with `invalid` for a parameter that the graph lacks.

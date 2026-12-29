@@ -71,7 +71,7 @@ bool Joint2D::isValid() const noexcept {
 
 void Joint2D::destroy() {
     if (isValid()) {
-        world->changeSimulation().destroyJoint(id);
+        world->changeSimulation().removeJoint(id);
     }
 }
 

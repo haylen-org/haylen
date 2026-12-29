@@ -26,13 +26,13 @@ void StateGraphPlayersService::stop() {
     players.stop();
 }
 
-HaylenHandle StateGraphPlayersService::makePlayer(HaylenHandle graph, StateGraphTargetClient target, HaylenOwner owner) {
-    if (!target.isPresent()) {
+HaylenHandle StateGraphPlayersService::create(HaylenOwner owner, const StateGraphPlayersClient::Options& options) {
+    if (!options.target.isPresent()) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, "A state graph player needs a target that plays the clips of its states.");
     }
 
     const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
-    return ContractStateGraphs::makePlayer(*engine, graph, std::make_shared<ContractStateGraphTarget>(target, lifetime), owner);
+    return ContractStateGraphs::createPlayer(*engine, options.graph, std::make_shared<ContractStateGraphTarget>(options.target, lifetime), owner);
 }
 
 StateGraph::Kind StateGraphPlayersService::findKind(const StateGraphPlayer& player, std::string_view name) {

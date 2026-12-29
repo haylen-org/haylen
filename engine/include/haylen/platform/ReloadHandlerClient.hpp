@@ -1,34 +1,26 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fcb3be48917e02f68d0c9bb04a0d29aa2eef228b7e338d2e97c82081af048322`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e2667fd57cdc0323e8c6496856bf2bdd0870715b9d91ecf24dff1c751e6d1d9a`.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenPlatform.h"
+#include "haylen/core/ApplicationClient.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
-#include "haylen/core/EnumTable.hpp"
 
 namespace haylen::platform {
 
 // The client of the interface `haylen.platform.ReloadHandler`, which calls the table of its provider. Decides how a changed file of a folder or an extension reloads in development, such as the sources of the runtime of another language, in the place of the rules of hot reload for those files.
 class ReloadHandlerClient final {
   public:
-    // What the reload of a file did.
-    enum class Change : std::uint32_t {
-        InPlace,
-        NextLoad,
-        Restart,
-    };
-
     // What the reload of a file did and why.
     struct Result {
         static constexpr std::uint64_t kType = HAYLEN_PLATFORM_RELOAD_HANDLER_RESULT_TYPE;
         static constexpr std::string_view kTypeName = "haylen.platform.ReloadHandler.Result";
 
-        ReloadHandlerClient::Change change{};
+        haylen::core::ApplicationClient::Change change{};
         std::string_view reason{};
         const HaylenStruct* next = nullptr;
 
@@ -42,7 +34,7 @@ class ReloadHandlerClient final {
         }
         [[nodiscard]] static Result fromC(const HaylenPlatformReloadHandlerResult& value) noexcept {
             Result result;
-            result.change = static_cast<ReloadHandlerClient::Change>(value.change);
+            result.change = static_cast<haylen::core::ApplicationClient::Change>(value.change);
             result.reason = haylen::core::ContractValues::fromC(value.reason);
             result.next = value.header.next;
             return result;
@@ -83,11 +75,3 @@ class ReloadHandlerClient final {
 };
 
 } // namespace haylen::platform
-
-namespace haylen::core {
-
-template <> struct EnumNames<haylen::platform::ReloadHandlerClient::Change> : EnumTable<haylen::platform::ReloadHandlerClient::Change> {
-    static constexpr std::array<Entry, 3> kNames{{{"inPlace", Value::InPlace}, {"nextLoad", Value::NextLoad}, {"restart", Value::Restart}}};
-};
-
-} // namespace haylen::core

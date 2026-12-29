@@ -41,7 +41,7 @@ class Joints3D final {
     void destroy(JointId id);
 
     // Destroys every joint that holds the body, before the body goes.
-    void destroyJointsOf(BodyId body);
+    void removeJointsOf(BodyId body);
 
     // Wakes the bodies of every joint of the body, which moved or came into the simulation or left it without them hearing of it.
     void wakeBodiesOf(BodyId body) const;

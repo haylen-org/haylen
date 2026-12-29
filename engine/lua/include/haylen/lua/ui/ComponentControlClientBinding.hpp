@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `057189daedf08f423daef99504900acd03ff078623e4d52b407ece3cc219a525`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `99c32885e236fb761fcabbca1a3d1017607e494c726a9fa580513b87d5e0fe7b`.
 #pragma once
 
 #include <array>
@@ -12,6 +12,8 @@
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/lua/ui/ScriptedAccessibilityElementsProvider.hpp"
+#include "haylen/platform/PointerDevice.hpp"
+#include "haylen/platform/PointerPhase.hpp"
 #include "haylen/ui/AccessibilityElementsClient.hpp"
 #include "haylen/ui/ComponentControlClient.hpp"
 #include "haylen/ui/LayerClient.hpp"
@@ -147,9 +149,9 @@ class ComponentControlClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::ui::LayerClient::Pointer result;
-        haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::ui::LayerClient::PointerPhase>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::platform::PointerPhase>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::ui::LayerClient::PointerDevice>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::PointerDevice>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "scroll", [&] { result.scroll = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         return result;

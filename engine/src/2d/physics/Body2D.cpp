@@ -476,7 +476,7 @@ void Body2D::destroy() {
         return;
     }
 
-    world->changeSimulation().destroyBody(id);
+    world->changeSimulation().removeBody(id);
     world->forgetBody(id);
     world->countObjects();
 }

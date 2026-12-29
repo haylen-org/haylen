@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `edcd9b550c38b0a39bb3e45f26d94eb0716c1cbf830a4177a0f9d54c158670c4`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `863826c2f46a2a9183ce5bcf462b3fd73c0e5ba087727292296df9a756f2cd05`.
 #pragma once
 
 #include <array>
@@ -13,6 +13,8 @@
 #include "haylen/lua/TypeConverter.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
 #include "haylen/platform/NativeViewClient.hpp"
+#include "haylen/platform/PointerDevice.hpp"
+#include "haylen/platform/PointerPhase.hpp"
 
 namespace haylen::lua::platform {
 
@@ -173,8 +175,8 @@ class NativeViewClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::platform::NativeViewClient::Pointer result;
-        haylen::lua::ContractValues::readField(L, table, "kind", [&] { result.kind = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerKind>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::NativeViewClient::PointerDevice>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "phase", [&] { result.phase = haylen::lua::Stack::read<haylen::platform::PointerPhase>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "device", [&] { result.device = haylen::lua::Stack::read<haylen::platform::PointerDevice>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "id", [&] { result.id = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "position", [&] { result.position = haylen::lua::Stack::read<haylen::math::Vec2>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "button", [&] { result.button = haylen::lua::Stack::read<haylen::platform::EventQueueClient::MouseButton>(L, -1); });

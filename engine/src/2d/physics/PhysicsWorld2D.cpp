@@ -291,7 +291,7 @@ void PhysicsWorld2D::releaseBrokenChains() {
             return false;
         }
 
-        simulated.destroyJoint(tie.joint);
+        simulated.removeJoint(tie.joint);
         return true;
     });
     // clang-format on

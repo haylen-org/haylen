@@ -185,8 +185,8 @@ Simulation2D::BodyId ContractSimulation2D::addBody(const Body2D::Options& option
     return id;
 }
 
-void ContractSimulation2D::destroyBody(BodyId id) {
-    client.destroyBody(id);
+void ContractSimulation2D::removeBody(BodyId id) {
+    client.removeBody(id);
     const auto found = bodies.find(id);
     shapes.endLoan(found->second.lent);
     bodies.erase(found);
@@ -429,8 +429,8 @@ Simulation2D::JointId ContractSimulation2D::addJoint(Joint2D::Type type, BodyId 
     return core::ContractError::asInvalidArgument([this, &crossing] { return client.addJoint(crossing); });
 }
 
-void ContractSimulation2D::destroyJoint(JointId id) {
-    client.destroyJoint(id);
+void ContractSimulation2D::removeJoint(JointId id) {
+    client.removeJoint(id);
 }
 
 bool ContractSimulation2D::isJointValid(JointId id) const noexcept {

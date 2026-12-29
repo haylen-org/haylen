@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b4dc7709be577f234bb33e385922ae8813ef88324a03edb4dafb65c0632a1116`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `12ff400eb48425f94104d64875a5f7897b3b447a3110234face9fc723500d69d`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -11,6 +11,15 @@ extern "C" {
 #endif
 
 // The services of the platform of the engine, which the runtime of each platform provides for the capabilities it has and plugins extend: what the platform and the device are, the folders of the user data of apps, what the system reports while the app runs, such as the theme and the languages, the screen reader, the audio of apps in the background, the network of the app, the screen that asks the person to turn the device, the size of a window without a desktop, the links that later processes of the app forward, the fonts of the system, the decoder of video files, the displays of the device, the screen around the app, its safe area, the desktop, the clipboard, the gamepads, the text input, the outputs of the app on other displays, the audio output, the speakers of its route, the native parts of plugins with their calls, screens and answers, the reports of native crashes, the displays that plugins show the app on and the events of the window and of the player.
+
+// What a pointer did over the UI or over the node of a native view.
+enum HaylenPlatformPointerPhase { HAYLEN_PLATFORM_POINTER_PHASE_DOWN = 0, HAYLEN_PLATFORM_POINTER_PHASE_MOVE = 1, HAYLEN_PLATFORM_POINTER_PHASE_UP = 2, HAYLEN_PLATFORM_POINTER_PHASE_CANCEL = 3, HAYLEN_PLATFORM_POINTER_PHASE_WHEEL = 4, HAYLEN_PLATFORM_POINTER_PHASE_ENTER = 5, HAYLEN_PLATFORM_POINTER_PHASE_LEAVE = 6 };
+
+// What a pointer is.
+enum HaylenPlatformPointerDevice { HAYLEN_PLATFORM_POINTER_DEVICE_MOUSE = 0, HAYLEN_PLATFORM_POINTER_DEVICE_TOUCH = 1, HAYLEN_PLATFORM_POINTER_DEVICE_PEN = 2 };
+
+// How a gamepad labels its face buttons, by their layout, which glyphs and prompts pick their pictures from, while bindings keep naming the buttons by their place.
+enum HaylenPlatformGamepadLabels { HAYLEN_PLATFORM_GAMEPAD_LABELS_UNKNOWN = 0, HAYLEN_PLATFORM_GAMEPAD_LABELS_LETTERS = 1, HAYLEN_PLATFORM_GAMEPAD_LABELS_SWAPPED_LETTERS = 2, HAYLEN_PLATFORM_GAMEPAD_LABELS_SHAPES = 3 };
 
 // How the system answered a call that it may refuse.
 enum HaylenPlatformAnswerState { HAYLEN_PLATFORM_ANSWER_STATE_GRANTED = 0, HAYLEN_PLATFORM_ANSWER_STATE_PROMPT = 1, HAYLEN_PLATFORM_ANSWER_STATE_DENIED = 2, HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED = 3 };
@@ -83,12 +92,6 @@ enum HaylenPlatformWebSocketConnectionMessageKind { HAYLEN_PLATFORM_WEB_SOCKET_C
 // How a channel delivers its messages.
 enum HaylenPlatformPeerConnectionChannel { HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_ORDERED = 0, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_RELIABLE_UNORDERED = 1, HAYLEN_PLATFORM_PEER_CONNECTION_CHANNEL_UNRELIABLE = 2 };
 
-// What a pointer did over the node of a view.
-enum HaylenPlatformNativeViewPointerKind { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_DOWN = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_MOVE = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_UP = 2, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_CANCEL = 3, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_WHEEL = 4, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_ENTER = 5, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_LEAVE = 6 };
-
-// What the pointer is.
-enum HaylenPlatformNativeViewPointerDevice { HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_MOUSE = 0, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_TOUCH = 1, HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_DEVICE_PEN = 2 };
-
 // Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
 enum HaylenPlatformNativeViewFocusEntry { HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_FIRST = 0, HAYLEN_PLATFORM_NATIVE_VIEW_FOCUS_ENTRY_LAST = 1 };
 
@@ -107,7 +110,7 @@ static const uint64_t HAYLEN_PLATFORM_NATIVE_VIEW_MODIFIERS_TYPE = 0xB5C50330171
 // A pointer over the node of a view, in framebuffer pixels from the top left of the view before the transform of its node.
 typedef struct HaylenPlatformNativeViewPointer {
     HaylenStruct header;
-    uint32_t kind;
+    uint32_t phase;
     uint32_t device;
     uint64_t id;
     HaylenVec2 position;
@@ -222,9 +225,6 @@ typedef struct HaylenPlatformVideoReaderAudio {
 
 // The id of the type of `HaylenPlatformVideoReaderAudio`, the hash of `haylen.platform.VideoReader.Audio`.
 static const uint64_t HAYLEN_PLATFORM_VIDEO_READER_AUDIO_TYPE = 0x7FD4B98BA05E6AB7ULL;
-
-// What the reload of a file did.
-enum HaylenPlatformReloadHandlerChange { HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_IN_PLACE = 0, HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_NEXT_LOAD = 1, HAYLEN_PLATFORM_RELOAD_HANDLER_CHANGE_RESTART = 2 };
 
 // What the reload of a file did and why.
 typedef struct HaylenPlatformReloadHandlerResult {
@@ -1301,9 +1301,6 @@ static const uint64_t HAYLEN_PLATFORM_SAFE_AREA_SAFE_AREA_CHANGED_TYPE = 0x8CC60
 
 // The name of the type of `HaylenPlatformSafeAreaSafeAreaChanged` in the type registry, by which plugins hear the event and scripts hear it with a lowercase first letter.
 static const char HAYLEN_PLATFORM_SAFE_AREA_SAFE_AREA_CHANGED_NAME[] = "SafeAreaChanged";
-
-// How a gamepad labels its face buttons, by their layout.
-enum HaylenPlatformGamepadsLabels { HAYLEN_PLATFORM_GAMEPADS_LABELS_UNKNOWN = 0, HAYLEN_PLATFORM_GAMEPADS_LABELS_LETTERS = 1, HAYLEN_PLATFORM_GAMEPADS_LABELS_SWAPPED_LETTERS = 2, HAYLEN_PLATFORM_GAMEPADS_LABELS_SHAPES = 3 };
 
 // A finger on a touchpad of a gamepad.
 typedef struct HaylenPlatformGamepadsFinger {

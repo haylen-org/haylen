@@ -8,12 +8,11 @@
 #include "haylen/core/Kernel.hpp"
 #include "haylen/core/Owners.hpp"
 #include "haylen/input/GamepadMappings.hpp"
-#include "platform/ContractGamepads.hpp"
 
 namespace haylen::input {
 
 std::uint32_t GamepadMappingsService::add(const input::GamepadMappingsClient::Mapping& mapping, HaylenOwner owner) {
-    const input::GamepadMappings::Mapping value{.vendor = mapping.vendor, .product = mapping.product, .labels = platform::ContractGamepads::read(mapping.labels)};
+    const input::GamepadMappings::Mapping value{.vendor = mapping.vendor, .product = mapping.product, .labels = mapping.labels};
     core::Connection connection;
     try {
         connection = mappings.add(value, core::Owners(engine->getKernel()).toLifetime(owner));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8e1c50931e3ba3cd8284f4e715002a0f522516fd652ee2a390d37b154fff9a36`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f2c120e8a37b74e270724c9775262b29e932d30560ca4103c96954a5c2ecd75e`.
 #pragma once
 
 #include <array>
@@ -16,30 +16,14 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/math/Vec4.hpp"
 #include "haylen/platform/EventQueueClient.hpp"
+#include "haylen/platform/PointerDevice.hpp"
+#include "haylen/platform/PointerPhase.hpp"
 
 namespace haylen::platform {
 
 // The client of the interface `haylen.platform.NativeView`, which calls the table of its provider. One view of `haylen.platform.NativeViews`, which the engine drives on the frame thread. The one who made it lets it go once with `release`, which removes the view without reporting anything more, and no call reaches it after that.
 class NativeViewClient final {
   public:
-    // What a pointer did over the node of a view.
-    enum class PointerKind : std::uint32_t {
-        Down,
-        Move,
-        Up,
-        Cancel,
-        Wheel,
-        Enter,
-        Leave,
-    };
-
-    // What the pointer is.
-    enum class PointerDevice : std::uint32_t {
-        Mouse,
-        Touch,
-        Pen,
-    };
-
     // Where a view takes the focus of the keyboard as the focus of the GUI moves onto its node.
     enum class FocusEntry : std::uint32_t {
         First,
@@ -83,8 +67,8 @@ class NativeViewClient final {
         static constexpr std::uint64_t kType = HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_TYPE;
         static constexpr std::string_view kTypeName = "haylen.platform.NativeView.Pointer";
 
-        NativeViewClient::PointerKind kind{};
-        NativeViewClient::PointerDevice device{};
+        PointerPhase phase{};
+        PointerDevice device{};
         std::uint64_t id{};
         haylen::math::Vec2 position{};
         EventQueueClient::MouseButton button{};
@@ -97,7 +81,7 @@ class NativeViewClient final {
             HaylenPlatformNativeViewPointer result{};
             result.header.type = kType;
             result.header.next = value.next;
-            result.kind = static_cast<std::uint32_t>(value.kind);
+            result.phase = static_cast<std::uint32_t>(value.phase);
             result.device = static_cast<std::uint32_t>(value.device);
             result.id = value.id;
             result.position = haylen::core::ContractValues::toC(value.position);
@@ -109,8 +93,8 @@ class NativeViewClient final {
         }
         [[nodiscard]] static Pointer fromC(const HaylenPlatformNativeViewPointer& value) noexcept {
             Pointer result;
-            result.kind = static_cast<NativeViewClient::PointerKind>(value.kind);
-            result.device = static_cast<NativeViewClient::PointerDevice>(value.device);
+            result.phase = static_cast<PointerPhase>(value.phase);
+            result.device = static_cast<PointerDevice>(value.device);
             result.id = value.id;
             result.position = haylen::core::ContractValues::fromC(value.position);
             result.button = static_cast<EventQueueClient::MouseButton>(value.button);
@@ -303,14 +287,6 @@ class NativeViewClient final {
 } // namespace haylen::platform
 
 namespace haylen::core {
-
-template <> struct EnumNames<haylen::platform::NativeViewClient::PointerKind> : EnumTable<haylen::platform::NativeViewClient::PointerKind> {
-    static constexpr std::array<Entry, 7> kNames{{{"down", Value::Down}, {"move", Value::Move}, {"up", Value::Up}, {"cancel", Value::Cancel}, {"wheel", Value::Wheel}, {"enter", Value::Enter}, {"leave", Value::Leave}}};
-};
-
-template <> struct EnumNames<haylen::platform::NativeViewClient::PointerDevice> : EnumTable<haylen::platform::NativeViewClient::PointerDevice> {
-    static constexpr std::array<Entry, 3> kNames{{{"mouse", Value::Mouse}, {"touch", Value::Touch}, {"pen", Value::Pen}}};
-};
 
 template <> struct EnumNames<haylen::platform::NativeViewClient::FocusEntry> : EnumTable<haylen::platform::NativeViewClient::FocusEntry> {
     static constexpr std::array<Entry, 2> kNames{{{"first", Value::First}, {"last", Value::Last}}};

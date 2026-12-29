@@ -48,9 +48,9 @@ class SurfacesServiceTest : public ::testing::Test, public test::UiFixture {
     }
 
     [[nodiscard]] bool press(math::Vec2 place) {
-        const bool taken = surfaces.sendPointer(surface, {.phase = LayerClient::PointerPhase::Down, .device = LayerClient::PointerDevice::Touch, .position = place});
+        const bool taken = surfaces.sendPointer(surface, {.phase = platform::PointerPhase::Down, .device = platform::PointerDevice::Touch, .position = place});
         frames(1);
-        static_cast<void>(surfaces.sendPointer(surface, {.phase = LayerClient::PointerPhase::Up, .device = LayerClient::PointerDevice::Touch, .position = place}));
+        static_cast<void>(surfaces.sendPointer(surface, {.phase = platform::PointerPhase::Up, .device = platform::PointerDevice::Touch, .position = place}));
         frames(2);
         return taken;
     }

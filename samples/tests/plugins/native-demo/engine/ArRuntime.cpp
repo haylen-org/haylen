@@ -37,9 +37,9 @@ HaylenResult ArRuntime::getSupport(void*, std::uint32_t mode, HaylenCallback don
     const haylen::core::ContractCallback answer(done);
     HaylenXrRuntimeSupport support{};
     support.header.type = HAYLEN_XR_RUNTIME_SUPPORT_TYPE;
-    support.state = HAYLEN_XR_RUNTIME_SUPPORT_STATE_GRANTED;
+    support.state = HAYLEN_PLATFORM_ANSWER_STATE_GRANTED;
     if (mode != HAYLEN_XR_RUNTIME_MODE_IMMERSIVE_AR) {
-        support.state = HAYLEN_XR_RUNTIME_SUPPORT_STATE_UNSUPPORTED;
+        support.state = HAYLEN_PLATFORM_ANSWER_STATE_UNSUPPORTED;
         support.reason = Contract::text("The runtime \"nativeDemo\" of the Native Demo plugin runs only sessions of augmented reality.");
     }
 

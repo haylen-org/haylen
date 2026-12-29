@@ -9,7 +9,7 @@
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/Lifetime.hpp"
-#include "haylen/input/GamepadLabels.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 
 namespace haylen::input {
 
@@ -20,7 +20,7 @@ class GlyphSets final {
     struct Request {
         std::string_view binding;
         std::uint32_t gamepad = 0;
-        GamepadLabels labels = GamepadLabels::Unknown;
+        platform::GamepadLabels labels = platform::GamepadLabels::Unknown;
         std::string_view gamepadName;
     };
 

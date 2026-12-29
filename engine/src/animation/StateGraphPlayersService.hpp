@@ -24,7 +24,7 @@ class StateGraphPlayersService final : public StateGraphPlayersProvider {
     void start(core::Engine& owner) noexcept;
     void stop();
 
-    [[nodiscard]] HaylenHandle makePlayer(HaylenHandle graph, StateGraphTargetClient target, HaylenOwner owner) override;
+    [[nodiscard]] HaylenHandle create(HaylenOwner owner, const StateGraphPlayersClient::Options& options) override;
     void setParameter(HaylenHandle player, std::string_view name, const core::Variant& value) override;
     [[nodiscard]] const core::Variant& getParameter(HaylenHandle player, std::string_view name) override;
     void trigger(HaylenHandle player, std::string_view name) override;

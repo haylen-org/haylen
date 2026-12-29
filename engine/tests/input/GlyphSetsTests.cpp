@@ -10,11 +10,11 @@
 #include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LifetimesClient.hpp"
 #include "haylen/core/Names.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/GlyphSetProvider.hpp"
 #include "haylen/input/GlyphSets.hpp"
 #include "haylen/input/GlyphSetsClient.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "support/EngineFixture.hpp"
 
 namespace haylen::input {
@@ -30,7 +30,7 @@ class GlyphSetsTest : public ::testing::Test {
                 return {};
             }
 
-            path = "glyphs/" + std::string(core::EnumNames<GamepadLabels>::name(request.labels)) + "/" + std::string(request.binding.substr(7)) + "-" + std::to_string(request.gamepad) + ".png";
+            path = "glyphs/" + std::string(core::EnumNames<platform::GamepadLabels>::name(request.labels)) + "/" + std::string(request.binding.substr(7)) + "-" + std::to_string(request.gamepad) + ".png";
             return path;
         }
 
@@ -49,7 +49,7 @@ class GlyphSetsTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::string find(std::string_view binding) const {
-        return engine->getService<Input>().getGlyphSets().find({.binding = binding, .gamepad = 2, .labels = GamepadLabels::Shapes, .gamepadName = "Pad"});
+        return engine->getService<Input>().getGlyphSets().find({.binding = binding, .gamepad = 2, .labels = platform::GamepadLabels::Shapes, .gamepadName = "Pad"});
     }
 
     Pads pads;

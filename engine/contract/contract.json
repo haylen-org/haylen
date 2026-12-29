@@ -1,6 +1,6 @@
 {
-  "version": 572,
-  "digest": "26c21d2814466bf6675e4c77f62f5c3e1361fb49c1600cb0f960e5738005327a",
+  "version": 573,
+  "digest": "acb0c6567fc10c9254c7b6e209c83e7315b9dce5549da35d1fa4f6fe23518e8f",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,
@@ -19,6 +19,7 @@
     "haylen.animation.BlendNode.Step": 6,
     "haylen.animation.BoneWeight": 2,
     "haylen.animation.StateGraphPlayers.Moment": 4,
+    "haylen.animation.StateGraphPlayers.Options": 2,
     "haylen.animation.StateGraphPlayers.State": 4,
     "haylen.animation.StateGraphTarget.Blend": 2,
     "haylen.animation.StateGraphTarget.Leaf": 11,

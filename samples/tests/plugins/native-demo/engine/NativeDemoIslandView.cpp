@@ -75,7 +75,7 @@ void NativeDemoIslandView::setVisible(void* self, bool visible) {
 HaylenResult NativeDemoIslandView::pointer(void* self, const HaylenPlatformNativeViewPointer* pointer, HaylenError* error) {
     // clang-format off
     return Contract::guard(error, [&] {
-        if (pointer->kind == HAYLEN_PLATFORM_NATIVE_VIEW_POINTER_KIND_UP) {
+        if (pointer->phase == HAYLEN_PLATFORM_POINTER_PHASE_UP) {
             static_cast<const NativeDemoIslandView*>(self)->tap();
         }
 

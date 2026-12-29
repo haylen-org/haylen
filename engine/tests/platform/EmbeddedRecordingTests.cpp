@@ -8,11 +8,11 @@
 #include <utility>
 
 #include "haylen/input/GamepadButton.hpp"
-#include "haylen/input/GamepadLabels.hpp"
 #include "haylen/input/Key.hpp"
 #include "haylen/input/MouseButton.hpp"
 #include "haylen/platform/EmbeddedRecording.hpp"
 #include "haylen/platform/Event.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/platform/TextInput.hpp"
 
 namespace haylen::platform {
@@ -90,7 +90,7 @@ TEST_F(EmbeddedRecordingTest, KeepsTheTextOfAField) {
 }
 
 TEST_F(EmbeddedRecordingTest, KeepsTheGamepadsThatChanged) {
-    EmbeddedRecording::Gamepad pad{.slot = 1, .connected = true, .name = "Pad", .labels = input::GamepadLabels::Unknown};
+    EmbeddedRecording::Gamepad pad{.slot = 1, .connected = true, .name = "Pad", .labels = GamepadLabels::Unknown};
     pad.buttons[static_cast<std::size_t>(input::GamepadButton::South)] = true;
     pad.pressed[static_cast<std::size_t>(input::GamepadButton::East)] = true;
     pad.axes[0] = -0.375F;

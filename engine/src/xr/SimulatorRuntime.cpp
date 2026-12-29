@@ -18,12 +18,12 @@ std::string_view SimulatorRuntime::getName() noexcept {
 void SimulatorRuntime::getSupport(RuntimeClient::Mode mode, HaylenCallback done) {
     const core::ContractCallback answer(done);
     if (mode == RuntimeClient::Mode::ImmersiveVr) {
-        answer.invoke(RuntimeClient::Support::toC({.state = RuntimeClient::SupportState::Granted}).header);
+        answer.invoke(RuntimeClient::Support::toC({.state = platform::AnswerState::Granted}).header);
         return;
     }
 
     const std::string_view reason = mode == RuntimeClient::Mode::Inline ? "The runtime \"simulator\" runs only \"immersiveVr\", while the runtime \"inline\" runs the sessions in the window." : "The runtime \"simulator\" shows no room around the person, so it runs only \"immersiveVr\".";
-    answer.invoke(RuntimeClient::Support::toC({.state = RuntimeClient::SupportState::Unsupported, .reason = reason}).header);
+    answer.invoke(RuntimeClient::Support::toC({.state = platform::AnswerState::Unsupported, .reason = reason}).header);
 }
 
 SessionClient SimulatorRuntime::open(const RuntimeClient::Request& request, HaylenCallback events, TrackingClient) {

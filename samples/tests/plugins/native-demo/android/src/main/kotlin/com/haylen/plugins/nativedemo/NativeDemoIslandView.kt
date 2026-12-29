@@ -22,7 +22,7 @@ class NativeDemoIslandView private constructor(private val request: HaylenViewRe
     }
 
     override fun pointer(event: JSONObject) {
-        if (event.optString("kind") == "up") {
+        if (event.optString("phase") == "up") {
             tap()
         }
     }

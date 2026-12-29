@@ -146,7 +146,7 @@ std::optional<std::string> Runtime::findRefusal(haylen::xr::RuntimeClient::Mode 
 void Runtime::getSupport(haylen::xr::RuntimeClient::Mode mode, HaylenCallback done) {
     const core::ContractCallback answer(done);
     const std::optional<std::string> refusal = findRefusal(mode);
-    const haylen::xr::RuntimeClient::SupportState state = refusal ? haylen::xr::RuntimeClient::SupportState::Unsupported : haylen::xr::RuntimeClient::SupportState::Granted;
+    const haylen::platform::AnswerState state = refusal ? haylen::platform::AnswerState::Unsupported : haylen::platform::AnswerState::Granted;
     const std::string_view reason = refusal ? std::string_view(*refusal) : std::string_view();
     const haylen::xr::RuntimeClient::Support support{.state = state, .reason = reason};
     answer.invoke(haylen::xr::RuntimeClient::Support::toC(support).header);

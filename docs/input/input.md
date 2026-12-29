@@ -851,7 +851,7 @@ A plugin of C++ adds its gamepad with the client of the service and an object of
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Names.hpp"
 #include "haylen/input/GamepadButton.hpp"
-#include "haylen/input/GamepadLabels.hpp"
+#include "haylen/platform/GamepadLabels.hpp"
 #include "haylen/input/VirtualGamepadProvider.hpp"
 #include "haylen/input/VirtualGamepadsClient.hpp"
 
@@ -869,7 +869,7 @@ HaylenHandle addController(haylen::core::Engine& engine, PhoneController& contro
     using haylen::input::VirtualGamepadsClient;
 
     const VirtualGamepadsClient gamepads(engine.findObject(haylen::core::Names::intern(VirtualGamepadsClient::kName)));
-    return gamepads.add(controller.getClient(), {.name = "Phone", .labels = haylen::input::GamepadLabels::Letters}, owner);
+    return gamepads.add(controller.getClient(), {.name = "Phone", .labels = haylen::platform::GamepadLabels::Letters}, owner);
 }
 
 // Runs on the thread of the connection with every message of the phone.

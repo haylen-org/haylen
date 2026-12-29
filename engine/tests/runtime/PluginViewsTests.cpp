@@ -120,7 +120,7 @@ TEST_F(PluginViewsTest, MakesStreamViewsWithTheMakerOfTheirPlugin) {
 
     view.update({.rect = {0.0F, 0.0F, 100.0F, 50.0F}, .linear = {1.0F, 0.0F, 0.0F, 1.0F}, .opacity = 1.0F, .visible = true});
     view.setParams(R"({"zoom":3})");
-    view.pointer({.kind = NativeViewClient::PointerKind::Down, .position = {12.0F, 4.0F}});
+    view.pointer({.phase = PointerPhase::Down, .position = {12.0F, 4.0F}});
     EXPECT_TRUE(shown);
     EXPECT_EQ(lastParams, R"({"zoom":3})");
     ASSERT_EQ(pointers.size(), 1U);

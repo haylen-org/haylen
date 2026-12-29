@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `8b8ff80997e973c56f138cafbd4a84a34ee3e31fe4c6baae4a72db52ea04a02a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `867961a5ead23289f5f1b9dd371a16c61e6993fd45329d24d4368ba7717e5877`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1627,7 +1627,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     // Makes a body of options that the world checked, failing with `invalid` and a sentence that says what to change when the simulation cannot hold it, and returns 0 when the world holds `maxBodies` already.
     HaylenResult (*addBody)(void* self, const HaylenPhysics3DSimulation3DBodyOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a body with its joints.
-    void (*destroyBody)(void* self, HaylenHandle body);
+    void (*removeBody)(void* self, HaylenHandle body);
     // Tells whether a body lives.
     bool (*isBodyValid)(void* self, HaylenHandle body);
     // Returns who a body belongs to.
@@ -1741,7 +1741,7 @@ typedef struct HaylenPhysics3DSimulation3DTable {
     HaylenResult (*addJoint)(void* self, const HaylenPhysics3DSimulation3DJointOptions* options, HaylenHandle* result, HaylenError* error);
     // Destroys a joint, with the gears and the racks and pinions that follow it.
     // The pointer is null unless the backend names the capability `joints`.
-    void (*destroyJoint)(void* self, HaylenHandle joint);
+    void (*removeJoint)(void* self, HaylenHandle joint);
     // Tells whether a joint lives.
     // The pointer is null unless the backend names the capability `joints`.
     bool (*isJointValid)(void* self, HaylenHandle joint);

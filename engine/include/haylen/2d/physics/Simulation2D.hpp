@@ -269,7 +269,7 @@ class Simulation2D {
     [[nodiscard]] virtual BodyId addBody(const Body2D::Options& options) = 0;
 
     // Destroys a body with its joints.
-    virtual void destroyBody(BodyId id) = 0;
+    virtual void removeBody(BodyId id) = 0;
     [[nodiscard]] virtual bool isBodyValid(BodyId id) const noexcept = 0;
 
     // The place of a body below the count of bodies that the simulation ever held at once, which the world keeps per-body data at.
@@ -350,7 +350,7 @@ class Simulation2D {
 
     // Makes a joint of options that the world checked between two bodies of the simulation, or between a body and the world without a second one, as `PhysicsWorld2D::addJoint` describes. Throws `std::invalid_argument` with a sentence that says what to change for a joint that the simulation cannot hold at its scale.
     [[nodiscard]] virtual JointId addJoint(Joint2D::Type type, BodyId first, std::optional<BodyId> second, const Joint2D::Options& options) = 0;
-    virtual void destroyJoint(JointId id) = 0;
+    virtual void removeJoint(JointId id) = 0;
     [[nodiscard]] virtual bool isJointValid(JointId id) const noexcept = 0;
     [[nodiscard]] virtual Joint2D::Type getJointType(JointId id) const = 0;
     // The first body of the joint and its second one, which a joint to the world lacks.

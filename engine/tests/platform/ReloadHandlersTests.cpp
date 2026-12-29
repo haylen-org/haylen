@@ -48,7 +48,7 @@ class ReloadHandlersTest : public ::testing::Test {
       public:
         [[nodiscard]] ReloadHandlerClient::Result reload(std::string_view path) override {
             reloaded.emplace_back(path);
-            return {.change = ReloadHandlerClient::Change::NextLoad, .reason = "The next material that reads the shader takes it."};
+            return {.change = core::ApplicationClient::Change::NextLoad, .reason = "The next material that reads the shader takes it."};
         }
 
         std::vector<std::string> reloaded;

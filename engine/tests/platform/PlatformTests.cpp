@@ -298,10 +298,10 @@ TEST(GamepadSlotsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
 }
 
 TEST(GamepadVendorsTest, LabelsTheFaceButtonsByTheVendorOfTheGamepad) {
-    EXPECT_EQ(GamepadVendors::getLabels(0x045E), input::GamepadLabels::Letters);
-    EXPECT_EQ(GamepadVendors::getLabels(0x054C), input::GamepadLabels::Shapes);
-    EXPECT_EQ(GamepadVendors::getLabels(0x057E), input::GamepadLabels::SwappedLetters);
-    EXPECT_EQ(GamepadVendors::getLabels(0x1234), input::GamepadLabels::Unknown);
+    EXPECT_EQ(GamepadVendors::getLabels(0x045E), GamepadLabels::Letters);
+    EXPECT_EQ(GamepadVendors::getLabels(0x054C), GamepadLabels::Shapes);
+    EXPECT_EQ(GamepadVendors::getLabels(0x057E), GamepadLabels::SwappedLetters);
+    EXPECT_EQ(GamepadVendors::getLabels(0x1234), GamepadLabels::Unknown);
 }
 
 TEST(GamepadVendorsTest, FindsTheVendorWhereTheBrowserWritesIt) {

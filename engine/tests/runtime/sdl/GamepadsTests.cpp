@@ -165,8 +165,8 @@ TEST_F(SdlGamepadsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
     ASSERT_TRUE(states[0].connected);
     ASSERT_TRUE(states[1].connected);
     EXPECT_EQ(states[1].name, "Second Controller");
-    EXPECT_EQ(states[0].labels, input::GamepadLabels::Letters);
-    EXPECT_EQ(states[1].labels, input::GamepadLabels::Shapes);
+    EXPECT_EQ(states[0].labels, GamepadLabels::Letters);
+    EXPECT_EQ(states[1].labels, GamepadLabels::Shapes);
 
     detach(first);
     pump();
@@ -177,7 +177,7 @@ TEST_F(SdlGamepadsTest, KeepsEveryControllerInItsSlotWhileItStaysConnected) {
     attach("Third Controller", 0x057E, 0x2009);
     pump();
     EXPECT_EQ(states[0].name, "Third Controller");
-    EXPECT_EQ(states[0].labels, input::GamepadLabels::SwappedLetters);
+    EXPECT_EQ(states[0].labels, GamepadLabels::SwappedLetters);
     EXPECT_EQ(states[1].name, "Second Controller");
     EXPECT_FALSE(states[2].connected);
 }
@@ -197,9 +197,9 @@ TEST_F(SdlGamepadsTest, LabelsTheFaceButtonsByTheMakerOfTheControllerOnThePage) 
     byVendor.poll(labelled);
     gamepads.poll(states);
     ASSERT_TRUE(labelled[1].connected);
-    EXPECT_EQ(labelled[0].labels, input::GamepadLabels::SwappedLetters);
-    EXPECT_EQ(labelled[1].labels, input::GamepadLabels::Unknown);
-    EXPECT_EQ(states[1].labels, input::GamepadLabels::Letters);
+    EXPECT_EQ(labelled[0].labels, GamepadLabels::SwappedLetters);
+    EXPECT_EQ(labelled[1].labels, GamepadLabels::Unknown);
+    EXPECT_EQ(states[1].labels, GamepadLabels::Letters);
 }
 
 TEST_F(SdlGamepadsTest, ReadsTheButtonsTheSticksAndTheTriggersOfAController) {

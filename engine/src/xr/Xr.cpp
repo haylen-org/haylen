@@ -273,13 +273,13 @@ void Xr::hearSupport(const std::shared_ptr<Inquiry>& inquiry, HaylenHandle runti
     }
 
     const RuntimeClient::Support& support = *answer.getValue();
-    if (support.state == RuntimeClient::SupportState::Granted || support.state == RuntimeClient::SupportState::Prompt) {
-        const auto state = support.state == RuntimeClient::SupportState::Granted ? platform::SystemAnswer::State::Granted : platform::SystemAnswer::State::Prompt;
+    if (support.state == platform::AnswerState::Granted || support.state == platform::AnswerState::Prompt) {
+        const auto state = support.state == platform::AnswerState::Granted ? platform::SystemAnswer::State::Granted : platform::SystemAnswer::State::Prompt;
         inquiry->done({.state = state, .message = std::string(support.reason)}, runtime);
         return;
     }
 
-    inquiry->denied = inquiry->denied || support.state == RuntimeClient::SupportState::Denied;
+    inquiry->denied = inquiry->denied || support.state == platform::AnswerState::Denied;
     if (!support.reason.empty()) {
         inquiry->reasons.append(" ").append(support.reason);
     }

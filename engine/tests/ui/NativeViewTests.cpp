@@ -628,13 +628,13 @@ TEST_F(NativeViewTest, DrawsThePictureOfAStreamViewAndHandsItTheInputOfItsNode) 
 
     // The mouse enters the picture before it presses it.
     click(*gui, "camera");
-    const auto pressed = std::ranges::find(view.getPointers(), platform::NativeViewClient::PointerKind::Down, &platform::NativeViewClient::Pointer::kind);
+    const auto pressed = std::ranges::find(view.getPointers(), platform::PointerPhase::Down, &platform::NativeViewClient::Pointer::phase);
     ASSERT_NE(pressed, view.getPointers().end());
     const platform::NativeViewClient::Pointer& down = *pressed;
     const math::Vec2 middle = toPixels(bounds).getSize() * 0.5F;
     EXPECT_NEAR(down.position.x, middle.x, 1.0F);
     EXPECT_NEAR(down.position.y, middle.y, 1.0F);
-    EXPECT_EQ(view.getPointers().back().kind, platform::NativeViewClient::PointerKind::Up);
+    EXPECT_EQ(view.getPointers().back().phase, platform::PointerPhase::Up);
 
     gui->command(getUi().getContext(), "camera", "focus", core::Json::object());
     frames();
@@ -744,7 +744,7 @@ TEST_F(NativeViewTest, ShowsTheViewsOfAGuiInARenderTargetOnlyAsPictures) {
     }
 
     ASSERT_FALSE(view.getPointers().empty());
-    EXPECT_EQ(view.getPointers().front().kind, platform::NativeViewClient::PointerKind::Down);
+    EXPECT_EQ(view.getPointers().front().phase, platform::PointerPhase::Down);
     EXPECT_NEAR(view.getPointers().front().position.x, bounds.width, 1.0F);
     EXPECT_NEAR(view.getPointers().front().position.y, bounds.height, 1.0F);
 }

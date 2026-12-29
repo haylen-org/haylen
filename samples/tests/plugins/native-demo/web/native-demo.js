@@ -178,7 +178,7 @@ export class NativeDemoViews {
 
         const view = { setVisible, release: () => setVisible(false) };
         if (request.mode === "stream") {
-            view.pointer = (event) => event.kind === "up" && request.emit("tapped", { mode: request.mode });
+            view.pointer = (event) => event.phase === "up" && request.emit("tapped", { mode: request.mode });
             return view;
         }
 

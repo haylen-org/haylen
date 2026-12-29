@@ -34,7 +34,7 @@ TEST_F(WorkerGamepadsTest, ReadsTheStandardMapping) {
     const auto states = poll();
     const input::GamepadState& state = states[0];
     EXPECT_TRUE(state.connected);
-    EXPECT_EQ(state.labels, input::GamepadLabels::Shapes);
+    EXPECT_EQ(state.labels, GamepadLabels::Shapes);
     EXPECT_TRUE(state.buttons[static_cast<std::size_t>(input::GamepadButton::South)]);
     EXPECT_TRUE(state.buttons[static_cast<std::size_t>(input::GamepadButton::DpadUp)]);
     EXPECT_EQ(state.presses[static_cast<std::size_t>(input::GamepadButton::DpadUp)], 3U);
@@ -59,7 +59,7 @@ TEST_F(WorkerGamepadsTest, KeepsTheSlotOfAControllerThatStaysConnected) {
 
     const auto states = poll();
     EXPECT_FALSE(states[0].connected);
-    EXPECT_EQ(states[1].labels, input::GamepadLabels::Letters);
+    EXPECT_EQ(states[1].labels, GamepadLabels::Letters);
 }
 
 } // namespace haylen::platform::worker

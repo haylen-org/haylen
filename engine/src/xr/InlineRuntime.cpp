@@ -18,11 +18,11 @@ std::string_view InlineRuntime::getName() noexcept {
 void InlineRuntime::getSupport(RuntimeClient::Mode mode, HaylenCallback done) {
     const core::ContractCallback answer(done);
     if (mode == RuntimeClient::Mode::Inline) {
-        answer.invoke(RuntimeClient::Support::toC({.state = RuntimeClient::SupportState::Granted}).header);
+        answer.invoke(RuntimeClient::Support::toC({.state = platform::AnswerState::Granted}).header);
         return;
     }
 
-    const RuntimeClient::Support support{.state = RuntimeClient::SupportState::Unsupported, .reason = "The runtime \"inline\" draws inside the window and has no immersive sessions, which the runtime of XR of a headset, a phone or a browser brings."};
+    const RuntimeClient::Support support{.state = platform::AnswerState::Unsupported, .reason = "The runtime \"inline\" draws inside the window and has no immersive sessions, which the runtime of XR of a headset, a phone or a browser brings."};
     answer.invoke(RuntimeClient::Support::toC(support).header);
 }
 

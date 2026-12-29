@@ -112,7 +112,7 @@ void Animators3DService::readPose(std::uint64_t tree, std::uint64_t node, Animat
 }
 
 HaylenHandle Animators3DService::makeStateGraphPlayer(std::uint64_t tree, std::uint64_t node, HaylenHandle graph, HaylenOwner owner) {
-    return animation::ContractStateGraphs::makePlayer(getEngine(), graph, std::make_shared<Animator3D::StateGraphTarget>(find(tree, node)), owner);
+    return animation::ContractStateGraphs::createPlayer(getEngine(), graph, std::make_shared<Animator3D::StateGraphTarget>(find(tree, node)), owner);
 }
 
 std::shared_ptr<const nodes::ComponentType> Animators3DService::getAnimatorType() const {

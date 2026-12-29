@@ -15,7 +15,7 @@ namespace haylen::animation {
 class ContractStateGraphs final {
   public:
     // Makes a player of the graph of a handle of `haylen.animation.StateGraphs` on a target, and returns its handle of `haylen.animation.StateGraphPlayers` under the owner. Throws `core::ContractError` with `HAYLEN_RESULT_STALE` for a graph that was released and with `HAYLEN_RESULT_INVALID` for one that the target cannot play.
-    [[nodiscard]] static HaylenHandle makePlayer(core::Engine& engine, HaylenHandle graph, std::shared_ptr<StateGraphPlayer::Target> target, HaylenOwner owner);
+    [[nodiscard]] static HaylenHandle createPlayer(core::Engine& engine, HaylenHandle graph, std::shared_ptr<StateGraphPlayer::Target> target, HaylenOwner owner);
 };
 
 } // namespace haylen::animation

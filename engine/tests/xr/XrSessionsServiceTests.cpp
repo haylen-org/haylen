@@ -150,7 +150,7 @@ TEST_F(XrSessionsServiceTest, TellsWhatTheSessionDoesNotTrack) {
 
 TEST_F(XrSessionsServiceTest, APluginHearsWhyTheDeviceOpensNoSession) {
     ASSERT_EQ(getPortal().ask(portal.self, &failure), HAYLEN_RESULT_OK) << message;
-    EXPECT_EQ(getKnown().support, static_cast<std::uint32_t>(RuntimeClient::SupportState::Unsupported));
+    EXPECT_EQ(getKnown().support, static_cast<std::uint32_t>(platform::AnswerState::Unsupported));
     EXPECT_NE(getSentence().find("The test runtime does not run this mode."), std::string::npos) << getSentence();
     ASSERT_EQ(getPortal().enter(portal.self, &failure), HAYLEN_RESULT_OK) << message;
     EXPECT_EQ(getKnown().outcome, static_cast<std::uint32_t>(SessionsClient::Outcome::Unsupported));

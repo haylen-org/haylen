@@ -28,7 +28,7 @@ class VirtualGamepadsService final : public input::VirtualGamepadsProvider {
     [[nodiscard]] std::uint32_t getGamepad(HaylenHandle gamepad) override;
 
   private:
-    [[nodiscard]] static bool isKnown(input::GamepadLabels labels) noexcept;
+    [[nodiscard]] static bool isKnown(platform::GamepadLabels labels) noexcept;
     [[nodiscard]] static input::Gamepads::State readState(HaylenHandle gamepad, const input::VirtualGamepadsClient::State& state);
     void requireAdded(HaylenHandle gamepad) const;
 
