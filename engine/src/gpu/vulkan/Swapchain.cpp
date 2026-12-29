@@ -387,13 +387,19 @@ void Swapchain::markInput() noexcept {
     inputNanoseconds = static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
-// The swapchain hands over only the timings of presents that the display showed since the last read, and those beyond the ones the array holds stay for the next read.
+// The swapchain hands over only the timings of presents that the display showed since the last read, and those beyond the ones the array holds stay for the next read. The loader of Android looks which timings are ready only as it counts them, so the count comes first.
 void Swapchain::readTimings() {
     if (handle == VK_NULL_HANDLE || !context->hasDisplayTiming()) {
         return;
     }
 
-    auto count = static_cast<std::uint32_t>(timings.size());
+    std::uint32_t count = 0;
+    const VkResult counted = context->getFunctions().vkGetPastPresentationTimingGOOGLE(context->getDevice(), handle, &count, nullptr);
+    if (counted != VK_SUCCESS || count == 0) {
+        return;
+    }
+
+    count = std::min(count, static_cast<std::uint32_t>(timings.size()));
     const VkResult read = context->getFunctions().vkGetPastPresentationTimingGOOGLE(context->getDevice(), handle, &count, timings.data());
     // A swapchain that reports nothing, such as one out of date, keeps the age it had, and its next acquire or present reports what happened to it.
     if (read != VK_SUCCESS && read != VK_INCOMPLETE) {
