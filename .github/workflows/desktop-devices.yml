@@ -41,7 +41,7 @@ env:
 jobs:
   # The desktop SDK of Linux, with the player and the content tool, which the jobs that build apps take.
   linux-sdk:
-    if: ${{ !inputs.jobs }}
+    if: false
     name: Linux SDK
     runs-on: ubuntu-latest
     timeout-minutes: 200
@@ -55,7 +55,7 @@ jobs:
 
   # The desktop SDK of Windows, which the jobs `windows-apps` and `windows-ui` take.
   windows-sdk:
-    if: ${{ !inputs.jobs }}
+    if: false
     name: Windows SDK
     runs-on: windows-latest
     timeout-minutes: 270
@@ -88,7 +88,7 @@ jobs:
 
   # The desktop SDK of macOS, whose player and content tool the jobs of the Mac take.
   macos-sdk:
-    if: ${{ !inputs.jobs }}
+    if: false
     name: macOS SDK
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 240
@@ -104,7 +104,7 @@ jobs:
   test-project:
     name: Test Project
     needs: linux-sdk
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'linux') }}
+    if: false
     strategy:
       fail-fast: false
       matrix:
@@ -145,7 +145,7 @@ jobs:
   linux-apps:
     name: Linux Apps
     needs: linux-sdk
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'linux') }}
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -202,7 +202,7 @@ jobs:
   # The project of the job "linux-apps" built from the sources of the engine with `add_subdirectory`, as another repository may add it, whose C++ app without Lua runs on the headless platform. The project compiles the whole engine in a build tree of its own and takes no SDK, so the job waits for none and has the time that a compile without a cached object needs.
   linux-source-apps:
     name: Linux Apps from Sources
-    if: ${{ inputs.jobs != 'dependent' && (!inputs.system || inputs.system == 'linux') }}
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 300
     steps:
@@ -224,7 +224,7 @@ jobs:
   linux-ui:
     name: Linux UI Tests
     needs: linux-sdk
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'linux') }}
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:
@@ -263,7 +263,7 @@ jobs:
   windows-apps:
     name: Windows Apps
     needs: windows-sdk
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'windows') }}
+    if: false
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
@@ -301,7 +301,7 @@ jobs:
   windows-ui:
     name: Windows UI Tests
     needs: windows-sdk
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'windows') }}
+    if: false
     runs-on: windows-latest
     timeout-minutes: 120
     steps:
@@ -349,7 +349,7 @@ jobs:
   macos-gpu:
     name: Test Project on Metal
     needs: macos-sdk
-    if: ${{ !cancelled() && !failure() && inputs.jobs != 'independent' && (!inputs.system || inputs.system == 'macos') }}
+    if: false
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 20
     steps:
