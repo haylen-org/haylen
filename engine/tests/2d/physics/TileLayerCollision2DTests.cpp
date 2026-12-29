@@ -174,6 +174,51 @@ TEST_F(TileLayerCollision2DTest, MergesSlopesWithTheGround) {
     EXPECT_EQ(kinds(), (std::vector{CollisionShape2D::Kind::Chain, CollisionShape2D::Kind::Polygon}));
 }
 
+// A wide floor with a sensor at each end and pillars between them keeps every shape in its place while the player digs in its middle, whatever the order in which the shapes joined the body.
+TEST_F(TileLayerCollision2DTest, KeepsTheShapesOfTheOtherCellsWhileOneIsDug) {
+    const CollisionShape2D::Child sensor{.shape = CollisionShape2D::make(CollisionShape2D::Box{{kCell, kCell}}), .sensor = true};
+    const auto placeSensor = [&](int column) {
+        CollisionShape2D::Child placed = sensor;
+        placed.position = {(static_cast<float>(column) + 0.5F) * kCell, 0.5F * kCell};
+        collision.setCell(column, 0, {.parts = {placed}});
+    };
+    placeSensor(0);
+    fillRow(9, 0, 40);
+    for (int column = 2; column < 40; column += 4) {
+        collision.setCell(column, 4, {.full = true});
+    }
+
+    collision.update();
+    placeSensor(40);
+    collision.update();
+    ASSERT_EQ(collision.getRegionCount(), 11U);
+
+    collision.setCell(20, 9, {});
+    collision.setCell(6, 4, {});
+    collision.update();
+    placeSensor(0);
+    collision.setCell(0, 0, {});
+    collision.update();
+    EXPECT_EQ(collision.getRegionCount(), 11U);
+
+    const auto holds = [&](int column, int row) {
+        std::vector<Body2D> found;
+        world.queryRect({(static_cast<float>(column) + 0.25F) * kCell, (static_cast<float>(row) - 0.25F) * kCell, kCell * 0.5F, kCell * 0.5F}, found);
+        return !found.empty();
+    };
+    EXPECT_FALSE(holds(6, 4));
+    EXPECT_FALSE(holds(20, 9));
+    EXPECT_TRUE(holds(19, 9));
+    EXPECT_TRUE(holds(21, 9));
+    for (int column = 10; column < 40; column += 4) {
+        EXPECT_TRUE(holds(column, 4)) << column;
+    }
+
+    const std::vector<CollisionShape2D::Kind> kept = kinds();
+    EXPECT_EQ(std::ranges::count(kept, CollisionShape2D::Kind::Box), 1);
+    EXPECT_EQ(std::ranges::count(kept, CollisionShape2D::Kind::Chain), 11);
+}
+
 TEST_F(TileLayerCollision2DTest, RemovesTheSeparateChildrenOfACellThatChanges) {
     const CollisionShape2D::Child sensor{.shape = CollisionShape2D::make(CollisionShape2D::Box{{kCell, kCell}}), .position = {kCell * 0.5F, kCell * 0.5F}, .sensor = true};
     collision.setCell(0, 0, {.parts = {sensor}});

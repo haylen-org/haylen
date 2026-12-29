@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <functional>
 #include <utility>
 
 #include "haylen/math/Geometry2D.hpp"
@@ -78,25 +77,17 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
     }
 }
 
-void TileLayerCollision2D::attach(const CollisionShape2D::Child& child, std::vector<std::uint32_t>& children) {
-    children.push_back(static_cast<std::uint32_t>(body.addChild(child)));
+void TileLayerCollision2D::attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children) {
+    attached.push_back({.id = nextChild, .index = static_cast<std::uint32_t>(body.addChild(child))});
+    children.push_back(nextChild++);
 }
 
-// The children go from the last, so the index of each one that is left still names it.
-void TileLayerCollision2D::detach(std::vector<std::uint32_t>& children) {
-    std::ranges::sort(children, std::greater{});
-    for (const std::uint32_t removed : children) {
-        body.removeChild(removed);
-        for (Region& region : regions) {
-            for (std::uint32_t& child : region.children) {
-                child -= child > removed ? 1U : 0U;
-            }
-        }
-
-        for (auto& [key, stored] : cells) {
-            for (std::uint32_t& child : stored.children) {
-                child -= child > removed ? 1U : 0U;
-            }
+void TileLayerCollision2D::detach(std::vector<std::uint64_t>& children) {
+    for (const std::uint64_t child : children) {
+        auto place = std::ranges::lower_bound(attached, child, {}, &Attached::id);
+        body.removeChild(place->index);
+        for (place = attached.erase(place); place != attached.end(); ++place) {
+            --place->index;
         }
     }
 

@@ -48,16 +48,22 @@ class TileLayerCollision2D final {
     void update();
 
   private:
-    // The children of the body that a region or a cell added, by their index in the compound of the body.
+    // A child of the compound of the body with the id that names it for as long as it is there and its index in the compound now.
+    struct Attached {
+        std::uint64_t id = 0;
+        std::uint32_t index = 0;
+    };
+
+    // The children of the body that a region or a cell added, by their ids.
     struct Region {
         std::vector<std::int64_t> cells;
-        std::vector<std::uint32_t> children;
+        std::vector<std::uint64_t> children;
     };
 
     struct Stored {
         Cell cell;
         math::Rect2D bounds{};
-        std::vector<std::uint32_t> children{};
+        std::vector<std::uint64_t> children{};
     };
 
     // A side of a full cell that borders no other full cell, running clockwise on screen around the solid cells between two corners of the grid.
@@ -86,9 +92,9 @@ class TileLayerCollision2D final {
     // Cells whose solid shapes may touch lie at most this many cells apart.
     [[nodiscard]] int getReach() const noexcept;
     void release(std::size_t index);
-    // Removes the children from the body and moves every index of a later child down to where it lands.
-    void detach(std::vector<std::uint32_t>& children);
-    void attach(const CollisionShape2D::Child& child, std::vector<std::uint32_t>& children);
+    // Removes the children from the body and moves the index of every later child down to where it lands, which costs the children of the body and not the cells of the layer.
+    void detach(std::vector<std::uint64_t>& children);
+    void attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children);
     void gather(std::int64_t seed);
     // Traces full cells into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
     [[nodiscard]] std::vector<math::Polygon2D::Outline> traceFullCells(std::span<const std::int64_t> full) const;
@@ -105,6 +111,10 @@ class TileLayerCollision2D final {
     std::vector<Region> regions;
     std::vector<std::size_t> freeRegions;
     std::vector<std::int64_t> changed;
+
+    // Every child that the layer added, in the order of their ids and of their indices alike.
+    std::vector<Attached> attached;
+    std::uint64_t nextChild = 1;
 };
 
 } // namespace haylen::physics2d
