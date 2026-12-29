@@ -54,10 +54,10 @@ void VideosService::pause(HaylenHandle video) {
     find(video)->pause();
 }
 
-void VideosService::seek(HaylenHandle video, double seconds) {
+void VideosService::setTime(HaylenHandle video, double seconds) {
     const std::shared_ptr<Video> moved = find(video);
     // clang-format off
-    DeviceCalls::run([&] { moved->seek(seconds); });
+    DeviceCalls::run([&] { moved->setTime(seconds); });
     // clang-format on
 }
 
@@ -73,9 +73,9 @@ void VideosService::setPlayback(HaylenHandle video, const VideosClient::Playback
     // clang-format off
     DeviceCalls::run([&] {
         // Both values are checked before either changes, so a refused one leaves the video as it is.
-        Video::checkRate(playback.rate);
+        Video::checkSpeed(playback.speed);
         Video::checkVolume(playback.volume);
-        changed->setRate(playback.rate);
+        changed->setSpeed(playback.speed);
         changed->setVolume(playback.volume);
         changed->setMuted(playback.muted);
         changed->setLoop(playback.loop);
@@ -85,18 +85,20 @@ void VideosService::setPlayback(HaylenHandle video, const VideosClient::Playback
 
 VideosClient::State VideosService::getState(HaylenHandle video) {
     const std::shared_ptr<Video> shown = find(video);
+    const std::optional<core::Failure>& failure = shown->getFailure();
     return {
         .status = core::ContractEnums::convert<VideosClient::Status>(shown->getState(), "status of a video"),
         .playing = shown->isPlaying(),
-        .ended = shown->isEnded(),
+        .completed = shown->isCompleted(),
         .seeking = shown->isSeeking(),
         .time = shown->getTime(),
         .duration = shown->getDuration(),
         .width = static_cast<std::uint32_t>(shown->getWidth()),
         .height = static_cast<std::uint32_t>(shown->getHeight()),
         .frameCount = shown->getFrameCount(),
-        .playback = {.volume = shown->getVolume(), .rate = shown->getRate(), .muted = shown->isMuted(), .loop = shown->isLooping()},
-        .failure = shown->getError(),
+        .playback = {.volume = shown->getVolume(), .speed = shown->getSpeed(), .muted = shown->isMuted(), .loop = shown->isLooping()},
+        .code = failure ? std::string_view(failure->code) : std::string_view(),
+        .message = failure ? std::string_view(failure->message) : std::string_view(),
     };
 }
 
@@ -110,7 +112,7 @@ void VideosService::close(HaylenHandle video) {
 
 Video::Options VideosService::readOptions(const VideosClient::Options& options) const {
     const VideosClient::Playback& playback = options.playback;
-    Video::Options settings{.volume = playback.volume, .muted = playback.muted, .loop = playback.loop, .rate = playback.rate, .autoplay = options.autoplay, .processMode = core::ContractEnums::check(options.processMode, "process mode")};
+    Video::Options settings{.volume = playback.volume, .muted = playback.muted, .loop = playback.loop, .speed = playback.speed, .autoplay = options.autoplay, .processMode = core::ContractEnums::check(options.processMode, "process mode")};
     if (!options.bus.empty()) {
         settings.bus = options.bus;
     }
@@ -129,8 +131,8 @@ void VideosService::hear(const std::shared_ptr<Entry>& entry) {
     const core::Lifetime lifetime = entry->lifetime.getLifetime();
     // clang-format off
     video.ready.connect([heard] { tell(heard, {.kind = Kind::Ready}); }, {.owner = lifetime});
-    video.ended.connect([heard] { tell(heard, {.kind = Kind::Complete}); }, {.owner = lifetime});
-    video.failed.connect([heard, &video](const std::string& reason) { tell(heard, {.kind = Kind::Failed, .code = video.getErrorCode(), .message = reason}); }, {.owner = lifetime});
+    video.completed.connect([heard] { tell(heard, {.kind = Kind::Complete}); }, {.owner = lifetime});
+    video.failed.connect([heard](const core::Failure& failure) { tell(heard, {.kind = Kind::Failed, .code = failure.code, .message = failure.message}); }, {.owner = lifetime});
     // clang-format on
 }
 

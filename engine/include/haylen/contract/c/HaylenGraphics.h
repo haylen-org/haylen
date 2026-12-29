@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8ccf1a8fb7cf03750f930abacb252ffed582cabcb3210c66760385452a97df9f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `e0cbccd86a5dec4990c8efe5eb8758034ccb0a8798cf29a49022e4bb02d33001`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -398,11 +398,11 @@ enum HaylenGraphicsVideosStatus { HAYLEN_GRAPHICS_VIDEOS_STATUS_LOADING = 0, HAY
 // What a video tells.
 enum HaylenGraphicsVideosEventKind { HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_READY = 0, HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_COMPLETE = 1, HAYLEN_GRAPHICS_VIDEOS_EVENT_KIND_FAILED = 2 };
 
-// How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `rate` with 1.
+// How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `speed` with 1.
 typedef struct HaylenGraphicsVideosPlayback {
     HaylenStruct header;
     float volume;
-    float rate;
+    float speed;
     bool muted;
     bool loop;
 } HaylenGraphicsVideosPlayback;
@@ -439,7 +439,7 @@ typedef struct HaylenGraphicsVideosState {
     HaylenStruct header;
     uint32_t status;
     bool playing;
-    bool ended;
+    bool completed;
     bool seeking;
     double time;
     double duration;
@@ -447,7 +447,8 @@ typedef struct HaylenGraphicsVideosState {
     uint32_t height;
     uint64_t frameCount;
     HaylenGraphicsVideosPlayback playback;
-    HaylenString failure;
+    HaylenString code;
+    HaylenString message;
 } HaylenGraphicsVideosState;
 
 // The id of the type of `HaylenGraphicsVideosState`, the hash of `haylen.graphics.Videos.State`.
@@ -687,7 +688,7 @@ typedef struct HaylenGraphicsVideosTable {
     // Holds the video where it is.
     HaylenResult (*pause)(void* self, HaylenHandle video, HaylenError* error);
     // Moves the video to a time within it, whose picture shows as soon as it is decoded.
-    HaylenResult (*seek)(void* self, HaylenHandle video, double seconds, HaylenError* error);
+    HaylenResult (*setTime)(void* self, HaylenHandle video, double seconds, HaylenError* error);
     // Moves the video to the time that another clock gives in every frame, such as that of a timeline, around the end for a video that loops. A step ahead plays on and a jump seeks, so a video that a person scrubs shows its pictures on the way.
     HaylenResult (*follow)(void* self, HaylenHandle video, double seconds, HaylenError* error);
     // Changes how the video plays.

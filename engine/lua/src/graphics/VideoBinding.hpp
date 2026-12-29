@@ -64,7 +64,7 @@ class VideoBinding final {
         std::weak_ptr<haylen::graphics::Video> video;
     };
 
-    static constexpr std::array<std::string_view, 9> kLoadOptions{"bus", "volume", "muted", "loop", "rate", "autoplay", "processMode", "target", "owner"};
+    static constexpr std::array<std::string_view, 9> kLoadOptions{"bus", "volume", "muted", "loop", "speed", "autoplay", "processMode", "target", "owner"};
     static constexpr std::array<std::string_view, 1> kListenerOptions{"owner"};
 
     // Makes the video of the file or the path at index 1 with the options at index 2, which may also hold the keys of `extraFields`, such as the `cancel` of a load in the background. A path loads its asset at once, or in the background with `background`, which downloads a file that is not on the device first.
@@ -74,7 +74,6 @@ class VideoBinding final {
     static int loadAsync(lua_State* L);
     static int play(lua_State* L);
     static int pause(lua_State* L);
-    static int seek(lua_State* L);
     static int follow(lua_State* L);
     static int release(lua_State* L);
     static int on(lua_State* L);
@@ -90,12 +89,12 @@ class VideoBinding final {
     static int isSeeking(lua_State* L);
     static int isCompleted(lua_State* L);
     static int getState(lua_State* L);
-    static int getError(lua_State* L);
+    static int getFailure(lua_State* L);
     static int getFrameCount(lua_State* L);
     static int isLooping(lua_State* L);
     static int setLoop(lua_State* L);
-    static int getRate(lua_State* L);
-    static int setRate(lua_State* L);
+    static int getSpeed(lua_State* L);
+    static int setSpeed(lua_State* L);
     static int getVolume(lua_State* L);
     static int setVolume(lua_State* L);
     static int isMuted(lua_State* L);

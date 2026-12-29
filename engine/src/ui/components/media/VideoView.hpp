@@ -56,7 +56,7 @@ class VideoView final : public Component {
         }
     };
 
-    // The video could not play, with its path, the code of `graphics::Video::getErrorCode` and the sentence of the reason.
+    // The video could not play, with its path, the code and the sentence of `graphics::Video::getFailure`.
     struct Failed {
         static constexpr std::string_view kName = "fail";
 

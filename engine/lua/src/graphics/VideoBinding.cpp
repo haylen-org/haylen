@@ -16,6 +16,7 @@
 #include "haylen/graphics/VideoPlugin.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"
@@ -43,7 +44,7 @@ std::shared_ptr<haylen::graphics::Video> VideoBinding::create(lua_State* L, bool
         fields->read("volume", options.volume);
         fields->read("muted", options.muted);
         fields->read("loop", options.loop);
-        fields->read("rate", options.rate);
+        fields->read("speed", options.speed);
         fields->read("autoplay", options.autoplay);
         fields->read("processMode", options.processMode);
         fields->read("target", options.target);
@@ -96,9 +97,8 @@ int VideoBinding::loadAsync(lua_State* L) {
         connections->first.disconnect();
         connections->second.disconnect();
     });
-    connections->second = video->failed.connect([promise, weak, connections](const std::string& message) {
-        const std::shared_ptr<haylen::graphics::Video> refused = weak.lock();
-        promise.reject(haylen::core::Failure{.code = std::string(refused != nullptr ? refused->getErrorCode() : haylen::core::Failure::kFailed), .message = message});
+    connections->second = video->failed.connect([promise, connections](const haylen::core::Failure& failure) {
+        promise.reject(failure);
         connections->first.disconnect();
         connections->second.disconnect();
     });
@@ -118,11 +118,6 @@ int VideoBinding::pause(lua_State* L) {
     return 0;
 }
 
-int VideoBinding::seek(lua_State* L) {
-    lua::Userdata::check<haylen::graphics::Video>(L, 1).seek(lua::Stack::read<double>(L, 2));
-    return 0;
-}
-
 int VideoBinding::follow(lua_State* L) {
     lua::Userdata::check<haylen::graphics::Video>(L, 1).follow(lua::Stack::read<double>(L, 2));
     return 0;
@@ -133,7 +128,7 @@ int VideoBinding::release(lua_State* L) {
     return 0;
 }
 
-// Listens with `on(event, function, {owner})` to `ready`, `complete` and `error`, whose listener receives a table with the `message` and the `code`, `unsupported` where the platform has no decoder and `failed` otherwise. A listener with an owner ends with it, like the listeners of events and signals.
+// Listens with `on(event, function, {owner})` to `ready`, `complete` and `error`, whose listener receives the failure as `{code, message, data}`. A listener with an owner ends with it, like the listeners of events and signals.
 int VideoBinding::on(lua_State* L) {
     haylen::graphics::Video& video = lua::Userdata::check<haylen::graphics::Video>(L, 1);
     const auto name = lua::Stack::read<std::string_view>(L, 2);
@@ -152,20 +147,16 @@ int VideoBinding::on(lua_State* L) {
     // clang-format off
     haylen::core::Connection connection;
     if (event == Event::Error) {
-        connection = video.failed.connect([function, main, &video](const std::string& message) {
+        connection = video.failed.connect([function, main](const haylen::core::Failure& failure) {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
-                    lua_createtable(main, 0, 2);
-                    lua::Stack::push(main, message);
-                    lua_setfield(main, -2, "message");
-                    lua::Stack::push(main, video.getErrorCode());
-                    lua_setfield(main, -2, "code");
+                    lua::CodedError::push(main, failure.code, failure.message, failure.data);
                     lua::Runtime::protectedCall(main, 1, 0);
                 }
             });
         }, {.owner = lifetime});
     } else {
-        haylen::core::Signal<>& signal = event == Event::Ready ? video.ready : video.ended;
+        haylen::core::Signal<>& signal = event == Event::Ready ? video.ready : video.completed;
         connection = signal.connect([function, main] {
             lua::Runtime::runReporting(main, [&] {
                 if (function->push(main)) {
@@ -205,7 +196,7 @@ int VideoBinding::getTime(lua_State* L) {
 }
 
 int VideoBinding::setTime(lua_State* L) {
-    lua::Userdata::check<haylen::graphics::Video>(L, 1).seek(lua::Stack::read<double>(L, 3));
+    lua::Userdata::check<haylen::graphics::Video>(L, 1).setTime(lua::Stack::read<double>(L, 3));
     return 0;
 }
 
@@ -220,7 +211,7 @@ int VideoBinding::isSeeking(lua_State* L) {
 }
 
 int VideoBinding::isCompleted(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Video>(L, 1).isEnded());
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Video>(L, 1).isCompleted());
     return 1;
 }
 
@@ -229,12 +220,12 @@ int VideoBinding::getState(lua_State* L) {
     return 1;
 }
 
-int VideoBinding::getError(lua_State* L) {
-    const haylen::graphics::Video& video = lua::Userdata::check<haylen::graphics::Video>(L, 1);
-    if (video.getError().empty()) {
-        lua_pushnil(L);
+int VideoBinding::getFailure(lua_State* L) {
+    const std::optional<haylen::core::Failure>& failure = lua::Userdata::check<haylen::graphics::Video>(L, 1).getFailure();
+    if (failure) {
+        lua::CodedError::push(L, failure->code, failure->message, failure->data);
     } else {
-        lua::Stack::push(L, video.getError());
+        lua_pushnil(L);
     }
 
     return 1;
@@ -255,13 +246,13 @@ int VideoBinding::setLoop(lua_State* L) {
     return 0;
 }
 
-int VideoBinding::getRate(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Video>(L, 1).getRate());
+int VideoBinding::getSpeed(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<haylen::graphics::Video>(L, 1).getSpeed());
     return 1;
 }
 
-int VideoBinding::setRate(lua_State* L) {
-    lua::Userdata::check<haylen::graphics::Video>(L, 1).setRate(lua::Stack::read<float>(L, 3));
+int VideoBinding::setSpeed(lua_State* L) {
+    lua::Userdata::check<haylen::graphics::Video>(L, 1).setSpeed(lua::Stack::read<float>(L, 3));
     return 0;
 }
 
@@ -320,7 +311,6 @@ void VideoBinding::install(lua_State* L) {
     lua::ClassBuilder<haylen::graphics::Video>(L)
         .function("play", &lua::Binding::native<&play>)
         .function("pause", &lua::Binding::native<&pause>)
-        .function("seek", &lua::Binding::native<&seek>)
         .function("follow", &lua::Binding::native<&follow>)
         .function("release", &lua::Binding::native<&release>)
         .function("on", &lua::Binding::native<&on>)
@@ -334,10 +324,10 @@ void VideoBinding::install(lua_State* L) {
         .property("seeking", &lua::Binding::native<&isSeeking>)
         .property("completed", &lua::Binding::native<&isCompleted>)
         .property("state", &lua::Binding::native<&getState>)
-        .property("error", &lua::Binding::native<&getError>)
+        .property("failure", &lua::Binding::native<&getFailure>)
         .property("frameCount", &lua::Binding::native<&getFrameCount>)
         .property("loop", &lua::Binding::native<&isLooping>, &lua::Binding::native<&setLoop>)
-        .property("rate", &lua::Binding::native<&getRate>, &lua::Binding::native<&setRate>)
+        .property("speed", &lua::Binding::native<&getSpeed>, &lua::Binding::native<&setSpeed>)
         .property("volume", &lua::Binding::native<&getVolume>, &lua::Binding::native<&setVolume>)
         .property("muted", &lua::Binding::native<&isMuted>, &lua::Binding::native<&setMuted>)
         .meta("__eq", &lua::Binding::native<&lua::Userdata::equal<haylen::graphics::Video>>)

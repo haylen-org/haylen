@@ -52,10 +52,10 @@ void VideoView::render(Context& context, const math::Rect2D& bounds) {
     }
 
     if (playback->getState() == graphics::Video::State::Failed && failure.empty()) {
-        failure = playback->getError();
+        failure = playback->getFailure()->message;
         playing = false;
         invalidatePaint();
-        context.emit(*this, Failed{.path = video, .code = std::string(playback->getErrorCode()), .message = failure});
+        context.emit(*this, Failed{.path = video, .code = playback->getFailure()->code, .message = failure});
     }
 
     duration = playback->getDuration();
@@ -209,7 +209,7 @@ void VideoView::followVideo(Context& context, bool seeking) {
         return;
     }
 
-    if (playing && running && playback->isEnded() && !loop) {
+    if (playing && running && playback->isCompleted() && !loop) {
         playing = false;
         time = playback->getTime();
         heard = time;
@@ -220,7 +220,7 @@ void VideoView::followVideo(Context& context, bool seeking) {
     time = std::clamp(time, 0.0, duration);
     const bool moved = time != heard;
     if (moved) {
-        playback->seek(time);
+        playback->setTime(time);
     }
 
     if (playing != playback->isPlaying()) {

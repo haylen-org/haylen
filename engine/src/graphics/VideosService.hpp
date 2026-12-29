@@ -29,7 +29,7 @@ class VideosService final : public VideosProvider {
     [[nodiscard]] HaylenHandle open(std::string_view path, const VideosClient::Options& options, HaylenCallback listener, HaylenOwner owner) override;
     void play(HaylenHandle video) override;
     void pause(HaylenHandle video) override;
-    void seek(HaylenHandle video, double seconds) override;
+    void setTime(HaylenHandle video, double seconds) override;
     void follow(HaylenHandle video, double seconds) override;
     void setPlayback(HaylenHandle video, const VideosClient::Playback& playback) override;
     [[nodiscard]] VideosClient::State getState(HaylenHandle video) override;

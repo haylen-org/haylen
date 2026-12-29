@@ -44,7 +44,7 @@ class Video final {
         float volume = 1.0F;
         bool muted = false;
         bool loop = false;
-        float rate = 1.0F;
+        float speed = 1.0F;
 
         // Plays as soon as the video is ready.
         bool autoplay = false;
@@ -59,13 +59,13 @@ class Video final {
     // Opens the decoder on a worker of the I/O pool, which the video releases. It throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` where the platform has no decoder, and throws for a file it cannot decode.
     using Opener = std::function<platform::VideoReaderClient()>;
 
-    static constexpr float kMinimumRate = 0.25F;
-    static constexpr float kMaximumRate = 4.0F;
+    static constexpr float kMinimumSpeed = 0.25F;
+    static constexpr float kMaximumSpeed = 4.0F;
 
     // How many frames the decoding keeps ready ahead of the playback, which a paused video decodes besides the frame it shows and then stops.
     static constexpr std::size_t kFramesAhead = 4;
 
-    // Throws `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder. With an empty mixer, which an app without the audio plugin has, it plays as a file without a sound track.
+    // Throws `std::invalid_argument` for a speed outside `kMinimumSpeed` to `kMaximumSpeed`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder. With an empty mixer, which an app without the audio plugin has, it plays as a file without a sound track.
     Video(core::JobSystem& jobs, Device& device, ExternalTextures& externalTextures, audio::MixerClient mixer, const Options& options);
 
     // Stops the sound. Decoding that still runs finishes on its worker and lets go of the decoder there.
@@ -78,20 +78,20 @@ class Video final {
     void load(std::shared_ptr<VideoFile> file, Opener opener);
 
     // Fails a video whose file never loaded, such as a file that did not reach the device, with the reason.
-    void refuse(std::string reason);
+    void refuse(core::Failure reason);
 
-    // Opens the file again with a new decoder at the time the video shows, playing or paused as it was, such as after the file changed in development. A video that failed tries again, and a video that closed or holds no file stays as it is.
+    // Opens the file again with a new decoder at the time the video shows, playing or paused as it was, such as after the file changed in development. A video that failed tries again, and a video that was released or holds no file stays as it is.
     void reopen(Opener opener);
 
-    // Stops the sound and the decoding for good, such as when the owner of the video ends, and a video that closed refuses to play or seek.
-    void close();
+    // Stops the sound and the decoding for good, such as when the owner of the video ends, and a released video refuses to play or move.
+    void release();
 
     // Play from the current time, or from the start once the video ended, and pause where it is. A video that is still loading plays once it is ready.
     void play();
     void pause();
 
     // Moves the playback to the time in seconds, kept within the video, and shows the frame of that time as soon as it is decoded. Throws `std::invalid_argument` for a time that is not finite.
-    void seek(double seconds);
+    void setTime(double seconds);
 
     // Moves the playback to the time in seconds that another clock gives in every frame, such as an animation, around the end for a video that loops and kept within the video otherwise. A step ahead shows the frames that the decoding brings anyway, and a jump seeks, one at a time: a new jump waits for the picture of the one before, so a video that a person scrubs shows its pictures on the way. The video plays on by itself, or stays still, in a frame without a call. Throws as `seek` does.
     void follow(double seconds);
@@ -103,14 +103,14 @@ class Video final {
         return loop;
     }
 
-    // Throw `std::invalid_argument` for a rate outside `kMinimumRate` to `kMaximumRate` and for a volume that is negative or not finite, for code that changes both and keeps the video as it is when one is refused.
-    static void checkRate(float value);
+    // Throw `std::invalid_argument` for a speed outside `kMinimumSpeed` to `kMaximumSpeed` and for a volume that is negative or not finite, for code that changes both and keeps the video as it is when one is refused.
+    static void checkSpeed(float value);
     static void checkVolume(float value);
 
-    // The speed of the playback, whose sound plays faster and higher or slower and lower with it. Throws `std::invalid_argument` outside `kMinimumRate` to `kMaximumRate`.
-    void setRate(float value);
-    [[nodiscard]] float getRate() const noexcept {
-        return rate;
+    // The speed of the playback, whose sound plays faster and higher or slower and lower with it. Throws `std::invalid_argument` outside `kMinimumSpeed` to `kMaximumSpeed`.
+    void setSpeed(float value);
+    [[nodiscard]] float getSpeed() const noexcept {
+        return speed;
     }
 
     // Throws `std::invalid_argument` for a negative volume.
@@ -127,18 +127,9 @@ class Video final {
         return state;
     }
 
-    // Why the video failed, such as a file the platform cannot decode, or empty.
-    [[nodiscard]] const std::string& getError() const noexcept {
-        return error;
-    }
-
-    // The code of the failure that apps compare, `unsupported` where neither the platform nor a plugin has a decoder for the video and `failed` for every other one, or empty.
-    [[nodiscard]] std::string_view getErrorCode() const noexcept {
-        if (state != State::Failed) {
-            return {};
-        }
-
-        return unsupported ? "unsupported" : core::Failure::kFailed;
+    // Why the video failed, or none. Apps compare its code, `unsupported` where neither the platform nor a plugin has a decoder for the video and `failed` for every other reason, such as a damaged file.
+    [[nodiscard]] const std::optional<core::Failure>& getFailure() const noexcept {
+        return failure;
     }
 
     [[nodiscard]] bool isPlaying() const noexcept {
@@ -148,10 +139,10 @@ class Video final {
     [[nodiscard]] bool isSeeking() const noexcept {
         return seeking;
     }
-    [[nodiscard]] bool isClosed() const noexcept {
-        return closed;
+    [[nodiscard]] bool isReleased() const noexcept {
+        return released;
     }
-    [[nodiscard]] bool isEnded() const noexcept {
+    [[nodiscard]] bool isCompleted() const noexcept {
         return atEnd;
     }
 
@@ -185,10 +176,12 @@ class Video final {
     void update(double seconds, bool running);
 
     core::Signal<> ready;
-    core::Signal<> ended;
-    core::Signal<const std::string&> failed;
+    core::Signal<> completed;
+    core::Signal<const core::Failure&> failed;
 
   private:
+    static constexpr std::string_view kUnsupported = "unsupported";
+
     struct Shared;
 
     // How far past the frames that wait a followed time stays before the video seeks, and how far behind the frame it shows.
@@ -217,11 +210,11 @@ class Video final {
 
     void open(Opener opener);
     void checkOpen() const;
-    void finishOpening(std::string failure);
+    void finishOpening(std::optional<core::Failure> refusal);
 
     // The sentence of a size that a texture of the device cannot hold, or nothing for a size that fits.
     [[nodiscard]] std::string describeOversize(int width, int height) const;
-    void fail();
+    void fail(core::Failure reason);
     void present(ExternalTexture::Frame& frame);
 
     // Whether the decoding reaches a followed time without a seek.
@@ -251,7 +244,7 @@ class Video final {
     std::shared_ptr<ExternalTexture> picture;
     core::ScopedConnection pictureEntry;
     HaylenHandle bus{};
-    std::string error;
+    std::optional<core::Failure> failure;
     State state = State::Loading;
     double time = 0.0;
 
@@ -276,7 +269,7 @@ class Video final {
     bool soundReturned = false;
     core::ProcessMode processMode;
     float volume;
-    float rate;
+    float speed;
     bool muted;
     bool loop;
     bool playing;
@@ -284,13 +277,12 @@ class Video final {
     // Whether the picture shows in a texture of the owner, which keeps what it holds until the first frame.
     bool targeted;
     bool atEnd = false;
-    bool closed = false;
-    bool unsupported = false;
+    bool released = false;
 
     // Whether the video announced that it is ready, which a video that opens its file again does not do twice.
     bool announced = false;
     bool controlledPlaying = false;
-    float controlledRate = 0.0F;
+    float controlledSpeed = 0.0F;
 };
 
 } // namespace haylen::graphics

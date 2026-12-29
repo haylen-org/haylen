@@ -56,7 +56,7 @@ void VideoPlugin::start(core::Engine& engine) {
 void VideoPlugin::stop(core::Engine&) {
     service->stop();
     for (const std::shared_ptr<Video>& video : videos) {
-        video->close();
+        video->release();
     }
 
     reloads.disconnect();
@@ -115,7 +115,7 @@ std::shared_ptr<Video> VideoPlugin::create(core::Engine& engine, std::string_vie
         }
 
         if (const assets::LoadError* error = loaded.getError()) {
-            alive->refuse(error->what());
+            alive->refuse(core::Failure::from(*error));
             return;
         }
 
@@ -151,7 +151,7 @@ void VideoPlugin::reopen(core::Engine& engine, const std::string& path) {
 }
 
 void VideoPlugin::release(Video& video) {
-    video.close();
+    video.release();
     std::erase_if(loading, [&video](const Loading& entry) { return entry.video.lock().get() == &video; });
     std::erase_if(videos, [&video](const std::shared_ptr<Video>& entry) { return entry.get() == &video; });
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `25b3ad28cd8df0fb4229ee8cd5a9bc47abe50148d57513d2efb1f4a5c7fba392`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a4fb6b166fd0f986daa54fd19455792a4dc488cbba83a486938ba3717998818e`.
 #pragma once
 
 #include <functional>
@@ -17,7 +17,7 @@ class FakeGraphicsVideos final : public haylen::graphics::VideosProvider {
         std::function<HaylenHandle(std::string_view path, const haylen::graphics::VideosClient::Options& options, HaylenCallback listener, HaylenOwner owner)> open;
         std::function<void(HaylenHandle video)> play;
         std::function<void(HaylenHandle video)> pause;
-        std::function<void(HaylenHandle video, double seconds)> seek;
+        std::function<void(HaylenHandle video, double seconds)> setTime;
         std::function<void(HaylenHandle video, double seconds)> follow;
         std::function<void(HaylenHandle video, const haylen::graphics::VideosClient::Playback& playback)> setPlayback;
         std::function<haylen::graphics::VideosClient::State(HaylenHandle video)> getState;
@@ -51,10 +51,10 @@ class FakeGraphicsVideos final : public haylen::graphics::VideosProvider {
         }
     }
 
-    void seek(HaylenHandle video, double seconds) override {
-        calls.emplace_back("seek");
-        if (answers.seek) {
-            answers.seek(video, seconds);
+    void setTime(HaylenHandle video, double seconds) override {
+        calls.emplace_back("setTime");
+        if (answers.setTime) {
+            answers.setTime(video, seconds);
         }
     }
 

@@ -144,7 +144,7 @@ A glTF file of `KHR_texture_video` carries videos in its materials, which the co
 
 ## Playing, pausing and seeking
 
-The methods [`clip:play`](../lua-api/video.md#clipplay), [`clip:pause`](../lua-api/video.md#clippause) and [`clip:seek`](../lua-api/video.md#clipseekseconds) control the playback, and the properties `loop` and `rate` change it while it plays. A video that still loads starts once it is ready, so code can call `play` right after `load`. A seek shows the frame of the new time as soon as the decoder reaches it.
+The methods [`clip:play`](../lua-api/video.md#clipplay) and [`clip:pause`](../lua-api/video.md#clippause) control the playback, and the properties `time`, `loop` and `speed` change it while it plays. Writing `time` seeks. A video that still loads starts once it is ready, so code can call `play` right after `load`. A seek shows the frame of the new time as soon as the decoder reaches it.
 
 The video tells what happens through three events of [`clip:on`](../lua-api/video.md#cliponevent-fn-options): `ready`, `complete` and `error`. They reach Lua on the frame thread, so a listener may change scenes or the UI. A video that loops never reports `complete`.
 
@@ -170,14 +170,14 @@ function Intro:update(dt)
     if input.keyPressed('space') then
         self:finish()
     elseif input.keyPressed('right') then
-        self.clip:seek(self.clip.time + 10)
+        self.clip.time = self.clip.time + 10
     end
 end
 
 scene.push(Intro)
 ```
 
-The `time` of a video follows the real clock, not the time scale of the app. A slow motion effect of the game therefore does not slow a cutscene down, while the `rate` of the video does, with its sound faster and higher or slower and lower. The time stops at the duration, where the video waits for its last frame before it ends. So `complete` comes after the last frame showed, even on a slow device.
+The `time` of a video follows the real clock, not the time scale of the app. A slow motion effect of the game therefore does not slow a cutscene down, while the `speed` of the video does, with its sound faster and higher or slower and lower. The time stops at the duration, where the video waits for its last frame before it ends. So `complete` comes after the last frame showed, even on a slow device.
 
 The picture follows the sound. The sound plays on the clock of the audio output, which goes on while one frame of the app takes long, such as while a scene loads. The `time` of a video that plays its sound comes from the samples that the output took, so the picture skips ahead to its sound after such a frame. A video without sound, one whose sound ended before its picture and one whose sound the output does not play for a while, such as during a phone call, go on by the time of the frames. The `time` never goes back when the video changes between the two, and the sound starts again at the picture once the output returns.
 
@@ -269,7 +269,7 @@ The frame thread does little for a video: it picks a frame and uploads it to the
 
 ## From a plugin
 
-A plugin of any language plays the videos of the app through the service `haylen.graphics.Videos` of the [plugin contract](../tools/contract.md), whose C++ client is `graphics::VideosClient`. The function `open` takes the path of the asset, how the video plays and a listener that hears `ready`, `complete` and `failed`, and returns a handle for `play`, `pause`, `seek`, `follow`, `setPlayback`, `getState` and `close`. The volume and the rate count as they are, so a volume of 0 is silence and a rate of 0 is refused, and a caller in C fills both with 1 for a video that plays as its file has it. In C++, `graphics::VideoValues::makeOptions` and `makePlayback` fill the defaults of `Video::Options`. The video closes with its owner. The file opens through the same decoders as every video, so a format that a plugin adds plays here too.
+A plugin of any language plays the videos of the app through the service `haylen.graphics.Videos` of the [plugin contract](../tools/contract.md), whose C++ client is `graphics::VideosClient`. The function `open` takes the path of the asset, how the video plays and a listener that hears `ready`, `complete` and `failed`, and returns a handle for `play`, `pause`, `setTime`, `follow`, `setPlayback`, `getState` and `close`. The volume and the speed count as they are, so a volume of 0 is silence and a speed of 0 is refused, and a caller in C fills both with 1 for a video that plays as its file has it. In C++, `graphics::VideoValues::makeOptions` and `makePlayback` fill the defaults of `Video::Options`. The video closes with its owner. The file opens through the same decoders as every video, so a format that a plugin adds plays here too.
 
 The function `getTexture` returns the picture as a handle of `haylen.graphics.Textures`, which stays the same for the life of the video. A draw list draws it, and `getInstance` of that service hands it to a script as a texture of `haylen.graphics`.
 
@@ -289,12 +289,12 @@ void Billboard::open() {
 
 ## From C++
 
-A video in C++ is a `graphics::Video`, which plays into its texture. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file, and the `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. The plugin lends the file to the decoders of `haylen.graphics.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `ended` and `failed` of a video run on the frame thread.
+A video in C++ is a `graphics::Video`, which plays into its texture. The asset `video` of the graphics plugin hands out the `std::shared_ptr<graphics::VideoFile>` of a file, and the `video` plugin creates a video with `VideoPlugin::create`, from a file that the assets loaded or from a path whose asset it loads in the background. The plugin lends the file to the decoders of `haylen.graphics.VideoDecoders` on a worker of the I/O pool, keeps each video current at the start of every frame, opens the videos of a file again with `Video::reopen` when the assets report `AssetReloaded` for it, and stops a video with `VideoPlugin::release`. The signals `ready`, `completed` and `failed`, which hands over the `core::Failure`, of a video run on the frame thread.
 
 ```cpp
 const auto file = engine.getAssets().load<std::shared_ptr<haylen::graphics::VideoFile>>("video", "videos/intro.mp4");
 std::shared_ptr<haylen::graphics::Video> video = engine.getService<haylen::graphics::VideoPlugin>().create(engine, file, {.autoplay = true});
-const haylen::core::Connection ended = video->ended.connect([] { haylen::core::Log::info("The intro video ended."); });
+const haylen::core::Connection completed = video->completed.connect([] { haylen::core::Log::info("The intro video ended."); });
 ```
 
 The decoders of video files are the registry `haylen.graphics.VideoDecoders` of the plugin contract, which the `video` plugin provides. Its `open` takes the `haylen.io.PackageReader` of the file and returns a `haylen.platform.VideoReader`, which hands over its frames as RGBA8 pixels, its sound as interleaved samples and, for a reader with a clock of its own, its time. A reader either decodes ahead of the playback on the task pool, or keeps a clock of its own and plays by itself, as the video element of a browser does. A file opens through the decoder of a plugin that recognizes its first bytes, and every other file opens through the decoders of the platform, the service `haylen.platform.SystemVideoDecoders`, which the runtime of the platform provides, as [the services of a port](../platform/ports.md#the-services-of-a-port) describe, and which fails with `failed` for a file that the platform cannot decode. A platform without that service, such as the headless platform, fails with the code `unsupported` every video that no decoder of a plugin opens.

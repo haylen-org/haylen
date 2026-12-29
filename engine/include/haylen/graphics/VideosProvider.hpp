@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `42207570819391fdd17783bcfccaf52db7c6d0dee88e601fa007e75e8d010583`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f58ce4273057971cb6767f45cd8b86ca0eadaba5904d44061381318e74407903`.
 #pragma once
 
 #include <cstdint>
@@ -48,7 +48,7 @@ class VideosProvider {
     [[nodiscard]] virtual HaylenHandle open(std::string_view path, const VideosClient::Options& options, HaylenCallback listener, HaylenOwner owner) = 0;
     virtual void play(HaylenHandle video) = 0;
     virtual void pause(HaylenHandle video) = 0;
-    virtual void seek(HaylenHandle video, double seconds) = 0;
+    virtual void setTime(HaylenHandle video, double seconds) = 0;
     virtual void follow(HaylenHandle video, double seconds) = 0;
     virtual void setPlayback(HaylenHandle video, const VideosClient::Playback& playback) = 0;
     [[nodiscard]] virtual VideosClient::State getState(HaylenHandle video) = 0;
@@ -83,8 +83,8 @@ class VideosProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "pause", {}}, [&] { static_cast<VideosProvider*>(self)->pause(video); });
     }
 
-    static HaylenResult seekEntry(void* self, HaylenHandle video, double seconds, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "seek", {}}, [&] { static_cast<VideosProvider*>(self)->seek(video, seconds); });
+    static HaylenResult setTimeEntry(void* self, HaylenHandle video, double seconds, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "setTime", {}}, [&] { static_cast<VideosProvider*>(self)->setTime(video, seconds); });
     }
 
     static HaylenResult followEntry(void* self, HaylenHandle video, double seconds, HaylenError* error) noexcept {
@@ -113,7 +113,7 @@ class VideosProvider {
     }
 
     [[nodiscard]] static const HaylenGraphicsVideosTable& getTable() noexcept {
-        static constexpr HaylenGraphicsVideosTable table{.open = &VideosProvider::openEntry, .play = &VideosProvider::playEntry, .pause = &VideosProvider::pauseEntry, .seek = &VideosProvider::seekEntry, .follow = &VideosProvider::followEntry, .setPlayback = &VideosProvider::setPlaybackEntry, .getState = &VideosProvider::getStateEntry, .getTexture = &VideosProvider::getTextureEntry, .close = &VideosProvider::closeEntry};
+        static constexpr HaylenGraphicsVideosTable table{.open = &VideosProvider::openEntry, .play = &VideosProvider::playEntry, .pause = &VideosProvider::pauseEntry, .setTime = &VideosProvider::setTimeEntry, .follow = &VideosProvider::followEntry, .setPlayback = &VideosProvider::setPlaybackEntry, .getState = &VideosProvider::getStateEntry, .getTexture = &VideosProvider::getTextureEntry, .close = &VideosProvider::closeEntry};
         return table;
     }
 };

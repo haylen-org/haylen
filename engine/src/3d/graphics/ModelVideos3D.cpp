@@ -53,12 +53,12 @@ ModelVideos3D::Player ModelVideos3D::open(const std::string& file, const Model3D
     const std::shared_ptr<graphics::VideoFile>& content = source.source.file;
     std::shared_ptr<graphics::Video> video = content->getReader() ? plugin.create(engine, content, options) : plugin.create(engine, content->getPath(), options);
     if (source.source.playhead > 0.0F) {
-        video->seek(source.source.playhead);
+        video->setTime(source.source.playhead);
     }
 
     // clang-format off
-    video->failed.connect([file, name = content->getPath()](const std::string& reason) {
-        core::Log::warning("The model \"{}\" shows a still picture in place of its video \"{}\", which does not play on this device: {}", file, name, reason);
+    video->failed.connect([file, name = content->getPath()](const core::Failure& failure) {
+        core::Log::warning("The model \"{}\" shows a still picture in place of its video \"{}\", which does not play on this device: {}", file, name, failure.message);
     }, {.owner = lifetime.getLifetime()});
     // clang-format on
     return {.picture = source.texture, .texture = source.source.texture, .video = std::move(video)};
@@ -96,7 +96,7 @@ void ModelVideos3D::reload(const Model3D& previous, const Model3D& current, std:
                 continue;
             }
 
-            player.video->seek(same->video->getTime());
+            player.video->setTime(same->video->getTime());
             player.video->setVolume(same->video->getVolume());
             player.video->setMuted(same->video->isMuted());
             if (same->video->isPlaying()) {
@@ -162,7 +162,7 @@ void ModelVideos3D::setPlayhead(const ModelRoot3D& root, std::size_t texture, do
     playing->leader = root;
     playing->ledFrame = frame;
     for (const Player& player : playing->players) {
-        if (player.texture == texture && player.video->getState() != graphics::Video::State::Failed && !player.video->isClosed()) {
+        if (player.texture == texture && player.video->getState() != graphics::Video::State::Failed && !player.video->isReleased()) {
             player.video->follow(seconds);
         }
     }

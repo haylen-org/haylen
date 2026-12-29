@@ -4,7 +4,7 @@ namespace haylen::graphics {
 
 VideosClient::Playback VideoValues::makePlayback() {
     const Video::Options defaults;
-    return {.volume = defaults.volume, .rate = defaults.rate, .muted = defaults.muted, .loop = defaults.loop};
+    return {.volume = defaults.volume, .speed = defaults.speed, .muted = defaults.muted, .loop = defaults.loop};
 }
 
 VideosClient::Options VideoValues::makeOptions() {

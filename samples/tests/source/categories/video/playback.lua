@@ -15,7 +15,7 @@ self.clip:on('ready', function()
     ui.setImage('@clip', self.clip.texture)  -- The video as an image of the UI.
 end, {owner = self})
 graphics2d.draw(self.clip.texture, x, y, {width = width, height = height})
-self.clip:seek(0)]]
+self.clip.time = 0]]
 
 Playback.states = {loading = 'loading', ready = 'ready', playing = 'playing', paused = 'paused', ended = 'ended', error = 'failed'}
 
@@ -37,10 +37,10 @@ function Playback:enter()
             ui.row{wrap = true, gap = 8,
                 ui.button{text = 'Play', variant = 'primary', onClick = function() self.clip:play() end},
                 ui.button{text = 'Pause', onClick = function() self.clip:pause() end},
-                ui.button{text = 'From the start', onClick = function() self.clip:seek(0) end},
+                ui.button{text = 'From the start', onClick = function() self.clip.time = 0 end},
             },
             ui.toggle{text = 'Loop', checked = true, onChange = function(event) self.clip.loop = event.checked end},
-            ui.formField{label = 'Rate', ui.segmentedControl{selected = '1', items = {{id = '0.5', text = '0.5x'}, {id = '1', text = '1x'}, {id = '2', text = '2x'}}, onChange = function(event) self.clip.rate = tonumber(event.value) end}},
+            ui.formField{label = 'Speed', ui.segmentedControl{selected = '1', items = {{id = '0.5', text = '0.5x'}, {id = '1', text = '1x'}, {id = '2', text = '2x'}}, onChange = function(event) self.clip.speed = tonumber(event.value) end}},
             ui.formField{label = 'Volume', ui.slider{value = 1, showValue = true, onChange = function(event) self.clip.volume = event.value end}},
             ui.toggle{text = 'Muted', onChange = function(event) self.clip.muted = event.checked end},
             ui.formField{label = 'As an image of the UI', ui.image{id = 'picture', image = '@clip', width = 320, height = 180, radius = 12, visible = false}},
@@ -64,7 +64,7 @@ end
 function Playback:update(dt)
     Playback.super.update(self, dt)
     local clip = self.clip
-    self:status(string.format('The clip is %s at %.2f of %.2f seconds, frame %d, at %gx.', clip.playing and 'playing' or (Playback.states[clip.state] or clip.state), clip.time, clip.duration, clip.frameCount, clip.rate))
+    self:status(string.format('The clip is %s at %.2f of %.2f seconds, frame %d, at %gx.', clip.playing and 'playing' or (Playback.states[clip.state] or clip.state), clip.time, clip.duration, clip.frameCount, clip.speed))
 end
 
 -- Draws the clip as a framed screen with a shadow, its time as a bar under it, and a smaller copy that turns on a card in the corner.

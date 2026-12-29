@@ -69,7 +69,7 @@ TEST_F(VideosServiceTest, PlaysAVideoIntoATextureUntilItsOwnerEnds) {
     ASSERT_TRUE(fixture.frameUntil([this] { return heard.size() == 2; }));
     EXPECT_EQ(heard, (std::vector<std::string>{"ready", "complete"}));
     const VideosClient::State state = videos.getState(video);
-    EXPECT_TRUE(state.ended);
+    EXPECT_TRUE(state.completed);
     EXPECT_EQ(state.width, 4U);
     EXPECT_DOUBLE_EQ(state.duration, 1.0);
 
@@ -101,16 +101,16 @@ TEST_F(VideosServiceTest, FadesAVideoToSilence) {
     video = videos.open("videos/intro.mp4", VideoValues::makeOptions(), {}, 0);
     VideosClient::Playback playback = videos.getState(video).playback;
     EXPECT_FLOAT_EQ(playback.volume, 1.0F);
-    EXPECT_FLOAT_EQ(playback.rate, 1.0F);
+    EXPECT_FLOAT_EQ(playback.speed, 1.0F);
     for (const float volume : {0.5F, 0.0F}) {
         playback.volume = volume;
         videos.setPlayback(video, playback);
         EXPECT_FLOAT_EQ(videos.getState(video).playback.volume, volume);
     }
 
-    EXPECT_THROW(videos.setPlayback(video, {.volume = 1.0F, .rate = 0.0F}), core::ContractError);
+    EXPECT_THROW(videos.setPlayback(video, {.volume = 1.0F, .speed = 0.0F}), core::ContractError);
     EXPECT_FLOAT_EQ(videos.getState(video).playback.volume, 0.0F);
-    EXPECT_FLOAT_EQ(videos.getState(video).playback.rate, 1.0F);
+    EXPECT_FLOAT_EQ(videos.getState(video).playback.speed, 1.0F);
 }
 
 } // namespace haylen::graphics

@@ -43,8 +43,7 @@ struct Video::Shared {
     platform::VideoReaderClient decoder;
     platform::VideoReaderClient::Info info;
     bool opened = false;
-    bool unsupported = false;
-    std::string failure;
+    std::optional<core::Failure> failure;
 
     std::vector<ExternalTexture::Frame> queued;
     std::vector<ExternalTexture::Frame> spare;
@@ -62,8 +61,8 @@ struct Video::Shared {
     std::vector<float> samples;
 };
 
-Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::MixerClient audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(options.target.isValid() ? std::make_shared<ExternalTexture>(options.target) : std::make_shared<ExternalTexture>(0, 0)), processMode(options.processMode), volume(options.volume), rate(options.rate), muted(options.muted), loop(options.loop), playing(options.autoplay), targeted(options.target.isValid()) {
-    checkRate(options.rate);
+Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& externalTextures, audio::MixerClient audioMixer, const Options& options) : jobs(jobSystem), device(graphics), mixer(audioMixer), shared(std::make_shared<Shared>()), picture(options.target.isValid() ? std::make_shared<ExternalTexture>(options.target) : std::make_shared<ExternalTexture>(0, 0)), processMode(options.processMode), volume(options.volume), speed(options.speed), muted(options.muted), loop(options.loop), playing(options.autoplay), targeted(options.target.isValid()) {
+    checkSpeed(options.speed);
     checkVolume(options.volume);
 
     // The sound starts once the video opened, so a bus that the mixer does not have is refused here, where the app asks for it.
@@ -80,11 +79,11 @@ Video::Video(core::JobSystem& jobSystem, Device& graphics, ExternalTextures& ext
 }
 
 Video::~Video() {
-    close();
+    release();
 }
 
-void Video::close() {
-    closed = true;
+void Video::release() {
+    released = true;
     playing = false;
     stopSound();
     const std::scoped_lock lock(shared->mutex);
@@ -97,18 +96,17 @@ void Video::load(std::shared_ptr<VideoFile> source, Opener opener) {
     open(std::move(opener));
 }
 
-void Video::refuse(std::string reason) {
-    if (closed) {
+void Video::refuse(core::Failure reason) {
+    if (released) {
         return;
     }
 
-    error = std::move(reason);
-    fail();
+    fail(std::move(reason));
 }
 
 // The decoder of the old file and the work of its workers go with the old shared state, so nothing of the old file reaches the video once it opens again.
 void Video::reopen(Opener opener) {
-    if (closed || !file) {
+    if (released || !file) {
         return;
     }
 
@@ -120,13 +118,12 @@ void Video::reopen(Opener opener) {
     }
     shared = std::make_shared<Shared>();
     state = State::Loading;
-    error.clear();
-    unsupported = false;
+    failure.reset();
     atEnd = false;
     seeking = false;
     waiting.reset();
     controlledPlaying = false;
-    controlledRate = 0.0F;
+    controlledSpeed = 0.0F;
     open(std::move(opener));
 }
 
@@ -135,15 +132,14 @@ void Video::open(Opener opener) {
     // clang-format off
     jobs.schedule([target = std::weak_ptr<Shared>(shared), opener = std::move(opener)] {
         platform::VideoReaderClient decoder;
-        std::string failure;
-        bool noDecoder = false;
+        std::optional<core::Failure> refusal;
         try {
             decoder = opener();
         } catch (const core::ContractError& exception) {
-            failure = exception.what();
-            noDecoder = exception.getResult() == HAYLEN_RESULT_UNSUPPORTED;
+            const bool noDecoder = exception.getResult() == HAYLEN_RESULT_UNSUPPORTED;
+            refusal = core::Failure{.code = std::string(noDecoder ? kUnsupported : core::Failure::kFailed), .message = exception.what()};
         } catch (const std::exception& exception) {
-            failure = core::ExceptionText::describe(exception);
+            refusal = core::Failure{.message = core::ExceptionText::describe(exception)};
         }
 
         const std::shared_ptr<Shared> alive = target.lock();
@@ -161,8 +157,7 @@ void Video::open(Opener opener) {
         }
 
         alive->decoder = decoder;
-        alive->failure = std::move(failure);
-        alive->unsupported = noDecoder;
+        alive->failure = std::move(refusal);
         alive->opened = true;
     }, {.pool = core::JobSystem::Pool::Io});
     // clang-format on
@@ -171,7 +166,7 @@ void Video::open(Opener opener) {
 void Video::play() {
     checkOpen();
     if (atEnd) {
-        seek(0.0);
+        setTime(0.0);
     }
 
     playing = true;
@@ -190,7 +185,7 @@ void Video::play() {
 }
 
 void Video::checkOpen() const {
-    if (closed) {
+    if (released) {
         throw std::logic_error("The video was released, so it no longer plays.");
     }
 }
@@ -203,10 +198,10 @@ void Video::pause() {
     }
 }
 
-void Video::seek(double seconds) {
+void Video::setTime(double seconds) {
     checkOpen();
     if (!std::isfinite(seconds)) {
-        throw std::invalid_argument("A video seeks to a finite number of seconds.");
+        throw std::invalid_argument("The time of a video must be a finite number of seconds.");
     }
 
     waiting.reset();
@@ -228,7 +223,7 @@ void Video::jump(double seconds) {
 
     if (state == State::Ready && shared->info.clocked) {
         shared->decoder.seek(time);
-        controlledRate = 0.0F;
+        controlledSpeed = 0.0F;
         return;
     }
 
@@ -309,9 +304,9 @@ void Video::finishJump() {
     }
 }
 
-void Video::checkRate(float value) {
-    if (!(value >= kMinimumRate && value <= kMaximumRate)) {
-        throw std::invalid_argument("The rate of a video must be from 0.25 to 4.");
+void Video::checkSpeed(float value) {
+    if (!(value >= kMinimumSpeed && value <= kMaximumSpeed)) {
+        throw std::invalid_argument("The speed of a video must be from 0.25 to 4.");
     }
 }
 
@@ -321,11 +316,11 @@ void Video::checkVolume(float value) {
     }
 }
 
-void Video::setRate(float value) {
-    checkRate(value);
-    rate = value;
+void Video::setSpeed(float value) {
+    checkSpeed(value);
+    speed = value;
     if (voice != 0) {
-        mixer.setPitch(voice, rate);
+        mixer.setPitch(voice, speed);
     }
 }
 
@@ -356,9 +351,9 @@ int Video::getHeight() const noexcept {
     return state == State::Ready ? shared->info.height : 0;
 }
 
-// A listener of another video may close this one while the frame walks the videos, and a closed video does nothing more.
+// A listener of another video may release this one while the frame walks the videos, and a released video does nothing more.
 void Video::update(double seconds, bool running) {
-    if (closed) {
+    if (released) {
         return;
     }
 
@@ -368,11 +363,11 @@ void Video::update(double seconds, bool running) {
             return;
         }
 
-        std::string failure = shared->failure;
+        std::optional<core::Failure> refusal = shared->failure;
         lock.unlock();
 
         // A decoder with a clock of its own learns its size after it opens, and a read of a frame meanwhile reports its error.
-        if (failure.empty() && shared->decoder.getInfo().clocked) {
+        if (!refusal && shared->decoder.getInfo().clocked) {
             try {
                 if (shared->decoder.getInfo().width == 0) {
                     ExternalTexture::Frame& probe = shared->spare.empty() ? shared->spare.emplace_back() : shared->spare.back();
@@ -382,11 +377,11 @@ void Video::update(double seconds, bool running) {
 
                 shared->info = PictureTurn::makeUpright(shared->decoder.getInfo());
             } catch (const std::exception& exception) {
-                failure = core::ExceptionText::describe(exception);
+                refusal = core::Failure{.message = core::ExceptionText::describe(exception)};
             }
         }
 
-        finishOpening(std::move(failure));
+        finishOpening(std::move(refusal));
     }
 
     if (state != State::Ready) {
@@ -397,23 +392,21 @@ void Video::update(double seconds, bool running) {
         try {
             updateClocked();
         } catch (const std::exception& exception) {
-            error = core::ExceptionText::describe(exception);
-            fail();
+            fail({.message = core::ExceptionText::describe(exception)});
         }
 
         return;
     }
 
     std::optional<ExternalTexture::Frame> shown;
+    std::optional<core::Failure> broken;
     {
         const std::scoped_lock lock(shared->mutex);
-        if (!shared->failure.empty()) {
-            error = shared->failure;
-        }
+        broken = shared->failure;
     }
 
-    if (!error.empty()) {
-        fail();
+    if (broken) {
+        fail(std::move(*broken));
         return;
     }
 
@@ -448,15 +441,15 @@ void Video::update(double seconds, bool running) {
         try {
             present(*shown);
         } catch (const std::exception& exception) {
-            error = core::ExceptionText::describe(exception);
+            broken = core::Failure{.message = core::ExceptionText::describe(exception)};
         }
 
         const std::scoped_lock lock(shared->mutex);
         shared->spare.push_back(std::move(*shown));
     }
 
-    if (!error.empty()) {
-        fail();
+    if (broken) {
+        fail(std::move(*broken));
         return;
     }
 
@@ -475,7 +468,7 @@ void Video::update(double seconds, bool running) {
 void Video::advance(double seconds) {
     const double duration = shared->info.duration;
     const double limit = duration > 0.0 ? duration : std::numeric_limits<double>::infinity();
-    const double next = time + seconds * rate;
+    const double next = time + seconds * speed;
     const std::optional<double> heard = readSoundTime(seconds);
     if (!heard) {
         time = std::min(next, limit);
@@ -488,7 +481,7 @@ void Video::advance(double seconds) {
         return;
     }
 
-    const double behind = std::max(kSoundBehind, static_cast<double>(mixer.getOutputLatency())) * rate;
+    const double behind = std::max(kSoundBehind, static_cast<double>(mixer.getOutputLatency())) * speed;
     time = std::min(std::max(time, std::clamp(next, *heard - behind, *heard)), limit);
 }
 
@@ -522,11 +515,9 @@ std::optional<double> Video::readSoundTime(double seconds) {
     return shared->soundFrom + static_cast<double>(read) / shared->info.sampleRate;
 }
 
-void Video::finishOpening(std::string failure) {
-    if (!failure.empty()) {
-        error = std::move(failure);
-        unsupported = shared->unsupported;
-        fail();
+void Video::finishOpening(std::optional<core::Failure> refusal) {
+    if (refusal) {
+        fail(std::move(*refusal));
         return;
     }
 
@@ -540,8 +531,7 @@ void Video::finishOpening(std::string failure) {
     const platform::VideoReaderClient::Info& info = shared->info;
     std::string oversize = describeOversize(info.width, info.height);
     if (!oversize.empty()) {
-        error = std::move(oversize);
-        fail();
+        fail({.message = std::move(oversize)});
         return;
     }
 
@@ -575,11 +565,12 @@ void Video::finishOpening(std::string failure) {
     }
 }
 
-void Video::fail() {
+void Video::fail(core::Failure reason) {
     state = State::Failed;
     playing = false;
+    failure = std::move(reason);
     stopSound();
-    failed.emit(error);
+    failed.emit(*failure);
 }
 
 std::string Video::describeOversize(int width, int height) const {
@@ -606,11 +597,11 @@ void Video::present(ExternalTexture::Frame& frame) {
 void Video::updateClocked() {
     const platform::VideoReaderClient& decoder = shared->decoder;
     const bool runs = std::exchange(followedRuns, std::nullopt).value_or(playing);
-    if (runs != controlledPlaying || (runs && rate != controlledRate)) {
+    if (runs != controlledPlaying || (runs && speed != controlledSpeed)) {
         controlledPlaying = runs;
-        controlledRate = rate;
+        controlledSpeed = speed;
         if (runs) {
-            decoder.play(rate);
+            decoder.play(speed);
         } else {
             decoder.pause();
         }
@@ -640,7 +631,7 @@ void Video::updateClocked() {
 
 void Video::reachEnd() {
     if (loop) {
-        seek(0.0);
+        setTime(0.0);
         return;
     }
 
@@ -651,7 +642,7 @@ void Video::reachEnd() {
         mixer.pause(voice);
     }
 
-    ended.emit();
+    completed.emit();
 }
 
 // Every seek plays the sound of the new time from a new ring and a new voice, which never hears the samples of the old time.
@@ -674,7 +665,7 @@ void Video::restartSound() {
     soundReturned = false;
     audio::MixerClient::PlayOptions options = audio::MixerValues::makePlayOptions(bus);
     options.volume = muted ? 0.0F : volume;
-    options.pitch = rate;
+    options.pitch = speed;
     options.processMode = processMode;
     voice = mixer.playStream(audio::LiveStream::lend(stream), options);
     if (!playing) {
@@ -694,7 +685,7 @@ void Video::stopSound() {
 
 // The sound follows the time of the video and not its frames, so it plays on through a frame that shows for long and past the last frame. A half of what decodes ahead gathers for each read.
 void Video::schedule() {
-    const double ahead = kSoundAhead * std::max(static_cast<double>(rate), 1.0);
+    const double ahead = kSoundAhead * std::max(static_cast<double>(speed), 1.0);
     {
         const std::scoped_lock lock(shared->mutex);
         if (shared->busy) {
@@ -782,7 +773,7 @@ void Video::decode(const std::shared_ptr<Shared>& shared) {
         }
     } catch (const std::exception& exception) {
         const std::scoped_lock lock(state.mutex);
-        state.failure = core::ExceptionText::describe(exception);
+        state.failure = core::Failure{.message = core::ExceptionText::describe(exception)};
     }
 
     const std::scoped_lock lock(state.mutex);

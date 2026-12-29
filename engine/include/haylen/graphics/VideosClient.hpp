@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b6d4d2ea1c1a2d15a51ab886291c87d186c88304ded83c485c271a4274152e71`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `0e1aede870d3dea176c2b89baab1ebfd01f9ad9beeed4e714003ba6e0c74a6d2`.
 #pragma once
 
 #include <array>
@@ -31,13 +31,13 @@ class VideosClient final {
         Failed,
     };
 
-    // How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `rate` with 1.
+    // How a video plays, which may change while it does. Every field counts as it is, so a caller that wants the video as its file has it fills `volume` and `speed` with 1.
     struct Playback {
         static constexpr std::uint64_t kType = HAYLEN_GRAPHICS_VIDEOS_PLAYBACK_TYPE;
         static constexpr std::string_view kTypeName = "haylen.graphics.Videos.Playback";
 
         float volume{};
-        float rate{};
+        float speed{};
         bool muted{};
         bool loop{};
         const HaylenStruct* next = nullptr;
@@ -47,7 +47,7 @@ class VideosClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.volume = value.volume;
-            result.rate = value.rate;
+            result.speed = value.speed;
             result.muted = value.muted;
             result.loop = value.loop;
             return result;
@@ -55,7 +55,7 @@ class VideosClient final {
         [[nodiscard]] static Playback fromC(const HaylenGraphicsVideosPlayback& value) noexcept {
             Playback result;
             result.volume = value.volume;
-            result.rate = value.rate;
+            result.speed = value.speed;
             result.muted = value.muted;
             result.loop = value.loop;
             result.next = value.header.next;
@@ -134,7 +134,7 @@ class VideosClient final {
 
         VideosClient::Status status{};
         bool playing{};
-        bool ended{};
+        bool completed{};
         bool seeking{};
         double time{};
         double duration{};
@@ -142,7 +142,8 @@ class VideosClient final {
         std::uint32_t height{};
         std::uint64_t frameCount{};
         VideosClient::Playback playback{};
-        std::string_view failure{};
+        std::string_view code{};
+        std::string_view message{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenGraphicsVideosState toC(const State& value) noexcept {
@@ -151,7 +152,7 @@ class VideosClient final {
             result.header.next = value.next;
             result.status = static_cast<std::uint32_t>(value.status);
             result.playing = value.playing;
-            result.ended = value.ended;
+            result.completed = value.completed;
             result.seeking = value.seeking;
             result.time = value.time;
             result.duration = value.duration;
@@ -159,14 +160,15 @@ class VideosClient final {
             result.height = value.height;
             result.frameCount = value.frameCount;
             result.playback = VideosClient::Playback::toC(value.playback);
-            result.failure = haylen::core::ContractValues::toC(value.failure);
+            result.code = haylen::core::ContractValues::toC(value.code);
+            result.message = haylen::core::ContractValues::toC(value.message);
             return result;
         }
         [[nodiscard]] static State fromC(const HaylenGraphicsVideosState& value) noexcept {
             State result;
             result.status = static_cast<VideosClient::Status>(value.status);
             result.playing = value.playing;
-            result.ended = value.ended;
+            result.completed = value.completed;
             result.seeking = value.seeking;
             result.time = value.time;
             result.duration = value.duration;
@@ -174,7 +176,8 @@ class VideosClient final {
             result.height = value.height;
             result.frameCount = value.frameCount;
             result.playback = VideosClient::Playback::fromC(value.playback);
-            result.failure = haylen::core::ContractValues::fromC(value.failure);
+            result.code = haylen::core::ContractValues::fromC(value.code);
+            result.message = haylen::core::ContractValues::fromC(value.message);
             result.next = value.header.next;
             return result;
         }
@@ -213,10 +216,10 @@ class VideosClient final {
         failure.check(code, kName, "pause");
     }
 
-    void seek(HaylenHandle video, double seconds) const {
+    void setTime(HaylenHandle video, double seconds) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->seek(self, video, seconds, failure.getError());
-        failure.check(code, kName, "seek");
+        const HaylenResult code = table->setTime(self, video, seconds, failure.getError());
+        failure.check(code, kName, "setTime");
     }
 
     void follow(HaylenHandle video, double seconds) const {
