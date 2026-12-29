@@ -1760,6 +1760,11 @@ void Renderer3D::State::renderView(ViewState3D& view) {
         return;
     }
 
+    // The first picture of a view waits for its sky as for its programs, so it never shows its world without that light.
+    if (view.awaitsSky && !view.environment) {
+        shared.pipelineWaits.add();
+    }
+
     cullCopies(view);
     if (view.tracer) {
         TraceScene3D& scene = *shared.buffers[view.buffer].scene;

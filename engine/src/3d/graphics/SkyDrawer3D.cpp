@@ -74,9 +74,8 @@ void SkyDrawer3D::drawBackground(ViewState3D& view) {
     if (view.camera.clear == Camera3D::Clear::Environment) {
         if (view.environment) {
             drawEnvironmentBackground(view);
-        } else if (view.awaitsSky) {
-            shared.pipelineWaits.add();
         }
+
         return;
     }
 

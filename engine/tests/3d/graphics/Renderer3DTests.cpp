@@ -1483,7 +1483,7 @@ TEST_F(Renderer3DTest, BakesTheEnvironmentOnceAndDrawsItsBackground) {
     refusal.clear();
     const lighting3d::Environment3D environment = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Gradient, .resolution = 16});
     world->setEnvironment(environment);
-    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1; }));
+    ASSERT_TRUE(fixture.frameUntil([this] { return std::ranges::any_of(getGpu().getLastFrame().passes, [](const gpu::NullDevice::PassRecord& pass) { return pass.label == "haylen-environment3d-pass"; }); }));
     EXPECT_TRUE(refusal.empty());
     EXPECT_EQ(getGpu().getLastFrame().passes.size(), 6U + 12U + 1U + 3U);
     EXPECT_TRUE(getRenderer().isBakingEnvironments());
