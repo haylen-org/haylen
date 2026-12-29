@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <miniaudio.h>
 
 #include <array>
 #include <cstddef>
@@ -9,6 +10,7 @@
 #include <memory>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -170,9 +172,16 @@ TEST_F(AudioCaptureTest, RefusesASampleThatIsNotFiniteOnEveryWayIntoTheMix) {
         {.name = "streamed file", .enter = [&](const std::vector<float>& samples) {
             ReaderSource voice(*Sound::stream(decoders, openFile(samples), "audio/wind.wav").getData()->getContent());
             voice.takeFill()();
+
+            std::array<float, 8> heard{};
+            ma_uint64 played = 0;
+            ma_data_source_read_pcm_frames(voice.get(), heard.data(), heard.size(), &played);
             if (const std::string* failure = voice.findFailure()) {
+                EXPECT_EQ(played, 0U);
                 throw std::runtime_error(*failure);
             }
+
+            EXPECT_EQ(heard[1], -2.0F);
         }, .sentence = "The sound \"audio/wind.wav\" holds a sample that is not a finite number"},
         {.name = "live stream", .enter = [&](const std::vector<float>& samples) { static_cast<void>(live.push(samples)); }, .sentence = "The samples of an audio stream must be finite numbers"},
         {.name = "recording", .enter = [&](const std::vector<float>& samples) {
