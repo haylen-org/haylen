@@ -11,8 +11,7 @@ FramebufferCache::~FramebufferCache() {
     }
 
     for (const Entry& entry : entries) {
-        gl.deleteFramebuffers(1, &entry.framebuffer);
-        state.forgetFramebuffer(entry.framebuffer);
+        state.deleteFramebuffer(entry.framebuffer);
     }
 }
 
@@ -40,8 +39,7 @@ bool FramebufferCache::takesViews(int views) {
     attach(Gl::kColorAttachment0, {.name = texture, .target = Gl::kTexture2dArray, .views = views});
     const bool complete = gl.checkFramebufferStatus(Gl::kDrawFramebuffer) == Gl::kFramebufferComplete;
 
-    gl.deleteFramebuffers(1, &framebuffer);
-    state.forgetFramebuffer(framebuffer);
+    state.deleteFramebuffer(framebuffer);
     gl.deleteTextures(1, &texture);
     state.forgetTexture(texture);
     return complete;
@@ -93,8 +91,7 @@ Gl::Uint FramebufferCache::make(const Key& key, std::string_view label) {
 
     const Gl::Enum status = gl.checkFramebufferStatus(Gl::kDrawFramebuffer);
     if (status != Gl::kFramebufferComplete) {
-        gl.deleteFramebuffers(1, &framebuffer);
-        state.forgetFramebuffer(framebuffer);
+        state.deleteFramebuffer(framebuffer);
         throw std::runtime_error(std::format("OpenGL cannot draw into the attachments of the pass \"{}\", whose framebuffer has the status 0x{:04X}.", label, status));
     }
 
@@ -111,8 +108,7 @@ void FramebufferCache::forgetImage(std::uint64_t image) {
         }
 
         if (holds && deletes) {
-            gl.deleteFramebuffers(1, &entry.framebuffer);
-            state.forgetFramebuffer(entry.framebuffer);
+            state.deleteFramebuffer(entry.framebuffer);
         }
 
         return holds;

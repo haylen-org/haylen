@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <span>
 
 #include "gpu/opengl/Gl.hpp"
@@ -117,6 +118,10 @@ class StateCache final {
 
     // Makes every binding of the framebuffer to read reach the context, which the driver issues ask of a driver that loses that binding.
     void setReadFramebufferLost(bool value);
+    // Binds the default framebuffer of the drawable that is current, to draw and to read, and lets the next viewport and scissor reach the context, all of them whatever the cache holds. That framebuffer belongs to the drawable, which the platform changes under the same name, so every pass into a window sends it.
+    void bindWindowFramebuffer();
+    // Deletes a framebuffer once the context leaves it for the default one, since OpenGL binds the default one in the place of a bound framebuffer that goes, and some drivers then draw nothing into the window.
+    void deleteFramebuffer(Gl::Uint framebuffer) noexcept;
     void bindDrawFramebuffer(Gl::Uint framebuffer);
     void bindReadFramebuffer(Gl::Uint framebuffer);
     // Binds the texture that a draw reads through the unit, which may leave another unit active, so a call that changes a texture follows `editTexture` instead.
@@ -131,7 +136,6 @@ class StateCache final {
     void forgetSampler(Gl::Uint sampler) noexcept;
     void forgetProgram(Gl::Uint program) noexcept;
     void forgetVertexArray(Gl::Uint array) noexcept;
-    void forgetFramebuffer(Gl::Uint framebuffer) noexcept;
 
     [[nodiscard]] Gl::Uint getProgram() const noexcept {
         return program;
@@ -193,8 +197,8 @@ class StateCache final {
     bool scissorTest = false;
     bool framebufferSrgb = false;
     math::Color blendColor = math::Color::transparent();
-    Rectangle viewport;
-    Rectangle scissor;
+    std::optional<Rectangle> viewport;
+    std::optional<Rectangle> scissor;
     Gl::Uint program = 0;
     Gl::Uint vertexArray = 0;
     BufferBindings buffers;

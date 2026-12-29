@@ -27,6 +27,8 @@ The context stays current on the frame thread for the whole life of the device. 
 
 When the window goes away, such as an Android app in the background, the platform keeps the context and calls `detachSurface`. A pass into the swapchain then records nothing. `attachSurface` takes the same context back with its new drawable, so no object is lost.
 
+The device keeps the state that it set and sends no call that would repeat it, with two exceptions around the default framebuffer, which has the name `0` in every drawable. Every pass into a window binds it and sends its viewport and its scissor again, since the name does not tell whether the drawable under it changed. And before the device deletes a framebuffer that the context draws into, it binds the default one. OpenGL does that by itself, but the driver of the Adreno 610 on Android 10 only says that it did: from then on the draws into the window vanish without an error, until the context binds the default framebuffer itself.
+
 ## Shaders
 
 Shader packages carry GLSL code for each flavour. Each uniform block of a package is a uniform block of GLSL in the `std140` layout without a binding, so its bytes are the bytes that every other graphics API reads. When a program links, the device finds each block by its name and binds it to the binding point of its slot, and a block that the linker removed binds nothing.

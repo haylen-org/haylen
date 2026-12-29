@@ -132,8 +132,7 @@ void WindowFrames::deleteFramebuffer(Gl::Uint& framebuffer) const noexcept {
     }
 
     if (!context.isLost()) {
-        gl.deleteFramebuffers(1, &framebuffer);
-        state.forgetFramebuffer(framebuffer);
+        state.deleteFramebuffer(framebuffer);
     }
 
     framebuffer = 0;

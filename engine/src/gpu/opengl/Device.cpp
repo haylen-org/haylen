@@ -1620,7 +1620,12 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
 
     timer.beginPass(desc.label, false);
     pass.framebuffer = framebuffer;
-    state.bindDrawFramebuffer(framebuffer);
+    if (framebuffer == 0) {
+        state.bindWindowFramebuffer();
+    } else {
+        state.bindDrawFramebuffer(framebuffer);
+    }
+
     state.setFramebufferSrgb(false);
 
     if (desc.load == Load::DontCare && framebuffer != 0) {

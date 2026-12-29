@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <array>
+
 #include "gpu/opengl/Context.hpp"
 #include "gpu/opengl/GlCallCounter.hpp"
 #include "gpu/opengl/OpenGlTest.hpp"
@@ -109,6 +111,24 @@ TEST_P(StateCacheTest, BindsATextureAgainOnceItsNameIsForgotten) {
     opened.state.bindTexture(3, Gl::kTexture2d, texture);
     EXPECT_EQ(counter.getCalls(), 3);
     opened.gl.deleteTextures(1, &texture);
+}
+
+// OpenGL binds the default framebuffer in the place of a bound one that is deleted, which some drivers only half do, so the context binds it itself before.
+TEST_P(StateCacheTest, LeavesABoundFramebufferBeforeItDeletesIt) {
+    std::array<Gl::Uint, 2> framebuffers{};
+    opened.gl.genFramebuffers(2, framebuffers.data());
+    opened.state.bindDrawFramebuffer(framebuffers[1]);
+    opened.state.bindDrawFramebuffer(framebuffers[0]);
+    opened.state.bindReadFramebuffer(framebuffers[0]);
+    GlCallCounter counter(opened.gl);
+    counter.watch<&Gl::bindFramebuffer>();
+
+    opened.state.deleteFramebuffer(framebuffers[1]);
+    EXPECT_EQ(counter.getCalls(), 0);
+    opened.state.deleteFramebuffer(framebuffers[0]);
+    EXPECT_EQ(counter.getCalls(), 2);
+    opened.state.bindDrawFramebuffer(0);
+    EXPECT_EQ(counter.getCalls(), 2);
 }
 
 INSTANTIATE_TEST_SUITE_P(Flavours, StateCacheTest, ::testing::Values(Api::OpenGl, Api::OpenGlEs), OpenGlTest::getFlavourName);

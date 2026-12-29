@@ -87,8 +87,7 @@ void DrawnResolve::release() noexcept {
         return;
     }
 
-    gl.deleteFramebuffers(1, &framebuffer);
-    state.forgetFramebuffer(framebuffer);
+    state.deleteFramebuffer(framebuffer);
     gl.deleteTextures(1, &texture);
     state.forgetTexture(texture);
     framebuffer = 0;

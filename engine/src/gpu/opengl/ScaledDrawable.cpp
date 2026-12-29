@@ -108,8 +108,7 @@ Gl::Uint ScaledDrawable::makeRenderbuffer(Gl::Enum format) const {
 void ScaledDrawable::destroyTargets() noexcept {
     for (Gl::Uint* made : {&framebuffer, &resolveFramebuffer}) {
         if (*made != 0) {
-            gl.deleteFramebuffers(1, made);
-            state.forgetFramebuffer(*made);
+            state.deleteFramebuffer(*made);
             *made = 0;
         }
     }
@@ -139,7 +138,7 @@ void ScaledDrawable::present() {
         gl.blitFramebuffer(0, 0, size.width, size.height, 0, 0, size.width, size.height, Gl::kColorBufferBit, Gl::kNearest);
     }
 
-    state.bindDrawFramebuffer(0);
+    state.bindWindowFramebuffer();
     state.setRowsFlipped(false);
     state.useProgram(program.getName());
     state.applyRaster({});

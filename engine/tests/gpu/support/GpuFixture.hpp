@@ -66,6 +66,9 @@ class GpuFixture : public ::testing::TestWithParam<gpu::Api> {
     void SetUp() override;
     void TearDown() override;
 
+    // Makes the device that the test draws with, over a surface of the platform that takes its place in `surface` unless the test keeps one of its own. Throws `std::runtime_error` with the reason when the API cannot start.
+    [[nodiscard]] virtual std::unique_ptr<gpu::Device> startDevice(std::unique_ptr<OffscreenSurface>& surface);
+
     [[nodiscard]] gpu::Device& device() noexcept {
         return *made;
     }

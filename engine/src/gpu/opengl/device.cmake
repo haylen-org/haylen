@@ -74,6 +74,8 @@ else()
     # A context of Android asks for the version that the contexts of apps ask for there.
     if(ANDROID)
       list(APPEND HAYLEN_GPU_OFFSCREEN_LIBRARIES haylen-system-readers)
+      # The context that apps draw through takes the window of an image reader, since no test has the window of an activity.
+      list(APPEND HAYLEN_GPU_TEST_SOURCES "${HAYLEN_ENGINE_DIR}/src/runtime/android/EglContext.cpp" "${HAYLEN_ENGINE_DIR}/tests/gpu/android/EglContextTests.cpp")
     endif()
   endif()
 endif()

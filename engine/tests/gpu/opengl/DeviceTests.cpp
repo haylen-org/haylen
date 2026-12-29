@@ -70,6 +70,54 @@ class OpenGlDeviceTest : public OpenGlTest {
         std::vector<std::string>& log;
     };
 
+    // The context of the test with a record of the framebuffers that the device binds and of the viewports that it sets.
+    class RecordedCalls final : public GlContext {
+      public:
+        explicit RecordedCalls(GlContext& drawable) : inner(drawable) {}
+
+        void makeCurrent() override {
+            inner.makeCurrent();
+        }
+
+        void swapBuffers() override {
+            inner.swapBuffers();
+        }
+
+        void setSwapInterval(int value) override {
+            inner.setSwapInterval(value);
+        }
+
+        [[nodiscard]] void* getProcAddress(const char* symbol) override {
+            const std::string_view name(symbol);
+            if (name == "glBindFramebuffer") {
+                bindFramebuffer = reinterpret_cast<decltype(bindFramebuffer)>(inner.getProcAddress(symbol));
+                return reinterpret_cast<void*>(&recordFramebuffer);
+            }
+            if (name == "glViewport") {
+                viewport = reinterpret_cast<decltype(viewport)>(inner.getProcAddress(symbol));
+                return reinterpret_cast<void*>(&recordViewport);
+            }
+            return inner.getProcAddress(symbol);
+        }
+
+        static inline std::vector<std::string> entries;
+
+      private:
+        static void recordFramebuffer(Gl::Enum target, Gl::Uint framebuffer) {
+            entries.push_back("framebuffer " + std::to_string(framebuffer));
+            bindFramebuffer(target, framebuffer);
+        }
+
+        static void recordViewport(Gl::Int x, Gl::Int y, Gl::Sizei width, Gl::Sizei height) {
+            entries.push_back("viewport " + std::to_string(width) + "x" + std::to_string(height));
+            viewport(x, y, width, height);
+        }
+
+        static inline void (*bindFramebuffer)(Gl::Enum, Gl::Uint) = nullptr;
+        static inline void (*viewport)(Gl::Int, Gl::Int, Gl::Sizei, Gl::Sizei) = nullptr;
+        GlContext& inner;
+    };
+
     // The context of the test as a driver without clip control shows it, which finds no function of clip control.
     class ClipControlHidden final : public GlContext {
       public:
@@ -545,6 +593,25 @@ TEST_P(OpenGlDeviceTest, DrawsOffscreenWhileTheSurfaceIsAway) {
     drawFrame();
     device->attachSurface(context->getSurface());
     drawFrame();
+}
+
+// The default framebuffer of every drawable has the name 0, so a frame that starts on the framebuffer that the frame before it ended on may draw into another drawable.
+TEST_P(OpenGlDeviceTest, BindsTheWindowAgainInEveryPassIntoIt) {
+    device.reset();
+    RecordedCalls recorded(*context);
+    Surface surface = context->getSurface();
+    surface.gl = &recorded;
+    device = Device::create(GetParam(), surface, {.validation = true});
+
+    for (int frame = 0; frame < 3; ++frame) {
+        RecordedCalls::entries.clear();
+        device->beginPass({.clear = math::Color::black(), .label = "haylen-test-window"});
+        EXPECT_EQ(RecordedCalls::entries, (std::vector<std::string>{"framebuffer 0", "viewport 64x64"})) << "The frame " << frame << " starts without them.";
+        device->endPass();
+        device->commit();
+    }
+
+    device.reset();
 }
 
 // Some drivers, such as the software rasterizer of Mesa, keep the back buffer of a drawable only while it is current, so the device swaps the window before a pass into another drawable leaves it, and refuses a pass that comes back to a surface it presented.

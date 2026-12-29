@@ -73,8 +73,8 @@ void StateCache::reset() {
         gl.depthRangef(0.0F, 1.0F);
     }
 
-    viewport = {};
-    scissor = {};
+    viewport = Rectangle{};
+    scissor = Rectangle{};
     gl.viewport(0, 0, 0, 0);
     gl.scissor(0, 0, 0, 0);
 
@@ -457,6 +457,14 @@ void StateCache::setReadFramebufferLost(bool value) {
     readFramebufferLost = value;
 }
 
+void StateCache::bindWindowFramebuffer() {
+    drawFramebuffer = 0;
+    readFramebuffer = 0;
+    viewport.reset();
+    scissor.reset();
+    gl.bindFramebuffer(Gl::kFramebuffer, 0);
+}
+
 void StateCache::bindDrawFramebuffer(Gl::Uint framebuffer) {
     if (drawFramebuffer == framebuffer) {
         return;
@@ -566,14 +574,18 @@ void StateCache::forgetVertexArray(Gl::Uint array) noexcept {
     }
 }
 
-void StateCache::forgetFramebuffer(Gl::Uint framebuffer) noexcept {
+void StateCache::deleteFramebuffer(Gl::Uint framebuffer) noexcept {
     if (drawFramebuffer == framebuffer) {
         drawFramebuffer = 0;
+        gl.bindFramebuffer(Gl::kDrawFramebuffer, 0);
     }
 
     if (readFramebuffer == framebuffer) {
         readFramebuffer = 0;
+        gl.bindFramebuffer(Gl::kReadFramebuffer, 0);
     }
+
+    gl.deleteFramebuffers(1, &framebuffer);
 }
 
 } // namespace haylen::gpu::opengl

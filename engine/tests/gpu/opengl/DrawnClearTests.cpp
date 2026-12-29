@@ -37,8 +37,7 @@ class DrawnClearTest : public OpenGlTest {
 
     void TearDown() override {
         if (framebuffer != 0) {
-            opened.gl.deleteFramebuffers(1, &framebuffer);
-            opened.state.forgetFramebuffer(framebuffer);
+            opened.state.deleteFramebuffer(framebuffer);
             opened.gl.deleteTextures(1, &target);
         }
 
@@ -81,8 +80,7 @@ TEST_P(DrawnClearTest, PaintsEverySampleOfAMultisampledAttachment) {
     gl.blitFramebuffer(0, 0, kTargetSize, kTargetSize, 0, 0, kTargetSize, kTargetSize, Gl::kColorBufferBit, Gl::kNearest);
     EXPECT_EQ(readCorner(), kRed);
 
-    gl.deleteFramebuffers(1, &multisampled);
-    opened.state.forgetFramebuffer(multisampled);
+    opened.state.deleteFramebuffer(multisampled);
     gl.deleteRenderbuffers(1, &samples);
 }
 

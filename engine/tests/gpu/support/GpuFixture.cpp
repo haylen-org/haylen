@@ -87,6 +87,10 @@ std::unique_ptr<gpu::Device> GpuFixture::makeDevice(gpu::Api api, std::unique_pt
     return gpu::Devices::create(api, surface->getSurface(), options);
 }
 
+std::unique_ptr<gpu::Device> GpuFixture::startDevice(std::unique_ptr<OffscreenSurface>& target) {
+    return makeDevice(GetParam(), target);
+}
+
 void GpuFixture::SetUp() {
     if (GetParam() == gpu::Api::None) {
         FAIL() << "The variable \"HAYLEN_TEST_GRAPHICS_API\" names \"" << Environment::get("HAYLEN_TEST_GRAPHICS_API") << "\", which is not a graphics API. Name one that \"haylen engine test --graphics-api\" takes, such as \"vulkan\".";
@@ -95,7 +99,7 @@ void GpuFixture::SetUp() {
     errors = std::make_unique<LoggedErrors>();
 
     try {
-        made = makeDevice(GetParam(), surface);
+        made = startDevice(surface);
     } catch (const std::runtime_error& error) {
         if (isApiRequired()) {
             FAIL() << "The device of \"" << core::EnumNames<gpu::Api>::name(GetParam()) << "\", which \"HAYLEN_TEST_GRAPHICS_API\" names, cannot start on this machine: " << error.what();
