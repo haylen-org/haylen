@@ -834,7 +834,7 @@ Adds a command to the console and returns its [`Connection`](signal.md#connectio
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `help` | string | `''` | The text that the command `help` shows next to the command. |
-| `args` | list of strings | `{}` | The kinds of the arguments: `'integer'`, `'number'`, `'string'` for one word, `'boolean'` for `true` or `false`, and `'text'` for the rest of the line as it was typed, which comes last. A `?` after a kind, such as `'integer?'`, makes the argument optional, and optional arguments come last. |
+| `parameters` | list of strings | `{}` | The kinds of the arguments: `'integer'`, `'number'`, `'string'` for one word, `'boolean'` for `true` or `false`, and `'text'` for the rest of the line as it was typed, which comes last. A `?` after a kind, such as `'integer?'`, makes the argument optional, and optional arguments come last. |
 | `owner` | table or userdata | the default owner | Removes the command when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. |
 
 The function raises these errors:
@@ -862,7 +862,7 @@ scene.push({
         debug.addCommand('gold', function(amount)
             self.gold = self.gold + amount
             return 'Gold ' .. self.gold
-        end, {help = 'Adds gold to the player.', args = {'integer'}, owner = self})
+        end, {help = 'Adds gold to the player.', parameters = {'integer'}, owner = self})
     end,
 })
 ```
@@ -1258,7 +1258,7 @@ end)
 | `A monitor needs a name and a function that samples its value.` | `debug.addMonitor` with an empty name. |
 | `An owner must be a table or a userdata, not <type>.` | `debug.addMonitor` and `debug.addCommand` with an owner of another type. |
 | `Unknown option "<key>".` | Every function that takes options, with an unknown key. |
-| `The option "args" of "addCommand" is invalid: table expected, got <type>.` | The `args` of `debug.addCommand` is not a list. |
+| `The option "parameters" of "addCommand" is invalid: table expected, got <type>.` | The `parameters` of `debug.addCommand` is not a list. |
 | `A debug window needs a "title".` | `debug.addWindow` with an empty title. |
 | `A debug window needs a "body" function that returns the node tables of its body.` | `debug.addWindow` without a `body`. |
 | `The body function of the debug window "<title>" returns a list of node tables of "haylen.ui".` | A window whose body function returns something other than a list. It stops the app with the error screen. |

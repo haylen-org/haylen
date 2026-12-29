@@ -12,7 +12,7 @@ Plurals.code = [[
 localization.text('items.apples', {count = 5})  -- The form picked by the count.
 localization.pluralCategory(11, {language = 'ar'})  -- "many", by the rules of Arabic.
 ui.table{id = 'table', columns = columns, rows = {
-    {id = 'count-2', cells = {2, {key = 'items.apples', args = {count = 2}}}},
+    {id = 'count-2', cells = {2, {key = 'items.apples', arguments = {count = 2}}}},
 }}]]
 
 Plurals.hint = 'Change the count with the stepper, or pick another language, such as Arabic, to see its plural rules pick the forms.'
@@ -75,7 +75,7 @@ function Plurals:rows()
     for index, count in ipairs(Plurals.counts) do
         local cells = {count, localization.pluralCategory(count)}
         for _, key in ipairs(Plurals.keys) do
-            cells[#cells + 1] = {key = 'items.' .. key, args = {count = count}}
+            cells[#cells + 1] = {key = 'items.' .. key, arguments = {count = count}}
         end
         rows[index] = {id = 'count-' .. count, cells = cells}
     end
@@ -88,7 +88,7 @@ function Plurals:languageChanged()
     for _, key in ipairs(Plurals.keys) do
         local forms = file.items[key]
         local picked = Plurals.form(forms, self.count)
-        self:set(key, {text = {key = 'items.' .. key, args = {count = self.count}}})
+        self:set(key, {text = {key = 'items.' .. key, arguments = {count = self.count}}})
         for _, category in ipairs(Plurals.categories) do
             self:set(key .. '-' .. category, {visible = forms[category] ~= nil, tone = category == picked and 'accent' or 'neutral', solid = category == picked})
         end

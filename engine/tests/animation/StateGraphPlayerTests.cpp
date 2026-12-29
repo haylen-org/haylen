@@ -193,7 +193,7 @@ TEST_F(StateGraphPlayerTest, AFadeThatSyncsHandsOverTheShareOfOnePass) {
 
     target->advance(3.25F);
     target->time = target->elapsed;
-    player.setBoolean("run", true);
+    player.setBool("run", true);
     player.update(3.25F);
     EXPECT_EQ(target->plays.back().clip, "run");
     EXPECT_NEAR(target->plays.back().share, 0.25, 1e-7);
@@ -208,7 +208,7 @@ TEST_F(StateGraphPlayerTest, SyncsWithATreeThatPlayedForMonths) {
     player.update(8'388'608.0F);
     player.update(0.125F);
     EXPECT_EQ(player.getStateTime(), 8'388'608.125);
-    player.setBoolean("run", true);
+    player.setBool("run", true);
     player.update(0.125F);
     EXPECT_EQ(target->plays.back().clip, "run");
     EXPECT_EQ(target->plays.back().share, 0.25F);
@@ -258,7 +258,7 @@ TEST_F(StateGraphPlayerTest, BlendsTheTreeOfAStateAndCrossfadesItWithTheClipOfTh
     EXPECT_TRUE(target->blended.empty());
 
     // The tree comes in over the fade, while the clip of the idle state keeps the rest of the weight.
-    player.setBoolean("moving", true);
+    player.setBool("moving", true);
     player.update(0.1F);
     EXPECT_EQ(player.getState(), "move");
     player.update(0.25F);
@@ -289,7 +289,7 @@ TEST_F(StateGraphPlayerTest, FiresTheShotsOfBothTreesOfACrossfade) {
     // clang-format on
     const auto target = std::make_shared<RecordingTarget>();
     StateGraphPlayer player(graph, target);
-    player.setBoolean("running", true);
+    player.setBool("running", true);
     player.trigger("attack");
     player.update(0.1F);
     player.update(0.2F);
@@ -309,12 +309,12 @@ TEST_F(StateGraphPlayerTest, TurnsBackHalfwayThroughACrossfadeOfTreesWithoutAJum
     // clang-format on
     const auto target = std::make_shared<RecordingTarget>();
     StateGraphPlayer player(graph, target);
-    player.setBoolean("running", true);
+    player.setBool("running", true);
     player.update(0.1F);
     player.update(0.1F);
     EXPECT_FLOAT_EQ(target->getWeight("walk"), 0.75F);
 
-    player.setBoolean("running", false);
+    player.setBool("running", false);
     player.update(0.0F);
     EXPECT_EQ(player.getState(), "walk");
     EXPECT_FLOAT_EQ(target->getWeight("walk"), 0.75F);
@@ -362,7 +362,7 @@ TEST_F(StateGraphPlayerTest, TakesTheTransitionOfTheHighestPriorityAndOfTheOuter
     EXPECT_EQ(player.getState(), "ground/idle");
 
     // The transition of priority 2 wins over the one before it in the file, and both of the outer machine win over the one inside it.
-    player.setBoolean("hit", true);
+    player.setBool("hit", true);
     player.update(0.1F);
     EXPECT_EQ(player.getState(), "dead");
 
@@ -418,7 +418,7 @@ TEST_F(StateGraphPlayerTest, FollowsAReplacedGraphFromTheStateItPlays) {
     std::vector<std::string> changes;
     const core::Connection listening = player.stateChanged.connect([&changes](std::string_view from, std::string_view to) { changes.push_back(std::string(from) + ">" + std::string(to)); });
     player.setNumber("speed", 2.0F);
-    player.setBoolean("moving", true);
+    player.setBool("moving", true);
     player.update(0.1F);
     target->advance(0.5F);
     EXPECT_EQ(changes, (std::vector<std::string>{"idle>walk"}));

@@ -41,7 +41,7 @@ template <typename Value> Value MapParser2D::readField(const core::JsonReader& i
 Map2D MapParser2D::parse(const core::Json& document, std::string_view file, const Map2D::FileReader& reader) {
     Map2D result;
     result.path = io::Path::normalizeAsset(file);
-    const std::string directory{io::Path::directory(result.path)};
+    const std::string directory{io::Path::folder(result.path)};
     const core::JsonReader source(document, result.path);
     source.requireObject();
 
@@ -103,7 +103,7 @@ Map2D MapParser2D::parse(const core::Json& document, std::string_view file, cons
 
         const std::string path = resolve(directory, reference->readText());
         const core::Json external = reader(path);
-        result.tilesets.push_back({firstGid, parser.readTileset(core::JsonReader(external, path), io::Path::directory(path), path)});
+        result.tilesets.push_back({firstGid, parser.readTileset(core::JsonReader(external, path), io::Path::folder(path), path)});
     }
 
     std::sort(result.tilesets.begin(), result.tilesets.end(), [](const Map2D::TilesetReference& lhs, const Map2D::TilesetReference& rhs) { return lhs.firstGid < rhs.firstGid; });
@@ -117,7 +117,7 @@ Map2D MapParser2D::parse(const core::Json& document, std::string_view file, cons
 
 // A value of a kind that the format does not give it names no file here, and the parser refuses it with its own sentence.
 std::vector<std::string> MapParser2D::listFiles(const core::Json& document, std::string_view file) {
-    const std::string directory{io::Path::directory(file)};
+    const std::string directory{io::Path::folder(file)};
     std::vector<std::string> files;
     std::vector<const core::Json*> reached{&document};
     for (std::size_t next = 0; next < reached.size(); ++next) {
@@ -440,7 +440,7 @@ Object2D MapParser2D::readObject(const core::JsonReader& source, std::string_vie
         templateDocument = read(templatePath);
         const core::JsonReader templateFile(templateDocument, templatePath);
         base = templateFile.at("object").requireObject();
-        properties = readProperties(*base, io::Path::directory(templatePath)).merged(properties);
+        properties = readProperties(*base, io::Path::folder(templatePath)).merged(properties);
 
         const std::optional<core::JsonReader> baseGid = base->find("gid");
         if (baseGid && !source.find("gid")) {
@@ -505,7 +505,7 @@ Object2D MapParser2D::readObject(const core::JsonReader& source, std::string_vie
 // Tile templates store a gid of their own tileset, which the map also lists under a different first gid.
 std::uint32_t MapParser2D::readTemplateGid(const core::JsonReader& document, std::string_view file, std::uint32_t gid) const {
     const core::JsonReader reference = document.at("tileset");
-    const std::string source = resolve(io::Path::directory(file), reference.at("source").readText());
+    const std::string source = resolve(io::Path::folder(file), reference.at("source").readText());
     const std::uint32_t local = Map2D::tileId(gid) - reference.at("firstgid").read<std::uint32_t>();
     for (const Map2D::TilesetReference& candidate : map.tilesets) {
         if (candidate.tileset->path == source) {

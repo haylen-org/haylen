@@ -23,7 +23,7 @@ void ContractApplication::start(Engine& engine) {
     if (session != nullptr) {
         debugger.attach(session);
         session->setAdapter(&debugger);
-        const io::PackageWatcher::Rule folder{.folder = std::string(io::Path::directory(entry)), .extension = {}};
+        const io::PackageWatcher::Rule folder{.folder = std::string(io::Path::folder(entry)), .extension = {}};
         if (auto* hotReload = engine.findService<platform::HotReloadPlugin>()) {
             reloads = hotReload->addHandler(folder, std::make_shared<Sources>(runtime));
         }

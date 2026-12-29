@@ -44,7 +44,7 @@ Reading a catalog checks that every file belongs to the domain of its manifest, 
 ```cpp
 #include "content/ReleasePackage.hpp"
 
-std::shared_ptr<const io::Package> files = io::Package::openDirectory(releaseFolder);
+std::shared_ptr<const io::Package> files = io::Package::openFolder(releaseFolder);
 std::unique_ptr<io::Package> package = content::ReleasePackage::open(files, keys, trustedKeys, compatibility);
 const std::vector<std::uint8_t> map = package->readAsset("maps/island.tmj");
 ```
@@ -112,7 +112,7 @@ The class `content::ReleaseBuilder` builds the release of an app package into a 
 ```cpp
 const lua::content::BytecodeCompiler compiler;
 content::ReleaseBuilder builder(keys, activeKeyId, signingKey, std::make_shared<const content::RecordCache>(cacheFolder));
-content::ReleaseBuilder::Result result = builder.build(*io::Package::openDirectory(appFolder), compiler, releaseFolder, earlierReleaseFolder, {.profile = "apple", .appBuild = 14});
+content::ReleaseBuilder::Result result = builder.build(*io::Package::openFolder(appFolder), compiler, releaseFolder, earlierReleaseFolder, {.profile = "apple", .appBuild = 14});
 ```
 
 The app domain takes `haylen.json`, the index `haylen-asset-ids.json` of the ids of the assets, every file under `source`, every shader package of 3D under `haylen-shaders` and, for every plugin that `haylen.json` lists, its `plugin.json` and the files under its `source`. The content domain takes every file under `content`. Nothing else of the package folder takes part, so native sources, notes, plugins that the app does not list and the `.DS_Store` files of file managers never reach a release. The builder decides the domain of every file by its folder, so no file of `source` can ever become content. The file `haylen.json` must be valid, as the engine reads it.
@@ -172,7 +172,7 @@ Lua never checks the values that bytecode builds, so app code still loads chunks
 The app of a [language runtime](../core/languages.md) ships the code that the compiler of the runtime wrote for its sources, such as `source/tiny/main.tinyc`. The release builder marks the files under `source` of the app whose suffix `ReleaseBuilder::Options::compiledCode` names as `CompiledCode` in the catalog, and keeps their bytes as the compiler wrote them, encrypted in their shards like every other file. The content tool takes the suffixes with `haylen-content build --compiled-code .tinyc`, joined by commas, and the tooling hands it the `code` of the runtime of every app. A catalog that marks a file outside `source` of the app domain as compiled code is damaged, and `haylen-content inspect` names the kind of each file, such as `compiled code`.
 
 ```cpp
-content::ReleaseBuilder::Result result = builder.build(*io::Package::openDirectory(appFolder), compiler, releaseFolder, std::nullopt, {.profile = "apple", .appBuild = 14, .compiledCode = {".tinyc"}});
+content::ReleaseBuilder::Result result = builder.build(*io::Package::openFolder(appFolder), compiler, releaseFolder, std::nullopt, {.profile = "apple", .appBuild = 14, .compiledCode = {".tinyc"}});
 ```
 
 ## Chunking

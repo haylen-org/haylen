@@ -49,8 +49,8 @@ TEST(PathTest, BuildsAssetPathsAndParts) {
     EXPECT_FALSE(Path::isSuffix("."));
     EXPECT_FALSE(Path::isSuffix("tinyc"));
     EXPECT_FALSE(Path::isSuffix(".tiny.c"));
-    EXPECT_EQ(Path::directory("maps/tiles/a.png"), "maps/tiles");
-    EXPECT_EQ(Path::directory("a.png"), "");
+    EXPECT_EQ(Path::folder("maps/tiles/a.png"), "maps/tiles");
+    EXPECT_EQ(Path::folder("a.png"), "");
     EXPECT_EQ(Path::join("maps", "../tilesets/t.tsj"), "tilesets/t.tsj");
     EXPECT_EQ(Path::join("", "a/b"), "a/b");
     EXPECT_EQ(Path::plugin("cloud-analytics", Path::kPluginManifestFile), "plugins/cloud-analytics/plugin.json");
@@ -78,9 +78,9 @@ TEST(PathTest, KeepsTheAddressesOfFileSystemsOfPlugins) {
 
 // A file that another one names lies beside it, also in the storage of the app, on a server and in the content of a plugin, which it never leaves.
 TEST(PathTest, FindsTheFilesThatAFileNamesBesideIt) {
-    EXPECT_EQ(Path::directory("storage://forest.tmj"), "storage://");
-    EXPECT_EQ(Path::directory("storage://levels/forest.tmj"), "storage://levels");
-    EXPECT_EQ(Path::directory("https://example.com/forest.tmj"), "https://example.com");
+    EXPECT_EQ(Path::folder("storage://forest.tmj"), "storage://");
+    EXPECT_EQ(Path::folder("storage://levels/forest.tmj"), "storage://levels");
+    EXPECT_EQ(Path::folder("https://example.com/forest.tmj"), "https://example.com");
     EXPECT_EQ(Path::join("storage://", "trees.tsj"), "storage://trees.tsj");
     EXPECT_EQ(Path::join("storage://levels", "../tiles/./trees.tsj"), "storage://tiles/trees.tsj");
     EXPECT_EQ(Path::join("https://example.com", "trees.tsj"), "https://example.com/trees.tsj");
@@ -236,7 +236,7 @@ TEST_P(PackageTest, ReadsFilesInRanges) {
 TEST_P(PackageTest, CarriesThePluginsOfTheApp) {
     const std::unique_ptr<Package> package = makePackage();
     EXPECT_EQ(haylen::core::AppConfig::fromPackage(*package).plugins.at("ads").parameters.at("testMode"), true);
-    EXPECT_EQ(package->list(Path::kPluginsDirectory), (std::vector<std::string>{"plugins/ads/plugin.json", "plugins/ads/source/init.lua"}));
+    EXPECT_EQ(package->list(Path::kPluginsFolder), (std::vector<std::string>{"plugins/ads/plugin.json", "plugins/ads/source/init.lua"}));
     EXPECT_EQ(package->readText(Path::plugin("ads", "source/init.lua")), "return {}");
     EXPECT_EQ(package->listAssets("").size(), 2U) << "The files of plugins are no assets.";
 }
@@ -257,7 +257,7 @@ INSTANTIATE_TEST_SUITE_P(Sources, PackageTest, ::testing::Values("directory", "z
 
 TEST(PackageOpenTest, RejectsMissingAndInvalidPackages) {
     test::TemporaryDirectory directory;
-    EXPECT_THROW(static_cast<void>(Package::openDirectory(directory.getPath() / "missing")), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(Package::openFolder(directory.getPath() / "missing")), std::runtime_error);
     EXPECT_THROW(static_cast<void>(Package::open(directory.getPath() / "missing.zip")), std::runtime_error);
     EXPECT_THROW(static_cast<void>(Package::openZip(test::TestFiles::bytes("not a zip"), "broken.zip")), std::runtime_error);
 

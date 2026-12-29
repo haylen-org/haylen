@@ -5138,7 +5138,7 @@ The tables of properties name these types.
 
 | Type | Accepted values |
 | --- | --- |
-| text | A string, a number, or a translation such as `{key = 'menu.play', args = {n = 2}}`. [`haylen.localization`](localization.md) translates it every time the text draws, so a language change shows at once. Whole numbers show without decimals. The few texts that the interface writes by itself, such as the commands of the edit menu, have [keys of their own](../core/localization.md#texts-of-the-interface). |
+| text | A string, a number, or a translation such as `{key = 'menu.play', arguments = {n = 2}}`. [`haylen.localization`](localization.md) translates it every time the text draws, so a language change shows at once. Whole numbers show without decimals. The few texts that the interface writes by itself, such as the commands of the edit menu, have [keys of their own](../core/localization.md#texts-of-the-interface). |
 | color | A string `'#RRGGBB'` or `'#AARRGGBB'`, such as `'#FF2E7D32'`. |
 | theme color | The name of a [theme color role](#theme-colors), such as `'accent'` or `'textMuted'`. |
 | length | A non-negative number, or `'auto'` to let the content decide. |
@@ -5165,7 +5165,7 @@ local ui = require('haylen.ui')
 
 ui.mount(ui.column{
     padding = {top = 24, start = 32},
-    ui.label{text = {key = 'menu.coins', args = {n = 3}}, color = 'textMuted'},
+    ui.label{text = {key = 'menu.coins', arguments = {n = 3}}, color = 'textMuted'},
     ui.panel{width = 'auto', height = 120, style = {background = '#FF2E7D32'}},
     ui.icon{image = 'ui/wood.png'},
 })

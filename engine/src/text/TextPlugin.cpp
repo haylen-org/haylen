@@ -181,7 +181,7 @@ void TextPlugin::start(core::Engine& engine) {
         .decode = [](assets::Manager::Request& request) {
             DecodedFont decoded{.description = BitmapFont::parse(request.bytes)};
             for (const std::string& page : decoded.description.pages) {
-                decoded.paths.push_back(io::Path::join(io::Path::directory(request.path), page));
+                decoded.paths.push_back(io::Path::join(io::Path::folder(request.path), page));
             }
 
             return decoded;

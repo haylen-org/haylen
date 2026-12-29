@@ -16,7 +16,7 @@
 namespace haylen::platform {
 
 port::Process::Runtime TestPortServices::create(const std::filesystem::path& executableFolder, std::shared_ptr<TestPortAudioOutput> audio, std::shared_ptr<TestPortWindowService> window) {
-    port::Process::Runtime runtime{.provisions = {}, .openBundledPackage = [executableFolder] { return openBundledPackage(executableFolder); }, .openNotices = [executableFolder] { return io::Package::openDirectory(executableFolder / "licenses"); }};
+    port::Process::Runtime runtime{.provisions = {}, .openBundledPackage = [executableFolder] { return openBundledPackage(executableFolder); }, .openNotices = [executableFolder] { return io::Package::openFolder(executableFolder / "licenses"); }};
     runtime.provisions.push_back(port::Provision::of(std::move(window)));
     runtime.provisions.push_back(port::Provision::of(std::make_shared<TestPortSystem>()));
     runtime.provisions.push_back(port::Provision::of(std::make_shared<TestPortUserData>()));
@@ -33,7 +33,7 @@ std::shared_ptr<io::Package> TestPortServices::openBundledPackage(const std::fil
     }
 
     // clang-format off
-    return content::BundledPackage::open(io::Package::openDirectory(folder), content::Bootstrap::find(), [](std::string_view identifier) {
+    return content::BundledPackage::open(io::Package::openFolder(folder), content::Bootstrap::find(), [](std::string_view identifier) {
         return std::make_unique<TestPortStoreFiles>(std::filesystem::temp_directory_path() / "haylen-test-port" / std::string(identifier) / "content");
     });
     // clang-format on

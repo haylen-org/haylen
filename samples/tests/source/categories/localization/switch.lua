@@ -83,7 +83,7 @@ end
 -- The name of the language is an argument filled with another translation, so it is set again whenever the language changes.
 function Switch:languageChanged()
     local tag = localization.language()
-    self:set('current', {text = {key = 'menu.current', args = {name = localization.text('language.' .. tag)}}})
+    self:set('current', {text = {key = 'menu.current', arguments = {name = localization.text('language.' .. tag)}}})
     self:set('languages', {selected = tag})
     self:set('state', {text = string.format('The call "localization.language()" returns "%s", and the fallback is "%s".', tag, localization.fallback())})
 end

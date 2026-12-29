@@ -59,7 +59,7 @@ TEST_F(FractureBakerTest, WritesThePiecesOfANodeIntoASceneOfTheirOwnThatTheRunti
     const std::string folder = app.getPath().generic_string();
     ASSERT_EQ(run({"fracture", "--app", folder, "--model", "models/slab.glb", "--node", "Slab", "--pieces", "6", "--seed", "4"}), 0) << errors.str();
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "models/slab.glb");
     ASSERT_EQ(document.scenes.size(), 2U);
     const gltf::GltfScene3D& pieces = document.scenes[1];
@@ -89,7 +89,7 @@ TEST_F(FractureBakerTest, KeepsShowingAModelWhoseFileHoldsNoScenes) {
     writeModel("models/plain.glb");
     ASSERT_EQ(run({"fracture", "--app", app.getPath().generic_string(), "--model", "models/plain.glb", "--output", "broken/plain.glb", "--node", "Slab"}), 0) << errors.str();
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "broken/plain.glb");
     ASSERT_EQ(document.scenes.size(), 2U);
     EXPECT_EQ(document.scenes[document.scene.value_or(0)].nodes, (std::vector<std::size_t>{0, 1}));

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `5b38158e437d6f8267d446bfab89ff62fc761302f0e0c65adaf359ac1eb65db5`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `5d41aa5757063940037a66b210daa29ce2d419e0bde542407d35c983e0b0a2bd`.
 #pragma once
 
 #include <cstdint>
@@ -70,9 +70,9 @@ class PackageClient final {
         return {};
     }
 
-    void list(std::string_view directory, HaylenSink files) const {
+    void list(std::string_view folder, HaylenSink files) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->list(self, haylen::core::ContractValues::toC(directory), files, failure.getError());
+        const HaylenResult code = table->list(self, haylen::core::ContractValues::toC(folder), files, failure.getError());
         failure.check(code, kName, "list");
     }
 

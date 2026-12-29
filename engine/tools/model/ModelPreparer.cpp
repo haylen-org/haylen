@@ -45,7 +45,7 @@ ModelPreparer::Result ModelPreparer::prepare(const Request& request) {
     }
     checkLevels(request.levels);
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(request.app);
     if (isUnprepared(request)) {
         return addLevelsAlone(*package, request);
     }

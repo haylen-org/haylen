@@ -51,7 +51,7 @@ TEST_F(AccessorReader3DTest, RefusesAccessorsOfAnotherKind) {
 
 // A double beyond the range of a float reads as a double and refuses to become one of the floats that the GPU takes.
 TEST_F(AccessorReader3DTest, RefusesFloatsOfDoublesBeyondTheirRange) {
-    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
     test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset("float64.glb"));
     constexpr double kHuge = 1.0e39;
     std::memcpy(file.binary.data() + file.document["bufferViews"][0]["byteOffset"].get<std::size_t>(), &kHuge, sizeof(kHuge));

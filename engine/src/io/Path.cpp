@@ -68,11 +68,11 @@ std::string Path::asset(std::string_view path) {
 
 std::string Path::assetFolder(std::string_view path) {
     if (!path.starts_with(kPluginAssetPrefix)) {
-        return join(kContentDirectory, normalize(path));
+        return join(kContentFolder, normalize(path));
     }
 
     const std::string_view id = readAssetPlugin(path);
-    return join(plugin(id, kContentDirectory), normalize(getPluginRelative(path, id)));
+    return join(plugin(id, kContentFolder), normalize(getPluginRelative(path, id)));
 }
 
 // The path of an asset of a plugin normalizes after its prefix, so `..` never climbs out of the content of the plugin.
@@ -90,12 +90,12 @@ std::string Path::normalizeAsset(std::string_view path) {
 }
 
 std::string Path::findAsset(std::string_view path) {
-    if (isInside(path, kContentDirectory)) {
-        return std::string(path.substr(kContentDirectory.size() + 1));
+    if (isInside(path, kContentFolder)) {
+        return std::string(path.substr(kContentFolder.size() + 1));
     }
 
     const std::string_view id = getContentPlugin(path);
-    const std::string_view folder = path.substr(0, kPluginsDirectory.size() + id.size() + kContentDirectory.size() + 2);
+    const std::string_view folder = path.substr(0, kPluginsFolder.size() + id.size() + kContentFolder.size() + 2);
     if (id.empty() || !isInside(path, folder)) {
         return {};
     }
@@ -104,23 +104,23 @@ std::string Path::findAsset(std::string_view path) {
 }
 
 bool Path::isContent(std::string_view path) noexcept {
-    return path == kContentDirectory || isInside(path, kContentDirectory) || !getContentPlugin(path).empty();
+    return path == kContentFolder || isInside(path, kContentFolder) || !getContentPlugin(path).empty();
 }
 
 // The content folder of a plugin is `plugins/<id>/content`, and the id is empty for a path that is neither that folder nor under it.
 std::string_view Path::getContentPlugin(std::string_view path) noexcept {
-    if (!isInside(path, kPluginsDirectory)) {
+    if (!isInside(path, kPluginsFolder)) {
         return {};
     }
 
-    const std::string_view inside = path.substr(kPluginsDirectory.size() + 1);
+    const std::string_view inside = path.substr(kPluginsFolder.size() + 1);
     const std::size_t slash = inside.find('/');
     if (slash == std::string_view::npos) {
         return {};
     }
 
     const std::string_view relative = inside.substr(slash + 1);
-    return relative == kContentDirectory || isInside(relative, kContentDirectory) ? inside.substr(0, slash) : std::string_view{};
+    return relative == kContentFolder || isInside(relative, kContentFolder) ? inside.substr(0, slash) : std::string_view{};
 }
 
 std::string_view Path::readAssetPlugin(std::string_view path) {
@@ -185,7 +185,7 @@ bool Path::isPluginId(std::string_view text) noexcept {
 }
 
 std::string Path::plugin(std::string_view id, std::string_view relative) {
-    return join(join(kPluginsDirectory, id), relative);
+    return join(join(kPluginsFolder, id), relative);
 }
 
 std::string_view Path::extension(std::string_view path) noexcept {
@@ -208,7 +208,7 @@ std::string Path::lowercaseExtension(std::string_view path) {
     return result;
 }
 
-std::string_view Path::directory(std::string_view path) noexcept {
+std::string_view Path::folder(std::string_view path) noexcept {
     const std::size_t slash = path.find_last_of('/');
     return slash == std::string_view::npos ? std::string_view{} : path.substr(0, std::max(slash, addressRoot(path).size()));
 }

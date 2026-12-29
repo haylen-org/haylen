@@ -62,11 +62,11 @@ class StateGraphPlayer final : public std::enable_shared_from_this<StateGraphPla
 
     // Each throws `std::invalid_argument` for a parameter the graph lacks or of another kind, and the setters for a value that is not finite.
     void setNumber(std::string_view name, float value);
-    void setBoolean(std::string_view name, bool value);
+    void setBool(std::string_view name, bool value);
     void setVector(std::string_view name, math::Vec2 value);
     void trigger(std::string_view name);
     [[nodiscard]] float getNumber(std::string_view name) const;
-    [[nodiscard]] bool getBoolean(std::string_view name) const;
+    [[nodiscard]] bool getBool(std::string_view name) const;
     [[nodiscard]] math::Vec2 getVector(std::string_view name) const;
 
     // Emits `updating` for the sources of parameters, then takes at most one transition, keeps the point of a blend space in step with its vector and hands the target the leaves of the trees that play. The time counts how long the state has lasted. Throws as `Target::requireCharacter` does.

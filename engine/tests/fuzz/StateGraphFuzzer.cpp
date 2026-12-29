@@ -80,7 +80,7 @@ class StateGraphFuzzer final {
                 player.setNumber(parameter.name, step * 10.0F);
                 break;
             case StateGraph::Kind::Boolean:
-                player.setBoolean(parameter.name, true);
+                player.setBool(parameter.name, true);
                 break;
             case StateGraph::Kind::Vector:
                 player.setVector(parameter.name, {step, -step});

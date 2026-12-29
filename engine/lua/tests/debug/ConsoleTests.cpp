@@ -21,7 +21,7 @@ TEST(ConsoleTest, RunsTheCommandsOfLuaUntilTheirOwnerEnds) {
         debugging.addCommand('gold', function(amount, reason)
             gold = gold + amount
             return 'Gold ' .. gold .. (reason and ' for ' .. reason or '')
-        end, {help = 'Adds gold.', args = {'integer', 'string?'}, owner = owner})
+        end, {help = 'Adds gold.', parameters = {'integer', 'string?'}, owner = owner})
         debugging.addCommand('crash', function() error('The shop is closed.') end)
         debugging.addCommand('table', function() return {} end)
     )");
@@ -31,7 +31,7 @@ TEST(ConsoleTest, RunsTheCommandsOfLuaUntilTheirOwnerEnds) {
     EXPECT_NE(fixture.lua("local ok, output = debugging.runCommand('crash') return output").find("The shop is closed."), std::string::npos);
     EXPECT_EQ(fixture.lua("local ok, output = debugging.runCommand('table') return output"), "A console command returns a string, a number or nothing.");
     EXPECT_EQ(fixture.lua("for _, command in ipairs(debugging.commands()) do if command.name == 'gold' then return command.usage .. ' ' .. command.help end end"), "gold <integer> [word] Adds gold.");
-    EXPECT_NE(fixture.lua("debugging.addCommand('x', print, {args = {'colour'}})").find("The argument kind \"colour\" is unknown."), std::string::npos);
+    EXPECT_NE(fixture.lua("debugging.addCommand('x', print, {parameters = {'colour'}})").find("The argument kind \"colour\" is unknown."), std::string::npos);
     EXPECT_NE(fixture.lua("debugging.addCommand('x', print, {sound = true})").find("Unknown option \"sound\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("return tostring(debugging.removeCommand('table')) .. ' ' .. tostring(debugging.removeCommand('table'))"), "true false");
     EXPECT_EQ(fixture.lua("local ok, output = debugging.runCommand('table') return output"), "There is no command \"table\". Type \"help\" to list the commands.");
@@ -102,7 +102,7 @@ TEST(ConsoleTest, CyclesTheStatisticsAndSwitchesEveryDrawingWithoutArguments) {
 
 TEST(ConsoleTest, NamesTheArgumentsThatAreNotAList) {
     test::LuaFixture fixture;
-    EXPECT_NE(fixture.lua("require('haylen.debug').addCommand('gold', function() end, {args = 1})").find("The option \"args\" of \"addCommand\" is invalid: table expected, got number."), std::string::npos);
+    EXPECT_NE(fixture.lua("require('haylen.debug').addCommand('gold', function() end, {parameters = 1})").find("The option \"parameters\" of \"addCommand\" is invalid: table expected, got number."), std::string::npos);
 }
 
 } // namespace haylen::lua::debug

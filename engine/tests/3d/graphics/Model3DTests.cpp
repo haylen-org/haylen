@@ -76,12 +76,12 @@ class Model3DTest : public ::testing::Test {
     static inline const graphics::ImageDecoders kDecoders{};
 
     [[nodiscard]] static ModelData3D read(const std::string& path, const gpu::Device::Capabilities& device = {}) {
-        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, path), device, kDecoders, {});
     }
 
     [[nodiscard]] static test::GltfFiles::File unpack(const std::string& path) {
-        return test::GltfFiles::unpack(io::Package::openDirectory(test::GltfFiles::getFolder())->read("content/" + path));
+        return test::GltfFiles::unpack(io::Package::openFolder(test::GltfFiles::getFolder())->read("content/" + path));
     }
 
     [[nodiscard]] static ModelData3D make(const test::GltfFiles::File& file, const ModelData3D::Options& options = {}) {
@@ -1132,7 +1132,7 @@ TEST_F(Model3DTest, DrawsTheFirstLevelOfANodeWhoseSharesOfTheScreenGiveNoOrder) 
 
 // The graphs of `KHR_texture_procedurals` paint the textures of their materials, in both forms of the file, as a texture of a slot and as a layer of the maps, while a graph that a texture cannot show leaves its texture with the image of the file.
 TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
-    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
     const ModelData3D data = ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, "texture-procedural.glb"), {.maxTextureSize = 4096}, kDecoders, {.proceduralSize = 64});
     ASSERT_EQ(data.materials.size(), 3U);
 

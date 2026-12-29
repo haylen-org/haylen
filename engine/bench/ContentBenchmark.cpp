@@ -82,13 +82,13 @@ class ContentBenchmark final {
 
         BenchmarkTable::printTitles("Measurement", kColumns);
         const double sourceMegabytes = static_cast<double>(kLargeFile + kTextFile + kSmallFiles * kSmallFile) / kMegabyte;
-        report("Build a release", [&] { static_cast<void>(builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "release", std::nullopt, {.profile = "desktop", .appBuild = 1})); }, sourceMegabytes);
+        report("Build a release", [&] { static_cast<void>(builder.build(*io::Package::openFolder(root / "source"), compiler, root / "release", std::nullopt, {.profile = "desktop", .appBuild = 1})); }, sourceMegabytes);
 
         std::unique_ptr<content::ReleasePackage> release;
-        report("Open the release", [&] { release = content::ReleasePackage::open(io::Package::openDirectory(root / "release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
+        report("Open the release", [&] { release = content::ReleasePackage::open(io::Package::openFolder(root / "release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
 
         // The same reads from the folder of the app, as development reads it, show what protection adds.
-        const std::shared_ptr<const io::Package> folder = io::Package::openDirectory(root / "source");
+        const std::shared_ptr<const io::Package> folder = io::Package::openFolder(root / "source");
         report("Read an incompressible file in order", [&] { readInOrder(*release, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte);
         report("Read it in order from the folder of the app", [&] { readInOrder(*folder, "content/media/large.bin"); }, static_cast<double>(kLargeFile) / kMegabyte);
         report("Read a compressible file in order", [&] { readInOrder(*release, "content/data/text.txt"); }, static_cast<double>(kTextFile) / kMegabyte);
@@ -121,7 +121,7 @@ class ContentBenchmark final {
         // A small update keeps every unchanged chunk of the release it follows.
         writeUpdate(root / "source");
         content::ReleaseBuilder::Result update;
-        report("Build an update that changed two files", [&] { update = builder.build(*io::Package::openDirectory(root / "source"), compiler, root / "update", root / "release", {.profile = "desktop", .appBuild = 1}); }, 0.0);
+        report("Build an update that changed two files", [&] { update = builder.build(*io::Package::openFolder(root / "source"), compiler, root / "update", root / "release", {.profile = "desktop", .appBuild = 1}); }, 0.0);
         printValue("Bytes the update stores beyond the release", static_cast<double>(update.content.statistics.storedBytes) / 1024.0, "KiB");
         printValue("Bytes of chunks the update reuses", static_cast<double>(update.content.statistics.reusedBytes) / kMegabyte, "MiB");
 
@@ -133,9 +133,9 @@ class ContentBenchmark final {
 
         // A release of tens of thousands of small files keeps opening and finding files cheap.
         writeManyFiles(root / "many");
-        report("Build a release of 20000 files", [&] { static_cast<void>(builder.build(*io::Package::openDirectory(root / "many"), compiler, root / "many-release", std::nullopt, {.profile = "desktop", .appBuild = 1})); }, 0.0);
+        report("Build a release of 20000 files", [&] { static_cast<void>(builder.build(*io::Package::openFolder(root / "many"), compiler, root / "many-release", std::nullopt, {.profile = "desktop", .appBuild = 1})); }, 0.0);
         std::unique_ptr<content::ReleasePackage> many;
-        report("Open the release of 20000 files", [&] { many = content::ReleasePackage::open(io::Package::openDirectory(root / "many-release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
+        report("Open the release of 20000 files", [&] { many = content::ReleasePackage::open(io::Package::openFolder(root / "many-release"), keys, std::span(&trusted, 1), compatibility); }, 0.0);
         report("Find and read 20000 files in it", [&] { readManyFiles(*many); }, 0.0);
 
         std::filesystem::remove_all(root);

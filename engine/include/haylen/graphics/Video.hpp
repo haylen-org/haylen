@@ -59,13 +59,13 @@ class Video final {
     // Opens the decoder on a worker of the I/O pool, which the video releases. It throws `core::ContractError` with `HAYLEN_RESULT_UNSUPPORTED` where the platform has no decoder, and throws for a file it cannot decode.
     using Opener = std::function<platform::VideoReaderClient()>;
 
-    static constexpr float kMinimumSpeed = 0.25F;
-    static constexpr float kMaximumSpeed = 4.0F;
+    static constexpr float kMinSpeed = 0.25F;
+    static constexpr float kMaxSpeed = 4.0F;
 
     // How many frames the decoding keeps ready ahead of the playback, which a paused video decodes besides the frame it shows and then stops.
     static constexpr std::size_t kFramesAhead = 4;
 
-    // Throws `std::invalid_argument` for a speed outside `kMinimumSpeed` to `kMaximumSpeed`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder. With an empty mixer, which an app without the audio plugin has, it plays as a file without a sound track.
+    // Throws `std::invalid_argument` for a speed outside `kMinSpeed` to `kMaxSpeed`, a volume that is negative or a bus that the mixer does not have. The video loads once `load` hands it the opener of its decoder. With an empty mixer, which an app without the audio plugin has, it plays as a file without a sound track.
     Video(core::JobSystem& jobs, Device& device, ExternalTextures& externalTextures, audio::MixerClient mixer, const Options& options);
 
     // Stops the sound. Decoding that still runs finishes on its worker and lets go of the decoder there.
@@ -103,11 +103,11 @@ class Video final {
         return loop;
     }
 
-    // Throw `std::invalid_argument` for a speed outside `kMinimumSpeed` to `kMaximumSpeed` and for a volume that is negative or not finite, for code that changes both and keeps the video as it is when one is refused.
+    // Throw `std::invalid_argument` for a speed outside `kMinSpeed` to `kMaxSpeed` and for a volume that is negative or not finite, for code that changes both and keeps the video as it is when one is refused.
     static void checkSpeed(float value);
     static void checkVolume(float value);
 
-    // The speed of the playback, whose sound plays faster and higher or slower and lower with it. Throws `std::invalid_argument` outside `kMinimumSpeed` to `kMaximumSpeed`.
+    // The speed of the playback, whose sound plays faster and higher or slower and lower with it. Throws `std::invalid_argument` outside `kMinSpeed` to `kMaxSpeed`.
     void setSpeed(float value);
     [[nodiscard]] float getSpeed() const noexcept {
         return speed;

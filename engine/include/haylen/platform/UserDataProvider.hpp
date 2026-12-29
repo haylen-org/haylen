@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f792f95f04ede5608efe24edc429a5438de30b34ee399c132591147af477ae5a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2e060192bdb4e467ac9a7a2b3aa4dbf7d968fb6dc379b0631637eabfe6b3fbfe`.
 #pragma once
 
 #include <cstdint>
@@ -50,8 +50,8 @@ class UserDataProvider {
         return {};
     }
 
-    [[nodiscard]] virtual std::string_view getDirectory(std::string_view identifier) = 0;
-    [[nodiscard]] virtual std::string_view getCacheDirectory(std::string_view identifier) = 0;
+    [[nodiscard]] virtual std::string_view getFolder(std::string_view identifier) = 0;
+    [[nodiscard]] virtual std::string_view getCacheFolder(std::string_view identifier) = 0;
     virtual void persist() = 0;
     [[nodiscard]] virtual std::string_view getRefusal() = 0;
 
@@ -61,12 +61,12 @@ class UserDataProvider {
   private:
     HaylenObject inner{};
 
-    static HaylenResult getDirectoryEntry(void* self, HaylenString identifier, HaylenString* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getDirectory", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getDirectory(haylen::core::ContractValues::fromC(identifier))); });
+    static HaylenResult getFolderEntry(void* self, HaylenString identifier, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getFolder", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getFolder(haylen::core::ContractValues::fromC(identifier))); });
     }
 
-    static HaylenResult getCacheDirectoryEntry(void* self, HaylenString identifier, HaylenString* result, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getCacheDirectory", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getCacheDirectory(haylen::core::ContractValues::fromC(identifier))); });
+    static HaylenResult getCacheFolderEntry(void* self, HaylenString identifier, HaylenString* result, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UserDataClient::kName, "getCacheFolder", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<UserDataProvider*>(self)->getCacheFolder(haylen::core::ContractValues::fromC(identifier))); });
     }
 
     static HaylenResult persistEntry(void* self, HaylenError* error) noexcept {
@@ -78,7 +78,7 @@ class UserDataProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformUserDataTable& getTable() noexcept {
-        static constexpr HaylenPlatformUserDataTable table{.getDirectory = &UserDataProvider::getDirectoryEntry, .getCacheDirectory = &UserDataProvider::getCacheDirectoryEntry, .persist = &UserDataProvider::persistEntry, .getRefusal = &UserDataProvider::getRefusalEntry};
+        static constexpr HaylenPlatformUserDataTable table{.getFolder = &UserDataProvider::getFolderEntry, .getCacheFolder = &UserDataProvider::getCacheFolderEntry, .persist = &UserDataProvider::persistEntry, .getRefusal = &UserDataProvider::getRefusalEntry};
         return table;
     }
 };

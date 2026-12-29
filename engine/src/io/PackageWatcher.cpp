@@ -43,8 +43,8 @@ bool PackageWatcher::isIgnored(std::string_view path) {
 
 bool PackageWatcher::isPackageFolder(std::string_view folder) {
     std::string_view relative = folder;
-    if (Path::isInside(folder, Path::kPluginsDirectory)) {
-        const std::string_view inPlugin = folder.substr(Path::kPluginsDirectory.size() + 1);
+    if (Path::isInside(folder, Path::kPluginsFolder)) {
+        const std::string_view inPlugin = folder.substr(Path::kPluginsFolder.size() + 1);
         const std::size_t slash = inPlugin.find('/');
         if (slash == std::string_view::npos) {
             return false;
@@ -53,7 +53,7 @@ bool PackageWatcher::isPackageFolder(std::string_view folder) {
         relative = inPlugin.substr(slash + 1);
     }
 
-    for (const std::string_view entry : {Path::kSourceDirectory, Path::kContentDirectory}) {
+    for (const std::string_view entry : {Path::kSourceFolder, Path::kContentFolder}) {
         if (relative == entry || Path::isInside(relative, entry)) {
             return true;
         }
@@ -69,7 +69,7 @@ bool PackageWatcher::matches(const Rule& rule, std::string_view path) {
 }
 
 bool PackageWatcher::watches(std::span<const Rule> watchRules, std::string_view path) {
-    return isWatched(path) || (isPackageFolder(Path::directory(path)) && std::ranges::any_of(watchRules, [path](const Rule& rule) { return matches(rule, path); }));
+    return isWatched(path) || (isPackageFolder(Path::folder(path)) && std::ranges::any_of(watchRules, [path](const Rule& rule) { return matches(rule, path); }));
 }
 
 bool PackageWatcher::isWatched(std::string_view path) {
@@ -77,23 +77,23 @@ bool PackageWatcher::isWatched(std::string_view path) {
         return false;
     }
 
-    if (path == Path::kAppConfigFile || path == Path::kAssetIdsFile || Path::isInside(path, Path::kContentDirectory)) {
+    if (path == Path::kAppConfigFile || path == Path::kAssetIdsFile || Path::isInside(path, Path::kContentFolder)) {
         return true;
     }
 
-    if (!Path::isInside(path, Path::kPluginsDirectory)) {
+    if (!Path::isInside(path, Path::kPluginsFolder)) {
         return false;
     }
 
     // A plugin counts with its manifest and its content, never with its native parts.
-    const std::string_view inPlugin = path.substr(Path::kPluginsDirectory.size() + 1);
+    const std::string_view inPlugin = path.substr(Path::kPluginsFolder.size() + 1);
     const std::size_t slash = inPlugin.find('/');
     if (slash == std::string_view::npos) {
         return false;
     }
 
     const std::string_view relative = inPlugin.substr(slash + 1);
-    return relative == Path::kPluginManifestFile || Path::isInside(relative, Path::kContentDirectory);
+    return relative == Path::kPluginManifestFile || Path::isInside(relative, Path::kContentFolder);
 }
 
 PackageWatcher::Stamp PackageWatcher::stamp(const std::string& path) const {
@@ -144,18 +144,18 @@ std::map<std::string, PackageWatcher::Stamp> PackageWatcher::snapshot() const {
     // Only the package entries count, so the platform projects and build outputs that share the folder, and the native parts of the plugins, are never scanned.
     record(std::filesystem::directory_entry(root / Path::kAppConfigFile, error));
     record(std::filesystem::directory_entry(root / Path::kAssetIdsFile, error));
-    recordFolder(root / Path::kSourceDirectory);
-    recordFolder(root / Path::kContentDirectory);
+    recordFolder(root / Path::kSourceFolder);
+    recordFolder(root / Path::kContentFolder);
 
-    for (auto plugin = std::filesystem::directory_iterator(root / Path::kPluginsDirectory, options, error); plugin != std::filesystem::directory_iterator(); plugin.increment(error)) {
+    for (auto plugin = std::filesystem::directory_iterator(root / Path::kPluginsFolder, options, error); plugin != std::filesystem::directory_iterator(); plugin.increment(error)) {
         if (error) {
             break;
         }
 
         const std::filesystem::path folder = plugin->path();
         record(std::filesystem::directory_entry(folder / Path::kPluginManifestFile, error));
-        recordFolder(folder / Path::kSourceDirectory);
-        recordFolder(folder / Path::kContentDirectory);
+        recordFolder(folder / Path::kSourceFolder);
+        recordFolder(folder / Path::kContentFolder);
     }
 
     return found;

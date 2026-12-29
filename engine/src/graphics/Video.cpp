@@ -305,7 +305,7 @@ void Video::finishJump() {
 }
 
 void Video::checkSpeed(float value) {
-    if (!(value >= kMinimumSpeed && value <= kMaximumSpeed)) {
+    if (!(value >= kMinSpeed && value <= kMaxSpeed)) {
         throw std::invalid_argument("The speed of a video must be from 0.25 to 4.");
     }
 }

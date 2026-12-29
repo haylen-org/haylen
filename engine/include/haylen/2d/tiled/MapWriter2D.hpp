@@ -26,13 +26,13 @@ class MapWriter2D final {
     [[nodiscard]] static core::Json writePoints(const std::vector<math::Vec2>& points);
 
     // Returns the path of a package file relative to a folder of the package.
-    [[nodiscard]] static std::string relative(std::string_view directory, std::string_view path);
-    [[nodiscard]] static core::Json writeValue(std::string_view type, core::Json value, std::string_view directory);
-    [[nodiscard]] static core::Json writeProperties(const Properties2D& properties, std::string_view directory);
-    [[nodiscard]] static core::Json writeObject(const Object2D& object, std::string_view directory);
-    [[nodiscard]] static core::Json writeTileset(const Tileset2D& tileset, std::uint32_t firstGid, std::string_view directory);
+    [[nodiscard]] static std::string relative(std::string_view folder, std::string_view path);
+    [[nodiscard]] static core::Json writeValue(std::string_view type, core::Json value, std::string_view folder);
+    [[nodiscard]] static core::Json writeProperties(const Properties2D& properties, std::string_view folder);
+    [[nodiscard]] static core::Json writeObject(const Object2D& object, std::string_view folder);
+    [[nodiscard]] static core::Json writeTileset(const Tileset2D& tileset, std::uint32_t firstGid, std::string_view folder);
     [[nodiscard]] static core::Json writeChunks(const Layer2D& layer);
-    [[nodiscard]] static core::Json writeLayer(const Layer2D& layer, std::string_view directory);
+    [[nodiscard]] static core::Json writeLayer(const Layer2D& layer, std::string_view folder);
     static void collectIds(const Layer2D& layer, std::uint32_t& layerId, std::uint32_t& objectId) noexcept;
 };
 

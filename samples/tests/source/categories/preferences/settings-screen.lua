@@ -26,8 +26,8 @@ SettingsScreen.windowed = {macos = true, windows = true, linux = true, web = tru
 SettingsScreen.controlWidth = 520
 SettingsScreen.scene = 'interface/images/landscape.png'
 
-function SettingsScreen.text(key, args)
-    return {key = 'settings.' .. key, args = args}
+function SettingsScreen.text(key, arguments)
+    return {key = 'settings.' .. key, arguments = arguments}
 end
 
 -- Returns a row with a label and one control.

@@ -488,7 +488,7 @@ void MaterialGraph3D::save(const core::Engine& engine, std::string_view path, pl
         throw std::invalid_argument(problems.front().message);
     }
 
-    session->saveSource(std::format("{}/{}", io::Path::kContentDirectory, file), getText(), std::move(done), owner);
+    session->saveSource(std::format("{}/{}", io::Path::kContentFolder, file), getText(), std::move(done), owner);
 }
 
 } // namespace haylen::graphics3d

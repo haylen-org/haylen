@@ -54,7 +54,7 @@ void StateGraphPlayersService::setParameter(HaylenHandle player, std::string_vie
             played->setNumber(name, static_cast<float>(value.getNumber()));
             break;
         case StateGraph::Kind::Boolean:
-            played->setBoolean(name, value.getBool());
+            played->setBool(name, value.getBool());
             break;
         case StateGraph::Kind::Trigger:
             if (value.getBool()) {
@@ -77,7 +77,7 @@ const core::Variant& StateGraphPlayersService::getParameter(HaylenHandle player,
         answer = core::Variant::fromNumber(played->getNumber(name));
         break;
     case StateGraph::Kind::Boolean:
-        answer = core::Variant::fromBool(played->getBoolean(name));
+        answer = core::Variant::fromBool(played->getBool(name));
         break;
     case StateGraph::Kind::Vector:
         answer = core::Variant::fromVec2(played->getVector(name));

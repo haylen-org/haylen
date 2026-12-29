@@ -19,7 +19,7 @@ Console.code = [[
 debugging.addCommand('gold', function(amount)
     player.gold = player.gold + amount
     return 'Gold ' .. player.gold
-end, {help = 'Adds gold to the player.', args = {'integer'}, owner = self})
+end, {help = 'Adds gold to the player.', parameters = {'integer'}, owner = self})
 local ok, output = debugging.runCommand('gold 50')
 for _, command in ipairs(debugging.commands()) do print(command.usage) end]]
 
@@ -44,7 +44,7 @@ function Console:enter()
     }
     local rows = {}
     for index, command in ipairs(Console.commands) do
-        debugging.addCommand(command[1], actions[command[1]], {help = command[3], args = {command[2]}, owner = self})
+        debugging.addCommand(command[1], actions[command[1]], {help = command[3], parameters = {command[2]}, owner = self})
         rows[index] = {id = command[1], cells = command}
     end
 

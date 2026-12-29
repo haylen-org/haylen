@@ -7,7 +7,7 @@ local Widgets = {outline = '#FF1E1B33'}
 
 -- Returns a translation that the UI resolves in every frame, so a language change shows at once.
 function Widgets.text(key, arguments)
-    return {key = key, args = arguments}
+    return {key = key, arguments = arguments}
 end
 
 function Widgets.button(id, key, action, options)

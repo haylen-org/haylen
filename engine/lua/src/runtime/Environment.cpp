@@ -36,11 +36,11 @@ std::string Environment::modulePath(std::string_view name) {
 std::vector<std::string> Environment::getCandidates(const haylen::core::AppConfig& config, std::string_view name) {
     const std::string head(name.substr(0, name.find('.')));
     if (!config.plugins.contains(head)) {
-        const std::string base = std::string(haylen::io::Path::kSourceDirectory) + "/" + modulePath(name);
+        const std::string base = std::string(haylen::io::Path::kSourceFolder) + "/" + modulePath(name);
         return {base + ".lua", base + "/init.lua"};
     }
 
-    const std::string source = haylen::io::Path::plugin(head, haylen::io::Path::kSourceDirectory);
+    const std::string source = haylen::io::Path::plugin(head, haylen::io::Path::kSourceFolder);
     if (head.size() == name.size()) {
         return {source + "/init.lua"};
     }
@@ -56,8 +56,8 @@ void Environment::checkModules(haylen::core::Engine& engine) {
         return;
     }
 
-    const std::string root = std::string(haylen::io::Path::kSourceDirectory) + "/";
-    for (const std::string& file : engine.getPackage().list(haylen::io::Path::kSourceDirectory)) {
+    const std::string root = std::string(haylen::io::Path::kSourceFolder) + "/";
+    for (const std::string& file : engine.getPackage().list(haylen::io::Path::kSourceFolder)) {
         if (haylen::io::Path::extension(file) != ".lua") {
             continue;
         }

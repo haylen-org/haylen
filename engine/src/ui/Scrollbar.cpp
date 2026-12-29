@@ -15,7 +15,7 @@
 namespace haylen::ui {
 
 float Scrollbar::getGap(float metric, float pointsPerUnit) noexcept {
-    return std::max(metric, kMinimumGap / pointsPerUnit);
+    return std::max(metric, kMinGap / pointsPerUnit);
 }
 
 float Scrollbar::getGap(const Context& context) {

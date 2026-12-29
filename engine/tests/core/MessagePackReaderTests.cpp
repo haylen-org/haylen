@@ -82,7 +82,7 @@ TEST_F(MessagePackReaderTest, ReadsBackWhatTheWriterWrites) {
     MessagePackWriter writer;
     writer.writeArray(9);
     writer.writeNil();
-    writer.writeBoolean(true);
+    writer.writeBool(true);
     writer.writeInteger(std::numeric_limits<std::int64_t>::min());
     writer.writeUnsignedInteger(std::numeric_limits<std::uint64_t>::max());
     writer.writeDouble(1.25);

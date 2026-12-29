@@ -65,10 +65,10 @@ bool Updater::isPacked(std::string_view path, const core::AppConfig::Content& ru
     return !asset.empty() && !rules.getPack(asset).empty();
 }
 
-void Updater::fetch(const std::string& url, std::uint64_t maximumSize, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done) {
+void Updater::fetch(const std::string& url, std::uint64_t maxSize, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done) {
     auto bytes = std::make_shared<std::vector<std::uint8_t>>();
     // clang-format off
-    transfers.push_back(transport.fetch({.url = url, .maximumSize = maximumSize}, {
+    transfers.push_back(transport.fetch({.url = url, .maxSize = maxSize}, {
         .onStart = [](const Transport::Start&) {},
         .onBytes = [bytes](std::span<const std::uint8_t> chunk) { bytes->insert(bytes->end(), chunk.begin(), chunk.end()); },
         .onComplete = [owner = lifetime.getLifetime(), bytes, done = std::move(done)](const core::Result<void, Error>& result) {

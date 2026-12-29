@@ -118,7 +118,7 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format off
     const auto system = std::make_shared<SystemService>(kName, &System::getInfo, [] { return TARGET_OS_TV == 0; }, [] { return TARGET_OS_OSX != 0; }, [] { return TARGET_OS_IOS != 0 && TARGET_OS_MACCATALYST == 0; });
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheFolder});
     const auto bridge = std::make_shared<Bridge>();
     const auto plugins = std::make_shared<Plugins>(bridge);
     runtime.addCapability(plugins);
@@ -308,12 +308,12 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     NSString* resources = NSBundle.mainBundle.resourcePath;
     const std::filesystem::path folder = std::filesystem::path(resources.UTF8String) / "app";
     if (std::filesystem::is_directory(folder)) {
-        std::shared_ptr<io::Package> files = io::Package::openDirectory(folder);
+        std::shared_ptr<io::Package> files = io::Package::openFolder(folder);
 #if TARGET_OS_OSX
         // The shards of the packs that a store installs on their own, such as the expansions of a desktop game, land in `packs` next to the app, outside its signed bundle.
         const std::filesystem::path packs = std::filesystem::path(NSBundle.mainBundle.bundlePath.UTF8String).parent_path() / "packs";
         if (std::filesystem::is_directory(packs)) {
-            files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openDirectory(packs)});
+            files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openFolder(packs)});
         }
 #endif
         return content::BundledPackage::open(std::move(files), content::Bootstrap::find(), [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
@@ -325,7 +325,7 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
 // A plain executable, such as the player of the SDK, finds its notices as the desktops do.
 std::shared_ptr<io::Package> Services::openNotices() {
     const std::filesystem::path folder = std::filesystem::path(NSBundle.mainBundle.resourcePath.UTF8String) / "licenses";
-    return std::filesystem::is_directory(folder) ? io::Package::openDirectory(folder) : NoticesFolder::open();
+    return std::filesystem::is_directory(folder) ? io::Package::openFolder(folder) : NoticesFolder::open();
 }
 
 core::Engine::AppVariant Services::getAppVariant() {
@@ -345,7 +345,7 @@ std::filesystem::path Services::getUserDataDirectory(std::string_view identifier
 }
 
 // The user data of tvOS lies among the caches too, so the name of this folder tells them apart.
-std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
+std::filesystem::path Services::getCacheFolder(std::string_view identifier) {
     NSString* root = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
     return std::filesystem::path(root.UTF8String) / (std::string(identifier) + "-cache");
 }

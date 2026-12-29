@@ -122,7 +122,7 @@ void MessagePackCodec::writeValue(lua_State* L, int index, const Encoding& encod
         encoding.writer.writeNil();
         return;
     case LUA_TBOOLEAN:
-        encoding.writer.writeBoolean(lua_toboolean(L, index) != 0);
+        encoding.writer.writeBool(lua_toboolean(L, index) != 0);
         return;
     case LUA_TNUMBER:
         if (lua_isinteger(L, index) != 0) {

@@ -31,7 +31,7 @@ namespace haylen::gltf {
 class GltfWriter3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static const io::Package& package() {
-        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return *files;
     }
 

@@ -243,7 +243,7 @@ std::optional<gpu::PipelineFile::Location> Player::findPipelineCache(const core:
         return std::nullopt;
     }
 
-    const std::string_view directory = RuntimeServices::require<UserDataClient>(getKernel()).getCacheDirectory(config.identifier);
+    const std::string_view directory = RuntimeServices::require<UserDataClient>(getKernel()).getCacheFolder(config.identifier);
     if (directory.empty()) {
         return std::nullopt;
     }

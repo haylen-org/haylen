@@ -195,7 +195,7 @@ TEST_F(HpakPackageTest, MountsHundredsOfGigabytesInBoundedMemory) {
     catalogWriter.addFile("content/world.bin", Delivery::Required, std::vector<Digest>(static_cast<std::size_t>(size / Chunker::kMaximumSize), record.storedId));
     std::vector<std::uint8_t> catalogBytes = catalogWriter.write();
 
-    const std::shared_ptr<const io::Package> files = io::Package::openDirectory(folder.getPath());
+    const std::shared_ptr<const io::Package> files = io::Package::openFolder(folder.getPath());
     std::unique_ptr<HpakPackage> package;
     std::size_t mountedBytes = 0;
     {
@@ -251,7 +251,7 @@ TEST_F(HpakPackageTest, RefusesChunksOfAnotherSizeThanTheCatalogNames) {
     CatalogWriter catalogWriter;
     catalogWriter.addChunk({.storedId = record.storedId, .contentId = record.contentId, .plainSize = 2 * record.plainSize, .encodedSize = 2 * record.encodedSize, .codec = record.codec, .profile = record.profile});
     catalogWriter.addFile("content/data.bin", Delivery::Required, std::vector<Digest>{record.storedId});
-    const std::shared_ptr<const io::Package> files = io::Package::openDirectory(folder.getPath());
+    const std::shared_ptr<const io::Package> files = io::Package::openFolder(folder.getPath());
     // clang-format off
     const HpakPackage package("forged", std::make_shared<const Catalog>(Catalog::parse(catalogWriter.write(), 1)), std::make_shared<const ShardSet>(std::vector{reference}, release.getKeys(), [files](const ShardReference& shard) {
         return files->openReader(shard.getFileName());

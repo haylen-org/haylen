@@ -26,7 +26,7 @@ void FractureBaker::Options::describe(core::TypeBuilder<Options>& type) {
 }
 
 FractureBaker::Result FractureBaker::bake(const std::filesystem::path& app, std::string_view model, std::string_view output, std::string_view node, const Options& options) {
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app);
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, model);
     const std::size_t target = findNode(document, node);
     for (const gltf::GltfScene3D& scene : document.scenes) {

@@ -74,7 +74,7 @@ end
 -- Every result is a translation with the current arguments, so it follows the language on its own and only needs setting when an argument changes.
 function Arguments:showArguments()
     for _, key in ipairs(Arguments.keys) do
-        self:set(key, {text = {key = key, args = self.values}})
+        self:set(key, {text = {key = key, arguments = self.values}})
     end
 end
 

@@ -38,7 +38,7 @@ namespace haylen::animation3d {
 class Skeleton3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static const gltf::GltfDocument3D& character() {
-        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         static const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*files, "character.glb");
         return document;
     }
@@ -114,7 +114,7 @@ TEST_F(Skeleton3DTest, RefusesBonesThatBreakTheRules) {
 
 // A skin whose inverse bind matrix scales an axis to zero, or so far down or up that the length of the axis is no number above zero, still moves its vertices by matrices, while dual quaternions refuse the joint that holds no rotation.
 TEST_F(Skeleton3DTest, TakesSkinsWhoseInverseBindMatricesFlattenAnAxis) {
-    static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
     for (const char* path : {"skin-zero-axis.glb", "skin-tiny-axis.glb", "skin-huge-axis.glb"}) {
         const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*files, path);
         auto skeleton = std::make_shared<const Skeleton3D>(Skeleton3D::fromGltf(document, 0));

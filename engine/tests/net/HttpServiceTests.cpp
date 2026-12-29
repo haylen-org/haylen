@@ -111,7 +111,7 @@ class HttpServiceTest : public ::testing::Test {
         std::optional<bool> completed;
         std::size_t bytes = 0;
         // clang-format off
-        const content::TransferClient transfer = fixture.engine().getClient<content::TransportClient>().fetch({.url = url(), .maximumSize = 1024, .timeout = 10.0}, core::ContractCallback::make<content::TransportClient::Event>([&](const content::TransportClient::Event& event) {
+        const content::TransferClient transfer = fixture.engine().getClient<content::TransportClient>().fetch({.url = url(), .maxSize = 1024, .timeout = 10.0}, core::ContractCallback::make<content::TransportClient::Event>([&](const content::TransportClient::Event& event) {
             bytes += event.data.size();
             if (event.kind == content::TransportClient::EventKind::Completed || event.kind == content::TransportClient::EventKind::Failed) {
                 completed = event.kind == content::TransportClient::EventKind::Completed;

@@ -357,7 +357,7 @@ class Manager final {
 
     // Reads the ids of the assets of the package again, such as after hot reload changed them. Throws `std::invalid_argument` for a damaged index.
     void readIds();
-    [[nodiscard]] std::vector<std::string> list(std::string_view directory) const;
+    [[nodiscard]] std::vector<std::string> list(std::string_view folder) const;
 
     // Groups name a set of assets that load together and are released together. A path ending with a slash includes every file under that folder. A group that is defined again with the same entries stays as it is. With other entries a loaded group counts as not loaded, keeps what it holds and loads the new entries at its next preload, and a group that loads goes on with the new entries, which the preloads that wait for it receive.
     void defineGroup(std::string name, std::vector<GroupManifest::Entry> entries);

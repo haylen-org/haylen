@@ -18,7 +18,7 @@ core::Json TilesetFile3D::getModelOptions() {
 
 void TilesetFile3D::readValues(const core::JsonReader& reader, std::string_view path, Item& item) {
     if (const std::optional<core::JsonReader> model = reader.find("model")) {
-        item.model = io::Path::join(io::Path::directory(path), model->readText());
+        item.model = io::Path::join(io::Path::folder(path), model->readText());
     }
 
     reader.readInto("collider", item.values.collider);

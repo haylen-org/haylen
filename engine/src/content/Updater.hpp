@@ -81,7 +81,7 @@ class Updater final {
         core::JobSystem* jobs = nullptr;
     };
 
-    void fetch(const std::string& url, std::uint64_t maximumSize, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done);
+    void fetch(const std::string& url, std::uint64_t maxSize, std::function<void(core::Result<std::vector<std::uint8_t>, Error> bytes)> done);
     void readOffer(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, bool keyRequested, Found done);
     void requestKey(std::uint64_t generation, const Digest& manifest, std::vector<std::uint8_t> bytes, const Digest& key, Found done);
     void cancelDownloads();

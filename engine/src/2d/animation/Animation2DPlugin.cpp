@@ -72,7 +72,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
         .normalize = [&manager](const core::Json& options) { return manager.normalizeOptions("texture", options); },
         .decode = [](assets::Manager::Request& request) {
             DecodedAtlas decoded{.document = nlohmann::ordered_json::parse(request.bytes.begin(), request.bytes.end())};
-            decoded.imagePath = io::Path::join(io::Path::directory(request.path), SpriteAtlas2D::imagePath(decoded.document));
+            decoded.imagePath = io::Path::join(io::Path::folder(request.path), SpriteAtlas2D::imagePath(decoded.document));
             return decoded;
         },
         .finalize = [&manager](DecodedAtlas decoded, const assets::Manager::Request& request) {
@@ -92,7 +92,7 @@ void Animation2DPlugin::start(core::Engine& engine) {
         .decode = [](assets::Manager::Request& request) {
             const std::string text(request.bytes.begin(), request.bytes.end());
             DecodedSkeleton decoded{.document = core::JsonReader::parse(text, request.path)};
-            decoded.atlasPath = io::Path::join(io::Path::directory(request.path), Skeleton2D::atlasPath(decoded.document, request.path));
+            decoded.atlasPath = io::Path::join(io::Path::folder(request.path), Skeleton2D::atlasPath(decoded.document, request.path));
             return decoded;
         },
         .finalize = [&manager](DecodedSkeleton decoded, const assets::Manager::Request& request) {

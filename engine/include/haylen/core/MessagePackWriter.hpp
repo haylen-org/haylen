@@ -14,7 +14,7 @@ namespace haylen::core {
 class MessagePackWriter final {
   public:
     void writeNil();
-    void writeBoolean(bool value);
+    void writeBool(bool value);
     void writeInteger(std::int64_t value);
     void writeUnsignedInteger(std::uint64_t value);
     void writeDouble(double value);

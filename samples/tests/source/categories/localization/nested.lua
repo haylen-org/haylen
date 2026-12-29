@@ -57,7 +57,7 @@ function Nested.items(group, prefix)
         if type(value) == 'table' and not Nested.isPlural(value) then
             list[index] = {id = key, text = name, caption = string.format('A group of %d keys', Nested.count(value)), children = Nested.items(value, key)}
         else
-            list[index] = {id = key, text = name, caption = {key = key, args = {count = 3}}}
+            list[index] = {id = key, text = name, caption = {key = key, arguments = {count = 3}}}
         end
     end
     return list
@@ -119,7 +119,7 @@ function Nested:pick(key)
     local value = Nested.lookup('en', key)
     local plural = type(value) == 'table' and Nested.isPlural(value)
     self:set('call', {text = string.format(plural and "localization.text('%s', {count = 3})" or "localization.text('%s')", key)})
-    self:set('result', {text = has and {key = key, args = {count = 3}} or key})
+    self:set('result', {text = has and {key = key, arguments = {count = 3}} or key})
     self:set('has', {text = has and 'A key' or 'A group', tone = has and 'success' or 'information'})
     self:set('hasText', {text = string.format('The call "localization.has" returns "%s"%s.', tostring(has), has and '' or ', and "localization.text" returns the group unchanged, since a group is not a key')})
     for _, tag in ipairs(language.tags) do

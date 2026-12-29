@@ -55,7 +55,7 @@ void ReleaseFixture::build(const io::Package& source, std::uint64_t shardTarget)
 }
 
 std::shared_ptr<const io::Package> ReleaseFixture::getFiles() const {
-    return io::Package::openDirectory(folder);
+    return io::Package::openFolder(folder);
 }
 
 std::unique_ptr<io::Package> ReleaseFixture::open(std::shared_ptr<const io::Package> files) const {

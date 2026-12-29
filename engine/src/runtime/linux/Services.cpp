@@ -71,7 +71,7 @@ void Services::provide(RuntimePlugin& runtime, const std::shared_ptr<Accessibili
     // clang-format off
     const auto system = std::make_shared<SystemService>("linux", &System::getInfo, [] { return true; }, [] { return true; }, [] { return false; });
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheFolder});
     const auto displays = std::make_shared<SystemDisplaysService>(&platform::sdl::linux::Displays::read, &platform::sdl::linux::Displays::getWindowDisplayId, &platform::sdl::linux::Desktop::getFrame);
     // clang-format off
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = [desktop](const WindowStyle& value) { desktop->applyStyle(value); }});
@@ -190,9 +190,9 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     const content::Bootstrap* bootstrap = content::Bootstrap::find();
     if (bootstrap != nullptr || std::filesystem::is_directory(directory / "app")) {
         // The shards of the packs that a store installs on their own, such as the expansions of a desktop game, land in `packs` next to the release.
-        std::shared_ptr<io::Package> files = io::Package::openDirectory(directory / "app");
+        std::shared_ptr<io::Package> files = io::Package::openFolder(directory / "app");
         if (std::filesystem::is_directory(directory / "packs")) {
-            files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openDirectory(directory / "packs")});
+            files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openFolder(directory / "packs")});
         }
 
         return content::BundledPackage::open(std::move(files), bootstrap, [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
@@ -224,7 +224,7 @@ std::filesystem::path Services::getAppGroupFolder(std::string_view group) {
     return getDataHome() / "app-groups" / std::string(group);
 }
 
-std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
+std::filesystem::path Services::getCacheFolder(std::string_view identifier) {
     if (const char* cache = std::getenv("XDG_CACHE_HOME"); cache != nullptr && *cache != '\0') {
         return std::filesystem::path(cache) / std::string(identifier);
     }
@@ -239,7 +239,7 @@ std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
 
 // Downloaded content comes back with a download, so it lives among the caches of the user.
 std::filesystem::path Services::getContentStoreDirectory(std::string_view identifier) {
-    return getCacheDirectory(identifier) / "content";
+    return getCacheFolder(identifier) / "content";
 }
 
 } // namespace haylen::platform::linux

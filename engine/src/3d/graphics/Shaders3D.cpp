@@ -23,7 +23,7 @@ namespace haylen::graphics3d {
 Shaders3D::Shaders3D(Features3D declared, const io::Package& source, core::JobSystem& workers) : features(declared), package(source), jobs(workers) {}
 
 std::string Shaders3D::getPath(std::string_view name) {
-    return std::format("{}/{}.shader", io::Path::kShadersDirectory, name);
+    return std::format("{}/{}.shader", io::Path::kShadersFolder, name);
 }
 
 bool Shaders3D::isSurface(std::string_view name) noexcept {

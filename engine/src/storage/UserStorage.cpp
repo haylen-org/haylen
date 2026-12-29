@@ -255,8 +255,8 @@ bool UserStorage::remove(std::string_view path) {
     return removed;
 }
 
-std::vector<std::string> UserStorage::list(std::string_view directory) const {
-    const std::string relative = io::Path::normalize(directory);
+std::vector<std::string> UserStorage::list(std::string_view folder) const {
+    const std::string relative = io::Path::normalize(folder);
     const std::filesystem::path start = root / relative;
     std::vector<std::string> files;
 
@@ -274,8 +274,8 @@ std::vector<std::string> UserStorage::list(std::string_view directory) const {
     }
 
     if (error) {
-        const std::string folder = relative.empty() ? std::string("The user storage") : "The storage folder \"" + relative + "\"";
-        throw std::runtime_error(folder + " could not be listed, and the file system reported \"" + error.message() + "\".");
+        const std::string subject = relative.empty() ? std::string("The user storage") : "The storage folder \"" + relative + "\"";
+        throw std::runtime_error(subject + " could not be listed, and the file system reported \"" + error.message() + "\".");
     }
 
     std::sort(files.begin(), files.end());
@@ -331,8 +331,8 @@ core::TaskHandle UserStorage::removeAsync(std::string path, Done<bool> done, cor
     return queue([this, path = std::move(path)] { return remove(path); }, std::move(done), Durability::Atomic, std::move(owner));
 }
 
-core::TaskHandle UserStorage::listAsync(std::string directory, Done<std::vector<std::string>> done, core::Lifetime owner) {
-    return queue([this, directory = std::move(directory)] { return list(directory); }, std::move(done), Durability::Atomic, std::move(owner));
+core::TaskHandle UserStorage::listAsync(std::string folder, Done<std::vector<std::string>> done, core::Lifetime owner) {
+    return queue([this, folder = std::move(folder)] { return list(folder); }, std::move(done), Durability::Atomic, std::move(owner));
 }
 
 std::exception_ptr UserStorage::drain() {

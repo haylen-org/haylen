@@ -52,7 +52,7 @@ void MessagePackWriter::writeNil() {
     writer.writeInteger(std::uint8_t{0xC0});
 }
 
-void MessagePackWriter::writeBoolean(bool value) {
+void MessagePackWriter::writeBool(bool value) {
     writer.writeInteger(value ? std::uint8_t{0xC3} : std::uint8_t{0xC2});
 }
 

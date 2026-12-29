@@ -45,17 +45,17 @@ haylen::debug::Console::Parameter ConsoleBinding::readParameter(lua_State* L, in
     return {.kind = *found, .optional = optional};
 }
 
-// Adds a command with `addCommand(name, fn, {help, args, owner})`, where `fn` receives the converted arguments and returns the text to print, and returns its connection. An owner holds the function and removes the command when it ends.
+// Adds a command with `addCommand(name, fn, {help, parameters, owner})`, where `fn` receives the converted arguments and returns the text to print, and returns its connection. An owner holds the function and removes the command when it ends.
 int ConsoleBinding::addCommand(lua_State* L) {
     haylen::debug::Console::Command command{.name = lua::Stack::read<std::string>(L, 1), .help = {}, .parameters = {}, .handler = {}};
     luaL_checktype(L, 2, LUA_TFUNCTION);
     const std::optional<lua::Options> fields = lua::Options::find(L, 3, {kCommandFields});
     if (fields) {
         fields->read("help", command.help);
-        if (fields->push("args")) {
-            lua::Table::requireType(L, "args", LUA_TTABLE);
-            const int args = lua_gettop(L);
-            for (lua_Integer index = 1; lua_rawgeti(L, args, index) != LUA_TNIL; ++index) {
+        if (fields->push("parameters")) {
+            lua::Table::requireType(L, "parameters", LUA_TTABLE);
+            const int parameters = lua_gettop(L);
+            for (lua_Integer index = 1; lua_rawgeti(L, parameters, index) != LUA_TNIL; ++index) {
                 command.parameters.push_back(readParameter(L, -1));
                 lua_pop(L, 1);
             }

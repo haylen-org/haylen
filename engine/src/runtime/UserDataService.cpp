@@ -11,12 +11,12 @@ void UserDataService::assign(std::string& text, const std::filesystem::path& pat
     text.assign(written.begin(), written.end());
 }
 
-std::string_view UserDataService::getDirectory(std::string_view identifier) {
+std::string_view UserDataService::getFolder(std::string_view identifier) {
     assign(directory, functions.directory(identifier));
     return directory;
 }
 
-std::string_view UserDataService::getCacheDirectory(std::string_view identifier) {
+std::string_view UserDataService::getCacheFolder(std::string_view identifier) {
     assign(cacheDirectory, functions.cacheDirectory ? functions.cacheDirectory(identifier) : std::filesystem::path());
     return cacheDirectory;
 }

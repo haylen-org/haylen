@@ -82,7 +82,7 @@ class UserStorage final {
 
     // Removes a file or an empty folder, and returns whether it removed something. Throws `std::runtime_error` for a file that the system keeps, such as one that another program holds on Windows.
     bool remove(std::string_view path);
-    [[nodiscard]] std::vector<std::string> list(std::string_view directory) const;
+    [[nodiscard]] std::vector<std::string> list(std::string_view folder) const;
     void flush();
 
     core::TaskHandle readAsync(std::string path, Done<std::vector<std::uint8_t>> done, core::Lifetime owner = {});
@@ -96,7 +96,7 @@ class UserStorage final {
     // Throws `std::invalid_argument` at once for a string or key that is not valid UTF-8 and a number that is not finite, which JSON cannot hold.
     core::TaskHandle writeJsonAsync(std::string path, core::Json value, Done<void> done, core::Lifetime owner = {});
     core::TaskHandle removeAsync(std::string path, Done<bool> done, core::Lifetime owner = {});
-    core::TaskHandle listAsync(std::string directory, Done<std::vector<std::string>> done, core::Lifetime owner = {});
+    core::TaskHandle listAsync(std::string folder, Done<std::vector<std::string>> done, core::Lifetime owner = {});
 
     // Runs the work on the I/O pool once every operation queued before it finished, and hands its value or its failure to the answer on the frame thread, unless the owner ended first. The end of the owner drops the answer alone, so a save that a scene asks for as it leaves still reaches the disk. A durable operation commits the user storage with `flush` on the I/O pool before it answers, and a failure of the commit is its answer. Other storage classes, such as the save slots, queue their operations here.
     template <typename Work> core::TaskHandle queue(Work&& work, Done<std::invoke_result_t<Work&>> done, Durability durability, core::Lifetime owner) {

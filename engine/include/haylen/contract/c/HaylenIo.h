@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `8f9e1f5ca0e932f8f099cc34a64296c8696cde36909ab4fe716256917946ea49`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `8e2a4f15e748e0347cd62aa4a2f8dff3825dd88bae73219c188cd7a34243c6ec`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -21,7 +21,7 @@ static const uint64_t HAYLEN_IO_PACKAGE_FILE_TYPE = 0xA59E5137AD5FAFD8ULL;
 // The files of a package, such as a package that a plugin mounts over the package of the app, which every thread lists and opens by their paths relative to the root of the package, with forward slashes, or the files of a file system that a plugin mounts by scheme, which every thread opens by their addresses, such as `content://media/external/images/12`. The engine lets the package go once with `release`, and no call reaches it after that.
 typedef struct HaylenIoPackageTable {
     // Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold.
-    HaylenResult (*list)(void* self, HaylenString directory, HaylenSink files, HaylenError* error);
+    HaylenResult (*list)(void* self, HaylenString folder, HaylenSink files, HaylenError* error);
     // Answers whether the package holds a file at the path.
     HaylenResult (*exists)(void* self, HaylenString path, bool* result, HaylenError* error);
     // Answers the size of a file. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived.

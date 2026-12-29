@@ -36,12 +36,12 @@ core::Json MapWriter2D::writePoints(const std::vector<math::Vec2>& points) {
     return list;
 }
 
-std::string MapWriter2D::relative(std::string_view directory, std::string_view path) {
+std::string MapWriter2D::relative(std::string_view folder, std::string_view path) {
     if (path.empty()) {
         return {};
     }
 
-    const std::vector<std::string_view> from = split(directory);
+    const std::vector<std::string_view> from = split(folder);
     const std::vector<std::string_view> to = split(path);
     std::size_t shared = 0;
     while (shared < from.size() && shared + 1 < to.size() && from[shared] == to[shared]) {
@@ -61,24 +61,24 @@ std::string MapWriter2D::relative(std::string_view directory, std::string_view p
 }
 
 // Makes file values relative to the folder of the map again, including the file items of lists and of lists nested in them.
-core::Json MapWriter2D::writeValue(std::string_view type, core::Json value, std::string_view directory) {
+core::Json MapWriter2D::writeValue(std::string_view type, core::Json value, std::string_view folder) {
     if (type == "file" && value.is_string()) {
-        return relative(directory, value.get<std::string>());
+        return relative(folder, value.get<std::string>());
     }
 
     if (type == "list" && value.is_array()) {
         for (core::Json& item : value) {
-            item["value"] = writeValue(item.value("type", std::string("string")), item.value("value", core::Json()), directory);
+            item["value"] = writeValue(item.value("type", std::string("string")), item.value("value", core::Json()), folder);
         }
     }
 
     return value;
 }
 
-core::Json MapWriter2D::writeProperties(const Properties2D& properties, std::string_view directory) {
+core::Json MapWriter2D::writeProperties(const Properties2D& properties, std::string_view folder) {
     core::Json list = core::Json::array();
     for (const Property2D& property : properties.getItems()) {
-        core::Json entry{{"name", property.name}, {"type", property.type}, {"value", writeValue(property.type, property.value, directory)}};
+        core::Json entry{{"name", property.name}, {"type", property.type}, {"value", writeValue(property.type, property.value, folder)}};
         if (!property.propertyType.empty()) {
             entry["propertytype"] = property.propertyType;
         }
@@ -89,7 +89,7 @@ core::Json MapWriter2D::writeProperties(const Properties2D& properties, std::str
     return list;
 }
 
-core::Json MapWriter2D::writeObject(const Object2D& object, std::string_view directory) {
+core::Json MapWriter2D::writeObject(const Object2D& object, std::string_view folder) {
     core::Json entry{
         {"id", object.id}, {"name", object.name}, {"type", object.type}, {"x", object.position.x}, {"y", object.position.y}, {"width", object.size.x}, {"height", object.size.y}, {"rotation", object.rotation * 180.0F / math::Math::kPi}, {"visible", object.visible},
     };
@@ -127,13 +127,13 @@ core::Json MapWriter2D::writeObject(const Object2D& object, std::string_view dir
     }
 
     if (!object.properties.getItems().empty()) {
-        entry["properties"] = writeProperties(object.properties, directory);
+        entry["properties"] = writeProperties(object.properties, folder);
     }
 
     return entry;
 }
 
-core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t firstGid, std::string_view directory) {
+core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t firstGid, std::string_view folder) {
     core::Json entry{
         {"firstgid", firstGid}, {"name", tileset.name}, {"class", tileset.type}, {"tilewidth", tileset.tileSize.x}, {"tileheight", tileset.tileSize.y}, {"tilecount", tileset.tileCount}, {"columns", tileset.columns}, {"margin", tileset.margin}, {"spacing", tileset.spacing}, {"objectalignment", TiledNames2D::ObjectAlignments::name(tileset.objectAlignment)}, {"tilerendersize", tileset.renderGridSize ? "grid" : "tile"}, {"fillmode", tileset.preserveAspect ? "preserve-aspect-fit" : "stretch"},
     };
@@ -143,7 +143,7 @@ core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t fir
     }
 
     if (!tileset.image.empty()) {
-        entry["image"] = relative(directory, tileset.image);
+        entry["image"] = relative(folder, tileset.image);
         entry["imagewidth"] = tileset.imageSize.x;
         entry["imageheight"] = tileset.imageSize.y;
     }
@@ -166,14 +166,14 @@ core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t fir
     }
 
     if (!tileset.properties.getItems().empty()) {
-        entry["properties"] = writeProperties(tileset.properties, directory);
+        entry["properties"] = writeProperties(tileset.properties, folder);
     }
 
     core::Json tiles = core::Json::array();
     for (const auto& [id, tile] : tileset.tiles) {
         core::Json described{{"id", id}, {"type", tile.type}, {"probability", tile.probability}};
         if (!tile.properties.getItems().empty()) {
-            described["properties"] = writeProperties(tile.properties, directory);
+            described["properties"] = writeProperties(tile.properties, folder);
         }
 
         if (!tile.animation.empty()) {
@@ -188,14 +188,14 @@ core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t fir
         if (!tile.collision.empty()) {
             core::Json objects = core::Json::array();
             for (const Object2D& object : tile.collision) {
-                objects.push_back(writeObject(object, directory));
+                objects.push_back(writeObject(object, folder));
             }
 
             described["objectgroup"] = {{"type", "objectgroup"}, {"objects", std::move(objects)}};
         }
 
         if (!tile.image.empty()) {
-            described["image"] = relative(directory, tile.image);
+            described["image"] = relative(folder, tile.image);
             described["x"] = tile.source.x;
             described["y"] = tile.source.y;
             described["width"] = tile.source.width;
@@ -215,7 +215,7 @@ core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t fir
     for (const WangSet2D& set : tileset.wangSets) {
         core::Json colors = core::Json::array();
         for (const WangSet2D::Color& color : set.colors) {
-            colors.push_back({{"name", color.name}, {"class", color.type}, {"color", color.color.toHex()}, {"tile", color.tile}, {"probability", color.probability}, {"properties", writeProperties(color.properties, directory)}});
+            colors.push_back({{"name", color.name}, {"class", color.type}, {"color", color.color.toHex()}, {"tile", color.tile}, {"probability", color.probability}, {"properties", writeProperties(color.properties, folder)}});
         }
 
         core::Json wangTiles = core::Json::array();
@@ -223,7 +223,7 @@ core::Json MapWriter2D::writeTileset(const Tileset2D& tileset, std::uint32_t fir
             wangTiles.push_back({{"tileid", tile.tileId}, {"wangid", tile.wangId}});
         }
 
-        wangSets.push_back({{"name", set.name}, {"class", set.type}, {"type", TiledNames2D::WangKinds::name(set.kind)}, {"tile", set.tile}, {"colors", std::move(colors)}, {"wangtiles", std::move(wangTiles)}, {"properties", writeProperties(set.properties, directory)}});
+        wangSets.push_back({{"name", set.name}, {"class", set.type}, {"type", TiledNames2D::WangKinds::name(set.kind)}, {"tile", set.tile}, {"colors", std::move(colors)}, {"wangtiles", std::move(wangTiles)}, {"properties", writeProperties(set.properties, folder)}});
     }
 
     if (!wangSets.empty()) {
@@ -255,7 +255,7 @@ core::Json MapWriter2D::writeChunks(const Layer2D& layer) {
     return chunks;
 }
 
-core::Json MapWriter2D::writeLayer(const Layer2D& layer, std::string_view directory) {
+core::Json MapWriter2D::writeLayer(const Layer2D& layer, std::string_view folder) {
     static constexpr std::array<std::string_view, 4> kKinds{"tilelayer", "objectgroup", "imagelayer", "group"};
     core::Json entry{
         {"id", layer.id}, {"name", layer.name}, {"type", kKinds[static_cast<std::size_t>(layer.kind)]}, {"class", layer.type}, {"visible", layer.visible}, {"opacity", layer.opacity}, {"offsetx", layer.offset.x}, {"offsety", layer.offset.y}, {"parallaxx", layer.parallax.x}, {"parallaxy", layer.parallax.y},
@@ -270,7 +270,7 @@ core::Json MapWriter2D::writeLayer(const Layer2D& layer, std::string_view direct
     }
 
     if (!layer.properties.getItems().empty()) {
-        entry["properties"] = writeProperties(layer.properties, directory);
+        entry["properties"] = writeProperties(layer.properties, folder);
     }
 
     switch (layer.kind) {
@@ -288,7 +288,7 @@ core::Json MapWriter2D::writeLayer(const Layer2D& layer, std::string_view direct
     case Layer2D::Kind::Object: {
         core::Json objects = core::Json::array();
         for (const Object2D& object : layer.objects) {
-            objects.push_back(writeObject(object, directory));
+            objects.push_back(writeObject(object, folder));
         }
 
         entry["draworder"] = layer.indexDrawOrder ? "index" : "topdown";
@@ -301,7 +301,7 @@ core::Json MapWriter2D::writeLayer(const Layer2D& layer, std::string_view direct
         break;
     }
     case Layer2D::Kind::Image:
-        entry["image"] = relative(directory, layer.image);
+        entry["image"] = relative(folder, layer.image);
         entry["imagewidth"] = layer.imageSize.x;
         entry["imageheight"] = layer.imageSize.y;
         entry["repeatx"] = layer.repeatX;
@@ -315,7 +315,7 @@ core::Json MapWriter2D::writeLayer(const Layer2D& layer, std::string_view direct
     case Layer2D::Kind::Group: {
         core::Json children = core::Json::array();
         for (const Layer2D& child : layer.layers) {
-            children.push_back(writeLayer(child, directory));
+            children.push_back(writeLayer(child, folder));
         }
 
         entry["layers"] = std::move(children);
@@ -339,7 +339,7 @@ void MapWriter2D::collectIds(const Layer2D& layer, std::uint32_t& layerId, std::
 }
 
 core::Json MapWriter2D::write(const Map2D& map, std::string_view file) {
-    const std::string directory(io::Path::directory(file));
+    const std::string folder(io::Path::folder(file));
     core::Json document{
         {"type", "map"}, {"version", "1.10"}, {"class", map.type}, {"orientation", TiledNames2D::Orientations::name(map.orientation)}, {"renderorder", TiledNames2D::RenderOrders::name(map.renderOrder)}, {"width", map.width}, {"height", map.height}, {"tilewidth", map.tileSize.x}, {"tileheight", map.tileSize.y}, {"infinite", map.infinite}, {"parallaxoriginx", map.parallaxOrigin.x}, {"parallaxoriginy", map.parallaxOrigin.y},
     };
@@ -363,12 +363,12 @@ core::Json MapWriter2D::write(const Map2D& map, std::string_view file) {
     }
 
     if (!map.properties.getItems().empty()) {
-        document["properties"] = writeProperties(map.properties, directory);
+        document["properties"] = writeProperties(map.properties, folder);
     }
 
     core::Json tilesets = core::Json::array();
     for (const Map2D::TilesetReference& reference : map.tilesets) {
-        tilesets.push_back(writeTileset(*reference.tileset, reference.firstGid, directory));
+        tilesets.push_back(writeTileset(*reference.tileset, reference.firstGid, folder));
     }
 
     document["tilesets"] = std::move(tilesets);
@@ -377,7 +377,7 @@ core::Json MapWriter2D::write(const Map2D& map, std::string_view file) {
     std::uint32_t layerId = 0;
     std::uint32_t objectId = 0;
     for (const Layer2D& layer : map.layers) {
-        layers.push_back(writeLayer(layer, directory));
+        layers.push_back(writeLayer(layer, folder));
         collectIds(layer, layerId, objectId);
     }
 

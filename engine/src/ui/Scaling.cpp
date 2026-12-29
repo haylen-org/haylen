@@ -10,7 +10,7 @@ float Scaling::resolve(float pixelsPerUnit, float pixelsPerPoint, math::Vec2 vis
     }
 
     const float physical = pixelsPerPoint * kPointsPerUnit * factor / pixelsPerUnit;
-    return std::min(physical, std::min(visibleSize.x, visibleSize.y) / kMinimumShortSide);
+    return std::min(physical, std::min(visibleSize.x, visibleSize.y) / kMinShortSide);
 }
 
 } // namespace haylen::ui

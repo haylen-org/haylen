@@ -1039,7 +1039,7 @@
               "documentation": "The length of the range, or 0 for the whole file."
             },
             {
-              "name": "maximumSize",
+              "name": "maxSize",
               "type": "u64",
               "documentation": "The most bytes that a whole file may hold."
             },

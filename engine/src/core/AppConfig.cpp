@@ -751,8 +751,8 @@ void AppConfig::readUi(const JsonReader& section, AppConfig& config) {
 
     if (const std::optional<JsonReader> scale = section.find("scale")) {
         config.uiScaling.factor = scale->readFloat();
-        if (config.uiScaling.factor < ui::Scaling::kMinimumFactor || config.uiScaling.factor > ui::Scaling::kMaximumFactor) {
-            scale->fail(std::format("a number from {} to {}", ui::Scaling::kMinimumFactor, ui::Scaling::kMaximumFactor));
+        if (config.uiScaling.factor < ui::Scaling::kMinFactor || config.uiScaling.factor > ui::Scaling::kMaxFactor) {
+            scale->fail(std::format("a number from {} to {}", ui::Scaling::kMinFactor, ui::Scaling::kMaxFactor));
         }
     }
 }

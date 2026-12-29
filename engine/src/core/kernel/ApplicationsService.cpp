@@ -21,8 +21,8 @@ HaylenHandle ApplicationsService::add(const ApplicationsClient::Description& des
     const Lifetime lifetime = lifetimes.toLifetime(owner);
     try {
         std::string entry = io::Path::normalize(description.entry);
-        const std::string_view folder = io::Path::directory(entry);
-        if (!folder.starts_with(io::Path::kSourceDirectory) || !folder.substr(io::Path::kSourceDirectory.size()).starts_with('/')) {
+        const std::string_view folder = io::Path::folder(entry);
+        if (!folder.starts_with(io::Path::kSourceFolder) || !folder.substr(io::Path::kSourceFolder.size()).starts_with('/')) {
             throw std::invalid_argument(std::format("The kind \"{}\" of apps needs the path of the entry of its apps in a folder inside \"source\" of their package, such as \"source/{}/main.{}\".", description.kind, description.kind, description.kind));
         }
 

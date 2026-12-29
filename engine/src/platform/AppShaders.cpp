@@ -19,7 +19,7 @@ AppShaders::AppShaders(std::shared_ptr<const core::Engine::ShaderHost> offered) 
 
 std::shared_ptr<io::Package> AppShaders::mount(std::shared_ptr<io::Package> package, gpu::Api api) {
     source = Source::Own;
-    if (!package->list(io::Path::kShadersDirectory).empty() || std::dynamic_pointer_cast<content::ReleasePackage>(package) != nullptr) {
+    if (!package->list(io::Path::kShadersFolder).empty() || std::dynamic_pointer_cast<content::ReleasePackage>(package) != nullptr) {
         return package;
     }
 
@@ -44,13 +44,13 @@ std::shared_ptr<const core::Engine::ShaderHost> AppShaders::offer(std::shared_pt
         return around;
     }
 
-    if (source == Source::Sdk || package->list(io::Path::kShadersDirectory).empty()) {
+    if (source == Source::Sdk || package->list(io::Path::kShadersFolder).empty()) {
         return nullptr;
     }
 
     const auto written = config.sections.find("graphics3d");
     core::Json settings = written != config.sections.end() ? written->second : core::Json::object();
-    auto packages = std::make_shared<io::FolderPackage>(std::move(package), std::string(io::Path::kShadersDirectory));
+    auto packages = std::make_shared<io::FolderPackage>(std::move(package), std::string(io::Path::kShadersFolder));
     return std::make_shared<core::Engine::ShaderHost>(core::Engine::ShaderHost{.app = config.name, .settings = std::move(settings), .packages = std::move(packages)});
 }
 

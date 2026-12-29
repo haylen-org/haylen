@@ -16,12 +16,12 @@
 namespace haylen::platform::web {
 
 std::string PageShaderPackage::getIndexFile(std::string_view api) {
-    return std::format("{}/{}.index", io::Path::kShadersDirectory, api);
+    return std::format("{}/{}.index", io::Path::kShadersFolder, api);
 }
 
 bool PageShaderPackage::exists(std::string_view path) const {
     if (PageShaderFiles::request(indexFile, {}) != PageShaderFiles::State::Arrived) {
-        return path.starts_with(io::Path::kShadersDirectory) && path.ends_with(".shader");
+        return path.starts_with(io::Path::kShadersFolder) && path.ends_with(".shader");
     }
 
     return getEntries().contains(path);
@@ -127,7 +127,7 @@ std::map<std::string, PageShaderPackage::Entry, std::less<>> PageShaderPackage::
         }
 
         entry.headOffset += heads;
-        read.emplace(std::format("{}/{}.shader", io::Path::kShadersDirectory, name), std::move(entry));
+        read.emplace(std::format("{}/{}.shader", io::Path::kShadersFolder, name), std::move(entry));
     }
 
     return read;

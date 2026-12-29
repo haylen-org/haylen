@@ -229,7 +229,7 @@ TEST_F(EmbeddedTest, HandsOverTheImageOfAPlaybackWhoseAppIsDestroyedAsItQuits) {
 }
 
 TEST_F(EmbeddedTest, RunsALineOnTheConsoleOfTheApp) {
-    runApp("require('haylen.debug').addCommand('double', function(value) return 'Twice is ' .. value * 2 .. '.' end, {args = {'integer'}})", "{console = true}");
+    runApp("require('haylen.debug').addCommand('double', function(value) return 'Twice is ' .. value * 2 .. '.' end, {parameters = {'integer'}})", "{console = true}");
     fixture.runLua("require('async').spawn(function() answer = runtime:runCommandAsync('double 21'):await() end)");
     ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(answer ~= nil)") == "true"; }));
     EXPECT_EQ(fixture.lua("return tostring(answer.ok) .. ' ' .. answer.output"), "true Twice is 42.");

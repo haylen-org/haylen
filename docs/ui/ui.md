@@ -668,7 +668,7 @@ end
 function hud:update(game)
     self:show('health', 'value', game.health)
     self:show('health', 'tone', game.health < 0.3 and 'danger' or 'success')
-    self:show('day', 'text', {key = 'hud.day', args = {day = game.day}}, game.day)
+    self:show('day', 'text', {key = 'hud.day', arguments = {day = game.day}}, game.day)
 end
 
 hud:update({health = 0.25, day = 3})
@@ -1549,7 +1549,7 @@ ui.mount(ui.column{gap = 16,
 
 ## Text and translations
 
-Every text property takes a string, a number or a translation such as `{key = 'hud.day', args = {day = 3}}`. The UI resolves a translation through [`haylen.localization`](../lua-api/localization.md) every time it draws the text. So switching the language changes every mounted GUI at once, without building anything again. Plural forms pick their `zero`, `one` or `other` text from the `count` argument.
+Every text property takes a string, a number or a translation such as `{key = 'hud.day', arguments = {day = 3}}`. The UI resolves a translation through [`haylen.localization`](../lua-api/localization.md) every time it draws the text. So switching the language changes every mounted GUI at once, without building anything again. Plural forms pick their `zero`, `one` or `other` text from the `count` argument.
 
 Once a GUI has drawn, a frame that draws what the frame before it drew allocates no memory. A literal text reaches the renderer without a copy. The texts that a frame makes, such as the bullets of a password field or a line shortened with an ellipsis, live in storage that the next frames reuse. A translation is the exception, since the catalog formats it again, with its arguments, every time the text draws.
 
@@ -1561,7 +1561,7 @@ local ui = require('haylen.ui')
 local widgets = {}
 
 function widgets.text(key, arguments)
-    return {key = key, args = arguments}
+    return {key = key, arguments = arguments}
 end
 
 ui.mount(ui.column{

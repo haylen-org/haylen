@@ -24,7 +24,7 @@ std::optional<std::filesystem::path> SdkShaders::find() {
 std::optional<std::filesystem::path> SdkShaders::find(const std::filesystem::path& bin) {
     const std::filesystem::path folder = bin.parent_path() / "share" / "haylen" / "shaders";
     std::error_code error;
-    return std::filesystem::is_directory(folder / io::Path::kShadersDirectory, error) ? std::optional(folder) : std::nullopt;
+    return std::filesystem::is_directory(folder / io::Path::kShadersFolder, error) ? std::optional(folder) : std::nullopt;
 }
 
 std::shared_ptr<const io::Package> SdkShaders::open(gpu::Api api) {
@@ -33,15 +33,15 @@ std::shared_ptr<const io::Package> SdkShaders::open(gpu::Api api) {
     }
 
     const std::optional<std::filesystem::path> folder = find();
-    return folder ? std::shared_ptr<const io::Package>(io::Package::openDirectory(*folder)) : nullptr;
+    return folder ? std::shared_ptr<const io::Package>(io::Package::openFolder(*folder)) : nullptr;
 }
 
 std::shared_ptr<io::Package> SdkShaders::mount(std::shared_ptr<io::Package> package, const std::optional<std::filesystem::path>& sdk) {
-    return mount(std::move(package), sdk ? std::shared_ptr<const io::Package>(io::Package::openDirectory(*sdk)) : nullptr);
+    return mount(std::move(package), sdk ? std::shared_ptr<const io::Package>(io::Package::openFolder(*sdk)) : nullptr);
 }
 
 std::shared_ptr<io::Package> SdkShaders::mount(std::shared_ptr<io::Package> package, std::shared_ptr<const io::Package> sdk) {
-    if (sdk == nullptr || !package->list(io::Path::kShadersDirectory).empty()) {
+    if (sdk == nullptr || !package->list(io::Path::kShadersFolder).empty()) {
         return package;
     }
 

@@ -22,8 +22,8 @@ class UserDataService final : public UserDataProvider {
 
     explicit UserDataService(Functions value);
 
-    [[nodiscard]] std::string_view getDirectory(std::string_view identifier) override;
-    [[nodiscard]] std::string_view getCacheDirectory(std::string_view identifier) override;
+    [[nodiscard]] std::string_view getFolder(std::string_view identifier) override;
+    [[nodiscard]] std::string_view getCacheFolder(std::string_view identifier) override;
     void persist() override;
     [[nodiscard]] std::string_view getRefusal() override;
 

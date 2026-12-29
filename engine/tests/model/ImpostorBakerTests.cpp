@@ -47,7 +47,7 @@ class ImpostorBakerTest : public ::testing::Test {
 TEST_F(ImpostorBakerTest, WritesTheViewsOfTheModelIntoAFileThatTheRuntimeReads) {
     ASSERT_EQ(run({"--output", "far/sail.glb", "--views", "3", "--view-size", "32", "--hemisphere"}), 0) << errors.str();
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
     const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltf(gltf::GltfReader3D::read(*package, "far/sail.glb"), {}, graphics::ImageDecoders{}, {});
     ASSERT_EQ(model.materials.size(), 1U);
     const graphics3d::ModelData3D::Material& material = model.materials[0];

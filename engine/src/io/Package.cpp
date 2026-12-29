@@ -16,7 +16,7 @@
 
 namespace haylen::io {
 
-std::unique_ptr<Package> Package::openDirectory(const std::filesystem::path& root, std::optional<std::string> location) {
+std::unique_ptr<Package> Package::openFolder(const std::filesystem::path& root, std::optional<std::string> location) {
     std::error_code error;
     if (!std::filesystem::is_directory(root, error)) {
         throw std::runtime_error("The package folder \"" + root.generic_string() + "\" was not found.");
@@ -71,7 +71,7 @@ std::unique_ptr<Package> Package::openZip(std::vector<std::uint8_t> bytes, std::
 std::unique_ptr<Package> Package::open(const std::filesystem::path& path, std::optional<std::string> location) {
     std::error_code error;
     if (std::filesystem::is_directory(path, error)) {
-        return openDirectory(path, std::move(location));
+        return openFolder(path, std::move(location));
     }
 
     return openZip(path, std::move(location));
@@ -165,15 +165,15 @@ std::string Package::readAssetText(std::string_view path) const {
 }
 
 // The folder is normalized on its own like every asset path, so `..` never climbs out of the content folder, and the files of the content of a plugin keep the prefix of the plugin.
-std::vector<std::string> Package::listAssets(std::string_view directory) const {
+std::vector<std::string> Package::listAssets(std::string_view folder) const {
     // The file system of an address writes the addresses of its files.
-    if (!Path::scheme(directory).empty()) {
-        return list(directory);
+    if (!Path::scheme(folder).empty()) {
+        return list(folder);
     }
 
-    const std::string folder = Path::assetFolder(directory);
-    checkPlugin(directory);
-    std::vector<std::string> assets = list(folder);
+    const std::string resolved = Path::assetFolder(folder);
+    checkPlugin(folder);
+    std::vector<std::string> assets = list(resolved);
     for (std::string& asset : assets) {
         asset = Path::findAsset(asset);
     }

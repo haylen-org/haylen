@@ -14,7 +14,7 @@ class Painter;
 class Scrollbar final {
   public:
     // The fewest points of the screen between the content and the bar, whatever scale shrinks the UI.
-    static constexpr float kMinimumGap = 4.0F;
+    static constexpr float kMinGap = 4.0F;
 
     // The shortest a thumb gets, however long the content is.
     static constexpr float kMinThumb = 32.0F;

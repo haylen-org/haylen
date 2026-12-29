@@ -22,7 +22,7 @@
           "thread": "any",
           "errors": ["failed"],
           "parameters": [
-            {"name": "directory", "type": "string", "documentation": "The path of the folder, or an empty string for the root."},
+            {"name": "folder", "type": "string", "documentation": "The path of the folder, or an empty string for the root."},
             {"name": "files", "type": "sink<File>", "documentation": "The sink that receives each file."}
           ]
         },

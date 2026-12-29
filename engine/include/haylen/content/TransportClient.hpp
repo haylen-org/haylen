@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `04c9359a60492b1ca6f15ef10af9c235a8cbeb3b42a4d3e97b5614546cab85a0`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `40e3b92b343171ea98c9a8ec9dec6177397e09987ad504c40a32ff7148d7ab27`.
 #pragma once
 
 #include <array>
@@ -47,7 +47,7 @@ class TransportClient final {
         std::string_view url{};
         std::uint64_t offset{};
         std::uint64_t size{};
-        std::uint64_t maximumSize{};
+        std::uint64_t maxSize{};
         std::uint64_t fileSize{};
         std::uint64_t held{};
         std::string_view validator{};
@@ -61,7 +61,7 @@ class TransportClient final {
             result.url = haylen::core::ContractValues::toC(value.url);
             result.offset = value.offset;
             result.size = value.size;
-            result.maximumSize = value.maximumSize;
+            result.maxSize = value.maxSize;
             result.fileSize = value.fileSize;
             result.held = value.held;
             result.validator = haylen::core::ContractValues::toC(value.validator);
@@ -73,7 +73,7 @@ class TransportClient final {
             result.url = haylen::core::ContractValues::fromC(value.url);
             result.offset = value.offset;
             result.size = value.size;
-            result.maximumSize = value.maximumSize;
+            result.maxSize = value.maxSize;
             result.fileSize = value.fileSize;
             result.held = value.held;
             result.validator = haylen::core::ContractValues::fromC(value.validator);

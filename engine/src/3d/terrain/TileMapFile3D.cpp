@@ -12,7 +12,7 @@ TileMapFile3D TileMapFile3D::read(std::span<const std::uint8_t> bytes, std::stri
     file.cells = core::JsonReader::parse(text, path);
     const core::JsonReader reader(file.cells, path);
     reader.requireObject({"tileset", TileMap3D::kKeys[0], TileMap3D::kKeys[1], TileMap3D::kKeys[2]});
-    file.tileset = io::Path::join(io::Path::directory(path), reader.at("tileset").readText());
+    file.tileset = io::Path::join(io::Path::folder(path), reader.at("tileset").readText());
     file.cells.erase("tileset");
     return file;
 }

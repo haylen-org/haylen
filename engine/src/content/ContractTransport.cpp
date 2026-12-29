@@ -24,7 +24,7 @@ ContractTransport::~ContractTransport() {
 }
 
 std::shared_ptr<Transport::Transfer> ContractTransport::fetch(Request request, Callbacks callbacks, core::Lifetime owner) {
-    auto download = std::make_shared<Download>(Download{.url = request.url, .callbacks = std::move(callbacks), .owner = std::move(owner), .deadline = std::chrono::steady_clock::now() + request.timeout.value_or(getTimeout(request.size.value_or(request.maximumSize))), .transfer = {}, .failure = {}, .completed = false, .ending = {}});
+    auto download = std::make_shared<Download>(Download{.url = request.url, .callbacks = std::move(callbacks), .owner = std::move(owner), .deadline = std::chrono::steady_clock::now() + request.timeout.value_or(getTimeout(request.size.value_or(request.maxSize))), .transfer = {}, .failure = {}, .completed = false, .ending = {}});
     downloads.push_back(download);
     std::function<void(const TransportClient::Event&)> listener = [this, download](const TransportClient::Event& event) { report(download, event); };
     try {
@@ -51,12 +51,12 @@ bool ContractTransport::ContractTransfer::isActive() const {
 
 TransportClient::Request ContractTransport::ask(const Request& request) {
     // A server may answer a range with the whole file, so the provider gets the time that the whole file takes, and `update` ends a range that takes longer than its own bytes.
-    const std::chrono::milliseconds timeout = request.timeout.value_or(getTimeout(request.fileSize.value_or(request.size.value_or(request.maximumSize))));
+    const std::chrono::milliseconds timeout = request.timeout.value_or(getTimeout(request.fileSize.value_or(request.size.value_or(request.maxSize))));
     return {
         .url = request.url,
         .offset = request.offset,
         .size = request.size.value_or(0),
-        .maximumSize = request.maximumSize,
+        .maxSize = request.maxSize,
         .fileSize = request.fileSize.value_or(0),
         .held = request.held,
         .validator = request.validator,

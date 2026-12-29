@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `aa14decc85b017d4a90c2a2ae833502f5351b02defc12f0a2fceb043597db280`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7e780382b2de698220165b1d56dfc1069288c959bd4d750784224702e56f861d`.
 #pragma once
 
 #include <array>
@@ -19,8 +19,8 @@ class UserDataClientBinding final {
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
         static constexpr std::array<luaL_Reg, 5> methods{{
-            {"getDirectory", &getDirectory},
-            {"getCacheDirectory", &getCacheDirectory},
+            {"getFolder", &getFolder},
+            {"getCacheFolder", &getCacheFolder},
             {"persist", &persist},
             {"getRefusal", &getRefusal},
             {nullptr, nullptr},
@@ -29,26 +29,26 @@ class UserDataClientBinding final {
     }
 
   private:
-    static int getDirectory(lua_State* L) {
+    static int getFolder(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::UserDataClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto identifier = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto result = client.getDirectory(identifier);
+            const auto result = client.getFolder(identifier);
             haylen::lua::Stack::push(L, result);
             return 1;
         });
         // clang-format on
     }
 
-    static int getCacheDirectory(lua_State* L) {
+    static int getCacheFolder(lua_State* L) {
         // clang-format off
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::platform::UserDataClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto identifier = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
-            const auto result = client.getCacheDirectory(identifier);
+            const auto result = client.getCacheFolder(identifier);
             haylen::lua::Stack::push(L, result);
             return 1;
         });

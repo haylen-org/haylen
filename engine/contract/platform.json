@@ -1949,7 +1949,7 @@
       "lua": {"module": "haylen.storage"},
       "functions": [
         {
-          "name": "getDirectory",
+          "name": "getFolder",
           "documentation": "Answers the folder of the user data of an app.",
           "thread": "frame",
           "errors": ["failed"],
@@ -1959,7 +1959,7 @@
           "returns": {"type": "string", "documentation": "The path of the folder in UTF-8, which stays valid until the next call."}
         },
         {
-          "name": "getCacheDirectory",
+          "name": "getCacheFolder",
           "documentation": "Answers the folder of the files of an app that the engine can make again, such as the pipelines that the GPU driver compiled, which the platform keeps out of its backups and may delete while the app does not run.",
           "thread": "frame",
           "errors": ["failed"],

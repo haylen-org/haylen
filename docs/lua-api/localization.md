@@ -16,7 +16,7 @@ The current language follows the languages that the person prefers on the device
 
 A key that the current language lacks comes from the fallback language. A key that both lack comes back unchanged, so a missing translation shows its key on the screen.
 
-GUIs of [`haylen.ui`](ui.md) translate any text given as `{key = 'menu.play'}` or `{key = 'hud.day', args = {day = 3}}` through this module, every time they draw it. So a change of language shows at once, whether the app or the system made it.
+GUIs of [`haylen.ui`](ui.md) translate any text given as `{key = 'menu.play'}` or `{key = 'hud.day', arguments = {day = 3}}` through this module, every time they draw it. So a change of language shows at once, whether the app or the system made it.
 
 Every language tag may be written with `-` or `_` and in any case, such as `pt-BR`, `pt_BR` or `PT_br`. The module keeps it in its canonical form, as [`localization.normalizeTag`](#localizationnormalizetagtag) writes it, and returns it that way.
 

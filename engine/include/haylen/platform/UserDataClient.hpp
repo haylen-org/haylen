@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `afc92226e23a01c638de6cdf4dca7f2140c434d69679d594266d5b3b3828454b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0d2d01d0c5837b8382304aefa68a245d9a97905f9d946a7b0aad7bac89f1dfa2`.
 #pragma once
 
 #include <string_view>
@@ -25,19 +25,19 @@ class UserDataClient final {
         return {table, self};
     }
 
-    [[nodiscard]] std::string_view getDirectory(std::string_view identifier) const {
+    [[nodiscard]] std::string_view getFolder(std::string_view identifier) const {
         HaylenString result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getDirectory(self, haylen::core::ContractValues::toC(identifier), &result, failure.getError());
-        failure.check(code, kName, "getDirectory");
+        const HaylenResult code = table->getFolder(self, haylen::core::ContractValues::toC(identifier), &result, failure.getError());
+        failure.check(code, kName, "getFolder");
         return haylen::core::ContractValues::fromC(result);
     }
 
-    [[nodiscard]] std::string_view getCacheDirectory(std::string_view identifier) const {
+    [[nodiscard]] std::string_view getCacheFolder(std::string_view identifier) const {
         HaylenString result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->getCacheDirectory(self, haylen::core::ContractValues::toC(identifier), &result, failure.getError());
-        failure.check(code, kName, "getCacheDirectory");
+        const HaylenResult code = table->getCacheFolder(self, haylen::core::ContractValues::toC(identifier), &result, failure.getError());
+        failure.check(code, kName, "getCacheFolder");
         return haylen::core::ContractValues::fromC(result);
     }
 

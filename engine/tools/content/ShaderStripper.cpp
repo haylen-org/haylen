@@ -17,14 +17,14 @@ namespace haylen::tools::content {
 std::vector<ShaderStripper::Package> ShaderStripper::strip(const std::filesystem::path& sdk, const graphics3d::Features3D& features, const std::optional<std::vector<std::uint8_t>>& targets, const std::optional<std::filesystem::path>& output) {
     std::optional<std::filesystem::path> folder;
     if (output) {
-        folder = *output / io::Path::kShadersDirectory;
+        folder = *output / io::Path::kShadersFolder;
         std::filesystem::remove_all(*folder);
         std::filesystem::create_directories(*folder);
     }
 
     std::vector<Package> packages;
     for (const auto& [name, needed] : graphics3d::Features3D::kPackages) {
-        const std::filesystem::path source = sdk / io::Path::kShadersDirectory / std::format("{}.shader", name);
+        const std::filesystem::path source = sdk / io::Path::kShadersFolder / std::format("{}.shader", name);
         std::vector<std::uint8_t> bytes = readFile(source);
         const std::shared_ptr<const graphics::ShaderPackage> full = graphics::ShaderPackage::read(bytes);
         Package written{.name = std::string(name), .variants = full->getPrograms().size(), .fullBytes = bytes.size()};

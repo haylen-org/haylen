@@ -164,7 +164,7 @@ void GltfReader3D::parseDocument(std::string_view text, bool glb, bool filesAllo
     const DocumentParser3D::Source source{
         .glb = glb,
         .binaryLength = hasBinary ? std::optional(binaryLength) : std::nullopt,
-        .directory = std::string(io::Path::directory(document.file)),
+        .directory = std::string(io::Path::folder(document.file)),
         .filesAllowed = filesAllowed,
         .extensions = extensions.get(),
     };

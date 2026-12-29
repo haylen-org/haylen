@@ -15,7 +15,7 @@ class ConsoleBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 3> kCommandFields{"help", "args", "owner"};
+    static constexpr std::array<std::string_view, 3> kCommandFields{"help", "parameters", "owner"};
 
     [[nodiscard]] static haylen::debug::Console::Parameter readParameter(lua_State* L, int index);
     [[nodiscard]] static haylen::debug::Console& getConsole(lua_State* L);

@@ -96,7 +96,7 @@ class Frame3DTest : public ::testing::Test {
     }
 
     void build() {
-        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         nodesWorld = fixture.engine().getService<nodes::NodesPlugin>().createWorld();
         tree = nodesWorld->getTree<nodes3d::NodeTree3D>();
         addBoxes();

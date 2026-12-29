@@ -131,7 +131,7 @@ void ContentTool::runBuild(common::CommandLine& arguments) {
         options.compiledCode = readSuffixes(*compiledCode);
     }
 
-    const std::shared_ptr<const io::Package> package = io::Package::openDirectory(app);
+    const std::shared_ptr<const io::Package> package = io::Package::openFolder(app);
     const core::AppConfig config = core::AppConfig::fromPackageKeepingSections(*package);
     if (config.identifier != store.getIdentifier()) {
         throw std::invalid_argument("The app \"" + config.identifier + "\" cannot build with the keys of \"" + store.getIdentifier() + "\".");
@@ -159,7 +159,7 @@ ReleaseInspector ContentTool::makeInspector(const KeyStore& store) {
 }
 
 core::AppConfig::Content ContentTool::readDeliveryRules(const std::filesystem::path& app) {
-    const std::shared_ptr<const io::Package> package = io::Package::openDirectory(app);
+    const std::shared_ptr<const io::Package> package = io::Package::openFolder(app);
     core::AppConfig::Content rules = core::AppConfig::fromPackageKeepingSections(*package).content;
     rules.expandGroups(*package);
     return rules;
@@ -283,7 +283,7 @@ void ContentTool::runPublish(common::CommandLine& arguments) {
     options.release = arguments.takeOptional("release").value_or("");
     arguments.finish();
 
-    const std::shared_ptr<const io::Package> package = io::Package::openDirectory(app);
+    const std::shared_ptr<const io::Package> package = io::Package::openFolder(app);
     if (core::AppConfig::fromPackageKeepingSections(*package).identifier != store.getIdentifier()) {
         throw std::invalid_argument("The app cannot publish with the keys of \"" + store.getIdentifier() + "\".");
     }
@@ -313,7 +313,7 @@ void ContentTool::runCompact(common::CommandLine& arguments) {
 
 // The folder is the source of the app, which holds no plugin that comes from a path or a repository, so only its `haylen.json` is read. An app that leaves the 3D renderer out of its plugins draws nothing in 3D, whatever its features say.
 graphics3d::Features3D ContentTool::readFeatures(const std::filesystem::path& app) {
-    const std::unique_ptr<io::Package> source = io::Package::openDirectory(app);
+    const std::unique_ptr<io::Package> source = io::Package::openFolder(app);
     const core::Json document = core::JsonValidator::parse(source->readText(io::Path::kAppConfigFile), io::Path::kAppConfigFile);
     const core::AppConfig config = core::AppConfig::fromJsonKeepingSections(document);
     if (!core::Engine::findPluginRemoval(config.engine.remove, kRenderer3D).empty()) {

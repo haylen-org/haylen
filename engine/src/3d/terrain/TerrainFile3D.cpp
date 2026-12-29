@@ -55,7 +55,7 @@ std::shared_ptr<Terrain3D> TerrainFile3D::read(std::span<const std::uint8_t> byt
 }
 
 std::vector<std::uint8_t> TerrainFile3D::readFile(const core::JsonReader& name, std::string_view path, const io::Package& package) {
-    return package.readAsset(io::Path::join(io::Path::directory(path), name.readText()));
+    return package.readAsset(io::Path::join(io::Path::folder(path), name.readText()));
 }
 
 } // namespace haylen::terrain3d

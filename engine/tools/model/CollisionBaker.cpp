@@ -25,7 +25,7 @@ void CollisionBaker::Options::describe(core::TypeBuilder<Options>& type) {
 }
 
 std::vector<CollisionBaker::Split> CollisionBaker::bake(const std::filesystem::path& app, std::string_view model, std::string_view output, const Options& options) {
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app);
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app);
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, model);
     const Parser::Description description = Parser(document).parse();
     const std::vector<std::size_t> targets = findTargets(document, description);

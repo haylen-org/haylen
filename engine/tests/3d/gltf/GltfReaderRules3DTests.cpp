@@ -59,7 +59,7 @@ class GltfReaderRules3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] static std::optional<Failure> readPackaged(std::string_view path, GltfLimits3D limits = {}) {
-        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return readPackaged(*files, path, limits);
     }
 
@@ -75,7 +75,7 @@ class GltfReaderRules3DTest : public ::testing::Test {
 
     // The problem of a test file of the package after a change, which a test expects to break one rule.
     [[nodiscard]] static std::optional<Problem> problemOfFile(std::string_view path, const Change& change) {
-        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset(path));
         change(file);
         const std::optional<Failure> found = failure(test::GltfFiles::glb(file), path);
@@ -279,13 +279,13 @@ TEST_F(GltfReaderRules3DTest, RefusesFilesThatMultiplyWhatTheyHold) {
     };
     // clang-format on
 
-    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
     const test::TemporaryDirectory folder;
     const std::vector<std::uint8_t> wood = test::TestFiles::pngImage(4, 4, 0xFF8B5A2B);
     ASSERT_LT(wood.size(), 500U);
     std::filesystem::create_directories(folder.getPath() / "content");
     test::TestFiles::write(folder.getPath() / "content" / "wood.png", wood);
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(folder.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(folder.getPath());
     for (const Case& found : cases) {
         test::GltfFiles::File file = found.limit == "maxFileBytes" ? test::GltfFiles::triangle() : test::GltfFiles::unpack(files->readAsset(found.name));
         EXPECT_EQ(failure(test::GltfFiles::glb(file), found.name, found.limits), std::nullopt) << found.name;
@@ -300,7 +300,7 @@ TEST_F(GltfReaderRules3DTest, RefusesFilesThatMultiplyWhatTheyHold) {
 
 // The primitives of a mesh that share the vertices of one set of accessors, as many exporters write them, count those values once.
 TEST_F(GltfReaderRules3DTest, CountsTheValuesThatPrimitivesShareOnce) {
-    const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
     test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset("character.glb"));
     GltfLimits3D limits;
     while (failure(test::GltfFiles::glb(file), "character.glb", {.maxValueBytes = limits.maxValueBytes / 2}) == std::nullopt) {
@@ -682,7 +682,7 @@ TEST_F(GltfReaderRules3DTest, RefusesDracoDataThatAsksForMoreThanItsFileHolds) {
     attributes.insert(attributes.end(), 1024, 0);
     // clang-format off
     const auto read = [](const std::vector<std::uint8_t>& data) {
-        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         test::GltfFiles::File file = test::GltfFiles::unpack(files->readAsset("mesh-draco.glb"));
         const std::size_t view = file.document["bufferViews"].size();
         file.document["bufferViews"].push_back({{"buffer", 0}, {"byteOffset", file.binary.size()}, {"byteLength", data.size()}});

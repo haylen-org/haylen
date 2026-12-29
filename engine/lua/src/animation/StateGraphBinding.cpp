@@ -88,7 +88,7 @@ int StateGraphBinding::set(lua_State* L) {
         player.setNumber(name, lua::Stack::read<float>(L, 3));
         break;
     case haylen::animation::StateGraph::Kind::Boolean:
-        player.setBoolean(name, lua_toboolean(L, 3) != 0);
+        player.setBool(name, lua_toboolean(L, 3) != 0);
         break;
     case haylen::animation::StateGraph::Kind::Trigger:
         if (lua_toboolean(L, 3) != 0) {
@@ -121,7 +121,7 @@ int StateGraphBinding::get(lua_State* L) {
         break;
     case haylen::animation::StateGraph::Kind::Boolean:
     case haylen::animation::StateGraph::Kind::Trigger:
-        lua::Stack::push(L, parameter->kind == haylen::animation::StateGraph::Kind::Boolean ? player.getBoolean(name) : false);
+        lua::Stack::push(L, parameter->kind == haylen::animation::StateGraph::Kind::Boolean ? player.getBool(name) : false);
         break;
     }
 

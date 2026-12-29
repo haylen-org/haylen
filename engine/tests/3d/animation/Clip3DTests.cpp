@@ -22,7 +22,7 @@ namespace haylen::animation3d {
 class Clip3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static gltf::GltfDocument3D read(std::string_view path) {
-        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return gltf::GltfReader3D::read(*files, path);
     }
 

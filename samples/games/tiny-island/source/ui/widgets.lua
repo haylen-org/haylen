@@ -8,7 +8,7 @@ local widgets = {}
 
 -- Returns a translation that the UI resolves every frame, so a language change shows at once.
 function widgets.text(key, arguments)
-    return {key = key, args = arguments}
+    return {key = key, arguments = arguments}
 end
 
 function widgets.button(id, key, action, options)

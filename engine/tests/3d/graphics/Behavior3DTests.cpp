@@ -114,7 +114,7 @@ class Behavior3DTest : public ::testing::Test {
 
     // A test file with a graph that does nothing, so the app reaches its objects by their pointers.
     [[nodiscard]] static test::GltfFiles::File withStillGraph(const std::string& path) {
-        test::GltfFiles::File file = test::GltfFiles::unpack(io::Package::openDirectory(test::GltfFiles::getFolder())->read("content/" + path));
+        test::GltfFiles::File file = test::GltfFiles::unpack(io::Package::openFolder(test::GltfFiles::getFolder())->read("content/" + path));
         file.document["extensionsUsed"].push_back("KHR_interactivity");
         file.document["extensions"]["KHR_interactivity"]["graphs"] = core::Json::array({core::Json{{"name", "still"}}});
         return file;

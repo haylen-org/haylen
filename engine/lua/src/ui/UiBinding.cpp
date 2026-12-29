@@ -1553,7 +1553,7 @@ int UiBinding::scaleMode(lua_State* L) {
 
 int UiBinding::setScale(lua_State* L) {
     const auto factor = lua::Stack::read<float>(L, 1);
-    if (!(factor >= haylen::ui::Scaling::kMinimumFactor && factor <= haylen::ui::Scaling::kMaximumFactor)) {
+    if (!(factor >= haylen::ui::Scaling::kMinFactor && factor <= haylen::ui::Scaling::kMaxFactor)) {
         throw std::runtime_error("The UI scale must be from 0.25 to 4.");
     }
 

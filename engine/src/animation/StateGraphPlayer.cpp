@@ -157,7 +157,7 @@ void StateGraphPlayer::setNumber(std::string_view name, float value) {
     values[slot] = value;
 }
 
-void StateGraphPlayer::setBoolean(std::string_view name, bool value) {
+void StateGraphPlayer::setBool(std::string_view name, bool value) {
     values[find(name, StateGraph::Kind::Boolean).slot] = value ? 1.0F : 0.0F;
 }
 
@@ -179,7 +179,7 @@ float StateGraphPlayer::getNumber(std::string_view name) const {
     return values[find(name, StateGraph::Kind::Number).slot];
 }
 
-bool StateGraphPlayer::getBoolean(std::string_view name) const {
+bool StateGraphPlayer::getBool(std::string_view name) const {
     return values[find(name, StateGraph::Kind::Boolean).slot] != 0.0F;
 }
 

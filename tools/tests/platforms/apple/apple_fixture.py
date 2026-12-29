@@ -142,7 +142,7 @@ class AppleFixture:
             "version": "1.0.0",
             "category": "game",
             "kind": "cpp",
-            "cpp": {"sources": ["src"], "includeDirectories": ["include"], "definitions": ["GAME=1"]},
+            "cpp": {"sources": ["src"], "includeFolders": ["include"], "definitions": ["GAME=1"]},
             **document,
         }
         (folder / AppManifest.FILE).write_text(json.dumps(manifest, indent=4), encoding="utf-8")

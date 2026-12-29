@@ -67,7 +67,7 @@ class BooleanBakerTest : public ::testing::Test {
 TEST_F(BooleanBakerTest, CutsADoorIntoTheWallThatTakesTheResult) {
     ASSERT_EQ(bake({"--node", "Wall", "--with", "Door", "--operation", "subtract", "--output", "models/open.glb"}), 0) << errors.str();
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "models/open.glb");
     ASSERT_TRUE(document.nodes[1].mesh.has_value());
     EXPECT_NE(document.nodes[1].mesh, document.nodes[3].mesh);

@@ -27,7 +27,7 @@ void BooleanBaker::Options::describe(core::TypeBuilder<Options>& type) {
 }
 
 BooleanBaker::Result BooleanBaker::bake(const Request& request) {
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(request.app);
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     const std::size_t target = findNode(document, request.node);
     const std::size_t other = findNode(document, request.with);

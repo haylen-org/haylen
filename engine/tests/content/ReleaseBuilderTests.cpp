@@ -92,7 +92,7 @@ class ReleaseBuilderTest : public ::testing::Test {
     }
 
     [[nodiscard]] std::unique_ptr<io::Package> open(const std::string& name) const {
-        return fixture.open(io::Package::openDirectory(directory.getPath() / name));
+        return fixture.open(io::Package::openFolder(directory.getPath() / name));
     }
 
     test::ReleaseFixture fixture{std::make_shared<test::MarkingModuleCompiler>()};
@@ -117,7 +117,7 @@ TEST_F(ReleaseBuilderTest, ReleasesOnlyThePackageOfTheApp) {
     app.write("platform/android/keystore/release.properties", "alias=upload");
     app.write("content/.DS_Store", "finder");
     app.write("notes.txt", "notes");
-    static_cast<void>(build(*io::Package::openDirectory(app.getPath()), "release"));
+    static_cast<void>(build(*io::Package::openFolder(app.getPath()), "release"));
 
     const std::unique_ptr<io::Package> release = open("release");
     EXPECT_EQ(release->list(""), (std::vector<std::string>{"content/data/config.json", "content/world/terrain.bin", "haylen-asset-ids.json", "haylen-shaders/mesh3d.shader", "haylen.json", "plugins/ads/content/banner.png", "plugins/ads/plugin.json", "plugins/ads/source/init.lua", "source/main.lua"}));
@@ -140,7 +140,7 @@ TEST_F(ReleaseBuilderTest, CompilesTheModulesWithItsCompiler) {
     const VerifyingKey trusted = fixture.getSigningKey().getVerifyingKey();
     Compatibility compatibility = fixture.getCompatibility();
     compatibility.moduleAbi = "marked-2";
-    EXPECT_THROW(static_cast<void>(ReleasePackage::open(io::Package::openDirectory(directory.getPath() / "compiled"), fixture.getKeys(), std::span(&trusted, 1), compatibility)), Error);
+    EXPECT_THROW(static_cast<void>(ReleasePackage::open(io::Package::openFolder(directory.getPath() / "compiled"), fixture.getKeys(), std::span(&trusted, 1), compatibility)), Error);
 }
 
 // The code that the compiler of a language runtime wrote under the source folder of the app reaches the release encrypted as it is, marked as compiled code, while the same suffix elsewhere stays data.

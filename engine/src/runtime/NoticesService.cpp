@@ -12,7 +12,7 @@ namespace haylen::platform {
 NoticesService::NoticesService(Open opener) : open(std::move(opener)) {}
 
 void NoticesService::setFolder(const std::filesystem::path& folder) {
-    std::shared_ptr<io::Package> opened = io::Package::openDirectory(folder);
+    std::shared_ptr<io::Package> opened = io::Package::openFolder(folder);
     const std::scoped_lock lock(mutex);
     files = std::move(opened);
 }

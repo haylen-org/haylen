@@ -360,7 +360,7 @@ TEST_F(Animator2DTest, CrossfadesTheTransitionsOfAStateGraph) {
     EXPECT_NEAR(boneOf(animator, "upper").rotation, kQuarterTurn * 0.75F, 1e-3F);
 
     // Two thirds of the way through the fade the wave, which reached 0.58, keeps a third of the arm, and its event passes unheard.
-    player.setBoolean("lifting", true);
+    player.setBool("lifting", true);
     player.update(0.0F);
     EXPECT_EQ(animator.getClip(), "lift");
     app.frames(20, 1.0 / 60.0);
@@ -455,7 +455,7 @@ TEST_F(Animator2DTest, FollowsTheCurveOfAFadeAndLetsGoOfAClipThatEndsWithoutHold
     const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "wave", "states": {"wave": {"clip": "wave"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "wave", "to": "lift", "when": "lifting", "fade": 0.5, "curve": "quadIn"}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator));
     app.frames(15, 1.0 / 60.0);
-    player.setBoolean("lifting", true);
+    player.setBool("lifting", true);
     player.update(0.0F);
     app.frames(20, 1.0 / 60.0);
     const float lift = 4.0F / 9.0F;
@@ -477,7 +477,7 @@ TEST_F(Animator2DTest, PlaysTheStatesOfAGraphOnALayer) {
     animator.addLayer("body", {.clip = "wave", .weight = 1.0F});
     const auto graph = std::make_shared<animation::StateGraph>(animation::StateGraph::parse(core::JsonReader(core::Json::parse(R"({"parameters": {"lifting": false}, "initial": "rest", "states": {"rest": {"clip": "flap"}, "lift": {"clip": "lift"}}, "transitions": [{"from": "rest", "to": "lift", "when": "lifting", "fade": 0.25}]})"), "graph.animgraph")));
     animation::StateGraphPlayer player(graph, std::make_shared<Animator2D::StateGraphTarget>(animator, "body"));
-    player.setBoolean("lifting", true);
+    player.setBool("lifting", true);
     player.update(0.0F);
     app.frames(45, 1.0 / 60.0);
 

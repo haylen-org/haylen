@@ -221,7 +221,7 @@ TEST_F(GuiTest, ReplacesChildrenWithinTheLimitsOfTheGui) {
 TEST_F(GuiTest, ReadsPropertyValuesStrictly) {
     // clang-format off
     Gui sample = gui(R"({"kind": "column", "children": [
-        {"kind": "label", "id": "count", "text": 42, "width": "auto", "minWidth": 10, "align": "center", "tooltip": {"key": "hint", "args": {"n": 1}}},
+        {"kind": "label", "id": "count", "text": 42, "width": "auto", "minWidth": 10, "align": "center", "tooltip": {"key": "hint", "arguments": {"n": 1}}},
         {"kind": "column", "id": "padded", "padding": [4, 8], "gap": 2, "justify": "spaceBetween"},
         {"kind": "divider", "id": "line", "color": "borderStrong"},
         {"kind": "label", "id": "outlined", "outline": "#FF000000", "outlineWidth": 3},
@@ -248,7 +248,7 @@ TEST_F(GuiTest, ReadsPropertyValuesStrictly) {
     EXPECT_NE(invalid(R"({"kind": "label", "gradient": {"stops": ["#FFFFFFFF", "#FF000000"]}})").find("lists its stops as pairs of an offset and a color"), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "label", "gradient": {"colors": ["#FFFFFFFF"], "angle": "up"}})").find("needs an angle in radians."), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "label", "text": ["a"]})").find("The property \"text\" of a \"label\" must be text"), std::string::npos);
-    EXPECT_NE(invalid(R"({"kind": "label", "text": {"args": {}}})").find("needs a translation key"), std::string::npos);
+    EXPECT_NE(invalid(R"({"kind": "label", "text": {"arguments": {}}})").find("needs a translation key"), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "column", "padding": [1, 2, 3]})").find("one, two or four non-negative numbers"), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "grid", "columns": 1.5})").find("The property \"columns\" of a \"grid\" must be a whole number."), std::string::npos);
     EXPECT_NE(invalid(R"({"kind": "grid", "columns": 0})").find("The property \"columns\" of a \"grid\" must be from 1 to 64."), std::string::npos);

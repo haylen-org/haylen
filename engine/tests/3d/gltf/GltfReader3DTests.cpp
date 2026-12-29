@@ -32,7 +32,7 @@ class GltfReader3DTest : public ::testing::Test {
     static inline const graphics::ImageDecoders kDecoders{};
 
     [[nodiscard]] static const io::Package& package() {
-        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return *files;
     }
 
@@ -132,7 +132,7 @@ TEST_F(GltfReader3DTest, ReadsTheSameModelFromFilesBesideItAndFromDataUris) {
 
 // The binary chunk of a GLB file in a package streams in by range, so the reader reads the header, the JSON and the buffer and never the whole file twice.
 TEST_F(GltfReader3DTest, ReadsTheBinaryChunkOfAGlbFileByRange) {
-    auto counting = std::make_shared<test::CountingPackage>(std::shared_ptr<const io::Package>(io::Package::openDirectory(test::GltfFiles::getFolder())));
+    auto counting = std::make_shared<test::CountingPackage>(std::shared_ptr<const io::Package>(io::Package::openFolder(test::GltfFiles::getFolder())));
     const GltfDocument3D document = GltfReader3D::read(*counting, "cube.glb");
     EXPECT_LE(counting->getReadBytes(), package().getAssetSize("cube.glb") + 4);
     EXPECT_EQ(counting->getOpenReaders(), 0U);

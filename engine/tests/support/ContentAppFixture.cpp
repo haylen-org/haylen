@@ -95,7 +95,7 @@ void ContentAppFixture::shipExpansion() {
 }
 
 void ContentAppFixture::run(const std::filesystem::path& folder) {
-    run(io::Package::openDirectory(folder));
+    run(io::Package::openFolder(folder));
 }
 
 void ContentAppFixture::stop() {

@@ -282,7 +282,7 @@ TEST_F(PhysicsFracture3DTest, GivesThePiecesTheFlagsOfTheirBody) {
 }
 
 TEST_F(PhysicsFracture3DTest, ReadsThePiecesThatABakeWroteIntoAGltfFile) {
-    core::Json json = core::Json::parse(io::Package::openDirectory(test::GltfFiles::getFolder())->readAssetText("physics.gltf"));
+    core::Json json = core::Json::parse(io::Package::openFolder(test::GltfFiles::getFolder())->readAssetText("physics.gltf"));
     const std::size_t crate = 10;
     const std::size_t first = json["nodes"].size();
     for (const float x : {-0.3F, 0.3F}) {

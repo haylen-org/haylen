@@ -22,7 +22,7 @@ namespace haylen::animation3d {
 class MorphTargets3DTest : public ::testing::Test {
   protected:
     [[nodiscard]] static gltf::GltfDocument3D quad() {
-        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return gltf::GltfReader3D::read(*files, "morph.glb");
     }
 
@@ -92,7 +92,7 @@ TEST_F(MorphTargets3DTest, RefusesWeightsAndTargetsPastTheirLimits) {
 
 // The names of the targets are extras of a file, so a file may give two of them one name, which finds the first.
 TEST_F(MorphTargets3DTest, FindsTheFirstOfTwoTargetsOfAFileWithOneName) {
-    static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+    static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
     const MorphTargets3D targets = MorphTargets3D::fromGltf(gltf::GltfReader3D::read(*files, "morph-duplicate-names.glb"), 0, 0);
     ASSERT_EQ(targets.getTargetCount(), 2U);
     EXPECT_EQ(targets.getTargets()[1].name, "Smile");

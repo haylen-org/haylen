@@ -20,18 +20,18 @@ bool Manifest::isValidName(std::string_view name) noexcept {
 }
 
 bool Manifest::isSource(std::string_view path) noexcept {
-    if (io::Path::isInside(path, io::Path::kSourceDirectory)) {
+    if (io::Path::isInside(path, io::Path::kSourceFolder)) {
         return true;
     }
 
     // The sources of a plugin live under `plugins/<id>/source`.
-    if (!io::Path::isInside(path, io::Path::kPluginsDirectory)) {
+    if (!io::Path::isInside(path, io::Path::kPluginsFolder)) {
         return false;
     }
 
-    const std::string_view plugin = path.substr(io::Path::kPluginsDirectory.size() + 1);
+    const std::string_view plugin = path.substr(io::Path::kPluginsFolder.size() + 1);
     const std::size_t slash = plugin.find('/');
-    return slash != std::string_view::npos && io::Path::isInside(plugin.substr(slash + 1), io::Path::kSourceDirectory);
+    return slash != std::string_view::npos && io::Path::isInside(plugin.substr(slash + 1), io::Path::kSourceFolder);
 }
 
 bool Manifest::belongsToDomain(std::string_view path, Domain domain) noexcept {
@@ -39,8 +39,8 @@ bool Manifest::belongsToDomain(std::string_view path, Domain domain) noexcept {
         return io::Path::isContent(path);
     }
 
-    const bool plugin = io::Path::isInside(path, io::Path::kPluginsDirectory) && !io::Path::isContent(path);
-    return path == io::Path::kAppConfigFile || path == io::Path::kAssetIdsFile || io::Path::isInside(path, io::Path::kSourceDirectory) || io::Path::isInside(path, io::Path::kShadersDirectory) || plugin;
+    const bool plugin = io::Path::isInside(path, io::Path::kPluginsFolder) && !io::Path::isContent(path);
+    return path == io::Path::kAppConfigFile || path == io::Path::kAssetIdsFile || io::Path::isInside(path, io::Path::kSourceFolder) || io::Path::isInside(path, io::Path::kShadersFolder) || plugin;
 }
 
 Manifest Manifest::read(std::vector<std::uint8_t> file, std::span<const VerifyingKey> trustedKeys) {
@@ -177,7 +177,7 @@ void Manifest::checkFiles(const Catalog& catalog) const {
         }
 
         // The code of a language runtime lies in the source folder of the app, never in a plugin.
-        if (file.kind == Catalog::Kind::CompiledCode && (envelope.domain != Domain::App || !io::Path::isInside(file.path, io::Path::kSourceDirectory))) {
+        if (file.kind == Catalog::Kind::CompiledCode && (envelope.domain != Domain::App || !io::Path::isInside(file.path, io::Path::kSourceFolder))) {
             throw Error(Error::Code::CorruptCatalog, "The catalog of the manifest \"" + id.toHex() + "\" is damaged or was not made by this version of Haylen.");
         }
     }

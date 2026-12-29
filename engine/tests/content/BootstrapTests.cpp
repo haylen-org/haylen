@@ -224,7 +224,7 @@ TEST_F(BootstrapTest, OpensTheReleaseOfItsApp) {
     const auto plain = std::make_shared<io::MemoryPackage>("plain", std::map<std::string, std::vector<std::uint8_t>>{{"haylen.json", test::TestFiles::bytes("{}")}});
     EXPECT_EQ(BundledPackage::open(plain, nullptr), plain);
     const Bootstrap bootstrap = makeBootstrap();
-    const std::shared_ptr<io::Package> folder = io::Package::openDirectory(release.getFolder());
+    const std::shared_ptr<io::Package> folder = io::Package::openFolder(release.getFolder());
     EXPECT_TRUE(BundledPackage::open(folder, &bootstrap)->isModuleBytecode("source/main.lua"));
 }
 
@@ -234,7 +234,7 @@ TEST_F(BootstrapTest, OpensItsStoreInTheFilesThatAPortGives) {
     std::string openedFor;
     const Bootstrap bootstrap = makeBootstrap();
     // clang-format off
-    const std::shared_ptr<io::Package> package = BundledPackage::open(io::Package::openDirectory(release.getFolder()), &bootstrap, [&](std::string_view identifier) {
+    const std::shared_ptr<io::Package> package = BundledPackage::open(io::Package::openFolder(release.getFolder()), &bootstrap, [&](std::string_view identifier) {
         openedFor = identifier;
         return std::make_unique<MemoryStoreFiles>(storage);
     });
@@ -261,7 +261,7 @@ TEST_F(BootstrapTest, RefusesPlainFilesInThePlaceOfItsRelease) {
 }
 
 TEST_F(BootstrapTest, RefusesReleasesItHasNoKeysFor) {
-    expectCode(Error::Code::KeyUnavailable, [&] { static_cast<void>(BundledPackage::open(io::Package::openDirectory(release.getFolder()), nullptr)); });
+    expectCode(Error::Code::KeyUnavailable, [&] { static_cast<void>(BundledPackage::open(io::Package::openFolder(release.getFolder()), nullptr)); });
 
     Bootstrap damaged = makeBootstrap();
     EmbeddedKeyProvider::SealedKey sealed = EmbeddedKeyProvider::seal(getKeyId(), test::ReleaseFixture::makeKey(1));

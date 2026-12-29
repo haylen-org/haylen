@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `05cc8b2ff5e0c99b8e3a4791012d1b50bca7106582d7f0a9c34d114b3022906b`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `cc2444f455c379520bf8354496b7c9079ee87a647cc71aee4bb8156505251bec`.
 #pragma once
 
 #include <cstdint>
@@ -40,7 +40,7 @@ class PackageProvider {
         return {};
     }
 
-    virtual void list(std::string_view directory, HaylenSink files) = 0;
+    virtual void list(std::string_view folder, HaylenSink files) = 0;
     [[nodiscard]] virtual bool exists(std::string_view path) = 0;
     [[nodiscard]] virtual std::uint64_t getSize(std::string_view path) = 0;
     [[nodiscard]] virtual PackageReaderClient open(std::string_view path) = 0;
@@ -50,8 +50,8 @@ class PackageProvider {
     PackageProvider() = default;
 
   private:
-    static HaylenResult listEntry(void* self, HaylenString directory, HaylenSink files, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, [&] { static_cast<PackageProvider*>(self)->list(haylen::core::ContractValues::fromC(directory), files); });
+    static HaylenResult listEntry(void* self, HaylenString folder, HaylenSink files, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<PackageProvider*>(self)->list(haylen::core::ContractValues::fromC(folder), files); });
     }
 
     static HaylenResult existsEntry(void* self, HaylenString path, bool* result, HaylenError* error) noexcept {

@@ -40,7 +40,7 @@ core::Json PropertyWriter::toJson(const TextValue& value) {
 
     core::Json translation{{"key", value.key}};
     if (!value.arguments.isNil() && !value.arguments.getKeys().empty()) {
-        translation["args"] = core::VariantJson::toJson(value.arguments);
+        translation["arguments"] = core::VariantJson::toJson(value.arguments);
     }
 
     return translation;

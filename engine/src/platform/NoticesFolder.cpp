@@ -16,7 +16,7 @@ std::shared_ptr<io::Package> NoticesFolder::open() {
         throw std::runtime_error("This app ships without the notices of its libraries, the folder \"licenses\" that \"haylen app build\" places in every app. Build the app again with it.");
     }
 
-    return io::Package::openDirectory(*folder);
+    return io::Package::openFolder(*folder);
 }
 
 std::optional<std::filesystem::path> NoticesFolder::find(const std::filesystem::path& folder) {

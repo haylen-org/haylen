@@ -211,7 +211,7 @@ void ReleasePackage::addPackFolder(const std::filesystem::path& folder) {
 
     {
         std::scoped_lock lock(packs->mutex);
-        packs->folders.push_back(io::Package::openDirectory(folder));
+        packs->folders.push_back(io::Package::openFolder(folder));
     }
 
     // The shards that were missing before may be in the new folder, and the content shipped with the app shares the shard files with downloaded content.

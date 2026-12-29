@@ -140,7 +140,7 @@ debug.addCommand('trace', function(frames)
         print('The trace holds ' .. trace.spans .. ' spans in ' .. trace.path .. '.')
     end)
     return 'Recording ' .. frames .. ' frames.'
-end, {help = 'Records a trace of the next frames.', args = {'integer'}})
+end, {help = 'Records a trace of the next frames.', parameters = {'integer'}})
 ```
 
 ## Debug drawings
@@ -432,11 +432,11 @@ function Shop:enter()
     debug.addCommand('coins', function(amount)
         self.coins = self.coins + amount
         return 'The player has ' .. self.coins .. ' coins.'
-    end, {help = 'Gives the player coins.', args = {'integer'}, owner = self})
+    end, {help = 'Gives the player coins.', parameters = {'integer'}, owner = self})
 
     debug.addCommand('unlock', function(item, everything)
         return everything and 'Every item is unlocked.' or ('The item ' .. item .. ' is unlocked.')
-    end, {help = 'Unlocks an item of the shop.', args = {'string', 'boolean?'}, owner = self})
+    end, {help = 'Unlocks an item of the shop.', parameters = {'string', 'boolean?'}, owner = self})
 end
 
 scene.push(Shop)

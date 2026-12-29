@@ -37,7 +37,7 @@ ImpostorBaker::Result ImpostorBaker::bake(const Request& request) {
     }
 
     const std::filesystem::path output = placeOutput(request);
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(request.app);
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     const graphics3d::ModelData3D data = graphics3d::ModelData3D::fromGltfWithoutImages(document);
     const ModelSurfaces model(document, data, request.node);

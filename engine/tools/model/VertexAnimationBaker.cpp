@@ -25,7 +25,7 @@ void VertexAnimationBaker::Options::describe(core::TypeBuilder<Options>& type) {
 }
 
 VertexAnimationBaker::Result VertexAnimationBaker::bake(const Request& request) {
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(request.app);
     const graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(gltf::GltfReader3D::read(*package, request.model));
 
     graphics3d::VertexAnimationBaker3D::Options options{.node = request.node, .clips = request.clips, .heldClips = request.heldClips, .framesPerSecond = request.options.framesPerSecond, .tangents = request.options.tangents};

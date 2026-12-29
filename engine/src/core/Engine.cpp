@@ -162,7 +162,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
         current.storage = std::make_unique<storage::UserStorage>(*current.jobs, std::filesystem::path{}, std::function<void()>{}, std::string(kNoIdentityRefusal));
     } else {
         const platform::UserDataClient userData = platform::RuntimeServices::require<platform::UserDataClient>(current.services);
-        const std::string_view directory = userData.getDirectory(current.config.identifier);
+        const std::string_view directory = userData.getFolder(current.config.identifier);
         const std::filesystem::path folder(std::u8string(directory.begin(), directory.end()));
         current.storage = std::make_unique<storage::UserStorage>(*current.jobs, folder, [userData] { userData.persist(); }, std::string(userData.getRefusal()));
     }

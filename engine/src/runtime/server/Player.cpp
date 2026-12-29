@@ -201,9 +201,9 @@ std::shared_ptr<io::Package> Player::openBundledPackage(const std::filesystem::p
         return io::Package::open(*folder / "app.zip");
     }
 
-    std::shared_ptr<io::Package> files = io::Package::openDirectory(*folder / "app");
+    std::shared_ptr<io::Package> files = io::Package::openFolder(*folder / "app");
     if (std::filesystem::is_directory(*folder / "packs")) {
-        files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openDirectory(*folder / "packs")});
+        files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openFolder(*folder / "packs")});
     }
 
     // clang-format off

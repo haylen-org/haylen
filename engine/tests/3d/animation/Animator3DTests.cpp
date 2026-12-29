@@ -865,7 +865,7 @@ TEST_F(Animator3DTest, CrossfadesTheTransitionsOfAStateGraph) {
     EXPECT_NEAR(hinge.getPosition().y, 0.25F, 1e-3F);
 
     // Two thirds of the way through the fade the opening, which reached 0.58, keeps a third of the hinge, and its event passes unheard.
-    player.setBoolean("closing", true);
+    player.setBool("closing", true);
     player.update(0.0F);
     EXPECT_EQ(animator.getClip(), "shut");
     app.frames(20, 1.0 / 60.0);

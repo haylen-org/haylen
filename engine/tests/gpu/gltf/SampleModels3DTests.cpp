@@ -43,7 +43,7 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
 
     // The model and the variant of a file, such as `Avocado_glTF_Binary`, in the letters that the name of a test may hold.
     [[nodiscard]] static std::string nameFile(const ::testing::TestParamInfo<std::string>& info) {
-        std::string name(io::Path::directory(info.param).substr(kModels.size() + 1));
+        std::string name(io::Path::folder(info.param).substr(kModels.size() + 1));
         std::ranges::replace_if(name, [](char letter) { return std::isalnum(static_cast<unsigned char>(letter)) == 0; }, '_');
         return name;
     }
@@ -92,7 +92,7 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
             throw std::runtime_error("The variable \"HAYLEN_GLTF_SAMPLES\" names no folder of the sample models of glTF. Run the tests with \"haylen engine test --gltf\", which downloads them.");
         }
 
-        return io::Package::openDirectory(std::filesystem::path(folder));
+        return io::Package::openFolder(std::filesystem::path(folder));
     }
 
     // The list of the refused models, which the command reads too, since it prepares none of them.
@@ -147,7 +147,7 @@ class SampleModels3DTest : public ::testing::TestWithParam<std::string> {
 
     // Writes a file into a folder of the output at the path of the sample, whose folders tell the model and the variant.
     static void keep(std::span<const std::uint8_t> bytes, std::string_view folder, const std::string& sample, std::string_view name) {
-        const std::u8string directory(sample.begin(), sample.begin() + static_cast<std::ptrdiff_t>(io::Path::directory(sample).size()));
+        const std::u8string directory(sample.begin(), sample.begin() + static_cast<std::ptrdiff_t>(io::Path::folder(sample).size()));
         const std::filesystem::path path = test::TestPaths::getGltfTestOutput() / folder / directory / name;
         std::filesystem::create_directories(path.parent_path());
         test::TestFiles::write(path, bytes);

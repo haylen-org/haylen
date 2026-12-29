@@ -21,7 +21,7 @@ TEST_F(SdkShadersTest, FindsTheShadersNextToTheFolderOfThePlayer) {
     sdk.write("bin/haylen", "player");
     EXPECT_EQ(SdkShaders::find(sdk.getPath() / "bin"), std::nullopt);
 
-    sdk.write("share/haylen/shaders/" + std::string(io::Path::kShadersDirectory) + "/mesh3d.shader", "shader");
+    sdk.write("share/haylen/shaders/" + std::string(io::Path::kShadersFolder) + "/mesh3d.shader", "shader");
     const std::optional<std::filesystem::path> found = SdkShaders::find(sdk.getPath() / "bin");
     ASSERT_TRUE(found.has_value());
     EXPECT_EQ(*found, sdk.getPath() / "share" / "haylen" / "shaders");

@@ -128,7 +128,7 @@ std::unique_ptr<io::MemoryPackage> ReleaseBuilder::compileModules(const io::Pack
         if (Manifest::isSource(input.path) && io::Path::extension(input.path) == compiler.getExtension()) {
             bytes = compiler.compile({reinterpret_cast<const char*>(bytes.data()), bytes.size()}, input.path);
             input.kind = Catalog::Kind::ModuleBytecode;
-        } else if (io::Path::isInside(input.path, io::Path::kSourceDirectory) && std::ranges::find(compiledCode, io::Path::extension(input.path)) != compiledCode.end()) {
+        } else if (io::Path::isInside(input.path, io::Path::kSourceFolder) && std::ranges::find(compiledCode, io::Path::extension(input.path)) != compiledCode.end()) {
             input.kind = Catalog::Kind::CompiledCode;
         }
 
@@ -141,23 +141,23 @@ std::unique_ptr<io::MemoryPackage> ReleaseBuilder::compileModules(const io::Pack
 std::vector<ContentBuilder::Input> ReleaseBuilder::listFiles(const io::Package& app, const core::AppConfig& config, Manifest::Domain domain) {
     std::vector<std::string> paths;
     if (domain == Manifest::Domain::Content) {
-        paths = app.list(io::Path::kContentDirectory);
+        paths = app.list(io::Path::kContentFolder);
         for (const auto& [id, plugin] : config.plugins) {
-            std::vector<std::string> assets = app.list(io::Path::plugin(id, io::Path::kContentDirectory));
+            std::vector<std::string> assets = app.list(io::Path::plugin(id, io::Path::kContentFolder));
             paths.insert(paths.end(), std::make_move_iterator(assets.begin()), std::make_move_iterator(assets.end()));
         }
     } else {
-        paths = app.list(io::Path::kSourceDirectory);
+        paths = app.list(io::Path::kSourceFolder);
         paths.emplace_back(io::Path::kAppConfigFile);
         if (app.exists(io::Path::kAssetIdsFile)) {
             paths.emplace_back(io::Path::kAssetIdsFile);
         }
 
-        std::vector<std::string> shaders = app.list(io::Path::kShadersDirectory);
+        std::vector<std::string> shaders = app.list(io::Path::kShadersFolder);
         paths.insert(paths.end(), std::make_move_iterator(shaders.begin()), std::make_move_iterator(shaders.end()));
         for (const auto& [id, plugin] : config.plugins) {
             paths.push_back(io::Path::plugin(id, io::Path::kPluginManifestFile));
-            std::vector<std::string> sources = app.list(io::Path::plugin(id, io::Path::kSourceDirectory));
+            std::vector<std::string> sources = app.list(io::Path::plugin(id, io::Path::kSourceFolder));
             paths.insert(paths.end(), std::make_move_iterator(sources.begin()), std::make_move_iterator(sources.end()));
         }
     }

@@ -40,7 +40,7 @@ void Tiled2DBinding::setString(lua_State* L, const char* key, std::string_view v
     lua_setfield(L, -2, key);
 }
 
-void Tiled2DBinding::setBoolean(lua_State* L, const char* key, bool value) {
+void Tiled2DBinding::setBool(lua_State* L, const char* key, bool value) {
     lua_pushboolean(L, value ? 1 : 0);
     lua_setfield(L, -2, key);
 }
@@ -122,7 +122,7 @@ void Tiled2DBinding::pushObject(lua_State* L, const haylen::tiled::Object2D& obj
     setNumber(L, "width", object.size.x);
     setNumber(L, "height", object.size.y);
     setNumber(L, "rotation", object.rotation);
-    setBoolean(L, "visible", object.visible);
+    setBool(L, "visible", object.visible);
     setNumber(L, "opacity", object.opacity);
     setString(L, "shape", haylen::core::EnumNames<haylen::tiled::Object2D::Shape>::name(object.shape));
     setInteger(L, "gid", object.gid);
@@ -135,14 +135,14 @@ void Tiled2DBinding::pushObject(lua_State* L, const haylen::tiled::Object2D& obj
         setString(L, "text", object.text.text);
         setString(L, "fontFamily", object.text.fontFamily);
         setNumber(L, "pixelSize", object.text.pixelSize);
-        setBoolean(L, "wrap", object.text.wrap);
+        setBool(L, "wrap", object.text.wrap);
         lua::Stack::push(L, object.text.color);
         lua_setfield(L, -2, "color");
-        setBoolean(L, "bold", object.text.bold);
-        setBoolean(L, "italic", object.text.italic);
-        setBoolean(L, "underline", object.text.underline);
-        setBoolean(L, "strikeout", object.text.strikeout);
-        setBoolean(L, "kerning", object.text.kerning);
+        setBool(L, "bold", object.text.bold);
+        setBool(L, "italic", object.text.italic);
+        setBool(L, "underline", object.text.underline);
+        setBool(L, "strikeout", object.text.strikeout);
+        setBool(L, "kerning", object.text.kerning);
         setString(L, "horizontalAlign", haylen::core::EnumNames<haylen::tiled::Object2D::HorizontalAlign>::name(object.text.horizontalAlign));
         setString(L, "verticalAlign", haylen::core::EnumNames<haylen::tiled::Object2D::VerticalAlign>::name(object.text.verticalAlign));
         lua_setfield(L, -2, "text");
@@ -180,7 +180,7 @@ void Tiled2DBinding::pushLayer(lua_State* L, const haylen::tiled::Layer2D& layer
     setString(L, "name", layer.name);
     setString(L, "type", layer.type);
     setString(L, "kind", haylen::core::EnumNames<haylen::tiled::Layer2D::Kind>::name(layer.kind));
-    setBoolean(L, "visible", layer.visible);
+    setBool(L, "visible", layer.visible);
     setNumber(L, "opacity", layer.opacity);
     setString(L, "blend", haylen::core::EnumNames<haylen::graphics::BlendMode::Type>::name(layer.blend));
     setNumber(L, "offsetX", layer.offset.x);
@@ -202,13 +202,13 @@ void Tiled2DBinding::pushLayer(lua_State* L, const haylen::tiled::Layer2D& layer
     case haylen::tiled::Layer2D::Kind::Object:
         pushObjects(L, layer.objects);
         lua_setfield(L, -2, "objects");
-        setBoolean(L, "indexDrawOrder", layer.indexDrawOrder);
+        setBool(L, "indexDrawOrder", layer.indexDrawOrder);
         setOptionalColor(L, "color", layer.color);
         break;
     case haylen::tiled::Layer2D::Kind::Image:
         setString(L, "image", layer.image);
-        setBoolean(L, "repeatX", layer.repeatX);
-        setBoolean(L, "repeatY", layer.repeatY);
+        setBool(L, "repeatX", layer.repeatX);
+        setBool(L, "repeatY", layer.repeatY);
         lua::Stack::push(L, layer.imageSize);
         lua_setfield(L, -2, "imageSize");
         setOptionalColor(L, "transparentColor", layer.transparentColor);
@@ -247,18 +247,18 @@ void Tiled2DBinding::pushTileset(lua_State* L, const haylen::tiled::Tileset2D& t
     lua::Stack::push(L, tileset.tileOffset);
     lua_setfield(L, -2, "tileOffset");
     setString(L, "objectAlignment", haylen::core::EnumNames<haylen::tiled::Tileset2D::ObjectAlignment>::name(tileset.objectAlignment));
-    setBoolean(L, "renderGridSize", tileset.renderGridSize);
-    setBoolean(L, "preserveAspect", tileset.preserveAspect);
+    setBool(L, "renderGridSize", tileset.renderGridSize);
+    setBool(L, "preserveAspect", tileset.preserveAspect);
     lua_createtable(L, 0, 3);
     setString(L, "orientation", tileset.grid.isometric ? "isometric" : "orthogonal");
     setNumber(L, "width", tileset.grid.size.x);
     setNumber(L, "height", tileset.grid.size.y);
     lua_setfield(L, -2, "grid");
     lua_createtable(L, 0, 4);
-    setBoolean(L, "flipHorizontal", tileset.transformations.flipHorizontal);
-    setBoolean(L, "flipVertical", tileset.transformations.flipVertical);
-    setBoolean(L, "rotate", tileset.transformations.rotate);
-    setBoolean(L, "preferUntransformed", tileset.transformations.preferUntransformed);
+    setBool(L, "flipHorizontal", tileset.transformations.flipHorizontal);
+    setBool(L, "flipVertical", tileset.transformations.flipVertical);
+    setBool(L, "rotate", tileset.transformations.rotate);
+    setBool(L, "preferUntransformed", tileset.transformations.preferUntransformed);
     lua_setfield(L, -2, "transformations");
     setString(L, "image", tileset.image);
     lua::Stack::push(L, tileset.imageSize);
@@ -460,10 +460,10 @@ int Tiled2DBinding::mapTileInfo(lua_State* L) {
     lua_createtable(L, 0, 13);
     setInteger(L, "id", localId);
     setString(L, "tileset", reference->tileset->name);
-    setBoolean(L, "flipHorizontal", (gid & haylen::tiled::Map2D::kFlipHorizontal) != 0);
-    setBoolean(L, "flipVertical", (gid & haylen::tiled::Map2D::kFlipVertical) != 0);
-    setBoolean(L, "flipDiagonal", (gid & haylen::tiled::Map2D::kFlipDiagonal) != 0);
-    setBoolean(L, "rotateHexagonal", (gid & haylen::tiled::Map2D::kRotateHexagonal) != 0);
+    setBool(L, "flipHorizontal", (gid & haylen::tiled::Map2D::kFlipHorizontal) != 0);
+    setBool(L, "flipVertical", (gid & haylen::tiled::Map2D::kFlipVertical) != 0);
+    setBool(L, "flipDiagonal", (gid & haylen::tiled::Map2D::kFlipDiagonal) != 0);
+    setBool(L, "rotateHexagonal", (gid & haylen::tiled::Map2D::kRotateHexagonal) != 0);
     lua::Stack::push(L, reference->tileset->getSource(localId));
     lua_setfield(L, -2, "source");
     setString(L, "type", tile != nullptr ? tile->type : std::string{});

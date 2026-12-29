@@ -115,7 +115,7 @@ TEST_F(ContentPackTest, StartsWithoutAPackThatIsNotInstalledAndReadsOneThatArriv
     EXPECT_EQ(engine->getAssets().load<std::shared_ptr<const core::Json>>("json", "expansion/island.json")->at("palms"), 7);
 
     // The store installs the pack into the folder of packs next to the app, which the runtime reads with the release.
-    auto files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{io::Package::openDirectory(shipped.getPath() / "app"), io::Package::openDirectory(shipped.getPath() / "packs" / "expansion")});
+    auto files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{io::Package::openFolder(shipped.getPath() / "app"), io::Package::openFolder(shipped.getPath() / "packs" / "expansion")});
     run(files);
     ASSERT_TRUE(frameUntil([this] { return hasStarted(); }));
     EXPECT_TRUE(engine->getContent().isLocal("expansion/island.json"));

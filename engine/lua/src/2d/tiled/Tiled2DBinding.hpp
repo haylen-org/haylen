@@ -64,7 +64,7 @@ class Tiled2DBinding final {
     static void setNumber(lua_State* L, const char* key, double value);
     static void setInteger(lua_State* L, const char* key, lua_Integer value);
     static void setString(lua_State* L, const char* key, std::string_view value);
-    static void setBoolean(lua_State* L, const char* key, bool value);
+    static void setBool(lua_State* L, const char* key, bool value);
     static void setOptionalColor(lua_State* L, const char* key, const std::optional<haylen::math::Color>& color);
 
     // Colors become `Color` values and unset colors become `nil`, lists become sequences of their item values, and class values become nested tables.

@@ -84,7 +84,7 @@ void ScriptedPlugin::addAll(haylen::core::PluginSet& set, const haylen::io::Pack
 }
 
 bool ScriptedPlugin::hasFile(const haylen::io::Package& package, const std::string& id) {
-    return package.exists(haylen::io::Path::plugin(id, haylen::io::Path::kSourceDirectory) + "/plugin.lua");
+    return package.exists(haylen::io::Path::plugin(id, haylen::io::Path::kSourceFolder) + "/plugin.lua");
 }
 
 // The services of the contract that the Lua part provides, wraps and contributes to come from `parts.lua` of the `plugin.json` of the plugin, since the plugin set checks them before any Lua runs.

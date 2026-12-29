@@ -11,7 +11,7 @@
 namespace haylen::platform::apple {
 
 std::vector<PluginList::Plugin> PluginList::read(const std::filesystem::path& folder) {
-    const std::unique_ptr<io::Package> files = io::Package::openDirectory(folder);
+    const std::unique_ptr<io::Package> files = io::Package::openFolder(folder);
     if (!files->exists(kFile)) {
         return {};
     }

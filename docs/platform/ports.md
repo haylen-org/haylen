@@ -204,7 +204,7 @@ The system of a port, which it provides as `haylen.platform.System`, reports the
 Every platform, of the engine or of a port, provides the services of the plugin contract of the capabilities it has, and a capability that it lacks has no provider, so the engine answers in one place for it and an empty implementation never reads as one that worked. The field `provisions` of `port::Process::Runtime` lists them, each made with `port::Provision::of` from a provider of the contract, and its field `openBundledPackage` opens the package that ships with the app. The plugin of the runtime of the port provides them to every plugin. Every port provides `haylen.platform.System`, `haylen.platform.UserData` and `haylen.platform.SystemDisplays`, and `port::Process::start` refuses a runtime without them or without the function that opens its package, and one that provides a service twice or a service that the table marks as provided by the engine, while the client of a capability that the port leaves out answers with the sentence of the description. A port that follows its system, such as its theme or its languages, does so in a plugin of the process, which starts and stops with the process. The platforms of the engine provide their services the same way, so the table is also the map of what each platform offers.
 
 ```cpp
-port::Process::Runtime runtime{.provisions = {}, .openBundledPackage = [] { return io::Package::openDirectory("app"); }};
+port::Process::Runtime runtime{.provisions = {}, .openBundledPackage = [] { return io::Package::openFolder("app"); }};
 runtime.provisions.push_back(port::Provision::of(std::make_shared<ConsoleSystem>()));
 runtime.provisions.push_back(port::Provision::of(std::make_shared<ConsoleUserData>()));
 runtime.provisions.push_back(port::Provision::of(std::make_shared<ConsoleDisplays>()));
@@ -284,7 +284,7 @@ haylen_license(console-codec NAME "Console Codec" SPDX BSD-3-Clause FILES "${CMA
 ```
 
 ```cpp
-runtime.openNotices = [] { return io::Package::openDirectory("licenses"); };
+runtime.openNotices = [] { return io::Package::openFolder("licenses"); };
 ```
 
 ### The audio output of a port

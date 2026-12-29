@@ -49,7 +49,7 @@ void LightmapBaker::Options::describe(core::TypeBuilder<Options>& type) {
 
 LightmapBaker::Result LightmapBaker::bake(const Request& request) {
     checkRequest(request);
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(request.app);
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(request.app);
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, request.model);
     checkSource(document);
     graphics3d::ModelData3D model = graphics3d::ModelData3D::fromGltfWithoutImages(document);

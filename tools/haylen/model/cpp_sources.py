@@ -20,7 +20,7 @@ class CppSources:
     @staticmethod
     def parse(section: dict, folder: Path, origin: str) -> CppSources:
         sources = tuple(folder / str(path) for path in section["sources"])
-        include_directories = tuple(folder / str(path) for path in section.get("includeDirectories", ()))
+        include_directories = tuple(folder / str(path) for path in section.get("includeFolders", ()))
         for path in (*sources, *include_directories):
             if not path.exists():
                 raise InvalidManifestError(f'The "cpp" section of `{origin}` names `{Repository.shown(path)}`, which does not exist.', origin=origin)

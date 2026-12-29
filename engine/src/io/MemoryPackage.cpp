@@ -52,8 +52,8 @@ MemoryPackage::Bytes MemoryPackage::find(std::string_view path) const {
     return found->second;
 }
 
-std::vector<std::string> MemoryPackage::list(std::string_view directory) const {
-    const std::string prefix = Path::normalize(directory);
+std::vector<std::string> MemoryPackage::list(std::string_view folder) const {
+    const std::string prefix = Path::normalize(folder);
     std::vector<std::string> paths;
 
     std::scoped_lock lock(mutex);

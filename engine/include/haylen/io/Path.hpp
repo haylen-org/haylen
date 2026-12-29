@@ -10,15 +10,15 @@ class Path final {
   public:
     // A package holds `haylen.json`, the Lua modules under `source`, the assets under `content` and, for every plugin that `haylen.json` lists, `plugins/<id>/plugin.json` with the Lua modules of the plugin under `plugins/<id>/source` and its assets under `plugins/<id>/content`.
     static constexpr std::string_view kAppConfigFile = "haylen.json";
-    static constexpr std::string_view kSourceDirectory = "source";
-    static constexpr std::string_view kContentDirectory = "content";
+    static constexpr std::string_view kSourceFolder = "source";
+    static constexpr std::string_view kContentFolder = "content";
 
     // The folder of the shader packages of 3D that a package carries, with the variants that the features of 3D of the app keep.
-    static constexpr std::string_view kShadersDirectory = "haylen-shaders";
+    static constexpr std::string_view kShadersFolder = "haylen-shaders";
 
     // The index of the ids of the assets that a package carries, which the tooling writes from the files `<asset>.id` beside the assets.
     static constexpr std::string_view kAssetIdsFile = "haylen-asset-ids.json";
-    static constexpr std::string_view kPluginsDirectory = "plugins";
+    static constexpr std::string_view kPluginsFolder = "plugins";
     static constexpr std::string_view kPluginManifestFile = "plugin.json";
 
     // Normalizes a relative package path to forward slashes without empty or `.` segments. Throws `std::invalid_argument` for absolute paths and paths that leave the root.
@@ -66,9 +66,9 @@ class Path final {
     [[nodiscard]] static std::string lowercaseExtension(std::string_view path);
 
     // Returns the folder of a file, which is empty for a file of the root, such as `@ocean-kit/models` for `@ocean-kit/models/buoy.gltf` and `storage://levels` for `storage://levels/forest.tmj`.
-    [[nodiscard]] static std::string_view directory(std::string_view path) noexcept;
+    [[nodiscard]] static std::string_view folder(std::string_view path) noexcept;
 
-    // Returns the path of a file that another file names by its place beside it, in the folder that `directory` returns: of the package, of the content of a plugin or of the addresses of a file system. Throws `std::invalid_argument` for a path that leaves the package, the content of the plugin, the file system or the server.
+    // Returns the path of a file that another file names by its place beside it, in the folder that `folder` returns: of the package, of the content of a plugin or of the addresses of a file system. Throws `std::invalid_argument` for a path that leaves the package, the content of the plugin, the file system or the server.
     [[nodiscard]] static std::string join(std::string_view folder, std::string_view relative);
 
     // Tells whether a normalized path lies under a normalized folder. Every path lies under the empty root folder.

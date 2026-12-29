@@ -57,7 +57,7 @@ class VertexAnimation3DTest : public ::testing::Test {
     using Track = animation3d::Track3D;
 
     [[nodiscard]] static ModelData3D read(const std::string& path) {
-        const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return ModelData3D::fromGltfWithoutImages(gltf::GltfReader3D::read(*files, path));
     }
 

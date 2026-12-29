@@ -37,7 +37,7 @@ class PhysicsGltf3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] static const std::string& source() {
-        static const std::string text = io::Package::openDirectory(test::GltfFiles::getFolder())->readAssetText("physics.gltf");
+        static const std::string text = io::Package::openFolder(test::GltfFiles::getFolder())->readAssetText("physics.gltf");
         return text;
     }
 

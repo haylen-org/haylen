@@ -253,13 +253,13 @@ A C++ app is an app like any other, whose `haylen.json` names its kind and its s
     "kind": "cpp",
     "cpp": {
         "sources": ["src"],
-        "includeDirectories": ["include"],
+        "includeFolders": ["include"],
         "definitions": ["MY_GAME_TRACE=1"]
     }
 }
 ```
 
-The key `sources` lists the folders and files of C, C++, Objective-C and Objective-C++ sources, relative to the app folder, which define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. The keys `includeDirectories` and `definitions` are optional. Without `--target`, `haylen app run <folder>` builds a C++ app for this machine, with the target `macos`, `windows` or `linux`, and `--target` builds it for any other target, as the [distribution guide](distribution.md) describes.
+The key `sources` lists the folders and files of C, C++, Objective-C and Objective-C++ sources, relative to the app folder, which define `haylen::core::Application::create()` and `haylen::core::Application::configureProcess`. The keys `includeFolders` and `definitions` are optional. Without `--target`, `haylen app run <folder>` builds a C++ app for this machine, with the target `macos`, `windows` or `linux`, and `--target` builds it for any other target, as the [distribution guide](distribution.md) describes.
 
 ```sh
 haylen app new ~/apps/my-game --kind cpp

@@ -56,7 +56,7 @@ class ClipPreparerTest : public ::testing::Test {
     }
 
     [[nodiscard]] gltf::GltfDocument3D read(const std::string& model = "models/walker.glb") const {
-        const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+        const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
         return gltf::GltfReader3D::read(*package, model);
     }
 

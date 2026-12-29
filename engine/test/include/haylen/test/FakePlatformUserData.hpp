@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `534a7810ac6a413d02d54dffbb1bc40160f1ec636e3fd849c3ad17ff93b22521`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `09c54cb391aad948ec33eae0de8db26ef010cbc7486a72ab01aa17e06cb270bb`.
 #pragma once
 
 #include <functional>
@@ -13,8 +13,8 @@ namespace haylen::test {
 class FakePlatformUserData final : public haylen::platform::UserDataProvider {
   public:
     struct Answers {
-        std::function<std::string_view(std::string_view identifier)> getDirectory;
-        std::function<std::string_view(std::string_view identifier)> getCacheDirectory;
+        std::function<std::string_view(std::string_view identifier)> getFolder;
+        std::function<std::string_view(std::string_view identifier)> getCacheFolder;
         std::function<void()> persist;
         std::function<std::string_view()> getRefusal;
     };
@@ -22,18 +22,18 @@ class FakePlatformUserData final : public haylen::platform::UserDataProvider {
     Answers answers;
     std::vector<std::string_view> calls;
 
-    [[nodiscard]] std::string_view getDirectory(std::string_view identifier) override {
-        calls.emplace_back("getDirectory");
-        if (answers.getDirectory) {
-            return answers.getDirectory(identifier);
+    [[nodiscard]] std::string_view getFolder(std::string_view identifier) override {
+        calls.emplace_back("getFolder");
+        if (answers.getFolder) {
+            return answers.getFolder(identifier);
         }
         return {};
     }
 
-    [[nodiscard]] std::string_view getCacheDirectory(std::string_view identifier) override {
-        calls.emplace_back("getCacheDirectory");
-        if (answers.getCacheDirectory) {
-            return answers.getCacheDirectory(identifier);
+    [[nodiscard]] std::string_view getCacheFolder(std::string_view identifier) override {
+        calls.emplace_back("getCacheFolder");
+        if (answers.getCacheFolder) {
+            return answers.getCacheFolder(identifier);
         }
         return {};
     }

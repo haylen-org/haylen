@@ -80,7 +80,7 @@ TEST_F(CollisionBakerTest, SplitsTheMeshOfAMovingColliderIntoHullsThatTheFileKee
     const std::string folder = app.getPath().generic_string();
     ASSERT_EQ(run({"collision", "--app", folder, "--model", "models/boxes.glb", "--max-hulls", "8", "--resolution", "100000"}), 0) << errors.str();
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
     const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, "models/boxes.glb");
     const std::size_t hulls = document.nodes[0].children.size();
     ASSERT_GE(hulls, 3U);
@@ -106,7 +106,7 @@ TEST_F(CollisionBakerTest, SplitsTheMeshOfAMovingColliderIntoHullsThatTheFileKee
 
 TEST_F(CollisionBakerTest, RefusesAFileWithoutAColliderToBakeAndKeepsIt) {
     const std::string folder = app.getPath().generic_string();
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
     const std::vector<std::uint8_t> before = package->readAsset("models/still.glb");
     EXPECT_EQ(run({"collision", "--app", folder, "--model", "models/still.glb"}), 1);
     EXPECT_EQ(errors.str(), "Error: The glTF file \"models/still.glb\" has no collider of a triangle mesh in a body that moves by itself, so it has nothing to bake.\n");

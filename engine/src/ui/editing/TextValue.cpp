@@ -47,11 +47,11 @@ void TextValue::read(const core::Json& value, std::string_view context, TextValu
     }
 
     if (value.is_object()) {
-        core::JsonValidator::requireKnownKeys(value, {"key", "args"}, "\"" + std::string(context) + "\"");
+        core::JsonValidator::requireKnownKeys(value, {"key", "arguments"}, "\"" + std::string(context) + "\"");
         const auto keyField = value.find("key");
-        const auto argumentsField = value.find("args");
+        const auto argumentsField = value.find("arguments");
         if (keyField == value.end() || !keyField->is_string() || keyField->get_ref<const std::string&>().empty() || (argumentsField != value.end() && !argumentsField->is_object())) {
-            throw std::invalid_argument(PropertyReader::describeProperty(context) + " needs a translation key and an optional \"args\" object.");
+            throw std::invalid_argument(PropertyReader::describeProperty(context) + " needs a translation key and an optional \"arguments\" object.");
         }
 
         out.literal.clear();

@@ -158,13 +158,13 @@ class LightmapBakerTest : public ::testing::Test {
     }
 
     [[nodiscard]] Lit read(std::string_view model) const {
-        const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+        const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
         return {.model = graphics3d::ModelData3D::fromGltf(gltf::GltfReader3D::read(*package, model), {}, graphics::ImageDecoders{}, {})};
     }
 
     // The light of the six faces of the one reflection probe of a baked file, four numbers a pixel, times its intensity.
     [[nodiscard]] std::array<std::vector<float>, 6> readReflection(std::string_view model) const {
-        const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+        const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
         const gltf::GltfDocument3D document = gltf::GltfReader3D::read(*package, model);
         const gltf::GltfNode3D::ReflectionProbe& probe = document.nodes.back().reflectionProbe.value();
         std::array<std::vector<float>, 6> faces;

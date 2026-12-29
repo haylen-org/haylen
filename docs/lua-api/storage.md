@@ -212,14 +212,14 @@ if storage.remove('data/progress.json') then
 end
 ```
 
-#### storage.list(directory)
+#### storage.list(folder)
 
-Returns a sorted list with the path of every file inside `directory` and its subfolders. The paths are relative to the storage folder, not to `directory`, so they go straight to the other functions. Leave out `directory` to list every file of the app.
+Returns a sorted list with the path of every file inside `folder` and its subfolders. The paths are relative to the storage folder, not to `folder`, so they go straight to the other functions. Leave out `folder` to list every file of the app.
 
 - A missing folder returns an empty table.
 - Files with the `.tmp` extension are left out, because writes use them as temporary files.
-- A folder that cannot be read raises `The storage folder "<directory>" could not be listed, and the file system reported "<reason>".`. It never returns part of the files.
-- Without `directory`, that error is `The user storage could not be listed, and the file system reported "<reason>".`.
+- A folder that cannot be read raises `The storage folder "<folder>" could not be listed, and the file system reported "<reason>".`. It never returns part of the files.
+- Without `folder`, that error is `The user storage could not be listed, and the file system reported "<reason>".`.
 
 ```lua
 local storage = require('haylen.storage')
@@ -383,9 +383,9 @@ async.spawn(function()
 end)
 ```
 
-#### storage.listAsync(directory, options)
+#### storage.listAsync(folder, options)
 
-Returns a promise of what `storage.list` returns. Leave out `directory` to list every file of the app. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A table in the place of `directory` is the options, as in `storage.listAsync({owner = self})`.
+Returns a promise of what `storage.list` returns. Leave out `folder` to list every file of the app. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool). A table in the place of `folder` is the options, as in `storage.listAsync({owner = self})`.
 
 ```lua
 local async = require('async')
@@ -1000,9 +1000,9 @@ local shared = require('haylen.storage').shared('group.com.example.notes')
 shared:remove('today.txt')
 ```
 
-### shared:list(directory)
+### shared:list(folder)
 
-Returns the files of the group, or of one of its folders, as [`storage.list`](#storagelistdirectory) does.
+Returns the files of the group, or of one of its folders, as [`storage.list`](#storagelistfolder) does.
 
 ```lua
 local shared = require('haylen.storage').shared('group.com.example.notes')
@@ -1081,9 +1081,9 @@ local shared = require('haylen.storage').shared('group.com.example.notes')
 shared:removeAsync('today.txt')
 ```
 
-### shared:listAsync(directory, options)
+### shared:listAsync(folder, options)
 
-Lists the files of the group on the I/O pool, as [`storage.listAsync`](#storagelistasyncdirectory-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
+Lists the files of the group on the I/O pool, as [`storage.listAsync`](#storagelistasyncfolder-options) does. The table `options` takes the keys of [calls on the I/O pool](#calls-on-the-io-pool).
 
 ```lua
 local async = require('async')
@@ -1126,7 +1126,7 @@ These messages come from the files and their paths.
 | `The storage file "<path>" could not be written, because its folder is gone or its path leads through a file. Check the path and that the drive of the folder is still there.` | The write failed with the code `folderNotFound`. |
 | `The storage file "<path>" could not be written.` | The write failed for another reason, such as over a folder. |
 | `The storage file "<path>" could not be removed.` | The system keeps the file, such as one that another program holds open on Windows. |
-| `The storage folder "<directory>" could not be listed, and the file system reported "<reason>".` | A folder below `directory` cannot be read. |
+| `The storage folder "<folder>" could not be listed, and the file system reported "<reason>".` | A folder below `folder` cannot be read. |
 | `The user storage could not be listed, and the file system reported "<reason>".` | A folder cannot be read while the whole storage is listed. |
 | `The file "<path>" is not valid JSON. Check line <line>, column <column>.` | The file that `storage.readJson` or `storage.readJsonAsync` read is not valid JSON. |
 | `The file "<path>" holds a number too large to read. Check line <line>, column <column>.` | The file that `storage.readJson` or `storage.readJsonAsync` read holds a number beyond the range of numbers that Lua and the engine read. |

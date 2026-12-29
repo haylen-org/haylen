@@ -159,7 +159,7 @@ void ChannelPublisher::verify(const std::filesystem::path& tree, const haylen::c
         verifyPack(file, pack);
     }
 
-    const std::shared_ptr<const io::Package> files = io::Package::openDirectory(tree);
+    const std::shared_ptr<const io::Package> files = io::Package::openFolder(tree);
     // clang-format off
     const haylen::content::HpakPackage package("publication", std::make_shared<const haylen::content::Catalog>(manifest.decryptCatalog(*keys)), std::make_shared<const haylen::content::ShardSet>(manifest.getEnvelope().shards, keys, [files](const haylen::content::ShardReference& pack) {
         return files->openReader(haylen::content::PublicationLayout::getPackPath(pack));

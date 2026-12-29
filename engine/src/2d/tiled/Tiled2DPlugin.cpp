@@ -259,7 +259,7 @@ void Tiled2DPlugin::start(core::Engine& engine) {
         .extensions = {".world"},
         .normalize = [](const core::Json&) { return core::Json::object(); },
         .decode = [](assets::Manager::Request& request) {
-            const std::vector<std::string> files = request.package->listAssets(io::Path::directory(request.path));
+            const std::vector<std::string> files = request.package->listAssets(io::Path::folder(request.path));
             return std::make_shared<TiledWorld2D>(TiledWorld2D::parse(core::Json::parse(request.bytes.begin(), request.bytes.end()), request.path, files));
         },
         .finalize = [](std::shared_ptr<TiledWorld2D> world, const assets::Manager::Request&) { return world; },

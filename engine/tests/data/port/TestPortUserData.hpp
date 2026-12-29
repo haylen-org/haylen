@@ -10,8 +10,8 @@ namespace haylen::platform {
 // The user data of the test port, which keeps the files of each app in a folder of the machine that builds it, where every write is saved and nothing keeps the apps from their files.
 class TestPortUserData final : public UserDataProvider {
   public:
-    [[nodiscard]] std::string_view getDirectory(std::string_view identifier) override;
-    [[nodiscard]] std::string_view getCacheDirectory(std::string_view identifier) override;
+    [[nodiscard]] std::string_view getFolder(std::string_view identifier) override;
+    [[nodiscard]] std::string_view getCacheFolder(std::string_view identifier) override;
     void persist() override;
     [[nodiscard]] std::string_view getRefusal() noexcept override;
 

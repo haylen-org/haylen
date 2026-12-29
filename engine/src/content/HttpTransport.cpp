@@ -88,7 +88,7 @@ void HttpTransport::send(const std::shared_ptr<Download::State>& state) {
     const Request& request = state->request;
     client::Request http;
     http.url = request.url;
-    std::uint64_t expected = request.maximumSize;
+    std::uint64_t expected = request.maxSize;
     if (request.size) {
         const std::uint64_t first = request.offset + request.held;
         expected = *request.size - request.held;

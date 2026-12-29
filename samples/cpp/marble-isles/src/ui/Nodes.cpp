@@ -10,7 +10,7 @@ using haylen::core::Json;
 Json Nodes::text(std::string_view key, const Json& arguments) {
     Json words{{"key", key}};
     if (!arguments.is_null()) {
-        words["args"] = arguments;
+        words["arguments"] = arguments;
     }
 
     return words;

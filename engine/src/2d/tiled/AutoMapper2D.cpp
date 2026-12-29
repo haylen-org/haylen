@@ -193,7 +193,7 @@ void AutoMapper2D::loadRules(std::string_view path, const TextReader& readText, 
         return;
     }
 
-    const std::string directory{io::Path::directory(file)};
+    const std::string directory{io::Path::folder(file)};
     std::istringstream lines(text);
     std::string line;
     while (std::getline(lines, line)) {

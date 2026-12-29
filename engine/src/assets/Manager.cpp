@@ -1672,8 +1672,8 @@ void Manager::readIds() {
     ids.read(package);
 }
 
-std::vector<std::string> Manager::list(std::string_view directory) const {
-    return package.listAssets(directory);
+std::vector<std::string> Manager::list(std::string_view folder) const {
+    return package.listAssets(folder);
 }
 
 void Manager::defineGroup(std::string name, std::vector<GroupManifest::Entry> entries) {

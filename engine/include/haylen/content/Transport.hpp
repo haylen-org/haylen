@@ -20,10 +20,10 @@ class Transport {
     struct Request {
         std::string url;
 
-        // The first byte and the length of a range, or the whole file without a size, which may hold at most `maximumSize` bytes. A range of a file whose size the caller knows, such as a shard, names it, so an answer with the whole file must have that size.
+        // The first byte and the length of a range, or the whole file without a size, which may hold at most `maxSize` bytes. A range of a file whose size the caller knows, such as a shard, names it, so an answer with the whole file must have that size.
         std::uint64_t offset = 0;
         std::optional<std::uint64_t> size{};
-        std::uint64_t maximumSize = std::uint64_t{64} << 20;
+        std::uint64_t maxSize = std::uint64_t{64} << 20;
         std::optional<std::uint64_t> fileSize{};
 
         // A download that resumes names the bytes of the range it holds already and the validator that the response that sent them had.

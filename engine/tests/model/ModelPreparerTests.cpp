@@ -282,7 +282,7 @@ class ModelPreparerTest : public ::testing::Test {
     }
 
     [[nodiscard]] gltf::GltfDocument3D read(std::string_view model = "models/grid.glb") const {
-        const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+        const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
         return gltf::GltfReader3D::read(*package, model);
     }
 
@@ -564,7 +564,7 @@ TEST_F(ModelPreparerTest, CompressesTheBuffersIntoAFileThatReadsTheSamePositions
     ASSERT_EQ(run({"--weld", "--output", getPath("models/plain.glb")}), 0) << errors.str();
     ASSERT_EQ(run({"--weld", "--compress", "meshopt"}), 0) << errors.str();
 
-    const std::unique_ptr<io::Package> package = io::Package::openDirectory(app.getPath());
+    const std::unique_ptr<io::Package> package = io::Package::openFolder(app.getPath());
     const gltf::GltfDocument3D plain = gltf::GltfReader3D::read(*package, "models/plain.glb");
     const gltf::GltfDocument3D compressed = read();
     EXPECT_NE(std::ranges::find(compressed.extensionsRequired, "KHR_meshopt_compression"), compressed.extensionsRequired.end());

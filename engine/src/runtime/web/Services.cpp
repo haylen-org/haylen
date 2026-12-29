@@ -365,7 +365,7 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     }
 
     // clang-format off
-    return content::BundledPackage::open(io::Package::openDirectory(std::filesystem::path(kBundleFolder)), content::Bootstrap::find(), [](std::string_view) { return std::make_unique<StoreFiles>(); }, std::move(remote));
+    return content::BundledPackage::open(io::Package::openFolder(std::filesystem::path(kBundleFolder)), content::Bootstrap::find(), [](std::string_view) { return std::make_unique<StoreFiles>(); }, std::move(remote));
     // clang-format on
 }
 

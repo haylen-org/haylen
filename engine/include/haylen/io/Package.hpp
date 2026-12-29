@@ -22,7 +22,7 @@ class Package {
     virtual ~Package() = default;
 
     // A package on disk takes the resolved path of its folder or file as its location, unless its creator names another one, such as the address that a launched package came from.
-    [[nodiscard]] static std::unique_ptr<Package> openDirectory(const std::filesystem::path& root, std::optional<std::string> location = std::nullopt);
+    [[nodiscard]] static std::unique_ptr<Package> openFolder(const std::filesystem::path& root, std::optional<std::string> location = std::nullopt);
 
     // Opens a zip archive in place and reads its entries when they are asked for. Throws `std::runtime_error` for a file that is not a zip archive or an archive with an entry whose name is not a relative path with forward slashes, such as `./haylen.json`.
     [[nodiscard]] static std::unique_ptr<Package> openZip(const std::filesystem::path& file, std::optional<std::string> location = std::nullopt);
@@ -38,7 +38,7 @@ class Package {
     [[nodiscard]] virtual bool exists(std::string_view path) const = 0;
     [[nodiscard]] virtual std::uint64_t getFileSize(std::string_view path) const = 0;
     [[nodiscard]] virtual std::unique_ptr<PackageReader> openReader(std::string_view path) const = 0;
-    [[nodiscard]] virtual std::vector<std::string> list(std::string_view directory) const = 0;
+    [[nodiscard]] virtual std::vector<std::string> list(std::string_view folder) const = 0;
 
     // Where a package comes from as UTF-8 text, which names an app whose `haylen.json` names no identifier: the resolved path of a folder or a zip file on disk, the address that a launched package came from, or the location that the creator of a package in memory names. The bundle of a built app has none, since the tooling writes the identifier into it.
     [[nodiscard]] virtual std::optional<std::string> getLocation() const {
@@ -61,7 +61,7 @@ class Package {
     [[nodiscard]] std::vector<std::uint8_t> readAsset(std::string_view path) const;
     [[nodiscard]] std::vector<std::uint8_t> readAssetRange(std::string_view path, std::uint64_t offset, std::size_t size) const;
     [[nodiscard]] std::string readAssetText(std::string_view path) const;
-    [[nodiscard]] std::vector<std::string> listAssets(std::string_view directory) const;
+    [[nodiscard]] std::vector<std::string> listAssets(std::string_view folder) const;
 
   private:
     // The package path of an asset that the functions read, and the check that the package holds the plugin whose content a path names.

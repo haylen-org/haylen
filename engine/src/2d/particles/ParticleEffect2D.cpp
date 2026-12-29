@@ -114,7 +114,7 @@ ParticleEffect2D::Part ParticleEffect2D::readPart(const core::JsonReader& entry,
 }
 
 void ParticleEffect2D::readReference(const core::JsonReader& entry, std::string_view path, EmitterConfig2D& config, Files& files, Context& context) {
-    const std::string target = io::Path::join(io::Path::directory(path), entry.at("effect").readText());
+    const std::string target = io::Path::join(io::Path::folder(path), entry.at("effect").readText());
     if (std::find(context.reading.begin(), context.reading.end(), target) != context.reading.end()) {
         throw std::invalid_argument("The particle effect \"" + std::string(path) + "\" refers to itself through \"" + target + "\".");
     }
@@ -184,7 +184,7 @@ void ParticleEffect2D::readEmitter(const core::JsonReader& options, std::string_
 
 void ParticleEffect2D::readKey(const std::string& key, const core::JsonReader& value, std::string_view path, EmitterConfig2D& config, Files& files, Context& context) {
     if (key == "texture") {
-        files.texture = io::Path::join(io::Path::directory(path), value.readText());
+        files.texture = io::Path::join(io::Path::folder(path), value.readText());
     } else if (key == "filter") {
         files.textureOptions["filter"] = core::EnumNames<graphics::Texture::Filter>::name(value.readName<graphics::Texture::Filter>());
     } else if (key == "wrap") {
@@ -214,7 +214,7 @@ void ParticleEffect2D::readKey(const std::string& key, const core::JsonReader& v
         }
 
         if (const std::optional<core::JsonReader> texture = value.find("texture")) {
-            files.trailTexture = io::Path::join(io::Path::directory(path), texture->readText());
+            files.trailTexture = io::Path::join(io::Path::folder(path), texture->readText());
         }
     } else if (key.starts_with("shape") || key == "colorFromImage") {
         readShape(key, value, path, config, context);
@@ -451,7 +451,7 @@ void ParticleEffect2D::readShape(const std::string& key, const core::JsonReader&
             image = value.readText();
         }
 
-        const std::string imagePath = io::Path::join(io::Path::directory(path), image);
+        const std::string imagePath = io::Path::join(io::Path::folder(path), image);
         const std::vector<std::uint8_t> bytes = context.read(imagePath);
         config.shapeImage = std::make_shared<ImageShape2D>(context.decoders.decode(bytes, graphics::Image::kMaxSide, imagePath), options);
     }

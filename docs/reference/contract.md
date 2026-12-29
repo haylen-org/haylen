@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 605 of the contract.
+The engine follows version 606 of the contract.
 
 ## The context ai
 
@@ -2734,7 +2734,7 @@ What one download asks for.
 | `url` | `string` | The address of the file. |
 | `offset` | `u64` | The first byte of the range. |
 | `size` | `u64` | The length of the range, or 0 for the whole file. |
-| `maximumSize` | `u64` | The most bytes that a whole file may hold. |
+| `maxSize` | `u64` | The most bytes that a whole file may hold. |
 | `fileSize` | `u64` | The size of the whole file when the caller knows it, such as for a shard, so an answer with the whole file must have that size, or 0. |
 | `held` | `u64` | The bytes of the range that a download that resumes holds already. |
 | `validator` | `string` | The validator of the response that sent the bytes held, empty for a download that does not resume. |
@@ -9474,7 +9474,7 @@ In Lua: A package lists and opens its files from any thread, where Lua never run
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `list(directory: string, files: sink<File>)` | Nothing | `any` | `failed` | Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold. |
+| `list(folder: string, files: sink<File>)` | Nothing | `any` | `failed` | Writes every file under a folder, at any depth, in the order of their paths, or none for a folder that the package does not hold. |
 | `exists(path: string)` | `bool` | `any` | `failed` | Answers whether the package holds a file at the path. |
 | `getSize(path: string)` | `u64` | `any` | `failed`, `waiting` | Answers the size of a file. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived. |
 | `open(path: string)` | `object<PackageReader>` | `any` | `failed`, `waiting` | Opens a file for reads in ranges, so a file of any size streams in bounded memory. A file system that cannot wait for the answer of its source, such as a server seen from a page, fails with `waiting` until the answer arrived, and the caller opens the file again in a later frame. |
@@ -17394,8 +17394,8 @@ In Lua: the module `haylen.storage` reaches it.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
-| `getDirectory(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the user data of an app. |
-| `getCacheDirectory(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the files of an app that the engine can make again, such as the pipelines that the GPU driver compiled, which the platform keeps out of its backups and may delete while the app does not run. |
+| `getFolder(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the user data of an app. |
+| `getCacheFolder(identifier: string)` | `string` | `frame` | `failed` | Answers the folder of the files of an app that the engine can make again, such as the pipelines that the GPU driver compiled, which the platform keeps out of its backups and may delete while the app does not run. |
 | `persist()` | Nothing | `any` | `failed` | Commits the user data where the platform saves it only on request, such as the database of a browser, and does nothing where every write is saved. |
 | `getRefusal()` | `string` | `frame` | `failed` | Answers why the apps cannot use their user data now, such as a web page whose user data another tab of the site holds. The storage of an app that starts then refuses every call with it. |
 

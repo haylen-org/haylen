@@ -1212,7 +1212,7 @@ class ModsPlugin final : public core::Plugin, public io::PackageProvider {
     }
 
   private:
-    void list(std::string_view directory, HaylenSink files) override;
+    void list(std::string_view folder, HaylenSink files) override;
     [[nodiscard]] bool exists(std::string_view path) override;
     [[nodiscard]] std::uint64_t getSize(std::string_view path) override;
     [[nodiscard]] io::PackageReaderClient open(std::string_view path) override;

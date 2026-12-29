@@ -28,7 +28,7 @@ class MemoryPackage final : public Package {
     [[nodiscard]] bool exists(std::string_view path) const override;
     [[nodiscard]] std::uint64_t getFileSize(std::string_view path) const override;
     [[nodiscard]] std::unique_ptr<PackageReader> openReader(std::string_view path) const override;
-    [[nodiscard]] std::vector<std::string> list(std::string_view directory) const override;
+    [[nodiscard]] std::vector<std::string> list(std::string_view folder) const override;
     [[nodiscard]] std::optional<std::string> getLocation() const override {
         return location;
     }

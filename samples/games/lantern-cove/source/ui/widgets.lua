@@ -15,7 +15,7 @@ end
 
 -- Returns a translation that the UI resolves every frame, so a language change shows at once.
 function Widgets.text(key, arguments)
-    return {key = key, args = arguments}
+    return {key = key, arguments = arguments}
 end
 
 function Widgets.button(id, key, action, options)

@@ -84,7 +84,7 @@ Transport::Request HttpTransportPlugin::HttpTransfer::toRequest(const TransportC
         .url = std::string(request.url),
         .offset = request.offset,
         .size = request.size == 0 ? std::nullopt : std::optional(request.size),
-        .maximumSize = request.maximumSize,
+        .maxSize = request.maxSize,
         .fileSize = request.fileSize == 0 ? std::nullopt : std::optional(request.fileSize),
         .held = request.held,
         .validator = std::string(request.validator),

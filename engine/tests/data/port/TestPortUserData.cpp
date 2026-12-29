@@ -10,12 +10,12 @@ std::string TestPortUserData::findFolder(std::string_view identifier, std::strin
     return {path.begin(), path.end()};
 }
 
-std::string_view TestPortUserData::getDirectory(std::string_view identifier) {
+std::string_view TestPortUserData::getFolder(std::string_view identifier) {
     directory = findFolder(identifier, "data");
     return directory;
 }
 
-std::string_view TestPortUserData::getCacheDirectory(std::string_view identifier) {
+std::string_view TestPortUserData::getCacheFolder(std::string_view identifier) {
     cacheDirectory = findFolder(identifier, "cache");
     return cacheDirectory;
 }

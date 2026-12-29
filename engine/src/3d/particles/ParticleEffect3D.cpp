@@ -46,7 +46,7 @@ math::Box3D ParticleEffect3D::readBox(const core::JsonReader& value) {
 }
 
 std::string ParticleEffect3D::joinPath(std::string_view path, const core::JsonReader& value) {
-    return io::Path::join(io::Path::directory(path), value.readText());
+    return io::Path::join(io::Path::folder(path), value.readText());
 }
 
 std::span<const std::string_view> ParticleEffect3D::getEmitterKeys() noexcept {

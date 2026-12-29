@@ -95,7 +95,7 @@ class CollisionShape3DTest : public ::testing::Test {
     }
 
     [[nodiscard]] static gltf::GltfDocument3D readGltf(std::string_view path) {
-        static const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
+        static const std::unique_ptr<io::Package> files = io::Package::openFolder(test::GltfFiles::getFolder());
         return gltf::GltfReader3D::read(*files, path);
     }
 

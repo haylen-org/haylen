@@ -63,7 +63,7 @@ std::set<std::string> ArrivingShadersPackage::getAsked() const {
 
 void ArrivingShadersPackage::requireIndex(std::string_view path) const {
     const std::scoped_lock lock(progress->mutex);
-    if (path.starts_with(io::Path::kShadersDirectory) && progress->stage == Stage::Nothing) {
+    if (path.starts_with(io::Path::kShadersFolder) && progress->stage == Stage::Nothing) {
         throw io::PackageReader::Waiting("The index of the shaders of the test is on its way.", 0);
     }
 }
@@ -77,14 +77,14 @@ std::uint64_t ArrivingShadersPackage::getFileSize(std::string_view path) const {
 std::unique_ptr<io::PackageReader> ArrivingShadersPackage::openReader(std::string_view path) const {
     requireIndex(path);
     std::unique_ptr<io::PackageReader> reader = inner->openReader(path);
-    if (!path.starts_with(io::Path::kShadersDirectory)) {
+    if (!path.starts_with(io::Path::kShadersFolder)) {
         return reader;
     }
 
     constexpr std::size_t kHeaderSize = 20;
     std::array<std::uint8_t, 4> packed{};
     reader->readExactly(12, packed);
-    std::string name(path.substr(io::Path::kShadersDirectory.size() + 1));
+    std::string name(path.substr(io::Path::kShadersFolder.size() + 1));
     name.resize(name.size() - std::string_view(".shader").size());
     const std::uint64_t head = name == "mesh3d" ? 0 : kHeaderSize + (std::uint64_t{packed[0]} | std::uint64_t{packed[1]} << 8U | std::uint64_t{packed[2]} << 16U | std::uint64_t{packed[3]} << 24U);
     return std::make_unique<Reader>(std::move(reader), std::move(name), head, progress);

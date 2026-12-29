@@ -68,7 +68,7 @@ void Services::provide(RuntimePlugin& runtime) {
     // clang-format off
     const auto system = std::make_shared<SystemService>("windows", &System::getInfo, [] { return true; }, [] { return true; }, [] { return false; });
     // clang-format on
-    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheDirectory});
+    const auto userData = std::make_shared<UserDataService>(UserDataService::Functions{.directory = &Services::getUserDataDirectory, .cacheDirectory = &Services::getCacheFolder});
     const auto window = std::make_shared<sdl::WindowService>(sdl::WindowService::Parts{.applyStyle = &Desktop::setStyle});
     runtime.addCapability(window);
     const auto accessibility = std::make_shared<Accessibility>();
@@ -177,9 +177,9 @@ std::shared_ptr<io::Package> Services::openBundledPackage() {
     const content::Bootstrap* bootstrap = content::Bootstrap::find();
     if (bootstrap != nullptr || std::filesystem::is_directory(directory / "app")) {
         // The shards of the packs that a store installs on their own, such as the expansions of a desktop game, land in `packs` next to the release.
-        std::shared_ptr<io::Package> files = io::Package::openDirectory(directory / "app");
+        std::shared_ptr<io::Package> files = io::Package::openFolder(directory / "app");
         if (std::filesystem::is_directory(directory / "packs")) {
-            files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openDirectory(directory / "packs")});
+            files = std::make_shared<io::CompositePackage>("app", std::vector<std::shared_ptr<const io::Package>>{files, io::Package::openFolder(directory / "packs")});
         }
 
         return content::BundledPackage::open(std::move(files), bootstrap, [](std::string_view identifier) { return std::make_unique<content::FolderStoreFiles>(getContentStoreDirectory(identifier)); });
@@ -213,7 +213,7 @@ std::filesystem::path Services::getLocalData() {
     return path;
 }
 
-std::filesystem::path Services::getCacheDirectory(std::string_view identifier) {
+std::filesystem::path Services::getCacheFolder(std::string_view identifier) {
     return getLocalData() / std::string(identifier) / "Cache";
 }
 

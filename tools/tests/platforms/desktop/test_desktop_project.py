@@ -238,7 +238,7 @@ class DesktopProjectTest:
         assert (project / "resources" / "icons" / "16.png").is_file()
 
     def test_a_cpp_app_compiles_its_sources_and_leaves_objective_c_to_apple_platforms(self, fixture: DesktopFixture):
-        app = fixture.cpp_app({"cpp": {"sources": ["src"], "includeDirectories": ["src"], "definitions": ["GARDEN=1"]}})
+        app = fixture.cpp_app({"cpp": {"sources": ["src"], "includeFolders": ["src"], "definitions": ["GARDEN=1"]}})
         values = (self.prepare(fixture, app, "linux") / "app.cmake").read_text(encoding="utf-8")
         assert f'haylen_add_app(main CPP SOURCES [[{(app / "src" / "App.cpp").as_posix()}]] CONTENT "${{HAYLEN_APP_CONTENT}}")' in values
         assert "target_compile_definitions(main PRIVATE [[GARDEN=1]])" in values

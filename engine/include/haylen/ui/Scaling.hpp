@@ -20,9 +20,9 @@ struct Scaling {
 
     // The points of the screen one UI unit spans in the physical mode, so the default control height of 64 units is 48 points, and the shortest side of the visible area that the physical mode keeps in UI units, so a layout always has room.
     static constexpr float kPointsPerUnit = 0.75F;
-    static constexpr float kMinimumShortSide = 480.0F;
-    static constexpr float kMinimumFactor = 0.25F;
-    static constexpr float kMaximumFactor = 4.0F;
+    static constexpr float kMinShortSide = 480.0F;
+    static constexpr float kMinFactor = 0.25F;
+    static constexpr float kMaxFactor = 4.0F;
 
     // Returns the design units one UI unit spans on a screen with the given framebuffer pixels per design unit, framebuffer pixels per point and visible area in design units.
     [[nodiscard]] float resolve(float pixelsPerUnit, float pixelsPerPoint, math::Vec2 visibleSize) const noexcept;

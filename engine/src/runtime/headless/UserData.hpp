@@ -15,14 +15,14 @@ class UserData final : public UserDataProvider {
   public:
     UserData(std::filesystem::path folder, const std::string& sentence) : root(std::move(folder)), refusal(sentence) {}
 
-    [[nodiscard]] std::string_view getDirectory(std::string_view identifier) override {
+    [[nodiscard]] std::string_view getFolder(std::string_view identifier) override {
         const std::u8string path = (root / std::string(identifier)).u8string();
         directory.assign(path.begin(), path.end());
         return directory;
     }
 
     // The caches of the apps lie in the folder `cache` of the run.
-    [[nodiscard]] std::string_view getCacheDirectory(std::string_view identifier) override {
+    [[nodiscard]] std::string_view getCacheFolder(std::string_view identifier) override {
         const std::u8string path = (root / "cache" / std::string(identifier)).u8string();
         cacheDirectory.assign(path.begin(), path.end());
         return cacheDirectory;
