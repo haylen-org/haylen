@@ -868,6 +868,7 @@ void FrameComposer::renderWork() {
         runWork();
         current.device.drawCompressions();
         current.device.drawTextureReads();
+        current.device.gatherReads();
         current.submitting = false;
         current.device.getGpu().commit();
     } catch (...) {
@@ -1268,6 +1269,7 @@ void FrameComposer::presentFrame(const PresenterClient::Frame& frame) {
         popDebugGroup();
     }
 
+    current.device.gatherReads();
     current.device.getGpu().commit();
     current.presented = true;
     current.committed = true;

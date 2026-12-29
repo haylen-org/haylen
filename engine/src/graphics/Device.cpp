@@ -1486,6 +1486,10 @@ void Device::drawTextureReads() {
     state->textureReads.draw(*this, state->readbacks);
 }
 
+void Device::gatherReads() {
+    state->readbacks.gather(*this);
+}
+
 void Device::processReads(core::JobSystem& jobs) {
     state->compressor.finish();
     state->readbacks.process(*state->gpu, jobs);

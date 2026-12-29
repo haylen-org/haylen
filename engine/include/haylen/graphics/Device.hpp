@@ -365,6 +365,9 @@ class Device final {
     // Draws the layers of the textures that the frame asked to read into the targets that `processReads` copies. The composer calls it once per frame, after the passes of the frame that render into textures.
     void drawTextureReads();
 
+    // Copies the small ranges of buffers that the frame asked to read into one buffer, which `processReads` reads once for all of them. The composer calls it once per frame, right before the commit.
+    void gatherReads();
+
     // Starts the copies the frame asked for, and hands over the finished ones and the textures whose compression finished. The engine calls it once per frame, after the frame was submitted.
     void processReads(core::JobSystem& jobs);
 

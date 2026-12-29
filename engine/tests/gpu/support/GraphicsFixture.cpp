@@ -59,16 +59,21 @@ graphics::Texture GraphicsFixture::clearTarget(int width, int height, gpu::Devic
     return target.getTexture();
 }
 
+void GraphicsFixture::playFrame() {
+    wrapped->drawCompressions();
+    wrapped->drawTextureReads();
+    wrapped->gatherReads();
+    device().commit();
+    wrapped->processReads(graphicsJobs);
+    graphicsJobs.poll(std::chrono::milliseconds(1));
+    EventLoop::yield();
+}
+
 void GraphicsFixture::playUntil(const std::function<bool()>& isDone) {
     const auto deadline = std::chrono::steady_clock::now() + kReadTimeout;
     while (!isDone()) {
         ASSERT_LT(std::chrono::steady_clock::now(), deadline) << "The work of the graphics device did not finish within " << kReadTimeout.count() << " seconds.";
-        wrapped->drawCompressions();
-        wrapped->drawTextureReads();
-        device().commit();
-        wrapped->processReads(graphicsJobs);
-        graphicsJobs.poll(std::chrono::milliseconds(1));
-        EventLoop::yield();
+        playFrame();
     }
 }
 

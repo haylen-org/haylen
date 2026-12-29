@@ -38,6 +38,9 @@ class Readbacks final {
     void readTarget(const RenderTarget& target, TargetCallback done, Pixels pixels = Pixels::Rendered);
     void readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, Device::BufferReadCallback done);
 
+    // Copies the small ranges that the frame asked for into one buffer, as the last commands of the frame, so all of them reach the CPU through one read.
+    void gather(Device& device);
+
     // Starts the copies of the reads that the last frame asked for and hands over the finished ones through the task pool, which turns pixels into straight colors with the top row first and puts the top row of light first.
     void process(gpu::Device& gpu, core::JobSystem& jobs);
 
@@ -50,12 +53,13 @@ class Readbacks final {
     // Drops every read that has not reached its callback, which never runs.
     void cancel() noexcept;
 
-    [[nodiscard]] std::size_t getPendingCount() const noexcept {
-        return reads.size() + bufferReads.size();
-    }
+    [[nodiscard]] std::size_t getPendingCount() const noexcept;
 
   private:
     static constexpr std::size_t kChannels = 4;
+
+    // A range of more bytes copies alone, since its second copy would cost more than a read of its own.
+    static constexpr std::size_t kMostGathered = 4096;
 
     // The copy of one color of a target, and its bytes once the GPU finished it.
     struct ColorCopy {
@@ -72,14 +76,23 @@ class Readbacks final {
         std::array<ColorCopy, kChannels> copies{};
     };
 
+    // The bytes that a callback asked for, within the range that its read copies.
+    struct BufferPart {
+        std::size_t offset = 0;
+        std::size_t size = 0;
+        Device::BufferReadCallback done;
+    };
+
     struct PendingBufferRead {
         Buffer buffer;
         std::size_t offset = 0;
         std::size_t size = 0;
-        Device::BufferReadCallback done;
+        std::vector<BufferPart> parts{};
         std::unique_ptr<gpu::Device::Readback> copy{};
     };
 
+    // WebGL2 copies the bytes of an index buffer into no other kind of buffer.
+    [[nodiscard]] static bool isGathered(const PendingBufferRead& read) noexcept;
     void processBufferReads(gpu::Device& gpu, core::FailureList& failures);
 
     // Starts the copies of a read, or takes the ones that finished, and tells whether it has every one.
@@ -91,6 +104,7 @@ class Readbacks final {
 
     std::vector<PendingRead> reads;
     std::vector<PendingBufferRead> bufferReads;
+    Buffer gathered;
 };
 
 } // namespace haylen::graphics

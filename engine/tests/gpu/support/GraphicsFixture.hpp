@@ -35,7 +35,9 @@ class GraphicsFixture : public GpuFixture {
     // The texture of a render target that a pass cleared to the color as the target holds it, already multiplied by its alpha.
     [[nodiscard]] graphics::Texture clearTarget(int width, int height, gpu::Device::PixelFormat format, math::Color color);
 
-    // Plays frames that draw the compressions and the reads that wait until the result arrived.
+    // Plays a frame that draws the compressions and copies the reads that wait, and hands over the results that arrived.
+    void playFrame();
+    // Plays such frames until the result arrived.
     void playUntil(const std::function<bool()>& isDone);
     template <typename Result> void finish(const std::optional<Result>& result) {
         playUntil([&result] { return result.has_value(); });

@@ -1,5 +1,6 @@
 #include "graphics/Readbacks.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cstddef>
@@ -26,7 +27,65 @@ void Readbacks::readTarget(const RenderTarget& target, TargetCallback done, Pixe
 }
 
 void Readbacks::readBuffer(const Buffer& buffer, std::size_t offset, std::size_t size, Device::BufferReadCallback done) {
-    bufferReads.push_back({.buffer = buffer, .offset = offset, .size = size, .done = std::move(done)});
+    PendingBufferRead& read = bufferReads.emplace_back(PendingBufferRead{.buffer = buffer, .offset = offset, .size = size});
+    read.parts.push_back({.size = size, .done = std::move(done)});
+}
+
+bool Readbacks::isGathered(const PendingBufferRead& read) noexcept {
+    return !read.copy && read.size <= kMostGathered && !read.buffer.getUsage().index;
+}
+
+// The read of the buffer follows the frame at once, so one buffer serves every frame and grows to twice its size, and the reads of a frame whose buffer still waits for that copy stay apart.
+void Readbacks::gather(Device& device) {
+    const bool waits = std::ranges::any_of(bufferReads, [this](const PendingBufferRead& read) { return !read.copy && read.buffer == gathered; });
+    if (waits) {
+        return;
+    }
+
+    std::size_t bytes = 0;
+    std::size_t count = 0;
+    for (const PendingBufferRead& read : bufferReads) {
+        if (isGathered(read)) {
+            bytes += read.size;
+            ++count;
+        }
+    }
+
+    if (count < 2) {
+        return;
+    }
+
+    if (!gathered.isValid() || gathered.getSize() < bytes) {
+        const std::size_t doubled = gathered.isValid() ? gathered.getSize() * 2 : 0;
+        gathered = device.createBuffer(std::max(bytes, doubled), {.usage = {.copySource = true, .copyDestination = true}, .update = Buffer::Update::Dynamic, .label = "haylen-gathered-reads", .announcesLoss = false});
+    }
+
+    PendingBufferRead joined{.buffer = gathered, .size = bytes};
+    std::size_t place = 0;
+    for (PendingBufferRead& read : bufferReads) {
+        if (!isGathered(read)) {
+            continue;
+        }
+
+        device.copyBuffer(read.buffer, read.offset, gathered, place, read.size);
+        for (BufferPart& part : read.parts) {
+            joined.parts.push_back({.offset = place + part.offset, .size = part.size, .done = std::move(part.done)});
+        }
+
+        place += read.size;
+    }
+
+    std::erase_if(bufferReads, isGathered);
+    bufferReads.push_back(std::move(joined));
+}
+
+std::size_t Readbacks::getPendingCount() const noexcept {
+    std::size_t count = reads.size();
+    for (const PendingBufferRead& read : bufferReads) {
+        count += read.parts.size();
+    }
+
+    return count;
 }
 
 // A read starts its copies at the first call after the frame that asked for it, and hands what it copied to the task pool once every copy finished. Failed reads reach their callbacks after the walk, since a callback may ask for another read, and a callback that fails keeps no other from its answer.
@@ -152,19 +211,22 @@ void Readbacks::failAll(const std::string& reason, core::FailureList& failures) 
     }
 
     for (PendingBufferRead& read : std::exchange(bufferReads, {})) {
-        failures.attempt([&read, &reason] { read.done(core::Failure{.message = reason}); });
+        for (BufferPart& part : read.parts) {
+            failures.attempt([&part, &reason] { part.done(core::Failure{.message = reason}); });
+        }
     }
 }
 
 void Readbacks::cancel() noexcept {
     reads.clear();
     bufferReads.clear();
+    gathered = {};
 }
 
-// A read starts its copy at the first call after the frame that asked for it, and hands over its bytes once the copy finished. Callbacks run after the walk, since a callback may ask for another read.
+// A read starts its copy at the first call after the frame that asked for it, and hands each part its bytes once the copy finished. Callbacks run after the walk, since a callback may ask for another read.
 void Readbacks::processBufferReads(gpu::Device& gpu, core::FailureList& failures) {
-    std::vector<std::pair<Device::BufferReadCallback, core::Result<std::vector<std::uint8_t>>>> finished;
-    std::vector<std::pair<Device::BufferReadCallback, core::Failure>> failed;
+    std::vector<std::pair<std::vector<BufferPart>, std::vector<std::uint8_t>>> finished;
+    std::vector<std::pair<std::vector<BufferPart>, core::Failure>> failed;
     for (std::size_t index = 0; index < bufferReads.size();) {
         PendingBufferRead& read = bufferReads[index];
         std::optional<std::vector<std::uint8_t>> bytes;
@@ -175,7 +237,7 @@ void Readbacks::processBufferReads(gpu::Device& gpu, core::FailureList& failures
                 bytes = read.copy->poll();
             }
         } catch (const std::exception& error) {
-            failed.emplace_back(std::move(read.done), core::Failure::from(error));
+            failed.emplace_back(std::move(read.parts), core::Failure::from(error));
             bufferReads.erase(bufferReads.begin() + static_cast<std::ptrdiff_t>(index));
             continue;
         }
@@ -185,16 +247,22 @@ void Readbacks::processBufferReads(gpu::Device& gpu, core::FailureList& failures
             continue;
         }
 
-        finished.emplace_back(std::move(read.done), std::move(*bytes));
+        finished.emplace_back(std::move(read.parts), std::move(*bytes));
         bufferReads.erase(bufferReads.begin() + static_cast<std::ptrdiff_t>(index));
     }
 
-    for (auto& [done, bytes] : finished) {
-        failures.attempt([&done, &bytes] { done(std::move(bytes)); });
+    for (auto& [parts, bytes] : finished) {
+        for (BufferPart& part : parts) {
+            const auto first = bytes.begin() + static_cast<std::ptrdiff_t>(part.offset);
+            std::vector<std::uint8_t> own = part.size == bytes.size() ? std::move(bytes) : std::vector<std::uint8_t>(first, first + static_cast<std::ptrdiff_t>(part.size));
+            failures.attempt([&part, &own] { part.done(std::move(own)); });
+        }
     }
 
-    for (auto& [done, failure] : failed) {
-        failures.attempt([&done, &failure] { done(std::move(failure)); });
+    for (auto& [parts, failure] : failed) {
+        for (BufferPart& part : parts) {
+            failures.attempt([&part, &failure] { part.done(failure); });
+        }
     }
 }
 

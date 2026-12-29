@@ -36,7 +36,7 @@ The [architecture guide](../core/architecture.md#layers) describes the platform 
 3. `FrameComposer::endFrame` asks every renderer to prepare its frame, where the 2D renderer sorts the canvases, merges draws into batches and writes the data of the whole frame with `writeBuffer`. The composer sends the region that changed of every changed dynamic texture in one `writeImages` call.
 4. The renderers record their passes as the composer asks: the offscreen passes of render targets, lights and effects first, the captures, then the pass into the swapchain that the composer opens. Each pass applies pipelines, bindings and uniforms and draws.
 5. The presenter of the engine calls `commit`, which submits the frame to the GPU and presents the swapchain, with the changes of the window when the frame asked for it, as [presents with the window](#presents-with-the-window) describes.
-6. `graphics::Device::collectGarbage` hands the objects released during the frame to `destroy`, and `Device::processReads` starts the readbacks that scripts asked for.
+6. `graphics::Device::collectGarbage` hands the objects released during the frame to `destroy`, and `Device::processReads` starts the readbacks that scripts asked for. The small ranges of buffers that a frame asks for, such as the counts of the emitters of particles, were copied into one buffer right before `commit`, by `Device::gatherReads`, so all of them arrive through one readback.
 7. `Player::frame` ends with `beforeInputSample` of the presenter, where the presenter of the engine calls `waitForDisplay`, which returns once the displays can take another frame, and only then does the platform read the events of the next frame, as [frame pacing](#frame-pacing) describes.
 
 ### Why scripts never see the API
