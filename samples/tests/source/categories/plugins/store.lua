@@ -10,7 +10,7 @@ local Store = haylen.class('Store', DemoTest)
 Store.code = [[
 local products = demo.productsAsync():await()
 local purchase, message = demo.purchaseAsync('coins.small'):await()
-demo.onPurchaseUpdated(function(update) print(update.state) end)
+demo.on('purchaseUpdated', function(update) print(update.state) end)
 local kept = demo.restorePurchasesAsync():await()]]
 
 -- The picture of each kind of product: coins the person buys again and again, and a product that the device keeps.
@@ -41,7 +41,7 @@ function Store:enter()
         self.gui:replaceChildren('shelf', {ui.label{text = 'The store needs the native part of the plugin.', color = 'textMuted'}})
         return
     end
-    self.connection = demo.onPurchaseUpdated(function(update)
+    self.connection = demo.on('purchaseUpdated', function(update)
         self.updates = self.updates + 1
         local owned = self:ownedOf(update.productId)
         owned.bought = owned.bought + (update.state == 'purchased' and 1 or 0)

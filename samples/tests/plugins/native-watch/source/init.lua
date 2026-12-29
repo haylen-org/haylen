@@ -4,6 +4,8 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('native-watch')
 local watch = {}
 
+local kEvents = {answerFailed = true}
+
 -- Whether the native part of the plugin runs on this platform, which only iPhones load.
 function watch.supported()
     return handle.native
@@ -16,9 +18,12 @@ function watch.onMessage(answer, options)
     end, options)
 end
 
--- Calls `listener(failure)` with `{id, message}` when the watch did not take the sentence of a question that Lua left unanswered, until `options.owner` ends.
-function watch.onAnswerFailed(listener, options)
-    return handle:on('answerFailed', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function watch.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "native-watch" has no event "%s". Its only event is "answerFailed".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return watch

@@ -5,6 +5,8 @@ local json = require('json')
 local handle = bridge.plugin('home-watch')
 local watch = {}
 
+local kEvents = {failed = true}
+
 -- The state crosses to the watch as two JSON texts, so the native part passes them on without reading them and tells by the text alone whether the face of the watch has something new to show.
 function watch.encode(state)
     return {home = json.encode(state.home), glance = json.encode(state.glance)}
@@ -29,9 +31,12 @@ function watch.share(state)
     handle:send('share', watch.encode(state))
 end
 
--- Calls `listener(failure)` with `{message}` when the watch did not take an answer or the state, until `options.owner` ends.
-function watch.onFailed(listener, options)
-    return handle:on('failed', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function watch.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "home-watch" has no event "%s". Its only event is "failed".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return watch

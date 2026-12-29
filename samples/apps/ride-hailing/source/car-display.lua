@@ -51,10 +51,10 @@ function CarDisplay:init(owner)
     end
 
     local carMap = self.carView.map
-    car.onRecenter(function() carMap:recenter() end, {owner = owner})
-    car.onPreview(function(event) carMap:preview(event.trip) end, {owner = owner})
-    car.onZoom(function(event) CarDisplay.changeZoom(self.zoom, event) end, {owner = owner})
-    car.onClusterZoom(function(event) CarDisplay.changeZoom(self.clusterZoom, event) end, {owner = owner})
+    car.on('recenter', function() carMap:recenter() end, {owner = owner})
+    car.on('preview', function(event) carMap:preview(event.trip) end, {owner = owner})
+    car.on('zoom', function(event) CarDisplay.changeZoom(self.zoom, event) end, {owner = owner})
+    car.on('clusterZoom', function(event) CarDisplay.changeZoom(self.clusterZoom, event) end, {owner = owner})
 end
 
 -- Zooms a zoom by the factor of a pinch, or in or out by one step for the direction of a button, within its range.

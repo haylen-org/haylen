@@ -8,7 +8,7 @@ local demo = require('native-demo')
 local Errors = haylen.class('Errors', DemoTest)
 
 Errors.code = [[
-demo.onLastError(function(failure)
+demo.on('lastError', function(failure)
   print(failure.message, failure.line)
 end)]]
 
@@ -36,7 +36,7 @@ function Errors:enter()
         return
     end
 
-    self.connection = demo.onLastError(function(payload)
+    self.connection = demo.on('lastError', function(payload)
         Errors.received = payload
         self:showError()
     end)

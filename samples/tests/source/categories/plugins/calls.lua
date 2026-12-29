@@ -23,7 +23,7 @@ Calls.timeout = 0.5
 function Calls:enter()
     self.cancelled = {}
     self.token = 0
-    self.connection = demo.onWaitCancelled(function(payload) self.cancelled[payload.token] = payload.language end)
+    self.connection = demo.on('waitCancelled', function(payload) self.cancelled[payload.token] = payload.language end)
     self:frame{
         hint = 'Run the calls again to see that they hold.',
         focus = 'run',

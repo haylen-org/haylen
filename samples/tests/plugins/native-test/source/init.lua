@@ -5,7 +5,7 @@ local handle = bridge.plugin('native-test')
 local nativeTest = {}
 
 -- Calls the function `name` of the library in the browser, such as `add`, `pointAdd` or `reportLater`, which the page answers with its result.
-function nativeTest.call(name, params)
+function nativeTest.callAsync(name, params)
     return handle:callAsync(name, params)
 end
 

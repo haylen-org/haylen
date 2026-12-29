@@ -111,7 +111,7 @@ function Callbacks:runPage()
     local report
     checks:run('A report from the page', function()
         local connection = bridge.on('native-test.report', function(payload) report = payload end, {owner = self})
-        Checks.await(nativeTest.call('reportLater', {value = 42}))
+        Checks.await(nativeTest.callAsync('reportLater', {value = 42}))
         local arrived = Checks.waitFor(function() return report ~= nil end, 2)
         connection:disconnect()
         if not arrived then

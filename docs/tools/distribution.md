@@ -1278,7 +1278,7 @@ The native code of an app is the local plugin `app` in `plugins/app/`, which `ha
 | Web | JavaScript, in the web module `plugins/app/web/app.js`. |
 | Windows, Linux and the desktop player | C++, in the engine part of `plugins/app/engine/`, which the app links in and the desktop player loads as a library. |
 
-The Lua side is `Home:echo` of `source/main.lua`, which calls `echoAsync` of `require('app')` inside `haylen.spawn` and listens with `onEchoed`, both owned by the scene. The C++ side is `HomeScene::enter` of `src/App.cpp`, which calls `app.echo` with `Bridge::call` and listens to `app.echoed` with `Bridge::on`.
+The Lua side is `Home:echo` of `source/main.lua`, which calls `echoAsync` of `require('app')` inside `haylen.spawn` and listens with `on('echoed', listener)`, both owned by the scene. The C++ side is `HomeScene::enter` of `src/App.cpp`, which calls `app.echo` with `Bridge::call` and listens to `app.echoed` with `Bridge::on`.
 
 To replace the example with real code, change the methods and the events of the plugin in its Lua API, its `README.md` and the part of each platform, as the [plugin guide](../platform/plugins.md) describes. An app that needs no native code deletes `plugins/app/`, its entry in `plugins` and the call.
 

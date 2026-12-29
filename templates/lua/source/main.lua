@@ -38,7 +38,7 @@ end
 
 -- Calls `app.echo` of the plugin `app`, which the native code of the platform answers with the same message: Swift in `plugins/app/apple/` on Apple platforms, Kotlin in `plugins/app/android/` on Android, JavaScript in `plugins/app/web/` on the web and the engine part in `plugins/app/engine/` on Windows and Linux. After each answer the native code sends `app.echoed`.
 function Home:echo()
-    app.onEchoed(function()
+    app.on('echoed', function()
         self.echoes = self.echoes + 1
         self:showAnswer()
     end, {owner = self})

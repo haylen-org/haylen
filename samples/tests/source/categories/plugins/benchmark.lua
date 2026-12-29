@@ -25,7 +25,7 @@ Benchmark.steps = {'the round trip', 'the calls per second', 'the frames with ca
 
 function Benchmark:enter()
     self.connections = {
-        demo.onBurst(function(list) self.received = (self.received or 0) + #list end),
+        demo.on('burst', function(list) self.received = (self.received or 0) + #list end),
     }
     self:frame{
         hint = 'Measure again on a quiet device for steadier numbers.',

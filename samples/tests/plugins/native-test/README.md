@@ -8,13 +8,13 @@ A local plugin of the [test project](../../README.md) with two parts. Its engine
 local nativeTest = require('native-test')
 local bridge = require('haylen.bridge')
 
-print(nativeTest.call('add', {a = 20, b = 22}):await())
+print(nativeTest.callAsync('add', {a = 20, b = 22}):await())
 local echo = bridge.callAsync('native-test.echo', {word = 'hello'}):await()
 ```
 
 | Function | Meaning |
 | --- | --- |
-| `nativeTest.call(name, params)` | Calls the function `name` of the library in the browser, which the page answers with its result. |
+| `nativeTest.callAsync(name, params)` | Calls the function `name` of the library in the browser, which the page answers with its result. |
 
 The web part answers these methods in the browser.
 

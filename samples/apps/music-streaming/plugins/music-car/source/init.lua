@@ -4,6 +4,8 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('music-car')
 local car = {}
 
+local kEvents = {browse = true, command = true}
+
 -- The id of the folder at the root of the library, whose folders become the tabs of the car.
 car.root = 'root'
 
@@ -42,14 +44,12 @@ function car.setNowPlayingAsync(track)
     return handle:callAsync('setNowPlaying', params)
 end
 
--- Calls `listener` with `{parent}` when the car asks for the items of a folder, which the app answers with `car.setItemsAsync`.
-function car.onBrowse(listener, options)
-    return handle:on('browse', listener, options)
-end
-
--- Calls `listener` with `{command, item, position}` for what the driver or the controls ask for: `playItem` with the id of a song of the library in `item`, `play`, `pause`, `togglePlayPause`, `next`, `previous`, and `seek` with the seconds in `position`.
-function car.onCommand(listener, options)
-    return handle:on('command', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function car.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "music-car" has no event "%s". Its events are "browse" and "command".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return car

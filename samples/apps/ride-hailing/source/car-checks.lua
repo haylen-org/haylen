@@ -30,8 +30,7 @@ function CarChecks.recordingCar()
     function car.updateGuidance(progress) car.calls[#car.calls + 1] = {name = 'updateGuidance', progress = progress} end
     function car.endGuidanceAsync(arrived) car.calls[#car.calls + 1] = {name = 'endGuidance', arrived = arrived} end
     function car.setButtonImagesAsync(scale, images) car.calls[#car.calls + 1] = {name = 'setButtonImages', scale = scale, images = images} end
-    function car.onTripStarted(listener) car.listeners.tripStarted = listener end
-    function car.onGuidanceEnded(listener) car.listeners.guidanceEnded = listener end
+    function car.on(event, listener) car.listeners[event] = listener end
     return car
 end
 

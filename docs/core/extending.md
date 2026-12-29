@@ -489,8 +489,11 @@ local shakes = {ios = true, android = true, web = true}
 local wind = {}
 
 -- Calls the listener as each gust begins, until its owner ends.
-function wind.onGust(listener, options)
-    return handle:on('gusted', listener, options)
+function wind.on(event, listener, options)
+    if event ~= 'gusted' then
+        error('The only event of "wind" is "gusted".', 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 -- Shakes the phone or the tablet, and does nothing on a computer.
@@ -506,7 +509,7 @@ return wind
 ```lua
 local wind = require('wind')
 
-wind.onGust(function()
+wind.on('gusted', function()
     wind.shake(0.8)
 end, {owner = self})
 ```

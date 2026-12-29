@@ -184,7 +184,7 @@ function Camera:toggleMicrophone()
         end
         self.microphoneFeed = demo.microphoneStream()
         self.levels = 0
-        self.levelConnection = demo.onMicrophoneLevel(function(level)
+        self.levelConnection = demo.on('microphoneLevel', function(level)
             self.levels = self.levels + 1
             self:set('level', {value = math.min(1, level.level * 4), text = string.format('Level %.2f', level.level)})
             local state = self.levels >= 5 and 'pass' or 'waiting'

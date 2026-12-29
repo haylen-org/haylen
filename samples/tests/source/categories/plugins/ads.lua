@@ -10,7 +10,7 @@ local Ads = haylen.class('Ads', DemoTest)
 
 Ads.code = [[
 local closed = demo.showInterstitialAsync():await()
-demo.onAdRewarded(function(reward) print(reward.amount) end)
+demo.on('adRewarded', function(reward) print(reward.amount) end)
 local result = demo.showRewardedAsync():await()]]
 
 function Ads:enter()
@@ -43,7 +43,7 @@ function Ads:enter()
         },
     }
     if self.native then
-        self.connection = demo.onAdRewarded(function(reward)
+        self.connection = demo.on('adRewarded', function(reward)
             self.coins = self.coins + reward.amount
             self:set('purse', {text = string.format('%d %s', self.coins, reward.currency)})
             self.results:set('reward', 'pass', 'The event "adRewarded" grants the reward', string.format('%d %s arrived from %s.', reward.amount, reward.currency, reward.language))

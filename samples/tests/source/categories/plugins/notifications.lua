@@ -9,7 +9,7 @@ local Notifications = haylen.class('Notifications', DemoTest)
 
 Notifications.code = [[
 local scheduled, message = demo.notify(5)  -- The system asks the person first.
-demo.onNotificationOpened(function(tap)
+demo.on('notificationOpened', function(tap)
   print(tap.identifier, tap.action)
 end)]]
 
@@ -39,7 +39,7 @@ function Notifications:enter()
     if not self.native then
         return
     end
-    self.connection = demo.onNotificationOpened(function(payload)
+    self.connection = demo.on('notificationOpened', function(payload)
         local opened = Notifications.opened
         opened[#opened + 1] = {identifier = payload.identifier, action = payload.action, frame = haylen.frameIndex()}
         self:showOpened()

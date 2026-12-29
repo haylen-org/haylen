@@ -38,12 +38,12 @@ function Car.start()
         return
     end
 
-    musicCar.onBrowse(function(request)
+    musicCar.on('browse', function(request)
         async.spawn(function()
             musicCar.setItemsAsync(request.parent, Car.items(request.parent))
         end)
     end)
-    musicCar.onCommand(Car.command)
+    musicCar.on('command', Car.command)
     events.on('playerChanged', Car.showNowPlaying)
 end
 

@@ -12,7 +12,7 @@ function backgroundTask:start()
         preferences.set('harness.backgroundTask', {name = event.name, script = 'main.lua'})
         event.task:finish()
     end, {owner = self})
-    demo.onBackgroundTaskFinished(function(result)
+    demo.on('backgroundTaskFinished', function(result)
         self:show(result)
     end, {owner = self})
 end

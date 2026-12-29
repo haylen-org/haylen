@@ -4,6 +4,8 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('rides-car')
 local car = {}
 
+local kEvents = {clusterZoom = true, guidanceEnded = true, preview = true, recenter = true, tripStarted = true, zoom = true}
+
 -- The ids of the displays of the car that show the map of the app, which the engine lists among its displays while the car shows them, so the app opens an output on each and draws its map there: on CarPlay the car display, under the map template of the app, the Dashboard and the instrument cluster of a car that has one, and on Android Auto and Android Automotive OS the car display, under the navigation template of the app.
 car.displays = {carplay = 'rides-car.carplay', dashboard = 'rides-car.dashboard', cluster = 'rides-car.cluster', androidAuto = 'rides-car.androidAuto'}
 
@@ -41,34 +43,12 @@ function car.endGuidanceAsync(arrived)
     return handle:callAsync('endGuidance', {arrived = arrived})
 end
 
--- Calls `listener` with `{trip}` when the driver starts the trip of that id from its preview.
-function car.onTripStarted(listener, options)
-    return handle:on('tripStarted', listener, options)
-end
-
--- Calls `listener` with `{direction}`, `in` or `out`, when the driver presses a zoom button of the map, and with `{factor}`, the zoom from the step before, when the driver pinches the map of Android Auto or Android Automotive OS or taps it twice.
-function car.onZoom(listener, options)
-    return handle:on('zoom', listener, options)
-end
-
--- Calls `listener` with `{direction}`, `in` or `out`, when the car zooms the map of its instrument cluster, such as with a control on the wheel.
-function car.onClusterZoom(listener, options)
-    return handle:on('clusterZoom', listener, options)
-end
-
--- Calls `listener` with `{trip}` when the driver previews the trip of that id, and with `{}` when the previews close, so the map shows the trip that the driver looks at.
-function car.onPreview(listener, options)
-    return handle:on('preview', listener, options)
-end
-
--- Calls `listener` with `{}` when the driver leaves the panning of the map with `Done`, so the map follows the car again.
-function car.onRecenter(listener, options)
-    return handle:on('recenter', listener, options)
-end
-
--- Calls `listener` with `{}` when the driver or the system ends the guidance on the car display.
-function car.onGuidanceEnded(listener, options)
-    return handle:on('guidanceEnded', listener, options)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function car.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "rides-car" has no event "%s". Its events are "clusterZoom", "guidanceEnded", "preview", "recenter", "tripStarted" and "zoom".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return car

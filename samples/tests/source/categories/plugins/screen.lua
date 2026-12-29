@@ -12,7 +12,7 @@ local Screen = haylen.class('Screen', DemoTest)
 
 Screen.code = [[
 local answer, message = demo.openScreenAsync({state = {level = 3}}):await()
-demo.onScreenRestored(function(ending)
+demo.on('screenRestored', function(ending)
   print(ending.state.level, ending.result)
 end)]]
 
@@ -59,7 +59,7 @@ function Screen:enter()
     if not Screen.apple[haylen.platform] then
         self.results:set('swiftUI', 'skip', Screen.rows[7].name, 'Only Apple platforms open the SwiftUI screen.')
     end
-    self.connection = demo.onScreenRestored(function(ending)
+    self.connection = demo.on('screenRestored', function(ending)
         Screen.restored = ending
         self:showRestored()
     end)

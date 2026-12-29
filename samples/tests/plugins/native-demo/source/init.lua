@@ -6,6 +6,24 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('native-demo')
 local demo = {}
 
+local kEvents = {
+    adRewarded = true,
+    backgroundTaskFinished = true,
+    bannerTapped = true,
+    burst = true,
+    burstDone = true,
+    lastError = true,
+    loaded = true,
+    microphoneLevel = true,
+    notificationOpened = true,
+    purchaseUpdated = true,
+    screenRestored = true,
+    tick = true,
+    urlOpened = true,
+    userChanged = true,
+    waitCancelled = true,
+}
+
 -- Every app that loads the module tells the native part that it started, which then sends `lastError` when the app before it in the process stopped with an error.
 if handle.native then
     handle:send('start')
@@ -95,36 +113,14 @@ function demo.waitAsync(token, options)
     return handle:callAsync('wait', {token = token}, options)
 end
 
-function demo.onWaitCancelled(listener)
-    return handle:on('waitCancelled', listener)
-end
-
--- Calls `listener` with `{name, succeeded}` once the system heard how the app finished the background task that the plugin started, retained so the app that starts after the task hears it. The options take the `owner` of the listener.
-function demo.onBackgroundTaskFinished(listener, options)
-    return handle:on('backgroundTaskFinished', listener, options)
-end
-
 -- Starts or stops the native timer that sends `tick` every `tickInterval` seconds, and answers with `{enabled, interval}`. The Lua API passes the interval, since the desktop part receives no parameters.
 function demo.setTickingAsync(enabled)
     return handle:callAsync('ticks', {enabled = enabled, interval = handle.parameters.tickInterval})
 end
 
--- Calls `listener` with `{count, thread, language}` for every tick of the native timer.
-function demo.onTick(listener)
-    return handle:on('tick', listener)
-end
-
--- Sends `count` batched events of the name `burst` 30 times per second for `ticks` ticks, and then `burstDone` with `{events, ticks, language}`. The events of one frame reach the listener of `onBurst` as one list of `{tick, index, language}`.
+-- Sends `count` batched events of the name `burst` 30 times per second for `ticks` ticks, and then `burstDone` with `{events, ticks, language}`. The events of one frame reach the listener of the event `burst` as one list of `{tick, index, language}`.
 function demo.burstAsync(count, ticks)
     return handle:callAsync('burst', {count = count, ticks = ticks})
-end
-
-function demo.onBurst(listener)
-    return handle:on('burst', listener)
-end
-
-function demo.onBurstDone(listener)
-    return handle:on('burstDone', listener)
 end
 
 -- Hands the service of the plugin, which holds the engine while a client binds it on Android, the report of what the app does without an activity, a table that the client reads as JSON.
@@ -169,11 +165,6 @@ function demo.audioStream()
     return handle:audioStream('tone')
 end
 
--- The native part sends `loaded` retained once it loads, so the first listener receives `{language, platform}` however late it connects.
-function demo.onLoaded(listener)
-    return handle:on('loaded', listener)
-end
-
 -- Answers with the parameters as the native part received them from the platform.
 function demo.nativeParametersAsync()
     return handle:callAsync('parameters')
@@ -190,11 +181,6 @@ end
 
 function demo.removeBannerAsync()
     return handle:callAsync('removeBanner')
-end
-
--- Calls `listener` with `{count}` whenever the native button of the banner is tapped.
-function demo.onBannerTapped(listener)
-    return handle:on('bannerTapped', listener)
 end
 
 -- Shows a native screen over the whole app, which covers it until the Close button closes the screen. Answers with `{seconds}` once it closed.
@@ -217,11 +203,6 @@ function demo.openRedirectScreenAsync(options)
     return handle:openScreenAsync('redirect', {title = 'Native Demo', question = 'Does the app get an answer after the page loads again?'}, options)
 end
 
--- Calls `listener` with `{screen, state, result}` or `{screen, state, error}` of a screen whose app restarted, or whose page loaded again, before it ended. The event is retained, so the first listener receives it however late it connects.
-function demo.onScreenRestored(listener)
-    return handle:on('screenRestored', listener)
-end
-
 -- Lets the person pick a file with the file picker of the platform and answers with `{name}`, or `nil` when the picker was cancelled.
 function demo.pickFileAsync()
     return handle:callAsync('pickFile')
@@ -232,11 +213,6 @@ function demo.notify(seconds)
     return demo.callWithAccess('notifications', 'notify', {seconds = seconds, title = 'Native Demo', body = 'Tap to open Haylen Tests.'})
 end
 
--- Calls `listener` with `{identifier, title, action, language}` when the person taps a notification of the plugin. The native part sends `notificationOpened` retained, so the tap that launched the app reaches the first listener.
-function demo.onNotificationOpened(listener)
-    return handle:on('notificationOpened', listener)
-end
-
 -- Calls the native part of this plugin, which calls the helper of the plugin `native-base` that it depends on directly, in Swift, Kotlin or JavaScript, and answers with `{text, language}`, where `text` is what the helper wrote.
 function demo.dependencyAsync(text)
     return handle:callAsync('dependency', {text = text})
@@ -245,16 +221,6 @@ end
 -- Calls a method whose native part needs something that the plugin leaves out of the project of the app on purpose, such as the permission `android.permission.READ_CONTACTS` on Android. It fails with the code `unsupported` and lists each missing requirement in `data.missing` as `{kind, name, file, snippet}`, and answers with `{met, language}` in an app whose project adds it.
 function demo.requirementCheckAsync()
     return handle:callAsync('requirementCheck')
-end
-
--- Calls `listener` with `{url}` for every URL that opens the app. The native part sends `urlOpened` retained, so the URL that launched the app reaches the first listener.
-function demo.onUrlOpened(listener)
-    return handle:on('urlOpened', listener)
-end
-
--- Calls `listener` with `{message, file, line, language}` of the error that stopped the previous app of the process, which the native part sends retained when the next app starts.
-function demo.onLastError(listener)
-    return handle:on('lastError', listener)
 end
 
 -- The simulations below stand in for the SDKs that real plugins bring, such as cameras, maps, stores, ads and sign-in, with the APIs of each platform alone. Each one answers with what the platform gives, and fails with the code `unsupported` and the reason where the platform cannot run it. A purchase, an ad and a sign-in take over the app until they end, so they are screens of the plugin, which the engine covers the app for, and the table `options` of each takes the `state`, `opaque`, `owner`, `cancel` and `timeout` of `handle:openScreenAsync`.
@@ -281,17 +247,20 @@ function demo.takePhotoAsync()
     return handle:callAsync('takePhoto')
 end
 
+-- The request that keeps the audio session recording while the microphone runs.
+local recording = nil
+
 -- Starts the microphone, once the person allowed it, whose samples the native part pushes into the audio stream `microphone`, and returns `{sampleRate, channels, language}` inside a task, or `nil`, the message and the failure. The native part sends `microphoneLevel` with `{level, language}`, the level from 0 to 1, about ten times per second.
 function demo.startMicrophone()
-    local recording = audio.addSessionRequest({category = 'playback', mixWithOthers = true, record = true})
+    local request = audio.addSessionRequest({category = 'playback', mixWithOthers = true, record = true})
     local started, message, failure = demo.callWithAccess('microphone', 'startMicrophone')
     if failure then
-        recording:disconnect()
+        request:disconnect()
         return nil, message, failure
     end
 
     demo.endRecording()
-    demo.recording = recording
+    recording = request
     return started
 end
 
@@ -302,19 +271,15 @@ end
 
 -- Ends the request that keeps the audio session recording while the microphone runs.
 function demo.endRecording()
-    if demo.recording then
-        demo.recording:disconnect()
-        demo.recording = nil
+    if recording then
+        recording:disconnect()
+        recording = nil
     end
 end
 
 -- The audio stream of the microphone, or `nil` until the native part opened it.
 function demo.microphoneStream()
     return handle:audioStream('microphone')
-end
-
-function demo.onMicrophoneLevel(listener)
-    return handle:on('microphoneLevel', listener)
 end
 
 -- Asks the platform where the device is, once the person allowed the location, and returns `{latitude, longitude, accuracy, language}` inside a task, the accuracy in meters, or `nil`, the message and the failure.
@@ -356,11 +321,6 @@ function demo.restorePurchasesAsync()
     return handle:callAsync('restorePurchases')
 end
 
--- Calls `listener` with `{productId, transactionId, state, language}` whenever a purchase is made or restored, where `state` is `'purchased'` or `'restored'`.
-function demo.onPurchaseUpdated(listener)
-    return handle:on('purchaseUpdated', listener)
-end
-
 -- Shows a fake full-screen ad until the person continues to the app, and answers with `{closed, language}`.
 function demo.showInterstitialAsync(options)
     return handle:openScreenAsync('interstitial', {placement = 'demo'}, options)
@@ -369,11 +329,6 @@ end
 -- Shows a fake rewarded ad and answers with `{rewarded, amount, currency, language}`, where `rewarded` tells whether the person watched it to the end, which also sends `adRewarded`.
 function demo.showRewardedAsync(options)
     return handle:openScreenAsync('rewarded', {placement = 'demo'}, options)
-end
-
--- Calls `listener` with `{amount, currency, language}` when a rewarded ad grants its reward.
-function demo.onAdRewarded(listener)
-    return handle:on('adRewarded', listener)
 end
 
 -- Opens the fake sign-in, where the person picks an account, and answers with `{userId, name, email, token, language}`, or fails with the code `cancelled`.
@@ -390,9 +345,12 @@ function demo.currentUserAsync()
     return handle:callAsync('currentUser')
 end
 
--- Calls `listener` with the account whenever a person signs in, and with `nil` when the person signs out.
-function demo.onUserChanged(listener)
-    return handle:on('userChanged', listener)
+-- Calls `listener` with every event named `event` until `options.owner` ends, and returns the connection that stops it. The README lists the events with what each one hands over.
+function demo.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "native-demo" has no event "%s". Its events are "adRewarded", "backgroundTaskFinished", "bannerTapped", "burst", "burstDone", "lastError", "loaded", "microphoneLevel", "notificationOpened", "purchaseUpdated", "screenRestored", "tick", "urlOpened", "userChanged" and "waitCancelled".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return demo

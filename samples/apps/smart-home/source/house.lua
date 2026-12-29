@@ -23,7 +23,7 @@ function House:start()
     events.on('appBackground', function() self:keep() end, {owner = self})
     if watch.supported() then
         watch.onRequest(function(request) return self:answer(request) end, {owner = self})
-        watch.onFailed(function(failure) log.warning(failure.message) end, {owner = self})
+        watch.on('failed', function(failure) log.warning(failure.message) end, {owner = self})
     end
     self:share()
 end

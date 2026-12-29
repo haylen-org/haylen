@@ -10,7 +10,7 @@ local Urls = haylen.class('Urls', DemoTest)
 
 Urls.code = [[
 events.on('linkOpened', function(link) print(link.url) end, {owner = self})
-demo.onUrlOpened(function(link)
+demo.on('urlOpened', function(link)
   print(link.url)  -- Such as "haylendemo://hello".
 end)]]
 
@@ -53,7 +53,7 @@ function Urls:enter()
         return
     end
 
-    self.connection = demo.onUrlOpened(function(payload)
+    self.connection = demo.on('urlOpened', function(payload)
         Urls.record(payload.url, 'the native part')
     end)
 end

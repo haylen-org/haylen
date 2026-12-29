@@ -32,7 +32,7 @@ A plugin needs only the folders of the platforms it supports. The paths in `plug
 
 An app lists the plugins it uses in its `haylen.json`, each from its folder `plugins/<id>/`, from a folder anywhere on disk, from a git repository or from a zip archive, at its root or in a folder of it. The tooling resolves them once per target, before any backend runs: it checks every manifest, orders the plugins by their dependencies, applies the parameters and merges their contributions with those of the app. Then it puts their Lua code into the package, and the backend of the target writes their native parts into the project that it generates for the app. The engine comes from the prebuilt SDK, so a plugin never makes an app compile the engine.
 
-The native code of an app is a plugin too, so an app reaches native code in one way only. The command `haylen app new` creates the local plugin `app` in `plugins/app/` of every new app from the template of `haylen plugin new` and lists it in `haylen.json` as `"app": {}`. Its Swift in `apple/`, its Kotlin in `android/`, its JavaScript in `web/` and its engine part in `engine/`, which answers on Windows, Linux and in the desktop player, answer the method `app.echo` with the message they receive and send the event `app.echoed`, which the Lua API of `source/` offers as `echoAsync` and `onEchoed`. The app changes the plugin into its own native code, as the [distribution guide](../tools/distribution.md#the-native-code-of-the-app) describes.
+The native code of an app is a plugin too, so an app reaches native code in one way only. The command `haylen app new` creates the local plugin `app` in `plugins/app/` of every new app from the template of `haylen plugin new` and lists it in `haylen.json` as `"app": {}`. Its Swift in `apple/`, its Kotlin in `android/`, its JavaScript in `web/` and its engine part in `engine/`, which answers on Windows, Linux and in the desktop player, answer the method `app.echo` with the message they receive and send the event `app.echoed`, which the Lua API of `source/` offers as `echoAsync` and `on('echoed', listener)`. The app changes the plugin into its own native code, as the [distribution guide](../tools/distribution.md#the-native-code-of-the-app) describes.
 
 These plugins are distributable folders. They are not the built-in plugins of the engine, the C++ subsystems that `plugins::BuiltInPlugins` adds to every engine. The plugins of system capabilities, such as the camera or notifications, and the plugins that bring third-party SDKs, such as ads, analytics, crash reporting, sign-in or purchases, live outside the engine repository, in a repository of [haylen-org](https://github.com/haylen-org) with one folder for each plugin. Apps add them with `haylen plugin add`, the address of the repository and the folder of the plugin, or reference that folder of the repository in `haylen.json`. The engine repository holds no third-party SDK. Instead, [the demo plugin of the test project](#demo-plugin) uses every capability of a plugin, built on the APIs of each platform alone.
 
@@ -67,12 +67,17 @@ local bridge = require('haylen.bridge')
 local handle = bridge.plugin('my-plugin')
 local plugin = {}
 
+local kEvents = {echoed = true}
+
 function plugin.echoAsync(message)
     return handle:callAsync('echo', {message = message})
 end
 
-function plugin.onEchoed(listener, options)
-    return handle:on('echoed', listener, options)
+function plugin.on(event, listener, options)
+    if not kEvents[event] then
+        error(string.format('The plugin "my-plugin" has no event "%s". Its only event is "echoed".', tostring(event)), 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return plugin
@@ -84,7 +89,7 @@ To see it work, make an app with `haylen app new ~/apps/my-game`, add the plugin
 local haylen = require('haylen')
 local plugin = require('my-plugin')
 
-plugin.onEchoed(function(event)
+plugin.on('echoed', function(event)
     print('The plugin sent "' .. event.message .. '".')
 end)
 
@@ -518,6 +523,7 @@ The function [`bridge.plugin(id)`](../lua-api/bridge.md#nativeplugin) returns th
 - A platform without the native part of a plugin answers its calls with the code `noHandler`. The field `handle.native` tells the Lua API whether the native part exists at all.
 - A native part that cannot offer a method on its platform fails the call with the code `unsupported` and a message that says why. So the Lua API stays the same everywhere.
 - The Lua API wraps every method and screen in a function of its own, so apps never write method names.
+- The events of a plugin reach `on(event, listener, {owner})` of its module, as those of the modules of the engine do, and `supported()` tells whether the native part runs on the platform.
 - A name that the table of `source/init.lua` does not have raises an error where a script reads it, such as `The plugin "camera-scanner" has no member "scann". Did you mean "scan"?`, so a call of an earlier or a misspelled name never reads `nil` in silence. It holds for the table that `require('<id>')` returns, of every plugin, a closed one and one in the folder of the app included. `rawget` reads a name that may be missing, and a table with a metatable or an `__index` of its own answers its names itself.
 - The Android part of a plugin logs under its id as the tag of `android.util.Log`, such as `Log.i("camera-scanner", ...)`. So the log that `haylen app run` streams from an Android device shows its lines next to those of the engine.
 
@@ -538,8 +544,11 @@ function gameCenter.submitScore(board, score)
 end
 
 -- The native part sends playerChanged retained, so a listener added after launch still hears the player that signed in on its own.
-function gameCenter.onPlayerChanged(listener)
-    return handle:on('playerChanged', listener)
+function gameCenter.on(event, listener, options)
+    if event ~= 'playerChanged' then
+        error('The only event of "game-center" is "playerChanged".', 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 -- Whether the native part runs on this platform. Without it every call fails with a code and a sentence.
@@ -555,7 +564,7 @@ return gameCenter
 local async = require('async')
 local gameCenter = require('game-center')
 
-gameCenter.onPlayerChanged(function(player) print('Playing as ' .. player.displayName .. '.') end)
+gameCenter.on('playerChanged', function(player) print('Playing as ' .. player.displayName .. '.') end)
 async.spawn(function()
     local player, message = gameCenter.signInAsync():await()
     print(player and player.playerId or message)
@@ -841,8 +850,11 @@ function paywall.showAsync(offering, state)
 end
 
 -- An end that arrived after the app started again, with the state that the earlier app gave.
-function paywall.onRestored(listener)
-    return handle:on('screenRestored', listener)
+function paywall.on(event, listener, options)
+    if event ~= 'screenRestored' then
+        error('The only event of "paywall" is "screenRestored".', 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return paywall
@@ -853,7 +865,7 @@ return paywall
 local async = require('async')
 local paywall = require('paywall')
 
-paywall.onRestored(function(ending)
+paywall.on('screenRestored', function(ending)
     if ending.result then
         print('Bought ' .. ending.result.product .. ' on level ' .. ending.state.level .. '.')
     end

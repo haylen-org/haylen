@@ -14,14 +14,14 @@ local png = cover:encodePngAsync():await()
 
 if car.supported() then
     -- The car asks for one folder at a time, and the app hands over its items, each with the bytes of a PNG picture.
-    car.onBrowse(function(request)
+    car.on('browse', function(request)
         car.setItemsAsync(request.parent, {
             {id = 'album-1', title = 'First Light', subtitle = 'Ada Rivers', folder = true, artwork = png},
         })
     end)
 
     -- The driver picks a song, or presses a button of the car, the lock screen or the headphones.
-    car.onCommand(function(request)
+    car.on('command', function(request)
         print(request.command, request.item, request.position)
     end)
 
@@ -35,8 +35,8 @@ end
 | `car.supported()` | Whether the native part of the plugin runs on this platform, `true` on iOS and Android. |
 | `car.setItemsAsync(parent, items)` | Hands over the items of the folder `parent`, each `{id, title, subtitle, folder, artwork}`, where `folder` is `true` for a folder that opens a list and `artwork` holds the bytes of a PNG picture. Items that the app hands over again replace those that the car shows. Returns a promise. |
 | `car.setNowPlayingAsync(track)` | Shows what plays, `{item, title, artist, album, duration, position, playing, waiting, artwork}`, with the duration and the position in seconds, the id of the song in the library in `item`, which the car marks in its lists, `waiting` for a paused song that goes on once a call or another app gives the sound back, and the bytes of a PNG picture in `artwork`. Returns a promise. |
-| `car.onBrowse(listener, options)` | Calls `listener` with `{parent}` when the car asks for the items of a folder. |
-| `car.onCommand(listener, options)` | Calls `listener` with `{command, item, position}`: `playItem` with the id of a song in `item`, `play`, `pause`, `togglePlayPause`, `next`, `previous`, and `seek` with the seconds in `position`. |
+| `car.on('browse', listener, options)` | Calls `listener` with `{parent}` when the car asks for the items of a folder. |
+| `car.on('command', listener, options)` | Calls `listener` with `{command, item, position}`: `playItem` with the id of a song in `item`, `play`, `pause`, `togglePlayPause`, `next`, `previous`, and `seek` with the seconds in `position`. |
 
 ## Platforms
 

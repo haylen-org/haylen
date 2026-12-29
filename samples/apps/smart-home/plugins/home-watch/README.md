@@ -27,7 +27,7 @@ if watch.supported() then
         end
         return state()
     end)
-    watch.onFailed(function(failure) log.warning(failure.message) end)
+    watch.on('failed', function(failure) log.warning(failure.message) end)
     watch.share(state())
 end
 ```
@@ -37,7 +37,7 @@ end
 | `watch.supported()` | Whether the native part of the plugin runs on this platform, `true` on iPhones, iPads and Android. |
 | `watch.onRequest(answer, options)` | Calls `answer(request)` for every request of the watch until `options.owner` ends, and sends the state that it returns back to the watch. The request is `{id, device, on}`. The field `device` is the id of the device to turn on or off, or `nil` when the watch only asks for the state. A request that woke the app waits for the first listener. |
 | `watch.share(state)` | Shares the state with the watch after a change on the phone. The watch keeps the last one, also while its app does not run. |
-| `watch.onFailed(listener, options)` | Calls `listener(failure)` with `{message}` when the watch did not take an answer or the state. |
+| `watch.on('failed', listener, options)` | Calls `listener(failure)` with `{message}` when the watch did not take an answer or the state. |
 
 The state is a table with two parts:
 

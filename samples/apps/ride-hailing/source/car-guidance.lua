@@ -46,8 +46,8 @@ function CarGuidance:init(owner, drive, car)
         return
     end
 
-    car.onTripStarted(function(event) self:start(event.trip) end, {owner = owner})
-    car.onGuidanceEnded(function() self:stop() end, {owner = owner})
+    car.on('tripStarted', function(event) self:start(event.trip) end, {owner = owner})
+    car.on('guidanceEnded', function() self:stop() end, {owner = owner})
 end
 
 -- The streets of a route, one for each straight part.

@@ -318,7 +318,7 @@ end)
 
 Never answers by itself. The argument `options` takes the `owner`, `cancel` and `timeout` of [bridge calls](../../../../docs/lua-api/bridge.md#bridgecallasyncmethod-payload-options). When the timeout passes or the app cancels the call, the native part hears it and sends `waitCancelled` with the `token`.
 
-### demo.onWaitCancelled(listener)
+### demo.on('waitCancelled', listener)
 
 Calls `listener({token, language})` when the native part heard that the app gave up a `wait`.
 
@@ -327,7 +327,7 @@ local async = require('async')
 local haylen = require('haylen')
 local demo = require('native-demo')
 
-demo.onWaitCancelled(function(payload) print('The native part stopped waiting for', payload.token) end)
+demo.on('waitCancelled', function(payload) print('The native part stopped waiting for', payload.token) end)
 async.spawn(function()
     local _, _, failure = demo.waitAsync(1, {timeout = 0.5}):await()
     print(failure.code)
@@ -341,14 +341,14 @@ end)
 
 Starts or stops the native timer that sends `tick` every `tickInterval` seconds, and answers with `{enabled, interval}`. Swift runs a `Timer` on the main run loop, Kotlin posts to the main `Handler`, JavaScript uses `setInterval` and C++ a thread of the engine part.
 
-### demo.onTick(listener)
+### demo.on('tick', listener)
 
 Calls `listener({count, thread, language})` for every tick.
 
 ```lua
 local demo = require('native-demo')
 
-demo.onTick(function(tick) print('Tick', tick.count, 'on the thread', tick.thread) end)
+demo.on('tick', function(tick) print('Tick', tick.count, 'on the thread', tick.thread) end)
 demo.setTickingAsync(true)
 ```
 
@@ -356,19 +356,19 @@ demo.setTickingAsync(true)
 
 Sends `count` events of the name `burst` 30 times per second for `ticks` ticks, each marked batched, and then `burstDone` with `{events, ticks, language}`, and answers at once with `{count, ticks, language}`. Swift sends from a `Timer`, Kotlin from the main `Handler`, JavaScript from `setInterval` and C++ from a thread of the engine part.
 
-### demo.onBurst(listener), demo.onBurstDone(listener)
+### demo.on('burst', listener), demo.on('burstDone', listener)
 
-The method `onBurst` calls `listener(list)` once per frame with the list of the `{tick, index, language}` of the events that arrived in that frame, in order, and `onBurstDone` calls `listener({events, ticks, language})` once the last event arrived.
+The event `burst` calls `listener(list)` once per frame with the list of the `{tick, index, language}` of the events that arrived in that frame, in order, and the event `burstDone` calls `listener({events, ticks, language})` once the last event arrived.
 
 ```lua
 local demo = require('native-demo')
 
 local lists, events = 0, 0
-demo.onBurst(function(list)
+demo.on('burst', function(list)
     lists = lists + 1
     events = events + #list
 end)
-demo.onBurstDone(function(done) print(events .. ' of ' .. done.events .. ' events arrived in ' .. lists .. ' lists.') end)
+demo.on('burstDone', function(done) print(events .. ' of ' .. done.events .. ' events arrived in ' .. lists .. ' lists.') end)
 demo.burstAsync(100, 30)
 ```
 
@@ -441,14 +441,14 @@ async.spawn(function()
 end)
 ```
 
-### demo.onLoaded(listener)
+### demo.on('loaded', listener)
 
 The native part sends `loaded` with `{language, platform}` retained when it loads, once per process, before any Lua runs on Apple platforms, Android and the web, and when the engine starts the engine part on the desktops. The first listener of the process receives it however late it connects, and an app that restarted in the same process does not receive it again.
 
 ```lua
 local demo = require('native-demo')
 
-demo.onLoaded(function(payload) print('Loaded', payload.language, payload.platform) end)
+demo.on('loaded', function(payload) print('Loaded', payload.language, payload.platform) end)
 ```
 
 ### demo.showBannerAsync(anchor, reserve)
@@ -463,7 +463,7 @@ Shows or hides the banner, which reserves its edge only while it shows, and answ
 
 Takes the banner off the app and gives its edge back.
 
-### demo.onBannerTapped(listener)
+### demo.on('bannerTapped', listener)
 
 Calls `listener({count, language})` whenever the Tap button of the banner is tapped or clicked. Touches and clicks outside the banner reach the app. The views over the app never take the focus, so the remote of a TV and gamepads cannot press the button.
 
@@ -472,7 +472,7 @@ local async = require('async')
 local demo = require('native-demo')
 local viewport = require('haylen.viewport')
 
-demo.onBannerTapped(function(tap) print('Tapped', tap.count) end)
+demo.on('bannerTapped', function(tap) print('Tapped', tap.count) end)
 async.spawn(function()
     demo.showBannerAsync('bottom', true):await()
     print('The banner reserves', viewport.reservedInsets().bottom)
@@ -537,14 +537,14 @@ local demo = require('native-demo')
 demo.openRedirectScreenAsync({state = {level = 3}})
 ```
 
-### demo.onScreenRestored(listener)
+### demo.on('screenRestored', listener)
 
 Calls `listener({screen, state, result})`, or `{screen, state, error}` for a failure, for a screen whose app restarted, or whose page loaded again, before it ended. The event is retained, so the first listener receives it however late it connects.
 
 ```lua
 local demo = require('native-demo')
 
-demo.onScreenRestored(function(ending)
+demo.on('screenRestored', function(ending)
     print(ending.screen, ending.state.level, ending.result and ending.result.confirmed)
 end)
 ```
@@ -579,7 +579,7 @@ async.spawn(function()
 end)
 ```
 
-### demo.notify(seconds), demo.onNotificationOpened(listener)
+### demo.notify(seconds), demo.on('notificationOpened', listener)
 
 The function `notify` schedules a local notification of the plugin after `seconds`, once the person allowed notifications, and returns `{identifier, seconds, language}` inside a task. The notification shows while the app is in front too, and when the person taps it the native part sends `notificationOpened` retained with `{identifier, title, action, language}`, so a tap that launched the closed app reaches the first listener however late it connects. On Apple platforms it goes through `UNUserNotificationCenter`, which the plugin links through the contribution `apple.framework` of its `plugin.json`, and whose delegate the plugin class becomes when it loads, while the app launches, so it shows its notifications while the app is in front and hears the tap that launched the app, and tvOS fails `notify` with the code `unsupported`, since TVs show no notifications. On Android an alarm posts the notification through `NotificationManagerCompat` on the channel `native-demo`, also when the app was closed, its tap starts `HaylenLinkActivity`, which hands it to the app, and `notify` fails with the code `denied` while the notifications of the app are off. On the web a timer of the page shows a notification of the Notification API, whose click focuses the page and reaches the app, so it shows only while the page is open, and `notify` fails with the code `denied` until the person allows the notifications of the page.
 
@@ -587,7 +587,7 @@ The function `notify` schedules a local notification of the plugin after `second
 local async = require('async')
 local demo = require('native-demo')
 
-demo.onNotificationOpened(function(tap)
+demo.on('notificationOpened', function(tap)
     print('Opened from ' .. tap.identifier)
 end)
 
@@ -631,34 +631,34 @@ async.spawn(function()
 end)
 ```
 
-### demo.onUrlOpened(listener)
+### demo.on('urlOpened', listener)
 
 Calls `listener({url})` for every URL with the `urlScheme` that opens the app, whether it launched the app or reached it while it ran. The native part sends `urlOpened` retained, so the URL that launched the app waits for the first listener. The engine part of the desktops sends no `urlOpened`, and an app hears the links there as `linkOpened` of the engine, as on every platform. The web stands in with the address of the page when it loads with a hash and whenever the hash changes. It also hands that address to the app with `context.openLink`, so the app hears it as `linkOpened` too.
 
 ```lua
 local demo = require('native-demo')
 
-demo.onUrlOpened(function(opened) print('Opened', opened.url) end)
+demo.on('urlOpened', function(opened) print('Opened', opened.url) end)
 ```
 
-### demo.onLastError(listener)
+### demo.on('lastError', listener)
 
 The native part receives every error that stops the app, as the event `appErrorRaised` that `on` of its context hears on Apple platforms, Android and the web, and the event `AppErrorRaised` of `haylen.core.Events` on the desktops, and keeps its message. When the next app of the process loads the Lua API, which sends `start`, the native part sends `lastError` retained with `{message, file, line, language}`, so an app restarted from its error screen learns why the one before it stopped.
 
 ```lua
 local demo = require('native-demo')
 
-demo.onLastError(function(failure) print('The last app stopped with', failure.message, failure.file, failure.line) end)
+demo.on('lastError', function(failure) print('The last app stopped with', failure.message, failure.file, failure.line) end)
 ```
 
-### demo.onBackgroundTaskFinished(listener, options)
+### demo.on('backgroundTaskFinished', listener, options)
 
 Calls `listener({name, succeeded})` once the system heard how the app finished the [background task](../../../../docs/core/lifecycle.md#background-tasks) `demoRefresh` that the native part started: from a job of `JobScheduler` on Android and from the launch argument `--background-task` on iOS, iPadOS, Mac Catalyst, tvOS and visionOS. The event is retained, so the app that starts after the task hears it, and `options` takes the `owner` of the listener. The other platforms start no task.
 
 ```lua
 local demo = require('native-demo')
 
-demo.onBackgroundTaskFinished(function(task) print(task.name, task.succeeded) end)
+demo.on('backgroundTaskFinished', function(task) print(task.name, task.succeeded) end)
 ```
 
 ### demo.engineReportAsync(report)
@@ -703,7 +703,7 @@ async.spawn(function()
 end)
 ```
 
-### demo.startMicrophone(), demo.stopMicrophoneAsync(), demo.microphoneStream(), demo.onMicrophoneLevel(listener)
+### demo.startMicrophone(), demo.stopMicrophoneAsync(), demo.microphoneStream(), demo.on('microphoneLevel', listener)
 
 Starts the microphone once the person allowed it and returns `{sampleRate, channels, language}` inside a task. The native part pushes mono floats into the audio stream `microphone`, which `demo.microphoneStream()` returns and the app plays or reads, and sends `microphoneLevel` with `{level, language}`, the level of the newest samples from 0 to 1, about ten times per second. The plugin adds a request with `record` to the audio session of the app while the microphone runs.
 
@@ -711,7 +711,7 @@ Starts the microphone once the person allowed it and returns `{sampleRate, chann
 local async = require('async')
 local demo = require('native-demo')
 
-demo.onMicrophoneLevel(function(update) print('Level', update.level) end)
+demo.on('microphoneLevel', function(update) print('Level', update.level) end)
 async.spawn(function()
     local started = demo.startMicrophone()
     print(started and started.sampleRate)
@@ -743,7 +743,7 @@ demo.shareAsync('A text', 'https://example.com')
 demo.openAppAsync('mail')
 ```
 
-### demo.productsAsync(), demo.purchaseAsync(productId, options), demo.restorePurchasesAsync(), demo.onPurchaseUpdated(listener)
+### demo.productsAsync(), demo.purchaseAsync(productId, options), demo.restorePurchasesAsync(), demo.on('purchaseUpdated', listener)
 
 The fake store lists three products, `coins.small` and `coins.large`, which the person buys again and again, and `ads.remove`, which the device keeps, each `{id, title, description, price, currency, kind}`. The screen `purchase` shows a sheet with the product and answers with `{productId, transactionId, receipt, language}` once the person buys it, or fails with `cancelled`, and `restorePurchases` answers with the kept purchases, each `{productId, transactionId}`. Every purchase and every restored one sends `purchaseUpdated` with `{productId, transactionId, state, language}`, where `state` is `'purchased'` or `'restored'`. Nothing is charged. The device keeps the purchases in `UserDefaults`, `SharedPreferences` and the local storage of the page, and the engine part for the life of the process.
 
@@ -751,25 +751,25 @@ The fake store lists three products, `coins.small` and `coins.large`, which the 
 local async = require('async')
 local demo = require('native-demo')
 
-demo.onPurchaseUpdated(function(update) print(update.productId, update.state) end)
+demo.on('purchaseUpdated', function(update) print(update.productId, update.state) end)
 async.spawn(function()
     local purchase, _, failure = demo.purchaseAsync('ads.remove'):await()
     print(purchase and purchase.transactionId or failure.code)
 end)
 ```
 
-### demo.showInterstitialAsync(options), demo.showRewardedAsync(options), demo.onAdRewarded(listener)
+### demo.showInterstitialAsync(options), demo.showRewardedAsync(options), demo.on('adRewarded', listener)
 
 The screen `interstitial` shows a fake full-screen ad until the person continues to the app and answers with `{closed, language}`, and the screen `rewarded` asks whether the person watches a fake ad to the end and answers with `{rewarded, amount, currency, language}`, sending `adRewarded` with `{amount, currency, language}` when it grants the reward. The engine covers the app while each shows.
 
 ```lua
 local demo = require('native-demo')
 
-demo.onAdRewarded(function(reward) print('Earned', reward.amount, reward.currency) end)
+demo.on('adRewarded', function(reward) print('Earned', reward.amount, reward.currency) end)
 demo.showRewardedAsync()
 ```
 
-### demo.signInAsync(options), demo.currentUserAsync(), demo.signOutAsync(), demo.onUserChanged(listener)
+### demo.signInAsync(options), demo.currentUserAsync(), demo.signOutAsync(), demo.on('userChanged', listener)
 
 The screen `signIn` lets the person pick a fake account and answers with `{userId, name, email, token, language}`, or fails with `cancelled`. The device keeps the account, which `currentUser` answers with, or `nil`, until `signOut` forgets it. Every sign-in sends `userChanged` with the account, and every sign-out with `nil`. No password and no network take part.
 
@@ -777,7 +777,7 @@ The screen `signIn` lets the person pick a fake account and answers with `{userI
 local async = require('async')
 local demo = require('native-demo')
 
-demo.onUserChanged(function(account) print(account and account.name or 'Signed out') end)
+demo.on('userChanged', function(account) print(account and account.name or 'Signed out') end)
 async.spawn(function()
     local account = demo.signInAsync():await()
     print(account and account.email)

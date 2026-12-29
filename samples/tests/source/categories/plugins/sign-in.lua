@@ -9,7 +9,7 @@ local SignIn = haylen.class('SignIn', DemoTest)
 
 SignIn.code = [[
 local account, message = demo.signInAsync():await()
-demo.onUserChanged(function(user) print(user and user.name) end)
+demo.on('userChanged', function(user) print(user and user.name) end)
 local current = demo.currentUserAsync():await()
 demo.signOutAsync():await()]]
 
@@ -37,7 +37,7 @@ function SignIn:enter()
         },
     }
     if self.native then
-        self.connection = demo.onUserChanged(function(user)
+        self.connection = demo.on('userChanged', function(user)
             self:showAccount(user)
             self.results:set('changed', 'pass', 'The event "userChanged" follows the account', user and string.format('Signed in as "%s".', user.name) or 'Signed out.')
         end)

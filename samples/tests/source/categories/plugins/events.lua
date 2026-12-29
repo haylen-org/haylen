@@ -10,10 +10,10 @@ local demo = require('native-demo')
 local Events = haylen.class('Events', DemoTest)
 
 Events.code = [[
-demo.onLoaded(function(payload)
+demo.on('loaded', function(payload)
   print(payload.language)
 end)
-demo.onTick(function(tick) print(tick.count) end)
+demo.on('tick', function(tick) print(tick.count) end)
 demo.setTickingAsync(true)]]
 
 Events.loadedWait = 3
@@ -27,7 +27,7 @@ Events.loaded = {}
 
 function Events:enter()
     self.ticking = false
-    self.connections = {demo.onTick(function(payload) self:tick(payload) end)}
+    self.connections = {demo.on('tick', function(payload) self:tick(payload) end)}
     self:frame{
         hint = 'The ticks start when the test opens. Stop them, and start them again.',
         focus = 'ticks',
@@ -69,7 +69,7 @@ function Events:listenLoaded()
 
     self.results:set('loaded', 'waiting', name, string.format('Connected %s after the app started.', Events.duration(haylen.elapsed())))
     local connectedAt = haylen.elapsed()
-    self.connections[#self.connections + 1] = demo.onLoaded(function(payload)
+    self.connections[#self.connections + 1] = demo.on('loaded', function(payload)
         Events.loaded.payload = payload
         Events.loaded.connectedAt = connectedAt
         self:showLoaded(name)

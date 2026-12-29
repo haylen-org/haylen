@@ -338,8 +338,11 @@ function ads.logImpression(name)
     handle:send('logImpression', {name = name})
 end
 
-function ads.onClosed(listener, options)
-    return handle:on('closed', listener, options)
+function ads.on(event, listener, options)
+    if event ~= 'closed' then
+        error('The only event of "ads" is "closed".', 2)
+    end
+    return handle:on(event, listener, options)
 end
 
 return ads

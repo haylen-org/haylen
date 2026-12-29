@@ -13,7 +13,7 @@ local Banner = haylen.class('Banner', DemoTest)
 
 Banner.code = [[
 demo.showBannerAsync('bottom', true)
-demo.onBannerTapped(function(tap)
+demo.on('bannerTapped', function(tap)
   print(tap.count)
 end)
 print(viewport.reservedInsets().bottom)]]
@@ -27,7 +27,7 @@ function Banner:enter()
     self.visible = true
     self.gameTaps = 0
     self.ripples = {}
-    self.connection = demo.onBannerTapped(function(payload)
+    self.connection = demo.on('bannerTapped', function(payload)
         self.results:set('taps', 'pass', 'The native button reaches Lua', string.format('%s sent "bannerTapped" %d %s.', payload.language, payload.count, payload.count == 1 and 'time' or 'times'))
     end)
     self:frame{

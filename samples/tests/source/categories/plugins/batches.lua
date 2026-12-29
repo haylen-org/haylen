@@ -11,7 +11,7 @@ local demo = require('native-demo')
 local Batches = haylen.class('Batches', DemoTest)
 
 Batches.code = [[
-demo.onBurst(function(list)
+demo.on('burst', function(list)
   print(#list, list[1].index)
 end)
 demo.burstAsync(100, 30)]]
@@ -30,8 +30,8 @@ function Batches:enter()
     self.chartCamera.anchor = 'topLeft'
     ui.setImage(Batches.chart, self.chartTarget)
     self.connections = {
-        demo.onBurst(function(list) self:receive(list) end),
-        demo.onBurstDone(function(done) self:finish(done) end),
+        demo.on('burst', function(list) self:receive(list) end),
+        demo.on('burstDone', function(done) self:finish(done) end),
     }
     self:frame{
         hint = 'Send the bursts again to see that they hold.',
