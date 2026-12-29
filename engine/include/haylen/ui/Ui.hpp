@@ -14,6 +14,7 @@
 #include "haylen/core/FunctionRef.hpp"
 #include "haylen/core/JsonReader.hpp"
 #include "haylen/core/Lifetime.hpp"
+#include "haylen/core/LifetimeSource.hpp"
 #include "haylen/core/LiveObjects.hpp"
 #include "haylen/core/NamedStack.hpp"
 #include "haylen/core/Plugin.hpp"
@@ -518,6 +519,7 @@ class Ui final {
     platform::NativeViewsClient nativeViewsService;
     std::unique_ptr<ui::NativeViewCompositor> nativeViews;
     std::uint64_t nativeViewNumbers = 1;
+    core::LifetimeSource engineThemes;
     core::NamedStack<std::shared_ptr<const ui::Theme>> themes;
     std::optional<std::uint64_t> themesRevision;
     std::unique_ptr<ui::DerivedThemes> derivedThemes;

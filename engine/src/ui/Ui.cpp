@@ -92,7 +92,7 @@ namespace haylen::ui {
 Ui::Ui() : derivedThemes(std::make_unique<ui::DerivedThemes>()), themeFiles(std::make_unique<ui::ThemeFiles>()), themeFonts(std::make_unique<ui::ThemeFonts>()) {
     for (ui::Theme theme : {ui::Theme::dark(), ui::Theme::light(), ui::Theme::darkHighContrast(), ui::Theme::lightHighContrast(), ui::Theme::debug()}) {
         const auto added = std::make_shared<const ui::Theme>(std::move(theme));
-        themes.add(added->getName(), added, {});
+        themes.add(added->getName(), added, engineThemes.getLifetime());
         answeredThemes.emplace(added->getName(), added);
     }
 }
