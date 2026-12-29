@@ -481,14 +481,14 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginScreen()
-        graphics2d.drawRect({560, 700, 800 * scene.loadProgress(level), 24}, '#FFF2C14E')
+        graphics2d.drawRect({560, 700, 800 * scene.loadProgress(level).value, 24}, '#FFF2C14E')
     end,
 })
 ```
 
 #### scene.loadProgress(scene)
 
-Returns two values: the progress of the load of a scene, from `0` to `1`, and its message. A scene that is loading returns the progress of its running load and the message it reported, which is empty when it reported none. A scene that loaded, or that is on the stack, returns `1`. A table whose scene has not started loading or unloaded returns `0`, and so does a table that never was a scene.
+Returns the progress of the load of a scene as one table: `value` runs from `0` to `1`, and `message` is what the load says it does. A scene that is loading returns the progress of its running load and the message it reported, which is empty when it reported none. The `value` of a scene that loaded, or that is on the stack, is `1`. The `value` of a table whose scene has not started loading or unloaded is `0`, and so is the one of a table that never was a scene.
 
 ```lua
 local scene = require('haylen.scene')
@@ -502,8 +502,8 @@ local level = {
 }
 
 scene.preloadAsync(level)
-local value, message = scene.loadProgress(level)
-print(value, message) -- 0.25 Reading the map
+local progress = scene.loadProgress(level)
+print(progress.value, progress.message) -- 0.25 Reading the map
 ```
 
 #### Loading views
@@ -514,8 +514,10 @@ A loading view is a table that shows while the next scene of a change loads. Giv
 | --- | --- | --- |
 | `enter` | When the view appears. | `self` |
 | `exit` | When the view goes away. | `self` |
-| `update` | Once per frame while the view shows. | `self`, the real time of the frame in seconds, the progress of the load from `0` to `1` and its message. |
-| `render`, `ui` | Every frame while the view shows. | `self`, the progress and the message. |
+| `update` | Once per frame while the view shows. | `self`, the real time of the frame in seconds and the progress of the load. |
+| `render`, `ui` | Every frame while the view shows. | `self` and the progress of the load. |
+
+The progress is the table that [`scene.loadProgress`](#sceneloadprogressscene) returns, with its `value` from `0` to `1` and its `message`.
 
 The view appears once the load took longer than `loadingDelay`. With an effect that covers the screen, it shows over the covered frame. Before an effect that shows both scenes, or in a change without an effect, it shows over the current scenes. Once it appeared, it stays at least `minimumLoadingTime`. Over the covered frame, it then fades out over `loadingFadeOut` seconds. The engine fades everything the view draws, its GUIs included, so the view needs no fade of its own. Over the current scenes, it goes away at once. A failed load takes the view away at once too. The view exits right before the next scene enters.
 
@@ -531,11 +533,11 @@ local scene = require('haylen.scene')
 local bar = {
     enter = function(self) self.time = 0 end,
     update = function(self, dt, progress) self.time = self.time + dt end,
-    render = function(self, progress, message)
+    render = function(self, progress)
         graphics2d.beginScreen()
         graphics2d.drawRect({560, 700, 800, 24}, '#FF3A3F55')
-        graphics2d.drawRect({560, 700, 800 * progress, 24}, '#FFF2C14E')
-        graphics2d.drawText(nil, message, 960, 660, {size = 36, anchor = {0.5, 0.5}})
+        graphics2d.drawRect({560, 700, 800 * progress.value, 24}, '#FFF2C14E')
+        graphics2d.drawText(nil, progress.message, 960, 660, {size = 36, anchor = {0.5, 0.5}})
     end,
 }
 

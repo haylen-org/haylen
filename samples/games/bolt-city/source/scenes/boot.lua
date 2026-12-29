@@ -31,7 +31,7 @@ function Boot:enter()
 end
 
 function Boot:update()
-    self.gui:set('progress', {value = scene.loadProgress(self.streets)})
+    self.gui:set('progress', {value = scene.loadProgress(self.streets).value})
 end
 
 function Boot:render()

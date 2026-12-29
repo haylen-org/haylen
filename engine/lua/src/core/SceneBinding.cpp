@@ -390,13 +390,20 @@ int SceneBinding::world(lua_State* L) {
 }
 
 // Returns the progress of the load of a scene and its message.
+void SceneBinding::pushProgress(lua_State* L, const haylen::core::SceneLoad::Progress& progress) {
+    lua_createtable(L, 0, 2);
+    lua_pushnumber(L, progress.value);
+    lua_setfield(L, -2, "value");
+    lua::Stack::push(L, progress.message);
+    lua_setfield(L, -2, "message");
+}
+
 int SceneBinding::sceneLoadProgress(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const std::shared_ptr<lua::core::ScriptedScene> scene = lua::core::ScriptedScene::find(L, 1);
     const haylen::core::SceneLoad::Progress current = scene ? scene->getLoadProgress() : haylen::core::SceneLoad::Progress{};
-    lua_pushnumber(L, current.value);
-    lua::Stack::push(L, current.message);
-    return 2;
+    pushProgress(L, current);
+    return 1;
 }
 
 // Reports the progress of the work the scene does itself with `context:progress(value, message)`.

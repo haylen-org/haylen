@@ -117,14 +117,14 @@ function Loading:draw(area)
     if not self.preloading then
         return
     end
-    local progress, message = scene.loadProgress(self.preloading)
+    local progress = scene.loadProgress(self.preloading)
     local bounds = graphics2d.canvasBounds()
     local width = math.min(1100, bounds.width - 160)
     local x, y = -width / 2, -360
     graphics2d.drawShape({x - 40, y - 70, width + 80, 190}, {radius = 30, color = '#E62F3352', borderWidth = 4, borderColor = '#FFFFC93C', layer = 1})
-    graphics2d.drawText(nil, string.format('Preloading %d%%: %s', math.floor(progress * 100), message or ''), x, y - 20, {size = 36, color = '#FFFFFFFF', anchor = {0, 0.5}, layer = 2})
+    graphics2d.drawText(nil, string.format('Preloading %d%%: %s', math.floor(progress.value * 100), progress.message), x, y - 20, {size = 36, color = '#FFFFFFFF', anchor = {0, 0.5}, layer = 2})
     graphics2d.drawShape({x, y + 30, width, 34}, {radius = 17, color = '#FF15172A', layer = 2})
-    graphics2d.drawShape({x + 4, y + 34, math.max(26, (width - 8) * progress), 26}, {radius = 13, color = '#FFFFC93C', layer = 3})
+    graphics2d.drawShape({x + 4, y + 34, math.max(26, (width - 8) * progress.value), 26}, {radius = 13, color = '#FFFFC93C', layer = 3})
 end
 
 return Loading

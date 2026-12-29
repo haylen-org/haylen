@@ -44,7 +44,7 @@ function Loading:ui(progress)
     graphics2d.beginScreen()
     graphics2d.drawText(nil, 'Loading', 960, 480, {size = 48, anchor = {0.5, 0.5}})
     graphics2d.drawShape({660, 530, 600, 20}, {radius = 10, color = '#FF2A313A'})
-    graphics2d.drawShape({660, 530, 600 * progress, 20}, {radius = 10, color = '#FFF2B23A'})
+    graphics2d.drawShape({660, 530, 600 * progress.value, 20}, {radius = 10, color = '#FFF2B23A'})
 end
 
 scene.push(Level, {duration = 0.5, loading = Loading})

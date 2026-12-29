@@ -54,7 +54,7 @@ class Scene3DTest : public ::testing::Test {
                 Level[hook] = function(self) self.hooks[#self.hooks + 1] = hook end
             end
 
-            screen = {update = function(self, dt, progress, message) self.progress, self.message = progress, message end}
+            screen = {update = function(self, dt, progress) self.progress, self.message = progress.value, progress.message end}
             menu = {}
             scene.push(menu)
         )");

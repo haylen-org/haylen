@@ -288,10 +288,10 @@ local scene = require('haylen.scene')
 assets.defineGroup('village', {'levels/village.prefab', 'models/windmill.glb', 'models/house.glb'})
 
 local loading = {
-    render = function(self, progress, message)
+    render = function(self, progress)
         graphics2d.beginScreen()
-        graphics2d.drawRect({560, 700, 800 * progress, 24}, '#FFF2C14E')
-        graphics2d.drawText(nil, message, 560, 740, {size = 28})
+        graphics2d.drawRect({560, 700, 800 * progress.value, 24}, '#FFF2C14E')
+        graphics2d.drawText(nil, progress.message, 560, 740, {size = 28})
     end,
 }
 

@@ -2,8 +2,8 @@
 
 #include <exception>
 
+#include "core/SceneBinding.hpp"
 #include "haylen/lua/Runtime.hpp"
-#include "haylen/lua/Stack.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::core {
@@ -27,11 +27,10 @@ void ScriptedLoadingView::call(const char* name, const haylen::core::SceneLoad::
         }
 
         if (progress != nullptr) {
-            lua_pushnumber(L, progress->value);
-            Stack::push(L, progress->message);
+            SceneBinding::pushProgress(L, *progress);
         }
 
-        lua_call(L, 1 + arguments + (progress != nullptr ? 2 : 0), 0);
+        lua_call(L, 1 + arguments + (progress != nullptr ? 1 : 0), 0);
     });
     // clang-format on
 }

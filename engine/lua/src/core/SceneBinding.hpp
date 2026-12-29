@@ -26,6 +26,9 @@ class SceneBinding final {
     // Pushes the context that the load hook of a Lua scene receives. It is released once the scene entered or unloaded.
     static void pushLoad(lua_State* L, haylen::core::SceneLoad& load);
 
+    // Pushes the progress of a load as `{value, message}`, which `scene.loadProgress` returns and the hooks of a loading view receive.
+    static void pushProgress(lua_State* L, const haylen::core::SceneLoad::Progress& progress);
+
   private:
     // A change that a script describes, which lends its transition and its loading view to the service only once every option was read, right before the call that releases them. The change chains its loading, so the request stays where it was made.
     struct Request {

@@ -34,7 +34,7 @@ end
 function loading:update(dt, progress)
     self.shown = self.shown + dt
     self.backdrop:update(dt)
-    self.gui:set('progress', {value = progress})
+    self.gui:set('progress', {value = progress.value})
 end
 
 function loading:render()

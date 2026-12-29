@@ -142,15 +142,15 @@ end
 
 -- The loading view draws a card with the message of the load and a bar with round ends over the covered screen.
 local loadingView = {
-    render = function(self, progress, message)
+    render = function(self, progress)
         graphics2d.beginScreen()
         local area = graphics2d.canvasBounds()
         local width = math.min(800, area.width - 96)
         local x, y = area.x + (area.width - width) / 2, area.y + area.height / 2 - 70
         graphics2d.drawShape({x - 40, y - 40, width + 80, 180}, {radius = 24, color = '#F2232938', borderWidth = 2, borderColor = '#FF2C3147'})
-        graphics2d.drawText(nil, message or '', x + width / 2, y + 10, {size = 34, anchor = {0.5, 0.5}, layer = 1})
+        graphics2d.drawText(nil, progress.message, x + width / 2, y + 10, {size = 34, anchor = {0.5, 0.5}, layer = 1})
         graphics2d.drawShape({x, y + 60, width, 28}, {radius = 14, color = '#FF15172A', layer = 1})
-        graphics2d.drawShape({x + 3, y + 63, math.max(22, (width - 6) * progress), 22}, {radius = 11, color = '#FFF2C14E', layer = 2})
+        graphics2d.drawShape({x + 3, y + 63, math.max(22, (width - 6) * progress.value), 22}, {radius = 11, color = '#FFF2C14E', layer = 2})
     end,
 }
 
