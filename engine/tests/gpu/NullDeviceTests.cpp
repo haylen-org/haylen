@@ -325,6 +325,20 @@ TEST_F(NullDeviceTest, ActsTheSameWayOnEveryCallOnceLost) {
     }
 }
 
+// The driver of a GPU that hung may never tell, so the wait for a frame that never finishes ends and loses the device.
+TEST_F(NullDeviceTest, CountsAsLostOnceItsGpuFinishesNoMoreFrames) {
+    NullDevice device;
+    drawFrame(device, {});
+    device.waitForDisplay();
+    EXPECT_FALSE(device.isLost());
+
+    device.fallSilent();
+    drawFrame(device, {});
+    EXPECT_FALSE(device.isLost());
+    device.waitForDisplay();
+    EXPECT_TRUE(device.isLost());
+}
+
 // Images fit their type, layers, mip levels and sample count, textures bring the pixels of every layer of every level, and depth formats belong to depth stencil images alone.
 TEST_F(NullDeviceTest, ChecksTheShapeLevelsAndFormatOfImages) {
     NullDevice device;

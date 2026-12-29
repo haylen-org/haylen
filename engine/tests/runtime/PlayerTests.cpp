@@ -595,6 +595,41 @@ class PlayerTest : public ::testing::Test {
         return replaced && ended ? Outcome::Clean : Outcome::DeviceNotReplaced;
     }
 
+    // Plays an app whose GPU finishes no more frames without a word, and tells whether the app goes on with the same engine on a new device.
+    [[nodiscard]] static Outcome silenceDevice(const std::filesystem::path& userData) {
+        const auto platform = std::make_shared<Platform>(userData);
+        if (!startProcess(platform)) {
+            return Outcome::TestFailed;
+        }
+
+        const test::TemporaryDirectory folder;
+        folder.write("haylen.json", R"({"name": "Silent Device"})");
+        std::vector<gpu::NullDevice*> made;
+        std::string program = "haylen";
+        std::string package = folder.getPath().string();
+        std::array<char*, 2> arguments{program.data(), package.data()};
+        // clang-format off
+        create(arguments, [&made](const gpu::DeviceOptions&) {
+            auto device = std::make_unique<gpu::NullDevice>();
+            made.push_back(device.get());
+            return device;
+        });
+        // clang-format on
+        Player::initialize();
+        Player::frame(1.0 / 60.0);
+        if (made.size() != 1) {
+            Player::cleanup();
+            return Outcome::DeviceNotReplaced;
+        }
+
+        made.back()->fallSilent();
+        Player::frame(1.0 / 60.0);
+        Player::frame(1.0 / 60.0);
+        const bool replaced = made.size() == 2 && startedEngines.size() == 1 && Player::getEngine() == startedEngines.back() && Player::isPlaying();
+        Player::cleanup();
+        return replaced ? Outcome::Clean : Outcome::DeviceNotReplaced;
+    }
+
     // Starts an app again while the page that plays it pauses it and the platform has no GPU device ready yet, and tells whether it plays once the device is ready, and whether an app after it that no graphics API starts for ends with one failure in the log.
     [[nodiscard]] static Outcome restartPaused(const std::filesystem::path& userData) {
         const auto platform = std::make_shared<Platform>(userData);
@@ -966,6 +1001,12 @@ TEST_F(PlayerTest, OpensThePackageThatDidNotOpenAgainWithEveryRestart) {
 TEST_F(PlayerTest, GoesOnWithTheAppOnTheReplacementOfALostDevice) {
     GTEST_FLAG_SET(death_test_style, "threadsafe");
     EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(loseDevices))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
+}
+
+// A GPU that hung may finish no more frames and never tell, and the app still goes on with a new device instead of waiting for good.
+TEST_F(PlayerTest, GoesOnWithANewDeviceOnceTheGpuFinishesNoMoreFrames) {
+    GTEST_FLAG_SET(death_test_style, "threadsafe");
+    EXPECT_EXIT(std::exit(static_cast<int>(runWithUserData(silenceDevice))), ::testing::ExitedWithCode(static_cast<int>(Outcome::Clean)), "");
 }
 
 // A page pauses the app that plays, not the one that takes its place, which starts as soon as the platform has its GPU device, and an app that no graphics API starts for fails once.

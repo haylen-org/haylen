@@ -28,6 +28,7 @@
 #include "gpu/FrameConversion.hpp"
 #include "gpu/FrameHold.hpp"
 #include "gpu/FrameRules.hpp"
+#include "gpu/GpuWait.hpp"
 #include "gpu/HandleTable.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
@@ -45,8 +46,10 @@
 #include "gpu/WindowSamples.hpp"
 #include "gpu/metal/BackgroundCompiles.hpp"
 #include "gpu/metal/Capturer.hpp"
+#include "gpu/metal/CommandFailure.hpp"
 #include "gpu/metal/EncoderState.hpp"
 #include "gpu/metal/Formats.hpp"
+#include "gpu/metal/FrameFence.hpp"
 #import "gpu/metal/HaylenFrameHold.h"
 #include "gpu/metal/LibraryCache.hpp"
 #include "gpu/metal/PassCounters.hpp"
@@ -217,8 +220,7 @@ struct Device::Native {
 
     // What the completion handlers of the command buffers report to the frame thread, which outlives a device whose last frames still run.
     struct Signals {
-        dispatch_semaphore_t semaphore = dispatch_semaphore_create(kFramesInFlight);
-        std::atomic<std::uint64_t> completed = 0;
+        FrameFence frames;
         std::atomic<double> inputAge = 0.0;
         std::atomic<bool> lost = false;
 
@@ -228,6 +230,10 @@ struct Device::Native {
         std::vector<std::string> errors;
         std::optional<GpuFrameTime> gpuTime;
         PassTimeline timeline;
+
+        // The objects of a device that went away before the GPU finished its last frame, which they wait for, since its command buffers retain nothing.
+        std::shared_ptr<Native> abandoned;
+        std::uint64_t lastFrame = 0;
     };
 
     // The number of the first frame, since the count of the frames that the GPU finished is 0 before any.
@@ -251,7 +257,12 @@ struct Device::Native {
         {kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange, kCVPixelFormatType_420YpCbCr10BiPlanarFullRange},
     }};
     [[nodiscard]] static std::string describeError(id<MTLCommandBuffer> commands);
-    [[nodiscard]] static bool isLostError(NSInteger code) noexcept;
+
+    // Waits until the GPU finished the frame that used the slot of the next one before, unless the device is lost. A GPU that finishes nothing within the limit loses the device.
+    void waitForSlot();
+
+    // Lets go of the objects of a device that went away once the GPU finished its last frame, on the main thread, where the device lived.
+    static void releaseAbandoned(const std::shared_ptr<Signals>& state);
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
     [[nodiscard]] static std::uint64_t toNanoseconds(CFTimeInterval seconds) noexcept;
     static void reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work);
@@ -348,8 +359,7 @@ struct Device::Native {
     // Whether the frame that records presents in the transaction of Core Animation with the changes of the window.
     bool withWindow = false;
 
-    // Whether the wait for the display claimed the slot of the next frame, whether a frame presented since the last wait, and the host time in seconds when the last wait returned, when the next frame reads its input.
-    bool slotClaimed = false;
+    // Whether a frame presented since the last wait for the display, and the host time in seconds when that wait returned, when the next frame reads its input.
     bool presentedSinceWait = false;
     CFTimeInterval inputTime = 0.0;
     id<MTLCommandBuffer> commands = nil;
@@ -547,16 +557,6 @@ std::string Device::Native::describeError(id<MTLCommandBuffer> commands) {
     return message;
 }
 
-// Only an Intel Mac can lose its GPU itself, such as an external GPU that was unplugged, so only builds that run on macOS before 27 check it, while every system can revoke the access of the app to the GPU or fail inside its driver.
-bool Device::Native::isLostError(NSInteger code) noexcept {
-#if TARGET_OS_OSX && __MAC_OS_X_VERSION_MIN_REQUIRED < 270000
-    if (code == MTLCommandBufferErrorDeviceRemoved) {
-        return true;
-    }
-#endif
-    return code == MTLCommandBufferErrorAccessRevoked || code == MTLCommandBufferErrorInternal;
-}
-
 std::uint64_t Device::Native::toNanoseconds(CFTimeInterval seconds) noexcept {
     return static_cast<std::uint64_t>(seconds * 1e9);
 }
@@ -574,15 +574,40 @@ void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std
         reportFailure(state, commands, "a frame");
     }
 
-    std::uint64_t known = state.completed.load(std::memory_order_relaxed);
-    while (known < frame && !state.completed.compare_exchange_weak(known, frame, std::memory_order_release)) {}
-    dispatch_semaphore_signal(state.semaphore);
+    state.frames.finish(frame);
+}
+
+void Device::Native::waitForSlot() {
+    const bool waits = frameNumber > kFramesInFlight && !signals->lost;
+    if (!waits || signals->frames.wait(frameNumber - kFramesInFlight) || signals->lost.exchange(true)) {
+        return;
+    }
+
+    const std::scoped_lock lock(signals->mutex);
+    signals->errors.push_back(GpuWait::describeSilence());
+}
+
+void Device::Native::releaseAbandoned(const std::shared_ptr<Signals>& state) {
+    __block std::shared_ptr<Native> objects;
+    {
+        const std::scoped_lock lock(state->mutex);
+        if (state->frames.getFinished() < state->lastFrame) {
+            return;
+        }
+
+        objects = std::move(state->abandoned);
+    }
+
+    if (objects != nullptr) {
+        dispatch_async(dispatch_get_main_queue(), ^{ objects.reset(); });
+    }
 }
 
 void Device::Native::reportFailure(Signals& state, id<MTLCommandBuffer> commands, std::string_view work) {
     const NSInteger code = commands.error.code;
-    std::string message = code == MTLCommandBufferErrorNotPermitted ? std::format("The system refused the GPU work of {}, which happens while the app is in the background.", work) : std::format("The GPU failed {}. {}", work, describeError(commands));
-    if (isLostError(code) && !state.lost.exchange(true)) {
+    const CommandFailure::Entry& failure = CommandFailure::find(code);
+    std::string message = std::format("The GPU did not finish {}. {} {}", work, failure.reason, describeError(commands));
+    if (failure.loses && !state.lost.exchange(true)) {
         message += " The GPU stopped working, so the app goes on with a new device.";
     }
 
@@ -1100,7 +1125,7 @@ std::unique_ptr<gpu::Device> Device::create(const std::optional<Surface>& surfac
 
 Device::Device(std::unique_ptr<Native> state) : native(std::move(state)) {}
 
-// A pass that the loss of the GPU cut short still ends its encoder, which Metal asks of every encoder before it goes. The frames that the GPU still runs signal the semaphore as they finish, and it goes back to its first count before it goes, as libdispatch requires.
+// A pass that the loss of the GPU cut short still ends its encoder, which Metal asks of every encoder before it goes. The objects of the device go once the GPU finished its last frame. A lost device waits for it no more, and its objects go when that frame ends, which a GPU that went silent may never do.
 Device::~Device() {
     native->compiles->close();
     if (native->encoder.get() != nil) {
@@ -1116,16 +1141,23 @@ Device::~Device() {
         [native->transfer commit];
     }
 
-    const int taken = native->frameOpen || native->slotClaimed ? 1 : 0;
-    for (int frame = taken; frame < kFramesInFlight; ++frame) {
-        dispatch_semaphore_wait(native->signals->semaphore, DISPATCH_TIME_FOREVER);
-    }
-
-    for (int frame = 0; frame < kFramesInFlight; ++frame) {
-        dispatch_semaphore_signal(native->signals->semaphore);
-    }
-
+    const std::shared_ptr<Native::Signals> signals = native->signals;
+    const std::uint64_t last = native->frameNumber - 1;
+    const bool finished = isLost() ? signals->frames.getFinished() >= last : signals->frames.wait(last);
     reportErrors();
+    if (finished) {
+        return;
+    }
+
+    native->swapchain.detach();
+    native->surfaces.clear();
+    {
+        const std::scoped_lock lock(signals->mutex);
+        signals->abandoned = std::move(native);
+        signals->lastFrame = last;
+    }
+
+    Native::releaseAbandoned(signals);
 }
 
 gpu::Language Device::getLanguage() const noexcept {
@@ -2618,11 +2650,8 @@ void Device::openFrame() {
         return;
     }
 
-    if (!std::exchange(native->slotClaimed, false)) {
-        dispatch_semaphore_wait(native->signals->semaphore, DISPATCH_TIME_FOREVER);
-    }
-
-    native->releaseRetired(native->signals->completed.load(std::memory_order_acquire));
+    native->waitForSlot();
+    native->releaseRetired(native->signals->frames.getFinished());
     reportErrors();
 
     native->frameSlot = static_cast<std::size_t>(native->frameNumber % kFramesInFlight);
@@ -2748,7 +2777,14 @@ void Device::commit() {
     const std::shared_ptr<Native::Signals> signals = native->signals;
     const std::uint64_t frame = native->frameNumber;
     @autoreleasepool {
-        [native->commands addCompletedHandler:^(id<MTLCommandBuffer> commands) { platform::BoundaryGuard::run("addCompletedHandler", [&] { Native::complete(*signals, commands, frame); }); }];
+        // clang-format off
+        [native->commands addCompletedHandler:^(id<MTLCommandBuffer> commands) {
+            platform::BoundaryGuard::run("addCompletedHandler", [&] {
+                Native::complete(*signals, commands, frame);
+                Native::releaseAbandoned(signals);
+            });
+        }];
+        // clang-format on
         [native->commands commit];
 
         // Core Animation takes a drawable into its transaction once the GPU scheduled the commands that draw it, which takes far less than drawing them.
@@ -2794,9 +2830,8 @@ void Device::waitForDisplay() {
     native->rules.requireNoPass();
 
     // A frame that a readback or an upload between frames already opened holds its slot.
-    if (!native->slotClaimed && !native->frameOpen) {
-        dispatch_semaphore_wait(native->signals->semaphore, DISPATCH_TIME_FOREVER);
-        native->slotClaimed = true;
+    if (!native->frameOpen) {
+        native->waitForSlot();
     }
 
     if (std::exchange(native->presentedSinceWait, false)) {
@@ -2811,7 +2846,7 @@ void Device::waitForDisplay() {
     native->inputTime = CACurrentMediaTime();
 }
 
-// The device waits for its frames in flight on its semaphore as it opens a frame.
+// The device waits for its frames in flight as it opens a frame.
 bool Device::canTakeFrame() const noexcept {
     return true;
 }
@@ -2820,7 +2855,7 @@ bool Device::canTakeFrame() const noexcept {
 void Device::trim() {
     native->rules.requireNoPass();
 
-    const std::uint64_t completed = native->signals->completed.load(std::memory_order_acquire);
+    const std::uint64_t completed = native->signals->frames.getFinished();
     const bool idle = !native->frameOpen && completed + 1 >= native->frameNumber;
     native->releaseRetired(idle ? native->frameNumber : completed);
 

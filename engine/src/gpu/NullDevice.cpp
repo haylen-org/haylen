@@ -1,11 +1,13 @@
 #include "gpu/NullDevice.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <format>
 #include <stdexcept>
 #include <utility>
 
 #include "gpu/BindingAccesses.hpp"
+#include "gpu/GpuWait.hpp"
 #include "gpu/ImageInfo.hpp"
 #include "gpu/ImageRules.hpp"
 #include "gpu/ObjectRules.hpp"
@@ -1044,6 +1046,8 @@ void NullDevice::waitForDisplay() {
     if (std::exchange(presentedSinceWait, false)) {
         ++presentedWaits;
     }
+
+    lost = lost || !GpuWait::until([this](std::chrono::milliseconds) { return !silent; });
 }
 
 // The null device runs no frame on a GPU, so it takes every frame unless `holdFrames` holds them.

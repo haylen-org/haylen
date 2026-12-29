@@ -411,6 +411,11 @@ class NullDevice final : public Device {
         losesAtCommit = true;
     }
 
+    // Lets the GPU finish no more frames without a word, as a driver that failed does, so the next wait for one ends at the limit and loses the device. The null device waits without spending the time.
+    void fallSilent() noexcept {
+        silent = true;
+    }
+
     // Holds the frames or lets them go on, as a device of a page holds them while the GPU still runs as many frames as it keeps in flight, so `canTakeFrame` answers `false` while they are held.
     void holdFrames(bool value) noexcept {
         framesHeld = value;
@@ -572,6 +577,7 @@ class NullDevice final : public Device {
 
     bool lost = false;
     bool losesAtCommit = false;
+    bool silent = false;
     bool framesHeld = false;
     Held pipelinesHeld = Held::None;
     bool pipelinesRefused = false;
