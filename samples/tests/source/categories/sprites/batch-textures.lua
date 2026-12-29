@@ -139,7 +139,7 @@ function BatchTextures:update(dt)
     if self.positions then
         self:walk(dt)
     end
-    self:status(string.format('The meadow draws %d sprites of %d textures in one batch, and the whole stage takes %d draw calls.', self.meadow:size(), #self.textures, graphics2d.stats().drawCalls))
+    self:status(string.format('The meadow draws %d sprites of %d textures in one batch, and the whole stage takes %d draw calls.', self.meadow.size, #self.textures, graphics2d.stats().drawCalls))
 end
 
 -- Bunnies hop back and forth around their group and heroes walk the road and turn at its ends, and one call writes every position.

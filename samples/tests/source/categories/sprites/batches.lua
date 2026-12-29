@@ -100,7 +100,7 @@ end
 -- Removes the gem under the point, or adds one there when no gem is close.
 function Batches:touch(x, y)
     local reach = Batches.size / 2
-    for index = self.batch:size(), 1, -1 do
+    for index = self.batch.size, 1, -1 do
         local gem = self.batch:get(index)
         if math.abs(gem.x - x) < reach and math.abs(gem.y - y) < reach then
             self.batch:remove(index)
@@ -136,7 +136,7 @@ function Batches:update(dt)
     end
     self:turn(dt)
 
-    local count, frame = self.batch:size(), debugging.frame()
+    local count, frame = self.batch.size, debugging.frame()
     local calls = self.oneByOne and localization.formatNumber(count) .. ' draws from Lua' or 'one draw from Lua'
     self:status(string.format('%s gems with %s. The engine works %.1f ms of the frame in %d draw calls, the interface included.', localization.formatNumber(count), calls, frame.time * 1000, graphics2d.stats().drawCalls))
 end
@@ -148,7 +148,7 @@ function Batches:draw(area)
         return
     end
     local texture = self.gems.texture
-    for index = 1, self.batch:size() do
+    for index = 1, self.batch.size do
         local gem = self.batch:get(index)
         graphics2d.draw(texture, gem.x, gem.y, {source = gem.source, width = gem.width, height = gem.height, rotation = gem.rotation})
     end

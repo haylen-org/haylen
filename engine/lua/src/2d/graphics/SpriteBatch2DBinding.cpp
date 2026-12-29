@@ -298,8 +298,8 @@ haylen::graphics::Texture SpriteBatch2DBinding::staticTexture(const haylen::grap
 }
 
 void SpriteBatch2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::graphics2d::StaticSpriteBatch2D>(L).function("size", &lua::Binding::function<&staticSize>).function("bounds", &lua::Binding::function<&staticBounds>).function("texture", &lua::Binding::function<&staticTexture>).install();
-    lua::ClassBuilder<haylen::graphics2d::SpriteBatch2D>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("reserve", &lua::Binding::native<&reserve>).function("resize", &lua::Binding::native<&resize>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("size", &lua::Binding::native<&size>).function("draw", &lua::Binding::native<&draw>).function("bake", &lua::Binding::native<&bake>).install();
+    lua::ClassBuilder<haylen::graphics2d::StaticSpriteBatch2D>(L).property("size", &lua::Binding::function<&staticSize>).property("bounds", &lua::Binding::function<&staticBounds>).property("texture", &lua::Binding::function<&staticTexture>).install();
+    lua::ClassBuilder<haylen::graphics2d::SpriteBatch2D>(L).function("add", &lua::Binding::native<&add>).function("set", &lua::Binding::native<&set>).function("get", &lua::Binding::native<&get>).function("reserve", &lua::Binding::native<&reserve>).function("resize", &lua::Binding::native<&resize>).function("writeFields", &lua::Binding::native<&writeFields>).function("readFields", &lua::Binding::native<&readFields>).function("remove", &lua::Binding::native<&remove>).function("clear", &lua::Binding::native<&clear>).function("draw", &lua::Binding::native<&draw>).function("bake", &lua::Binding::native<&bake>).property("size", &lua::Binding::native<&size>).install();
 }
 
 } // namespace haylen::lua::graphics2d

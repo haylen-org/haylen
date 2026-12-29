@@ -150,7 +150,7 @@ function Chunks:draw(bounds)
                 tiles = tiles + Terrain.chunkTiles * Terrain.chunkTiles
                 if chunk.decorations then
                     graphics2d.drawStatic(chunk.decorations, 0, 0, Chunks.decorationOrder)
-                    decorations = decorations + chunk.decorations:size()
+                    decorations = decorations + chunk.decorations.size
                 end
             end
         end

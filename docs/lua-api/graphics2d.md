@@ -3630,7 +3630,7 @@ local graphics2d = require('haylen.graphics2d')
 
 local batch = graphics2d.newSpriteBatch(graphics.whiteTexture())
 batch:resize(10000, {width = 4, height = 4, color = '#FF80C0FF'})
-print(batch:size()) -- 10000
+print(batch.size) -- 10000
 ```
 
 ### batch:remove(sprites)
@@ -3647,7 +3647,7 @@ batch:add({x = 20, y = 0, width = 8, height = 8})
 batch:add({x = 40, y = 0, width = 8, height = 8})
 batch:remove(1)
 batch:remove({1, 2})
-print(batch:size()) -- 0
+print(batch.size) -- 0
 ```
 
 ### batch:clear()
@@ -3661,18 +3661,6 @@ local graphics2d = require('haylen.graphics2d')
 local batch = graphics2d.newSpriteBatch(graphics.whiteTexture())
 batch:add({x = 0, y = 0, width = 8, height = 8})
 batch:clear()
-```
-
-### batch:size()
-
-Returns the number of sprites.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-
-local batch = graphics2d.newSpriteBatch(graphics.whiteTexture())
-print(batch:size())
 ```
 
 ### batch:writeFields(buffer, fields, first)
@@ -3771,6 +3759,12 @@ scene.push({
 })
 ```
 
+### Properties of SpriteBatch2D
+
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `size` | integer | read | The number of sprites of the batch. |
+
 ## StaticSpriteBatch2D
 
 A `StaticSpriteBatch2D` is the copy on the GPU that `batch:bake()` makes. It draws in one draw call without uploading anything, and its offset moves it without baking again.
@@ -3799,22 +3793,13 @@ scene.push({
 })
 ```
 
-### staticBatch:size()
+### Properties of StaticSpriteBatch2D
 
-Returns the number of sprites in the batch.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-
-local batch = graphics2d.newSpriteBatch(graphics.whiteTexture())
-batch:add({x = 100, y = 100, width = 50, height = 50})
-print(batch:bake():size())
-```
-
-### staticBatch:bounds()
-
-Returns a `Rect2D` that covers every sprite with its rotation and its tilt.
+| Property | Type | Access | Meaning |
+| --- | --- | --- | --- |
+| `size` | integer | read | The number of sprites in the batch. |
+| `bounds` | `Rect2D` | read | The rectangle that covers every sprite with its rotation and its tilt. |
+| `texture` | `Texture` | read | The texture the batch draws with. |
 
 ```lua
 local graphics = require('haylen.graphics')
@@ -3822,20 +3807,8 @@ local graphics2d = require('haylen.graphics2d')
 
 local batch = graphics2d.newSpriteBatch(graphics.whiteTexture())
 batch:add({x = 100, y = 100, width = 50, height = 50})
-print(batch:bake():bounds().width)
-```
-
-### staticBatch:texture()
-
-Returns the `Texture` the batch draws with.
-
-```lua
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-
-local batch = graphics2d.newSpriteBatch(graphics.whiteTexture())
-batch:add({x = 100, y = 100, width = 50, height = 50})
-print(batch:bake():texture() == graphics.whiteTexture())
+local baked = batch:bake()
+print(baked.size, baked.bounds.width, baked.texture == graphics.whiteTexture()) -- 1 50.0 true
 ```
 
 ## TileLayer2D

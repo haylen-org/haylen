@@ -219,7 +219,7 @@ TEST_F(Graphics2DTest, DrawsOverlaysInEveryCanvasUntilTheirConnectionEnds) {
 
 TEST_F(Graphics2DTest, DrawsBatchesAndStaticBatches) {
     lua("batch = graphics2d.newSpriteBatch(hero) batch:reserve(8)");
-    EXPECT_EQ(lua("return batch:add({x = 1, y = 2}) .. batch:add({x = 3, y = 4, color = '#FFFFFF'}) .. batch:size()"), "122");
+    EXPECT_EQ(lua("return batch:add({x = 1, y = 2}) .. batch:add({x = 3, y = 4, color = '#FFFFFF'}) .. batch.size"), "122");
 
     // A sprite without a size draws at the size of the texture, or of its source, like `graphics2d.draw`.
     EXPECT_EQ(lua("local s = batch:get(1) return s.x .. ' ' .. s.y .. ' ' .. s.width .. 'x' .. s.height .. ' ' .. s.pivotX .. ' ' .. s.color:toHex() .. ' ' .. tostring(s.flipHorizontal) .. ' ' .. tostring(s.source.width)"), "1.0 2.0 16.0x8.0 0.5 #FFFFFFFF false 0.0");
@@ -231,15 +231,15 @@ TEST_F(Graphics2DTest, DrawsBatchesAndStaticBatches) {
     EXPECT_NE(lua("batch:reserve(1 << 60)").find("A sprite batch holds at most 16777216 sprites."), std::string::npos);
     EXPECT_NE(lua("batch:resize(1 << 40)").find("A sprite batch holds at most 16777216 sprites."), std::string::npos);
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawBatch({hero, hero, hero, hero, hero, hero, hero, hero, hero}, {})").find("A sprite batch draws from at most 8 textures."), std::string::npos);
-    EXPECT_EQ(lua("batch:set(2, {x = 30}) batch:remove(1) return batch:size()"), "1");
+    EXPECT_EQ(lua("batch:set(2, {x = 30}) batch:remove(1) return batch.size"), "1");
     EXPECT_NE(lua("batch:set(5, {x = 1})").find("sprite index out of range"), std::string::npos);
     EXPECT_NE(lua("batch:remove(0)").find("sprite index out of range"), std::string::npos);
 
     EXPECT_EQ(render("graphics2d.beginWorld(graphics2d.newCamera()) baked = batch:bake() batch:draw({layer = 1}) graphics2d.drawStatic(baked) graphics2d.drawStatic(baked, 40, -8, {layer = 2})"), "nil");
-    EXPECT_EQ(lua("return baked:size() .. ' ' .. baked:bounds().x .. ' ' .. tostring(baked:texture() == hero)"), "1 22.0 true");
+    EXPECT_EQ(lua("return baked.size .. ' ' .. baked.bounds.x .. ' ' .. tostring(baked.texture == hero)"), "1 22.0 true");
     EXPECT_EQ(lua("return graphics2d.stats().sprites"), "3");
     EXPECT_NE(render("graphics2d.beginWorld(graphics2d.newCamera()) graphics2d.drawStatic(baked, {layer = 2})").find("number expected"), std::string::npos);
-    EXPECT_EQ(lua("batch:clear() return batch:size()"), "0");
+    EXPECT_EQ(lua("batch:clear() return batch.size"), "0");
 
     EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawBatch(hero, {{x = 0, y = 0}, {x = 20, y = 0, width = 4, height = 4, color = '#FF0000'}}, {layer = 2}) graphics2d.drawBatch(hero, {})"), "nil");
     EXPECT_EQ(lua("return graphics2d.stats().sprites"), "2");

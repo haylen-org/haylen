@@ -16,7 +16,7 @@ TEST(PartMask2DTest, RecolorsFromLua) {
     fixture.lua("crowd = graphics2d.newSpriteBatch(base) crowd:add({x = 1}) crowd:add({x = 2, partColors = {blue = '#FF3030C0'}}) crowd:set(1, {partColors = {green = '#FF30C030'}})");
     EXPECT_EQ(fixture.lua("return crowd:get(1).partColors.green:toHex() .. ' ' .. crowd:get(2).partColors.blue:toHex() .. ' ' .. crowd:get(2).x"), "#FF30C030 #FF3030C0 2.0");
     EXPECT_NE(fixture.lua("crowd:add({x = 3, partColors = {purple = '#FFFFFFFF'}})").find("Unknown option \"purple\""), std::string::npos);
-    EXPECT_EQ(fixture.lua("return crowd:size()"), "2");
+    EXPECT_EQ(fixture.lua("return crowd.size"), "2");
 
     // clang-format off
     fixture.lua(R"(

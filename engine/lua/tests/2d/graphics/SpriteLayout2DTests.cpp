@@ -20,7 +20,7 @@ TEST(SpriteLayout2DTest, DrawsAndUpdatesSpritesFromBuffersInLua) {
         batch:writeFields(buffer, {'x', 'y'}, 2)
         local copy = require('haylen.collections').newFloatBuffer(4)
         batch:readFields(copy, {'width', 'rotation'}, 3)
-        summary = batch:size() .. ' ' .. batch:get(2).x .. ',' .. batch:get(2).y .. ' ' .. batch:get(4).y .. ' ' .. batch:get(1).x .. ' ' .. copy[1] .. ',' .. copy[2] .. ',' .. copy[3]
+        summary = batch.size .. ' ' .. batch:get(2).x .. ',' .. batch:get(2).y .. ' ' .. batch:get(4).y .. ' ' .. batch:get(1).x .. ' ' .. copy[1] .. ',' .. copy[2] .. ',' .. copy[3]
         require('haylen.scene').push({render = function()
             graphics2d.beginScreen()
             graphics2d.drawBatch(graphics.whiteTexture(), buffer, {fields = {'x', 'y'}, width = 4, height = 4, color = '#FF8000'})

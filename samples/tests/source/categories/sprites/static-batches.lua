@@ -128,7 +128,7 @@ function StaticBatches:update(dt)
         local rangeY = StaticBatches.rows * StaticBatches.tile - self.area.height
         self.camera.position = {(math.sin(self.time * 0.12) * 0.5 + 0.5) * rangeX, (math.sin(self.time * 0.09) * 0.5 + 0.5) * rangeY}
     end
-    local tiles = self.grass:size() + self.edges:size()
+    local tiles = self.grass.size + self.edges.size
     local kilobytes = math.floor(graphics2d.stats().uploadedBytes / 1024 + 0.5)
     if self.useBatch then
         self:status(string.format('The frame uploads %d kilobytes, most of them for the %d tiles of the ground drawn as sprite batches.', kilobytes, tiles))

@@ -542,6 +542,8 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
+| `finished` | table | read | A list of the numbers of the sprites whose one-shot animation ended in the last update. |
+| `size` | integer | read | The number of sprites. |
 | `texture` | Texture | read | The texture of the batch. |
 
 ### batch:add(sprite)
@@ -584,10 +586,6 @@ Removes every sprite.
 
 Makes room for `count` sprites ahead of adding them.
 
-### batch:size()
-
-Returns the number of sprites.
-
 ### batch:animationNames()
 
 Returns the names of the animations of the batch.
@@ -622,10 +620,6 @@ Advances every sprite by `dt` seconds times its speed. A batch whose animations 
 
 Advances every sprite by `ticks` whole steps, 1 by default, times its speed, for animations that count ticks. A negative count raises an argument error that says `ticks must not be negative`, and a batch whose animations count seconds raises `The animations of the animated batch count seconds, so it cannot step by ticks.`
 
-### batch:finished()
-
-Returns the numbers of the sprites whose one-shot animation ended in the last update.
-
 ### batch:on(event, listener, options)
 
 Listens to `'complete'`, which calls the listener once per update with the list of the sprites whose one-shot animation ended in it, and returns a `Connection`. The optional table `options` takes `owner`, and without one the listener takes the default owner. Another event raises `The animated batch has no event "<event>". Its only event is "complete".`
@@ -651,7 +645,7 @@ for index = 1, 500 do
     -- Each soldier starts on a step of its own, so the army never marches in lockstep.
     army:seek(soldier, (index % 7) * 0.1)
 end
-print(army:size(), army:animation(7), army:frame(7), #army:animationNames())
+print(army.size, army:animation(7), army:frame(7), #army:animationNames())
 local places = collections.newFloatBuffer(500 * 2)
 army:readFields(places, {'x', 'y'})
 for index = 1, 500 do
@@ -671,7 +665,7 @@ scene.push({
     end,
     update = function(self, dt)
         army:update(dt)
-        print(#army:finished(), army:get(7).time)
+        print(#army.finished, army:get(7).time)
     end,
     exit = function(self)
         army:clear()
