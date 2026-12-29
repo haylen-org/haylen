@@ -845,19 +845,30 @@ math::Vec2 Collection::getScrolledOffset() const noexcept {
     return {rightToLeft ? -offset : offset, 0.0F};
 }
 
+// A grid without pixels, such as that of a frame before it has a screen, leaves the value as it is.
+double Collection::roundToPixel(double value, float pixels) noexcept {
+    return pixels > 0.0F ? std::round(value * pixels) / pixels : value;
+}
+
+math::Rect2D Collection::snapCorner(const math::Rect2D& rect) const noexcept {
+    return {LayoutContext::roundTo(rect.x, density.x), LayoutContext::roundTo(rect.y, density.y), rect.width, rect.height};
+}
+
 // Vertical cells take the width of their slot, and horizontal ones lie along the axis from the start of the reading direction, with the lanes of a vertical grid filled from the start side too.
 math::Rect2D Collection::getItemRect(std::size_t index) const {
-    const auto main = static_cast<float>(getBase() + getPaddingStart() + placement->getOffset(index) - ScrollStretch::getShownOffset(*scroller));
+    const float pixels = isVertical() ? density.y : density.x;
+    const double start = getBase() + getPaddingStart() + placement->getOffset(index);
+    const auto main = static_cast<float>(roundToPixel(start, pixels) - roundToPixel(ScrollStretch::getShownOffset(*scroller), pixels));
     const float length = placement->getExtent(index);
     const CollectionLayout::Slot slot = placement->getSlot(index);
     const math::Insets insets = padding.resolve(rightToLeft);
     if (isVertical()) {
         const float cross = rightToLeft ? viewport.getRight() - insets.right - slot.crossStart - slot.crossLength : viewport.x + insets.left + slot.crossStart;
-        return {std::floor(cross), std::floor(viewport.y + main), slot.crossLength, length};
+        return snapCorner({cross, viewport.y + main, slot.crossLength, length});
     }
 
     const float along = rightToLeft ? viewport.getRight() - main - length : viewport.x + main;
-    return {std::floor(along), std::floor(viewport.y + insets.top + slot.crossStart), length, slot.crossLength};
+    return snapCorner({along, viewport.y + insets.top + slot.crossStart, length, slot.crossLength});
 }
 
 // The window holds the items in view and the next places on each side, a line or the next item of every lane, so the next item in every direction is always a real focus target, the places around the focused item while it lies within a view of them, as it does while a scroll follows the focus, the length ahead of the motion and the length behind it. A collection at rest counts the end of its content as ahead.
@@ -1288,6 +1299,7 @@ void Collection::render(Context& context, const math::Rect2D& bounds) {
     drawing = true;
     delta = context.getDeltaSeconds();
     viewport = bounds;
+    density = context.getBackend().getDensity();
     keyboardCover = isVertical() ? context.getBackend().getKeyboardCover(bounds) : 0.0F;
     rightToLeft = context.isRightToLeft();
     context.getFocus().beginCollection(bounds, !isVertical(), rememberFocus ? rememberedTarget : 0);
@@ -2157,7 +2169,7 @@ double Collection::getPassedLength(std::size_t index, const math::Rect2D& pinned
 // A cell draws between the id of its item, so the state of its controls follows the item, with its events turned into events of the collection. An interactive cell is one focus target that paints its state behind its parts. Returns whether the cell holds the focus.
 bool Collection::drawCell(Context& context, CollectionCell& cell, const math::Rect2D& layoutRect, ItemStack::Id reveal) {
     FocusNavigator& focus = context.getFocus();
-    const math::Rect2D rect = layoutRect.translated(cell.slide);
+    const math::Rect2D rect = snapCorner(layoutRect.translated(cell.slide));
     const std::size_t index = cell.index;
     if (cell.item.empty()) {
         context.pushId(static_cast<int>(index));
@@ -2326,23 +2338,29 @@ void Collection::drawProxy(Context& context, bool focusDrawn, ItemStack::Id reve
     }
 }
 
-// Every rectangle of the collection is one of the screen, so a cell arranges at its rectangle less the translation the collection draws under, and it draws through a reshape that fades it while its opacity is below one, the way a node fades with its transform.
+// Every cell arranges at the corner of the view and draws moved to its rectangle of the screen, as the content of a scroll does, so a cell that only moves keeps its layout and its paint. It draws through a reshape that fades it while its opacity is below one, the way a node fades with its transform.
 void Collection::drawFaded(Context& context, CollectionCell& cell, const math::Rect2D& rect) {
     cell.placed = rect;
+    const math::Vec2 around = context.getTranslation();
     LayoutContext cellLayout(context);
+    const math::Vec2 corner{cellLayout.roundX(viewport.x - around.x), cellLayout.roundY(viewport.y - around.y)};
     cell.root->cellHolder = this;
-    cell.root->arrange(cellLayout, rect.translated(math::Vec2{} - context.getTranslation()));
+    cell.root->arrange(cellLayout, {corner.x, corner.y, rect.width, rect.height});
     prepareCell(context, cell);
-    if (cell.opacity >= 1.0F) {
-        cell.root->draw(context);
-        return;
+
+    const bool fading = cell.opacity < 1.0F;
+    if (fading) {
+        Transform faded;
+        faded.opacity = cell.opacity;
+        context.pushReshape(faded, rect.getCenter());
     }
 
-    Transform faded;
-    faded.opacity = cell.opacity;
-    context.pushReshape(faded, rect.getCenter());
+    context.pushTranslation(rect.getMin() - around - corner);
     cell.root->draw(context);
-    context.popReshape();
+    context.popTranslation();
+    if (fading) {
+        context.popReshape();
+    }
 }
 
 // The cells of removed items draw where they were while they fade out, disabled, so they take neither input nor the focus.

@@ -216,6 +216,68 @@ TEST_F(CollectionTest, ScrollsByThePointsOfATrackpadAndTheLinesOfAWheel) {
     EXPECT_NEAR(list.getScrollOffset(), 109.0, 0.5);
 }
 
+// A slow scroll moves every row by the same pixels of the screen, as far as it scrolled on any density and never by a whole unit of the UI at once, while the gaps between rows of a fractional height stay as they are.
+TEST_F(CollectionTest, MovesEveryRowByTheSamePixelsAsItScrolls) {
+    for (const float dpiScale : {1.0F, 2.0F, 3.0F}) {
+        SCOPED_TRACE(dpiScale);
+        getFixture().device().setDpiScale(dpiScale);
+        frames(2);
+        auto gui = mountCollection(R"({"kind": "collection", "id": "list", "height": 600, "gap": 3.3, "types": {"row": {"template": {"kind": "label", "part": "title", "bind": {"text": "title"}, "height": 47.3}, "estimatedSize": 47.3}}})");
+        Collection& list = gui->getCollection("list");
+        show(list, makeItems(200));
+        const math::Vec2 center = list.getBounds().getCenter();
+        pointer(platform::Event::Type::MouseMove, center);
+
+        // The gesture of the wheel over the list before this one ends first.
+        frames(30);
+        wheel(center, -100.0F, 0.0F, true);
+        const auto unitsOfPoint = static_cast<float>(list.getScrollOffset() / 100.0);
+        ASSERT_GT(unitsOfPoint, 0.0F);
+
+        const float pixels = getUi().getBackend().getDensity().y;
+        const std::size_t first = 6;
+        const std::size_t last = 11;
+        const float start = getItemBounds(list, first).y * pixels;
+        for (int step = 1; step <= 12; ++step) {
+            std::vector<float> places;
+            for (std::size_t index = first; index <= last; ++index) {
+                places.push_back(getItemBounds(list, index).y * pixels);
+            }
+
+            wheel(center, -1.0F / (pixels * unitsOfPoint), 0.0F, true);
+            const float moved = places.front() - getItemBounds(list, first).y * pixels;
+            EXPECT_NEAR(start - getItemBounds(list, first).y * pixels, static_cast<float>(step), 1.01F) << "Step " << step;
+            for (std::size_t index = first; index <= last; ++index) {
+                const float place = getItemBounds(list, index).y * pixels;
+                EXPECT_NEAR(places[index - first] - place, moved, 0.01F) << "Row " << index << " in step " << step << " at " << dpiScale;
+                EXPECT_NEAR(place, std::round(place), 0.01F) << "Row " << index << " in step " << step << " at " << dpiScale;
+            }
+        }
+    }
+}
+
+// A row that only moves with the scroll keeps its layout and its paint, so a fling costs the rows that come into view alone.
+TEST_F(CollectionTest, ScrollsWithoutLayingOutOrPaintingTheRowsThatStay) {
+    auto gui = mountCollection(kRows);
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(200));
+    const math::Vec2 center = list.getBounds().getCenter();
+    pointer(platform::Event::Type::MouseMove, center);
+    frames();
+    wheel(center, -65.0F, 0.0F, true);
+    frames(2);
+
+    const math::Rect2D before = getItemBounds(list, 5);
+    const std::uint64_t records = list.findCell(5)->getRoot().getPaintRecords();
+    for (int step = 0; step < 10; ++step) {
+        wheel(center, -3.0F, 0.0F, true);
+        EXPECT_EQ(getUi().getContext().getLayoutStats().arranges, 0U) << step;
+    }
+
+    EXPECT_NEAR(before.y - getItemBounds(list, 5).y, 30.0F, 1.0F);
+    EXPECT_EQ(list.findCell(5)->getRoot().getPaintRecords(), records);
+}
+
 // The part of a list that the keyboard covers joins the end of its content while the keyboard shows, so its last items scroll above the keyboard, and the list goes back within its content once the keyboard hides.
 TEST_F(CollectionTest, ScrollsTheItemsThatTheKeyboardCoversAboveIt) {
     auto gui = mountCollection(kRows);

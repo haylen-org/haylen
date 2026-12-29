@@ -477,7 +477,15 @@ class Collection : public Component {
     [[nodiscard]] double getBase() const noexcept;
     [[nodiscard]] double getItemStart(std::size_t index) const;
     [[nodiscard]] double getViewStart() const noexcept;
+
+    // Returns where an item draws, on whole pixels of the screen. The place in the content and the offset of the scroll each round on their own, so every item moves by the same pixels and the gaps between them never change while the content moves.
     [[nodiscard]] math::Rect2D getItemRect(std::size_t index) const;
+
+    // Moves the corner of a rectangle to whole pixels.
+    [[nodiscard]] math::Rect2D snapCorner(const math::Rect2D& rect) const noexcept;
+
+    // Rounds a length of the content to the pixels of an axis in double precision, which keeps them apart in lists of any length.
+    [[nodiscard]] static double roundToPixel(double value, float pixels) noexcept;
     [[nodiscard]] math::Vec2 getScrolledOffset() const noexcept;
 
     // Returns the first item of the first line that starts at or after an offset from the start of the first line.
@@ -673,6 +681,9 @@ class Collection : public Component {
     bool drawing = false;
 
     math::Rect2D viewport;
+
+    // The pixels of a UI unit along each axis.
+    math::Vec2 density{};
     float keyboardCover = 0.0F;
     float crossLength = -1.0F;
     double crossBefore = 0.0;
