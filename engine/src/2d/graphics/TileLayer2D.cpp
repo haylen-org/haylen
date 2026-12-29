@@ -216,7 +216,7 @@ void TileLayer2D::bake(Renderer2D& renderer, std::uint64_t key, Chunk& chunk) {
     chunk.stale = false;
 }
 
-void TileLayer2D::draw(Renderer2D& renderer, const DrawOrder2D& order, math::Vec2 offset) {
+void TileLayer2D::draw(Renderer2D& renderer, math::Vec2 offset, const DrawOrder2D& order) {
     if (orderChanged) {
         drawOrder.clear();
         for (const auto& [key, chunk] : chunks) {

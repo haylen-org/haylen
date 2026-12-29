@@ -74,7 +74,7 @@ TEST_F(TileLayer2DTest, KeepsSparseChunksAndBakesOnlyChangedOnes) {
     const auto draw = [&](math::Vec2 offset) {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             engine.getService<Renderer2D>().beginWorld(camera);
-            layer.draw(engine.getService<Renderer2D>(), {}, offset);
+            layer.draw(engine.getService<Renderer2D>(), offset);
         });
     };
     // clang-format on
@@ -172,7 +172,7 @@ TEST_F(TileLayer2DTest, DrawsTheFramesThatReachIntoTheViewFromTheirChunk) {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             Renderer2D& renderer = engine.getService<Renderer2D>();
             renderer.beginWorld(camera);
-            layer.draw(renderer, {}, {0.0F, renderer.getCanvasBounds().getBottom() + distance});
+            layer.draw(renderer, {0.0F, renderer.getCanvasBounds().getBottom() + distance});
         }).sprites;
     };
     // clang-format on

@@ -94,9 +94,9 @@ function MapView:draw(map, area)
     graphics2d.pushMask(function()
         graphics2d.drawShape(frameRect, {radius = 20})
     end)
-    self.ground:draw({layer = 0}, left, top)
-    self.sand:draw({layer = 1}, left, top)
-    self.water:draw({layer = 2}, left, top)
+    self.ground:draw(left, top, {layer = 0})
+    self.sand:draw(left, top, {layer = 1})
+    self.water:draw(left, top, {layer = 2})
     for _, rock in ipairs(self.rocks) do
         graphics2d.draw(self.terrain, left + rock[1], top + rock[2] + size * 0.15, {source = MapView.source(MapView.rock, 8), width = size * 1.1, height = size * 1.1, layer = 3})
     end

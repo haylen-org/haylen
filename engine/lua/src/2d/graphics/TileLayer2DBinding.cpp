@@ -83,12 +83,11 @@ int TileLayer2DBinding::clear(lua_State* L) {
     return 0;
 }
 
-// Draws with `draw(order, offsetX, offsetY)`.
+// Draws with `draw(x, y, order)`, moved by an offset that is 0 by default.
 int TileLayer2DBinding::draw(lua_State* L) {
     haylen::graphics2d::TileLayer2D& layer = check(L);
-    const haylen::graphics2d::DrawOrder2D order = lua::TypeConverter2D::readDrawOrder(L, 2);
-    const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 3, 0.0), lua::Converter<float>::readOr(L, 4, 0.0)};
-    layer.draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), order, offset);
+    const haylen::math::Vec2 offset{lua::Converter<float>::readOr(L, 2, 0.0), lua::Converter<float>::readOr(L, 3, 0.0)};
+    layer.draw(lua::Runtime::getEngine(L).getService<haylen::graphics2d::Renderer2D>(), offset, lua::TypeConverter2D::readDrawOrder(L, 4));
     return 0;
 }
 

@@ -39,7 +39,7 @@ TEST_F(TileLayer2DTest, BuildsLayersFromLua) {
         layer:setCell(300, 300, 2)
         require('haylen.scene').push({render = function()
             graphics2d.beginWorld(camera)
-            layer:draw({layer = 1}, 32, 0)
+            layer:draw(32, 0, {layer = 1})
         end})
     )");
     // clang-format on

@@ -25,7 +25,7 @@ local grass = graphics2d.newTileLayer({terrain, transitions}, {cellWidth = 64, c
 grass:defineFrame(1, {texture = 1, source = {16, 16, 128, 128}, width = 64, height = 64})
 grass:setCells(column, row, 8, ids)  -- A float buffer of ids, one call per chunk.
 paths:setCell(column, row, id)  -- Bakes only the chunk of the cell again.
-grass:draw({layer = 0})  -- Bakes changed chunks and draws the ones in view.]]
+grass:draw(0, 0, {layer = 0})  -- Bakes changed chunks and draws the ones in view.]]
 
 -- The frame of the grass tile of a cell, and of the corner tile of a kind of edge with a mask.
 function TileLayers.grassFrame(tile)
@@ -194,7 +194,7 @@ end
 
 function TileLayers:draw(area)
     for kind = Terrain.grass, Terrain.water do
-        self.layers[kind]:draw({layer = kind})
+        self.layers[kind]:draw(0, 0, {layer = kind})
     end
     -- Every chunk shows its square, and one that was just generated or baked again glows.
     local span = TileLayers.tile * TileLayers.chunk

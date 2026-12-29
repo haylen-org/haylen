@@ -50,7 +50,7 @@ class TileLayer2D final {
     void clear() noexcept;
 
     // Draws the chunks in view, shifted by an offset in world units, which also gives parallax.
-    void draw(Renderer2D& renderer, const DrawOrder2D& order = {}, math::Vec2 offset = {});
+    void draw(Renderer2D& renderer, math::Vec2 offset = {}, const DrawOrder2D& order = {});
 
     [[nodiscard]] std::size_t getChunkCount() const noexcept {
         return chunks.size();

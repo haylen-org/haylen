@@ -3853,7 +3853,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        layer:draw({layer = 1})
+        layer:draw(0, 0, {layer = 1})
     end,
 })
 ```
@@ -3952,9 +3952,9 @@ local layer = graphics2d.newTileLayer(assets.texture('tiles/cave.png'))
 layer:clear()
 ```
 
-### layer:draw(order, offsetX, offsetY)
+### layer:draw(x, y, order)
 
-Draws the chunks in view into the open canvas with an optional [draw order](#draw-order), moved by an offset in world units, which also gives the layer parallax.
+Draws the chunks in view into the open canvas. The numbers `x` and `y`, 0 by default, move the layer by an offset in world units, which also gives it parallax. The optional table `order` takes the keys of the [draw order](#draw-order), after the offsets.
 
 ```lua
 local assets = require('haylen.assets')
@@ -3967,7 +3967,7 @@ local camera = graphics2d.newCamera()
 scene.push({
     render = function(self)
         graphics2d.beginWorld(camera)
-        layer:draw({layer = -1}, camera.x * 0.5, 0)
+        layer:draw(camera.x * 0.5, 0, {layer = -1})
     end,
 })
 ```
