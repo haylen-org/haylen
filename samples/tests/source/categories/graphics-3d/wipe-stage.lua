@@ -67,7 +67,7 @@ function WipeStage:press(ray, pane, phase, x, y)
     return true
 end
 
--- Draws the world through the camera of the pane, then the part on the left of the line again through the camera `before`, which follows the camera of the pane and clears to the backdrop of the stage, so no effect of the pane, such as one of the display or the output, shows on the left, and the line with its plates over both.
+-- Draws the world through the camera of the pane, then the part on the left of the line again through the camera `before`, which follows the camera of the pane and clears to the backdrop of the stage in the light of the pane, so no effect of the pane, such as one of the display or the output, shows on the left, and the line with its plates over both.
 function WipeStage:render()
     WipeStage.super.render(self)
     local pane = self.orbit.panes[1]
@@ -86,6 +86,10 @@ function WipeStage:render()
         before.edges = eye.edges
         local viewport = eye.viewport
         before.viewport = viewport
+        if self.daylight ~= pane.daylight then
+            self.daylight = pane.daylight
+            before.background = OrbitView.background(pane.daylight)
+        end
         before.scissor = {x = viewport.x, y = viewport.y, width = viewport.width * self.split, height = viewport.height}
         graphics3d.render(pane.world, before)
     end
