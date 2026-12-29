@@ -28,6 +28,8 @@ void TextPainter2D::clear() noexcept {
 
     batchCount = 0;
     layerStart = 0;
+    currentLine = nullptr;
+    lineShift = {};
 }
 
 // A glyph that fills its shape alone draws with the program of plain glyphs, which skips the work of outlines, synthetic bold and softness.
@@ -181,18 +183,8 @@ void TextPainter2D::paintPlainLayers(const text::Layout& layout, const text::Sty
 // A synthetic bold bitmap glyph draws a second copy a native pixel to the right. Only distance field glyphs have outlines, and color glyphs fill with their own colors in the alpha of the text.
 void TextPainter2D::paintPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer) {
     layerStart = batchCount;
-    std::size_t line = 0;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
-        // Every line lands on a pixel column of its own, since a centered or right-aligned line may start half a pixel from the others.
-        if (pixels) {
-            while (line + 1 < layout.lines.size() && glyph.character >= layout.lines[line].endCharacter) {
-                ++line;
-            }
-
-            const float left = place({layout.lines[line].box.x, 0.0F}, getBlockFrame()).x;
-            lineShift = pixels->snapX(left) - left;
-        }
-
+        followLine(layout, glyph.character);
         if (!isOnPath(getMiddle(glyph))) {
             continue;
         }
@@ -292,6 +284,41 @@ math::Vec2 TextPainter2D::place(math::Vec2 local, const Frame& frame) const noex
     return frame.position + math::Vec2{scaled.x * cosine - scaled.y * sine, scaled.x * sine + scaled.y * cosine};
 }
 
+// Every line lands on a pixel column of its own, since a centered or right-aligned line may start half a pixel from the others.
+void TextPainter2D::followLine(const text::Layout& layout, std::size_t character) noexcept {
+    if (!pixels || (currentLine != nullptr && character >= currentLine->firstCharacter && character < currentLine->endCharacter)) {
+        return;
+    }
+
+    const auto found = std::ranges::upper_bound(layout.lines, character, {}, &text::Layout::Line::endCharacter);
+    currentLine = found != layout.lines.end() ? &*found : nullptr;
+    lineBaseline = currentLine != nullptr ? currentLine->baseline : 0.0F;
+    const math::Vec2 start = place({currentLine != nullptr ? currentLine->box.x : 0.0F, lineBaseline}, getBlockFrame());
+    lineShift = math::Vec2{pixels->snapX(start.x), pixels->snapY(start.y)} - start;
+}
+
+math::Rect2D TextPainter2D::placeBox(const text::Layout& layout, const text::Layout::Box& box) noexcept {
+    using Kind = text::Layout::Box::Kind;
+    const Frame frame = getBlockFrame();
+    const math::Vec2 first = place(box.rect.getMin(), frame);
+    const math::Vec2 size = box.rect.getSize() * blockScale;
+    if (!pixels) {
+        return {first.x, first.y, size.x, size.y};
+    }
+
+    math::Vec2 shift{};
+    if (box.kind == Kind::Underline || box.kind == Kind::Strike || box.kind == Kind::Background) {
+        followLine(layout, box.firstCharacter);
+        shift = {lineShift.x, box.kind == Kind::Background ? 0.0F : lineShift.y};
+    }
+
+    math::Vec2 low = math::Vec2::min(first, first + size) + shift;
+    math::Vec2 high = math::Vec2::max(first, first + size) + shift;
+    low = {pixels->snapX(low.x), pixels->snapY(low.y)};
+    high = {pixels->snapX(high.x), pixels->snapY(high.y)};
+    return math::Rect2D::fromMinMax(low, math::Vec2::max(high, low + math::Vec2{1.0F / std::fabs(pixels->scale.x), 1.0F / std::fabs(pixels->scale.y)}));
+}
+
 void TextPainter2D::followPath(const text::Layout& layout, const TextPath2D& line, math::Vec2 scale) {
     path = &line;
     blockOrigin = {};
@@ -308,8 +335,8 @@ SpriteInstance2D TextPainter2D::placeGlyph(const text::Layout::Glyph& glyph, mat
     const float above = glyph.baseline - glyph.position.y;
     math::Vec2 pen = place(math::Vec2{glyph.position.x, glyph.baseline} + offset, frame);
     if (pixels) {
-        pen.x += lineShift;
-        pen.y = pixels->snapY(pen.y);
+        pen.x += lineShift.x;
+        pen.y = glyph.baseline == lineBaseline ? pixels->snapY(pen.y) : pen.y + lineShift.y;
     }
 
     return {
@@ -324,7 +351,7 @@ SpriteInstance2D TextPainter2D::placeGlyph(const text::Layout::Glyph& glyph, mat
 }
 
 // Rich text draws in layers: backgrounds, glows, shadows, images, outlines, glyphs, and then the lines over the text.
-void TextPainter2D::paintRichText(const text::Layout& layout, math::Vec2 position, const Target& canvas, math::Vec2 scale, math::Color tint) {
+void TextPainter2D::paintRichText(const text::Layout& layout, math::Vec2 position, const Target& canvas, math::Vec2 scale, math::Color tint, const std::optional<PixelGrid>& grid) {
     clear();
     target = canvas;
     blockPosition = position;
@@ -332,7 +359,7 @@ void TextPainter2D::paintRichText(const text::Layout& layout, math::Vec2 positio
     blockScale = scale;
     blockRotation = 0.0F;
     blockTint = tint;
-    pixels.reset();
+    pixels = grid;
     path = nullptr;
     paintRichLayers(layout);
 }
@@ -354,8 +381,9 @@ void TextPainter2D::paintRichLayers(const text::Layout& layout) {
     for (const text::Layout::Image& image : layout.images) {
         const float middle = image.rect.getCenter().x;
         if (image.visible && isOnPath(middle)) {
+            followLine(layout, image.character);
             const Frame frame = getFrame(middle);
-            const SpriteInstance2D placed{.position = place(image.rect.getMin(), frame), .size = image.rect.getSize() * blockScale, .source = image.source, .pivot = {}, .rotation = frame.rotation, .color = image.color * blockTint};
+            const SpriteInstance2D placed{.position = place(image.rect.getMin(), frame) + lineShift, .size = image.rect.getSize() * blockScale, .source = image.source, .pivot = {}, .rotation = frame.rotation, .color = image.color * blockTint};
             if (isShown(placed, 0.0F)) {
                 add(Program2D::Sprite, image.texture, GpuInstance2D::make(*image.texture.getResource(), placed));
             }
@@ -381,7 +409,13 @@ void TextPainter2D::paintBoxes(const text::Layout& layout, bool underText, math:
             continue;
         }
 
-        const SpriteInstance2D placed{.position = place(box.rect.getMin(), getBlockFrame()), .size = box.rect.getSize() * blockScale, .pivot = {}, .rotation = blockRotation, .color = box.color * tint};
+        if (blockRotation != 0.0F) {
+            addBox({.position = place(box.rect.getMin(), getBlockFrame()), .size = box.rect.getSize() * blockScale, .pivot = {}, .rotation = blockRotation, .color = box.color * tint});
+            continue;
+        }
+
+        const math::Rect2D area = placeBox(layout, box);
+        const SpriteInstance2D placed{.position = area.getMin(), .size = area.getSize(), .pivot = {}, .color = box.color * tint};
         addBox(placed);
     }
 }
@@ -421,6 +455,7 @@ void TextPainter2D::paintBoxOnPath(const math::Rect2D& rect, math::Color color) 
 void TextPainter2D::paintGlows(const text::Layout& layout) {
     layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
+        followLine(layout, glyph.character);
         const text::Layout::Look& look = layout.looks[glyph.look];
         if (!glyph.visible || !isOnPath(getMiddle(glyph)) || !look.glow || !look.font->isDistanceField() || glyph.image.isValid()) {
             continue;
@@ -439,6 +474,7 @@ void TextPainter2D::paintGlows(const text::Layout& layout) {
 void TextPainter2D::paintShadows(const text::Layout& layout) {
     layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
+        followLine(layout, glyph.character);
         const text::Layout::Look& look = layout.looks[glyph.look];
         if (!glyph.visible || !isOnPath(getMiddle(glyph)) || !look.shadow) {
             continue;
@@ -465,6 +501,7 @@ void TextPainter2D::paintShadows(const text::Layout& layout) {
 void TextPainter2D::paintOutlines(const text::Layout& layout) {
     layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
+        followLine(layout, glyph.character);
         const text::Layout::Look& look = layout.looks[glyph.look];
         const float outline = look.font->toDistance(look.outlineWidth, look.size);
         if (!glyph.visible || !isOnPath(getMiddle(glyph)) || !look.font->isDistanceField() || glyph.image.isValid() || outline <= 0.0F) {
@@ -483,6 +520,7 @@ void TextPainter2D::paintOutlines(const text::Layout& layout) {
 void TextPainter2D::paintGlyphs(const text::Layout& layout) {
     layerStart = batchCount;
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
+        followLine(layout, glyph.character);
         if (!glyph.visible || !isOnPath(getMiddle(glyph))) {
             continue;
         }

@@ -57,6 +57,11 @@ TEST_F(TextTest, TurnsLigaturesOff) {
     EXPECT_EQ(lua("local rich = graphics2d.newRichText('ffi', {ligatures = false}) local before = rich.ligatures rich.ligatures = true return tostring(before) .. ' ' .. tostring(rich.ligatures)"), "false true");
 }
 
+// Rich text keeps to whole pixels once its option asks for it, when the app makes it and later.
+TEST_F(TextTest, SnapsRichTextToPixelsOnRequest) {
+    EXPECT_EQ(lua("local rich = graphics2d.newRichText('Pier', {pixelSnap = true}) local before = rich.pixelSnap rich.pixelSnap = false return tostring(before) .. ' ' .. tostring(rich.pixelSnap) .. ' ' .. tostring(graphics2d.newRichText('Pier').pixelSnap)"), "true false false");
+}
+
 // The functions of segmentation answer byte offsets of the UTF-8 text from 0: a letter with its accent is one grapheme, a space lets a line break after it, and Latin and Greek letters are two runs.
 TEST_F(TextTest, SegmentsTextByTheRulesOfUnicode) {
     fixture.runLua("text = require('haylen.text')");

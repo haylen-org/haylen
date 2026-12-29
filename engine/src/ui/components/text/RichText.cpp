@@ -71,7 +71,7 @@ text::RichText& RichText::refreshText(Context& context) {
     if (!sameOptions) {
         Context* owner = &context;
         preparedFor = owner;
-        text::RichTextOptions options{.family = std::move(family), .size = size, .bold = bold, .italic = italic, .color = ink, .align = align, .tableDirection = direction, .language = context.getLanguage(), .revealSpeed = revealSpeed, .ligatures = ligatures, .code = code};
+        text::RichTextOptions options{.family = std::move(family), .size = size, .bold = bold, .italic = italic, .color = ink, .align = align, .tableDirection = direction, .language = context.getLanguage(), .revealSpeed = revealSpeed, .ligatures = ligatures, .code = code, .pixelSnap = true};
         options.fonts = [owner](std::string_view name) { return owner->getFontFamily(name); };
         options.images = [owner](std::string_view path) { return owner->getImageAtScale(path, 1.0F); };
         if (richText) {

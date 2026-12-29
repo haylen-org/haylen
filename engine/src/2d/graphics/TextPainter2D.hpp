@@ -51,8 +51,8 @@ class TextPainter2D final {
     // Paints a layout of plain text in the color, outline and shadow of the style, stretched and turned by the style as one piece around the position, where its anchor lands, with the characters that the runs of colors cover in their colors. With a grid, text that does not turn puts the left edge and the baseline of every line on whole pixels.
     void paintText(const text::Layout& layout, math::Vec2 position, const text::Style& style, std::span<const text::ColorRun> colors, const Target& canvas, const std::optional<PixelGrid>& grid = std::nullopt);
 
-    // Paints rich text with the top-left of its block at the position, scaled from that corner and with every color multiplied by the tint.
-    void paintRichText(const text::Layout& layout, math::Vec2 position, const Target& canvas, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white());
+    // Paints rich text with the top-left of its block at the position, scaled from that corner and with every color multiplied by the tint. With a grid, every line starts on whole pixels as a line of plain text does, and a glyph that an effect moves keeps its way from the place of its line.
+    void paintRichText(const text::Layout& layout, math::Vec2 position, const Target& canvas, math::Vec2 scale = {1.0F, 1.0F}, math::Color tint = math::Color::white(), const std::optional<PixelGrid>& grid = std::nullopt);
 
     // Paint text along a path, which the baseline of its first line follows, stretched by the scale along the path and away from it, with every glyph turned by the direction of the path at its middle and the boxes of the text in pieces along the lines of the path.
     void paintTextOnPath(const text::Layout& layout, const TextPath2D& path, const text::Style& style, std::span<const text::ColorRun> colors, const Target& canvas);
@@ -85,6 +85,12 @@ class TextPainter2D final {
     [[nodiscard]] bool isOnPath(float middle) const noexcept;
     [[nodiscard]] static float getMiddle(const text::Layout::Glyph& glyph) noexcept;
     [[nodiscard]] math::Vec2 place(math::Vec2 local, const Frame& frame) const noexcept;
+
+    // Works out how far the line of a character moves to start on whole pixels, or the whole block for a character outside every line, which the glyphs and the boxes that follow take.
+    void followLine(const text::Layout& layout, std::size_t character) noexcept;
+
+    // Returns where a box draws, with its edges on whole pixels and at least a pixel apart while the text keeps to a grid. A line along the text moves with its line, a background only sideways, so the ones of two lines still meet, and the parts of a table and the rules not at all.
+    [[nodiscard]] math::Rect2D placeBox(const text::Layout& layout, const text::Layout::Box& box) noexcept;
     void followPath(const text::Layout& layout, const TextPath2D& line, math::Vec2 scale);
 
     // A glyph leans around its baseline, so its pivot sits on the baseline at its left edge.
@@ -130,7 +136,11 @@ class TextPainter2D final {
     float blockRotation = 0.0F;
     math::Color blockTint = math::Color::white();
     std::optional<PixelGrid> pixels;
-    float lineShift = 0.0F;
+
+    // The line that the last glyph or box lay in, with the baseline it has in the layout and how far it moves to start on whole pixels.
+    const text::Layout::Line* currentLine = nullptr;
+    float lineBaseline = 0.0F;
+    math::Vec2 lineShift{};
 
     // The path the text follows, where the left edge of the block lies along it and which baseline of the layout sits on it.
     const TextPath2D* path = nullptr;

@@ -359,7 +359,7 @@ void RichTextEditor::prepareOptions(Context& context, const text::Style& lineSty
 
     const Context* owner = &context;
     shapedContext = owner;
-    shapedOptions = {.family = std::move(family), .size = lineStyle.size, .bold = lineStyle.bold, .italic = lineStyle.italic, .color = ink, .balance = text::Balance::None, .align = lineStyle.align, .direction = lineStyle.direction, .language = lineStyle.language, .lineSpacing = lineStyle.lineSpacing, .underlineLinks = true, .ligatures = lineStyle.ligatures, .code = lineStyle.code};
+    shapedOptions = {.family = std::move(family), .size = lineStyle.size, .bold = lineStyle.bold, .italic = lineStyle.italic, .color = ink, .balance = text::Balance::None, .align = lineStyle.align, .direction = lineStyle.direction, .language = lineStyle.language, .lineSpacing = lineStyle.lineSpacing, .underlineLinks = true, .ligatures = lineStyle.ligatures, .code = lineStyle.code, .pixelSnap = true};
     shapedOptions.fonts = [owner](std::string_view name) { return owner->getFontFamily(name); };
     shapedLines.clear();
 }

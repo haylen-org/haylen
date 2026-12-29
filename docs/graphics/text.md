@@ -190,7 +190,7 @@ scene.push({
 
 ## Sharp small text
 
-Small text looks sharpest when its glyphs start on whole pixels, since a baseline between two pixel rows spreads every horizontal stroke over both. The style option `pixelSnap` moves every line of plain text so its left edge lands on a pixel column of the destination. This keeps centered and right-aligned lines as crisp as the others. It also puts the baseline on a pixel row. It works in whatever units the canvas uses and at any zoom, so text that moves steps from pixel to pixel instead of shimmering. Text that turns, or that draws in a canvas whose view turns, keeps its exact place, because no pixel row runs along its baselines.
+Small text looks sharpest when its glyphs start on whole pixels, since a baseline between two pixel rows spreads every horizontal stroke over both. The style option `pixelSnap` moves every line of plain text so its left edge lands on a pixel column of the destination. This keeps centered and right-aligned lines as crisp as the others. It also puts the baseline on a pixel row. It works in whatever units the canvas uses and at any zoom, so text that moves steps from pixel to pixel instead of shimmering. Text that turns, or that draws in a canvas whose view turns, keeps its exact place, because no pixel row runs along its baselines. The option `pixelSnap` of [rich text](#markup) does the same for its lines, and the text of the UI always draws this way.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

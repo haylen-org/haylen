@@ -793,7 +793,7 @@ void Renderer2D::drawRichText(text::RichText& richText, math::Vec2 position, con
 
     const text::Layout& frame = richText.getFrame();
     frame.syncFonts(state->isKeptImage());
-    state->painter.paintRichText(frame, position, state->getTextTarget(), scale, tint);
+    state->painter.paintRichText(frame, position, state->getTextTarget(), scale, tint, richText.getOptions().pixelSnap ? state->getPixelGrid() : std::nullopt);
     state->addText(order, position.y + frame.size.y * scale.y);
 }
 

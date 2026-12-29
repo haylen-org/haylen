@@ -412,6 +412,63 @@ TEST_F(TextPainter2DTest, SnapsSmallTextToWholePixels) {
     EXPECT_FLOAT_EQ(rotated.getBatches()[0].instances[0].position[1], free.getBatches()[0].instances[0].position[1]);
 }
 
+// Rich text keeps to the pixels of the screen as plain text does, so a rich text and a label beside it draw the same letters at the same places on any density.
+TEST_F(TextPainter2DTest, SnapsRichTextAsItSnapsPlainText) {
+    const text::Style style{.size = 13.0F, .align = text::Alignment::Center, .lineSpacing = 1.13F, .pixelSnap = true};
+    const std::shared_ptr<text::FontFamily> family = fixture.engine().getService<text::FontLibrary>().getDefaultFamily();
+    const std::shared_ptr<const text::Layout> layout = family->layout("Harbor lights\nOld pier\nTide", style);
+    text::RichText rich = make("Harbor lights\nOld pier\nTide", {.size = 13.0F, .align = text::Alignment::Center, .lineSpacing = 1.13F});
+    for (const float density : {1.0F, 1.5F, 3.0F}) {
+        const TextPainter2D::PixelGrid grid{.scale = {density, density}, .offset = {0.25F, 0.4F}};
+        TextPainter2D plain = makePainter();
+        plain.paintText(*layout, {10.3F, 20.6F}, style, {}, {}, grid);
+        TextPainter2D marked = makePainter();
+        marked.paintRichText(rich.getFrame(), {10.3F, 20.6F}, {}, {1.0F, 1.0F}, math::Color::white(), grid);
+        ASSERT_EQ(plain.getBatches().size(), 1U);
+        ASSERT_EQ(marked.getBatches().size(), 1U);
+        const std::vector<GpuInstance2D>& expected = plain.getBatches()[0].instances;
+        const std::vector<GpuInstance2D>& drawn = marked.getBatches()[0].instances;
+        ASSERT_EQ(drawn.size(), expected.size());
+        for (std::size_t index = 0; index < drawn.size(); ++index) {
+            EXPECT_NEAR(drawn[index].position[0], expected[index].position[0], 0.0001F) << index << " at " << density;
+            EXPECT_NEAR(drawn[index].position[1], expected[index].position[1], 0.0001F) << index << " at " << density;
+            const float row = drawn[index].position[1] * density + 0.4F;
+            EXPECT_NEAR(row, std::round(row), 0.001F) << index << " at " << density;
+        }
+    }
+}
+
+// On a fractional density the underlines of every line are as thick, start on whole pixels and keep one distance to their letters, and a letter that an effect moves still moves by less than a pixel.
+TEST_F(TextPainter2DTest, DrawsTheLinesOfSnappedRichTextAlike) {
+    const TextPainter2D::PixelGrid grid{.scale = {1.5F, 1.5F}};
+    text::RichText lined = make("[u]Harbor[/u]\n[u]Pier[/u]\n[u]Tide[/u]\n[u]Gulls[/u]", {.size = 15.0F, .lineSpacing = 1.17F});
+    TextPainter2D painter = makePainter();
+    painter.paintRichText(lined.getFrame(), {10.3F, 20.6F}, {}, {1.0F, 1.0F}, math::Color::white(), grid);
+    ASSERT_EQ(painter.getBatches().size(), 2U);
+    const std::vector<GpuInstance2D>& glyphs = painter.getBatches()[0].instances;
+    const std::vector<GpuInstance2D>& lines = painter.getBatches()[1].instances;
+    ASSERT_EQ(lines.size(), 4U);
+    const std::array<std::size_t, 4> starts{0, 6, 10, 14};
+    for (std::size_t index = 0; index < lines.size(); ++index) {
+        const float top = lines[index].position[1] * 1.5F;
+        EXPECT_NEAR(top, std::round(top), 0.001F) << index;
+        EXPECT_NEAR(lines[index].size[1], lines[0].size[1], 0.0001F) << index;
+        EXPECT_NEAR(lines[index].position[1] - glyphs[starts[index]].position[1], lines[0].position[1] - glyphs[0].position[1], 0.0001F) << index;
+    }
+
+    text::RichText waving = make("[wave]Harbor[/wave]", {.size = 15.0F});
+    waving.update(0.13F);
+    TextPainter2D moved = makePainter();
+    moved.paintRichText(waving.getFrame(), {10.3F, 20.6F}, {}, {1.0F, 1.0F}, math::Color::white(), grid);
+    std::size_t between = 0;
+    for (const GpuInstance2D& glyph : moved.getBatches()[0].instances) {
+        const float row = glyph.position[1] * 1.5F;
+        between += std::fabs(row - std::round(row)) > 0.01F ? 1U : 0U;
+    }
+
+    EXPECT_GT(between, 0U);
+}
+
 // A glyph with a gradient draws through the gradient text program with the record of its gradient after it, which runs from the top of its line to the bottom, so every line shows the whole gradient.
 TEST_F(TextPainter2DTest, FillsGlyphsWithTheGradientOfTheirLine) {
     text::Font& font = *fixture.engine().getService<text::FontLibrary>().getDefaultFont();

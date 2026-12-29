@@ -4743,6 +4743,7 @@ scene.push({
 | `underlineLinks` | boolean | `true` | Whether `[url]` text is underlined. |
 | `ligatures` | boolean | `true` | Joins letters into the ligatures of the font, like the text style option. The text of `[code]` never takes ligatures. |
 | `code` | boolean | `false` | Lays all of the text out as code, like the text of `[code]` but in the faces the markup picks, as the text style option of the same name does. |
+| `pixelSnap` | boolean | `false` | Draws every line on whole pixels of the destination, like the [text style](#text-style) option, with its underlines, strikes, backgrounds and table borders a whole number of pixels thick. A letter that an effect such as `[wave]` moves keeps moving smoothly from its line. |
 | `fonts` | table | none | The families or fonts that `[font=name]` tags name, as `{name = family}`, which come before the families of the [font library](graphics.md#graphicsaddfontfamilyname-family-options). A key that is not a string raises `The "fonts" option maps font names to families, so its keys must be strings.`. |
 
 ### graphics2d.escapeRichText(text)
@@ -4884,6 +4885,7 @@ print(table.concat(graphics2d.textEffectNames(), ', '))
 | `underlineLinks` | boolean | read and write | Whether `[url]` text is underlined. |
 | `ligatures` | boolean | read and write | Whether letters outside `[code]` join into the ligatures of the font. |
 | `code` | boolean | read and write | Whether all of the text lays out as code. |
+| `pixelSnap` | boolean | read and write | Whether every line draws on whole pixels of the destination. |
 | `visibleCharacters` | integer | read and write | How many characters show. Setting it moves the reveal there, and a reveal that runs continues from there, while a negative count shows everything. |
 | `visibleRatio` | number | read and write | The share of characters that show, from 0 to 1. Values outside that range count as its ends, and NaN raises `The visible ratio of rich text must be a number.`. |
 | `characterCount` | integer | read | The characters of the text: one per cluster, which is a letter with its marks, a conjunct or a ligature, and one per image or icon. |

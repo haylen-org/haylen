@@ -47,7 +47,7 @@ class RichText2DBinding final {
     [[nodiscard]] static const std::shared_ptr<haylen::text::RichTextRegistry>& getRegistry(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 19> kOptionFields{"family", "size", "bold", "italic", "color", "maxWidth", "balance", "align", "direction", "tableDirection", "language", "lineSpacing", "lineHeight", "scale", "revealSpeed", "underlineLinks", "ligatures", "code", "fonts"};
+    static constexpr std::array<std::string_view, 20> kOptionFields{"family", "size", "bold", "italic", "color", "maxWidth", "balance", "align", "direction", "tableDirection", "language", "lineSpacing", "lineHeight", "scale", "revealSpeed", "underlineLinks", "ligatures", "code", "pixelSnap", "fonts"};
     static constexpr std::array<std::string_view, 4> kIconFields{"source", "width", "height", "owner"};
     static constexpr std::array<std::string_view, 2> kDrawFields{"scale", "tint"};
     static constexpr std::array<std::string_view, 1> kTintFields{"tint"};
