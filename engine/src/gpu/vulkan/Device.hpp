@@ -502,6 +502,18 @@ class Device final : public gpu::Device {
         std::array<std::uint32_t, kMaxBlocks> uniformOffsets{};
     };
 
+    // The state of the rasterizer that the pass asked for, of which a draw records what changed since the last one.
+    struct RasterState {
+        VkViewport viewport{};
+        VkRect2D scissor{};
+        std::array<float, 4> blendColor{};
+        std::uint32_t stencilReference = 0;
+        bool viewportDirty = true;
+        bool scissorDirty = true;
+        bool blendColorDirty = true;
+        bool stencilReferenceDirty = true;
+    };
+
     void createFrames();
     [[nodiscard]] void* getRenderDocDevice() const noexcept;
     void fillCapabilities();
@@ -608,6 +620,7 @@ class Device final : public gpu::Device {
     void prepareDispatch(AccessState::Barrier barrier);
     void useImage(Image image, int mipLevel, Accesses access, AccessState::Barrier& barrier);
     void bindDrawState(bool indexed);
+    void bindRasterState();
     void bindUniforms();
     [[nodiscard]] UploadMemory::Arena::Allocation allocateUniform(std::size_t index, std::size_t size);
     void setUniformBlock(std::size_t index, VkBuffer buffer, VkDeviceSize offset) noexcept;
@@ -698,6 +711,7 @@ class Device final : public gpu::Device {
     RecordedBundles bundles;
     PassState pass;
     DrawState bound;
+    RasterState raster;
 
     // The compute pipeline that the compute pass applied last with its program and bindings, and the buffers and the mip levels of storage images that its dispatches wrote, whose writes become visible to every read that may follow when it ends.
     const PipelineRecord* computePipeline = nullptr;
