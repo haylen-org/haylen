@@ -1,11 +1,14 @@
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/core/Engine.hpp"
 #include "haylen/input/Key.hpp"
@@ -53,6 +56,11 @@ class EditableTextTest : public ::testing::Test, public test::UiFixture {
         const int end = static_cast<int>(text.size());
         getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = getField().id, .revision = getField().revision, .text = std::move(text), .selectionStart = end, .selectionEnd = end, .compositionStart = 0, .compositionEnd = end}});
         frames(1);
+    }
+
+    // What the native field reports on the revision it has, with the composition from a character to the caret where one runs.
+    void report(std::string text, int caret, int composedFrom) {
+        getEngine().handleEvent({.type = platform::Event::Type::TextEdited, .textEdit = {.field = getField().id, .revision = getField().revision, .text = std::move(text), .selectionStart = caret, .selectionEnd = caret, .compositionStart = composedFrom, .compositionEnd = composedFrom < 0 ? -1 : caret}});
     }
 
     [[nodiscard]] const platform::TextInput::Field& getField() {
@@ -205,6 +213,70 @@ TEST_F(EditableTextTest, NeverLeavesHalfOfACompositionInTheHistory) {
     typeNatively(getField().revision, "", 0);
     frames(2);
     EXPECT_FALSE(getField().options.canUndo);
+}
+
+// A text that the app gives the field while an input method composes ends the composition, so what comes after it takes steps as ever.
+TEST_F(EditableTextTest, EndsTheCompositionThatATextOfTheAppReplaces) {
+    using Action = platform::TextInput::Action;
+    getFixture().device().setNativeTextInput(true);
+    auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "width": 400}]})");
+    click(getBounds(*gui, "name").getCenter());
+    frames(2);
+    composeNatively("k");
+    gui->set("name", {{"value", "tide"}});
+    frames(2);
+    ASSERT_EQ(getField().text, "tide");
+
+    typeNatively(getField().revision, "tides", 5);
+    frames(60);
+    typeNatively(getField().revision, "tides!", 6);
+    frames(2);
+    move(Action::Undo);
+    frames(2);
+    EXPECT_EQ(getField().text, "tides");
+}
+
+// The platforms report the letters of a word in different ways, each letter in a frame of its own, and every way leaves the one step that letters without a pause are: a letter that comes back unchanged once the field published itself, a caret that arrives after its letter, a letter that the keyboard composes and lets go, and a word that the keyboard corrects at once.
+TEST_F(EditableTextTest, KeepsTheLettersOfAWordOneStepHoweverThePlatformReportsThem) {
+    using Action = platform::TextInput::Action;
+    struct Report {
+        std::string_view text;
+        int caret = 0;
+        int composedFrom = -1;
+    };
+    struct Case {
+        std::string_view description;
+        std::vector<Report> reports;
+    };
+    // clang-format off
+    const std::array cases = {
+        Case{"letters that come once", {{"o", 1}, {"oi", 2}, {"oie", 3}}},
+        Case{"letters that come back unchanged", {{"o", 1}, {"o", 1}, {"oi", 2}, {"oi", 2}, {"oie", 3}, {"oie", 3}}},
+        Case{"letters whose caret comes later", {{"o", 0}, {"o", 1}, {"oi", 1}, {"oi", 2}, {"oie", 2}, {"oie", 3}}},
+        Case{"letters that the keyboard composes one by one", {{"o", 1, 0}, {"o", 1}, {"oi", 2, 1}, {"oi", 2}, {"oie", 3, 2}, {"oie", 3}}},
+        Case{"letters that the keyboard takes into a composition once they are there", {{"o", 1}, {"o", 1, 0}, {"oi", 2}, {"oi", 2, 0}, {"oie", 3}, {"oie", 3, 0}, {"oie", 3}}},
+        Case{"a word that the keyboard composes letter after letter", {{"o", 1, 0}, {"oi", 2, 0}, {"oie", 3, 0}, {"oie ", 4}}},
+        Case{"a word that the keyboard corrects", {{"t", 1}, {"te", 2}, {"teh", 3}, {"the ", 4}}},
+    };
+    // clang-format on
+
+    getFixture().device().setNativeTextInput(true);
+    for (const Case& entry : cases) {
+        SCOPED_TRACE(entry.description);
+        auto gui = mount(R"({"kind": "column", "children": [{"kind": "textField", "id": "name", "width": 400}]})");
+        click(getBounds(*gui, "name").getCenter());
+        frames(2);
+        for (const Report& report : entry.reports) {
+            this->report(std::string(report.text), report.caret, report.composedFrom);
+            frames(1);
+        }
+
+        EXPECT_EQ(getField().text, entry.reports.back().text);
+        move(Action::Undo);
+        frames(2);
+        EXPECT_EQ(getField().text, "");
+        EXPECT_FALSE(getField().options.canUndo);
+    }
 }
 
 // What the person typed into a password never comes back once the field let the editing go.
