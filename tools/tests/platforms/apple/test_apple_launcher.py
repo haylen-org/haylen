@@ -68,7 +68,7 @@ class AppleLauncherTest:
         output = Path(command[command.index("--json-output") + 1])
         if command[2:4] == ["list", "devices"]:
             watches = [("W1", "Work Watch"), ("W2", "Home Watch")]
-            devices = [{"properties": {"hardware": {"reality": "physical", "platform": "watchOS", "udid": udid}, "state": {"name": name}}} for udid, name in watches]
+            devices = [{"properties": {"hardware": {"fidelity": "physical", "osPlatform": "watchOS", "udid": udid}, "state": {"name": name}}} for udid, name in watches]
             output.write_text(json.dumps({"result": {"devices": devices}}), encoding="utf-8")
         else:
             pairs = [{"active": False, "connected": True, "device": {"udid": "W1"}}, {"active": True, "connected": True, "device": "W2"}]

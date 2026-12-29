@@ -86,11 +86,11 @@ class AppleDevices:
         for device in devices:
             properties = device["properties"]
             hardware = properties["hardware"]
-            platform = hardware.get("platform")
-            if hardware.get("reality") != "physical" or (platform not in AppleDevices.DEVICE_TARGETS and platform != AppleDevices.WATCH):
+            platform = hardware.get("osPlatform")
+            if hardware.get("fidelity") != "physical" or (platform not in AppleDevices.DEVICE_TARGETS and platform != AppleDevices.WATCH):
                 continue
             state = properties.get("connection", {}).get("state", "unavailable")
-            system = AppleDevices.WATCH if platform == AppleDevices.WATCH else AppleDevices.system(platform, hardware.get("deviceType") == "iPad")
+            system = AppleDevices.WATCH if platform == AppleDevices.WATCH else AppleDevices.system(platform, hardware.get("productFamily") == "iPad")
             version = properties.get("software", {}).get("osVersionNumber", {}).get("stringValue", "")
             found.append(
                 Device(
