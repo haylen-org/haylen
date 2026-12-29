@@ -830,7 +830,7 @@ int UiBinding::guiSetModel(lua_State* L) {
 void UiBinding::bindModel(lua_State* L, const std::shared_ptr<haylen::ui::Gui>& gui, int model) {
     const int value = lua_absindex(L, model);
     if (!lua_isnil(L, value) && lua::Userdata::test<haylen::ui::Model>(L, value) == nullptr) {
-        throw std::invalid_argument("The model of a GUI is a model that \"ui.model\" makes, or nil to let the GUI go of its model.");
+        throw std::invalid_argument("The model of a GUI is a model that \"ui.newModel\" makes, or nil to let the GUI go of its model.");
     }
 
     gui->setModel(lua_isnil(L, value) ? nullptr : lua::Userdata::checkShared<haylen::ui::Model>(L, value));
@@ -1638,7 +1638,7 @@ int UiBinding::open(lua_State* L) {
         {"addPropertyEditor", &lua::Binding::native<&PropertyEditorBinding::add>},
         {"addFilePreview", &lua::Binding::native<&FilePreviewBinding::add>},
         {"addComponent", &lua::Binding::native<&ComponentKindBinding::add>},
-        {"model", &lua::Binding::native<&ModelBinding::create>},
+        {"newModel", &lua::Binding::native<&ModelBinding::create>},
         {"newSurface", &lua::Binding::native<&SurfaceBinding::create>},
         {"themeColor", &lua::Binding::native<&themeColor>},
         {"themeMetric", &lua::Binding::native<&themeMetric>},

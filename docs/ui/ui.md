@@ -744,15 +744,15 @@ screen:show({connected = true, devices = {{name = 'Kitchen light'}, {name = 'Fro
 
 ### Bind nodes to a model
 
-A form or a panel of settings shows values that the app keeps, and the person changes them on screen. A model holds those values once, so no handler copies a value from the screen to the app and back. The function [`ui.model`](../lua-api/ui.md#uimodelfields) makes a model from a table of fields, a GUI takes it with the `model` option of `ui.mount`, and each node names the fields it shows in its common property `bind`, which maps a property of the node to a field, such as `bind = {checked = 'music'}`.
+A form or a panel of settings shows values that the app keeps, and the person changes them on screen. A model holds those values once, so no handler copies a value from the screen to the app and back. The function [`ui.newModel`](../lua-api/ui.md#uinewmodelfields) makes a model from a table of fields, a GUI takes it with the `model` option of `ui.mount`, and each node names the fields it shows in its common property `bind`, which maps a property of the node to a field, such as `bind = {checked = 'music'}`.
 
-The binding works both ways. Before a GUI draws, every bound node takes the fields that changed, so writing `settings.volume = 0.5` moves every slider that binds `volume`. When the person moves the slider, the slider writes its value into the field as it reports its `change` event, so the model holds what the screen shows, and the other nodes that bind the field follow it in the next frame. The listeners of `model:on('change', ...)` hear each change once the frame ends, whoever made it, which suits saving the settings. A field holds the values of JSON, so the fields of a model save and load as they are.
+The binding works both ways. Before a GUI draws, every bound node takes the fields that changed, so writing `settings.fields.volume = 0.5` moves every slider that binds `volume`. When the person moves the slider, the slider writes its value into the field as it reports its `change` event, so the model holds what the screen shows, and the other nodes that bind the field follow it in the next frame. The listeners of `model:on('change', ...)` hear each change once the frame ends, whoever made it, which suits saving the settings. A field holds the values of JSON, so the fields of a model save and load as they are.
 
 ```lua
 local preferences = require('haylen.preferences')
 local ui = require('haylen.ui')
 
-local sound = ui.model(preferences.get('sound', {music = true, volume = 0.7}))
+local sound = ui.newModel(preferences.get('sound', {music = true, volume = 0.7}))
 ui.mount(ui.column{gap = 16,
     ui.checkbox{text = 'Music', bind = {checked = 'music'}},
     ui.slider{min = 0, max = 1, bind = {value = 'volume', enabled = 'music'}},
@@ -760,7 +760,7 @@ ui.mount(ui.column{gap = 16,
 }, {model = sound})
 
 sound:on('change', function()
-    preferences.set('sound', {music = sound.music, volume = sound.volume})
+    preferences.set('sound', {music = sound.fields.music, volume = sound.fields.volume})
 end)
 ```
 

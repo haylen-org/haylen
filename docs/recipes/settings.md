@@ -13,10 +13,10 @@ local Settings = {}
 
 function Settings:enter()
     -- The model holds the values once. A node that binds a field shows it and writes it.
-    self.model = ui.model(preferences.get('settings', {name = '', volume = 0.7, music = true}))
+    self.model = ui.newModel(preferences.get('settings', {name = '', volume = 0.7, music = true}))
     self.model:on('change', function()
         self:apply()
-        preferences.set('settings', {name = self.model.name, volume = self.model.volume, music = self.model.music})
+        preferences.set('settings', {name = self.model.fields.name, volume = self.model.fields.volume, music = self.model.fields.music})
         preferences.save()
     end, {owner = self})
     self:apply()
@@ -42,8 +42,8 @@ function Settings:enter()
 end
 
 function Settings:apply()
-    audio.setBusVolume('master', self.model.volume)
-    audio.setBusMuted('music', not self.model.music)
+    audio.setBusVolume('master', self.model.fields.volume)
+    audio.setBusMuted('music', not self.model.fields.music)
 end
 
 scene.push(Settings)

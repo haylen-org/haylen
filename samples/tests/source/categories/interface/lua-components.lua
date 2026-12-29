@@ -15,7 +15,7 @@ ui.addComponent('catchTile', {properties = {title = '', value = '', share = 0}, 
         list[#list + 1] = {draw = 'text', bounds = top, text = tile.value, font = 'title', part = 'value'}
         list[#list + 1] = {draw = 'box', part = 'bar', bounds = bar}
     end}, {owner = self})
-local harbor = ui.model({lanterns = true, catch = 0.4, captain = 'Mara', mood = 'calm'})
+local harbor = ui.newModel({lanterns = true, catch = 0.4, captain = 'Mara', mood = 'calm'})
 ui.slider{bind = {value = 'catch'}}
 ui.catchTile{title = 'Catch', bind = {share = 'catch', variant = 'mood'}}]]
 
@@ -36,7 +36,7 @@ function LuaComponents:enter()
         end,
     }, {owner = self})
 
-    self.harbor = ui.model({lanterns = true, catch = 0.4, captain = 'Mara', percent = '40%', mood = 'calm'})
+    self.harbor = ui.newModel({lanterns = true, catch = 0.4, captain = 'Mara', percent = '40%', mood = 'calm'})
     self.harbor:on('change', function(change)
         self:changed(change)
     end, {owner = self})
@@ -68,8 +68,8 @@ end
 -- The fields that follow the catch change in the listener, which runs once the frame ends, so a dragged slider sets them once for each frame.
 function LuaComponents:changed(change)
     if change.field == 'catch' then
-        self.harbor.percent = math.floor(change.value * 100 + 0.5) .. '%'
-        self.harbor.mood = change.value >= LuaComponents.goal and 'good' or (change.value < 0.2 and 'poor' or 'calm')
+        self.harbor.fields.percent = math.floor(change.value * 100 + 0.5) .. '%'
+        self.harbor.fields.mood = change.value >= LuaComponents.goal and 'good' or (change.value < 0.2 and 'poor' or 'calm')
     elseif change.field == 'lanterns' then
         self:set('lanternTile', {value = change.value and 'Lit' or 'Dark', variant = change.value and 'good' or 'poor'})
     end
@@ -80,9 +80,9 @@ function LuaComponents:changed(change)
 end
 
 function LuaComponents:calm()
-    self.harbor.lanterns = true
-    self.harbor.catch = 0.4
-    self.harbor.captain = 'Mara'
+    self.harbor.fields.lanterns = true
+    self.harbor.fields.catch = 0.4
+    self.harbor.fields.captain = 'Mara'
 end
 
 -- The title over the value in the text color of the part `value`, and the bar of the part `bar` along the bottom, as long as the share.

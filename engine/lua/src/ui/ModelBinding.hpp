@@ -16,12 +16,17 @@ struct lua_State;
 
 namespace haylen::lua::ui {
 
-// Installs `ui.model` and the `UiModel` class, the fields that the nodes of GUIs show and change through their `bind`, which Lua reads and writes as the fields of the object and whose changes `on('change', listener, {owner})` hears at the end of the frame.
+// Installs `ui.newModel` with the classes `UiModel` and `UiModelFields`, the fields that the nodes of GUIs show and change through their `bind`, which Lua reads and writes in `model.fields`, apart from the methods of the model, and whose changes `on('change', listener, {owner})` hears at the end of the frame.
 class ModelBinding final {
   public:
     // What `model:on` listens to.
     enum class Event : std::uint8_t {
         Change,
+    };
+
+    // The view of the fields of a model that `model.fields` gives, which holds the model.
+    struct Fields {
+        std::shared_ptr<haylen::ui::Model> model;
     };
 
     static void install(lua_State* L);
@@ -30,10 +35,7 @@ class ModelBinding final {
     static int create(lua_State* L);
 
   private:
-    // The name of the method that listens, which no field takes, since the method would hide it.
-    static constexpr std::string_view kListen = "on";
-
-    static void checkField(std::string_view field);
+    static int getFields(lua_State* L);
     static int get(lua_State* L);
     static int set(lua_State* L);
     static int on(lua_State* L);
@@ -47,6 +49,11 @@ namespace haylen::lua {
 template <> struct Type<haylen::ui::Model> {
     static constexpr const char* kName = "haylen.UiModel";
     using Storage = std::shared_ptr<haylen::ui::Model>;
+};
+
+template <> struct Type<ui::ModelBinding::Fields> {
+    static constexpr const char* kName = "haylen.UiModelFields";
+    using Storage = ui::ModelBinding::Fields;
 };
 
 } // namespace haylen::lua

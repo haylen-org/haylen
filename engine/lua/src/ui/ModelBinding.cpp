@@ -19,28 +19,23 @@
 namespace haylen::lua::ui {
 
 void ModelBinding::install(lua_State* L) {
-    lua::ClassBuilder<haylen::ui::Model>(L).function("on", &lua::Binding::native<&on>).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).install();
+    lua::ClassBuilder<haylen::ui::Model>(L).function("on", &lua::Binding::native<&on>).property("fields", &lua::Binding::native<&getFields>).install();
+    lua::ClassBuilder<Fields>(L).named(&lua::Binding::native<&get>, &lua::Binding::native<&set>).install();
 }
 
 int ModelBinding::create(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
-    haylen::core::Json fields = lua::JsonConverter::read(L, 1);
-    for (const auto& [field, value] : fields.items()) {
-        checkField(field);
-    }
-
-    lua::Userdata::emplace<haylen::ui::Model>(L, std::make_shared<haylen::ui::Model>(std::move(fields)));
+    lua::Userdata::emplace<haylen::ui::Model>(L, std::make_shared<haylen::ui::Model>(lua::JsonConverter::read(L, 1)));
     return 1;
 }
 
-void ModelBinding::checkField(std::string_view field) {
-    if (field == kListen) {
-        throw std::invalid_argument("A model of the UI has no field named \"on\", which is the method that listens to its changes. Give the field another name.");
-    }
+int ModelBinding::getFields(lua_State* L) {
+    lua::Userdata::emplace<Fields>(L, Fields{.model = lua::Userdata::checkShared<haylen::ui::Model>(L, 1)});
+    return 1;
 }
 
 int ModelBinding::get(lua_State* L) {
-    const haylen::ui::Model& model = *lua::Userdata::checkShared<haylen::ui::Model>(L, 1);
+    const haylen::ui::Model& model = *lua::Userdata::check<Fields>(L, 1).model;
     const haylen::core::Json* value = model.find(lua::Stack::read<std::string_view>(L, 2));
     if (value == nullptr) {
         lua_pushnil(L);
@@ -53,9 +48,8 @@ int ModelBinding::get(lua_State* L) {
 
 // A field takes the values of JSON, so a model saves and loads as it is.
 int ModelBinding::set(lua_State* L) {
-    haylen::ui::Model& model = *lua::Userdata::checkShared<haylen::ui::Model>(L, 1);
+    haylen::ui::Model& model = *lua::Userdata::check<Fields>(L, 1).model;
     const std::string field = lua::Stack::read<std::string>(L, 2);
-    checkField(field);
     haylen::core::Json value;
     try {
         value = lua::JsonConverter::read(L, 3);

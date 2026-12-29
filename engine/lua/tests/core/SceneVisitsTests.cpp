@@ -59,7 +59,7 @@ TEST_F(SceneVisitsTest, KeepsNothingOfTheScenesThatEnded) {
             self.words = text.newBuffer('Level')
             self.words:on('change', hear)
             self.words:replace(0, 0, 'First ')
-            self.settings = ui.model({volume = 1})
+            self.settings = ui.newModel({volume = 1})
             self.settings:on('change', hear)
             self.gui = ui.mount(ui.button{text = 'Leave', onClick = hear}, {owner = self, model = self.settings})
             timer.every(0.01, hear, {owner = self})
