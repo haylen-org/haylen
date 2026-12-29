@@ -230,6 +230,9 @@ class Device final : public gpu::Device {
     struct Frame {
         VkCommandPool pool = VK_NULL_HANDLE;
         VkCommandBuffer uploads = VK_NULL_HANDLE;
+        // The parts of the frame, each a submission of its own, and the one that records.
+        std::vector<VkCommandBuffer> parts;
+        std::size_t part = 0;
         VkCommandBuffer graphics = VK_NULL_HANDLE;
         VkFence fence = VK_NULL_HANDLE;
         VkQueryPool timestamps = VK_NULL_HANDLE;
@@ -604,6 +607,8 @@ class Device final : public gpu::Device {
 
     // Sets the viewport, the scissor, the blend color and the stencil reference that a pass begins with.
     void applyPassDefaults();
+    void beginWindowPart();
+    [[nodiscard]] VkResult submitParts(const Frame& frame);
 
     // Moves every image that a native scope uses between the layout it rests in and the layout of the scope, the way in as the scope begins and the way out as it ends, in one barrier that also makes every write before it visible to every access after it.
     void moveNativeImages(std::span<const NativeUse> uses, bool leaving);
@@ -713,6 +718,10 @@ class Device final : public gpu::Device {
     DrawState bound;
     RasterState raster;
 
+    // Whether the part of the frame that records drew a pass or ran a dispatch, and whether the frame draws into a window.
+    bool partDraws = false;
+    bool frameShows = false;
+
     // The compute pipeline that the compute pass applied last with its program and bindings, and the buffers and the mip levels of storage images that its dispatches wrote, whose writes become visible to every read that may follow when it ends.
     const PipelineRecord* computePipeline = nullptr;
     const ProgramRecord* computeProgram = nullptr;
@@ -736,11 +745,15 @@ class Device final : public gpu::Device {
 
     std::uint64_t adapter = 0;
 
-    // The semaphores of the fences of the video frames that the open frame imported, which its submission waits for, and the values that its semaphores wait for.
+    // The semaphores of the fences of the video frames that the open frame imported, which its submission waits for.
     std::vector<HardwareBuffers::Fence> frameWaits;
-    std::vector<std::uint64_t> waitValues;
     std::vector<VkPipelineStageFlags> waitStages;
     std::vector<VkSemaphore> signalSemaphores;
+
+    // What the part of the frame that is submitted waits for, with the value of each timeline semaphore.
+    std::vector<VkSemaphore> partSemaphores;
+    std::vector<VkPipelineStageFlags> partStages;
+    std::vector<std::uint64_t> partValues;
 };
 
 } // namespace haylen::gpu::vulkan

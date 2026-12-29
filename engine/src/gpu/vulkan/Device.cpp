@@ -153,7 +153,7 @@ void Device::createFrames() {
         std::array<VkCommandBuffer, 2> commands{};
         Context::check(vk.vkAllocateCommandBuffers(device, &commandsInfo, commands.data()), "allocate the command buffers of a frame");
         frame.uploads = commands[0];
-        frame.graphics = commands[1];
+        frame.parts = {commands[1]};
         Context::check(vk.vkCreateFence(device, &fenceInfo, nullptr, &frame.fence), "make the fence of a frame");
         if (context->getTimestampBits() > 0) {
             Context::check(vk.vkCreateQueryPool(device, &queryInfo, nullptr, &frame.timestamps), "make the timestamp queries of a frame");
@@ -582,6 +582,10 @@ bool Device::ensureFrame() {
     Context::check(vk.vkResetCommandPool(context->getDevice(), frame.pool, 0), "reset the command pool of a frame");
     const VkCommandBufferBeginInfo begin{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .pNext = nullptr, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, .pInheritanceInfo = nullptr};
     Context::check(vk.vkBeginCommandBuffer(frame.uploads, &begin), "record the uploads of a frame");
+    frame.part = 0;
+    frame.graphics = frame.parts.front();
+    partDraws = false;
+    frameShows = false;
     Context::check(vk.vkBeginCommandBuffer(frame.graphics, &begin), "record the passes of a frame");
 
     if (frame.timestamps != VK_NULL_HANDLE) {
@@ -804,31 +808,9 @@ void Device::commit() {
     stagingMemory.flush(staging);
     uniformMemory.flush(uniforms);
 
-    // The video frames that the frame imported wait for their producers before any command of the frame reads them, a timeline semaphore of a fence of Direct3D for its value, while the values of the binary semaphores are ignored.
-    const bool timelines = std::ranges::any_of(frameWaits, [](const HardwareBuffers::Fence& fence) { return fence.timeline; });
-    waitValues.assign(waitSemaphores.size(), 0);
-    for (const HardwareBuffers::Fence& fence : frameWaits) {
-        waitSemaphores.push_back(fence.semaphore);
-        waitStages.push_back(kFrameWaitStages);
-        waitValues.push_back(fence.value);
-    }
-
-    frameWaits.clear();
-    const VkTimelineSemaphoreSubmitInfo values{.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .waitSemaphoreValueCount = static_cast<std::uint32_t>(waitValues.size()), .pWaitSemaphoreValues = waitValues.data(), .signalSemaphoreValueCount = 0, .pSignalSemaphoreValues = nullptr};
-    const std::array<VkCommandBuffer, 2> commands{frame.uploads, frame.graphics};
-    const VkSubmitInfo submit{
-        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
-        .pNext = timelines ? &values : nullptr,
-        .waitSemaphoreCount = static_cast<std::uint32_t>(waitSemaphores.size()),
-        .pWaitSemaphores = waitSemaphores.data(),
-        .pWaitDstStageMask = waitStages.data(),
-        .commandBufferCount = static_cast<std::uint32_t>(commands.size()),
-        .pCommandBuffers = commands.data(),
-        .signalSemaphoreCount = static_cast<std::uint32_t>(signalSemaphores.size()),
-        .pSignalSemaphores = signalSemaphores.data(),
-    };
     frameOpen = false;
-    const VkResult submitted = vk.vkQueueSubmit(context->getQueue(), 1, &submit, frame.fence);
+    const VkResult submitted = submitParts(frame);
+    frameWaits.clear();
     if (submitted == VK_ERROR_DEVICE_LOST) {
         markLost(submitted);
         abandonFrame();
@@ -874,6 +856,71 @@ void Device::commit() {
     finishTrim();
     readbacks.sweep();
     Context::check(failure, "present the swapchain of a surface");
+}
+
+// The first part of the frame takes the uploads and waits for the producers of the video frames that the frame imported, a timeline semaphore of a fence of Direct3D for its value, while the values of the binary semaphores are ignored. The last one, which alone draws into the images of the window, waits for them and signals their presentation and the fence of the frame.
+VkResult Device::submitParts(const Frame& frame) {
+    for (std::size_t index = 0; index <= frame.part; ++index) {
+        const bool first = index == 0;
+        const bool last = index == frame.part;
+        partSemaphores.clear();
+        partStages.clear();
+        partValues.clear();
+        if (last) {
+            partSemaphores.assign(waitSemaphores.begin(), waitSemaphores.end());
+            partStages.assign(waitStages.begin(), waitStages.end());
+            partValues.assign(waitSemaphores.size(), 0);
+        }
+
+        if (first) {
+            for (const HardwareBuffers::Fence& fence : frameWaits) {
+                partSemaphores.push_back(fence.semaphore);
+                partStages.push_back(kFrameWaitStages);
+                partValues.push_back(fence.value);
+            }
+        }
+
+        const bool timelines = first && std::ranges::any_of(frameWaits, [](const HardwareBuffers::Fence& fence) { return fence.timeline; });
+        const VkTimelineSemaphoreSubmitInfo values{.sType = VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, .pNext = nullptr, .waitSemaphoreValueCount = static_cast<std::uint32_t>(partValues.size()), .pWaitSemaphoreValues = partValues.data(), .signalSemaphoreValueCount = 0, .pSignalSemaphoreValues = nullptr};
+        const std::array<VkCommandBuffer, 2> commands{frame.uploads, frame.parts[index]};
+        const std::span<const VkCommandBuffer> submitted = std::span(commands).subspan(first ? 0 : 1);
+        const VkSubmitInfo submit{
+            .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+            .pNext = timelines ? &values : nullptr,
+            .waitSemaphoreCount = static_cast<std::uint32_t>(partSemaphores.size()),
+            .pWaitSemaphores = partSemaphores.data(),
+            .pWaitDstStageMask = partStages.data(),
+            .commandBufferCount = static_cast<std::uint32_t>(submitted.size()),
+            .pCommandBuffers = submitted.data(),
+            .signalSemaphoreCount = last ? static_cast<std::uint32_t>(signalSemaphores.size()) : 0U,
+            .pSignalSemaphores = signalSemaphores.data(),
+        };
+        const VkResult result = vk.vkQueueSubmit(context->getQueue(), 1, &submit, last ? frame.fence : VK_NULL_HANDLE);
+        if (result != VK_SUCCESS) {
+            return result;
+        }
+    }
+
+    return VK_SUCCESS;
+}
+
+// What the frame draws before its window starts on the GPU without waiting for the image of the window, so it goes in a part of its own.
+void Device::beginWindowPart() {
+    if (std::exchange(frameShows, true) || !partDraws) {
+        return;
+    }
+
+    Frame& frame = frames[frameIndex];
+    Context::check(vk.vkEndCommandBuffer(frame.graphics), "record the passes of a frame");
+    ++frame.part;
+    if (frame.part == frame.parts.size()) {
+        const VkCommandBufferAllocateInfo info{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, .pNext = nullptr, .commandPool = frame.pool, .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY, .commandBufferCount = 1};
+        Context::check(vk.vkAllocateCommandBuffers(context->getDevice(), &info, &frame.parts.emplace_back()), "allocate the command buffers of a frame");
+    }
+
+    frame.graphics = frame.parts[frame.part];
+    const VkCommandBufferBeginInfo begin{.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, .pNext = nullptr, .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, .pInheritanceInfo = nullptr};
+    Context::check(vk.vkBeginCommandBuffer(frame.graphics, &begin), "record the passes of a frame");
 }
 
 // The swapchain of Vulkan joins no transaction of the window, so the frame draws into a buffer that the transactions of the window show, where the platform offers them and the GPU draws into its buffers, and presents through the swapchain elsewhere.
@@ -2593,6 +2640,7 @@ void Device::recordPass(const PassDesc& desc, const PassRules::Extent& extent) {
     }
 
     if (toSwapchain && !continues) {
+        beginWindowPart();
         beginSwapchainPass(desc);
     } else if (!toSwapchain) {
         pass.turns = 0;
@@ -3000,6 +3048,7 @@ void Device::endRendering() {
 
 // The timestamps stand around the rendering of a pass, since a GPU that draws in tiles measures nothing useful inside it.
 void Device::beginPassTime(std::string_view label, bool compute) {
+    partDraws = true;
     timedPass = passTimes.addPass(frameIndex, label, compute);
     if (timedPass) {
         const Frame& frame = frames[frameIndex];
