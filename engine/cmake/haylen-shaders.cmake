@@ -83,6 +83,9 @@ if(WIN32 AND CMAKE_HOST_WIN32 AND "hlsl5" IN_LIST haylen_package_languages)
   set(HAYLEN_SHADER_HLSL_BYTECODE ON)
 endif()
 
+# One shader compiler already works on every core of the machine, so Ninja runs only two at once, however many jobs a build has. The other jobs go on with the C++.
+set_property(GLOBAL APPEND PROPERTY JOB_POOLS haylen-shader-compilers=2)
+
 # The lines of the Haylen source sit inside the Metal libraries and the DXIL of a package, so with them any change that moves a line compiles both again for each stage below it.
 option(HAYLEN_SHADER_SOURCE_MAPS "Give the shader packages of the engine in a Debug build the files and lines of their Haylen source, which the frame captures of GPU tools step through." OFF)
 
@@ -147,6 +150,7 @@ function(haylen_compile_shader target)
     COMMAND "${bytecode}"
     DEPENDS "${SHADER_SOURCE}" "${HAYLEN_SHADERC}" ${library} ${SHADER_DEPENDS}
     COMMENT "Compiling the shader \"${name}\""
+    JOB_POOL haylen-shader-compilers
     VERBATIM
     COMMAND_EXPAND_LISTS
     DEPENDS_EXPLICIT_ONLY
