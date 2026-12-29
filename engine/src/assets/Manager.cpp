@@ -1683,16 +1683,17 @@ void Manager::preload(std::string_view name, GroupProgress progress, GroupComple
         throw std::invalid_argument("The asset group \"" + std::string(name) + "\" is not defined.");
     }
 
+    // A group whose load left assets out loads again, where what it holds answers at once and only what failed is asked for.
     Group& group = found->second;
-    if (group.loaded) {
+    if (group.loaded && group.errors.empty()) {
         // clang-format off
-        jobs.postToFrame([progress = std::move(progress), completion = std::move(completion), errors = group.errors] {
+        jobs.postToFrame([progress = std::move(progress), completion = std::move(completion)] {
             if (progress) {
                 progress(1.0F);
             }
 
             if (completion) {
-                completion(errors);
+                completion({});
             }
         });
         // clang-format on
@@ -1733,6 +1734,7 @@ void Manager::startGroup(const std::string& groupName, std::vector<Request> requ
     // What the group holds stays until the load ends, so an asset that its earlier entries name too never loads again.
     std::ranges::move(std::exchange(group.held, {}), std::back_inserter(group.leaving));
     group.errors.clear();
+    group.loaded = false;
     group.completed = 0;
     group.downloadShare = 0.0F;
     group.downloaded = 0.0F;

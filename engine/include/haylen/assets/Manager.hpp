@@ -344,7 +344,7 @@ class Manager final {
     void defineGroup(std::string name, std::vector<GroupManifest::Entry> entries);
     void defineGroups(const core::JsonReader& manifest);
 
-    // Loads a group and calls back on the frame thread with its progress from 0 to 1 and, once every asset arrived or failed, with the failures. The end of the owner drops both calls, and the group still loads. Throws `std::invalid_argument` for a group that is not defined.
+    // Loads a group and calls back on the frame thread with its progress from 0 to 1 and, once every asset arrived or failed, with the failures. The end of the owner drops both calls, and the group still loads. A group that failed in part loads what failed again. Throws `std::invalid_argument` for a group that is not defined.
     void preload(std::string_view group, GroupProgress progress = {}, GroupCompletion completion = {}, core::Lifetime owner = {});
     void unloadGroup(std::string_view group);
     [[nodiscard]] float getGroupProgress(std::string_view group) const;

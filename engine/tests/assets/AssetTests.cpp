@@ -437,7 +437,7 @@ TEST_F(AssetsManagerTest, PreloadsAndUnloadsGroups) {
     assets.preload("broken", {}, [&](std::vector<std::string> failures) { brokenErrors = failures; });
     ASSERT_TRUE(fixture.frameUntil([&] { return brokenErrors.size() == 2; }));
 
-    // A group that loaded completes every later preload with the failures of its load.
+    // A group whose assets failed loads them again, which fails the same way while their files stay as they are.
     std::vector<std::string> repeatedErrors;
     assets.preload("broken", {}, [&](std::vector<std::string> failures) { repeatedErrors = failures; });
     ASSERT_TRUE(fixture.frameUntil([&] { return !repeatedErrors.empty(); }));
@@ -486,6 +486,42 @@ TEST_F(AssetsManagerTest, ReportsOneProgressForAGroupWhoseAssetsDownloadFirst) {
     ASSERT_TRUE(fixture.frameUntil([&loaded] { return loaded; }));
     EXPECT_FLOAT_EQ(reported.back(), 1.0F);
     EXPECT_FLOAT_EQ(assets.getGroupProgress("menu"), 1.0F);
+}
+
+// The app offers to try again once the network is back, which loads what is missing and keeps what the group already holds.
+TEST_F(AssetsManagerTest, LoadsAGroupThatFailedAgain) {
+    test::EngineFixture fixture(getAssetFiles());
+    Manager& assets = fixture.engine().getAssets();
+    assets.defineGroup("level", {{.path = "images/red.png"}, {.path = "data/config.json"}});
+    core::JobSystem& jobs = fixture.engine().getJobs();
+    bool online = false;
+    bool delivered = false;
+    // clang-format off
+    const core::Connection source = assets.addSource(std::make_shared<test::FakeAssetSource>(
+        [&delivered](std::string_view path) { return delivered || path != "data/config.json"; },
+        [&online, &delivered, &jobs](std::vector<std::string>, Source::Progress, Source::Completion done) {
+            jobs.postToFrame([&online, &delivered, done = std::move(done)] {
+                delivered = online;
+                if (online) {
+                    done({});
+                } else {
+                    done(core::Failure{.message = "The network is away."});
+                }
+            });
+        }), {});
+    // clang-format on
+
+    std::optional<std::vector<std::string>> errors;
+    assets.preload("level", {}, [&errors](std::vector<std::string> failures) { errors = std::move(failures); });
+    ASSERT_TRUE(fixture.frameUntil([&errors] { return errors.has_value(); }));
+    EXPECT_EQ(*errors, (std::vector<std::string>{"data/config.json: The network is away."}));
+
+    online = true;
+    errors.reset();
+    assets.preload("level", {}, [&errors](std::vector<std::string> failures) { errors = std::move(failures); });
+    ASSERT_TRUE(fixture.frameUntil([&errors] { return errors.has_value(); }));
+    EXPECT_TRUE(errors->empty());
+    EXPECT_TRUE(assets.isGroupLoaded("level"));
 }
 
 // Files that a loader reads on its own come onto the device once each, by their normalized paths, and files already there call back at once, while a failure of the download reaches the callback and a synchronous read of a missing file throws.
