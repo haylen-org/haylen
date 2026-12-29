@@ -135,6 +135,10 @@ bool EditableText::isCentered(math::Vec2 size, const math::Rect2D& area, bool mu
     return centered && !multiline && size.x + kCaretMargin * 2.0F <= area.width;
 }
 
+math::Vec2 EditableText::getDistancePast(math::Vec2 point, const math::Rect2D& area) noexcept {
+    return {point.x - std::clamp(point.x, area.x, area.getRight()), point.y - std::clamp(point.y, area.y, area.getBottom())};
+}
+
 // The lines of a field of many lines wrap at the width of its area, so its text only scrolls down and keeps the caret above the part `cover` of the area that the on-screen keyboard covers, while a field of one line scrolls to the left for left-to-right text and to the right for right-to-left text, and never further than its overflow.
 void EditableText::follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2D& caret, const math::Rect2D& area, float cover, bool rightToLeft, bool multiline) {
     if (multiline) {
@@ -145,7 +149,7 @@ void EditableText::follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2
             scroll.y += caret.getBottom() - shownBottom;
         }
 
-        scroll = {0.0F, std::clamp(scroll.y, 0.0F, std::max(0.0F, size.y + cover - area.height))};
+        bound(scroll, size, area, cover, rightToLeft, multiline);
         return;
     }
 
@@ -153,6 +157,15 @@ void EditableText::follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2
         scroll.x -= caret.x - (area.getRight() - kCaretMargin);
     } else if (caret.x < area.x + kCaretMargin) {
         scroll.x += area.x + kCaretMargin - caret.x;
+    }
+
+    bound(scroll, size, area, cover, rightToLeft, multiline);
+}
+
+void EditableText::bound(math::Vec2& scroll, math::Vec2 size, const math::Rect2D& area, float cover, bool rightToLeft, bool multiline) {
+    if (multiline) {
+        scroll = {0.0F, std::clamp(scroll.y, 0.0F, std::max(0.0F, size.y + cover - area.height))};
+        return;
     }
 
     const float overflow = std::max(0.0F, size.x + kCaretMargin * 2.0F - area.width);
@@ -307,6 +320,7 @@ void EditableText::end(Context& context) {
     }
 
     editingNow = false;
+    dragged.reset();
     editing.setComposing(false);
     if (secure) {
         editing.forgetHistory();
@@ -336,6 +350,7 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
     TextSession& session = context.getBackend().getTextSession();
     TextHandles& handles = session.getHandles();
     const PointerFrame& frame = context.getBackend().getPointer();
+    dragged.reset();
     if (menuPoint) {
         handles.hide();
         session.notePress();
@@ -386,10 +401,19 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
         return;
     }
 
-    const bool dragged = !frame.isFingerLike() && button.down && frame.isDragging(input::MouseButton::Left, kMouseDragDistance) && bounds.contains(button.start);
-    if (dragged) {
-        handles.hide();
-        note(context, editing.drag(hitTest(frame.getLastPosition())));
+    const bool dragging = !frame.isFingerLike() && button.down && frame.isDragging(input::MouseButton::Left, kMouseDragDistance) && bounds.contains(button.start);
+    if (!dragging) {
+        return;
+    }
+
+    // The selection reaches the edge of the area along the axis that scrolls, and the text moves under it from there.
+    handles.hide();
+    const math::Vec2 point = frame.getLastPosition();
+    const math::Vec2 past = getDistancePast(point, area);
+    dragged = multiline ? math::Vec2{0.0F, past.y} : math::Vec2{past.x, 0.0F};
+    note(context, editing.drag(hitTest(point - *dragged)));
+    if (!dragged->isZero()) {
+        context.requestFrame();
     }
 }
 
@@ -468,7 +492,11 @@ math::Vec2 EditableText::scrollText(Context& context, ItemStack::Id id, const ma
     }
 
     const float wheeled = next.y;
-    if (editingNow) {
+    if (editingNow && dragged) {
+        const float seconds = context.getDeltaSeconds();
+        next += math::Vec2{-dragged->x, dragged->y} * (kDragScrollRate * seconds);
+        bound(next, view.getSize(), geometry.area, cover, rightToLeft, multiline);
+    } else if (editingNow) {
         const math::Vec2 shownOrigin = getOrigin(view.getSize(), geometry.area, next, rightToLeft, multiline, options.centered);
         const math::Rect2D caret = view.getCaret(toView(editing.getSelection().getMain())).main.translated(shownOrigin);
         follow(next, view.getSize(), caret, geometry.area, cover, rightToLeft, multiline);

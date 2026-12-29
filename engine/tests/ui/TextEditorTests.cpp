@@ -102,6 +102,26 @@ class TextEditorTest : public ::testing::Test, public test::UiFixture {
         throw std::runtime_error("The editor drew no line.");
     }
 
+    // The number of the first line that shows once the mouse held a selection below the editor for a second of frames of a length.
+    [[nodiscard]] int dragBelow(int count, double seconds) {
+        const auto gui = mountEditor({{"value", makeLines(5000)}});
+        frames(2);
+        const math::Rect2D area = getBounds(*gui, "editor");
+        const math::Vec2 below{area.getCenter().x, area.getBottom() + 100.0F};
+        pointer(platform::Event::Type::MouseMove, area.getCenter());
+        frames();
+        pointer(platform::Event::Type::MouseDown, area.getCenter());
+        frames();
+        pointer(platform::Event::Type::MouseMove, below);
+        getFixture().frames(count, seconds);
+        const int line = std::stoi(getFirstLine(*gui).content.substr(5));
+        pointer(platform::Event::Type::MouseUp, below);
+        frames(2);
+        getUi().unmount(*gui);
+        frames(2);
+        return line;
+    }
+
     // The lines of the document that the last frame drew.
     [[nodiscard]] std::size_t countDrawnLines() {
         const DrawListPlayer::Drawn drawn = inspect(getUi());
@@ -363,6 +383,15 @@ TEST_F(TextEditorTest, SearchesALongDocumentOnTheTaskPool) {
     run(*gui, "selectMatches");
     type(U"X");
     EXPECT_EQ(std::ranges::count(getValue(*gui), 'X'), 11);
+}
+
+// A selection that the mouse drags past the edge scrolls by the time and the distance, as fast at any frame rate.
+TEST_F(TextEditorTest, ScrollsUnderADraggedSelectionAtTheSameSpeedAtEveryFrameRate) {
+    const int slow = dragBelow(60, 1.0 / 60.0);
+    const int fast = dragBelow(120, 1.0 / 120.0);
+    EXPECT_GT(slow, 10);
+    EXPECT_LT(slow, 100);
+    EXPECT_NEAR(slow, fast, 2);
 }
 
 // A drag with Shift and Alt selects the rectangle between the press and the pointer, which types on every line.

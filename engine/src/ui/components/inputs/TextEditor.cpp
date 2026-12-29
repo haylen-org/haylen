@@ -494,6 +494,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     TextSession& session = context.getBackend().getTextSession();
     const PointerFrame& frame = context.getBackend().getPointer();
     TextHandles& handles = session.getHandles();
+    dragging = false;
     if (menuPoint && !readOnly) {
         handles.hide();
         session.notePress();
@@ -594,7 +595,7 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     }
 
     handles.hide();
-    const text::CaretPlace at = hitTest(frame.getLastPosition());
+    const text::CaretPlace at = hitTest(scrollPast(context, frame.getLastPosition()));
     if (!rectangleAnchor) {
         note(context, editing.drag(at));
         return;
@@ -605,6 +606,26 @@ void TextEditor::press(Context& context, const math::Rect2D& bounds, const std::
     if (rectangle != editing.getSelection()) {
         note(context, editing.select(rectangle));
     }
+}
+
+// The selection reaches the edge of the area, and the lines move under it from there with the time, so it goes as fast at any frame rate.
+math::Vec2 TextEditor::scrollPast(Context& context, math::Vec2 point) {
+    dragging = true;
+    math::Vec2 past = EditableText::getDistancePast(point, area);
+    if (wrap) {
+        past.x = 0.0F;
+    }
+
+    if (past.isZero()) {
+        return point;
+    }
+
+    const double step = static_cast<double>(EditableText::kDragScrollRate) * context.getDeltaSeconds();
+    moveAcrossTo(context, scrollX + past.x * step);
+    moveTo(context, scrollY + past.y * step);
+    refresh(context);
+    context.requestFrame();
+    return point - past;
 }
 
 text::Editing::Result TextEditor::addCaret(bool down) {
@@ -673,7 +694,7 @@ void TextEditor::applySteps(Context& context) {
         }
     }
 
-    following = following || changedThisFrame;
+    following = following || (changedThisFrame && !steps.empty());
 }
 
 void TextEditor::takeNative(Context& context, const text::Editing::Result& taken) {
@@ -846,7 +867,7 @@ void TextEditor::render(Context& context, const math::Rect2D& bounds) {
         refresh(context);
     }
 
-    if (std::exchange(following, false) || (editingNow && changedThisFrame)) {
+    if (std::exchange(following, false) || (editingNow && changedThisFrame && !dragging)) {
         followCaret(context);
     }
 

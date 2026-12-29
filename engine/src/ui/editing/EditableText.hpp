@@ -123,6 +123,12 @@ class EditableText final : public LoupeSource {
     // A mouse that moves this far with its button down drags a selection.
     static constexpr float kMouseDragDistance = 6.0F;
 
+    // How fast a selection that the mouse drags past an edge scrolls the text, in UI units per second for each unit that the pointer lies past the edge.
+    static constexpr float kDragScrollRate = 10.0F;
+
+    // How far a point lies past the edges of an area on each axis, zero inside it.
+    [[nodiscard]] static math::Vec2 getDistancePast(math::Vec2 point, const math::Rect2D& area) noexcept;
+
     EditableText() = default;
     EditableText(EditableText&&) = default;
     EditableText& operator=(EditableText&&) = default;
@@ -233,6 +239,7 @@ class EditableText final : public LoupeSource {
     [[nodiscard]] static bool isCentered(math::Vec2 size, const math::Rect2D& area, bool multiline, bool centered) noexcept;
 
     // Moves the scroll so the caret stays inside the area, without leaving room at an end the text does not fill.
+    static void bound(math::Vec2& scroll, math::Vec2 size, const math::Rect2D& area, float cover, bool rightToLeft, bool multiline);
     static void follow(math::Vec2& scroll, math::Vec2 size, const math::Rect2D& caret, const math::Rect2D& area, float cover, bool rightToLeft, bool multiline);
 
     // Returns what the edit menu of a field points at in UI coordinates: the boxes of its selection together, or its caret without a selection.
@@ -324,6 +331,9 @@ class EditableText final : public LoupeSource {
     math::Rect2D area;
     math::Vec2 origin;
     math::Vec2 scroll;
+
+    // While the mouse drags a selection, how far the pointer lies past the edges of the area, which scrolls the text instead of the caret.
+    std::optional<math::Vec2> dragged;
     std::optional<float> placeholderEdge;
     bool rightToLeft = false;
     bool overflowed = false;

@@ -453,6 +453,9 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     // Adds a caret on the line above the first caret or below the last one.
     [[nodiscard]] text::Editing::Result addCaret(bool down);
 
+    // Scrolls the lines toward a point of the pointer that drags the selection past an edge, faster the farther it lies, and returns the point on the edge.
+    [[nodiscard]] math::Vec2 scrollPast(Context& context, math::Vec2 point);
+
     // Moves the scroll so the main caret shows inside the area, across and along.
     void followCaret(Context& context);
     void revealCaret(Context& context);
@@ -534,6 +537,9 @@ class TextEditor : public Component, public LoupeSource, protected TextEditorVie
     TextEditorView view;
     std::optional<text::ChangeSet> unseen;
     bool viewStale = false;
+
+    // Whether the mouse drags the selection in this frame, whose way past an edge scrolls the lines instead of the caret.
+    bool dragging = false;
     Look look;
     std::vector<text::ColorRun> lineColors;
     std::vector<Step> steps;
