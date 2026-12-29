@@ -330,7 +330,7 @@ The `filter` of a texture says how a draw reads it at another size than its own:
 | `linear`, the default | Blends the pixels around the point. | Art painted in high definition, photos and text. |
 | `pixelArt` | Keeps every pixel of the art in one flat color and blends two of them only along their border, within one pixel of the screen. So all of them look of one size, with smooth borders. | Pixel art that scales, zooms or turns freely. |
 
-A texture that names no `filter` takes the one of the app, which is `linear`. An app of pixel art names another one once, in the key `graphics.textureFilter` of [`haylen.json`](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins), and every image, tile map, atlas, bitmap font, render target and picture of the UI follows it unless it names its own. In C++, `graphics::Device::setDefaultFilter` sets it. A texture in a format of floats of 32 bits, such as `rgba32Float`, takes `nearest` on every device, since it holds data and many devices sample it only without filtering.
+A texture that names no `filter` takes the one of the app, which is `linear`, besides the states of a [simulation](shaders.md), which take `nearest`. An app of pixel art names another one once, in the key `graphics.textureFilter` of [`haylen.json`](../reference/haylen-json.md#content-native-libraries-the-engine-and-plugins), and every image, tile map, atlas, bitmap font, render target and picture of the UI follows it unless it names its own. In C++, `graphics::Device::setDefaultFilter` sets it. A texture in a format of floats of 32 bits, such as `rgba32Float`, takes `nearest` on every device, since it holds data and many devices sample it only without filtering.
 
 ```json
 {

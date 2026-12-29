@@ -110,7 +110,7 @@ TextureSimulation::TextureSimulation(FrameComposer& composer, Options options) :
             state.program = state.name;
         }
 
-        state.sampling = device.settleFilter(state.sampling, state.format);
+        state.sampling.filter = state.sampling.filter.value_or(Texture::Filter::Nearest);
         state.sampling.mipmaps = false;
         device.validateSampling(state.format, state.sampling);
         static_cast<void>(prepareProgram(device, state.program));

@@ -1874,7 +1874,7 @@ Returns a simulation whose states start at zero. A device that does not draw int
 | `states` | table | required | One to eight states by their names, each a table with the options below. A texture of the shader with the name of a state reads that state. |
 | `uniforms` | table | none | The values of the uniforms and textures of the shader by their names, each a number, a table, a color or a `Texture` as a material takes it. A uniform without a value is zero, and a texture without one is white. |
 
-Each state takes the [options of a texture](#graphicsnewtexturewidth-height-options) that say how it samples, such as `filter` and `wrap`, and these:
+Each state takes the [options of a texture](#graphicsnewtexturewidth-height-options) that say how it samples, such as `filter` and `wrap`, and these. A state without a `filter` takes `'nearest'`, whatever the default filter of the app, since a step reads the exact values of its texels:
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |

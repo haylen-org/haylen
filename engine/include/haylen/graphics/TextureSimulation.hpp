@@ -25,7 +25,7 @@ class ShaderPipeline;
 // The programs compile in the background. A step whose program still compiles waits, with the values of its call, and so does every step and copy after it, so each state keeps what it shows until then and nothing that the app asked for is lost. Once the programs compiled, the steps that waited run in the order of their calls, those of a few frames in each frame, until the simulation stands where the same calls would have brought it without the wait.
 class TextureSimulation final {
   public:
-    // A state of the simulation: the program of the shader that steps it, which is the program of its name unless another one is named, the format of its pixels and how its texture samples. Only the nearest filter reads 32-bit floats on every device.
+    // A state of the simulation: the program of the shader that steps it, which is the program of its name unless another one is named, the format of its pixels and how its texture samples, with the filter `Nearest` unless it names one, whatever the default filter of the app, since a step reads the exact values of its pixels. Only the nearest filter reads 32-bit floats on every device.
     struct State {
         std::string name;
         std::string program{};
