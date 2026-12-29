@@ -13,6 +13,7 @@ local window = require('haylen.window')
 local catalog = require('harness.catalog')
 local Controls = require('harness.controls')
 local navigation = require('harness.navigation')
+local PassCount = require('harness.pass-count')
 local shard = require('harness.shard')
 local Unsupported = require('harness.unsupported')
 
@@ -193,9 +194,11 @@ function runner.next()
     scene.push(runner.current)
     runner.watched = nil
     runner.view = {waits = test.dimension == '3d', drawn = false, empty = 0}
+    runner.passCount = PassCount(test)
     runner.watch = timer.every(0, function()
         runner.watchStage(test)
         runner.watchView(test)
+        runner.passCount:addFrame()
     end, {processMode = 'always', unscaled = true})
     -- The run counts real frames whatever a test does to the time scale or the game pause.
     runner.timer = timer.after(runner.seconds, function() runner.settle(test, runner.seconds) end, {processMode = 'always', unscaled = true})
@@ -293,7 +296,13 @@ function runner.complete(test)
     runner.flush(test)
     local failure = runner.failures[#runner.failures]
     if not failure or failure.test ~= test then
-        log.info(string.format('[%s] Passed.', test.code))
+        local problem = runner.passCount:problem()
+        if problem then
+            runner.failures[#runner.failures + 1] = {test = test, message = problem}
+            log.error(string.format('[%s] Failed: %s', test.code, problem))
+        else
+            log.info(string.format('[%s] Passed.', test.code))
+        end
     end
     scene.popTo(1)
     runner.next()

@@ -905,6 +905,7 @@ On the headless platform the test project runs every test that supports the plat
 
 - It writes `[CODE] Running`, `[CODE] Passed`, `[CODE] Failed: <message>` or `[CODE] Failed to load: <message>` for each test. A check of the results of a test that settles on a failure fails the test too, and so does a play area that changes its size while the window and its safe area keep theirs, since nothing that a test shows may move under the person after its first frame.
 - It counts the time of a test of 3D from the first frame that showed its scene, since a view of 3D stays empty while the programs of its first opening compile. The line `[CODE] The view of 3D showed its scene after <seconds> seconds.` says how long that took, from `haylen.frameComplete()`, and a test whose view stays empty for 20 seconds fails with a sentence that says so.
+- It counts the render passes of the frames of each test, because every pass costs a modest GPU a load and a store of the pixels it covers. A test whose frames take more passes on average than the bound of its dimension in `harness/pass-count.lua` fails, unless the `passes` of its manifest name more with the reason.
 - It goes back from every error with `haylen.recover()`.
 - It ends with the frames that the run took and a summary, and quits with the status 1 when any test failed.
 

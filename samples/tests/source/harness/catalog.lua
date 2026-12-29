@@ -1,4 +1,4 @@
--- Every category of the project in menu order, grouped by section, with the tests that the manifest of each category folder lists. A manifest returns its `prefix`, `title`, `description` and `tests`, and each test has a `code`, its `dimension`, a `title`, a `description`, the `module` of its file in the folder, optionally the `platforms` it runs on with the `unsupported` reason of every other platform, and `world = true` for a test of 3D whose subject is the world itself, which builds its own world instead of the shared stage of `harness/stage3d.lua`. The dimension of a test is `2d` for a test that uses no module of 3D, `3d` for a test of 3D and `both` for a test that mixes the 2D and the 3D renderers, and the filter of the menu shows the tests of one dimension.
+-- Every category of the project in menu order, grouped by section, with the tests that the manifest of each category folder lists. A manifest returns its `prefix`, `title`, `description` and `tests`, and each test has a `code`, its `dimension`, a `title`, a `description`, the `module` of its file in the folder, optionally the `platforms` it runs on with the `unsupported` reason of every other platform, and `world = true` for a test of 3D whose subject is the world itself, which builds its own world instead of the shared stage of `harness/stage3d.lua`, and `passes = {most = 20, reason = '...'}` for a test whose frames need more passes than `harness/pass-count.lua` gives its dimension. The dimension of a test is `2d` for a test that uses no module of 3D, `3d` for a test of 3D and `both` for a test that mixes the 2D and the 3D renderers, and the filter of the menu shows the tests of one dimension.
 local haylen = require('haylen')
 
 local catalog = {}
@@ -50,6 +50,9 @@ function catalog.check(category, test)
     end
     if test.world ~= nil and (test.world ~= true or test.dimension == '2d') then
         error(string.format('The test "%s" takes "world = true" only as a test of 3D whose subject is the world itself.', code), 0)
+    end
+    if test.passes and not (math.type(test.passes.most) == 'integer' and type(test.passes.reason) == 'string') then
+        error(string.format('The "passes" of the test "%s" need a whole number "most" and a "reason".', code), 0)
     end
     for _, field in ipairs({'title', 'description', 'module'}) do
         if type(test[field]) ~= 'string' or test[field] == '' then
