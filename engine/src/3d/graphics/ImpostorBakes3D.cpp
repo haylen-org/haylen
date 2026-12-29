@@ -36,7 +36,7 @@ void ImpostorBakes3D::add(Subject subject, Callback done, core::Lifetime owner) 
     }
 
     const int side = options.views * options.viewSize;
-    const int largest = device.getGpu().getCapabilities().maxImageSize;
+    const int largest = device.getGpu().getCapabilities().maxTextureSize;
     if (side > largest) {
         throw std::invalid_argument(std::format("The {} views of {} pixels along each side make images of {} pixels, longer than the {} pixels that an image of this device holds. Bake fewer views or smaller ones.", options.views, options.viewSize, side, largest));
     }

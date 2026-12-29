@@ -98,7 +98,7 @@ void ImageTransitions3D::drawLens(Renderer3D& renderer, const std::shared_ptr<Re
     draw.block.lens = {viewer.distortion.x, viewer.distortion.y, viewer.aberration.x, viewer.aberration.y};
 
     const float pixels = placed.size.x * viewer.displayDistance / viewer.displayWidth;
-    const auto largest = static_cast<float>(shared.device.getGpu().getCapabilities().maxImageSize);
+    const auto largest = static_cast<float>(shared.device.getGpu().getCapabilities().maxTextureSize);
     const math::Vec2 size{std::clamp(std::round(draw.block.image[2] * pixels), 1.0F, largest), std::clamp(std::round(draw.block.image[3] * pixels), 1.0F, largest)};
     const std::size_t index = lenses.size();
     if (index == lensImages.size()) {

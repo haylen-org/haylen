@@ -1133,7 +1133,7 @@ TEST_F(Model3DTest, DrawsTheFirstLevelOfANodeWhoseSharesOfTheScreenGiveNoOrder) 
 // The graphs of `KHR_texture_procedurals` paint the textures of their materials, in both forms of the file, as a texture of a slot and as a layer of the maps, while a graph that a texture cannot show leaves its texture with the image of the file.
 TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
     const std::unique_ptr<io::Package> files = io::Package::openDirectory(test::GltfFiles::getFolder());
-    const ModelData3D data = ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, "texture-procedural.glb"), {.maxImageSize = 4096}, kDecoders, {.proceduralSize = 64});
+    const ModelData3D data = ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, "texture-procedural.glb"), {.maxTextureSize = 4096}, kDecoders, {.proceduralSize = 64});
     ASSERT_EQ(data.materials.size(), 3U);
 
     const ModelData3D::Material& floor = data.materials[0];
@@ -1153,14 +1153,14 @@ TEST_F(Model3DTest, PaintsTheProceduralGraphsOfItsMaterials) {
     EXPECT_EQ(data.textures.at(data.materials[2].baseColorTexture.value()).image.getImage().getPixel(0, 0), math::Color::fromRgba8(128, 128, 128));
     // The workers of a job system share the rows and paint the same images.
     core::JobSystem jobs([](const std::string& error) { ADD_FAILURE() << error; });
-    const ModelData3D shared = ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, "texture-procedural.glb"), {.maxImageSize = 4096}, kDecoders, {.proceduralSize = 64, .jobs = &jobs});
+    const ModelData3D shared = ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, "texture-procedural.glb"), {.maxTextureSize = 4096}, kDecoders, {.proceduralSize = 64, .jobs = &jobs});
     EXPECT_TRUE(std::ranges::equal(shared.textures.at(shared.materials[0].baseColorTexture.value()).image.getImage().getPixels(), checkers.getPixels()));
     EXPECT_EQ(shared.materials[1].maps->pixels, cloth.maps->pixels);
 
     EXPECT_EQ(data.proceduralNotes, (std::vector<std::string>{"The procedural graph 2 \"World\" of the glTF file \"texture-procedural.glb\" does not show, and its textures keep the images of the file: its node 0 \"place\" reads the position of the surface."}));
 
     // A device of small textures paints fewer texels than the load asks for, which a sentence tells.
-    const ModelData3D small = ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, "texture-procedural.glb"), {.maxImageSize = 32}, kDecoders, {.proceduralSize = 64});
+    const ModelData3D small = ModelData3D::fromGltf(gltf::GltfReader3D::read(*files, "texture-procedural.glb"), {.maxTextureSize = 32}, kDecoders, {.proceduralSize = 64});
     EXPECT_EQ(small.textures.at(small.materials[0].baseColorTexture.value()).image.getImage().getWidth(), 32);
     EXPECT_EQ(small.proceduralNotes.front(), "The procedural graph 0 \"Checkers\" of the glTF file \"texture-procedural.glb\" paints 32 texels along each side of a repeat of its texture instead of the 64 that \"proceduralSize\" asks for, since more would take too much work or a larger texture than Haylen paints.");
 }

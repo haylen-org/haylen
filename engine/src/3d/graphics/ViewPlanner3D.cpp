@@ -243,7 +243,7 @@ std::optional<ViewPlanner3D::Placement> ViewPlanner3D::placeView(const Camera3D&
     const auto [format, samples] = cameraChecks.checkCamera(camera);
     const math::Vec2 size{area.width, area.height};
     camera.checkScale();
-    const int largest = shared.device.getGpu().getCapabilities().maxImageSize;
+    const int largest = shared.device.getGpu().getCapabilities().maxTextureSize;
     const float scale = ViewImages3D::findScale(camera, static_cast<int>(size.y));
     const int scaledWidth = ViewImages3D::scaleSide(static_cast<int>(size.x), scale);
     const int scaledHeight = ViewImages3D::scaleSide(static_cast<int>(size.y), scale);

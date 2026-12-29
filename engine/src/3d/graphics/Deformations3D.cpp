@@ -19,7 +19,7 @@ namespace haylen::graphics3d {
 std::size_t Deformations3D::update(graphics::Device& device, graphics::FrameComposer& composer, const RenderWorld3D& world, bool preskins) {
     const RenderWorld3D::Instances instances = world.getInstances();
     const std::span<const std::uint32_t> places = world.getDeformed();
-    const int maxRows = device.getGpu().getCapabilities().maxImageSize;
+    const int maxRows = device.getGpu().getCapabilities().maxTextureSize;
     changed = false;
     moved = false;
     dirtyFirst = std::numeric_limits<int>::max();

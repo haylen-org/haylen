@@ -66,7 +66,7 @@ class Capabilities3DTest : public ::testing::Test {
             {.name = "no shading rates", .limit = [](Device::Capabilities& capabilities) { capabilities.shadingRateTile = 0; }, .reduced = {{Kind::VariableRateShading, none}}},
             {.name = "one sample", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 1); }, .reduced = {{Kind::Samples, none}, {Kind::SampleResolve, none}}},
             {.name = "two samples", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 3); }, .reduced = {{Kind::Samples, fallback}}},
-            {.name = "small images", .limit = [](Device::Capabilities& capabilities) { capabilities.maxImageSize = 2048; }, .reduced = {{Kind::ShadowAtlas, fallback}}},
+            {.name = "small images", .limit = [](Device::Capabilities& capabilities) { capabilities.maxTextureSize = 2048; }, .reduced = {{Kind::ShadowAtlas, fallback}}},
             {.name = "hard comparisons", .limit = [](Device::Capabilities& capabilities) {
                 limitDepths(capabilities, [](Device::FormatSupport& support) { support.compareFilter = false; });
             }, .reduced = {{Kind::ShadowEdges, fallback}}},
@@ -160,7 +160,7 @@ TEST_F(Capabilities3DTest, DrawsByTheCapabilitiesOfTheDeviceThatReplacesALostOne
             capabilities.maxFragmentStorageBuffers = 0;
             capabilities.compute = false;
             capabilities.multisampledTextures = false;
-            capabilities.maxImageSize = 2048;
+            capabilities.maxTextureSize = 2048;
         }
     };
     // clang-format on

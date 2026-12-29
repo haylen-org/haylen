@@ -404,7 +404,7 @@ void Mesh3D::checkMotion(graphics::Device& device, std::size_t vertices, const O
         throw std::invalid_argument("The option \"motion\" needs the feature of 3D \"morphTargets\", which \"graphics3d.features\" in \"haylen.json\" does not list. Add \"morphTargets\" to \"graphics3d.features\", or set \"motion\" to \"false\".");
     }
 
-    const std::size_t most = MeshMotion3D::countMostVertices(device.getGpu().getCapabilities().maxImageSize);
+    const std::size_t most = MeshMotion3D::countMostVertices(device.getGpu().getCapabilities().maxTextureSize);
     if (vertices > most) {
         throw std::runtime_error(std::format("This device follows the motion of at most {} vertices of a mesh, but the mesh has {}. Split the mesh into smaller meshes, or set \"motion\" to \"false\".", most, vertices));
     }
@@ -617,8 +617,8 @@ void Mesh3D::buildDeformation(graphics::Device& device, const MeshData3D& data, 
     }
 
     MeshDeformation3D::Packed packed = MeshDeformation3D::pack(skin, morphed ? morphs : nullptr, data.positions, MeshDeformation3D::preskins(capabilities));
-    if (packed.rows > capabilities.maxImageSize) {
-        throw std::runtime_error(std::format("The skin and the morph targets of the mesh take {} rows of {} texels, past the {} rows of the images of this device. Split the mesh into smaller meshes.", packed.rows, kDeformationWidth, capabilities.maxImageSize));
+    if (packed.rows > capabilities.maxTextureSize) {
+        throw std::runtime_error(std::format("The skin and the morph targets of the mesh take {} rows of {} texels, past the {} rows of the images of this device. Split the mesh into smaller meshes.", packed.rows, kDeformationWidth, capabilities.maxTextureSize));
     }
 
     const std::span<const std::byte> bytes = std::as_bytes(std::span(packed.texels));

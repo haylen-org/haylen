@@ -25,7 +25,7 @@
 namespace haylen::graphics3d {
 
 GltfMaterialReader3D::Result GltfMaterialReader3D::read(const gltf::GltfDocument3D& document, const gpu::Device::Capabilities& device, const graphics::ImageDecoders& decoders, int proceduralSize, core::JobSystem* jobs) {
-    GltfProcedurals3D procedurals(document, decoders, {.size = proceduralSize, .largestSide = device.maxImageSize, .jobs = jobs});
+    GltfProcedurals3D procedurals(document, decoders, {.size = proceduralSize, .largestSide = device.maxTextureSize, .jobs = jobs});
     const Decoding decoding{.device = device, .decoders = decoders, .procedurals = procedurals};
     Result result = GltfMaterialReader3D(document, &decoding).readMaterials();
     result.proceduralNotes = procedurals.takeNotes();

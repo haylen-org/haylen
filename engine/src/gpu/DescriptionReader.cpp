@@ -45,7 +45,7 @@ std::uint8_t DescriptionReader::readByte(std::uint32_t value) noexcept {
 
 Device::Capabilities DescriptionReader::read(const DeviceCapabilities& capabilities) {
     return {
-        .maxImageSize = capabilities.maxImageSize,
+        .maxTextureSize = capabilities.maxTextureSize,
         .maxArrayLayers = capabilities.maxArrayLayers,
         .maxVolumeSize = capabilities.maxVolumeSize,
         .maxCubeSize = capabilities.maxCubeSize,

@@ -511,7 +511,7 @@ void GraphicsBinding::setField(lua_State* L, const char* name, bool value) {
 int GraphicsBinding::capabilities(lua_State* L) {
     const haylen::gpu::Device::Capabilities& device = lua::Runtime::getEngine(L).getGraphics().getGpu().getCapabilities();
     lua_createtable(L, 0, 33);
-    setField(L, "maxTextureSize", device.maxImageSize);
+    setField(L, "maxTextureSize", device.maxTextureSize);
     setField(L, "maxArrayLayers", device.maxArrayLayers);
     setField(L, "maxVolumeSize", device.maxVolumeSize);
     setField(L, "maxCubeSize", device.maxCubeSize);

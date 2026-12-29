@@ -183,7 +183,7 @@ void Device::createDevice(bool validation, DeviceRequestList& requests) {
 }
 
 void Device::readCapabilities() {
-    capabilities.maxImageSize = D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;
+    capabilities.maxTextureSize = D3D12_REQ_TEXTURE2D_U_OR_V_DIMENSION;
     capabilities.maxArrayLayers = D3D12_REQ_TEXTURE2D_ARRAY_AXIS_DIMENSION;
     capabilities.maxVolumeSize = D3D12_REQ_TEXTURE3D_U_V_OR_W_DIMENSION;
     capabilities.maxCubeSize = D3D12_REQ_TEXTURECUBE_DIMENSION;

@@ -474,7 +474,7 @@
       "name": "DeviceCapabilities",
       "documentation": "What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.",
       "fields": [
-        {"name": "maxImageSize", "type": "i32", "documentation": "The largest side of a flat image and of the layers of an array."},
+        {"name": "maxTextureSize", "type": "i32", "documentation": "The largest side of a flat image and of the layers of an array."},
         {"name": "maxArrayLayers", "type": "i32", "documentation": "The most layers of an array and of a cube array."},
         {"name": "maxVolumeSize", "type": "i32", "documentation": "The largest side and the most slices of a volume."},
         {"name": "maxCubeSize", "type": "i32", "documentation": "The largest side of the faces of a cube and of a cube array."},

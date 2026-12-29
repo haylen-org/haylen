@@ -43,7 +43,7 @@ class FontFuzzer final {
 
     static graphics::Device* makeDevice() {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
-        capabilities.maxImageSize = kLargestTexture;
+        capabilities.maxTextureSize = kLargestTexture;
         static core::JobSystem* const jobs = new core::JobSystem(&FontFuzzer::failJob);
         return new graphics::Device(std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities), *jobs);
     }

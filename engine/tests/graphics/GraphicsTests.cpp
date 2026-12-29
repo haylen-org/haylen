@@ -368,7 +368,7 @@ TEST(DeviceTest, AnswersThroughTheServiceOfTheContract) {
     const gpu::DeviceClient client = fixture.engine().getClient<gpu::DeviceClient>();
     EXPECT_EQ(client.getApi(), gpu.getApi());
     EXPECT_EQ(client.getLanguage(), gpu.getLanguage());
-    EXPECT_EQ(client.getCapabilities().maxImageSize, gpu.getCapabilities().maxImageSize);
+    EXPECT_EQ(client.getCapabilities().maxTextureSize, gpu.getCapabilities().maxTextureSize);
     EXPECT_EQ(client.getCapabilities().maxUniformBlockSize, gpu.getCapabilities().maxUniformBlockSize);
     EXPECT_THROW(static_cast<void>(client.getCaptureTool()), core::ContractError);
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f0543f379b95c6f68d0013d271243d535733155232285f99445a24fa896afcde`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `e4425b8be3b48d2cc328769afbd697d0576a0f9b0d37c30a70fdde55a95ffc7a`.
 #pragma once
 
 #include <cstdint>
@@ -14,7 +14,7 @@ struct DeviceCapabilities {
     static constexpr std::uint64_t kType = HAYLEN_GPU_DEVICE_CAPABILITIES_TYPE;
     static constexpr std::string_view kTypeName = "haylen.gpu.DeviceCapabilities";
 
-    std::int32_t maxImageSize{};
+    std::int32_t maxTextureSize{};
     std::int32_t maxArrayLayers{};
     std::int32_t maxVolumeSize{};
     std::int32_t maxCubeSize{};
@@ -70,7 +70,7 @@ struct DeviceCapabilities {
         HaylenGpuDeviceCapabilities result{};
         result.header.type = kType;
         result.header.next = value.next;
-        result.maxImageSize = value.maxImageSize;
+        result.maxTextureSize = value.maxTextureSize;
         result.maxArrayLayers = value.maxArrayLayers;
         result.maxVolumeSize = value.maxVolumeSize;
         result.maxCubeSize = value.maxCubeSize;
@@ -124,7 +124,7 @@ struct DeviceCapabilities {
     }
     [[nodiscard]] static DeviceCapabilities fromC(const HaylenGpuDeviceCapabilities& value) noexcept {
         DeviceCapabilities result;
-        result.maxImageSize = value.maxImageSize;
+        result.maxTextureSize = value.maxTextureSize;
         result.maxArrayLayers = value.maxArrayLayers;
         result.maxVolumeSize = value.maxVolumeSize;
         result.maxCubeSize = value.maxCubeSize;

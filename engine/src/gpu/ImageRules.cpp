@@ -29,7 +29,7 @@ ImageRules::Description ImageRules::checkExternal(const Device::ExternalImage& d
         throw ContractError(ContractError::Rule::Image);
     }
 
-    if (desc.width < 1 || desc.height < 1 || desc.width > capabilities.maxImageSize || desc.height > capabilities.maxImageSize) {
+    if (desc.width < 1 || desc.height < 1 || desc.width > capabilities.maxTextureSize || desc.height > capabilities.maxTextureSize) {
         throw ContractError(ContractError::Rule::Image);
     }
 
@@ -80,7 +80,7 @@ ImageRules::Description ImageRules::checkFrame(const Device::ExternalFrame& fram
         throw ContractError(ContractError::Rule::Image);
     }
 
-    if (frame.width < 1 || frame.height < 1 || frame.width > capabilities.maxImageSize || frame.height > capabilities.maxImageSize) {
+    if (frame.width < 1 || frame.height < 1 || frame.width > capabilities.maxTextureSize || frame.height > capabilities.maxTextureSize) {
         throw ContractError(ContractError::Rule::Image);
     }
 
@@ -239,7 +239,7 @@ bool ImageRules::reaches(Device::Image sampled, const Description& description, 
 
 // A flat image and the layers of an array take the largest image, a volume the largest volume along its width, height and slices, a cube six square faces of the largest cube, and a cube array on a device that has them six such faces for each of its cubes within the most layers of an array.
 void ImageRules::checkShape(const Device::ImageDesc& desc, const Device::Capabilities& capabilities) {
-    int largest = capabilities.maxImageSize;
+    int largest = capabilities.maxTextureSize;
     bool layers = desc.layers == 1;
     switch (desc.type) {
     case Device::TextureType::Flat:

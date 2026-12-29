@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `fc6237bf6b05c2daab1cdb40794408db72eb6d6768a99b1781393fbeaa1564ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `b9bf8b7023f1887490339ee4a2a70576dab11f8f06bb66bb0ef3c94e5cecf125`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -117,7 +117,7 @@ enum HaylenGpuPixelLayout { HAYLEN_GPU_PIXEL_LAYOUT_RGBA8 = 0, HAYLEN_GPU_PIXEL_
 // What the device can do, from its GPU when it starts, so the values differ between machines. The sizes are in pixels and the bytes are bytes.
 typedef struct HaylenGpuDeviceCapabilities {
     HaylenStruct header;
-    int32_t maxImageSize;
+    int32_t maxTextureSize;
     int32_t maxArrayLayers;
     int32_t maxVolumeSize;
     int32_t maxCubeSize;

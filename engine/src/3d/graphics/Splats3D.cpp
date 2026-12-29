@@ -104,7 +104,7 @@ void Splats3D::checkDevice(const gpu::Device::Capabilities& capabilities, std::s
         throw std::runtime_error(std::string(DeviceSupport3D::kNoSplats));
     }
 
-    const std::uint64_t flat = static_cast<std::uint64_t>(capabilities.maxImageSize) * kImageSize;
+    const std::uint64_t flat = static_cast<std::uint64_t>(capabilities.maxTextureSize) * kImageSize;
     const std::uint64_t layered = static_cast<std::uint64_t>(capabilities.maxArrayLayers) * kImageSize * kImageSize;
     const std::uint64_t most = std::min(flat, layered / static_cast<std::uint64_t>(std::max(harmonicTexels, kShapeTexels)));
     if (count > most) {

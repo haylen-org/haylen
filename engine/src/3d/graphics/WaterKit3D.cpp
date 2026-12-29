@@ -10,7 +10,7 @@
 
 namespace haylen::graphics3d {
 
-WaterKit3D::WaterKit3D(graphics::Device& device, graphics::FrameComposer& composer, const Shaders3D& shaderPackages) : refusals({findDetailRefusal(device.getGpu().getCapabilities()), findWakeRefusal(device.getGpu().getCapabilities()), std::nullopt, findCausticsRefusal(device.getGpu().getCapabilities()), findUnderwaterRefusal(device.getGpu().getCapabilities())}), screenRefusal(findScreenRefusal(device.getGpu().getCapabilities())), mirrorRefusal(findMirrorRefusal(device.getGpu().getCapabilities())), maxTextureSize(device.getGpu().getCapabilities().maxImageSize), shaders(&shaderPackages) {
+WaterKit3D::WaterKit3D(graphics::Device& device, graphics::FrameComposer& composer, const Shaders3D& shaderPackages) : refusals({findDetailRefusal(device.getGpu().getCapabilities()), findWakeRefusal(device.getGpu().getCapabilities()), std::nullopt, findCausticsRefusal(device.getGpu().getCapabilities()), findUnderwaterRefusal(device.getGpu().getCapabilities())}), screenRefusal(findScreenRefusal(device.getGpu().getCapabilities())), mirrorRefusal(findMirrorRefusal(device.getGpu().getCapabilities())), maxTextureSize(device.getGpu().getCapabilities().maxTextureSize), shaders(&shaderPackages) {
     programs.emplace(device, composer, "waterwaves3d", getNames(), [this] { return shaders->get("waterwaves3d"); });
 }
 

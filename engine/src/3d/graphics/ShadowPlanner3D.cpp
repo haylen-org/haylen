@@ -17,7 +17,7 @@
 
 namespace haylen::graphics3d {
 
-ShadowPlanner3D::ShadowPlanner3D(const graphics::Device& graphics, const DepthConvention3D& convention, int maxImage, bool moments, bool transmittance) noexcept : device(graphics), depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance), maxImageSize(maxImage) {
+ShadowPlanner3D::ShadowPlanner3D(const graphics::Device& graphics, const DepthConvention3D& convention, int maxImage, bool moments, bool transmittance) noexcept : device(graphics), depth(convention), momentsDrawn(moments), transmittanceDrawn(transmittance), maxTextureSize(maxImage) {
     resize(kAtlasWidth / 4);
     layerWidth = getAtlasWidth() / 2;
 }
@@ -25,7 +25,7 @@ ShadowPlanner3D::ShadowPlanner3D(const graphics::Device& graphics, const DepthCo
 void ShadowPlanner3D::resize(int size) noexcept {
     askedSize = size;
     mapSize = size;
-    while (getAtlasWidth() > maxImageSize && mapSize > lighting3d::Light3D::kMinShadowMapSize) {
+    while (getAtlasWidth() > maxTextureSize && mapSize > lighting3d::Light3D::kMinShadowMapSize) {
         mapSize /= 2;
     }
 }

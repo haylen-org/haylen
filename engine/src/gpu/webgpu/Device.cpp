@@ -147,7 +147,7 @@ Device::~Device() {
 gpu::Device::Capabilities Device::describeCapabilities(const Connection& connection) {
     const WGPULimits& limits = connection.getLimits();
     Capabilities result;
-    result.maxImageSize = static_cast<int>(limits.maxTextureDimension2D);
+    result.maxTextureSize = static_cast<int>(limits.maxTextureDimension2D);
     result.maxArrayLayers = static_cast<int>(limits.maxTextureArrayLayers);
     result.maxVolumeSize = static_cast<int>(limits.maxTextureDimension3D);
     result.maxCubeSize = static_cast<int>(limits.maxTextureDimension2D);

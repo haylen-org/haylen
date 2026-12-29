@@ -93,7 +93,7 @@ void TraceTextures3D::prepareImage() {
         wide = wide || std::ranges::find(kWideFormats, texture.getFormat()) != kWideFormats.end();
     }
 
-    const auto most = static_cast<unsigned>(std::min(device.getGpu().getCapabilities().maxImageSize, kMaxSide));
+    const auto most = static_cast<unsigned>(std::min(device.getGpu().getCapabilities().maxTextureSize, kMaxSide));
     const std::size_t pixelBytes = wide ? 8 : 4;
     const auto whole = static_cast<int>(std::bit_ceil(static_cast<unsigned>(longest)));
     side = std::min(whole, static_cast<int>(std::bit_floor(most)));

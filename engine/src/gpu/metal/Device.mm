@@ -451,10 +451,10 @@ int Device::Native::chooseSamples(int asked) {
 gpu::Device::Capabilities Device::Native::describe(id<MTLDevice> metal) {
     Capabilities made;
     const bool apple = [metal supportsFamily:MTLGPUFamilyApple1];
-    made.maxImageSize = [metal supportsFamily:MTLGPUFamilyApple3] || !apple ? 16384 : 8192;
+    made.maxTextureSize = [metal supportsFamily:MTLGPUFamilyApple3] || !apple ? 16384 : 8192;
     made.maxArrayLayers = 2048;
     made.maxVolumeSize = 2048;
-    made.maxCubeSize = made.maxImageSize;
+    made.maxCubeSize = made.maxTextureSize;
     made.cubeArrays = [metal supportsFamily:MTLGPUFamilyApple4] || !apple;
     made.depthLayers = true;
     made.imageViews = true;

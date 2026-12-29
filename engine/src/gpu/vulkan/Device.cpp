@@ -170,7 +170,7 @@ void Device::fillCapabilities() {
     }
 
     uniformAlignment = static_cast<std::size_t>(limits.minUniformBufferOffsetAlignment);
-    capabilities.maxImageSize = static_cast<int>(limits.maxImageDimension2D);
+    capabilities.maxTextureSize = static_cast<int>(limits.maxImageDimension2D);
     capabilities.maxArrayLayers = static_cast<int>(limits.maxImageArrayLayers);
     capabilities.maxVolumeSize = static_cast<int>(limits.maxImageDimension3D);
     capabilities.maxCubeSize = static_cast<int>(limits.maxImageDimensionCube);

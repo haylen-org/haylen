@@ -285,7 +285,7 @@ bool DeviceSupport3D::runs(Kind kind) const noexcept {
     case Kind::Shadows:
         return shadowFormat.has_value();
     case Kind::ShadowAtlas:
-        return capabilities.maxImageSize >= ShadowPlanner3D::kAtlasWidth;
+        return capabilities.maxTextureSize >= ShadowPlanner3D::kAtlasWidth;
     case Kind::ShadowEdges:
         return shadowFormat.has_value() && capabilities.getFormat(*shadowFormat).compareFilter;
     case Kind::ShadowFilter:

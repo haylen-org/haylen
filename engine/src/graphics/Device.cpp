@@ -858,10 +858,10 @@ void Device::validateShape(const TextureData& data) const {
 
     switch (data.type) {
     case gpu::Device::TextureType::Flat:
-        validateSize(data.width, data.height, capabilities.maxImageSize);
+        validateSize(data.width, data.height, capabilities.maxTextureSize);
         break;
     case gpu::Device::TextureType::Array:
-        validateSize(data.width, data.height, capabilities.maxImageSize);
+        validateSize(data.width, data.height, capabilities.maxTextureSize);
         if (data.layers < 1 || data.layers > capabilities.maxArrayLayers) {
             throw UnsupportedError(std::format("A texture of the kind \"array\" has from 1 to {} layers on this device, not {}.", capabilities.maxArrayLayers, data.layers));
         }
@@ -1764,7 +1764,7 @@ std::string Device::getAdapterName() const {
 
 // A texture never outgrows the longest side of an image, which the pixels of every texture and every read back pass through.
 int Device::getMaxTextureSize() const noexcept {
-    return std::min(state->gpu->getCapabilities().maxImageSize, Image::kMaxSide);
+    return std::min(state->gpu->getCapabilities().maxTextureSize, Image::kMaxSide);
 }
 
 void Device::readPools(std::vector<Pool>& pools) const {

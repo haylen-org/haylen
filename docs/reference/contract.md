@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 582 of the contract.
+The engine follows version 583 of the contract.
 
 ## The context ai
 
@@ -4609,7 +4609,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `maxImageSize` | `i32` | The largest side of a flat image and of the layers of an array. |
+| `maxTextureSize` | `i32` | The largest side of a flat image and of the layers of an array. |
 | `maxArrayLayers` | `i32` | The most layers of an array and of a cube array. |
 | `maxVolumeSize` | `i32` | The largest side and the most slices of a volume. |
 | `maxCubeSize` | `i32` | The largest side of the faces of a cube and of a cube array. |

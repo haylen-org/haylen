@@ -224,7 +224,7 @@ void Device::readCapabilities() {
     const Gl::Features& features = gl.getFeatures();
     Gl::Int value = 0;
     gl.getIntegerv(Gl::kMaxTextureSize, &value);
-    capabilities.maxImageSize = value;
+    capabilities.maxTextureSize = value;
     gl.getIntegerv(Gl::kMaxArrayTextureLayers, &value);
     capabilities.maxArrayLayers = value;
     gl.getIntegerv(Gl::kMax3dTextureSize, &value);

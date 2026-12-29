@@ -329,7 +329,7 @@ class Device {
     // What the device and its graphics API can do, which the renderers read instead of the API. A capability that a device lacks is never used by the engine.
     struct Capabilities {
         // The largest side of a flat image and of the layers of an array, the most layers of an array and of a cube array, the largest side and the most slices of a volume, and the largest side of the faces of a cube and of a cube array, in pixels.
-        int maxImageSize = 0;
+        int maxTextureSize = 0;
         int maxArrayLayers = 0;
         int maxVolumeSize = 0;
         int maxCubeSize = 0;

@@ -33,7 +33,7 @@ class InstanceAttributes3DTest : public ::testing::Test {
 
     [[nodiscard]] static std::unique_ptr<gpu::Device> makeDevice() {
         gpu::Device::Capabilities capabilities = gpu::NullDevice::getDefaultCapabilities();
-        capabilities.maxImageSize = 1024;
+        capabilities.maxTextureSize = 1024;
         return std::make_unique<gpu::NullDevice>(gpu::Language::None, capabilities);
     }
 

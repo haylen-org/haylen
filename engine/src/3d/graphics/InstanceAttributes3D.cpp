@@ -25,7 +25,7 @@ std::size_t InstanceAttributes3D::update(graphics::Device& device, graphics::Fra
 
     const auto width = static_cast<std::size_t>(Mesh3D::kDeformationWidth);
     const std::size_t rows = (laid.size() + width - 1) / width;
-    const int maxRows = device.getGpu().getCapabilities().maxImageSize;
+    const int maxRows = device.getGpu().getCapabilities().maxTextureSize;
     if (rows > static_cast<std::size_t>(maxRows)) {
         throw std::runtime_error(std::format("The mesh instances and the copies of a 3D world hold {} attributes and places in light maps, past the {} that the images of this device hold. Draw fewer of them in one world, or give each of them fewer attributes.", laid.size(), width * static_cast<std::size_t>(maxRows)));
     }

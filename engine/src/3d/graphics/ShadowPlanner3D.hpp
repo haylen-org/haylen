@@ -177,8 +177,8 @@ class ShadowPlanner3D final {
         }
     };
 
-    // The planner of the atlas of a device whose images reach `maxImageSize` texels on a side, which draws the moments of the variance filters and the pyramids of the soft shadows only when `moments` says that it draws into images of half floats and filters them, and the transmittance map only when `transmittance` says that it draws into images of half floats and blends them.
-    ShadowPlanner3D(const graphics::Device& device, const DepthConvention3D& depth, int maxImageSize, bool moments, bool transmittance) noexcept;
+    // The planner of the atlas of a device whose images reach `maxTextureSize` texels on a side, which draws the moments of the variance filters and the pyramids of the soft shadows only when `moments` says that it draws into images of half floats and filters them, and the transmittance map only when `transmittance` says that it draws into images of half floats and blends them.
+    ShadowPlanner3D(const graphics::Device& device, const DepthConvention3D& depth, int maxTextureSize, bool moments, bool transmittance) noexcept;
 
     // Gives the shadow maps their texels on a side, or the most that fit the images of the device, before the views of a frame plan. The tiles planned before it lie in the atlas of the size before.
     void resize(int size) noexcept;
@@ -304,7 +304,7 @@ class ShadowPlanner3D final {
     DepthConvention3D depth;
     bool momentsDrawn = false;
     bool transmittanceDrawn = false;
-    int maxImageSize = 0;
+    int maxTextureSize = 0;
     int askedSize = kAtlasWidth / 4;
     int mapSize = kAtlasWidth / 4;
     int layerWidth = kAtlasWidth / 2;

@@ -274,7 +274,7 @@ void ViewCaptures3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3
     camera.checkScale();
     const float asked = ViewImages3D::findScale(camera, options.height);
     const float scale = std::max(1.0F, std::round(asked * static_cast<float>(Renderer3D::kTileAlignment))) / static_cast<float>(Renderer3D::kTileAlignment);
-    const int largest = shared.device.getGpu().getCapabilities().maxImageSize;
+    const int largest = shared.device.getGpu().getCapabilities().maxTextureSize;
     const int fitting = static_cast<int>(std::floor((static_cast<float>(largest) / std::max(scale, 1.0F) - 2.0F * Renderer3D::kGuardBand) / Renderer3D::kTileAlignment)) * Renderer3D::kTileAlignment;
     if (fitting < Renderer3D::kTileAlignment) {
         throw std::invalid_argument(std::format("This device holds images of {} pixels on a side, too few for a tile of a capture with its guard band at the resolution scale {}. Lower the resolution scale of the camera.", largest, scale));
