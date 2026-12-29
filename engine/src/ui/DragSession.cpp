@@ -109,20 +109,24 @@ void DragSession::leave(const Backend& backend) noexcept {
     }
 }
 
-// A drag of the pointer lives while its source holds it in every frame. A drag whose pointer lifted before the frame lets go where it lifted, so every target takes it in this frame whether it draws before or after the source, and a drag that its source let go of later is dropped through the next frame. Either way it ends after that, taken or not. The press of the areas tells both, since it also follows a finger that the UI holds from its pointer while a field edits.
+// A drag of the pointer lives while its source holds it in every frame. A drag whose pointer lifted before the frame lets go where it lifted, so every target takes it in this frame whether it draws before or after the source, and a drag that its source let go of later is dropped through the next frame. Either way it ends after that, taken or not. The pointer of the UI reads a press that ended between two frames in the frames after them, so such a drag waits until the pointer lies where it let go. The press of the areas tells both, since it also follows a finger that the UI holds from its pointer while a field edits.
 void DragSession::advance(const Backend& backend, float delta, bool reducedMotion) noexcept {
     if (dragging != &backend) {
         return;
     }
 
     const ScrollArbiter::Press& press = backend.getScrollArbiter().getPress();
-    refused = refused && press.down;
+    refused = refused && (press.down || press.lifted) && !press.began;
     if (returning) {
         offset = offset * std::exp(-kReturnSpeed * delta);
         returning = !reducedMotion && offset.getLengthSquared() > kReturnedDistance * kReturnedDistance;
     }
 
     if (!isDragged()) {
+        return;
+    }
+
+    if (releasing && backend.hasWaitingPointer()) {
         return;
     }
 

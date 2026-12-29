@@ -207,10 +207,10 @@ void SimulatorSession::hear(const platform::Event& event) {
     lastPointer = event.position;
 }
 
-// While the right mouse button is down, the mouse turns the head and the keys move it along the floor where it looks and up and down.
+// While the right mouse button is down, and in the frame it lets go in, the mouse turns the head and the keys move it along the floor where it looks and up and down.
 void SimulatorSession::steerHead(const input::Input& input, float delta) {
     const math::Vec2 motion = std::exchange(turn, math::Vec2{});
-    if (!input.isMouseDown(input::MouseButton::Right)) {
+    if (!input.isMouseDown(input::MouseButton::Right) && !input.isMouseReleased(input::MouseButton::Right)) {
         return;
     }
 
@@ -259,7 +259,7 @@ void SimulatorSession::holdControllers(const input::Input* input) {
     left.trigger = input->isKeyDown(input::Key::F) ? 1.0F : 0.0F;
     left.thumbstick = {getKeyAxis(*input, input::Key::Left, input::Key::Right), getKeyAxis(*input, input::Key::Down, input::Key::Up)};
     left.buttons = (left.trigger > 0.0F ? Session::kTrigger : 0U) | (input->isKeyDown(input::Key::M) ? Session::kMenu : 0U);
-    right.trigger = input->isMouseDown(input::MouseButton::Left) ? 1.0F : 0.0F;
+    right.trigger = input->isMouseDown(input::MouseButton::Left) || input->isMousePressed(input::MouseButton::Left) ? 1.0F : 0.0F;
     right.squeeze = input->isKeyDown(input::Key::G) ? 1.0F : 0.0F;
     right.thumbstick = {getKeyAxis(*input, input::Key::J, input::Key::L), getKeyAxis(*input, input::Key::K, input::Key::I)};
     right.buttons = (right.trigger > 0.0F ? Session::kTrigger : 0U) | (right.squeeze > 0.0F ? Session::kSqueeze : 0U) | (input->isKeyDown(input::Key::Digit1) ? Session::kPrimary : 0U) | (input->isKeyDown(input::Key::Digit2) ? Session::kSecondary : 0U);

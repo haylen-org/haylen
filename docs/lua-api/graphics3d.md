@@ -6524,6 +6524,7 @@ Follows the input of a frame of `dt` seconds through the `Camera3D` over the `Re
 | `pointer` | `Vec2` or `nil` | `nil` | Where the pointer is on the destination. |
 | `ray` | `Ray3D` or `nil` | `nil` | The ray of a pointer of the world, such as a controller or a hand, which takes the place of `pointer`. |
 | `down` | boolean | `false` | Whether the pointer is down. |
+| `start` | `Vec2` or `nil` | `nil` | Where a press that began since the frame before went down. A press that ended again before the frame came has a `start` while `down` is `false`, and drags the handle there to `pointer`. |
 | `touch` | boolean | `false` | Whether the pointer is a finger. |
 | `reported` | boolean | `true` | Whether the pointer reported its place since the window last changed, as the field `reported` of a finger and [`input.mouseReported()`](input.md#inputmousereported) tell. A held handle waits while it is `false`. |
 | `steer` | `Vec2` | `(0, 0)` | The direction from -1 to 1 on each axis that the keys and sticks steer the picked handle along on the screen. |

@@ -2,12 +2,15 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 #include "graphics/TransformHandle.hpp"
 #include "haylen/input/Input.hpp"
+#include "haylen/input/Touch.hpp"
+#include "haylen/input/TouchPhase.hpp"
 
 namespace haylen::graphics {
 
@@ -45,20 +48,25 @@ Gizmo::~Gizmo() = default;
 Gizmo::Input Gizmo::readInput(const input::Input& devices, const ReadOptions& readOptions) {
     Input result{};
     if (!devices.isPointerCaptured()) {
-        for (const input::Touch& touch : devices.getTouches()) {
-            if (touch.isActive()) {
-                result.pointer = touch.position;
-                result.down = true;
-                result.touch = true;
-                result.reported = touch.reported;
-                break;
-            }
+        const std::span<const input::Touch> touches = devices.getTouches();
+        const auto active = std::ranges::find_if(touches, &input::Touch::isActive);
+        const input::Touch* finger = active != touches.end() ? &*active : nullptr;
+        if (finger == nullptr && !touches.empty() && touches.front().phase == input::TouchPhase::Ended) {
+            finger = &touches.front();
         }
 
-        if (!result.touch) {
+        if (finger != nullptr) {
+            result.pointer = finger->position;
+            result.down = finger->isActive();
+            result.touch = true;
+            result.reported = finger->reported;
+            result.start = finger->began ? std::optional(finger->startPosition) : std::nullopt;
+        } else {
+            const input::Touch* press = devices.findMousePress();
             result.pointer = devices.getMousePosition();
             result.down = devices.isMouseDown(input::MouseButton::Left);
             result.reported = devices.isMouseReported();
+            result.start = press != nullptr && press->began && press->phase != input::TouchPhase::Cancelled ? std::optional(press->startPosition) : std::nullopt;
         }
     }
 
@@ -395,21 +403,23 @@ bool Gizmo::update(const GizmoView& view, const Input& input, float deltaTime) {
         }
     }
 
-    // A press grabs the handle under it, its moves drag the handle, and its end lets go, while a pointer that is up hovers.
+    // A press grabs the handle under the place where it went down, its moves drag the handle, and its end lets go, all in one frame for a press that ended before the frame came, while a pointer that is up hovers.
     bool changed = false;
-    const bool pressed = input.down && !pointerDown;
-    const bool released = !input.down && pointerDown;
+    const bool ended = !input.down && (pointerDown || input.start);
+    const bool pressed = !std::exchange(pointerDown, input.down) && (input.down || input.start);
     const std::optional<math::Ray3D> ray = getRay(view, input);
-    pointerDown = input.down;
-    if (pressed && ray) {
-        if (input.ray) {
-            press(view, *input.ray, input.touch);
-        } else {
-            press(view, *input.pointer, input.touch);
-        }
-    } else if (input.down && ray && held != nullptr && !steering) {
+    if (pressed && input.ray) {
+        press(view, *input.ray, input.touch);
+    } else if (pressed && input.pointer) {
+        press(view, input.start.value_or(*input.pointer), input.touch);
+    }
+
+    const bool follows = input.start || (input.down && !pressed);
+    if (follows && ray && held != nullptr && !steering) {
         changed = input.ray ? drag(view, *input.ray) : drag(view, *input.pointer, input.reported);
-    } else if (released && held != nullptr && !steering) {
+    }
+
+    if (ended && held != nullptr && !steering) {
         release();
     }
 

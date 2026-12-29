@@ -13,6 +13,7 @@
 #include "haylen/platform/Event.hpp"
 #include "haylen/platform/InputClock.hpp"
 #include "haylen/ui/Backend.hpp"
+#include "haylen/ui/Component.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Presentation.hpp"
@@ -114,6 +115,30 @@ TEST_F(SlowFrameTest, MovesWhatAPressDrags) {
     EXPECT_NEAR(getBounds(*bag, "bag").x, window.x + 80.0F, 1.0F);
     EXPECT_NEAR(getBounds(*bag, "bag").y, window.y + 40.0F, 1.0F);
     EXPECT_EQ(countEvents("bag:move"), 1U);
+}
+
+TEST_F(SlowFrameTest, SelectsTextAndDropsWhatTheMouseDragged) {
+    auto form = mount(R"({"kind": "column", "padding": 40, "children": [{"kind": "textField", "id": "name", "width": 400, "value": "Harbor master"}]})");
+    form->listen("name", Component::Notice::SelectionChange, true);
+    frames(2);
+    const math::Rect2D field = getBounds(*form, "name");
+    swipe({field.x + 2.0F, field.getCenter().y}, {field.getRight() - 20.0F, field.getCenter().y}, false);
+    EXPECT_EQ(findLastEvent("selectionChange").value.at("to"), 13);
+    getUi().unmount(*form);
+
+    auto desk = mount(R"({"kind": "row", "gap": 40, "children": [{"kind": "card", "id": "letter", "width": 120, "height": 80, "draggable": true}, {"kind": "card", "id": "mailbox", "width": 200, "height": 120, "accepts": ["item"]}]})");
+    desk->listen("mailbox", Component::Notice::Drop, true);
+    clearEvents();
+    swipe(getBounds(*desk, "letter").getCenter(), getBounds(*desk, "mailbox").getCenter(), false);
+    EXPECT_EQ(findLastEvent("drop").id, "mailbox");
+    getUi().unmount(*desk);
+
+    // The first of two slots of a grid drops its item on the second one.
+    auto game = mount(R"({"kind": "column", "padding": 20, "children": [{"kind": "slotGrid", "id": "bag", "align": "start", "columns": 2, "slots": [{"id": "s1", "count": 3}, {"id": "s2"}]}]})");
+    clearEvents();
+    const math::Rect2D bag = getBounds(*game, "bag");
+    swipe({bag.x + bag.width * 0.25F, bag.getCenter().y}, {bag.x + bag.width * 0.75F, bag.getCenter().y}, false);
+    EXPECT_EQ(findLastEvent("drop").value, (core::Json{{"item", "s2"}, {"source", "bag"}, {"sourceItem", "s1"}}));
 }
 
 TEST_F(SlowFrameTest, TurnsAPageAndClosesASheetWithAFlick) {

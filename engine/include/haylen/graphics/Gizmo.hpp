@@ -83,11 +83,12 @@ class Gizmo final {
         void check() const;
     };
 
-    // The input of one frame: where the pointer is on the destination, or the ray of a pointer in the world, such as a controller or a hand, which takes the place of the point, whether it is down, whether it is a finger, whether it reported the point since the window last changed, as `input::Touch::reported` and `input::Input::isMouseReported` tell, the direction from -1 to 1 that the keys and sticks steer the picked handle along on the screen, a mode that a key asks for, and whether the person asks for the next mode, the other space or the next handle, or holds the key that turns the snapping the other way.
+    // The input of one frame: where the pointer is on the destination, or the ray of a pointer in the world, such as a controller or a hand, which takes the place of the point, whether it is down, where a press that began since the frame before went down, also once it ended again, so it drags too, whether it is a finger, whether it reported the point since the window last changed, as `input::Touch::reported` and `input::Input::isMouseReported` tell, the direction from -1 to 1 that the keys and sticks steer the picked handle along on the screen, a mode that a key asks for, and whether the person asks for the next mode, the other space or the next handle, or holds the key that turns the snapping the other way.
     struct Input {
         std::optional<math::Vec2> pointer{};
         std::optional<math::Ray3D> ray{};
         bool down = false;
+        std::optional<math::Vec2> start{};
         bool touch = false;
         bool reported = true;
         math::Vec2 steer{};

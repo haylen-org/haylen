@@ -1644,15 +1644,16 @@ std::optional<math::Vec2> Component::followDrag(Context& context) {
         return drag.findOffset(*this, id);
     }
 
-    if (!press->down) {
-        drag.release(press->position);
-        return drag.findOffset(*this, id);
-    }
-
+    // A press that won the drag and ended between two frames takes the node in the frame that lets it go, unless the person put the node back.
     const math::Rect2D home = layoutBounds.translated(context.getTranslation() + transform->offset);
-    if (drag.hold(*this, {.type = common.dragType, .source = id, .item = id}, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = home.getMin()})) {
+    const bool holds = press->isHeld() || !drag.isPulling(*this, id);
+    if (holds && drag.hold(*this, {.type = common.dragType, .source = id, .item = id}, {.backend = context.getBackend(), .start = press->start, .position = press->position, .home = home.getMin()})) {
         context.carryItem();
         addInteraction(InteractionState::State::Dragging);
+    }
+
+    if (!press->down) {
+        drag.release(press->position);
     }
 
     return drag.findOffset(*this, id);

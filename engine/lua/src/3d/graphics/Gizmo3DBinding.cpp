@@ -155,6 +155,7 @@ Gizmo::Input Gizmo3DBinding::readInput(lua_State* L, int index) {
     fields.read("pointer", input.pointer);
     fields.read("ray", input.ray);
     fields.read("down", input.down);
+    fields.read("start", input.start);
     fields.read("touch", input.touch);
     fields.read("reported", input.reported);
     fields.read("steer", input.steer);
@@ -455,11 +456,13 @@ int Gizmo3DBinding::readInputTable(lua_State* L) {
     }
 
     const Gizmo::Input input = Gizmo::readInput(lua::Runtime::getEngine(L).getService<haylen::input::Input>(), {.gamepad = gamepad - 1});
-    lua_createtable(L, 0, 11);
+    lua_createtable(L, 0, 12);
     lua::Stack::push(L, input.pointer);
     lua_setfield(L, -2, "pointer");
     lua::Stack::push(L, input.down);
     lua_setfield(L, -2, "down");
+    lua::Stack::push(L, input.start);
+    lua_setfield(L, -2, "start");
     lua::Stack::push(L, input.touch);
     lua_setfield(L, -2, "touch");
     lua::Stack::push(L, input.reported);

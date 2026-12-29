@@ -51,6 +51,17 @@ TEST_F(GizmoInputTest, ReadsTheMouseAndAFingerInItsPlace) {
     devices.handleEvent(makeMouseEvent(platform::Event::Type::MouseDown, input::MouseButton::Right, {300.0F, 200.0F}), viewport);
     EXPECT_FALSE(read().down);
 
+    // A press that began and ended since the frame before tells where it went down and where it let go.
+    devices.endFrame();
+    devices.handleEvent(makeMouseEvent(platform::Event::Type::MouseDown, input::MouseButton::Left, {100.0F, 200.0F}), viewport);
+    devices.handleEvent(makeMouseEvent(platform::Event::Type::MouseUp, input::MouseButton::Left, {180.0F, 200.0F}), viewport);
+    gathered = read();
+    EXPECT_FALSE(gathered.down);
+    EXPECT_EQ(gathered.start, (math::Vec2{100.0F, 200.0F}));
+    EXPECT_EQ(gathered.pointer, (math::Vec2{180.0F, 200.0F}));
+    devices.endFrame();
+    EXPECT_FALSE(read().start.has_value());
+
     devices.handleEvent(makeTouchEvent(platform::Event::Type::TouchBegan, 1, {120.0F, 80.0F}), viewport);
     gathered = read();
     ASSERT_TRUE(gathered.pointer.has_value());

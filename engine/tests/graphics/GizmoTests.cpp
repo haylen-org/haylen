@@ -458,6 +458,22 @@ TEST_F(GizmoTest, LetsAHandleChangeTheGizmoAsItsDragEnds) {
     }
 }
 
+// A press that went down on the arrow and let go farther along it before the frame came moves the target as it does over some frames.
+TEST_F(GizmoTest, DragsWithAPressThatEndedBeforeItsFrame) {
+    Gizmo slow({});
+    Gizmo smooth({});
+    const GizmoView seen = view({3.0F, 2.0F, 6.0F});
+    const math::Vec2 grab = at(seen, kX * (0.6F * size(slow, seen)));
+    const math::Vec2 pointer = grab + math::Vec2{60.0F, 10.0F};
+    EXPECT_EQ(slide(smooth, seen, grab, pointer), "moveX");
+    EXPECT_TRUE(slow.update(seen, {.pointer = pointer, .start = grab}, 0.1F));
+    EXPECT_FALSE(slow.isDragging());
+    EXPECT_NEAR(slow.getTransform().position.x, smooth.getTransform().position.x, 1.0e-4F);
+
+    // The pointer that hovers there afterwards moves nothing.
+    EXPECT_FALSE(slow.update(seen, {.pointer = pointer + math::Vec2{50.0F, 0.0F}}, 0.1F));
+}
+
 // A controller drags with rays of its own, which need not come from the eye: a ray from the side that ends on the axis moves the target to that point of the axis.
 TEST_F(GizmoTest, DragsWithRaysOfAController) {
     Gizmo gizmo({});

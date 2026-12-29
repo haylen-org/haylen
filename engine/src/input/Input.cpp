@@ -404,6 +404,7 @@ void Input::endFrame() {
 void Input::settle(Touch& touch) noexcept {
     touch.phase = TouchPhase::Stationary;
     touch.previousPosition = touch.position;
+    touch.began = false;
 }
 
 bool Input::isKeyDown(Key key) const noexcept {

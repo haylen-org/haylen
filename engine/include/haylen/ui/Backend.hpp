@@ -246,6 +246,9 @@ class Backend final {
     // Whether the input of the UI has still to settle in the next frames: pointer inputs that the queue keeps for the next frame, the UI that glides above the keyboard or a gesture of a wheel that waits for its pause.
     [[nodiscard]] bool isSettling() const;
 
+    // Whether moves, presses or releases of the pointer still wait for a frame of their own.
+    [[nodiscard]] bool hasWaitingPointer() const;
+
     // A touch control marks its area in UI coordinates every frame it draws, and the UI plugin hands the areas of the frame to the input, so a finger that lands on one belongs to the touch controls until it lifts and the app never sees it.
     void addTouchControl(const math::Rect2D& area);
     [[nodiscard]] std::span<const math::Rect2D> getTouchControls() const noexcept {

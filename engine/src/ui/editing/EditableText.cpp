@@ -402,7 +402,9 @@ void EditableText::press(Context& context, const math::Rect2D& bounds, const std
         return;
     }
 
-    const bool dragging = !frame.isFingerLike() && button.down && frame.isDragging(input::MouseButton::Left, kMouseDragDistance) && bounds.contains(button.start);
+    // The button may let go in the frame that brings the last moves, which the selection follows too.
+    const bool left = button.lifted && (frame.getLastPosition() - button.start).getLengthSquared() >= kMouseDragDistance * kMouseDragDistance;
+    const bool dragging = !frame.isFingerLike() && (left || frame.isDragging(input::MouseButton::Left, kMouseDragDistance)) && bounds.contains(button.start);
     if (!dragging) {
         return;
     }

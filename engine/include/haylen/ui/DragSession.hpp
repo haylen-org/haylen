@@ -102,6 +102,9 @@ class DragSession final {
         return position;
     }
 
+    // Whether the pointer drags an entry of a source.
+    [[nodiscard]] bool isPulling(const Component& source, std::string_view item) const noexcept;
+
     // How far an entry of a source lies from the place it left while the pointer drags it, by the point that the press went down on, and while it glides back, or nothing for any other entry.
     [[nodiscard]] std::optional<math::Vec2> findOffset(const Component& source, std::string_view item) const noexcept;
 
@@ -135,9 +138,6 @@ class DragSession final {
     void takeDrop() noexcept;
 
   private:
-    // Whether the pointer drags an entry of a source.
-    [[nodiscard]] bool isPulling(const Component& source, std::string_view item) const noexcept;
-
     // Ends the drag of the pointer, whose payload glides back unless a target took it.
     void finish() noexcept;
 

@@ -36,7 +36,7 @@ class Gizmo3DBinding final {
 
   private:
     static constexpr std::array<std::string_view, 21> kFields{"world", "modes", "mode", "space", "moveAxes", "rotateAxes", "scaleAxes", "viewMove", "viewRotate", "uniformScale", "size", "hitRadius", "touchHitRadius", "snap", "snapping", "steerSpeed", "layers", "visible", "position", "rotation", "scale"};
-    static constexpr std::array<std::string_view, 11> kInputFields{"pointer", "ray", "down", "touch", "reported", "steer", "mode", "nextMode", "toggleSpace", "nextHandle", "snap"};
+    static constexpr std::array<std::string_view, 12> kInputFields{"pointer", "ray", "down", "start", "touch", "reported", "steer", "mode", "nextMode", "toggleSpace", "nextHandle", "snap"};
     static constexpr std::array<std::string_view, 2> kPointerFields{"touch", "destination"};
     static constexpr std::array<std::string_view, 3> kDragFields{"touch", "destination", "reported"};
     static constexpr std::array<std::string_view, 3> kAxesFields{"x", "y", "z"};

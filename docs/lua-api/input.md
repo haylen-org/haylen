@@ -465,6 +465,7 @@ Returns a list of the fingers of the app on the screen, with the fingers that li
 | `duration` | number | The seconds since the system felt the finger land, also between two frames. A finger that lifted gives the seconds that it was down, as the system measured them. |
 | `travel` | number | The farthest that the finger was from where it landed, also between two frames, so a finger that went away and came back is no tap. |
 | `reported` | boolean | Whether the finger reported its place since the window last changed, such as with a phone that turns. Until it moves again, `x` and `y` tell where the finger would be if it had kept its place in the window, and its first report after the change leaves `dx` and `dy` at `0`. Each finger answers for itself. |
+| `began` | boolean | Whether the finger landed since the frame before. It is `true` too for a finger that landed and lifted between two frames, whose phase is `'ended'`. |
 
 - A finger that lands and moves in the same frame keeps the phase `'began'` for that frame.
 - Fingers in the phase `'ended'` or `'cancelled'` leave the list on the next frame.

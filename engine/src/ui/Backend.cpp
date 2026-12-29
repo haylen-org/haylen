@@ -503,8 +503,12 @@ void Backend::addTouchControl(const math::Rect2D& area) {
     touchControls.push_back(math::Rect2D::fromMinMax(toDesign(area.getMin()), toDesign(area.getMax())));
 }
 
+bool Backend::hasWaitingPointer() const {
+    return !pointerQueue->empty();
+}
+
 bool Backend::isSettling() const {
-    return !pointerQueue->empty() || textSession->isLifting() || scrollArbiter->isFollowingFinger() || scrollArbiter->isWaitingForPause();
+    return hasWaitingPointer() || textSession->isLifting() || scrollArbiter->isFollowingFinger() || scrollArbiter->isWaitingForPause();
 }
 
 // The pane of the GUIs clips what it paints to its area, as a window of its own would.

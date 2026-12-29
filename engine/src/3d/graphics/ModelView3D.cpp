@@ -297,7 +297,7 @@ float ModelView3D::takePinchSteps() {
     return std::log(before / after) / std::log(1.0F - control->getOptions().zoomSpeed);
 }
 
-// A pointer that holds the view turns the camera by the distance it moved since the last frame: across around the model, and down to look from higher above it.
+// A pointer that holds the view turns the camera by the distance it moved since the last frame, or since it went down in the first one: across around the model, and down to look from higher above it.
 math::Vec2 ModelView3D::takeDrag() {
     const std::optional<ui::PointerState::Press>& press = getPointerState().getPress();
     if (!press || !press->isHeld() || getPointerState().isPinched()) {
@@ -305,7 +305,7 @@ math::Vec2 ModelView3D::takeDrag() {
         return {};
     }
 
-    const math::Vec2 moved = grabbed ? press->position - *grabbed : math::Vec2{};
+    const math::Vec2 moved = grabbed ? press->position - *grabbed : (press->began ? press->position - press->start : math::Vec2{});
     grabbed = press->position;
     return moved;
 }
