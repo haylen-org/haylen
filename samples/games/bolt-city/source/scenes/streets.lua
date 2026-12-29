@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
 local scene = require('haylen.scene')
+local window = require('haylen.window')
 
 local Ambience = require('systems.ambience')
 local Boot = require('scenes.boot')
@@ -102,11 +103,20 @@ function Streets:showScreen(mode, screen)
     self.mode = mode
     self.screen = screen
     self.city.view:grab(mode == 'play')
+    self:keepScreenOn(mode == 'play')
     self.city.view:startDrift()
     self.city.sky:setInStreets(mode == 'play')
     if mode ~= 'play' then
         self.city.crowns:restoreAll()
     end
+end
+
+-- Keeps the screen on while the player plays, since a gamepad does not keep it awake, and leaves it to the system in the menus.
+function Streets:keepScreenOn(playing)
+    if self.screenOn then
+        self.screenOn:disconnect()
+    end
+    self.screenOn = playing and window.addKeepScreenOn({owner = self}) or nil
 end
 
 function Streets:showTitle()
@@ -175,12 +185,14 @@ end
 function Streets:pause()
     self.screen:setVisible(false)
     self.city.view:grab(false)
+    self:keepScreenOn(false)
     input.clearVirtual()
 end
 
 function Streets:resume()
     self.screen:setVisible(true)
     self.city.view:grab(self.mode == 'play')
+    self:keepScreenOn(self.mode == 'play')
     local rich = preferences.get('detail') == 'rich'
     if rich ~= self.city.rich then
         self.city:setDetail(rich)

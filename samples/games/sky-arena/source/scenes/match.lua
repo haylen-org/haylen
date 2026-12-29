@@ -29,6 +29,9 @@ end
 
 function Match:enter()
     window.setBackLeavesApp(false)
+
+    -- A gamepad does not keep the screen awake.
+    window.addKeepScreenOn({owner = self})
     self.water = Water.new()
     self:mountNotice()
     if self.request.way == 'practice' then

@@ -5,6 +5,7 @@
 #include <optional>
 #include <string_view>
 
+#include "haylen/core/Connection.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/Scene.hpp"
 #include "haylen/ui/Presentation.hpp"
@@ -44,6 +45,7 @@ class PlayScene final : public haylen::core::Scene, public std::enable_shared_fr
     void moveFall(float seconds);
     void moveResult(float seconds);
     void soundRolling();
+    void keepScreenOn(bool value);
 
     void pauseRun();
     void showResult();
@@ -66,6 +68,7 @@ class PlayScene final : public haylen::core::Scene, public std::enable_shared_fr
     std::unique_ptr<Hud> hud;
     std::optional<Run> run;
     std::shared_ptr<haylen::ui::Presentation> dialog;
+    haylen::core::Connection screenOn;
 
     // The seconds since the marble fell or finished, while it did.
     std::optional<float> falling;

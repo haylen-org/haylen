@@ -10,6 +10,7 @@
         "height": 720,
         "resizable": true,
         "maxPixelDensity": 0,
+        "keepScreenOn": true,
         "externalDisplays": true
     },
     "design": {

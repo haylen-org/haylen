@@ -13,6 +13,7 @@
 #include "haylen/core/FrameClock.hpp"
 #include "haylen/core/SceneManager.hpp"
 #include "haylen/math/Color.hpp"
+#include "haylen/platform/Window.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "play/Lens.hpp"
@@ -73,6 +74,7 @@ void PlayScene::fixedUpdate(Engine&, float seconds) {
 }
 
 void PlayScene::update(Engine& owner, float seconds) {
+    keepScreenOn(!isWaiting());
     if (isWaiting()) {
         owner.getService<Sounds>().roll(0.0F);
         return;
@@ -103,6 +105,15 @@ void PlayScene::update(Engine& owner, float seconds) {
 
 void PlayScene::render(Engine& owner) {
     owner.getService<haylen::graphics3d::Renderer3D>().render(world->getStage().getView(), camera->getCamera());
+}
+
+// A gamepad does not keep the screen awake, so a run does, and a dialog over it leaves the screen to the system.
+void PlayScene::keepScreenOn(bool value) {
+    if (!value) {
+        screenOn.disconnect();
+    } else if (!screenOn.isConnected()) {
+        screenOn = getEngine().getWindow().addKeepScreenOn(getLifetime(), {});
+    }
 }
 
 // What happens on the course.

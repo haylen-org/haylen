@@ -3,6 +3,7 @@ local events = require('haylen.events')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
+local window = require('haylen.window')
 
 local game = require('systems.game')
 local hud = require('ui.hud')
@@ -32,6 +33,7 @@ function gameplay:enter()
         self.hud:notice(key)
     end
     self.endTime = 0
+    self:keepScreenOn(true)
 
     -- The engine only stops time while the app is away, so the pause menu keeps the run paused for the player who comes back.
     events.on('appBackground', function()
@@ -49,9 +51,18 @@ function gameplay:exit()
     self.game:destroy()
 end
 
+-- Keeps the screen on while the player plays, since a gamepad does not keep it awake, and leaves it to the system in the menus.
+function gameplay:keepScreenOn(playing)
+    if self.screenOn then
+        self.screenOn:disconnect()
+    end
+    self.screenOn = playing and window.addKeepScreenOn({owner = self}) or nil
+end
+
 function gameplay:pause()
     self.paused = true
     self.hud:setVisible(false)
+    self:keepScreenOn(false)
     input.clearVirtual()
 end
 
@@ -67,6 +78,7 @@ function gameplay:resume()
     end
     self.paused = false
     self.hud:setVisible(true)
+    self:keepScreenOn(true)
     self.hud:setTouch(preferences.get('touch'))
 end
 
