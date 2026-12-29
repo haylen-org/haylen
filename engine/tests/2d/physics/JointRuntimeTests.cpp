@@ -71,6 +71,49 @@ TEST_F(JointRuntime2DTest, HingesReportTheirAngleAndChangeWhileRunning) {
     EXPECT_THROW(static_cast<void>(hinge.getSpring()), std::logic_error);
 }
 
+// The friction of a hinge and of a slider works beside the spring of their motor: a spring weaker than it leaves the lever where it was put, and a stronger one brings it back.
+TEST_F(JointRuntime2DTest, FrictionHoldsAJointBesideItsSpring) {
+    PhysicsWorld2D space({.gravity = {}}, backend);
+    for (const Joint2D::Type type : {Joint2D::Type::Hinge, Joint2D::Type::Slider}) {
+        const Joint2D::Motor spring{.state = Joint2D::MotorState::Position, .spring = {.frequency = 1.0F, .damping = 1.0F}};
+        const math::Vec2 place{0.0F, type == Joint2D::Type::Hinge ? 0.0F : 500.0F};
+        Body2D lever = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{{64.0F, 64.0F}}), .position = place, .sleepEnabled = false});
+        Joint2D joint = space.addJoint(type, lever, std::nullopt, {.point = place, .motor = spring, .friction = 1.0e6F});
+        const auto reached = [&] { return type == Joint2D::Type::Hinge ? joint.getAngle() : joint.getPosition(); };
+        // clang-format off
+        const auto push = [&] {
+            joint.setEnabled(false);
+            lever.setPosition(type == Joint2D::Type::Hinge ? place : place + math::Vec2{50.0F, 0.0F});
+            lever.setRotation(type == Joint2D::Type::Hinge ? 0.5F : 0.0F);
+            joint.setEnabled(true);
+        };
+        // clang-format on
+        push();
+        const float away = reached();
+        EXPECT_GT(std::abs(away), 0.4F);
+        run(space, 1.0F);
+        EXPECT_NEAR(reached(), away, 0.02F * std::abs(away));
+        EXPECT_FLOAT_EQ(joint.getFriction(), 1.0e6F);
+        EXPECT_EQ(joint.getMotor(), spring);
+
+        joint.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = 1.0F, .maxForce = 2.0e6F, .maxTorque = 2.0e6F});
+        EXPECT_EQ(joint.getMotor().state, Joint2D::MotorState::Velocity);
+        EXPECT_FLOAT_EQ(joint.getMotor().targetVelocity, 1.0F);
+        joint.setMotor(spring);
+        EXPECT_FLOAT_EQ(joint.getFriction(), 1.0e6F);
+
+        joint.setFriction(0.0F);
+        push();
+        run(space, 3.0F);
+        EXPECT_NEAR(reached(), 0.0F, 0.02F * std::abs(away));
+        EXPECT_THROW(joint.setFriction(-1.0F), std::invalid_argument);
+        lever.destroy();
+    }
+
+    const Body2D wheel = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F})});
+    EXPECT_THROW(space.addJoint(Joint2D::Type::Wheel, wheel, std::nullopt, {.friction = 1.0F}), std::invalid_argument);
+}
+
 TEST_F(JointRuntime2DTest, RopesToTheWorldSlackAndLimitTheirLength) {
     // A distance joint with limits is slack below its upper limit, which reeling in shortens, and a joint to the world holds its second point in the world.
     Body2D hero = box({0.0F, 100.0F});

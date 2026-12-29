@@ -33,6 +33,11 @@ Joint2D::Options JointValidator2D::check(Joint2D::Type type, const Joint2D::Opti
 
     checkMotor(type, options.motor);
     checkSpring(options.spring);
+    checkFriction(options.friction);
+    if (options.friction > 0.0F && type != Joint2D::Type::Hinge && type != Joint2D::Type::Slider) {
+        throw std::invalid_argument("Only hinges and sliders have a friction.");
+    }
+
     checkBreakLimit(options.breakForce);
     checkBreakLimit(options.breakTorque);
 
@@ -87,6 +92,12 @@ void JointValidator2D::checkMotor(Joint2D::Type type, const Joint2D::Motor& valu
 void JointValidator2D::checkSpring(const Joint2D::Spring& value) {
     if (!std::isfinite(value.frequency) || !std::isfinite(value.damping) || value.frequency < 0.0F || value.damping < 0.0F) {
         throw std::invalid_argument("A joint spring needs a finite frequency and damping ratio of zero or more.");
+    }
+}
+
+void JointValidator2D::checkFriction(float value) {
+    if (!std::isfinite(value) || value < 0.0F) {
+        throw std::invalid_argument("The friction of a 2D joint must be a finite number of zero or more.");
     }
 }
 

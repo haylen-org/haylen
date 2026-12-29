@@ -195,6 +195,10 @@ const std::vector<PhysicsWorldState2DTest::Change>& PhysicsWorldState2DTest::cha
         {"a locked axis", [](Yard& yard) { yard.crate.setMotionLocks({.x = true}); }},
         {"a body that takes no part", [](Yard& yard) { yard.post.setEnabled(false); }},
         {"a motor", [](Yard& yard) { yard.hinge.setMotor({.state = Joint2D::MotorState::Velocity, .targetVelocity = -3.0F, .maxTorque = 1.0e9F}); }},
+        {"the friction of a hinge without a motor", [](Yard& yard) {
+            yard.hinge.setMotor({});
+            yard.hinge.setFriction(1.0e9F);
+        }},
         {"the limits of a hinge", [](Yard& yard) { yard.hinge.setLimits(-0.1F, 0.1F); }},
         {"a joint that is off", [](Yard& yard) { yard.hinge.setEnabled(false); }},
         {"the length of a joint", [](Yard& yard) { yard.rope.setRestLength(40.0F); }},

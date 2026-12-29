@@ -37,7 +37,7 @@ A joint holds two bodies together, or one body to the world when it has no secon
 - A motor, `'motor'`, which drives one body toward a place next to the other.
 - A filter, `'filter'`, which only keeps the two bodies from colliding.
 
-A joint takes its points, its axis, its limits, its `motor` and its `spring` as options, and a motor drives at a velocity or toward a position, as the [reference](../lua-api/physics2d.md#joint2d) lists. A joint to the world needs no static body to hang from, so a lamp hangs from the ceiling with `world:addJoint('hinge', lamp, nil, {point = {0, -200}})`.
+A joint takes its points, its axis, its limits, its `motor` and its `spring` as options, and a motor drives at a velocity or toward a position, as the [reference](../lua-api/physics2d.md#joint2d) lists. The `friction` of a hinge or a slider holds it beside the spring of its motor, such as a lamp arm that springs back slowly, the elbow of a puppet or a drawer that stays where it was left. A joint to the world needs no static body to hang from, so a lamp hangs from the ceiling with `world:addJoint('hinge', lamp, nil, {point = {0, -200}})`.
 
 ```lua
 local physics2d = require('haylen.physics2d')

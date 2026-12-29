@@ -112,6 +112,7 @@ void Simulation2D::breakJoints() {
     }
 
     std::erase_if(targetJoints, [](std::uint64_t joint) { return !b2Joint_IsValid(b2LoadJointId(joint)); });
+    std::erase_if(frictions, [](const Joints2D::Friction& friction) { return !b2Joint_IsValid(b2LoadJointId(friction.joint)); });
 }
 
 void Simulation2D::followEvents(BodyId id, const Body2D::Events& events, bool awake) {
@@ -419,6 +420,12 @@ void Simulation2D::saveState(std::vector<std::byte>& bytes) const {
     }
 
     physics::StateBytes::writeList(bytes, std::span<const JointId>(savedJoints));
+    savedFrictions.assign(frictions.begin(), frictions.end());
+    for (Joints2D::Friction& friction : savedFrictions) {
+        friction.joint = toLocalId(friction.joint);
+    }
+
+    physics::StateBytes::writeList(bytes, std::span<const Joints2D::Friction>(savedFrictions));
 }
 
 void Simulation2D::writeParts(std::vector<std::byte>& bytes) const {
@@ -488,7 +495,7 @@ bool Simulation2D::restoreState(std::span<const std::byte> bytes) {
     breaks.clear();
     wokenBodies.clear();
     sleepingBodies.clear();
-    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && readSleepWatches(bytes) && readParts(bytes) && readTargetJoints(bytes) && bytes.empty();
+    return readDroppingBodies(bytes) && readHeldVelocities(bytes) && readSleepWatches(bytes) && readParts(bytes) && readTargetJoints(bytes) && readFrictions(bytes) && bytes.empty();
 }
 
 // The patch of the contact listeners makes a change of the pre-solve flag of a part update its contacts again, so only a flag that differs from what the part needs changes, such as the one of a world with a contact handler that takes the state of one without.
@@ -534,6 +541,18 @@ bool Simulation2D::readTargetJoints(std::span<const std::byte>& bytes) {
 
     if (targetJoints.size() != savedJoints.size()) {
         std::erase_if(targetJoints, [this](JointId joint) { return std::ranges::find(savedJoints, toLocalId(joint)) == savedJoints.end(); });
+    }
+
+    return true;
+}
+
+bool Simulation2D::readFrictions(std::span<const std::byte>& bytes) {
+    if (!physics::StateBytes::readList(bytes, frictions)) {
+        return false;
+    }
+
+    for (Joints2D::Friction& friction : frictions) {
+        friction.joint = toWorldId(friction.joint);
     }
 
     return true;
@@ -1210,6 +1229,25 @@ Simulation2D::JointId Simulation2D::addJoint(Joint2D::Type type, BodyId first, s
 void Simulation2D::destroyJoint(JointId id) {
     b2DestroyJoint(b2LoadJointId(id));
     targetJoints.erase(id);
+    forgetFriction(id);
+}
+
+const Joints2D::Friction* Simulation2D::findFriction(std::uint64_t joint) const noexcept {
+    const auto found = std::ranges::lower_bound(frictions, joint, {}, &Joints2D::Friction::joint);
+    return found != frictions.end() && found->joint == joint ? &*found : nullptr;
+}
+
+void Simulation2D::keepFriction(const Joints2D::Friction& friction) {
+    const auto place = std::ranges::lower_bound(frictions, friction.joint, {}, &Joints2D::Friction::joint);
+    if (place != frictions.end() && place->joint == friction.joint) {
+        *place = friction;
+    } else {
+        frictions.insert(place, friction);
+    }
+}
+
+void Simulation2D::forgetFriction(std::uint64_t joint) {
+    std::erase_if(frictions, [joint](const Joints2D::Friction& friction) { return friction.joint == joint; });
 }
 
 bool Simulation2D::isJointValid(JointId id) const noexcept {

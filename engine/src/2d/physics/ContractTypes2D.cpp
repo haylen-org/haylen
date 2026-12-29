@@ -371,6 +371,7 @@ Simulation2DClient::JointOptions ContractTypes2D::toContract(Joint2D::Type type,
         .upper = value.upper.value_or(kInfinity),
         .motor = toContract(value.motor),
         .spring = toContract(value.spring),
+        .friction = value.friction,
         .restLength = value.restLength,
         .collideConnected = value.collideConnected,
         .enabled = value.enabled,
@@ -397,6 +398,7 @@ Joint2D::Options ContractTypes2D::fromContract(const Simulation2DClient::JointOp
 
     options.motor = fromContract(value.motor);
     options.spring = fromContract(value.spring);
+    options.friction = value.friction;
     options.restLength = value.restLength;
     options.collideConnected = value.collideConnected;
     options.enabled = value.enabled;

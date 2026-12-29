@@ -741,6 +741,10 @@
             {
               "name": "angularOffset",
               "documentation": "The angle that a motor joint keeps."
+            },
+            {
+              "name": "friction",
+              "documentation": "The most torque or force that the friction of a hinge or a slider holds it with, while its motor does not drive at a velocity."
             }
           ]
         },
@@ -1647,6 +1651,11 @@
               "name": "spring",
               "type": "struct<Spring>",
               "documentation": "The spring."
+            },
+            {
+              "name": "friction",
+              "type": "f32",
+              "documentation": "The most torque that holds a hinge, or the most force that holds a slider, while its motor does not drive at a velocity, 0 for none."
             },
             {
               "name": "restLength",
@@ -5227,6 +5236,11 @@
               "name": "spring",
               "type": "struct<Simulation2D.Spring>",
               "documentation": "The spring of the joint, whose zeros keep a fixed joint rigid and give a target and a motor joint their own spring."
+            },
+            {
+              "name": "friction",
+              "type": "f32",
+              "documentation": "The most torque that holds a hinge, or the most force that holds a slider, while its motor does not drive at a velocity, 0 for none."
             },
             {
               "name": "restLength",

@@ -17,7 +17,7 @@ class Joint2DBinding final {
     [[nodiscard]] static haylen::physics2d::Joint2D::Options readOptions(lua_State* L, int index);
 
   private:
-    static constexpr std::array<std::string_view, 12> kOptionFields{"point", "secondPoint", "axis", "lower", "upper", "motor", "spring", "restLength", "collideConnected", "enabled", "breakForce", "breakTorque"};
+    static constexpr std::array<std::string_view, 13> kOptionFields{"point", "secondPoint", "axis", "lower", "upper", "motor", "friction", "spring", "restLength", "collideConnected", "enabled", "breakForce", "breakTorque"};
     static constexpr std::array<std::string_view, 2> kSpringFields{"frequency", "damping"};
     static constexpr std::array<std::string_view, 6> kMotorFields{"state", "targetVelocity", "targetPosition", "maxForce", "maxTorque", "spring"};
 
@@ -60,6 +60,8 @@ class Joint2DBinding final {
     static int getMotorTorque(lua_State* L);
     static int getSpring(lua_State* L);
     static int setSpring(lua_State* L);
+    static int getFriction(lua_State* L);
+    static int setFriction(lua_State* L);
     static int getRestLength(lua_State* L);
     static int setRestLength(lua_State* L);
     static int getLinearOffset(lua_State* L);

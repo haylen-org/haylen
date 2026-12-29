@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `907074c621428fb06e1fc89a1d695f083c098574ad01aca08f57e21f1aa7dbbe`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `26a2a8b86fa607805b5b2e8949926d8c2627158251988d71054b72817f05165d`.
 #pragma once
 
 #include <array>
@@ -98,6 +98,7 @@ class Simulation2DClient final {
         MotorForce,
         MotorTorque,
         AngularOffset,
+        Friction,
     };
 
     // A point or a vector of a joint in world units. The world sets only the target of a target joint and the linear offset of a motor joint.
@@ -991,6 +992,7 @@ class Simulation2DClient final {
         float upper{};
         Simulation2DClient::Motor motor{};
         Simulation2DClient::Spring spring{};
+        float friction{};
         float restLength{};
         bool collideConnected{};
         bool enabled{};
@@ -1013,6 +1015,7 @@ class Simulation2DClient final {
             result.upper = value.upper;
             result.motor = Simulation2DClient::Motor::toC(value.motor);
             result.spring = Simulation2DClient::Spring::toC(value.spring);
+            result.friction = value.friction;
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
             result.enabled = value.enabled;
@@ -1033,6 +1036,7 @@ class Simulation2DClient final {
             result.upper = value.upper;
             result.motor = Simulation2DClient::Motor::fromC(value.motor);
             result.spring = Simulation2DClient::Spring::fromC(value.spring);
+            result.friction = value.friction;
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
             result.enabled = value.enabled;
@@ -2282,7 +2286,7 @@ template <> struct EnumNames<haylen::physics2d::Simulation2DClient::MotorState> 
 };
 
 template <> struct EnumNames<haylen::physics2d::Simulation2DClient::JointValue> : EnumTable<haylen::physics2d::Simulation2DClient::JointValue> {
-    static constexpr std::array<Entry, 13> kNames{{{"linearSeparation", Value::LinearSeparation}, {"angularSeparation", Value::AngularSeparation}, {"breakForce", Value::BreakForce}, {"breakTorque", Value::BreakTorque}, {"angle", Value::Angle}, {"position", Value::Position}, {"length", Value::Length}, {"lower", Value::Lower}, {"upper", Value::Upper}, {"restLength", Value::RestLength}, {"motorForce", Value::MotorForce}, {"motorTorque", Value::MotorTorque}, {"angularOffset", Value::AngularOffset}}};
+    static constexpr std::array<Entry, 14> kNames{{{"linearSeparation", Value::LinearSeparation}, {"angularSeparation", Value::AngularSeparation}, {"breakForce", Value::BreakForce}, {"breakTorque", Value::BreakTorque}, {"angle", Value::Angle}, {"position", Value::Position}, {"length", Value::Length}, {"lower", Value::Lower}, {"upper", Value::Upper}, {"restLength", Value::RestLength}, {"motorForce", Value::MotorForce}, {"motorTorque", Value::MotorTorque}, {"angularOffset", Value::AngularOffset}, {"friction", Value::Friction}}};
 };
 
 template <> struct EnumNames<haylen::physics2d::Simulation2DClient::JointVector> : EnumTable<haylen::physics2d::Simulation2DClient::JointVector> {

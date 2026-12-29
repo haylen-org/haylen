@@ -21,6 +21,7 @@ class JointValidator2D final {
     static void checkLimits(Joint2D::Type type, float lower, float upper);
     static void checkMotor(Joint2D::Type type, const Joint2D::Motor& value);
     static void checkSpring(const Joint2D::Spring& value);
+    static void checkFriction(float value);
     static void checkConstraintSpring(const Joint2D::Spring& value);
     static void checkRestLength(float value, float pixelsPerMeter);
     static void checkBreakLimit(std::optional<float> value);

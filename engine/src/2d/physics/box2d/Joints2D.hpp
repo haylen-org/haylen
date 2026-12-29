@@ -32,6 +32,17 @@ class Joints2D final {
     static void setMotor(Simulation2D& simulation, std::uint64_t id, const Joint2D::Motor& value);
     static void setLimits(Simulation2D& simulation, std::uint64_t id, float lower, float upper);
 
+    // The friction of a hinge or a slider, which Box2D gives through the motor of the joint at a speed of zero, with what the motor of the app holds meanwhile: whether it drives at a velocity, that velocity and its most torque or force, in the units of Box2D.
+    struct Friction {
+        std::uint64_t joint = 0;
+        float most = 0.0F;
+        float speed = 0.0F;
+        float strength = 0.0F;
+
+        // One while the motor of the app drives and zero otherwise, as wide as the numbers beside it, so a saved state holds no padding.
+        std::uint32_t drives = 0;
+    };
+
     // Tells whether the first body of the joint is its second Box2D body, as in a joint to the world and a target joint, whose second point stays on the ground or on the second body.
     [[nodiscard]] static bool isReversed(Joint2D::Type type, bool hasSecond) noexcept;
     [[nodiscard]] static bool isReversed(const Simulation2D& simulation, b2JointId joint);
@@ -55,6 +66,23 @@ class Joints2D final {
 
     // Returns the force or the torque that breaks a joint in Box2D units, where a joint without a limit holds the largest float.
     [[nodiscard]] static float toThreshold(float value, float factor) noexcept;
+
+    // The motor of a hinge or a slider in the units of Box2D.
+    struct Drive {
+        bool on = false;
+        float speed = 0.0F;
+        float strength = 0.0F;
+    };
+
+    [[nodiscard]] static Drive readDrive(b2JointId joint);
+    static void writeDrive(b2JointId joint, const Drive& drive);
+
+    // The motor that the app gave the joint, and the change of it or of the friction, which share the motor of Box2D.
+    [[nodiscard]] static Drive getDrive(const Simulation2D& simulation, std::uint64_t id);
+    static void setDrive(Simulation2D& simulation, std::uint64_t id, const Drive& drive, float friction);
+
+    // The most torque or force that the friction of a joint holds it with, in the units of Box2D.
+    [[nodiscard]] static float getFriction(const Simulation2D& simulation, std::uint64_t id) noexcept;
 
     // Changes the frequency of the spring of a distance joint and lets its length go or holds it, as its limits, its motor and its spring say now.
     static void setDistanceSpring(b2JointId joint, float frequency);

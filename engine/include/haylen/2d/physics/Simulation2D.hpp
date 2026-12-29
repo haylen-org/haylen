@@ -82,7 +82,7 @@ class Simulation2D {
         Impulse,
     };
 
-    // The values of a joint in world units, which the world checked the joint to have. A break force or torque that is infinite never breaks the joint. The world sets only the break limits, the rest length and the angular offset.
+    // The values of a joint in world units, which the world checked the joint to have. A break force or torque that is infinite never breaks the joint. The world sets only the break limits, the rest length, the angular offset and the friction.
     enum class JointValue : std::uint8_t {
         LinearSeparation,
         AngularSeparation,
@@ -97,6 +97,7 @@ class Simulation2D {
         MotorForce,
         MotorTorque,
         AngularOffset,
+        Friction,
     };
 
     // The points and vectors of a joint in world units. The world sets only the target of a target joint and the linear offset of a motor joint.

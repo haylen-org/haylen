@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 530 of the contract.
+The engine follows version 531 of the contract.
 
 ## The context ai
 
@@ -12866,6 +12866,7 @@ A number of a joint in world units, which the world checked the joint to have. T
 | `motorForce` | The force of the motor in the last step. |
 | `motorTorque` | The torque of the motor in the last step. |
 | `angularOffset` | The angle that a motor joint keeps. |
+| `friction` | The most torque or force that the friction of a hinge or a slider holds it with, while its motor does not drive at a velocity. |
 
 #### The enum `Simulation2D.JointVector` of physics2d
 
@@ -13225,6 +13226,7 @@ A new joint between two bodies, or between a body and the world, whose chain car
 | `upper` | `f32` | The upper limit, or infinity for none. |
 | `motor` | `struct<Motor>` | The motor. |
 | `spring` | `struct<Spring>` | The spring. |
+| `friction` | `f32` | The most torque that holds a hinge, or the most force that holds a slider, while its motor does not drive at a velocity, 0 for none. |
 | `restLength` | `f32` | The length that a distance joint keeps. |
 | `collideConnected` | `bool` | Whether the bodies of the joint touch each other. |
 | `enabled` | `bool` | Whether it holds them. |
@@ -13557,6 +13559,7 @@ A new joint, in which every field but the type and the first body may stay zero.
 | `hasMotor` | `bool` | Whether the joint takes `motor`. A joint without it drives nothing, and a target or a motor joint pulls with as much force as it needs. |
 | `motor` | `struct<Simulation2D.Motor>` | The motor, whose most force and torque count as they are, so a motor of zeros has no strength. |
 | `spring` | `struct<Simulation2D.Spring>` | The spring of the joint, whose zeros keep a fixed joint rigid and give a target and a motor joint their own spring. |
+| `friction` | `f32` | The most torque that holds a hinge, or the most force that holds a slider, while its motor does not drive at a velocity, 0 for none. |
 | `restLength` | `f32` | The length that a distance joint keeps, or 0 for the distance between its points. |
 | `collideConnected` | `bool` | Whether the bodies of the joint still touch each other. |
 | `disabled` | `bool` | Whether the joint holds nothing until `enable`. |

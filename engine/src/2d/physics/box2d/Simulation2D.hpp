@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "2d/physics/box2d/ContactFilter2D.hpp"
+#include "2d/physics/box2d/Joints2D.hpp"
 #include "2d/physics/box2d/Queries2D.hpp"
 #include "2d/physics/box2d/StepTasks2D.hpp"
 #include "haylen/2d/physics/Simulation2D.hpp"
@@ -234,6 +235,7 @@ class Simulation2D final : public physics2d::Simulation2D {
     void writeParts(std::vector<std::byte>& bytes) const;
     [[nodiscard]] bool readParts(std::span<const std::byte>& bytes);
     [[nodiscard]] bool readTargetJoints(std::span<const std::byte>& bytes);
+    [[nodiscard]] bool readFrictions(std::span<const std::byte>& bytes);
 
     // Take the time left of the bodies that drop through one-way platforms, the velocities of the bodies that are not enabled and the bodies that report their sleep from the front of the bytes, or return false for bytes that do not hold them.
     [[nodiscard]] bool readDroppingBodies(std::span<const std::byte>& bytes);
@@ -251,6 +253,11 @@ class Simulation2D final : public physics2d::Simulation2D {
     [[nodiscard]] bool isTargetJoint(std::uint64_t joint) const noexcept {
         return targetJoints.contains(joint);
     }
+
+    // The friction of a joint with what its motor holds meanwhile, or null for a joint without friction.
+    [[nodiscard]] const Joints2D::Friction* findFriction(std::uint64_t joint) const noexcept;
+    void keepFriction(const Joints2D::Friction& friction);
+    void forgetFriction(std::uint64_t joint);
 
     // Turns the open side of every one-way platform with its body before a step, so the pre-solve callback reads it without touching Box2D, lists the parts that stand on the platforms and counts down the bodies that drop through platforms.
     void prepareOneWayPlatforms(float deltaSeconds);
@@ -318,6 +325,10 @@ class Simulation2D final : public physics2d::Simulation2D {
     // The bodies made with fast rotation, which Box2D does not report.
     std::unordered_set<std::uint64_t> fastBodies;
     std::unordered_set<std::uint64_t> targetJoints;
+
+    // The joints with friction, sorted by their ids.
+    std::vector<Joints2D::Friction> frictions;
+    mutable std::vector<Joints2D::Friction> savedFrictions;
 };
 
 } // namespace haylen::physics2d::box2d

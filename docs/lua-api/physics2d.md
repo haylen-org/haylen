@@ -2529,6 +2529,7 @@ Makes a joint of the type between the bodies `first` and `second` of this world,
 | `lower`, `upper` | number | none | The limits of a hinge in radians, within 0.99 pi of zero, of a slider or a wheel in world units, and the shortest and longest length of a distance joint. Both or neither, and without them a hinge, a slider and a wheel are free. |
 | `motor` | table | off | The motor of a hinge, a slider, a wheel or a distance joint, and the most pull of a target or a motor joint, as [Motors](#motors) describes. |
 | `spring` | table | rigid | The spring of a fixed joint, a distance joint, a wheel, a target joint or a motor joint, as [Springs](#springs) describes. |
+| `friction` | number | `0` | The most torque that holds a hinge, or the most force that holds a slider, in world units, while its `motor` is off or pulls toward a position, beside the spring of that motor. A motor in the state `'velocity'` takes its place. |
 | `restLength` | number | `0` | The rest length of a distance joint, which is not negative. Zero keeps the distance between its anchors. |
 | `collideConnected` | boolean | `false` | Lets the two bodies keep colliding with each other. |
 | `enabled` | boolean | `true` | Whether the joint holds its bodies, as [Letting go and holding again](#letting-go-and-holding-again) describes. |
@@ -2688,6 +2689,7 @@ print(link.valid)
 | `angle` | number | read | The angle of a hinge from the pose at creation, in radians. |
 | `position` | number | read | The position of a slider along its axis, in world units. |
 | `length` | number | read | The distance between the anchors of a distance joint. |
+| `friction` | number | read and write | The option `friction` of a hinge or a slider. A friction below zero raises `The friction of a 2D joint must be a finite number of zero or more.`. |
 | `restLength` | number | read and write | The option `restLength` of a distance joint, which raises its error, also for 0. A spring whose rest length lies past a limit rests on that limit. |
 | `lower`, `upper` | number | read | The limits of a hinge, a slider, a wheel or a distance joint, which [`joint:setLimits`](#jointsetlimitslower-upper) changes. |
 | `motor` | table | read and write | The option `motor` of a hinge, a slider, a wheel, a distance joint, a target joint or a motor joint. |
@@ -5012,6 +5014,8 @@ Invalid input raises Lua errors with these messages.
 | `Only compounds have children.` | The property `shape.children` was read on another kind of shape. |
 | `A joint needs live bodies of this world, and two different ones when it has a second body.` | A body of a joint, or an end body of a rope, is destroyed, belongs to another world or is given twice. |
 | `A filter joint needs a second body.` | The method `world:addJoint()` got a filter joint to the world. |
+| `The friction of a 2D joint must be a finite number of zero or more.` | A joint got a `friction` out of range. |
+| `Only hinges and sliders have a friction.` | The option or the property `friction` went to a joint of another type. |
 | `A distance joint needs a rest length of at least 0.005 meters.` | A distance joint has no `restLength` and anchors in about the same place, or a `restLength` that is negative or too short. |
 | `A 2D joint takes both of its limits or neither.` | The method `world:addJoint()` got `lower` without `upper` or `upper` without `lower`. |
 | `Only hinges, sliders, wheels and distance joints take limits.` | The method `world:addJoint()` got limits for a joint type without them. |

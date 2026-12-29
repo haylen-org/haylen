@@ -161,7 +161,55 @@ std::uint64_t Joints2D::add(Simulation2D& simulation, Joint2D::Type type, std::u
     }
     }
 
-    return b2StoreJointId(joint);
+    const std::uint64_t id = b2StoreJointId(joint);
+    if (options.friction > 0.0F) {
+        setDrive(simulation, id, readDrive(joint), options.friction / (type == Joint2D::Type::Hinge ? scale * scale : scale));
+    }
+
+    return id;
+}
+
+Joints2D::Drive Joints2D::readDrive(b2JointId joint) {
+    if (b2Joint_GetType(joint) == b2_revoluteJoint) {
+        return {.on = b2RevoluteJoint_IsMotorEnabled(joint), .speed = b2RevoluteJoint_GetTargetMotorSpeed(joint), .strength = b2RevoluteJoint_GetMaxMotorTorque(joint)};
+    }
+
+    return {.on = b2PrismaticJoint_IsMotorEnabled(joint), .speed = b2PrismaticJoint_GetTargetMotorSpeed(joint), .strength = b2PrismaticJoint_GetMaxMotorForce(joint)};
+}
+
+void Joints2D::writeDrive(b2JointId joint, const Drive& drive) {
+    if (b2Joint_GetType(joint) == b2_revoluteJoint) {
+        b2RevoluteJoint_EnableMotor(joint, drive.on);
+        b2RevoluteJoint_SetTargetMotorSpeed(joint, drive.speed);
+        b2RevoluteJoint_SetMaxMotorTorque(joint, drive.strength);
+        return;
+    }
+
+    b2PrismaticJoint_EnableMotor(joint, drive.on);
+    b2PrismaticJoint_SetTargetMotorSpeed(joint, drive.speed);
+    b2PrismaticJoint_SetMaxMotorForce(joint, drive.strength);
+}
+
+Joints2D::Drive Joints2D::getDrive(const Simulation2D& simulation, std::uint64_t id) {
+    const Friction* friction = simulation.findFriction(id);
+    return friction != nullptr ? Drive{.on = friction->drives != 0U, .speed = friction->speed, .strength = friction->strength} : readDrive(b2LoadJointId(id));
+}
+
+float Joints2D::getFriction(const Simulation2D& simulation, std::uint64_t id) noexcept {
+    const Friction* friction = simulation.findFriction(id);
+    return friction != nullptr ? friction->most : 0.0F;
+}
+
+// The motor of Box2D drives at the velocity of the app while its motor does, and holds the joint with the friction otherwise, while the spring of the joint works beside it either way.
+void Joints2D::setDrive(Simulation2D& simulation, std::uint64_t id, const Drive& drive, float friction) {
+    if (friction <= 0.0F) {
+        simulation.forgetFriction(id);
+        writeDrive(b2LoadJointId(id), drive);
+        return;
+    }
+
+    simulation.keepFriction({.joint = id, .most = friction, .speed = drive.speed, .strength = drive.strength, .drives = drive.on ? 1U : 0U});
+    writeDrive(b2LoadJointId(id), drive.on ? drive : Drive{.on = true, .strength = friction});
 }
 
 // A share of the pull of a target joint at the radius of gyration of its body, the distance at which the mass of the body turns as it does.
@@ -242,6 +290,8 @@ float Joints2D::getValue(const Simulation2D& simulation, std::uint64_t id, Joint
         return (type == Joint2D::Type::Slider ? b2PrismaticJoint_GetCurrentMotorForce(joint) : b2DistanceJoint_GetCurrentMotorForce(joint)) * scale;
     case JointValue::MotorTorque:
         return (type == Joint2D::Type::Hinge ? b2RevoluteJoint_GetCurrentMotorTorque(joint) : b2WheelJoint_GetCurrentMotorTorque(joint)) * scale * scale;
+    case JointValue::Friction:
+        return getFriction(simulation, id) * (type == Joint2D::Type::Hinge ? scale * scale : scale);
     case JointValue::AngularOffset: {
         const b2Rot rotation = b2Joint_GetLocalFrameA(joint).q;
         return math::Math::atan2(rotation.s, rotation.c);
@@ -263,6 +313,9 @@ void Joints2D::setValue(Simulation2D& simulation, std::uint64_t id, JointValue w
         break;
     case JointValue::RestLength:
         b2DistanceJoint_SetRestLength(joint, value / scale);
+        break;
+    case JointValue::Friction:
+        setDrive(simulation, id, getDrive(simulation, id), value / (getType(simulation, id) == Joint2D::Type::Hinge ? scale * scale : scale));
         break;
     case JointValue::AngularOffset:
         b2Joint_SetLocalFrameA(joint, {.p = b2Joint_GetLocalFrameA(joint).p, .q = {.c = math::Math::cos(value), .s = math::Math::sin(value)}});
@@ -382,19 +435,22 @@ Joint2D::Motor Joints2D::getMotor(const Simulation2D& simulation, std::uint64_t 
     const b2JointId joint = b2LoadJointId(id);
     const float scale = simulation.getScale();
     Joint2D::Motor motor;
+    Drive drive;
     switch (getType(simulation, id)) {
     case Joint2D::Type::Hinge:
-        motor.state = b2RevoluteJoint_IsMotorEnabled(joint) ? Joint2D::MotorState::Velocity : b2RevoluteJoint_IsSpringEnabled(joint) ? Joint2D::MotorState::Position : Joint2D::MotorState::Off;
-        motor.targetVelocity = b2RevoluteJoint_GetTargetMotorSpeed(joint);
+        drive = getDrive(simulation, id);
+        motor.state = drive.on ? Joint2D::MotorState::Velocity : b2RevoluteJoint_IsSpringEnabled(joint) ? Joint2D::MotorState::Position : Joint2D::MotorState::Off;
+        motor.targetVelocity = drive.speed;
         motor.targetPosition = b2RevoluteJoint_GetTargetAngle(joint);
-        motor.maxTorque = fromBox2D(b2RevoluteJoint_GetMaxMotorTorque(joint), scale * scale);
+        motor.maxTorque = fromBox2D(drive.strength, scale * scale);
         motor.spring = {.frequency = b2RevoluteJoint_GetSpringHertz(joint), .damping = b2RevoluteJoint_GetSpringDampingRatio(joint)};
         break;
     case Joint2D::Type::Slider:
-        motor.state = b2PrismaticJoint_IsMotorEnabled(joint) ? Joint2D::MotorState::Velocity : b2PrismaticJoint_IsSpringEnabled(joint) ? Joint2D::MotorState::Position : Joint2D::MotorState::Off;
-        motor.targetVelocity = b2PrismaticJoint_GetTargetMotorSpeed(joint) * scale;
+        drive = getDrive(simulation, id);
+        motor.state = drive.on ? Joint2D::MotorState::Velocity : b2PrismaticJoint_IsSpringEnabled(joint) ? Joint2D::MotorState::Position : Joint2D::MotorState::Off;
+        motor.targetVelocity = drive.speed * scale;
         motor.targetPosition = b2PrismaticJoint_GetTargetTranslation(joint) * scale;
-        motor.maxForce = fromBox2D(b2PrismaticJoint_GetMaxMotorForce(joint), scale);
+        motor.maxForce = fromBox2D(drive.strength, scale);
         motor.spring = {.frequency = b2PrismaticJoint_GetSpringHertz(joint), .damping = b2PrismaticJoint_GetSpringDampingRatio(joint)};
         break;
     case Joint2D::Type::Wheel:
@@ -423,18 +479,14 @@ void Joints2D::setMotor(Simulation2D& simulation, std::uint64_t id, const Joint2
     const bool position = value.state == Joint2D::MotorState::Position;
     switch (getType(simulation, id)) {
     case Joint2D::Type::Hinge:
-        b2RevoluteJoint_EnableMotor(joint, velocity);
-        b2RevoluteJoint_SetTargetMotorSpeed(joint, value.targetVelocity);
-        b2RevoluteJoint_SetMaxMotorTorque(joint, toBox2D(value.maxTorque, scale * scale));
+        setDrive(simulation, id, {.on = velocity, .speed = value.targetVelocity, .strength = toBox2D(value.maxTorque, scale * scale)}, getFriction(simulation, id));
         b2RevoluteJoint_EnableSpring(joint, position);
         b2RevoluteJoint_SetSpringHertz(joint, value.spring.frequency);
         b2RevoluteJoint_SetSpringDampingRatio(joint, value.spring.damping);
         b2RevoluteJoint_SetTargetAngle(joint, value.targetPosition);
         break;
     case Joint2D::Type::Slider:
-        b2PrismaticJoint_EnableMotor(joint, velocity);
-        b2PrismaticJoint_SetTargetMotorSpeed(joint, value.targetVelocity / scale);
-        b2PrismaticJoint_SetMaxMotorForce(joint, toBox2D(value.maxForce, scale));
+        setDrive(simulation, id, {.on = velocity, .speed = value.targetVelocity / scale, .strength = toBox2D(value.maxForce, scale)}, getFriction(simulation, id));
         b2PrismaticJoint_EnableSpring(joint, position);
         b2PrismaticJoint_SetSpringHertz(joint, value.spring.frequency);
         b2PrismaticJoint_SetSpringDampingRatio(joint, value.spring.damping);

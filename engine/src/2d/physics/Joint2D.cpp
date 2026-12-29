@@ -38,6 +38,7 @@ void Joint2D::describe(core::TypeBuilder<Joint2D>& type) {
     type.property<&Joint2D::getUpper>("upper");
     type.property<&Joint2D::getMotorForce>("motorForce");
     type.property<&Joint2D::getMotorTorque>("motorTorque");
+    type.property<&Joint2D::getFriction, &Joint2D::setFriction>("friction", {.flags = animated});
     type.property<&Joint2D::getRestLength, &Joint2D::setRestLength>("restLength", {.flags = animated});
     type.property<&Joint2D::getLinearOffset, &Joint2D::setLinearOffset>("linearOffset", {.flags = animated});
     type.property<&Joint2D::getAngularOffset, &Joint2D::setAngularOffset>("angularOffset", {.flags = animated, .unit = "radians"});
@@ -222,6 +223,16 @@ void Joint2D::setSpring(const Spring& value) {
     PhysicsWorld2D& owner = checkedWorld({Type::Fixed, Type::Distance, Type::Wheel, Type::Target, Type::Motor}, "Only fixed, distance, wheel, target and motor joints have a spring.");
     JointValidator2D::checkSpring(value);
     owner.changeSimulation().setJointSpring(id, value);
+}
+
+float Joint2D::getFriction() const {
+    return checkedWorld({Type::Hinge, Type::Slider}, "Only hinges and sliders have a friction.").getSimulation().getJointValue(id, Simulation2D::JointValue::Friction);
+}
+
+void Joint2D::setFriction(float value) {
+    PhysicsWorld2D& owner = checkedWorld({Type::Hinge, Type::Slider}, "Only hinges and sliders have a friction.");
+    JointValidator2D::checkFriction(value);
+    owner.changeSimulation().setJointValue(id, Simulation2D::JointValue::Friction, value);
 }
 
 float Joint2D::getRestLength() const {

@@ -56,6 +56,8 @@ float Joints2DService::getValue(HaylenHandle world, HaylenHandle joint, Simulati
             return asked.getMotorForce();
         case Value::MotorTorque:
             return asked.getMotorTorque();
+        case Value::Friction:
+            return asked.getFriction();
         case Value::AngularOffset:
             break;
         }
@@ -77,8 +79,11 @@ void Joints2DService::setValue(HaylenHandle world, HaylenHandle joint, Simulatio
     case Value::AngularOffset:
         change(world, joint, [value](Joint2D& changed) { changed.setAngularOffset(value); });
         return;
+    case Value::Friction:
+        change(world, joint, [value](Joint2D& changed) { changed.setFriction(value); });
+        return;
     default:
-        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The number \"{}\" of a 2D joint only reads. Set \"restLength\" or \"angularOffset\", and both limits together through \"setLimits\".", core::EnumNames<Value>::name(which)));
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The number \"{}\" of a 2D joint only reads. Set \"restLength\", \"angularOffset\" or \"friction\", and both limits together through \"setLimits\".", core::EnumNames<Value>::name(which)));
     }
 }
 
@@ -143,7 +148,7 @@ void Joints2DService::setConstraintSpring(HaylenHandle world, HaylenHandle joint
 
 // A field that stays zero takes the default of the engine, besides the axis, which only sliders and wheels read and which they refuse at zero.
 Joint2D::Options Joints2DService::toOptions(PhysicsWorld2D&, const Joints2DClient::Options& options) const {
-    Joint2D::Options made{.point = options.point, .axis = options.axis, .spring = ContractTypes2D::fromContract(options.spring), .restLength = options.restLength, .collideConnected = options.collideConnected, .enabled = !options.disabled};
+    Joint2D::Options made{.point = options.point, .axis = options.axis, .friction = options.friction, .spring = ContractTypes2D::fromContract(options.spring), .restLength = options.restLength, .collideConnected = options.collideConnected, .enabled = !options.disabled};
     if (options.hasSecondPoint) {
         made.secondPoint = options.secondPoint;
     }

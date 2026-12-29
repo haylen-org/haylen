@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `cf899af8c8c0d71d6eb7aca0e3efcaec05102dfe284c0c5371eaf1796aa4c4a1`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `b988c61ca98dc4c184e913708d6db19b6932cecf9b9a4189cfc0fde775c5696e`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,7 @@ class Joints2DClient final {
         bool hasMotor{};
         Simulation2DClient::Motor motor{};
         Simulation2DClient::Spring spring{};
+        float friction{};
         float restLength{};
         bool collideConnected{};
         bool disabled{};
@@ -58,6 +59,7 @@ class Joints2DClient final {
             result.hasMotor = value.hasMotor;
             result.motor = Simulation2DClient::Motor::toC(value.motor);
             result.spring = Simulation2DClient::Spring::toC(value.spring);
+            result.friction = value.friction;
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
             result.disabled = value.disabled;
@@ -80,6 +82,7 @@ class Joints2DClient final {
             result.hasMotor = value.hasMotor;
             result.motor = Simulation2DClient::Motor::fromC(value.motor);
             result.spring = Simulation2DClient::Spring::fromC(value.spring);
+            result.friction = value.friction;
             result.restLength = value.restLength;
             result.collideConnected = value.collideConnected;
             result.disabled = value.disabled;

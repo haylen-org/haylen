@@ -125,6 +125,10 @@ class Joint2D final {
     [[nodiscard]] Motor getMotor() const;
     void setMotor(const Motor& value);
 
+    // The friction that holds a hinge with up to that torque or a slider with up to that force, in world units, while its motor is off or pulls toward a position, beside the spring of that motor. A motor of velocity takes its place. Throws `std::invalid_argument` for a friction that is negative or not finite.
+    [[nodiscard]] float getFriction() const;
+    void setFriction(float value);
+
     // The force or torque the motor used in the last step, of sliders and distance joints and of hinges and wheels.
     [[nodiscard]] float getMotorForce() const;
     [[nodiscard]] float getMotorTorque() const;
@@ -167,7 +171,7 @@ class Joint2D final {
     std::uint64_t id = 0;
 };
 
-// Every point and axis is in world space as the bodies stand when the joint is made, and the second point of a joint that names none is the first one. The angles, positions, limits and motors measure the second body against the first, and the body against the world in a joint to the world, whose point goes with the body and whose second point stays in the world. The axis is the axis of a slider and of the suspension of a wheel. Limits come both or neither: unset limits leave a hinge, a slider and a wheel free and keep a distance joint at its rest length, which is the distance between its points unless `restLength` gives one, while set limits let a distance joint move between them. A target joint pulls toward its second point, with 4 hertz, a damping ratio of 1 and enough force to accelerate its body at a thousand meters per second squared unless its spring and motor set them, and a motor joint drives the second body on a spring of 10 hertz and a damping ratio of 1 unless its spring sets one, toward the offset and angle it has from the first when made. A joint with a break force or torque is destroyed by the first step that loads it past one of them in a sub-step, and the world records the break.
+// Every point and axis is in world space as the bodies stand when the joint is made, and the second point of a joint that names none is the first one. The angles, positions, limits and motors measure the second body against the first, and the body against the world in a joint to the world, whose point goes with the body and whose second point stays in the world. The axis is the axis of a slider and of the suspension of a wheel. Limits come both or neither: unset limits leave a hinge, a slider and a wheel free and keep a distance joint at its rest length, which is the distance between its points unless `restLength` gives one, while set limits let a distance joint move between them. A target joint pulls toward its second point, with 4 hertz, a damping ratio of 1 and enough force to accelerate its body at a thousand meters per second squared unless its spring and motor set them, and a motor joint drives the second body on a spring of 10 hertz and a damping ratio of 1 unless its spring sets one, toward the offset and angle it has from the first when made. A joint with a break force or torque is destroyed by the first step that loads it past one of them in a sub-step, and the world records the break. The friction holds a hinge or a slider as `setFriction` does.
 struct Joint2D::Options {
     math::Vec2 point{};
     std::optional<math::Vec2> secondPoint{};
@@ -175,6 +179,7 @@ struct Joint2D::Options {
     std::optional<float> lower{};
     std::optional<float> upper{};
     Motor motor{};
+    float friction = 0.0F;
     Spring spring{};
     float restLength = 0.0F;
     bool collideConnected = false;
