@@ -81,6 +81,9 @@ class Jni final {
     static bool clearException(JNIEnv& env);
 
   private:
+    // Linux keeps the name of a thread in 16 bytes, the last one of which ends it.
+    static constexpr std::size_t kThreadNameSize = 16;
+
     static void detachThread(void* env);
 
     JavaVM& vm;
