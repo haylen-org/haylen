@@ -44,7 +44,7 @@ class SceneBinding final {
     static constexpr std::string_view kDefaultEffect = "fade";
     static constexpr std::array<std::string_view, 1> kPreloadOptions{"parameters"};
     static constexpr std::array<std::string_view, 7> kTransitionFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion"};
-    static constexpr std::array<std::string_view, 13> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "parameters", "loading", "loadingDelay", "minimumLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
+    static constexpr std::array<std::string_view, 13> kChangeFields{"duration", "effect", "direction", "color", "ease", "blockInput", "reducedMotion", "parameters", "loading", "loadingDelay", "minLoadingTime", "loadingFadeOut", "unloadBeforeLoad"};
 
     [[nodiscard]] static haylen::scenes::ScenesClient getClient(lua_State* L);
     static void readTransition(lua_State* L, int index, const std::optional<lua::Options>& fields, Request& request);

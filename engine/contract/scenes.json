@@ -786,7 +786,7 @@
               "documentation": "The seconds the load runs before the view shows."
             },
             {
-              "name": "minimumTime",
+              "name": "minTime",
               "type": "f32",
               "documentation": "The seconds the view stays once it shows."
             },

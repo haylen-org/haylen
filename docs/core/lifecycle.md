@@ -749,7 +749,7 @@ The fade and the other effects that show one scene at a time work in three phase
 This timeline shows a `replace` with a fade and a loading view.
 
 ```text
-scene.replace(game, {duration = 1, loading = view, loadingDelay = 0.2, minimumLoadingTime = 0.5})
+scene.replace(game, {duration = 1, loading = view, loadingDelay = 0.2, minLoadingTime = 0.5})
 
   time   menu (on top)              game (next)                  screen                          events
   ----   -------------------------  ---------------------------  ------------------------------  -----------------------------------------

@@ -578,7 +578,7 @@ TEST_F(SceneManagerTest, ShowsTheLoadingViewAfterItsDelayForItsMinimumTime) {
     auto view = std::make_shared<RecordingView>(log);
     auto game = std::make_shared<test::RecordingScene>("game", log);
     game->loadMode = test::RecordingScene::Load::Deferred;
-    scenes.replace(game, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = view, .loadingDelay = 0.2F, .minimumLoadingTime = 0.5F});
+    scenes.replace(game, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = view, .loadingDelay = 0.2F, .minLoadingTime = 0.5F});
     fixture.frames(4, 0.125);
     fixture.frames(1, 0.125);
     EXPECT_FALSE(scenes.isLoadingViewShown());
@@ -745,7 +745,7 @@ TEST_F(SceneManagerTest, FailedLoadsRestoreWhatIsLeftOnTheStack) {
         event.consume();
     }));
     // clang-format on
-    scenes.push(shop, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = view, .minimumLoadingTime = 5.0F});
+    scenes.push(shop, {.transition = graphics2d::SceneTransition2D::fade(0.5F), .loading = view, .minLoadingTime = 5.0F});
     fixture.frames(5, 0.125);
     EXPECT_EQ(menu->getState(), Scene::State::Covered);
     EXPECT_TRUE(scenes.isLoadingViewShown());

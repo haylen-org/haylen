@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 581 of the contract.
+The engine follows version 582 of the contract.
 
 ## The context ai
 
@@ -20252,7 +20252,7 @@ How the next scene of a push or a replace loads, which a caller chains to its ch
 | --- | --- | --- |
 | `view` | `taken object<LoadingView> or none` | The view that shows while the next scene loads, or none for a change that shows the covered frame of the transition or the current scenes. |
 | `delay` | `f32` | The seconds the load runs before the view shows. |
-| `minimumTime` | `f32` | The seconds the view stays once it shows. |
+| `minTime` | `f32` | The seconds the view stays once it shows. |
 | `fadeOut` | `f32` | The seconds the view takes to fade out into the covered frame of an effect that covers the screen, where 0 removes it at once. |
 | `unloadBeforeLoad` | `bool` | Whether the replaced scene exits and unloads at full cover of an effect that covers the screen before the next scene loads, for a lower peak of memory, instead of staying until the next scene loaded. |
 

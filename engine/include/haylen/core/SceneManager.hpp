@@ -65,10 +65,10 @@ class SceneManager final {
         // Reaches the load and enter hooks of the next scene.
         Variant parameters{};
 
-        // Shows while the next scene loads, once the load took longer than `loadingDelay`, and stays for at least `minimumLoadingTime` once it appears. Without a view the covered frame of the transition shows, or the current scenes.
+        // Shows while the next scene loads, once the load took longer than `loadingDelay`, and stays for at least `minLoadingTime` once it appears. Without a view the covered frame of the transition shows, or the current scenes.
         std::shared_ptr<LoadingView> loading{};
         float loadingDelay = 0.0F;
-        float minimumLoadingTime = 0.0F;
+        float minLoadingTime = 0.0F;
 
         // A view over the covered frame of an effect that covers the screen then fades out into it over this many seconds, where zero removes it at once.
         float loadingFadeOut = 0.25F;

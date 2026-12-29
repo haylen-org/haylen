@@ -475,7 +475,7 @@ TEST_F(TextTest, LaysTextOutOnce) {
     fixture.runLua("text = require('haylen.text')");
     EXPECT_EQ(lua("local laid = text.layout(font, 'Hi\\nyou', {size = 20}) local w, h = font:measure('Hi\\nyou', {size = 20}) return tostring(laid.width == w and laid.height == h and laid.size.x == w) .. ' ' .. laid.lineCount .. ' ' .. laid.characterCount .. ' ' .. tostring(laid.waitingForFonts)"), "true 2 5 false");
     EXPECT_EQ(lua("return text.layout(nil, 'Same', {size = 20}).width == text.layout(font, 'Same', {size = 20}).width"), "true");
-    EXPECT_EQ(lua("local laid = text.layout(font, 'Hi you', {size = 20, maxWidth = 5}) return tostring(laid.minimumWidth == text.layout(font, 'you', {size = 20}).minimumWidth) .. ' ' .. tostring(laid.minimumWidth > laid.width and laid.minimumWidth < text.layout(font, 'Hi you', {size = 20}).width)"), "true true");
+    EXPECT_EQ(lua("local laid = text.layout(font, 'Hi you', {size = 20, maxWidth = 5}) return tostring(laid.minWidth == text.layout(font, 'you', {size = 20}).minWidth) .. ' ' .. tostring(laid.minWidth > laid.width and laid.minWidth < text.layout(font, 'Hi you', {size = 20}).width)"), "true true");
     EXPECT_EQ(lua("laid = text.layout(graphics.newFontFamily({regular = assets.font('fonts/hebrew.ttf')}), 'שלום', {size = 24}) collectgarbage() collectgarbage() return laid.width > 0"), "true");
     EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawText(laid, 10, 10, {color = '#FF00FF00'})"), "nil");
     EXPECT_NE(lua("text.layout('font', 'x')").find("haylen.Font expected"), std::string::npos);

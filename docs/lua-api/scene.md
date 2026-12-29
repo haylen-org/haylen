@@ -97,11 +97,11 @@ Every change takes an optional table of options. The functions `pop`, `popTo` an
 | `parameters` | value | none | A value that reaches the `load` and `enter` hooks of the next scene, as [parameters](#parameters) describes. A preloaded scene keeps the `parameters` of its preload. |
 | `loading` | table | none | A [loading view](#loading-views) to show while the next scene loads. |
 | `loadingDelay` | number | `0` | The seconds the load must take before the loading view appears, so quick loads never flash it. |
-| `minimumLoadingTime` | number | `0` | The seconds the loading view stays once it appeared, even when the load ends earlier. |
+| `minLoadingTime` | number | `0` | The seconds the loading view stays once it appeared, even when the load ends earlier. |
 | `loadingFadeOut` | number | `0.25` | The seconds a loading view over the covered frame takes to fade out into it, once the load is done and the view stayed its minimum time. The value `0` takes the view away at once. |
 | `unloadBeforeLoad` | boolean | `true` | With an effect that covers the screen, the replaced scene exits and unloads at full cover, before the next scene loads, so less memory is in use at once. With `false`, the next scene starts loading when the transition starts, and the replaced scene stays loaded until the next scene loaded. |
 
-An unknown option raises `Unknown option "<key>".`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`. An unknown name of an effect, a direction or a `reducedMotion` raises the same message, such as `The option "effect" of "replace" is invalid: unknown value 'spin'.`. A `loading` that is not a table raises the same message, such as `The option "loading" of "push" is invalid: table expected, got number.`. A negative `loadingDelay`, `minimumLoadingTime` or `loadingFadeOut` raises `The loading delay, the minimum loading time and the loading fade-out cannot be negative.`.
+An unknown option raises `Unknown option "<key>".`. A value of the wrong type raises `The option "<key>" of "<function>" is invalid: <reason>.`. An unknown name of an effect, a direction or a `reducedMotion` raises the same message, such as `The option "effect" of "replace" is invalid: unknown value 'spin'.`. A `loading` that is not a table raises the same message, such as `The option "loading" of "push" is invalid: table expected, got number.`. A negative `loadingDelay`, `minLoadingTime` or `loadingFadeOut` raises `The loading delay, the minimum loading time and the loading fade-out cannot be negative.`.
 
 Transitions, loads and loading views run on real time, so neither the game pause nor the time scale slows them, as the [lifecycle guide](../core/lifecycle.md#scene-lifecycle) explains.
 
@@ -519,7 +519,7 @@ A loading view is a table that shows while the next scene of a change loads. Giv
 
 The progress is the table that [`scene.loadProgress`](#sceneloadprogressscene) returns, with its `value` from `0` to `1` and its `message`.
 
-The view appears once the load took longer than `loadingDelay`. With an effect that covers the screen, it shows over the covered frame. Before an effect that shows both scenes, or in a change without an effect, it shows over the current scenes. Once it appeared, it stays at least `minimumLoadingTime`. Over the covered frame, it then fades out over `loadingFadeOut` seconds. The engine fades everything the view draws, its GUIs included, so the view needs no fade of its own. Over the current scenes, it goes away at once. A failed load takes the view away at once too. The view exits right before the next scene enters.
+The view appears once the load took longer than `loadingDelay`. With an effect that covers the screen, it shows over the covered frame. Before an effect that shows both scenes, or in a change without an effect, it shows over the current scenes. Once it appeared, it stays at least `minLoadingTime`. Over the covered frame, it then fades out over `loadingFadeOut` seconds. The engine fades everything the view draws, its GUIs included, so the view needs no fade of its own. Over the current scenes, it goes away at once. A failed load takes the view away at once too. The view exits right before the next scene enters.
 
 The view draws like the top scene, before the engine plugins draw, such as the GUIs. It runs on real time, so it animates while the game is paused. Everything that it owns ends when it exits.
 
@@ -551,7 +551,7 @@ local world = {
 }
 
 scene.push({name = 'menu'})
-scene.replace(world, {duration = 0.6, loading = bar, loadingDelay = 0.2, minimumLoadingTime = 0.5, loadingFadeOut = 0.3})
+scene.replace(world, {duration = 0.6, loading = bar, loadingDelay = 0.2, minLoadingTime = 0.5, loadingFadeOut = 0.3})
 ```
 
 #### scene.loadingViewOpacity()
@@ -948,7 +948,7 @@ These messages come from the functions and methods of the module.
 | `The "processMode" must be "inherit", "pausable", "whenPaused", "always" or "disabled".` | The field `processMode` of a scene has another value. |
 | `Unknown option "<key>".` | An options table has a key that the function does not take. |
 | `The option "<key>" of "<function>" is invalid: <reason>.` | An option has a value of the wrong type, or an unknown name of an effect, a direction or a `reducedMotion`. |
-| `The loading delay, the minimum loading time and the loading fade-out cannot be negative.` | The option `loadingDelay`, `minimumLoadingTime` or `loadingFadeOut` is below `0`. |
+| `The loading delay, the minimum loading time and the loading fade-out cannot be negative.` | The option `loadingDelay`, `minLoadingTime` or `loadingFadeOut` is below `0`. |
 | `A custom transition effect takes no color or direction.` | A custom effect came with the option `color` or `direction`. |
 | `The transition effect must be the name of a built-in effect or a table with a "render" method.` | The option `effect` is neither a string nor a table. |
 | `Another transition effect already has the name "<name>". Give the effect another name.` | The name of `addEffect` belongs to another effect. |

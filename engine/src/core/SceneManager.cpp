@@ -88,7 +88,7 @@ void SceneManager::request(Change change) {
         throw std::invalid_argument("A scene transition with a duration needs an effect.");
     }
 
-    if (options.loadingDelay < 0.0F || options.minimumLoadingTime < 0.0F || options.loadingFadeOut < 0.0F) {
+    if (options.loadingDelay < 0.0F || options.minLoadingTime < 0.0F || options.loadingFadeOut < 0.0F) {
         throw std::invalid_argument("The loading delay, the minimum loading time and the loading fade-out cannot be negative.");
     }
 
@@ -787,7 +787,7 @@ bool SceneManager::waitForLoad(const std::shared_ptr<Change>& change, float delt
 
     // A view that appeared stays for its minimum time and then fades out into the covered frame, unless the load failed.
     if (change->viewShown && !change->failure) {
-        if (change->shown < change->options.minimumLoadingTime) {
+        if (change->shown < change->options.minLoadingTime) {
             change->blocked = true;
             return false;
         }

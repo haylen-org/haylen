@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `ba49126b99d8df60a156534204881d46e100e7e93323a7a87cfbd3d76fd553d9`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `7c5bf32073075ece49b5255579615797d5969c3b761f44b6a3eacea164608010`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -85,7 +85,7 @@ typedef struct HaylenScenesScenesLoading {
     HaylenStruct header;
     HaylenObject view;
     float delay;
-    float minimumTime;
+    float minTime;
     float fadeOut;
     bool unloadBeforeLoad;
 } HaylenScenesScenesLoading;

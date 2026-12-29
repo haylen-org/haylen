@@ -13,7 +13,7 @@ local Scenery = require('categories.effects.scenery')
 local Loading = haylen.class('Loading', SceneTest)
 
 Loading.code = [[
-scene.push(card, {effect = 'iris', duration = 0.8, loading = LoadingView('Isle of Tests'), loadingDelay = 0.2, minimumLoadingTime = 0.6})
+scene.push(card, {effect = 'iris', duration = 0.8, loading = LoadingView('Isle of Tests'), loadingDelay = 0.2, minLoadingTime = 0.6})
 haylen.spawn(function()
     if scene.preloadAsync(card, {parameters = 'preloaded'}):await() then scene.push(card, {effect = 'crossFade', duration = 0.5}) end
 end, {owner = self})
@@ -70,7 +70,7 @@ end
 -- The loading view appears when the load takes longer than the delay and stays at least its minimum time.
 function Loading:withView()
     if not scene.transitioning() then
-        scene.push(self:card('With a view'), {effect = 'iris', duration = 0.8, loading = LoadingView('Isle of Tests'), loadingDelay = 0.2, minimumLoadingTime = 0.6, parameters = 'A custom loading view'})
+        scene.push(self:card('With a view'), {effect = 'iris', duration = 0.8, loading = LoadingView('Isle of Tests'), loadingDelay = 0.2, minLoadingTime = 0.6, parameters = 'A custom loading view'})
         self:report('The loading view shows the progress the card reports')
     end
 end

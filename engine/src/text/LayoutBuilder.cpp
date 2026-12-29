@@ -72,7 +72,7 @@ void LayoutBuilder::Flow::clear() noexcept {
     emptyAscent = 0.0F;
     emptyDescent = 0.0F;
     naturalWidth = 0.0F;
-    minimumWidth = 0.0F;
+    minWidth = 0.0F;
 }
 
 void LayoutBuilder::Block::clear() noexcept {
@@ -82,7 +82,7 @@ void LayoutBuilder::Block::clear() noexcept {
     height = 0.0F;
     trailing = 0.0F;
     naturalWidth = 0.0F;
-    minimumWidth = 0.0F;
+    minWidth = 0.0F;
 }
 
 LayoutBuilder::Block& LayoutBuilder::Blocks::add() {
@@ -121,7 +121,7 @@ void LayoutBuilder::clear(Layout& laid) noexcept {
     laid.characters.clear();
     laid.lines.clear();
     laid.size = {};
-    laid.minimumWidth = 0.0F;
+    laid.minWidth = 0.0F;
     laid.lineCount = 0;
     laid.waitingForImages = false;
     laid.waitingForFonts = false;
@@ -657,7 +657,7 @@ void LayoutBuilder::keepLastWords(Flow& flow, float available) {
 // The narrowest width that keeps the count of lines, which halving the range between the widest unbreakable run and the available width finds. A run wider than the available width splits, so the search never goes past that width.
 void LayoutBuilder::evenLines(Flow& flow, float available) {
     const std::size_t count = flow.lines.size();
-    float narrow = std::min(flow.minimumWidth, available);
+    float narrow = std::min(flow.minWidth, available);
     float wide = available;
     for (int step = 0; step < kBalanceSteps; ++step) {
         const float middle = (narrow + wide) * 0.5F;
@@ -757,7 +757,7 @@ void LayoutBuilder::wrapLines(Flow& flow, float available, std::span<const std::
             if (isVisible(pieces[index])) {
                 visible = total;
                 visibleEnd = index + 1;
-                flow.minimumWidth = std::max(flow.minimumWidth, part);
+                flow.minWidth = std::max(flow.minWidth, part);
             }
         }
 
@@ -968,7 +968,7 @@ void LayoutBuilder::measureFlow(const RichTextDocument::Paragraph& paragraph, st
     block.height = std::max(linesHeight, dropCapBottom);
     block.trailing = linesHeight >= dropCapBottom ? (last.ascent + last.descent) * (options.lineSpacing - 1.0F) : 0.0F;
     block.naturalWidth = indent + flow.naturalWidth;
-    block.minimumWidth = indent + std::max(flow.minimumWidth, flow.dropCapShift);
+    block.minWidth = indent + std::max(flow.minWidth, flow.dropCapShift);
 }
 
 void LayoutBuilder::takeTallest(const Blocks& blocks) {
@@ -1008,7 +1008,7 @@ void LayoutBuilder::measureTable(const RichTextDocument::Paragraph& paragraph, f
         measureBlocks(cell.paragraphs, 0.0F, unbounded);
         for (const Block& measured : unbounded) {
             natural[index % columns] = std::max(natural[index % columns], measured.naturalWidth + padding);
-            minimum[index % columns] = std::max(minimum[index % columns], measured.minimumWidth + padding);
+            minimum[index % columns] = std::max(minimum[index % columns], measured.minWidth + padding);
 
             if (!firstRightToLeft && measured.paragraph->kind == RichTextDocument::Paragraph::Kind::Text) {
                 firstRightToLeft = measured.flow.rightToLeft;
@@ -1050,7 +1050,7 @@ void LayoutBuilder::measureTable(const RichTextDocument::Paragraph& paragraph, f
     block.paragraph = &paragraph;
     block.height = std::accumulate(laid.rows.begin(), laid.rows.end(), 0.0F);
     block.naturalWidth = indent + std::accumulate(laid.columns.begin(), laid.columns.end(), 0.0F);
-    block.minimumWidth = indent + minimumSum;
+    block.minWidth = indent + minimumSum;
     block.table = std::move(laid);
 }
 
@@ -1080,7 +1080,7 @@ void LayoutBuilder::build() {
     std::size_t glyphs = 0;
     std::size_t characters = 0;
     for (const Block& block : blocks) {
-        layout.minimumWidth = std::max(layout.minimumWidth, block.minimumWidth);
+        layout.minWidth = std::max(layout.minWidth, block.minWidth);
         layout.lineCount += block.table ? block.table->rows.size() : std::max<std::size_t>(block.flow.lines.size(), 1);
         glyphs += block.flow.glyphs.size();
         characters += block.flow.pieces.size() + block.flow.dropCap.size();

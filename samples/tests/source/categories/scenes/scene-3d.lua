@@ -72,7 +72,7 @@ function Scene3D:open()
     self.waited = 0
     self.village = Village(self)
     local options = self:transition()
-    options.loading, options.loadingDelay, options.minimumLoadingTime = LoadingView('Village'), 0, 0.8
+    options.loading, options.loadingDelay, options.minLoadingTime = LoadingView('Village'), 0, 0.8
     scene.push(self.village, options)
 end
 

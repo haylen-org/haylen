@@ -92,7 +92,7 @@ local kEvents = {
 }
 local kCode = [[
 events.on('transitionOutFinished', function(change) print(change.from, change.to) end, {owner = self})
-scene.push(room, {duration = 0.8, loading = view, loadingDelay = 0.1, minimumLoadingTime = 0.6})
+scene.push(room, {duration = 0.8, loading = view, loadingDelay = 0.1, minLoadingTime = 0.6})
 function room:load(context)
     context:progress(0.5, 'Building the room')
     timer.waitAsync(0.1):await()
@@ -206,7 +206,7 @@ end
 
 function Lifecycle:pushRoom()
     if not scene.transitioning() then
-        scene.push(Room(), {duration = 0.8, loading = loadingView, loadingDelay = 0.1, minimumLoadingTime = 0.6})
+        scene.push(Room(), {duration = 0.8, loading = loadingView, loadingDelay = 0.1, minLoadingTime = 0.6})
     end
 end
 

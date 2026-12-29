@@ -205,7 +205,7 @@ class ScenesTest : public ::testing::Test {
 
     // A loading that chains no view and unloads nothing before the load.
     [[nodiscard]] static ScenesClient::Loading quickLoading() {
-        return {.view = {}, .delay = 0.0F, .minimumTime = 0.0F, .fadeOut = 0.0F, .unloadBeforeLoad = false, .next = nullptr};
+        return {.view = {}, .delay = 0.0F, .minTime = 0.0F, .fadeOut = 0.0F, .unloadBeforeLoad = false, .next = nullptr};
     }
 
     // Returns what the service tells about a scene of a type of a plugin, with the texts of its own.

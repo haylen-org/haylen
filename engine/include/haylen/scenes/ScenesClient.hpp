@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `cb97fb1ff8d899a46c1237a2cba4337ac86df4e9eb7e0d6f9a138f1fe0593c51`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `5d2d775a0e0bf34f41f8d6637610aed6c8b3131c9ddcc36ebcf36cfd12aa236d`.
 #pragma once
 
 #include <cstdint>
@@ -104,7 +104,7 @@ class ScenesClient final {
 
         LoadingViewClient view{};
         float delay{};
-        float minimumTime{};
+        float minTime{};
         float fadeOut{};
         bool unloadBeforeLoad{};
         const HaylenStruct* next = nullptr;
@@ -115,7 +115,7 @@ class ScenesClient final {
             result.header.next = value.next;
             result.view = value.view.getObject();
             result.delay = value.delay;
-            result.minimumTime = value.minimumTime;
+            result.minTime = value.minTime;
             result.fadeOut = value.fadeOut;
             result.unloadBeforeLoad = value.unloadBeforeLoad;
             return result;
@@ -124,7 +124,7 @@ class ScenesClient final {
             Loading result;
             result.view = LoadingViewClient(value.view);
             result.delay = value.delay;
-            result.minimumTime = value.minimumTime;
+            result.minTime = value.minTime;
             result.fadeOut = value.fadeOut;
             result.unloadBeforeLoad = value.unloadBeforeLoad;
             result.next = value.header.next;

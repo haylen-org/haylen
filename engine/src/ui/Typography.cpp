@@ -41,7 +41,7 @@ math::Vec2 Typography::measure(Context& context, Theme::Font font, std::string_v
     }
 
     const std::shared_ptr<const text::Layout> laid = layout(context, font, text, getStyle(context, font, wrapWidth));
-    float width = wrapWidth > 0.0F ? laid->minimumWidth : 0.0F;
+    float width = wrapWidth > 0.0F ? laid->minWidth : 0.0F;
     for (const text::Layout::Line& line : laid->lines) {
         width = std::max(width, line.box.width);
     }

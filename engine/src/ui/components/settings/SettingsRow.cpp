@@ -45,7 +45,7 @@ SettingsRow::Split SettingsRow::shareWidth(LayoutContext& layout, float availabl
 
     float needed = Typography::measure(context, Theme::Font::Body, context.getText(label)).x;
     if (const std::string_view captionText = context.getText(caption); !captionText.empty()) {
-        needed = std::max(needed, std::ceil(Typography::layout(context, Theme::Font::Caption, captionText, Typography::getStyle(context, Theme::Font::Caption, column))->minimumWidth));
+        needed = std::max(needed, std::ceil(Typography::layout(context, Theme::Font::Caption, captionText, Typography::getStyle(context, Theme::Font::Caption, column))->minWidth));
     }
 
     const float left = std::floor(available - spacing - least);

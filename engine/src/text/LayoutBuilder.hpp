@@ -129,7 +129,7 @@ class LayoutBuilder final {
         float emptyAscent = 0.0F;
         float emptyDescent = 0.0F;
         float naturalWidth = 0.0F;
-        float minimumWidth = 0.0F;
+        float minWidth = 0.0F;
 
         // Empties the paragraph and keeps the room of its lists.
         void clear() noexcept;
@@ -174,7 +174,7 @@ class LayoutBuilder final {
         float height = 0.0F;
         float trailing = 0.0F;
         float naturalWidth = 0.0F;
-        float minimumWidth = 0.0F;
+        float minWidth = 0.0F;
 
         // Empties the block and keeps the room of the lists of its paragraph.
         void clear() noexcept;

@@ -62,8 +62,8 @@ int LayoutBinding::lineCount(lua_State* L) {
     return 1;
 }
 
-int LayoutBinding::minimumWidth(lua_State* L) {
-    lua::Stack::push(L, lua::Userdata::check<const haylen::text::Layout>(L, 1).minimumWidth);
+int LayoutBinding::minWidth(lua_State* L) {
+    lua::Stack::push(L, lua::Userdata::check<const haylen::text::Layout>(L, 1).minWidth);
     return 1;
 }
 
@@ -84,7 +84,7 @@ void LayoutBinding::install(lua_State* L) {
         .property("width", &lua::Binding::native<&width>)
         .property("height", &lua::Binding::native<&height>)
         .property("lineCount", &lua::Binding::native<&lineCount>)
-        .property("minimumWidth", &lua::Binding::native<&minimumWidth>)
+        .property("minWidth", &lua::Binding::native<&minWidth>)
         .property("characterCount", &lua::Binding::native<&characterCount>)
         .property("waitingForFonts", &lua::Binding::native<&waitingForFonts>)
         .install();

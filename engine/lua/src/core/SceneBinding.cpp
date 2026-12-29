@@ -118,14 +118,14 @@ void SceneBinding::readTransition(lua_State* L, int index, const std::optional<l
 
 void SceneBinding::readOptions(lua_State* L, int index, const std::optional<lua::Options>& fields, Request& request) {
     const haylen::core::SceneManager::Options defaults;
-    request.loading = {.view = {}, .delay = defaults.loadingDelay, .minimumTime = defaults.minimumLoadingTime, .fadeOut = defaults.loadingFadeOut, .unloadBeforeLoad = defaults.unloadBeforeLoad, .next = nullptr};
+    request.loading = {.view = {}, .delay = defaults.loadingDelay, .minTime = defaults.minLoadingTime, .fadeOut = defaults.loadingFadeOut, .unloadBeforeLoad = defaults.unloadBeforeLoad, .next = nullptr};
     readTransition(L, index, fields, request);
     if (!fields) {
         return;
     }
 
     fields->read("loadingDelay", request.loading.delay);
-    fields->read("minimumLoadingTime", request.loading.minimumTime);
+    fields->read("minLoadingTime", request.loading.minTime);
     fields->read("loadingFadeOut", request.loading.fadeOut);
     fields->read("unloadBeforeLoad", request.loading.unloadBeforeLoad);
 

@@ -144,7 +144,7 @@ end
 function classSelect:start()
     preferences.set('class', self.class.id)
     preferences.save()
-    self:leave(require('scenes.gameplay').new(self.class), {duration = 1, color = '#FF1B1E2B', loading = loadingView.new(self.class, self.backdrop), minimumLoadingTime = 1})
+    self:leave(require('scenes.gameplay').new(self.class), {duration = 1, color = '#FF1B1E2B', loading = loadingView.new(self.class, self.backdrop), minLoadingTime = 1})
 end
 
 function classSelect:update(dt)
