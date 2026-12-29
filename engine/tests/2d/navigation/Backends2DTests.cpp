@@ -111,8 +111,8 @@ class Backends2DTest : public ::testing::Test {
     [[nodiscard]] static SourceGeometry2D splitRoom() {
         SourceGeometry2D source;
         source.addBox({150.0F, 100.0F}, {150.0F, 100.0F});
-        source.addBox({150.0F, 35.0F}, {5.0F, 35.0F}, 0.0F, SourceGeometry2D::kNone);
-        source.addBox({150.0F, 165.0F}, {5.0F, 35.0F}, 0.0F, SourceGeometry2D::kNone);
+        source.addBox({150.0F, 35.0F}, {5.0F, 35.0F}, {.area = SourceGeometry2D::kNone});
+        source.addBox({150.0F, 165.0F}, {5.0F, 35.0F}, {.area = SourceGeometry2D::kNone});
         return source;
     }
 

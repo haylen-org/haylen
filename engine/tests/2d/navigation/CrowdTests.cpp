@@ -27,7 +27,7 @@ class Crowd2DTest : public ::testing::Test {
         SourceGeometry2D source;
         source.addBox({0.0F, 0.0F}, {700.0F, 700.0F});
         for (int pillar = 0; pillar < 5; ++pillar) {
-            source.addBox({0.0F, -360.0F + static_cast<float>(pillar) * 180.0F}, {15.0F, 15.0F}, 0.0F, SourceGeometry2D::kNone);
+            source.addBox({0.0F, -360.0F + static_cast<float>(pillar) * 180.0F}, {15.0F, 15.0F}, {.area = SourceGeometry2D::kNone});
         }
 
         NavMeshSettings2D settings;
@@ -155,7 +155,7 @@ TEST_F(Crowd2DTest, PushesOverlappingAgentsApartWithoutAvoidance) {
 TEST_F(Crowd2DTest, KeepsItsRadiusFromTheWallsAsItShortensItsPath) {
     SourceGeometry2D source;
     source.addBox({0.0F, 0.0F}, {400.0F, 300.0F});
-    source.addBox({0.0F, -150.0F}, {10.0F, 200.0F}, 0.0F, SourceGeometry2D::kNone);
+    source.addBox({0.0F, -150.0F}, {10.0F, 200.0F}, {.area = SourceGeometry2D::kNone});
     const NavMesh2D mesh = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, {});
     Crowd2D crowd(mesh, {.maxAgents = 1, .maxAgentRadius = 16.0F});
     const Crowd2D::AgentId id = crowd.addAgent({.position = {-200.0F, 0.0F}, .radius = 16.0F, .maxSpeed = 60.0F, .anticipateTurns = false});

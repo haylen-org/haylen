@@ -308,7 +308,7 @@ int NavGrid2DBinding::dijkstraMap(lua_State* L) {
     const std::vector<haylen::navigation2d::DijkstraMap2D::Source> sources = readSources(L, 2);
     const bool diagonal = readDiagonal(L, 3, {});
     haylen::navigation2d::DijkstraMap2D& map = pushOwned<haylen::navigation2d::DijkstraMap2D>(L, 1);
-    map.compute(grid, sources, diagonal);
+    map.compute(grid, sources, {.diagonal = diagonal});
     return 1;
 }
 
@@ -322,7 +322,7 @@ int NavGrid2DBinding::dijkstraMapAsync(lua_State* L) {
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    haylen::navigation2d::DijkstraMap2D::computeAsync(engine.getJobs(), snapshotOf(L), std::move(sources), diagonal, [promise, owner](haylen::core::Result<haylen::navigation2d::DijkstraMap2D> result) {
+    haylen::navigation2d::DijkstraMap2D::computeAsync(engine.getJobs(), snapshotOf(L), std::move(sources), {.diagonal = diagonal}, [promise, owner](haylen::core::Result<haylen::navigation2d::DijkstraMap2D> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on
@@ -337,7 +337,7 @@ int NavGrid2DBinding::flowField(lua_State* L) {
     const std::vector<haylen::navigation2d::NavGrid2D::Cell> goals = lua::Stack::read<std::vector<haylen::navigation2d::NavGrid2D::Cell>>(L, 2);
     const bool diagonal = readDiagonal(L, 3, {});
     haylen::navigation2d::FlowField2D& field = pushOwned<haylen::navigation2d::FlowField2D>(L, 1);
-    field.compute(grid, goals, diagonal);
+    field.compute(grid, goals, {.diagonal = diagonal});
     return 1;
 }
 
@@ -351,7 +351,7 @@ int NavGrid2DBinding::flowFieldAsync(lua_State* L) {
     const auto owner = std::make_shared<lua::Reference>(L, 1);
 
     // clang-format off
-    haylen::navigation2d::FlowField2D::computeAsync(engine.getJobs(), snapshotOf(L), std::move(goals), diagonal, [promise, owner](haylen::core::Result<haylen::navigation2d::FlowField2D> result) {
+    haylen::navigation2d::FlowField2D::computeAsync(engine.getJobs(), snapshotOf(L), std::move(goals), {.diagonal = diagonal}, [promise, owner](haylen::core::Result<haylen::navigation2d::FlowField2D> result) {
         settleOwned(promise, owner, std::move(result));
     });
     // clang-format on

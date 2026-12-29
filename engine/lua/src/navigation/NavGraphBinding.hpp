@@ -166,7 +166,7 @@ template <typename Scripted> int NavGraphBinding<Scripted>::closestPoint(lua_Sta
         fields.read("includeDisabled", includeDisabled);
     }
 
-    const std::optional<std::int64_t> id = check(L).getClosestPoint(lua::Stack::read<Position>(L, 2), includeDisabled);
+    const std::optional<std::int64_t> id = check(L).getClosestPoint(lua::Stack::read<Position>(L, 2), {.includeDisabled = includeDisabled});
     lua::Stack::push(L, id);
     return 1;
 }

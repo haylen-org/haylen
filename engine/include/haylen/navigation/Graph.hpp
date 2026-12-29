@@ -51,8 +51,16 @@ template <typename Vector> class Graph {
     // Fills `ids` with the id of every point in ascending order.
     void getPoints(std::vector<std::int64_t>& ids) const;
 
+    // Whether a search for a point also finds the points that are disabled.
+    struct PointQuery {
+        bool includeDisabled = false;
+    };
+
     // Returns the point closest to the position, where ties go to the smaller id, or nothing in an empty graph.
-    [[nodiscard]] std::optional<std::int64_t> getClosestPoint(Vector position, bool includeDisabled = false) const;
+    [[nodiscard]] std::optional<std::int64_t> getClosestPoint(Vector position) const {
+        return getClosestPoint(position, PointQuery{});
+    }
+    [[nodiscard]] std::optional<std::int64_t> getClosestPoint(Vector position, const PointQuery& query) const;
 
   private:
     friend class GraphSearch<Vector>;
@@ -223,12 +231,12 @@ template <typename Vector> void Graph<Vector>::getPoints(std::vector<std::int64_
     std::ranges::sort(ids);
 }
 
-template <typename Vector> std::optional<std::int64_t> Graph<Vector>::getClosestPoint(Vector position, bool includeDisabled) const {
+template <typename Vector> std::optional<std::int64_t> Graph<Vector>::getClosestPoint(Vector position, const PointQuery& query) const {
     std::optional<std::int64_t> closest;
     float closestDistance = std::numeric_limits<float>::infinity();
     for (const auto& [id, slot] : slots) {
         const Point& point = points[slot];
-        if (!point.enabled && !includeDisabled) {
+        if (!point.enabled && !query.includeDisabled) {
             continue;
         }
 

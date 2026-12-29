@@ -5,13 +5,13 @@
 
 namespace haylen::navigation2d {
 
-void FlowField2D::compute(const NavGrid2D& grid, std::span<const NavGrid2D::Cell> goals, bool diagonal) {
+void FlowField2D::compute(const NavGrid2D& grid, std::span<const NavGrid2D::Cell> goals, const Options& options) {
     sources.clear();
     for (const NavGrid2D::Cell goal : goals) {
         sources.push_back({.cell = goal});
     }
 
-    distances.compute(grid, sources, diagonal);
+    distances.compute(grid, sources, options);
 
     next.assign(grid.getCellCount(), -1);
     for (std::size_t index = 0; index < next.size(); ++index) {
@@ -21,11 +21,11 @@ void FlowField2D::compute(const NavGrid2D& grid, std::span<const NavGrid2D::Cell
     }
 }
 
-core::TaskHandle FlowField2D::computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<NavGrid2D::Cell> goals, bool diagonal, FieldCallback callback, core::Lifetime owner) {
+core::TaskHandle FlowField2D::computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<NavGrid2D::Cell> goals, const Options& options, FieldCallback callback, core::Lifetime owner) {
     // clang-format off
-    return jobs.run([grid = std::move(grid), goals = std::move(goals), diagonal] {
+    return jobs.run([grid = std::move(grid), goals = std::move(goals), options] {
         FlowField2D field;
-        field.compute(*grid, goals, diagonal);
+        field.compute(*grid, goals, options);
         return field;
     }, std::move(callback), {.owner = std::move(owner)});
     // clang-format on

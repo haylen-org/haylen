@@ -12,23 +12,21 @@
 
 namespace haylen::lighting2d {
 
+const Light2D::Query Light2D::kDefaultQuery{};
+
 float Light2D::falloff(float distance) noexcept {
     const float strength = 1.0F - math::Math::smoothstep(0.0F, 1.0F, distance);
     return strength * strength;
 }
 
-math::Color Light2D::illuminate(math::Color ambient, std::span<const Light2D> lights, math::Vec2 point, std::uint8_t lightMask, int layer) noexcept {
-    return ShadowMap2D::illuminate(ambient, lights, {}, point, lightMask, layer);
-}
-
-math::Color Light2D::illuminate(math::Color ambient, std::span<const Light2D> lights, std::span<const Occluder2D> occluders, math::Vec2 point, std::uint8_t lightMask, int layer) {
+math::Color Light2D::illuminate(math::Color ambient, std::span<const Light2D> lights, math::Vec2 point, const Query& query) {
     std::vector<ShadowMap2D::Segment> segments;
-    for (const Occluder2D& occluder : occluders) {
+    for (const Occluder2D& occluder : query.occluders) {
         occluder.validate();
         ShadowMap2D::appendSegments(occluder, segments);
     }
 
-    return ShadowMap2D::illuminate(ambient, lights, segments, point, lightMask, layer);
+    return ShadowMap2D::illuminate(ambient, lights, segments, point, query.lightMask, query.layer);
 }
 
 void Light2D::validate() const {

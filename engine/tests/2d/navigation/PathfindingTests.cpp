@@ -463,7 +463,7 @@ TEST(Graph2DTest, FindsPathsThroughEnabledWaypoints) {
     graph.getNeighbors(1, neighbors);
     EXPECT_EQ(neighbors, (std::vector<std::int64_t>{2, 4, 5}));
     EXPECT_EQ(graph.getClosestPoint({60.0F, 60.0F}), 3);
-    EXPECT_EQ(graph.getClosestPoint({60.0F, 60.0F}, true), 5);
+    EXPECT_EQ(graph.getClosestPoint({60.0F, 60.0F}, {.includeDisabled = true}), 5);
 
     EXPECT_TRUE(graph.removePoint(4));
     EXPECT_FALSE(graph.removePoint(4));

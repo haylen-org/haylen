@@ -158,16 +158,17 @@ TEST(Light2DTest, CombinesBlendModesInDrawOrderBeyondOne) {
 // A shadowed point gets the shadow color by its alpha, and a mixed light mixes that much less.
 TEST(Light2DTest, LeavesTheShadowColorBehindOccluders) {
     const std::vector<Occluder2D> walls{{.points = {{50.0F, -20.0F}, {50.0F, 20.0F}}, .closed = false}};
+    const std::vector<Occluder2D> broken{{.points = {{0.0F, 0.0F}}}};
     const math::Vec2 behind{80.0F, 0.0F};
     Light2D light{.type = Light2D::Type::Directional, .castsShadows = true, .shadowColor = {0.2F, 0.2F, 0.2F, 0.5F}};
-    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, walls, {20.0F, 0.0F}).r, 1.0F);
-    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, walls, behind).r, 0.6F);
+    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, {20.0F, 0.0F}, {.occluders = walls}).r, 1.0F);
+    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, behind, {.occluders = walls}).r, 0.6F);
 
     light.blend = Light2D::Blend::Mix;
-    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, walls, behind).r, 0.5F);
+    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, behind, {.occluders = walls}).r, 0.5F);
     light.castsShadows = false;
-    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, walls, behind).r, 1.0F);
-    EXPECT_THROW(static_cast<void>(Light2D::illuminate(math::Color::black(), std::vector{light}, std::vector<Occluder2D>{{.points = {{0.0F, 0.0F}}}}, behind)), std::invalid_argument);
+    EXPECT_FLOAT_EQ(Light2D::illuminate(math::Color::black(), std::vector{light}, behind, {.occluders = walls}).r, 1.0F);
+    EXPECT_THROW(static_cast<void>(Light2D::illuminate(math::Color::black(), std::vector{light}, behind, {.occluders = broken})), std::invalid_argument);
 }
 
 TEST(Light2DTest, KeepsTheBrighterChannelWithTheMaximumBlend) {
@@ -199,8 +200,8 @@ TEST(Light2DTest, ReachesDrawsByLightMaskAndLayerRange) {
 
     const haylen::math::Color ambient = haylen::math::Color::black();
     const std::vector<Light2D> lights{light};
-    EXPECT_FLOAT_EQ(Light2D::illuminate(ambient, lights, {}, 0b0010, 0).r, 1.0F);
-    EXPECT_FLOAT_EQ(Light2D::illuminate(ambient, lights, {}, 0b0001, 0).r, 0.0F);
+    EXPECT_FLOAT_EQ(Light2D::illuminate(ambient, lights, {}, {.lightMask = 0b0010}).r, 1.0F);
+    EXPECT_FLOAT_EQ(Light2D::illuminate(ambient, lights, {}, {.lightMask = 0b0001}).r, 0.0F);
 }
 
 TEST_F(ShadowMap2DTest, ShadowsWhatLiesBehindOccludersOfPointLights) {

@@ -36,13 +36,19 @@ class SourceGeometry2D final {
     // The farthest a point lies from the origin on each axis, so the squares of the distances of a mesh stay within floats.
     static constexpr float kMaxCoordinate = 1.0e12F;
 
+    // How a box turns around its center, in radians, and the area of its ground.
+    struct BoxOptions {
+        float rotation = 0.0F;
+        std::string_view area = kGround;
+    };
+
     SourceGeometry2D();
 
     // Throws `std::invalid_argument` for an outline of fewer than three points or with a point that is not finite or lies too far away.
     void addPolygon(std::span<const math::Vec2> outline, std::string_view area = kGround);
 
-    // These add a box around its center with its half extents turned by radians, and a circle as a polygon of 16 sides around it.
-    void addBox(math::Vec2 center, math::Vec2 halfExtents, float rotation = 0.0F, std::string_view area = kGround);
+    // These add a box around its center with its half extents, and a circle as a polygon of 16 sides around it.
+    void addBox(math::Vec2 center, math::Vec2 halfExtents, const BoxOptions& options = kDefaultBoxOptions);
     void addCircle(const math::Circle2D& circle, std::string_view area = kGround);
 
     void addLink(const NavLink2D& link);
@@ -83,6 +89,8 @@ class SourceGeometry2D final {
     [[nodiscard]] static SourceGeometry2D fromLists(const Lists& lists);
 
   private:
+    static const BoxOptions kDefaultBoxOptions;
+
     static void requirePoint(math::Vec2 point);
 
     // Throws `std::invalid_argument` for an outline that the geometry cannot add, before anything of it is kept.

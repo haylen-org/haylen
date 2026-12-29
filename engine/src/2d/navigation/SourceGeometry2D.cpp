@@ -11,6 +11,8 @@
 
 namespace haylen::navigation2d {
 
+const SourceGeometry2D::BoxOptions SourceGeometry2D::kDefaultBoxOptions{};
+
 SourceGeometry2D::SourceGeometry2D() : areas{std::string(kGround)} {}
 
 std::uint8_t SourceGeometry2D::requireArea(std::string_view name) {
@@ -74,18 +76,18 @@ void SourceGeometry2D::addPolygon(std::span<const math::Vec2> outline, std::stri
     add(std::vector<math::Vec2>(outline.begin(), outline.end()), requireArea(area));
 }
 
-void SourceGeometry2D::addBox(math::Vec2 center, math::Vec2 halfExtents, float rotation, std::string_view area) {
-    if (!halfExtents.isFinite() || !(halfExtents.x > 0.0F) || !(halfExtents.y > 0.0F) || !std::isfinite(rotation)) {
+void SourceGeometry2D::addBox(math::Vec2 center, math::Vec2 halfExtents, const BoxOptions& options) {
+    if (!halfExtents.isFinite() || !(halfExtents.x > 0.0F) || !(halfExtents.y > 0.0F) || !std::isfinite(options.rotation)) {
         throw std::invalid_argument("A box of the geometry of a navigation mesh needs half extents of finite numbers above zero and a finite rotation.");
     }
 
     std::vector<math::Vec2> corners;
     for (const math::Vec2 corner : {math::Vec2{-1.0F, -1.0F}, math::Vec2{1.0F, -1.0F}, math::Vec2{1.0F, 1.0F}, math::Vec2{-1.0F, 1.0F}}) {
-        corners.push_back(center + (corner * halfExtents).rotated(rotation));
+        corners.push_back(center + (corner * halfExtents).rotated(options.rotation));
     }
 
     requireOutline(corners);
-    add(std::move(corners), requireArea(area));
+    add(std::move(corners), requireArea(options.area));
 }
 
 void SourceGeometry2D::addCircle(const math::Circle2D& circle, std::string_view area) {

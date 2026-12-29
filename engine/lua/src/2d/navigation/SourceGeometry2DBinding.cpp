@@ -60,7 +60,7 @@ int SourceGeometry2DBinding::addBox(lua_State* L) {
         fields.read("area", area);
     }
 
-    self.addBox(center, halfExtents, rotation, area);
+    self.addBox(center, halfExtents, {.rotation = rotation, .area = area});
     return 0;
 }
 

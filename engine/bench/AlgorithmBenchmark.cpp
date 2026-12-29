@@ -159,7 +159,7 @@ class AlgorithmBenchmark final {
         for (int obstacle = 0; obstacle < 400; ++obstacle) {
             const math::Vec2 center{random.range(100.0F, 3996.0F), random.range(100.0F, 3996.0F)};
             const float size = random.range(10.0F, 60.0F);
-            source.addBox(center, {size, size}, 0.0F, navigation2d::SourceGeometry2D::kNone);
+            source.addBox(center, {size, size}, {.area = navigation2d::SourceGeometry2D::kNone});
         }
 
         return source;

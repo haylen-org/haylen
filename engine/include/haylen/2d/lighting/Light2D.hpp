@@ -83,14 +83,18 @@ struct Light2D {
     // The radial falloff of lights without a texture, 1 at the center and 0 at the radius, for a distance given as a fraction of the radius.
     [[nodiscard]] static float falloff(float distance) noexcept;
 
-    // Returns the light map value at a point of the canvas plane that the ambient color and the lights leave for draws with the light mask and the layer, in order and without normal maps or shadows, as the light pass computes it. Textured lights count with the radial falloff.
-    [[nodiscard]] static math::Color illuminate(math::Color ambient, std::span<const Light2D> lights, math::Vec2 point, std::uint8_t lightMask = 1, int layer = 0) noexcept;
+    // Which draws a query of the light map stands for, those with the light mask and the layer, and the occluders that cast shadows on its point.
+    struct Query {
+        std::span<const Occluder2D> occluders{};
+        std::uint8_t lightMask = 1;
+        int layer = 0;
+    };
+
+    // Returns the light map value at a point of the canvas plane that the ambient color and the lights leave, in order and without normal maps, as the light pass computes it. Textured lights count with the radial falloff, and the occluders of the query block the lights that cast shadows as `isShadowedAt` tells, which leaves the light of their shadow color. Throws `std::invalid_argument` when an occluder has too few points.
+    [[nodiscard]] static math::Color illuminate(math::Color ambient, std::span<const Light2D> lights, math::Vec2 point, const Query& query = kDefaultQuery);
 
     // Throws `std::invalid_argument` when a value is out of its range, such as a number that is not finite, a negative intensity, a spot cone whose inner angle exceeds its outer angle or a layer range that is empty.
     void validate() const;
-
-    // Returns the light map value that `illuminate` returns with the shadows of the occluders, which block the lights that cast shadows as `isShadowedAt` tells, and which leave the light of their shadow color. Throws `std::invalid_argument` when an occluder has too few points.
-    [[nodiscard]] static math::Color illuminate(math::Color ambient, std::span<const Light2D> lights, std::span<const Occluder2D> occluders, math::Vec2 point, std::uint8_t lightMask = 1, int layer = 0);
 
     // Tells whether the light reaches draws with the light mask and the layer.
     [[nodiscard]] bool affects(std::uint8_t lightMask, int layer) const noexcept;
@@ -103,6 +107,9 @@ struct Light2D {
 
     // Tells whether an occluder whose mask shares a bit with the shadow mask stands between the light and a point, following the cull mode of each occluder the way the shadow map does. Lights without shadows never shadow a point. Throws `std::invalid_argument` when an occluder has too few points.
     [[nodiscard]] bool isShadowedAt(math::Vec2 point, std::span<const Occluder2D> occluders) const;
+
+  private:
+    static const Query kDefaultQuery;
 };
 
 } // namespace haylen::lighting2d

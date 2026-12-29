@@ -303,7 +303,7 @@ TEST_F(NavMesh2DTest, BuildsAmongManyOverlappingAndCrossingSquares) {
     for (int obstacle = 0; obstacle < 400; ++obstacle) {
         const math::Vec2 center{random.range(100.0F, 3996.0F), random.range(100.0F, 3996.0F)};
         const float size = random.range(10.0F, 60.0F);
-        yard.addBox(center, {size, size}, 0.0F, SourceGeometry2D::kNone);
+        yard.addBox(center, {size, size}, {.area = SourceGeometry2D::kNone});
     }
     EXPECT_GT(checkTriangles(NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), yard, NavMeshSettings2D{})), 0.0F);
 
@@ -539,7 +539,7 @@ TEST_F(NavMesh2DTest, WritesAndReadsBackTheSameMesh) {
 // A float far from the origin lands farther from the border of a tile that cuts a wall than one near it.
 TEST_F(NavMesh2DTest, ReadsBackAMeshFarFromTheOrigin) {
     SourceGeometry2D source;
-    source.addBox({200000.0F, 200000.0F}, {100.0F, 100.0F}, 0.3F);
+    source.addBox({200000.0F, 200000.0F}, {100.0F, 100.0F}, {.rotation = 0.3F});
     const std::vector<std::uint8_t> bytes = NavMesh2D::build(test::NavMeshBackends2D::getDelaunay(), source, settings(64.0F)).encode();
     EXPECT_EQ(NavMesh2D::decode(test::NavMeshBackends2D::getDelaunay(), bytes, "far.navmesh2d").encode(), bytes);
 }

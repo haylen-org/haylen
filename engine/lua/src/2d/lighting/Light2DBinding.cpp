@@ -88,7 +88,7 @@ int Light2DBinding::illuminate(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    lua::Stack::push(L, haylen::lighting2d::Light2D::illuminate(ambient, lights, occluders, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, lightMask, layer));
+    lua::Stack::push(L, haylen::lighting2d::Light2D::illuminate(ambient, lights, {lua::Stack::read<float>(L, 3), lua::Stack::read<float>(L, 4)}, {.occluders = occluders, .lightMask = lightMask, .layer = layer}));
     return 1;
 }
 

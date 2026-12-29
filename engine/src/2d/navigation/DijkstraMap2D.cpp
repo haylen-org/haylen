@@ -12,6 +12,8 @@ bool DijkstraMap2D::isWorse(const OpenNode& lhs, const OpenNode& rhs) noexcept {
     return lhs.value != rhs.value ? lhs.value > rhs.value : lhs.cell > rhs.cell;
 }
 
+const DijkstraMap2D::Options DijkstraMap2D::kDefaultOptions{};
+
 void DijkstraMap2D::requireGrid(const NavGrid2D& grid) const {
     if (grid.getWidth() != width || grid.getHeight() != height) {
         throw std::invalid_argument("A Dijkstra map only works with a grid of the size it was computed on.");
@@ -24,23 +26,23 @@ void DijkstraMap2D::requireValid(std::span<const Source> sources) {
     }
 }
 
-core::TaskHandle DijkstraMap2D::computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<Source> sources, bool diagonal, MapCallback callback, core::Lifetime owner) {
+core::TaskHandle DijkstraMap2D::computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<Source> sources, const Options& options, MapCallback callback, core::Lifetime owner) {
     requireValid(sources);
 
     // clang-format off
-    return jobs.run([grid = std::move(grid), sources = std::move(sources), diagonal] {
+    return jobs.run([grid = std::move(grid), sources = std::move(sources), options] {
         DijkstraMap2D map;
-        map.compute(*grid, sources, diagonal);
+        map.compute(*grid, sources, options);
         return map;
     }, std::move(callback), {.owner = std::move(owner)});
     // clang-format on
 }
 
-void DijkstraMap2D::compute(const NavGrid2D& grid, std::span<const Source> sources, bool diagonalSteps) {
+void DijkstraMap2D::compute(const NavGrid2D& grid, std::span<const Source> sources, const Options& options) {
     requireValid(sources);
     width = grid.getWidth();
     height = grid.getHeight();
-    diagonal = diagonalSteps;
+    diagonal = options.diagonal;
     values.assign(grid.getCellCount(), std::numeric_limits<float>::infinity());
     for (const Source& source : sources) {
         if (grid.isWalkable(source.cell)) {

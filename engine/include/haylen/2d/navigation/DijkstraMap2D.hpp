@@ -23,8 +23,13 @@ class DijkstraMap2D final {
         float value = 0.0F;
     };
 
+    // Whether the walks step diagonally between the cells.
+    struct Options {
+        bool diagonal = true;
+    };
+
     // Stores for every cell the cost of the cheapest walk to a source plus the value of that source, so sources with lower values attract more. Blocked and unreachable cells get infinity, and so do sources on blocked cells.
-    void compute(const NavGrid2D& grid, std::span<const Source> sources, bool diagonal = true);
+    void compute(const NavGrid2D& grid, std::span<const Source> sources, const Options& options = kDefaultOptions);
 
     // Throws `std::invalid_argument` when a source value is not finite, which lets background computations reject bad sources before they start.
     static void requireValid(std::span<const Source> sources);
@@ -32,7 +37,7 @@ class DijkstraMap2D final {
     using MapCallback = std::function<void(core::Result<DijkstraMap2D>)>;
 
     // Computes the map of the grid, such as the one of `NavGrid2D::getSnapshot`, on the task pool, and calls back on the frame thread with it. Sources that are not finite throw at once. The end of the owner drops the callback.
-    static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<Source> sources, bool diagonal, MapCallback callback, core::Lifetime owner = {});
+    static core::TaskHandle computeAsync(core::JobSystem& jobs, std::shared_ptr<const NavGrid2D> grid, std::vector<Source> sources, const Options& options, MapCallback callback, core::Lifetime owner = {});
 
     // Turns the map into a flee map. Every value is multiplied by the coefficient, which must be negative, and the walk runs again, so the cells farthest from the sources become the lowest while dead ends stay higher. Around -1.2 makes walkers prefer open escape routes to corners.
     void flee(const NavGrid2D& grid, float coefficient = -1.2F);
@@ -53,6 +58,8 @@ class DijkstraMap2D final {
     }
 
   private:
+    static const Options kDefaultOptions;
+
     struct OpenNode {
         float value = 0.0F;
         std::int32_t cell = 0;
