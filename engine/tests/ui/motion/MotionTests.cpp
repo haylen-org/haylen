@@ -220,12 +220,12 @@ TEST_F(MotionTest, TellsTheEndOfADisappearanceAndOfASlide) {
     frames(2);
     gui->replaceChildren("list", core::Json::parse(R"([{"kind": "label", "id": "stay", "text": "Stay"}])"));
     gui->listen("stay", Component::Notice::TransitionEnd, true);
-    EXPECT_TRUE(gui->isDisappearing("leave"));
+    EXPECT_TRUE(gui->getDisappearing().contains("leave"));
     frames(3);
     EXPECT_EQ(countEvents("leave:transitionEnd"), 0U);
 
     frames(kSettleFrames);
-    EXPECT_FALSE(gui->isDisappearing("leave"));
+    EXPECT_FALSE(gui->getDisappearing().contains("leave"));
     ASSERT_EQ(countEvents("leave:transitionEnd"), 1U);
     ASSERT_EQ(countEvents("stay:transitionEnd"), 1U);
     for (const test::RecordedEvent& event : getEvents()) {

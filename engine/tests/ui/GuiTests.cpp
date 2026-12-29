@@ -1,7 +1,11 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
+#include <ctime>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -24,6 +28,7 @@
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Ui.hpp"
 #include "haylen/ui/layout/Constraints.hpp"
+#include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
 #include "support/UiFixture.hpp"
 #include "ui/components/BuiltInComponents.hpp"
@@ -81,6 +86,47 @@ class GuiTest : public ::testing::Test {
             drawChildren(context);
         }
     };
+
+    // A kind that prepares itself before the GUIs draw, as a collection does.
+    class Shelf final : public Component {
+      public:
+        static void describe(KindBuilder<Shelf>& builder) {
+            builder.name("Shelf");
+        }
+
+        [[nodiscard]] bool hasPreparation() const noexcept override {
+            return true;
+        }
+
+      protected:
+        [[nodiscard]] math::Vec2 measureContent(LayoutContext&, const Constraints&) override {
+            return {};
+        }
+        void render(Context&, const math::Rect2D&) override {}
+    };
+
+    [[nodiscard]] static core::Json makeShelves(const std::string& name, int count) {
+        core::Json page = core::Json::array();
+        for (int index = 0; index < count; ++index) {
+            page.push_back({{"kind", "shelf"}, {"id", name + std::to_string(index)}});
+        }
+
+        return page;
+    }
+
+    // The least time of the processor, in seconds, that a page of shelves takes to give way to another one, out of a few tries, so what else the machine runs counts little.
+    [[nodiscard]] double timePageOfShelves(int count) const {
+        Gui screen(registry, core::Json{{"kind", "column"}, {"id", "pages"}, {"children", makeShelves("first", count)}});
+        const std::array<core::Json, 2> pages{makeShelves("second", count), makeShelves("third", count)};
+        double least = std::numeric_limits<double>::max();
+        for (std::size_t turn = 0; turn < 6; ++turn) {
+            const std::clock_t start = std::clock();
+            static_cast<void>(screen.replaceChildren("pages", pages[turn % 2]));
+            least = std::min(least, static_cast<double>(std::clock() - start) / CLOCKS_PER_SEC);
+        }
+
+        return least;
+    }
 
     test::EngineFixture fixture;
     core::TypeRegistry types;
@@ -216,6 +262,39 @@ TEST_F(GuiTest, ReplacesChildrenWithinTheLimitsOfTheGui) {
     Gui screen = gui(R"({"kind": "column", "children": [{"kind": "column", "id": "plain"}, {"kind": "column", "id": "named"}]})");
     screen.replaceChildren("plain", labels(12000, false));
     EXPECT_NE(captureError([&] { screen.replaceChildren("named", labels(8000, false)); }).find("20000 nodes"), std::string::npos) << "Nodes without ids count too.";
+}
+
+// A change of one child allocates on a screen of thousands of nodes what it allocates on a small one, and tells which ids left.
+TEST_F(GuiTest, ReplacesOneChildForTheSameCostOnEveryScreen) {
+    std::array<std::size_t, 2> allocated{};
+    std::size_t place = 0;
+    for (const int count : {50, 5000}) {
+        core::Json labels = core::Json::array();
+        for (int index = 0; index < count; ++index) {
+            labels.push_back({{"kind", "label"}, {"id", "row" + std::to_string(index)}});
+        }
+
+        const core::Json slot{{"kind", "column"}, {"id", "slot"}, {"children", core::Json::array({core::Json{{"kind", "label"}, {"id", "old"}}, core::Json{{"kind", "label"}, {"id", "kept"}}})}};
+        Gui screen(registry, core::Json{{"kind", "column"}, {"children", core::Json::array({core::Json{{"kind", "column"}, {"children", labels}}, slot})}});
+        const core::Json children = core::Json::array({core::Json{{"kind", "label"}, {"id", "new"}}, core::Json{{"kind", "label"}, {"id", "kept"}}});
+
+        // The first change grows the storage that the next ones reuse.
+        static_cast<void>(screen.replaceChildren("slot", slot.at("children")));
+        const test::AllocationTracker tracker;
+        const std::vector<std::string> left = screen.replaceChildren("slot", children);
+        allocated[place++] = tracker.getAllocations();
+        EXPECT_EQ(left, std::vector<std::string>{"old"});
+        EXPECT_EQ(screen.find("old"), nullptr);
+        EXPECT_NE(screen.find("kept"), nullptr);
+    }
+
+    EXPECT_EQ(allocated[0], allocated[1]);
+}
+
+// Ten times the nodes that prepare themselves take about ten times the time, and a search of each one among those that leave would take a hundred times.
+TEST_F(GuiTest, ReplacesAPageOfNodesThatPrepareForTheCostOfEachOne) {
+    registry.add<Shelf>("shelf");
+    EXPECT_LT(timePageOfShelves(18000), timePageOfShelves(1800) * 25.0);
 }
 
 TEST_F(GuiTest, ReadsPropertyValuesStrictly) {

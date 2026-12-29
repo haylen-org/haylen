@@ -6,6 +6,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -76,6 +77,9 @@ class MotionSet final {
     // Lets the node leave the GUI once its motion ends.
     void markDeparting(Component& node);
     [[nodiscard]] bool hasDeparted(const Component& node) const noexcept;
+
+    // The ids of the nodes that still move before they leave the GUI.
+    [[nodiscard]] std::set<std::string_view> getDeparting() const;
 
     // Gives back the slot of a node that goes away.
     void release(Component& node) noexcept;

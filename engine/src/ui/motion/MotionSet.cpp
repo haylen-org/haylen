@@ -354,6 +354,17 @@ bool MotionSet::hasDeparted(const Component& node) const noexcept {
     return slot != nullptr && slot->departed;
 }
 
+std::set<std::string_view> MotionSet::getDeparting() const {
+    std::set<std::string_view> departing;
+    for (const std::unique_ptr<Slot>& slot : slots) {
+        if (slot->departing) {
+            departing.insert(slot->node->getId());
+        }
+    }
+
+    return departing;
+}
+
 void MotionSet::release(Component& node) noexcept {
     std::erase_if(ends, [&node](const End& end) { return end.node == &node; });
     if (Slot* slot = findSlot(node)) {

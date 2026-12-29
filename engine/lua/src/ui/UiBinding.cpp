@@ -9,6 +9,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -385,33 +386,54 @@ bool UiBinding::pushHandlers(lua_State* L, const haylen::ui::Gui& gui) {
     return true;
 }
 
-// Removes handlers of ids the GUI no longer has.
-void UiBinding::pruneHandlers(lua_State* L, int handlers, const haylen::ui::Gui& gui) {
-    std::vector<std::string> stale;
-    lua_pushnil(L);
-    while (lua_next(L, handlers) != 0) {
-        if (lua_type(L, -2) == LUA_TSTRING && gui.find(lua::Stack::read<std::string_view>(L, -2)) == nullptr) {
-            stale.push_back(lua::Stack::read<std::string>(L, -2));
+// Removes the handlers of the ids that left the GUI with a change of its nodes, and those of the nodes that were still disappearing at the change before, which the table `disappearing` of the GUI names.
+void UiBinding::pruneHandlers(lua_State* L, int handlers, const haylen::ui::Gui& gui, std::vector<std::string> left) {
+    const lua::StackScope scope(L);
+    pushRoot(L);
+    lua_rawgetp(L, -1, &gui);
+    if (!lua_istable(L, -1)) {
+        return;
+    }
+
+    const int entry = lua_gettop(L);
+    if (lua_getfield(L, entry, "disappearing") == LUA_TTABLE) {
+        lua_pushnil(L);
+        while (lua_next(L, -2) != 0) {
+            lua_pop(L, 1);
+            if (std::string id = lua::Stack::read<std::string>(L, -1); gui.find(id) == nullptr) {
+                left.push_back(std::move(id));
+            }
         }
-
-        lua_pop(L, 1);
     }
 
-    for (const std::string& id : stale) {
-        keepLastHandler(L, handlers, id, gui);
+    // The ids that disappear are gathered once, so a page that leaves whole costs what it holds.
+    const std::set<std::string_view> going = gui.getDisappearing();
+    lua_newtable(L);
+    const int disappearing = lua_gettop(L);
+    for (const std::string& id : left) {
+        keepLastHandler(L, handlers, id, going.contains(id), disappearing);
     }
+
+    lua_setfield(L, entry, "disappearing");
 }
 
 // The table of a node that disappears keeps its handler of `transitionEnd`, which hears the end of the motion after the node left, and every other node that left loses its handlers.
-void UiBinding::keepLastHandler(lua_State* L, int handlers, const std::string& id, const haylen::ui::Gui& gui) {
-    if (!gui.isDisappearing(id)) {
+void UiBinding::keepLastHandler(lua_State* L, int handlers, const std::string& id, bool disappears, int disappearing) {
+    if (lua_getfield(L, handlers, id.c_str()) != LUA_TTABLE) {
+        lua_pop(L, 1);
+        return;
+    }
+
+    if (!disappears) {
+        lua_pop(L, 1);
         lua_pushnil(L);
         lua_setfield(L, handlers, id.c_str());
         return;
     }
 
+    lua_pushboolean(L, 1);
+    lua_setfield(L, disappearing, id.c_str());
     constexpr const char* kLast = haylen::ui::Component::TransitionEnded::kName.data();
-    lua_getfield(L, handlers, id.c_str());
     lua_createtable(L, 0, 1);
     lua_getfield(L, -2, kLast);
     lua_setfield(L, -2, kLast);
@@ -644,7 +666,7 @@ int UiBinding::guiReplaceChildren(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    self.replaceChildren(id, children);
+    std::vector<std::string> left = self.replaceChildren(id, children);
     CollectionBinding::prune(L, self);
 
     std::vector<std::string> rebuilt;
@@ -657,7 +679,7 @@ int UiBinding::guiReplaceChildren(lua_State* L) {
         lua_setfield(L, handlers, node.c_str());
     }
 
-    pruneHandlers(L, handlers, self);
+    pruneHandlers(L, handlers, self, std::move(left));
     lua_pushnil(L);
     while (lua_next(L, collected) != 0) {
         lua_pushvalue(L, -2);

@@ -100,8 +100,8 @@ class UiBinding final {
     [[nodiscard]] static haylen::core::Json convertProperties(lua_State* L, int index, int collected, std::string_view kind);
     static void collectIds(const haylen::core::Json& node, std::vector<std::string>& ids);
     [[nodiscard]] static bool pushHandlers(lua_State* L, const haylen::ui::Gui& gui);
-    static void pruneHandlers(lua_State* L, int handlers, const haylen::ui::Gui& gui);
-    static void keepLastHandler(lua_State* L, int handlers, const std::string& id, const haylen::ui::Gui& gui);
+    static void pruneHandlers(lua_State* L, int handlers, const haylen::ui::Gui& gui, std::vector<std::string> left);
+    static void keepLastHandler(lua_State* L, int handlers, const std::string& id, bool disappears, int disappearing);
     static void listenToHandlers(lua_State* L, haylen::ui::Gui& gui, int handlers);
     static void listenToEvents(lua_State* L, haylen::ui::Gui& gui, std::string_view id, int events);
     static void pushEventTable(lua_State* L, const haylen::ui::Gui& gui, const haylen::ui::NodeEvent& event);

@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -80,8 +81,8 @@ class Gui final {
     }
     [[nodiscard]] Component* find(std::string_view id) const;
 
-    // Whether a node of the id left the GUI and still moves to the look that its style disappears to, whose end it then reports as its last event.
-    [[nodiscard]] bool isDisappearing(std::string_view id) const;
+    // The ids of the nodes that left the GUI and still move to the look that their style disappears to, whose end they then report as their last event. The texts live as long as the nodes.
+    [[nodiscard]] std::set<std::string_view> getDisappearing() const;
 
     // The node of a handle, or nothing once the node left the GUI.
     [[nodiscard]] Component* findNode(NodeHandle handle) const {
@@ -118,8 +119,8 @@ class Gui final {
     // Sets the style of a node from a table of style values, parts and blocks of states and conditions, as its property `style` reads it.
     void setStyle(std::string_view id, const core::Json& style);
 
-    // Replaces the children of a node with new trees, checking every id before anything changes. A new node that takes the key of a node that leaves takes over what the person did to it, such as the place of its scroll.
-    void replaceChildren(std::string_view id, const core::Json& trees);
+    // Replaces the children of a node with new trees, checking every id before anything changes. A new node that takes the key of a node that leaves takes over what the person did to it, such as the place of its scroll. Returns the ids of the nodes that left, without those that a new node took.
+    std::vector<std::string> replaceChildren(std::string_view id, const core::Json& trees);
 
     void command(Context& context, std::string_view id, std::string_view name, const core::Json& arguments);
 
@@ -266,8 +267,9 @@ class Gui final {
     static void collectIds(const Component& component, std::vector<std::string>& found);
     static void collectPreparations(Component& component, std::vector<Component*>& found);
     [[nodiscard]] static std::size_t countNodes(const Component& component);
-    [[nodiscard]] static bool isDisappearingIn(const Component& component, std::string_view id);
-    [[nodiscard]] static std::optional<std::size_t> findDepth(const Component& component, const Component& target, std::size_t depth);
+
+    // How many nodes lie around a node.
+    [[nodiscard]] static std::size_t getDepth(const Component& component) noexcept;
     [[nodiscard]] static math::Rect2D place(const Context& context, const Component& component, math::Vec2 size, const math::Rect2D& area);
 
     // What the whole layout of the GUI depends on besides its nodes, so a change of any of it lays the whole GUI out again.
@@ -337,7 +339,8 @@ class Gui final {
 
     [[nodiscard]] Built build(const core::Json& node, std::size_t depth, std::size_t& count, NodeKey parentKey, std::size_t siblingIndex) const;
     [[nodiscard]] Component& require(std::string_view id) const;
-    void replaceChildren(Component& component, const core::Json& trees);
+    std::vector<std::string> replaceChildren(Component& component, const core::Json& trees);
+    void changePreparations(std::span<const std::unique_ptr<Component>> leaving, std::span<const std::unique_ptr<Component>> coming);
     void remakeChildren(Component& component);
 
     // Marks the nodes whose kind a hot reload changed since the last pass, which make their children, their layout and their paint again.

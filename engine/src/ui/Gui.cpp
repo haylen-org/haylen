@@ -6,9 +6,12 @@
 #include <memory>
 #include <optional>
 #include <ranges>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -329,18 +332,13 @@ std::size_t Gui::countNodes(const Component& component) {
     return count;
 }
 
-std::optional<std::size_t> Gui::findDepth(const Component& component, const Component& target, std::size_t depth) {
-    if (&component == &target) {
-        return depth;
+std::size_t Gui::getDepth(const Component& component) noexcept {
+    std::size_t depth = 0;
+    for (const Component* around = component.getAround(); around != nullptr; around = around->getAround()) {
+        ++depth;
     }
 
-    for (const auto& child : component.getChildren()) {
-        if (const std::optional<std::size_t> found = findDepth(*child, target, depth + 1)) {
-            return found;
-        }
-    }
-
-    return std::nullopt;
+    return depth;
 }
 
 math::Rect2D Gui::place(const Context& context, const Component& component, math::Vec2 size, const math::Rect2D& area) {
@@ -429,17 +427,9 @@ Component* Gui::find(std::string_view id) const {
     return found != ids.end() ? found->second : nullptr;
 }
 
-bool Gui::isDisappearing(std::string_view id) const {
+std::set<std::string_view> Gui::getDisappearing() const {
     checkLiving();
-    return isDisappearingIn(*root, id);
-}
-
-bool Gui::isDisappearingIn(const Component& component, std::string_view id) {
-    if (std::ranges::any_of(component.departing, [id](const std::unique_ptr<Component>& child) { return child->id == id; })) {
-        return true;
-    }
-
-    return std::ranges::any_of(component.children, [id](const std::unique_ptr<Component>& child) { return isDisappearingIn(*child, id); });
+    return motions->getDeparting();
 }
 
 std::optional<core::Json> Gui::getProperties(std::string_view id) const {
@@ -639,7 +629,7 @@ void Gui::remakeChildren(Component& component) {
         trees = component.makeChildren();
     }
 
-    replaceChildren(component, trees);
+    static_cast<void>(replaceChildren(component, trees));
 }
 
 void Gui::setStyle(std::string_view id, ComponentStyle style) {
@@ -653,16 +643,17 @@ void Gui::setStyle(std::string_view id, const core::Json& style) {
     setStyle(id, ComponentStyle::fromJson(style, std::string(component.getKind()) + ".style"));
 }
 
-void Gui::replaceChildren(std::string_view id, const core::Json& trees) {
+std::vector<std::string> Gui::replaceChildren(std::string_view id, const core::Json& trees) {
     Component& component = require(id);
     if (component.isComposite()) {
         throw std::invalid_argument("The component kind \"" + std::string(component.getKind()) + "\" makes the children of its nodes from their properties, so its node takes no \"children\".");
     }
 
-    replaceChildren(component, trees);
+    return replaceChildren(component, trees);
 }
 
-void Gui::replaceChildren(Component& component, const core::Json& trees) {
+// The work follows the nodes that leave and those that come, so a change of a small node costs the same on a large screen.
+std::vector<std::string> Gui::replaceChildren(Component& component, const core::Json& trees) {
     checkNotWalked();
     if (!trees.is_array()) {
         throw std::invalid_argument("The \"replaceChildren\" method of a GUI takes a list of nodes.");
@@ -680,20 +671,20 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
         count -= countNodes(*child);
     }
 
-    std::map<std::string, Component*, std::less<>> remainingIds = ids;
-    for (const std::string& gone : removed) {
-        remainingIds.erase(gone);
-    }
+    // An id is free once no node that stays and no other new node has it.
+    const std::set<std::string_view> freed(removed.begin(), removed.end());
+    std::map<std::string, Component*, std::less<>> arriving;
 
     // The composite nodes among the new children make theirs, while the GUI refuses to replace nodes or to unmount.
     std::vector<std::unique_ptr<Component>> built;
-    const std::size_t depth = *findDepth(*root, component, 0) + 1;
+    const std::size_t depth = getDepth(component) + 1;
     {
         const WalkScope building(walked);
         for (const core::Json& child : trees) {
             Built nested = build(child, depth, count, component.key, built.size());
             for (auto& [childId, target] : nested.ids) {
-                if (!remainingIds.emplace(childId, target).second) {
+                const bool taken = ids.contains(childId) && !freed.contains(childId);
+                if (taken || !arriving.emplace(childId, target).second) {
                     throw std::invalid_argument("The UI id \"" + childId + "\" is used more than once.");
                 }
             }
@@ -721,10 +712,13 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
     departing.clear();
     states.clear();
     component.invalidate(Invalidation::kStructure | Invalidation::kAccessibility);
-    ids = std::move(remainingIds);
+    for (const std::string& gone : removed) {
+        ids.erase(gone);
+    }
+
+    ids.merge(arriving);
     nodeCount = count;
-    preparations.clear();
-    collectPreparations(*root, preparations);
+    changePreparations(leaving, component.children);
 
     EventQueue unmounts(registry.getTypes());
     if (delivery) {
@@ -740,24 +734,46 @@ void Gui::replaceChildren(Component& component, const core::Json& trees) {
         std::ranges::move(leaving, std::back_inserter(departed));
     }
 
-    if (!delivery) {
-        return;
+    if (delivery) {
+        arrived = true;
+        deliver(unmounts);
     }
 
-    arrived = true;
-    deliver(unmounts);
+    std::erase_if(removed, [this](const std::string& gone) { return ids.contains(gone); });
+    return removed;
+}
+
+// The nodes prepare one by one before the GUI lays out, in no order that another one relies on.
+void Gui::changePreparations(std::span<const std::unique_ptr<Component>> leaving, std::span<const std::unique_ptr<Component>> coming) {
+    std::vector<Component*> gone;
+    for (const auto& child : leaving) {
+        collectPreparations(*child, gone);
+    }
+
+    // A node that left the GUI knows it, so one look at each preparing node finds those that go.
+    if (!gone.empty()) {
+        std::erase_if(preparations, [](const Component* component) { return component->nodeTable == nullptr; });
+    }
+
+    for (const auto& child : coming) {
+        collectPreparations(*child, preparations);
+    }
 }
 
 // A child that leaves has drawn before it can disappear, and a child whose key a new child takes hands that child its place instead, which the child slides from when the node animates its layout and which keeps it from appearing again.
 void Gui::handOver(Component& component, std::vector<std::unique_ptr<Component>>& leaving) {
+    std::unordered_map<NodeKey, Component*, NodeKey::Hash> successors;
+    for (const auto& child : component.children) {
+        successors.try_emplace(child->key, child.get());
+    }
+
     for (std::unique_ptr<Component>& child : leaving) {
         if (child->getDrawnFrame() == 0) {
             continue;
         }
 
-        const auto successor = std::ranges::find(component.children, child->key, [](const std::unique_ptr<Component>& entry) { return entry->key; });
-        if (successor != component.children.end()) {
-            (*successor)->handedBounds = child->layoutBounds;
+        if (const auto successor = successors.find(child->key); successor != successors.end()) {
+            successor->second->handedBounds = child->layoutBounds;
             continue;
         }
 
