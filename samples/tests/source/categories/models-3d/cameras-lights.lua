@@ -82,7 +82,7 @@ function CamerasLights:daylight(on)
     self.lighting.sky.intensity = on and CamerasLights.day or CamerasLights.dusk
 end
 
--- Looks through a camera of the file, or back through the orbit of the test with its own lens.
+-- Looks through a camera of the file, or back through the orbit of the test with its own lens and its own turn, since the turn of a camera of the file may lie outside what the orbit reaches.
 function CamerasLights:lookThrough(id)
     self.looking = id
     local eye = self:eye()
@@ -91,7 +91,7 @@ function CamerasLights:lookThrough(id)
         eye.fieldOfView = OrbitView.fieldOfView
         eye.nearPlane = 0.1
         eye.farPlane = 400
-        self:look({bounds = CamerasLights.bounds})
+        self:look({bounds = CamerasLights.bounds, yaw = self.orbit.yaw, pitch = self.orbit.pitch})
     elseif view.camera.type == 'orthographic' then
         local lens = view.camera.orthographic
         eye.projection = 'orthographic'
