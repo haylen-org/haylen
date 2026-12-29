@@ -4143,7 +4143,7 @@ scene.push({
 
 #### ui.clearFocus()
 
-Takes the focus away from every GUI, those of [surfaces](#surface) included. Call it when gameplay starts, so a key that plays the game never presses a menu control that kept the focus.
+Takes the focus away from every GUI, those of [surfaces](#surface) included. Call it when gameplay starts, so a key that plays the game never presses a menu control that kept the focus. The directions stay with the app until a control takes the focus again.
 
 ```lua
 local ui = require('haylen.ui')

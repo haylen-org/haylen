@@ -492,6 +492,46 @@ TEST_F(FocusTest, GivesTheFirstControlOfAScreenThatComesToAPlayerWhoNavigates) {
     EXPECT_TRUE(isFocused(*gui, "open"));
 }
 
+// A list that loads again shows other controls than the one that had the focus, so nothing holds it any more and a direction takes it back at the control nearest to where it was, unless the app took it away.
+TEST_F(FocusTest, TakesALostFocusBackWithADirection) {
+    auto menu = mount(R"({"kind": "column", "id": "list", "children": [{"kind": "button", "id": "first", "text": "First"}, {"kind": "button", "id": "second", "text": "Second"}]})");
+    menu->command(getUi().getContext(), "second", "focus", core::Json::object());
+    frames(2);
+    button(input::GamepadButton::DpadDown);
+    ASSERT_TRUE(isFocused(*menu, "second"));
+
+    menu->replaceChildren("list", core::Json::parse(R"([{"kind": "label", "text": "Loading"}])"));
+    frames(2);
+    ASSERT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
+    menu->replaceChildren("list", core::Json::parse(R"([{"kind": "button", "id": "third", "text": "Third"}, {"kind": "button", "id": "fourth", "text": "Fourth"}])"));
+    frames(2);
+    ASSERT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
+    EXPECT_TRUE(getUi().getFocus().answersDirections());
+    button(input::GamepadButton::DpadUp);
+    EXPECT_TRUE(isFocused(*menu, "fourth"));
+
+    getUi().clearFocus();
+    frames(2);
+    EXPECT_FALSE(getUi().getFocus().answersDirections());
+    button(input::GamepadButton::DpadUp);
+    EXPECT_EQ(getUi().getFocus().getFocusedGui(), nullptr);
+}
+
+// A game without a play area reads the directions itself, so the HUD that never had the focus leaves them alone once the menu over it closed.
+TEST_F(FocusTest, LeavesTheDirectionsToTheGameUnderAHudThatNeverHadTheFocus) {
+    auto hud = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "bag", "text": "Bag"}]})");
+    auto pause = mount(R"({"kind": "column", "children": [{"kind": "button", "id": "resume", "text": "Resume", "autofocus": true}]})", Placement::Screen, 1);
+    frames(2);
+    button(input::GamepadButton::DpadDown);
+    ASSERT_TRUE(isFocused(*pause, "resume"));
+
+    getUi().unmount(*pause);
+    frames(2);
+    EXPECT_FALSE(getUi().getFocus().answersDirections());
+    button(input::GamepadButton::DpadDown);
+    EXPECT_FALSE(isFocused(*hud, "bag"));
+}
+
 // A keyboard alone enters a GUI that focuses nothing by itself, as a screen reader user does, with Tab at its first control.
 TEST_F(FocusTest, TabsIntoAGuiThatFocusesNothing) {
     auto gui = mount(R"({"kind": "column", "children": [{"kind": "label", "text": "Settings"}, {"kind": "button", "id": "play", "text": "Play"}, {"kind": "button", "id": "quit", "text": "Quit"}]})");
