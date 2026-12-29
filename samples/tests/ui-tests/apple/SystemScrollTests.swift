@@ -8,6 +8,9 @@ class SystemScrollTests: TestProjectCase {
     // The speeds of the finger in points for each second, a calm and a quick flick.
     static let speeds: [CGFloat] = [800, 1600]
 
+    // The longest time in seconds between two frames of the app beside a list that the system scrolls, which UIKit follows in a mode of its own of the run loop.
+    static let longestPause = 0.5
+
     override var code: String {
         "GUI-057"
     }
@@ -28,6 +31,21 @@ class SystemScrollTests: TestProjectCase {
             XCTAssertEqual(ours.seconds, theirs.seconds, accuracy: theirs.seconds * Self.tolerance, "The flings at \(speed) points for each second take different times.")
         }
         try saveScreenshot("system-scroll")
+    }
+
+    // UIKit keeps the run loop in its tracking mode while a finger drags a scroll view and until the view rests, and the frames of the app play on meanwhile.
+    func testTheAppPlaysOnWhileTheSystemScrolls() throws {
+        // Both gestures start at one place of the screen, since the row that lies there leaves with the first one, and at the height of a row of the list of the GUI, since a small screen shows only the first rows of the list of the system.
+        let place = CGVector(dx: waitFor(element("System voyage 1")).frame.midX, dy: waitFor(element("Haylen voyage 4")).frame.midY)
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(place)
+        waitFor(element("The app plays on while the system scrolls."))
+        // The slow drag keeps UIKit in that mode for more than a second, and the flick after it ends as a fling, whose rest the list tells.
+        start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: XCUIGestureVelocity(150), thenHoldForDuration: 0)
+        start.press(forDuration: 0, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -100)), withVelocity: XCUIGestureVelocity(Self.speeds[0]), thenHoldForDuration: 0)
+
+        let told = waitFor(element(startingWith: "The app paused for"), timeout: 20)
+        let pause = try XCTUnwrap(told.label.firstMatch(of: /for (\d+\.\d+) seconds/), "The line \"\(told.label)\" tells no time.")
+        XCTAssertLessThan(try XCTUnwrap(Double(pause.1)), Self.longestPause, "The app stood still while the system scrolled.")
     }
 
     // Flicks a list up from a point by a way in points, waits until it rests and returns what the line under it tells of the fling.

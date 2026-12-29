@@ -1,4 +1,5 @@
 -- A list of the GUI beside a list of the system, a scroll view of UIKit or a `RecyclerView` of Android that the plugin "native-demo" adds, with the same height, so a person flicks both and compares them. A line under each list tells how far the last flick moved it in heights of the list and how fast it covered most of that way once the finger lifted.
+local datetime = require('datetime')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local json = require('json')
@@ -70,9 +71,11 @@ function SystemScroll:enter()
                     ui.column{grow = 1, align = 'center', justify = 'center', ui.label{text = 'Waiting for the view', color = 'textMuted'}},
                 },
                 ui.label{id = 'systemFling', text = 'The list of the system waits for a flick.', color = 'accentText'},
+                ui.label{id = 'pause', text = 'The app plays on while the system scrolls.', color = 'textMuted'},
             }),
         }},
     }
+    self.frameTime, self.longestPause = datetime.now():millis(), 0
     self.list = self.gui:collection('rows')
     self.list:setItems(SystemScroll.rows())
 
@@ -86,6 +89,10 @@ function SystemScroll:update(dt)
     if self.fling and self.lifted then
         self.fling:add(self.list.scrollOffset, haylen.unscaledDelta())
     end
+
+    local time = datetime.now():millis()
+    self.longestPause = math.max(self.longestPause, (time - self.frameTime) / 1000)
+    self.frameTime = time
 end
 
 function SystemScroll:rested()
@@ -102,6 +109,8 @@ function SystemScroll:heardSystem(event)
     if event.kind == 'rested' then
         local fling = json.decode(event.data)
         self:set('systemFling', {text = SystemScroll.describe('system', fling.heights, fling.seconds)})
+        self:set('pause', {text = string.format('The app paused for %.2f seconds at most while the system scrolled.', self.longestPause)})
+        self.longestPause = 0
     end
 end
 

@@ -1,4 +1,4 @@
-Makes the main callbacks of iOS, iPadOS, Mac Catalyst, tvOS and visionOS honor SDL_HINT_MAIN_CALLBACK_RATE set to "waitevent", as the main callbacks of the other platforms do: the display link of SDL pauses, and the main callbacks iterate once after events arrive, so an app that paces its frames by a display link of its own wakes them with an event.
+Makes the main callbacks of iOS, iPadOS, Mac Catalyst, tvOS and visionOS honor SDL_HINT_MAIN_CALLBACK_RATE set to "waitevent", as the main callbacks of the other platforms do: the display link of SDL pauses, and the main callbacks iterate once after events arrive, so an app that paces its frames by a display link of its own wakes them with an event, also while UIKit follows a finger over a view that scrolls.
 
 --- a/src/main/ios/SDL_sysmain_callbacks.m
 +++ b/src/main/ios/SDL_sysmain_callbacks.m
@@ -8,14 +8,14 @@ Makes the main callbacks of iOS, iPadOS, Mac Catalyst, tvOS and visionOS honor S
  static SDLIosMainCallbacksDisplayLink *globalDisplayLink;
 +static SDL_AtomicInt iterationScheduled;
  
-+// With SDL_HINT_MAIN_CALLBACK_RATE set to "waitevent", the main callbacks iterate once after events arrive, as they do on the other platforms, instead of at every refresh of the display link.
++// With SDL_HINT_MAIN_CALLBACK_RATE set to "waitevent", the main callbacks iterate once after events arrive, as they do on the other platforms, instead of at every refresh of the display link. The common modes hold the one in which UIKit follows a finger over a scroll view, so the app plays on beside it.
 +static void ScheduleIteration(void)
 +{
 +    if (!SDL_CompareAndSwapAtomicInt(&iterationScheduled, 0, 1)) {
 +        return;
 +    }
 +
-+    CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopDefaultMode, ^{
++    CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
 +        [globalDisplayLink appIteration:nil];
 +        SDL_SetAtomicInt(&iterationScheduled, 0);
 +        // Events that arrived while the iteration ran schedule the next one.
