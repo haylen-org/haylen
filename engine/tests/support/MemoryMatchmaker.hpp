@@ -26,8 +26,9 @@ class MemoryMatchmaker final : public net::MatchmakerProvider {
     MemoryMatchmaker& operator=(const MemoryMatchmaker&) = delete;
 
     [[nodiscard]] net::LobbyClient hostLobby(HaylenCallback events, const net::MatchmakerClient::LobbyOptions& options) override;
-    [[nodiscard]] net::LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) override;
-    void findLobbies(const core::Variant& filter, HaylenCallback done) override;
+    [[nodiscard]] net::LobbyClient joinLobby(std::string_view lobby, HaylenCallback events, const net::MatchmakerClient::JoinOptions& options) override;
+    [[nodiscard]] net::LobbyClient joinOrHostLobby(const core::Variant& filter, HaylenCallback events, const net::MatchmakerClient::LobbyOptions& options) override;
+    void findLobbies(const net::MatchmakerClient::SearchOptions& options, HaylenCallback done) override;
 
     // The places that no holder released yet, which a holder that forgets its lobby leaves behind.
     [[nodiscard]] std::size_t getPlaceCount() const noexcept {
@@ -35,12 +36,18 @@ class MemoryMatchmaker final : public net::MatchmakerProvider {
     }
 
   private:
+    struct Room;
+
     // The place of one member in a lobby, which reports to the callback of its holder.
     class Place final : public net::LobbyProvider {
       public:
-        Place(MemoryMatchmaker& owner, std::string room, std::string member, core::ContractCallback events) noexcept : matchmaker(owner), roomId(std::move(room)), memberId(std::move(member)), callback(std::move(events)) {}
+        Place(MemoryMatchmaker& owner, std::string room, std::string member, core::Variant data, core::ContractCallback events) noexcept : matchmaker(owner), roomId(std::move(room)), memberId(std::move(member)), memberData(std::move(data)), callback(std::move(events)) {}
 
         void setData(const core::Variant& data) override;
+        void setMemberData(const core::Variant& data) override;
+        void removeMember(std::string_view member) override;
+        void transferOwnership(std::string_view member) override;
+        void setLocked(bool locked) override;
         void release() noexcept override;
         void report(const net::LobbyClient::Event& event) const;
 
@@ -52,10 +59,18 @@ class MemoryMatchmaker final : public net::MatchmakerProvider {
             return memberId;
         }
 
+        [[nodiscard]] const core::Variant& getData() const noexcept {
+            return memberData;
+        }
+
       private:
+        // The lobby of the place, which its owner alone changes. Throws `core::ContractError` for another member.
+        [[nodiscard]] Room& getOwned(std::string_view refusal) const;
+
         MemoryMatchmaker& matchmaker;
         std::string roomId;
         std::string memberId;
+        core::Variant memberData;
         core::ContractCallback callback;
     };
 
@@ -65,11 +80,15 @@ class MemoryMatchmaker final : public net::MatchmakerProvider {
         std::uint32_t maxMembers = 0;
         net::MatchmakerClient::Visibility visibility = net::MatchmakerClient::Visibility::Public;
         core::Variant data;
+        std::string appVersion;
+        bool locked = false;
         std::string owner;
         std::vector<Place*> members;
     };
 
-    [[nodiscard]] Place& addPlace(std::string room, core::ContractCallback events);
+    [[nodiscard]] Place& addPlace(std::string room, core::Variant data, core::ContractCallback events);
+    [[nodiscard]] static bool isFound(const Room& room, const core::Variant& filter, std::string_view appVersion);
+    static void tell(const Room& room, const net::LobbyClient::Event& event);
     [[nodiscard]] Room* findRoom(std::string_view lobby);
     void enter(Room& room, Place& place);
     void leave(Place& place);

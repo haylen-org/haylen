@@ -21,9 +21,13 @@ class LobbyPeer;
 // The place of a player in a lobby of a `LobbyConnection`, which keeps the connection alive until its holder releases it and hands what the server tells of the lobby to the callback of its holder and to the peer that joins its members.
 class LobbyPlace final : public LobbyProvider {
   public:
-    LobbyPlace(std::shared_ptr<LobbyConnection> holder, std::uint32_t value, core::ContractCallback callback) noexcept;
+    LobbyPlace(std::shared_ptr<LobbyConnection> holder, std::uint32_t value, core::ContractCallback callback, std::string_view version);
 
     void setData(const core::Variant& value) override;
+    void setMemberData(const core::Variant& value) override;
+    void removeMember(std::string_view value) override;
+    void transferOwnership(std::string_view value) override;
+    void setLocked(bool value) override;
     void release() noexcept override;
 
     void hear(const LobbyProtocol::Message& message);
@@ -80,12 +84,31 @@ class LobbyPlace final : public LobbyProvider {
         Ended,
     };
 
+    // What the place knows of a member of the lobby.
+    struct Member {
+        bool connected = true;
+        core::Variant data;
+    };
+
     void hearPeer(const LobbyProtocol::Message& message);
     void hearMember(const LobbyProtocol::Message& message);
+    void hearRefusal(const LobbyProtocol::Message& message);
 
     // Reports what changed while the player was away, once the server told all that it knows of the place.
     void settle();
 
+    // Asks the server again for what the player asked for before the connection was lost and that the server did not tell yet.
+    void repeatWishes();
+
+    // Drops what only the owner of the lobby asks for, and ends the peer of its server.
+    void endOwnership();
+
+    void requireOwner(std::string_view refusal) const;
+
+    // The number of another member with the ID. Throws `core::ContractError` with the code `notFound` for one that the lobby does not hold.
+    [[nodiscard]] std::uint32_t findMember(std::string_view name) const;
+
+    void send(const LobbyProtocol::Message& message) const;
     void finish(const Failure& failure);
     void report(const LobbyClient::Event& event) const;
 
@@ -97,12 +120,18 @@ class LobbyPlace final : public LobbyProvider {
     std::uint32_t member = 0;
     std::uint32_t owner = 0;
     core::Variant data;
+    bool locked = false;
+    std::string appVersion;
 
-    // The data that the owner asked for and that the server has not told yet, which goes again after a lost connection.
+    // What the player asked for and the server has not told yet, which goes again after a lost connection.
     std::optional<core::Variant> wantedData;
+    std::optional<core::Variant> wantedMemberData;
+    std::optional<bool> wantedLock;
+    std::uint32_t wantedOwner = 0;
+    std::set<std::uint32_t> unwanted;
 
-    // The members and whether each one is connected to the server, and who of them the server told after a lost connection so far.
-    std::map<std::uint32_t, bool> members;
+    // The members, and who of them the server told after a lost connection so far.
+    std::map<std::uint32_t, Member> members;
     std::set<std::uint32_t> told;
     std::uint32_t toldStation = 0;
     bool lost = false;

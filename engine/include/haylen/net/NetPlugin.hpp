@@ -134,12 +134,13 @@ class NetPlugin final : public core::Plugin {
     // Finds the peer that a plugin or the app shares under the name, or nothing while nobody shares one. Letting go of the peer leaves the shared one open, and once it is shared no more, every player leaves the peer and a later `send` fails with the code `notOpen`.
     [[nodiscard]] std::optional<Peer> findSharedPeer(std::string_view name);
 
-    // Hosts a lobby with the matchmaker that a plugin added under the name, or joins one by its ID or its invite code, which the player leaves as the owner ends. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds, and with the failure of the matchmaker when it refuses the lobby.
+    // Hosts a lobby with the matchmaker that a plugin added under the name, joins one by its ID or its invite code, or joins a public one that the filter matches and hosts one when none has room, which the player leaves as the owner ends. Options without a version take the `version` of the app, since only players of the same version meet. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds, and with the failure of the matchmaker when it refuses the lobby.
     [[nodiscard]] std::shared_ptr<Lobby> hostLobby(std::string_view matchmaker, const Lobby::Options& options, const core::Lifetime& owner = {});
-    [[nodiscard]] std::shared_ptr<Lobby> joinLobby(std::string_view matchmaker, std::string_view lobby, const core::Lifetime& owner = {});
+    [[nodiscard]] std::shared_ptr<Lobby> joinLobby(std::string_view matchmaker, std::string_view lobby, const Lobby::JoinOptions& options, const core::Lifetime& owner = {});
+    [[nodiscard]] std::shared_ptr<Lobby> joinOrHostLobby(std::string_view matchmaker, const core::Variant& filter, const Lobby::Options& options, const core::Lifetime& owner = {});
 
-    // Searches the lobbies of the matchmaker that the data of every lobby found matches, and calls the function once on the frame thread while the owner lasts, with what it found or why the search failed, which stays valid while the function runs. A matchmaker that refuses the search, leaves the app or lets the call go fails the search. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds.
-    void findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done);
+    // Searches the lobbies of the matchmaker whose data holds the values of the filter, for the `version` of the app when the options name none, and calls the function once on the frame thread while the owner lasts, with what it found or why the search failed, which stays valid while the function runs. A matchmaker that refuses the search, leaves the app or lets the call go fails the search. Throws `core::ContractError` with `notFound` for a name that no matchmaker holds.
+    void findLobbies(std::string_view matchmaker, const MatchmakerClient::SearchOptions& options, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done);
 
     // Connects to a `LobbyServer` over the client peer and adds the connection to the matchmakers and the transports under the name, such as `my-game.Lobbies`, which `hostLobby`, `joinLobby`, `findLobbies` and `openPeer` then take. The plugin updates the connection until it closes, which its owner ends with itself, and then the name is free again. Throws `core::ContractError` with `invalid` for a name without an id and a dot or that another matchmaker or transport holds, and `std::invalid_argument` for options that `LobbyConnection::create` refuses.
     [[nodiscard]] std::shared_ptr<LobbyConnection> connectLobbies(std::string_view name, Peer peer, LobbyConnection::Options options, const core::Lifetime& owner);
@@ -173,6 +174,17 @@ class NetPlugin final : public core::Plugin {
 
     // Updates the lobby servers and the lobby connections, once the sessions that carry their peers read what arrived, and tells whether anything reached one of them.
     [[nodiscard]] bool updateLobbies(double now, core::FailureList& failures);
+
+    // Names the version of the app where the options of a lobby or a search name none.
+    template <typename Options> [[nodiscard]] Options withVersion(Options options) const {
+        if (options.appVersion.empty()) {
+            options.appVersion = appVersion;
+        }
+
+        return options;
+    }
+
+    std::string appVersion;
 
     HaylenObject networkObject{};
     platform::NetworkClient network;

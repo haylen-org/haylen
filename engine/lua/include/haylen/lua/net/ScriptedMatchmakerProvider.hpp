@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `f880169bfdddca35107d66df45b9a5c824eed1e8001d3151c414c8dfea48ff06`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8d7bb08f2597a0b26241caf072efc2cf4fc3ba06da672cfea692a01a2414a678`.
 #pragma once
 
 #include <cstddef>
@@ -34,7 +34,7 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"hostLobby", "joinLobby", "findLobbies"});
+        return nameMissing(L, index, {"hostLobby", "joinLobby", "joinOrHostLobby", "findLobbies"});
     }
 
     [[nodiscard]] haylen::net::LobbyClient hostLobby(HaylenCallback events, const haylen::net::MatchmakerClient::LobbyOptions& options) override {
@@ -51,13 +51,14 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
         return result;
     }
 
-    [[nodiscard]] haylen::net::LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) override {
+    [[nodiscard]] haylen::net::LobbyClient joinLobby(std::string_view lobby, HaylenCallback events, const haylen::net::MatchmakerClient::JoinOptions& options) override {
         haylen::net::LobbyClient result{};
         // clang-format off
         runMethod("joinLobby", [&](lua_State* L) {
             haylen::lua::Stack::push(L, lobby);
             haylen::lua::ContractValues::pushCallback(L, events, &callNetLobbyEvent);
-            callMethod(L, 2, 1);
+            pushNetMatchmakerJoinOptions(L, options);
+            callMethod(L, 3, 1);
             result = readNetLobbyObject(L, -1, objects);
             haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"joinLobby\" of \"haylen.net.Matchmaker\", which the function returned it to");
         });
@@ -65,10 +66,25 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
         return result;
     }
 
-    void findLobbies(const haylen::core::Variant& filter, HaylenCallback done) override {
+    [[nodiscard]] haylen::net::LobbyClient joinOrHostLobby(const haylen::core::Variant& filter, HaylenCallback events, const haylen::net::MatchmakerClient::LobbyOptions& options) override {
+        haylen::net::LobbyClient result{};
+        // clang-format off
+        runMethod("joinOrHostLobby", [&](lua_State* L) {
+            haylen::lua::VariantConverter::push(L, filter);
+            haylen::lua::ContractValues::pushCallback(L, events, &callNetLobbyEvent);
+            pushNetMatchmakerLobbyOptions(L, options);
+            callMethod(L, 3, 1);
+            result = readNetLobbyObject(L, -1, objects);
+            haylen::lua::ContractValues::handOver(L, -1, {}, "the caller of \"joinOrHostLobby\" of \"haylen.net.Matchmaker\", which the function returned it to");
+        });
+        // clang-format on
+        return result;
+    }
+
+    void findLobbies(const haylen::net::MatchmakerClient::SearchOptions& options, HaylenCallback done) override {
         // clang-format off
         runMethod("findLobbies", [&](lua_State* L) {
-            haylen::lua::VariantConverter::push(L, filter);
+            pushNetMatchmakerSearchOptions(L, options);
             haylen::lua::ContractValues::pushCallback(L, done, &callNetMatchmakerFound);
             callCompleting(L, "findLobbies", 2, kNetMatchmakerFoundFailure);
         });
@@ -97,14 +113,34 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
         callback.invoke(converted.header);
     }
 
+    static void pushNetMatchmakerJoinOptions(lua_State* L, const haylen::net::MatchmakerClient::JoinOptions& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::VariantConverter::push(L, value.memberData);
+        lua_setfield(L, -2, "memberData");
+        haylen::lua::Stack::push(L, value.appVersion);
+        lua_setfield(L, -2, "appVersion");
+    }
+
     static void pushNetMatchmakerLobbyOptions(lua_State* L, const haylen::net::MatchmakerClient::LobbyOptions& value) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.maxMembers);
         lua_setfield(L, -2, "maxMembers");
         haylen::lua::Stack::push(L, value.visibility);
         lua_setfield(L, -2, "visibility");
         haylen::lua::VariantConverter::push(L, value.data);
         lua_setfield(L, -2, "data");
+        haylen::lua::VariantConverter::push(L, value.memberData);
+        lua_setfield(L, -2, "memberData");
+        haylen::lua::Stack::push(L, value.appVersion);
+        lua_setfield(L, -2, "appVersion");
+    }
+
+    static void pushNetMatchmakerSearchOptions(lua_State* L, const haylen::net::MatchmakerClient::SearchOptions& value) {
+        lua_createtable(L, 0, 2);
+        haylen::lua::VariantConverter::push(L, value.filter);
+        lua_setfield(L, -2, "filter");
+        haylen::lua::Stack::push(L, value.appVersion);
+        lua_setfield(L, -2, "appVersion");
     }
 
     [[nodiscard]] static haylen::net::LobbyClient::Event readNetLobbyEvent(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
@@ -121,6 +157,8 @@ class ScriptedMatchmakerProvider final : public haylen::net::MatchmakerProvider,
         haylen::lua::ContractValues::readField(L, table, "code", [&] { result.code = haylen::lua::Stack::read<haylen::net::FailureCode>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "message", [&] { result.message = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "connected", [&] { result.connected = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "memberData", [&] { result.memberData = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "locked", [&] { result.locked = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 

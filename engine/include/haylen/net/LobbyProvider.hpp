@@ -1,8 +1,9 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `d4cfa6954592566593179e03ff41cf72ecb3a1a5a9650c4dede86c3da715777e`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `dfec7b8f24f33e9b6da9489c002157f29fc4f235c04571015c5961f79452db1f`.
 #pragma once
 
 #include <cstdint>
 #include <span>
+#include <string_view>
 
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractChecks.hpp"
@@ -41,6 +42,10 @@ class LobbyProvider {
     }
 
     virtual void setData(const haylen::core::Variant& data) = 0;
+    virtual void setMemberData(const haylen::core::Variant& data) = 0;
+    virtual void removeMember(std::string_view member) = 0;
+    virtual void transferOwnership(std::string_view member) = 0;
+    virtual void setLocked(bool locked) = 0;
     virtual void release() noexcept = 0;
 
   protected:
@@ -51,12 +56,28 @@ class LobbyProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "setData", {}}, [&] { static_cast<LobbyProvider*>(self)->setData(haylen::core::ContractValues::fromC(data)); });
     }
 
+    static HaylenResult setMemberDataEntry(void* self, HaylenVariant data, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "setMemberData", {}}, [&] { static_cast<LobbyProvider*>(self)->setMemberData(haylen::core::ContractValues::fromC(data)); });
+    }
+
+    static HaylenResult removeMemberEntry(void* self, HaylenString member, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "removeMember", {}}, [&] { static_cast<LobbyProvider*>(self)->removeMember(haylen::core::ContractValues::fromC(member)); });
+    }
+
+    static HaylenResult transferOwnershipEntry(void* self, HaylenString member, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "transferOwnership", {}}, [&] { static_cast<LobbyProvider*>(self)->transferOwnership(haylen::core::ContractValues::fromC(member)); });
+    }
+
+    static HaylenResult setLockedEntry(void* self, bool locked, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "setLocked", {}}, [&] { static_cast<LobbyProvider*>(self)->setLocked(locked); });
+    }
+
     static void releaseEntry(void* self) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LobbyClient::kName, "release", {}}, [&]() noexcept { static_cast<LobbyProvider*>(self)->release(); });
     }
 
     [[nodiscard]] static const HaylenNetLobbyTable& getTable() noexcept {
-        static constexpr HaylenNetLobbyTable table{.setData = &LobbyProvider::setDataEntry, .release = &LobbyProvider::releaseEntry};
+        static constexpr HaylenNetLobbyTable table{.setData = &LobbyProvider::setDataEntry, .setMemberData = &LobbyProvider::setMemberDataEntry, .removeMember = &LobbyProvider::removeMemberEntry, .transferOwnership = &LobbyProvider::transferOwnershipEntry, .setLocked = &LobbyProvider::setLockedEntry, .release = &LobbyProvider::releaseEntry};
         return table;
     }
 };

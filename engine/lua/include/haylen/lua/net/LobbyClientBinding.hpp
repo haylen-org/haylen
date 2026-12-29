@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2be001fbf9a3f70f75bff6ec74c86d98df90ef4d1a380d4e3a72058057325511`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c27e773842e4c85b4e2e6f0dbc226106a428581b4b9378fd4bfb273361c935df`.
 #pragma once
 
 #include <array>
@@ -20,8 +20,12 @@ class LobbyClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 3> methods{{
+        static constexpr std::array<luaL_Reg, 7> methods{{
             {"setData", &setData},
+            {"setMemberData", &setMemberData},
+            {"removeMember", &removeMember},
+            {"transferOwnership", &transferOwnership},
+            {"setLocked", &setLocked},
             {"release", &release},
             {nullptr, nullptr},
         }};
@@ -35,6 +39,52 @@ class LobbyClientBinding final {
             const haylen::net::LobbyClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             const auto data = haylen::lua::VariantConverter::read(L, 2);
             client.setData(data);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int setMemberData(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::net::LobbyClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto data = haylen::lua::VariantConverter::read(L, 2);
+            client.setMemberData(data);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int removeMember(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::net::LobbyClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto member = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            client.removeMember(member);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int transferOwnership(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::net::LobbyClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto member = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
+            client.transferOwnership(member);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int setLocked(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::net::LobbyClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto locked = haylen::lua::Stack::read<bool>(L, 2);
+            client.setLocked(locked);
             return 0;
         });
         // clang-format on

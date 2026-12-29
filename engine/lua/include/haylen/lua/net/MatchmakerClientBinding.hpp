@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `2178631f829c324dd4eac0b67234a68a34b68283be2ea1b8582a642d7fe0755e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `de12574d1452e31af40970006dbc5c7f9d6d189d40be6109cf5a9a671a2291f8`.
 #pragma once
 
 #include <array>
@@ -24,9 +24,10 @@ class MatchmakerClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 4> methods{{
+        static constexpr std::array<luaL_Reg, 5> methods{{
             {"hostLobby", &hostLobby},
             {"joinLobby", &joinLobby},
+            {"joinOrHostLobby", &joinOrHostLobby},
             {"findLobbies", &findLobbies},
             {nullptr, nullptr},
         }};
@@ -40,7 +41,7 @@ class MatchmakerClientBinding final {
             const haylen::net::MatchmakerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
             const auto events = haylen::lua::ContractValues::readCallback(L, 2, &pushCNetLobbyEvent, storage);
-            const auto options = readNetMatchmakerLobbyOptions(L, 3);
+            const auto options = readNetMatchmakerLobbyOptions(L, 3, storage);
             storage.handCallbacks();
             const auto result = client.hostLobby(events, options);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.Lobby");
@@ -56,8 +57,25 @@ class MatchmakerClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto lobby = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetLobbyEvent, storage);
+            const auto options = readNetMatchmakerJoinOptions(L, 4, storage);
             storage.handCallbacks();
-            const auto result = client.joinLobby(lobby, events);
+            const auto result = client.joinLobby(lobby, events, options);
+            haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.Lobby");
+            return 1;
+        });
+        // clang-format on
+    }
+
+    static int joinOrHostLobby(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::net::MatchmakerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            haylen::lua::ContractValues::Storage storage;
+            const auto filter = haylen::lua::VariantConverter::read(L, 2);
+            const auto events = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetLobbyEvent, storage);
+            const auto options = readNetMatchmakerLobbyOptions(L, 4, storage);
+            storage.handCallbacks();
+            const auto result = client.joinOrHostLobby(filter, events, options);
             haylen::lua::ContractValues::pushObject(L, result.getObject(), "haylen.net.Lobby");
             return 1;
         });
@@ -69,10 +87,10 @@ class MatchmakerClientBinding final {
         return haylen::lua::Binding::guarded(L, [L] {
             const haylen::net::MatchmakerClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
             haylen::lua::ContractValues::Storage storage;
-            const auto filter = haylen::lua::VariantConverter::read(L, 2);
+            const auto options = readNetMatchmakerSearchOptions(L, 2, storage);
             const auto done = haylen::lua::ContractValues::readCallback(L, 3, &pushCNetMatchmakerFound, storage);
             storage.handCallbacks();
-            client.findLobbies(filter, done);
+            client.findLobbies(options, done);
             return 0;
         });
         // clang-format on
@@ -87,7 +105,7 @@ class MatchmakerClientBinding final {
     }
 
     static void pushNetLobbyEvent(lua_State* L, const haylen::net::LobbyClient::Event& value) {
-        lua_createtable(L, 0, 10);
+        lua_createtable(L, 0, 12);
         haylen::lua::Stack::push(L, value.kind);
         lua_setfield(L, -2, "kind");
         haylen::lua::Stack::push(L, value.lobby);
@@ -108,6 +126,10 @@ class MatchmakerClientBinding final {
         lua_setfield(L, -2, "message");
         haylen::lua::Stack::push(L, value.connected);
         lua_setfield(L, -2, "connected");
+        haylen::lua::VariantConverter::push(L, value.memberData);
+        lua_setfield(L, -2, "memberData");
+        haylen::lua::Stack::push(L, value.locked);
+        lua_setfield(L, -2, "locked");
     }
 
     static void pushNetMatchmakerFound(lua_State* L, const haylen::net::MatchmakerClient::Found& value) {
@@ -140,13 +162,33 @@ class MatchmakerClientBinding final {
         }
     }
 
-    [[nodiscard]] static haylen::net::MatchmakerClient::LobbyOptions readNetMatchmakerLobbyOptions(lua_State* L, int index) {
+    [[nodiscard]] static haylen::net::MatchmakerClient::JoinOptions readNetMatchmakerJoinOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::net::MatchmakerClient::JoinOptions result;
+        haylen::lua::ContractValues::readField(L, table, "memberData", [&] { result.memberData = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "appVersion", [&] { result.appVersion = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::net::MatchmakerClient::LobbyOptions readNetMatchmakerLobbyOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::net::MatchmakerClient::LobbyOptions result;
         haylen::lua::ContractValues::readField(L, table, "maxMembers", [&] { result.maxMembers = haylen::lua::Stack::read<std::uint32_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "visibility", [&] { result.visibility = haylen::lua::Stack::read<haylen::net::MatchmakerClient::Visibility>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "data", [&] { result.data = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "memberData", [&] { result.memberData = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "appVersion", [&] { result.appVersion = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
+        return result;
+    }
+
+    [[nodiscard]] static haylen::net::MatchmakerClient::SearchOptions readNetMatchmakerSearchOptions(lua_State* L, int index, haylen::lua::ContractValues::Storage& storage) {
+        haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
+        const int table = lua_absindex(L, index);
+        haylen::net::MatchmakerClient::SearchOptions result;
+        haylen::lua::ContractValues::readField(L, table, "filter", [&] { result.filter = haylen::lua::VariantConverter::read(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "appVersion", [&] { result.appVersion = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         return result;
     }
 };

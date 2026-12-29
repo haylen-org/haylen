@@ -211,12 +211,34 @@ template <typename Archive, typename Subject> void LobbyProtocol::visit(Archive&
         archive.number(message.count);
         archive.choice(message.visibility, MatchmakerClient::Visibility::Private);
         archive.data(message.data);
+        archive.data(message.memberData);
+        archive.text(message.version, kMaxTextSize);
         return;
     case Kind::Join:
         archive.text(message.text, kMaxTextSize);
+        archive.data(message.memberData);
+        archive.text(message.version, kMaxTextSize);
+        return;
+    case Kind::JoinOrHost:
+        archive.data(message.filter);
+        archive.number(message.count);
+        archive.choice(message.visibility, MatchmakerClient::Visibility::Private);
+        archive.data(message.data);
+        archive.data(message.memberData);
+        archive.text(message.version, kMaxTextSize);
+        return;
+    case Kind::Find:
+        archive.data(message.filter);
+        archive.text(message.version, kMaxTextSize);
+        return;
+    case Kind::ReplaceMemberData:
+        archive.data(message.memberData);
+        return;
+    case Kind::SetLocked:
+    case Kind::LockChanged:
+        archive.flag(message.locked);
         return;
     case Kind::ReplaceData:
-    case Kind::Find:
     case Kind::DataChanged:
         archive.data(message.data);
         return;
@@ -242,16 +264,25 @@ template <typename Archive, typename Subject> void LobbyProtocol::visit(Archive&
         archive.text(message.text, kMaxTextSize);
         archive.text(message.code, kMaxTextSize);
         archive.data(message.data);
+        archive.flag(message.locked);
         return;
     case Kind::Refused:
-        archive.choice(message.refusal, LobbyRefusal::TooManyFailedJoins);
+        archive.choice(message.refusal, LobbyRefusal::Removed);
+        archive.text(message.version, kMaxTextSize);
         return;
     case Kind::Joined:
         archive.number(message.member);
         archive.text(message.text, kMaxTextSize);
+        archive.data(message.memberData);
+        return;
+    case Kind::MemberDataChanged:
+        archive.number(message.member);
+        archive.data(message.memberData);
         return;
     case Kind::Left:
     case Kind::OwnerChanged:
+    case Kind::RemoveMember:
+    case Kind::TransferOwnership:
         archive.number(message.member);
         return;
     case Kind::Found:
@@ -356,6 +387,12 @@ core::Variant LobbyProtocol::checkData(const core::Variant& data, std::string_vi
     return data;
 }
 
+void LobbyProtocol::checkVersion(std::string_view version) {
+    if (version.size() > kMaxTextSize || !core::Utf8::isValid(version)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The version of the app in a lobby has up to {} bytes of UTF-8.", kMaxTextSize));
+    }
+}
+
 bool LobbyProtocol::isPlain(const core::Variant& value) {
     const core::Variant::Kind kind = value.getKind();
     const bool finite = kind == core::Variant::Kind::Number && std::isfinite(value.getNumber());
@@ -407,9 +444,15 @@ Failure LobbyProtocol::describe(LobbyRefusal refusal) noexcept {
     case LobbyRefusal::ServerFull:
         return {.code = Failure::Code::ServerFull, .message = "The server holds as many lobbies as it takes."};
     case LobbyRefusal::TooMuchTraffic:
-        return {.code = Failure::Code::Failed, .message = "The player sent more bytes than the lobby server carries for one player, so it left the lobby."};
+        return {.code = Failure::Code::Failed, .message = "The player sent more bytes than the lobby server carries for one player, so it is in the lobby no more."};
     case LobbyRefusal::TooManyFailedJoins:
         return {.code = Failure::Code::Busy, .message = "Too many joins named no lobby. Wait a moment, check the invite code and join again."};
+    case LobbyRefusal::AppVersion:
+        return {.code = Failure::Code::VersionMismatch, .message = "The players of the lobby have another version of the app. Update the app to the same one."};
+    case LobbyRefusal::Locked:
+        return {.code = Failure::Code::LobbyLocked, .message = "The lobby is locked, so nobody joins it."};
+    case LobbyRefusal::Removed:
+        return {.code = Failure::Code::Removed, .message = "The owner of the lobby removed the player."};
     }
 
     return {.message = "The lobby server refused the player."};

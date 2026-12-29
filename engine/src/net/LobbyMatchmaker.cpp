@@ -10,12 +10,16 @@ LobbyClient LobbyMatchmaker::hostLobby(HaylenCallback events, const MatchmakerCl
     return connection.hostLobby(events, options);
 }
 
-LobbyClient LobbyMatchmaker::joinLobby(std::string_view lobby, HaylenCallback events) {
-    return connection.joinLobby(lobby, events);
+LobbyClient LobbyMatchmaker::joinLobby(std::string_view lobby, HaylenCallback events, const MatchmakerClient::JoinOptions& options) {
+    return connection.joinLobby(lobby, events, options);
 }
 
-void LobbyMatchmaker::findLobbies(const core::Variant& filter, HaylenCallback done) {
-    connection.findLobbies(filter, done);
+LobbyClient LobbyMatchmaker::joinOrHostLobby(const core::Variant& filter, HaylenCallback events, const MatchmakerClient::LobbyOptions& options) {
+    return connection.joinOrHostLobby(filter, events, options);
+}
+
+void LobbyMatchmaker::findLobbies(const MatchmakerClient::SearchOptions& options, HaylenCallback done) {
+    connection.findLobbies(options, done);
 }
 
 } // namespace haylen::net

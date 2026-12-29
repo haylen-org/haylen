@@ -12,6 +12,28 @@ void MemoryLobby::setData(const haylen::core::Variant& data) {
     matchmaker.changeData(*this, data);
 }
 
+void MemoryLobby::setMemberData(const haylen::core::Variant& data) {
+    memberData = MemoryMatchmaker::readData(data, "The data of a member");
+    matchmaker.tellMemberData(*this);
+}
+
+void MemoryLobby::removeMember(std::string_view member) {
+    matchmaker.removeMember(*this, member);
+}
+
+void MemoryLobby::transferOwnership(std::string_view member) {
+    matchmaker.transferOwnership(*this, member);
+}
+
+void MemoryLobby::setLocked(bool locked) {
+    matchmaker.setLocked(*this, locked);
+}
+
+void MemoryLobby::end(const haylen::net::LobbyClient::Event& reason) {
+    roomId.clear();
+    report(reason);
+}
+
 void MemoryLobby::release() noexcept {
     matchmaker.leave(*this);
 }

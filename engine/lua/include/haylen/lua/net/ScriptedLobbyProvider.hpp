@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ac51e2bc85230894eece6a9a821f1a1151fbe986cbc563605171123ca0d87c0`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `7ed8904ad6fb0a401e689d056703c717fc155f1dc3dd934d268f3ceb380d20b2`.
 #pragma once
 
 #include <exception>
@@ -27,13 +27,49 @@ class ScriptedLobbyProvider final : public haylen::net::LobbyProvider, public ha
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {
-        return nameMissing(L, index, {"setData"});
+        return nameMissing(L, index, {"setData", "setMemberData", "removeMember", "transferOwnership", "setLocked"});
     }
 
     void setData(const haylen::core::Variant& data) override {
         // clang-format off
         runMethod("setData", [&](lua_State* L) {
             haylen::lua::VariantConverter::push(L, data);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void setMemberData(const haylen::core::Variant& data) override {
+        // clang-format off
+        runMethod("setMemberData", [&](lua_State* L) {
+            haylen::lua::VariantConverter::push(L, data);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void removeMember(std::string_view member) override {
+        // clang-format off
+        runMethod("removeMember", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, member);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void transferOwnership(std::string_view member) override {
+        // clang-format off
+        runMethod("transferOwnership", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, member);
+            callMethod(L, 1, 0);
+        });
+        // clang-format on
+    }
+
+    void setLocked(bool locked) override {
+        // clang-format off
+        runMethod("setLocked", [&](lua_State* L) {
+            haylen::lua::Stack::push(L, locked);
             callMethod(L, 1, 0);
         });
         // clang-format on

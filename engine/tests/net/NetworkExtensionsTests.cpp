@@ -244,7 +244,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     std::vector<std::string> found;
     core::LifetimeSource search;
     // clang-format off
-    getNet().findLobbies("test.Lobbies", core::Variant::fromMap({{"mode", core::Variant::fromString("race")}}), search.getLifetime(), [&found](const MatchmakerClient::Found& answer) {
+    getNet().findLobbies("test.Lobbies", {.filter = core::Variant::fromMap({{"mode", core::Variant::fromString("race")}})}, search.getLifetime(), [&found](const MatchmakerClient::Found& answer) {
         for (const HaylenNetMatchmakerLobbyInfo& item : answer.lobbies) {
             found.emplace_back(MatchmakerClient::LobbyInfo::fromC(item).id);
         }
@@ -252,7 +252,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     // clang-format on
     EXPECT_EQ(found, std::vector<std::string>{"room-1"});
 
-    const std::shared_ptr<Lobby> guest = getNet().joinLobby("test.Lobbies", "CODE1");
+    const std::shared_ptr<Lobby> guest = getNet().joinLobby("test.Lobbies", "CODE1", {});
     EXPECT_EQ(guest->getState(), Lobby::State::Entered);
     EXPECT_EQ(guest->getOwner(), "player-1");
     ASSERT_EQ(guest->getMembers().size(), 2U);
@@ -260,7 +260,7 @@ TEST_F(NetworkExtensionsTest, HostsFindsAndJoinsTheLobbiesOfAMatchmaker) {
     EXPECT_EQ(describe(*host), std::vector<std::string>{"joined:player-2"});
     static_cast<void>(describe(*guest));
 
-    const std::shared_ptr<Lobby> late = getNet().joinLobby("test.Lobbies", "room-1");
+    const std::shared_ptr<Lobby> late = getNet().joinLobby("test.Lobbies", "room-1", {});
     EXPECT_EQ(late->getState(), Lobby::State::Failed);
     EXPECT_EQ(describeFailure(*late), "lobbyFull: The lobby is full.");
     EXPECT_EQ(describe(*late), std::vector<std::string>{"failed"});
@@ -283,7 +283,7 @@ TEST_F(NetworkExtensionsTest, ClosesTheLobbiesOfAMatchmakerThatLeaves) {
     const MatchmakersClient matchmakers = fixture.engine().getClient<MatchmakersClient>();
     const HaylenHandle added = matchmakers.add("test.Lobbies", matchmaker.getClient(), test::Owners::make(fixture.engine()));
     const std::shared_ptr<Lobby> host = getNet().hostLobby("test.Lobbies", {});
-    const std::shared_ptr<Lobby> guest = getNet().joinLobby("test.Lobbies", "CODE1");
+    const std::shared_ptr<Lobby> guest = getNet().joinLobby("test.Lobbies", "CODE1", {});
     static_cast<void>(describe(*guest));
 
     matchmakers.remove(added);
@@ -308,7 +308,7 @@ TEST_F(NetworkExtensionsTest, ClosesALobbyThatTheAppStillHoldsWhenItStops) {
 TEST_F(NetworkExtensionsTest, LeavesTheLobbyOnceItsHolderLetsItGo) {
     test::MemoryMatchmaker matchmaker;
     fixture.engine().getClient<MatchmakersClient>().add("test.Lobbies", matchmaker.getClient(), test::Owners::make(fixture.engine()));
-    std::shared_ptr<Lobby> lobby = getNet().joinLobby("test.Lobbies", "CODE9");
+    std::shared_ptr<Lobby> lobby = getNet().joinLobby("test.Lobbies", "CODE9", {});
     EXPECT_EQ(lobby->getState(), Lobby::State::Failed);
     EXPECT_EQ(describeFailure(*lobby), "notFound: No lobby has this ID or invite code.");
     EXPECT_EQ(matchmaker.getPlaceCount(), 1U);

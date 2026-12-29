@@ -2069,7 +2069,7 @@ local account = net.signInAsync('accounts.Guest'):await()
 
 ### A matchmaker
 
-A matchmaker answers the place of the player in a lobby at once and reports what happens to it through the function `events`. A place that enters hears the lobby, its owner and every member, itself among them. This matchmaker keeps its lobbies on the device, for a game whose players share one screen.
+A matchmaker answers the place of the player in a lobby at once and reports what happens to it through the function `events`. A place that enters hears the lobby, its owner and every member, itself among them. The options of a lobby, a join and a search carry the version of the app, and only players of the same one meet. This matchmaker keeps its lobbies on the device, for a game whose players share one screen.
 
 ```lua
 -- plugins/table-top/source/plugin.lua
@@ -2085,29 +2085,60 @@ function Lobbies.report(lobby, event)
     end
 end
 
-function Lobbies.enter(lobby, events)
+function Lobbies.enter(lobby, events, memberData)
     Lobbies.seats = Lobbies.seats + 1
-    local place = setmetatable({lobby = lobby, member = 'seat-' .. Lobbies.seats, events = events}, Place)
+    local place = setmetatable({lobby = lobby, member = 'seat-' .. Lobbies.seats, data = memberData, events = events}, Place)
     lobby.owner = lobby.owner or place.member
 
-    events({kind = 'entered', lobby = lobby.id, inviteCode = lobby.id, member = place.member, maxMembers = lobby.maxMembers, data = lobby.data})
+    events({kind = 'entered', lobby = lobby.id, inviteCode = lobby.id, member = place.member, maxMembers = lobby.maxMembers, data = lobby.data, locked = lobby.locked})
     events({kind = 'ownerChanged', member = lobby.owner})
     for _, other in ipairs(lobby.places) do
-        events({kind = 'joined', member = other.member, name = other.member})
+        events({kind = 'joined', member = other.member, name = other.member, memberData = other.data})
     end
 
     table.insert(lobby.places, place)
-    Lobbies.report(lobby, {kind = 'joined', member = place.member, name = place.member})
+    Lobbies.report(lobby, {kind = 'joined', member = place.member, name = place.member, memberData = place.data})
     return place
 end
 
-function Place:setData(data)
+function Place:requireOwner()
     if self.lobby.owner ~= self.member then
-        error('Only the owner of the lobby changes its data.')
+        error('Only the owner of the lobby does this.')
     end
+end
 
+function Place:setData(data)
+    self:requireOwner()
     self.lobby.data = data
     Lobbies.report(self.lobby, {kind = 'dataChanged', data = data})
+end
+
+function Place:setMemberData(data)
+    self.data = data
+    Lobbies.report(self.lobby, {kind = 'memberDataChanged', member = self.member, memberData = data})
+end
+
+function Place:setLocked(locked)
+    self:requireOwner()
+    self.lobby.locked = locked
+    Lobbies.report(self.lobby, {kind = 'lockChanged', locked = locked})
+end
+
+function Place:transferOwnership(member)
+    self:requireOwner()
+    self.lobby.owner = member
+    Lobbies.report(self.lobby, {kind = 'ownerChanged', member = member})
+end
+
+function Place:removeMember(member)
+    self:requireOwner()
+    for _, place in ipairs(self.lobby.places) do
+        if place.member == member then
+            place.events({kind = 'closed', code = 'removed', message = 'The owner of the lobby removed the player.'})
+            place:release()
+            return
+        end
+    end
 end
 
 -- The player leaves, the next one owns the lobby, and the last one closes it.
@@ -2117,6 +2148,7 @@ function Place:release()
         return
     end
 
+    self.lobby = nil
     for index, place in ipairs(lobby.places) do
         if place == self then
             table.remove(lobby.places, index)
@@ -2137,26 +2169,49 @@ local TableTop = {}
 
 function TableTop:hostLobby(events, options)
     local id = 'table-' .. (Lobbies.seats + 1)
-    local lobby = {id = id, maxMembers = options.maxMembers, visibility = options.visibility, data = options.data, places = {}}
+    local lobby = {id = id, maxMembers = options.maxMembers, visibility = options.visibility, data = options.data, version = options.appVersion, locked = false, places = {}}
     Lobbies.open[id] = lobby
-    return Lobbies.enter(lobby, events)
+    return Lobbies.enter(lobby, events, options.memberData)
+end
+
+-- Says why the player cannot enter the lobby, or nothing.
+function TableTop.findObstacle(lobby, version)
+    if not lobby then
+        return 'notFound', 'No lobby has this ID.'
+    elseif lobby.version ~= version then
+        return 'versionMismatch', 'The players of the lobby have another version of the app.'
+    elseif lobby.locked then
+        return 'lobbyLocked', 'The lobby is locked, so nobody joins it.'
+    elseif #lobby.places >= lobby.maxMembers then
+        return 'lobbyFull', 'The lobby is full.'
+    end
 end
 
 -- A place that could not enter belongs to no lobby.
-function TableTop:joinLobby(id, events)
+function TableTop:joinLobby(id, events, options)
     local lobby = Lobbies.open[id]
-    if lobby and #lobby.places < lobby.maxMembers then
-        return Lobbies.enter(lobby, events)
+    local code, message = TableTop.findObstacle(lobby, options.appVersion)
+    if not code then
+        return Lobbies.enter(lobby, events, options.memberData)
     end
 
-    events({kind = 'failed', code = lobby and 'lobbyFull' or 'notFound', message = lobby and 'The lobby is full.' or 'No lobby has this ID.'})
+    events({kind = 'failed', code = code, message = message})
     return setmetatable({}, Place)
 end
 
-function TableTop:findLobbies(filter)
+-- The search and the join run without a break, so nobody takes the last place between them. The data of the options holds the filter already.
+function TableTop:joinOrHostLobby(filter, events, options)
+    local found = self:findLobbies({filter = filter, appVersion = options.appVersion}).lobbies[1]
+    if found then
+        return self:joinLobby(found.id, events, options)
+    end
+    return self:hostLobby(events, options)
+end
+
+function TableTop:findLobbies(options)
     local found = {}
     for id, lobby in pairs(Lobbies.open) do
-        if lobby.visibility == 'public' and #lobby.places < lobby.maxMembers and TableTop.matches(lobby.data, filter) then
+        if lobby.visibility == 'public' and not TableTop.findObstacle(lobby, options.appVersion) and TableTop.matches(lobby.data, options.filter) then
             table.insert(found, {id = id, memberCount = #lobby.places, maxMembers = lobby.maxMembers, data = lobby.data})
         end
     end

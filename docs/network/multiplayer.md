@@ -1034,6 +1034,62 @@ haylen.spawn(function()
 end)
 ```
 
+### One button that plays
+
+Most players do not want a list. They press "Play" and expect a match. The function `net.joinOrHostLobby` joins a public lobby that fits, or hosts one when none has room:
+
+```lua
+self.lobby = net.joinOrHostLobby('my-game.Lobbies', {filter = {mode = 'duel'}, maxMembers = 2, owner = self})
+```
+
+The server decides it in one step. A hundred players may press the button in the same moment, and all of them are in a lobby afterwards. Three calls of your own, a search, a join and a host, cannot promise that, since another player may take the last place between two of them. A player who gives up calls `self.lobby:close()`, and a lobby that was just made for it ends too.
+
+### Before the match starts
+
+Players wait in the lobby until everybody is ready. Each one shows the others a small table of its own, and the owner decides when the match starts:
+
+```lua
+-- Every player, from a button.
+self.lobby:replaceMemberData({team = 'red', ready = true})
+
+-- The owner, in each update.
+function MatchScene:canStart()
+    for _, member in ipairs(self.lobby.members) do
+        if not member.data.ready then
+            return false
+        end
+    end
+    return #self.lobby.members >= 2
+end
+
+function MatchScene:start()
+    self.lobby:lock()
+    self.lobby:replaceData({mode = self.mode, started = true})
+end
+```
+
+| The owner calls | What happens |
+| --- | --- |
+| `lobby:lock()` | No search finds the lobby and nobody joins it, by the invite code either. Somebody who lost the connection still comes back. `lobby:unlock()` opens it again. |
+| `lobby:removeMember(id)` | The player leaves and hears the code `removed`. It may come back by the invite code, so lock the lobby to keep it out. |
+| `lobby:transferOwnership(id)` | Another member owns the lobby from now on. In a match with a server among the players, the server ends with the owner, and the new owner opens the next one. |
+
+A lobby always has one owner. An owner who loses the connection keeps the lobby and finds it again when it comes back in time. When the owner leaves or stays away for too long, the member that joined first among the others becomes the owner, and every member hears `ownerChanged` once. So check `lobby.owner == lobby.localMember` when you need it, and keep no copy of the answer.
+
+### Versions of the app
+
+Two versions of a game that count a match in different ways must not meet, or the match falls apart without a reason that anybody sees. So only players with the same `appVersion` share a lobby, and by default that is the `version` of `haylen.json`. This is the safe choice, and it has a price: the stores release an update on different days, so a friend with `1.0.1` cannot join a friend with `1.0.0`, even when the update only changed a menu. A game that wants those two to play together names a version of its own, which it changes only when the match itself changes:
+
+```lua
+local Match = {version = 'match-3'}
+
+self.lobby = net.joinLobby('my-game.Lobbies', code, {appVersion = Match.version, owner = self})
+```
+
+Give the same value to `net.hostLobby`, `net.joinOrHostLobby` and `net.findLobbiesAsync`. A player with another version who types an invite code gets the code `versionMismatch` and a sentence with both versions, such as `The players of the lobby have the version "1.1.0" of the app, and this player has "1.0.0". Update the older app.`. A search leaves those lobbies out, and `net.joinOrHostLobby` hosts a new one.
+
+A lobby server compares the versions of the players and never its own, so one server serves every version of a game at once and needs no update when the game gets one. A [dedicated server](dedicated-server.md) that runs the match itself plays the same package as the players, so its version is the `version` of the `haylen.json` that it was built from, or the value of its own that the code of the match holds. Players reach it without a lobby, so let it send that value as its first message, and let the app compare it before the match starts.
+
 ### When a connection is lost
 
 A phone in a lift loses its connection for some seconds, and so does a WebSocket of a phone that changes from the Wi-Fi to the mobile network. The lobby waits for it, `60` seconds unless the server sets another `resumeWindow`, so nobody has to type the invite code again.
@@ -1043,7 +1099,7 @@ A phone in a lift loses its connection for some seconds, and so does a WebSocket
 | This player | The `state` of its connection is `'reconnecting'`, and the lobby stays `'entered'`. | It shows a sign and goes on. The connection comes back by itself. |
 | Another member | The lobby reports `connectionChanged`, and the `connected` of the member is `false`. | It keeps the place of the member and shows that it is away. |
 | A member that did not come back in time | The lobby reports `left`. | It gives the place away or ends the match. |
-| This player, for too long | The `state` of its connection and of the lobby is `'closed'`, with the reason in `message`. | It goes back to the menu. |
+| This player, for too long | The `state` of its connection and of the lobby is `'closed'`, with the reason in `failure`. | It goes back to the menu. |
 
 The match itself hears the same through its peer. Two players with a direct way play on and notice nothing. A player that only the relay reaches leaves the peer at once and joins it again with the same ID. So a `left` of the peer means that the player is out of reach now, and a `left` of the lobby means that it is gone. A match that waits for its players pauses at the first one and ends at the second one, while the matches of this guide end at the first one.
 

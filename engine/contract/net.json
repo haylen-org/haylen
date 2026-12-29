@@ -16,7 +16,7 @@
         {"name": "busy", "documentation": "The other side takes nothing more until it caught up."},
         {"name": "badData", "documentation": "The other side sent bytes that break the form of its protocol."},
         {"name": "serverFull", "documentation": "The server holds as many players as it takes."},
-        {"name": "versionMismatch", "documentation": "The other side runs another version."},
+        {"name": "versionMismatch", "documentation": "The other side runs another version of Haylen, or the players of a lobby another version of the app."},
         {"name": "sessionExpired", "documentation": "The time to join again as the same player ran out."},
         {"name": "serverMismatch", "documentation": "The server is not the one that the key of the session names."},
         {"name": "tokenRequired", "documentation": "The server takes only players with a connect token."},
@@ -24,7 +24,9 @@
         {"name": "tokenExpired", "documentation": "The connect token expired."},
         {"name": "tokenUsed", "documentation": "A player joined with the connect token before."},
         {"name": "notFound", "documentation": "No lobby has the ID or the invite code."},
-        {"name": "lobbyFull", "documentation": "The lobby holds as many members as it takes."}
+        {"name": "lobbyFull", "documentation": "The lobby holds as many members as it takes."},
+        {"name": "lobbyLocked", "documentation": "The owner of the lobby locked it, so nobody joins it."},
+        {"name": "removed", "documentation": "The owner of the lobby removed the player."}
       ]
     }
   ],
@@ -774,6 +776,14 @@
             {
               "name": "connectionChanged",
               "documentation": "A member lost its connection to the matchmaker, which keeps its place for a while, or came back."
+            },
+            {
+              "name": "memberDataChanged",
+              "documentation": "A member changed its data."
+            },
+            {
+              "name": "lockChanged",
+              "documentation": "The owner locked the lobby or unlocked it."
             }
           ]
         }
@@ -801,7 +811,7 @@
             {
               "name": "member",
               "type": "string",
-              "documentation": "The ID of the member that joined, left, owns the lobby now or whose connection changed, and of the player of this lobby for `entered`."
+              "documentation": "The ID of the member that joined, left, owns the lobby now or whose connection or data changed, and of the player of this lobby for `entered`."
             },
             {
               "name": "name",
@@ -832,6 +842,16 @@
               "name": "connected",
               "type": "bool",
               "documentation": "Whether the member is connected, which `connectionChanged` carries. A member that joins counts as connected."
+            },
+            {
+              "name": "memberData",
+              "type": "variant",
+              "documentation": "The data of the member, a map of texts, numbers and booleans, which `joined` and `memberDataChanged` carry."
+            },
+            {
+              "name": "locked",
+              "type": "bool",
+              "documentation": "Whether the lobby is locked, which `entered` and `lockChanged` carry."
             }
           ]
         }
@@ -851,6 +871,42 @@
               "type": "variant",
               "documentation": "The data of the lobby, a map."
             }
+          ]
+        },
+        {
+          "name": "setMemberData",
+          "documentation": "Replaces the data of the player in the lobby, a map of texts, numbers and booleans, such as its team or that it is ready. Every member hears `memberDataChanged` once the matchmaker took it.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "data", "type": "variant", "documentation": "The data of the player, a map."}
+          ]
+        },
+        {
+          "name": "removeMember",
+          "documentation": "Takes another member out of the lobby, which only its owner does. The member hears `closed` with the code `removed` and the others hear it leave. It may join again by the invite code unless the lobby is locked.",
+          "thread": "frame",
+          "errors": ["unsupported", "failed"],
+          "parameters": [
+            {"name": "member", "type": "string", "documentation": "The ID of the member."}
+          ]
+        },
+        {
+          "name": "transferOwnership",
+          "documentation": "Makes another member the owner of the lobby, which only its owner does. Every member hears `ownerChanged` once the matchmaker took it.",
+          "thread": "frame",
+          "errors": ["unsupported", "failed"],
+          "parameters": [
+            {"name": "member", "type": "string", "documentation": "The ID of the member."}
+          ]
+        },
+        {
+          "name": "setLocked",
+          "documentation": "Locks the lobby or unlocks it, which only its owner does. No search finds a locked lobby and nobody joins it, by its ID and its invite code either, while a member that lost its connection still comes back. Every member hears `lockChanged` once the matchmaker took it.",
+          "thread": "frame",
+          "errors": ["unsupported", "failed"],
+          "parameters": [
+            {"name": "locked", "type": "bool", "documentation": "Whether nobody joins the lobby."}
           ]
         },
         {
@@ -1000,7 +1056,33 @@
               "name": "data",
               "type": "variant",
               "documentation": "The data of the lobby, a map of texts, numbers and booleans that searches filter by, or null for none."
+            },
+            {
+              "name": "memberData",
+              "type": "variant",
+              "documentation": "The data of the player in the lobby, a map of texts, numbers and booleans, or null for none."
+            },
+            {
+              "name": "appVersion",
+              "type": "string",
+              "documentation": "The version of the app that the players of the lobby have. The matchmaker keeps it with the lobby, whose searches and joins compare it."
             }
+          ]
+        },
+        {
+          "name": "JoinOptions",
+          "documentation": "How a player joins a lobby.",
+          "fields": [
+            {"name": "memberData", "type": "variant", "documentation": "The data of the player in the lobby, a map of texts, numbers and booleans, or null for none."},
+            {"name": "appVersion", "type": "string", "documentation": "The version of the app of the player. A lobby of another version refuses it with the code `versionMismatch`."}
+          ]
+        },
+        {
+          "name": "SearchOptions",
+          "documentation": "What a search looks for.",
+          "fields": [
+            {"name": "filter", "type": "variant", "documentation": "A map of the values that the data of every lobby found holds, or null for every lobby."},
+            {"name": "appVersion", "type": "string", "documentation": "The version of the app of the player. The search leaves out the lobbies of another version."}
           ]
         },
         {
@@ -1037,7 +1119,7 @@
             {
               "name": "lobbies",
               "type": "list<struct<LobbyInfo>>",
-              "documentation": "The lobbies that the search found, with room for one more member."
+              "documentation": "The lobbies that the search found, unlocked and with room for one more member."
             },
             {
               "name": "code",
@@ -1081,10 +1163,11 @@
         },
         {
           "name": "joinLobby",
-          "documentation": "Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full or gone.",
+          "documentation": "Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full, locked, gone or of another version of the app.",
           "thread": "frame",
           "errors": [
             "invalid",
+            "unsupported",
             "failed"
           ],
           "parameters": [
@@ -1097,6 +1180,11 @@
               "name": "events",
               "type": "callback<Lobby.Event>",
               "documentation": "The callback that receives what happens to the lobby, which the lobby releases with itself."
+            },
+            {
+              "name": "options",
+              "type": "struct<JoinOptions>",
+              "documentation": "How the player joins."
             }
           ],
           "returns": {
@@ -1105,24 +1193,29 @@
           }
         },
         {
+          "name": "joinOrHostLobby",
+          "documentation": "Joins a public lobby that a search with the filter finds, or opens the lobby of the options when none has room, and answers the place of the player at once, as `joinLobby` and `hostLobby` do. The matchmaker decides it as one step, so players who ask at the same time never fail because another one took the last place.",
+          "thread": "frame",
+          "errors": ["invalid", "unsupported", "failed"],
+          "parameters": [
+            {"name": "filter", "type": "variant", "documentation": "A map of the values that the data of the lobby holds, or null for every lobby. The data of the options holds them too."},
+            {"name": "events", "type": "callback<Lobby.Event>", "documentation": "The callback that receives what happens to the lobby, which the lobby releases with itself."},
+            {"name": "options", "type": "struct<LobbyOptions>", "documentation": "The lobby that opens when none is found, with the data and the version of the player."}
+          ],
+          "returns": {"type": "object<Lobby>", "documentation": "The place of the player in the lobby, which the caller releases."}
+        },
+        {
           "name": "findLobbies",
           "documentation": "Searches the lobbies that the player may join and calls the callback once on the frame thread with what it found.",
           "thread": "frame",
           "errors": [
             "invalid",
+            "unsupported",
             "failed"
           ],
           "parameters": [
-            {
-              "name": "filter",
-              "type": "variant",
-              "documentation": "A map of the values that the data of every lobby found holds, or null for every lobby."
-            },
-            {
-              "name": "done",
-              "type": "callback<Found>",
-              "documentation": "The callback that receives the answer."
-            }
+            {"name": "options", "type": "struct<SearchOptions>", "documentation": "What the search looks for."},
+            {"name": "done", "type": "callback<Found>", "documentation": "The callback that receives the answer."}
           ]
         }
       ]

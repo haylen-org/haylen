@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 594 of the contract.
+The engine follows version 595 of the contract.
 
 ## The context ai
 
@@ -10987,7 +10987,7 @@ Why a call, a connection or a session of the network failed. The errors of the c
 | `busy` | The other side takes nothing more until it caught up. |
 | `badData` | The other side sent bytes that break the form of its protocol. |
 | `serverFull` | The server holds as many players as it takes. |
-| `versionMismatch` | The other side runs another version. |
+| `versionMismatch` | The other side runs another version of Haylen, or the players of a lobby another version of the app. |
 | `sessionExpired` | The time to join again as the same player ran out. |
 | `serverMismatch` | The server is not the one that the key of the session names. |
 | `tokenRequired` | The server takes only players with a connect token. |
@@ -10996,6 +10996,8 @@ Why a call, a connection or a session of the network failed. The errors of the c
 | `tokenUsed` | A player joined with the connect token before. |
 | `notFound` | No lobby has the ID or the invite code. |
 | `lobbyFull` | The lobby holds as many members as it takes. |
+| `lobbyLocked` | The owner of the lobby locked it, so nobody joins it. |
+| `removed` | The owner of the lobby removed the player. |
 
 #### The struct `KeyPair` of net
 
@@ -11313,6 +11315,10 @@ In Lua: the module `haylen.net` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `setData(data: variant)` | Nothing | `frame` | `invalid`, `failed` | Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it. |
+| `setMemberData(data: variant)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Replaces the data of the player in the lobby, a map of texts, numbers and booleans, such as its team or that it is ready. Every member hears `memberDataChanged` once the matchmaker took it. |
+| `removeMember(member: string)` | Nothing | `frame` | `unsupported`, `failed` | Takes another member out of the lobby, which only its owner does. The member hears `closed` with the code `removed` and the others hear it leave. It may join again by the invite code unless the lobby is locked. |
+| `transferOwnership(member: string)` | Nothing | `frame` | `unsupported`, `failed` | Makes another member the owner of the lobby, which only its owner does. Every member hears `ownerChanged` once the matchmaker took it. |
+| `setLocked(locked: bool)` | Nothing | `frame` | `unsupported`, `failed` | Locks the lobby or unlocks it, which only its owner does. No search finds a locked lobby and nobody joins it, by its ID and its invite code either, while a member that lost its connection still comes back. Every member hears `lockChanged` once the matchmaker took it. |
 | `release()` | Nothing | `frame` | None | Leaves the lobby without reporting anything more and lets the object go. |
 
 #### The enum `Lobby.EventKind` of net
@@ -11329,6 +11335,8 @@ What happened to the lobby.
 | `ownerChanged` | Another member owns the lobby, such as when its owner left. |
 | `closed` | The player is no longer in the lobby, such as when the owner removed it or the matchmaker ended the lobby, and the lobby reports nothing more. |
 | `connectionChanged` | A member lost its connection to the matchmaker, which keeps its place for a while, or came back. |
+| `memberDataChanged` | A member changed its data. |
+| `lockChanged` | The owner locked the lobby or unlocked it. |
 
 #### The struct `Lobby.Event` of net
 
@@ -11339,13 +11347,15 @@ What happened to the lobby, with what it carries, which stays valid while the ca
 | `kind` | `enum<EventKind>` | What happened. |
 | `lobby` | `string` | The ID of the lobby, which `entered` carries. |
 | `inviteCode` | `string` | The code that invites a player to the lobby, which `entered` carries, or an empty text when the matchmaker has no codes. |
-| `member` | `string` | The ID of the member that joined, left, owns the lobby now or whose connection changed, and of the player of this lobby for `entered`. |
+| `member` | `string` | The ID of the member that joined, left, owns the lobby now or whose connection or data changed, and of the player of this lobby for `entered`. |
 | `name` | `string` | The name that the member shows, which `joined` carries. |
 | `maxMembers` | `u32` | The most members of the lobby, which `entered` carries. |
 | `data` | `variant` | The data of the lobby, a map of texts, numbers and booleans, which `entered` and `dataChanged` carry. |
 | `code` | `enum<FailureCode>` | Why the kinds `failed` and `closed` happened, such as `lobbyFull`. |
 | `message` | `string` | The sentence of `failed` and `closed`. |
 | `connected` | `bool` | Whether the member is connected, which `connectionChanged` carries. A member that joins counts as connected. |
+| `memberData` | `variant` | The data of the member, a map of texts, numbers and booleans, which `joined` and `memberDataChanged` carry. |
+| `locked` | `bool` | Whether the lobby is locked, which `entered` and `lockChanged` carry. |
 
 ### `haylen.net.LobbyConnection`
 
@@ -11411,8 +11421,9 @@ In Lua: the module `haylen.net` reaches it.
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `hostLobby(events: callback<Lobby.Event>, options: struct<LobbyOptions>)` | `object<Lobby>` | `frame` | `invalid`, `unsupported`, `failed` | Opens a new lobby that the player owns and answers its place at once, which reports `entered` once the matchmaker made the lobby, or `failed`. |
-| `joinLobby(lobby: string, events: callback<Lobby.Event>)` | `object<Lobby>` | `frame` | `invalid`, `failed` | Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full or gone. |
-| `findLobbies(filter: variant, done: callback<Found>)` | Nothing | `frame` | `invalid`, `failed` | Searches the lobbies that the player may join and calls the callback once on the frame thread with what it found. |
+| `joinLobby(lobby: string, events: callback<Lobby.Event>, options: struct<JoinOptions>)` | `object<Lobby>` | `frame` | `invalid`, `unsupported`, `failed` | Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full, locked, gone or of another version of the app. |
+| `joinOrHostLobby(filter: variant, events: callback<Lobby.Event>, options: struct<LobbyOptions>)` | `object<Lobby>` | `frame` | `invalid`, `unsupported`, `failed` | Joins a public lobby that a search with the filter finds, or opens the lobby of the options when none has room, and answers the place of the player at once, as `joinLobby` and `hostLobby` do. The matchmaker decides it as one step, so players who ask at the same time never fail because another one took the last place. |
+| `findLobbies(options: struct<SearchOptions>, done: callback<Found>)` | Nothing | `frame` | `invalid`, `unsupported`, `failed` | Searches the lobbies that the player may join and calls the callback once on the frame thread with what it found. |
 
 #### The enum `Matchmaker.Visibility` of net
 
@@ -11433,6 +11444,26 @@ The lobby that a player hosts.
 | `maxMembers` | `u32` | The most members of the lobby, the host among them. |
 | `visibility` | `enum<Visibility>` | Who finds the lobby. |
 | `data` | `variant` | The data of the lobby, a map of texts, numbers and booleans that searches filter by, or null for none. |
+| `memberData` | `variant` | The data of the player in the lobby, a map of texts, numbers and booleans, or null for none. |
+| `appVersion` | `string` | The version of the app that the players of the lobby have. The matchmaker keeps it with the lobby, whose searches and joins compare it. |
+
+#### The struct `Matchmaker.JoinOptions` of net
+
+How a player joins a lobby.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `memberData` | `variant` | The data of the player in the lobby, a map of texts, numbers and booleans, or null for none. |
+| `appVersion` | `string` | The version of the app of the player. A lobby of another version refuses it with the code `versionMismatch`. |
+
+#### The struct `Matchmaker.SearchOptions` of net
+
+What a search looks for.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `filter` | `variant` | A map of the values that the data of every lobby found holds, or null for every lobby. |
+| `appVersion` | `string` | The version of the app of the player. The search leaves out the lobbies of another version. |
 
 #### The struct `Matchmaker.LobbyInfo` of net
 
@@ -11451,7 +11482,7 @@ The answer of a search for lobbies, which stays valid while the callback runs.
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `lobbies` | `list<struct<LobbyInfo>>` | The lobbies that the search found, with room for one more member. |
+| `lobbies` | `list<struct<LobbyInfo>>` | The lobbies that the search found, unlocked and with room for one more member. |
 | `code` | `string` | The code of the failure that apps compare, such as `failed`, which is empty when it worked and stands for `failed` when only the message tells the failure. |
 | `message` | `string` | The sentence of a search that failed, or an empty text. |
 

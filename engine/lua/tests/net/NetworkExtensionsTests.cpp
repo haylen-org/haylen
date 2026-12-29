@@ -72,6 +72,30 @@ TEST_F(NetworkExtensionsTest, OpensAPeerOfATransportAndMeetsInALobbyFromLua) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 
+TEST_F(NetworkExtensionsTest, PlaysThroughTheDoorAndTheMembersOfALobbyFromLua) {
+    // clang-format off
+    fixture.runLua(R"(
+        net = require('haylen.net')
+        host = net.joinOrHostLobby('test.Lobbies', {filter = {mode = 'duel'}, maxMembers = 3, data = {map = 'ice'}, memberData = {ready = true}})
+        guest = net.joinOrHostLobby('test.Lobbies', {filter = {mode = 'duel'}, memberData = {ready = false}})
+        old = net.joinLobby('test.Lobbies', host.inviteCode, {appVersion = '0.9.0'})
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return host.data.mode .. ' ' .. host.data.map .. ' ' .. tostring(guest.id == host.id) .. ' ' .. old.failure.code"), "duel ice true versionMismatch");
+    EXPECT_EQ(fixture.lua("return tostring(guest.members[1].data.ready) .. ' ' .. tostring(host.members[2].data.ready)"), "true false");
+
+    fixture.runLua("host:receive() guest:receive() guest:replaceMemberData({ready = true}) host:lock() late = net.joinLobby('test.Lobbies', host.inviteCode)");
+    EXPECT_EQ(fixture.lua("return tostring(host.members[2].data.ready) .. ' ' .. tostring(guest.locked) .. ' ' .. late.failure.code"), "true true lobbyLocked");
+    fixture.runLua("host:unlock() host:transferOwnership(guest.localMember)");
+    EXPECT_EQ(fixture.lua("local kinds = {} for _, event in ipairs(guest:receive()) do kinds[#kinds + 1] = event.kind end return table.concat(kinds, ' ') .. ' ' .. tostring(host.locked)"), "memberDataChanged lockChanged lockChanged ownerChanged false");
+
+    fixture.runLua("guest:removeMember(host.localMember)");
+    EXPECT_EQ(fixture.lua("local events = host:receive() return events[#events].kind .. ' ' .. events[#events].code .. ' ' .. host.state .. ' ' .. host.failure.code"), "closed removed closed removed");
+    EXPECT_NE(fixture.lua("local _, failure = pcall(guest.removeMember, guest, 'nobody') return failure.code .. ': ' .. failure.message").find(R"(notFound: No other member of the lobby has the ID "nobody".)"), std::string::npos);
+    EXPECT_NE(fixture.lua("local _, failure = pcall(net.joinOrHostLobby, 'test.Lobbies', {filter = {mode = 'duel'}, data = {mode = 'race'}}) return failure.code .. ': ' .. failure.message").find("invalid: The data of the lobby and the filter hold different values"), std::string::npos);
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A scene that ends leaves its lobbies and closes its peers, and the plugins never see its owner among their options.
 TEST_F(NetworkExtensionsTest, LeavesALobbyAndClosesAPeerWithTheirOwner) {
     // clang-format off
@@ -168,7 +192,7 @@ TEST_F(NetworkExtensionsTest, MeetsAndPlaysThroughALobbyServerFromLua) {
     ASSERT_TRUE(playUntil("second.state == 'reconnecting'"));
     EXPECT_EQ(fixture.lua("return guest.state"), "entered");
     ASSERT_TRUE(playUntil("second.state == 'closed'"));
-    EXPECT_EQ(fixture.lua("return second.message .. ' ' .. guest.state"), "The connection to the lobby server ended. closed");
+    EXPECT_EQ(fixture.lua("return second.failure.message .. ' ' .. guest.state"), "The connection to the lobby server ended. closed");
     EXPECT_NE(fixture.lua("net.connectLobbies('test.Third', {playerName = 'Ana'})").find("The option \"peer\" of \"connectLobbies\" is missing."), std::string::npos);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b753f39544de6c28807ab137d062c6b9c33e8c49f08cbf84a77a0b80adf2ece0`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1f50d32501dfb66558148f1acba602aa2ac7fe6583386b32e29cc3368ff15b32`.
 #pragma once
 
 #include <array>
@@ -35,6 +35,8 @@ class MatchmakerClient final {
         std::uint32_t maxMembers{};
         MatchmakerClient::Visibility visibility{};
         haylen::core::Variant data{};
+        haylen::core::Variant memberData{};
+        std::string_view appVersion{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetMatchmakerLobbyOptions toC(const LobbyOptions& value) {
@@ -44,6 +46,8 @@ class MatchmakerClient final {
             result.maxMembers = value.maxMembers;
             result.visibility = static_cast<std::uint32_t>(value.visibility);
             result.data = haylen::core::ContractValues::toC(value.data);
+            result.memberData = haylen::core::ContractValues::toC(value.memberData);
+            result.appVersion = haylen::core::ContractValues::toC(value.appVersion);
             return result;
         }
         [[nodiscard]] static LobbyOptions fromC(const HaylenNetMatchmakerLobbyOptions& value) {
@@ -51,6 +55,60 @@ class MatchmakerClient final {
             result.maxMembers = value.maxMembers;
             result.visibility = static_cast<MatchmakerClient::Visibility>(value.visibility);
             result.data = haylen::core::ContractValues::fromC(value.data);
+            result.memberData = haylen::core::ContractValues::fromC(value.memberData);
+            result.appVersion = haylen::core::ContractValues::fromC(value.appVersion);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // How a player joins a lobby.
+    struct JoinOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_MATCHMAKER_JOIN_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Matchmaker.JoinOptions";
+
+        haylen::core::Variant memberData{};
+        std::string_view appVersion{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetMatchmakerJoinOptions toC(const JoinOptions& value) {
+            HaylenNetMatchmakerJoinOptions result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.memberData = haylen::core::ContractValues::toC(value.memberData);
+            result.appVersion = haylen::core::ContractValues::toC(value.appVersion);
+            return result;
+        }
+        [[nodiscard]] static JoinOptions fromC(const HaylenNetMatchmakerJoinOptions& value) {
+            JoinOptions result;
+            result.memberData = haylen::core::ContractValues::fromC(value.memberData);
+            result.appVersion = haylen::core::ContractValues::fromC(value.appVersion);
+            result.next = value.header.next;
+            return result;
+        }
+    };
+
+    // What a search looks for.
+    struct SearchOptions {
+        static constexpr std::uint64_t kType = HAYLEN_NET_MATCHMAKER_SEARCH_OPTIONS_TYPE;
+        static constexpr std::string_view kTypeName = "haylen.net.Matchmaker.SearchOptions";
+
+        haylen::core::Variant filter{};
+        std::string_view appVersion{};
+        const HaylenStruct* next = nullptr;
+
+        [[nodiscard]] static HaylenNetMatchmakerSearchOptions toC(const SearchOptions& value) {
+            HaylenNetMatchmakerSearchOptions result{};
+            result.header.type = kType;
+            result.header.next = value.next;
+            result.filter = haylen::core::ContractValues::toC(value.filter);
+            result.appVersion = haylen::core::ContractValues::toC(value.appVersion);
+            return result;
+        }
+        [[nodiscard]] static SearchOptions fromC(const HaylenNetMatchmakerSearchOptions& value) {
+            SearchOptions result;
+            result.filter = haylen::core::ContractValues::fromC(value.filter);
+            result.appVersion = haylen::core::ContractValues::fromC(value.appVersion);
             result.next = value.header.next;
             return result;
         }
@@ -138,6 +196,9 @@ class MatchmakerClient final {
         if (table->joinLobby == nullptr) {
             return "the function \"joinLobby\"";
         }
+        if (table->joinOrHostLobby == nullptr) {
+            return "the function \"joinOrHostLobby\"";
+        }
         if (table->findLobbies == nullptr) {
             return "the function \"findLobbies\"";
         }
@@ -160,25 +221,49 @@ class MatchmakerClient final {
         return LobbyClient(result);
     }
 
-    [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) const {
+    [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events, const MatchmakerClient::JoinOptions& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        });
+        // clang-format on
+        const HaylenNetMatchmakerJoinOptions optionsValue = MatchmakerClient::JoinOptions::toC(options);
         HaylenObject result{};
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->joinLobby(self, haylen::core::ContractValues::toC(lobby), events, &result, failure.getError());
+        handed.pass();
+        const HaylenResult code = table->joinLobby(self, haylen::core::ContractValues::toC(lobby), events, &optionsValue, &result, failure.getError());
         failure.check(code, kName, "joinLobby");
         failure.requireWhole<LobbyClient>(result, kName, "joinLobby");
         return LobbyClient(result);
     }
 
-    void findLobbies(const haylen::core::Variant& filter, HaylenCallback done) const {
+    [[nodiscard]] LobbyClient joinOrHostLobby(const haylen::core::Variant& filter, HaylenCallback events, const MatchmakerClient::LobbyOptions& options) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+        });
+        // clang-format on
+        const auto filterValue = haylen::core::ContractValues::toC(filter);
+        const HaylenNetMatchmakerLobbyOptions optionsValue = MatchmakerClient::LobbyOptions::toC(options);
+        HaylenObject result{};
+        haylen::core::ContractGuard::Collector failure;
+        handed.pass();
+        const HaylenResult code = table->joinOrHostLobby(self, filterValue, events, &optionsValue, &result, failure.getError());
+        failure.check(code, kName, "joinOrHostLobby");
+        failure.requireWhole<LobbyClient>(result, kName, "joinOrHostLobby");
+        return LobbyClient(result);
+    }
+
+    void findLobbies(const MatchmakerClient::SearchOptions& options, HaylenCallback done) const {
         // clang-format off
         haylen::core::ContractArguments::Handover handed([&]() noexcept {
             haylen::core::ContractArguments::release(done);
         });
         // clang-format on
-        const auto filterValue = haylen::core::ContractValues::toC(filter);
+        const HaylenNetMatchmakerSearchOptions optionsValue = MatchmakerClient::SearchOptions::toC(options);
         haylen::core::ContractGuard::Collector failure;
         handed.pass();
-        const HaylenResult code = table->findLobbies(self, filterValue, done, failure.getError());
+        const HaylenResult code = table->findLobbies(self, &optionsValue, done, failure.getError());
         failure.check(code, kName, "findLobbies");
     }
 

@@ -21,10 +21,18 @@ class MemoryMatchmaker final : public haylen::net::MatchmakerProvider {
   public:
     // The callback of every call belongs to the matchmaker from the call on, so a refusal releases it.
     [[nodiscard]] haylen::net::LobbyClient hostLobby(HaylenCallback events, const haylen::net::MatchmakerClient::LobbyOptions& options) override;
-    [[nodiscard]] haylen::net::LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) override;
-    void findLobbies(const haylen::core::Variant& filter, HaylenCallback done) override;
+    [[nodiscard]] haylen::net::LobbyClient joinLobby(std::string_view lobby, HaylenCallback events, const haylen::net::MatchmakerClient::JoinOptions& options) override;
+    [[nodiscard]] haylen::net::LobbyClient joinOrHostLobby(const haylen::core::Variant& filter, HaylenCallback events, const haylen::net::MatchmakerClient::LobbyOptions& options) override;
+    void findLobbies(const haylen::net::MatchmakerClient::SearchOptions& options, HaylenCallback done) override;
+
+    // Reads a map of texts, numbers and booleans, which the noun names in the sentence of the failure. Throws `haylen::core::ContractError` for any other value.
+    [[nodiscard]] static haylen::core::Variant readData(const haylen::core::Variant& data, std::string_view noun);
 
     void changeData(const MemoryLobby& place, const haylen::core::Variant& data);
+    void tellMemberData(const MemoryLobby& place);
+    void removeMember(const MemoryLobby& place, std::string_view member);
+    void transferOwnership(const MemoryLobby& place, std::string_view member);
+    void setLocked(const MemoryLobby& place, bool locked);
     void leave(MemoryLobby& place);
 
   private:
@@ -36,13 +44,20 @@ class MemoryMatchmaker final : public haylen::net::MatchmakerProvider {
         std::uint32_t maxMembers = 0;
         Visibility visibility = Visibility::Public;
         haylen::core::Variant data;
+        std::string appVersion;
+        bool locked = false;
         std::string owner;
-        std::vector<const MemoryLobby*> members;
+        std::vector<MemoryLobby*> members;
     };
 
-    [[nodiscard]] MemoryLobby& addPlace(std::string room, haylen::core::ContractCallback events);
+    [[nodiscard]] MemoryLobby& addPlace(std::string room, haylen::core::Variant data, haylen::core::ContractCallback events);
     [[nodiscard]] Room* findRoom(std::string_view lobby);
-    void enter(Room& room, const MemoryLobby& place);
+    void enter(Room& room, MemoryLobby& place);
+
+    // The lobby of the place, which its owner alone changes. Throws `haylen::core::ContractError` with the refusal for another member.
+    [[nodiscard]] Room& getOwned(const MemoryLobby& place, std::string_view refusal);
+    [[nodiscard]] static bool isFound(const Room& room, const haylen::core::Variant& filter, std::string_view appVersion);
+    static void tell(const Room& room, const haylen::net::LobbyClient::Event& event);
     [[nodiscard]] static std::string nameOf(std::string_view member);
 
     std::vector<Room> rooms;

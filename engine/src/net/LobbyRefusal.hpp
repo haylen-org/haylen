@@ -21,6 +21,11 @@ enum class LobbyRefusal : std::uint8_t {
     TooMuchTraffic,
     // The player, or its address, named too many lobbies that do not exist.
     TooManyFailedJoins,
+    // The players of the lobby have another version of the app.
+    AppVersion,
+    Locked,
+    // The owner of the lobby took the player out.
+    Removed,
 };
 
 } // namespace haylen::net

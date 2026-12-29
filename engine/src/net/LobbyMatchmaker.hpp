@@ -14,8 +14,9 @@ class LobbyMatchmaker final : public MatchmakerProvider {
     explicit LobbyMatchmaker(LobbyConnection& owner) noexcept;
 
     [[nodiscard]] LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& options) override;
-    [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) override;
-    void findLobbies(const core::Variant& filter, HaylenCallback done) override;
+    [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events, const MatchmakerClient::JoinOptions& options) override;
+    [[nodiscard]] LobbyClient joinOrHostLobby(const core::Variant& filter, HaylenCallback events, const MatchmakerClient::LobbyOptions& options) override;
+    void findLobbies(const MatchmakerClient::SearchOptions& options, HaylenCallback done) override;
 
   private:
     LobbyConnection& connection;

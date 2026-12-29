@@ -599,10 +599,12 @@ TEST_F(ScriptedPluginTest, AnswersAFailedCallOfTheContractWithTheCodeOfItsPromis
 
             function Lobbies:joinLobby() end
 
-            function Lobbies:findLobbies(filter)
+            function Lobbies:joinOrHostLobby() end
+
+            function Lobbies:findLobbies(options)
                 return async.promise(function()
                     async.sleep(1):await()
-                    error(filter.failure)
+                    error(options.filter.failure)
                 end)
             end
 

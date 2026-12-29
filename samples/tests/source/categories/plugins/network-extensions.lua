@@ -19,7 +19,8 @@ client:send(server.localPlayer, 'ready')
 
 local lobby = net.hostLobby('native-demo.Lobbies', {maxMembers = 2, data = {mode = 'duel'}})
 local found = net.findLobbiesAsync('native-demo.Lobbies', {filter = {mode = 'duel'}, owner = self}):await()
-local guest = net.joinLobby('native-demo.Lobbies', lobby.inviteCode)]]
+local guest = net.joinOrHostLobby('native-demo.Lobbies', {filter = {mode = 'duel'}})
+lobby:lock()]]
 
 function NetworkExtensions:init(entry)
     NetworkExtensions.super.init(self, entry)
@@ -31,7 +32,7 @@ function NetworkExtensions:enter()
     self:frame{
         hint = 'The plugin adds its transport and its matchmaker as the engine starts it, so the game finds them by name from its first frame.',
         controls = {
-            ui.label{text = 'A plugin adds a transport to "haylen.net.Transports" and a matchmaker to "haylen.net.Matchmakers" of the plugin contract, and the game names them in "net.newPeer", "net.hostLobby", "net.joinLobby" and "net.findLobbiesAsync".', color = 'textMuted', font = 'caption'},
+            ui.label{text = 'A plugin adds a transport to "haylen.net.Transports" and a matchmaker to "haylen.net.Matchmakers" of the plugin contract, and the game names them in "net.newPeer", "net.hostLobby", "net.joinLobby", "net.joinOrHostLobby" and "net.findLobbiesAsync".', color = 'textMuted', font = 'caption'},
         },
         content = {
             ui.row{grow = 1, gap = 24, align = 'stretch',
@@ -108,11 +109,28 @@ function NetworkExtensions:checkSearch(lobby)
 
     local late = self:keep(net.joinLobby(NetworkExtensions.matchmaker, lobby.inviteCode))
     local refused = late.state == 'failed' and late.failure.code == 'lobbyFull'
-    self.results:set('full', refused and 'pass' or 'fail', 'A third player finds the lobby full', string.format('The third player is %s: %s', late.state, late.failure and late.failure.message or "without a reason"))
+    self.results:set('full', refused and 'pass' or 'fail', 'A third player finds the lobby full', string.format('The third player is %s: %s', late.state, late.failure and late.failure.message or 'without a reason'))
 
     lobby:replaceData({mode = 'duel', started = true})
     guest:receive()
     self.results:set('data', guest.data.started == true and 'pass' or 'fail', 'Every member hears the data that the owner changes', string.format('The guest reads the data "started" as %s.', tostring(guest.data.started)))
+    self:checkDoor(lobby, guest)
+end
+
+-- Shows the data of a member to the owner, who then takes the member out and locks the door, so the next search opens a lobby of its own.
+function NetworkExtensions:checkDoor(lobby, guest)
+    guest:replaceMemberData({ready = true})
+    local ready = lobby.members[2].data.ready == true
+    self.results:set('ready', ready and 'pass' or 'fail', 'The owner sees that a member is ready', string.format('The owner reads the data "ready" of the guest as %s.', tostring(lobby.members[2].data.ready)))
+
+    lobby:removeMember(guest.localMember)
+    lobby:lock()
+    local back = self:keep(net.joinLobby(NetworkExtensions.matchmaker, lobby.inviteCode))
+    local other = self:keep(net.joinOrHostLobby(NetworkExtensions.matchmaker, {filter = {mode = 'duel'}, maxMembers = 2}))
+    local out = guest.state == 'closed' and guest.failure.code == 'removed' and back.state == 'failed' and back.failure.code == 'lobbyLocked'
+    self.results:set('door', out and 'pass' or 'fail', 'The owner removes a member and locks the lobby', string.format('The guest is %s, and the locked lobby answers: %s', guest.state, back.failure and back.failure.message or 'nothing.'))
+    local hosts = other.state == 'entered' and other.id ~= lobby.id and other.data.mode == 'duel'
+    self.results:set('play', hosts and 'pass' or 'fail', 'One call joins a lobby or hosts one', string.format('The player is %s in the lobby "%s" of the mode "%s".', other.state, other.id, tostring(other.data.mode)))
 end
 
 -- Keeps what the test opened, so it closes as the test exits.

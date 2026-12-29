@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `98411ba8ceff55a748838a4145065f63f6186558f8982dfd0a919ae982cd73ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b1c1dd73d230025cefa93c0e57136f2b72e49182a78f6e857c2b19cb0c7c60b1`.
 #pragma once
 
 #include <array>
@@ -28,6 +28,8 @@ class LobbyClient final {
         OwnerChanged,
         Closed,
         ConnectionChanged,
+        MemberDataChanged,
+        LockChanged,
     };
 
     // What happened to the lobby, with what it carries, which stays valid while the callback runs.
@@ -45,6 +47,8 @@ class LobbyClient final {
         FailureCode code{};
         std::string_view message{};
         bool connected{};
+        haylen::core::Variant memberData{};
+        bool locked{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenNetLobbyEvent toC(const Event& value) {
@@ -61,6 +65,8 @@ class LobbyClient final {
             result.code = static_cast<std::uint32_t>(value.code);
             result.message = haylen::core::ContractValues::toC(value.message);
             result.connected = value.connected;
+            result.memberData = haylen::core::ContractValues::toC(value.memberData);
+            result.locked = value.locked;
             return result;
         }
         [[nodiscard]] static Event fromC(const HaylenNetLobbyEvent& value) {
@@ -75,6 +81,8 @@ class LobbyClient final {
             result.code = static_cast<FailureCode>(value.code);
             result.message = haylen::core::ContractValues::fromC(value.message);
             result.connected = value.connected;
+            result.memberData = haylen::core::ContractValues::fromC(value.memberData);
+            result.locked = value.locked;
             result.next = value.header.next;
             return result;
         }
@@ -97,6 +105,18 @@ class LobbyClient final {
         if (table->setData == nullptr) {
             return "the function \"setData\"";
         }
+        if (table->setMemberData == nullptr) {
+            return "the function \"setMemberData\"";
+        }
+        if (table->removeMember == nullptr) {
+            return "the function \"removeMember\"";
+        }
+        if (table->transferOwnership == nullptr) {
+            return "the function \"transferOwnership\"";
+        }
+        if (table->setLocked == nullptr) {
+            return "the function \"setLocked\"";
+        }
         if (table->release == nullptr) {
             return "the function \"release\"";
         }
@@ -107,6 +127,30 @@ class LobbyClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->setData(self, haylen::core::ContractValues::toC(data), failure.getError());
         failure.check(code, kName, "setData");
+    }
+
+    void setMemberData(const haylen::core::Variant& data) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setMemberData(self, haylen::core::ContractValues::toC(data), failure.getError());
+        failure.check(code, kName, "setMemberData");
+    }
+
+    void removeMember(std::string_view member) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->removeMember(self, haylen::core::ContractValues::toC(member), failure.getError());
+        failure.check(code, kName, "removeMember");
+    }
+
+    void transferOwnership(std::string_view member) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->transferOwnership(self, haylen::core::ContractValues::toC(member), failure.getError());
+        failure.check(code, kName, "transferOwnership");
+    }
+
+    void setLocked(bool locked) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setLocked(self, locked, failure.getError());
+        failure.check(code, kName, "setLocked");
     }
 
     void release() const noexcept {
@@ -126,7 +170,7 @@ class LobbyClient final {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::net::LobbyClient::EventKind> : EnumTable<haylen::net::LobbyClient::EventKind> {
-    static constexpr std::array<Entry, 8> kNames{{{"entered", Value::Entered}, {"failed", Value::Failed}, {"joined", Value::Joined}, {"left", Value::Left}, {"dataChanged", Value::DataChanged}, {"ownerChanged", Value::OwnerChanged}, {"closed", Value::Closed}, {"connectionChanged", Value::ConnectionChanged}}};
+    static constexpr std::array<Entry, 10> kNames{{{"entered", Value::Entered}, {"failed", Value::Failed}, {"joined", Value::Joined}, {"left", Value::Left}, {"dataChanged", Value::DataChanged}, {"ownerChanged", Value::OwnerChanged}, {"closed", Value::Closed}, {"connectionChanged", Value::ConnectionChanged}, {"memberDataChanged", Value::MemberDataChanged}, {"lockChanged", Value::LockChanged}}};
 };
 
 } // namespace haylen::core

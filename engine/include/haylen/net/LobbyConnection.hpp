@@ -116,14 +116,15 @@ class LobbyConnection final : public std::enable_shared_from_this<LobbyConnectio
     LobbyConnection(Peer value, const Options& settings);
 
     [[nodiscard]] LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& lobby);
-    [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events);
-    void findLobbies(const core::Variant& filter, HaylenCallback done);
+    [[nodiscard]] LobbyClient joinLobby(std::string_view lobby, HaylenCallback events, const MatchmakerClient::JoinOptions& join);
+    [[nodiscard]] LobbyClient joinOrHostLobby(const core::Variant& filter, HaylenCallback events, const MatchmakerClient::LobbyOptions& lobby);
+    void findLobbies(const MatchmakerClient::SearchOptions& search, HaylenCallback done);
     [[nodiscard]] PeerClient openPeer(Peer::Role role, const core::Variant& transportOptions);
 
     // Makes the session of the direct connections over UDP, or none where nothing would tell the other players an address of this one.
     [[nodiscard]] std::shared_ptr<DirectSession> makeDirectSession() const;
 
-    [[nodiscard]] LobbyPlace& addPlace(core::ContractCallback events);
+    [[nodiscard]] LobbyPlace& addPlace(core::ContractCallback events, std::string_view appVersion);
     void removePlace(LobbyPlace& place) noexcept;
     void removePeer(LobbyPeer& lobbyPeer) noexcept;
 

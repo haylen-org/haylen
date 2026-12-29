@@ -580,6 +580,8 @@ Hosts a new lobby on the matchmaker that a plugin added under the name `matchmak
 | `maxMembers` | integer | `4` | The members that the lobby holds at most, the host among them. |
 | `visibility` | string | `'public'` | Who finds the lobby in a search: `'public'` for everyone, `'friends'` for the friends of the host on the service and `'private'` for nobody, so only its ID or its invite code lets a player join. |
 | `data` | table | none | The data of the lobby, a map of strings, numbers and booleans that searches filter by. |
+| `memberData` | table | none | What the player shows the other members, a map of strings, numbers and booleans, such as its team. [`lobby:replaceMemberData`](#lobbyreplacememberdatadata) changes it. |
+| `appVersion` | string | the `version` of `haylen.json` | The version of the app that the players of the lobby share. A player with another one never enters the lobby, as [versions of the app](../network/multiplayer.md#versions-of-the-app) explains. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, with whose end the player leaves the lobby. |
 
 ```lua
@@ -591,10 +593,12 @@ print(lobby.state, lobby.inviteCode)
 
 ### net.joinLobby(matchmaker, lobby, options)
 
-Joins the lobby with the ID or the invite code `lobby` on the matchmaker of the name `matchmaker` and returns the [`Lobby`](#lobby) of the player. It starts in the state `'entering'` and turns `'entered'` once the player is in, or `'failed'`, such as for a lobby that is full or gone, with the reason in [`lobby.failure`](#lobbyfailure). The table `options` is optional.
+Joins the lobby with the ID or the invite code `lobby` on the matchmaker of the name `matchmaker` and returns the [`Lobby`](#lobby) of the player. It starts in the state `'entering'` and turns `'entered'` once the player is in, or `'failed'`, such as for a lobby that is full, locked, gone or of another version, with the reason in [`lobby.failure`](#lobbyfailure). The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
+| `memberData` | table | none | What the player shows the other members, a map of strings, numbers and booleans, such as its team. [`lobby:replaceMemberData`](#lobbyreplacememberdatadata) changes it. |
+| `appVersion` | string | the `version` of `haylen.json` | The version of the app of this player. A lobby of another version fails with the code `versionMismatch`, as [versions of the app](../network/multiplayer.md#versions-of-the-app) explains. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, with whose end the player leaves the lobby. |
 
 ```lua
@@ -606,13 +610,30 @@ if lobby.state == 'failed' then
 end
 ```
 
+### net.joinOrHostLobby(matchmaker, options)
+
+Joins a public lobby that holds the values of `filter`, or hosts a new one when none has room, and returns the [`Lobby`](#lobby) of the player. This is the call behind a button that says "Play". The matchmaker decides it in one step, so many players may ask at once and none fails because another one took the last place. A lobby server picks the lobby with the most members, so lobbies fill up one after the other. The table `options` is optional and takes those of [`net.hostLobby`](#nethostlobbymatchmaker-options), which describe the new lobby, and one more:
+
+| Option | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `filter` | table | none | A map of the values that the data of the lobby holds under the same keys. The `data` of a new lobby takes them too, so the next player with the same filter finds it. Without it, every public lobby with room fits. |
+
+A `lobby:close()` gives the search up at any moment, and a lobby that was just made for the player ends with it. After it entered, `lobby.owner == lobby.localMember` tells whether the player hosts the lobby.
+
+```lua
+local net = require('haylen.net')
+
+local lobby = net.joinOrHostLobby('store-network.Lobbies', {filter = {mode = 'duel'}, maxMembers = 2, memberData = {level = 7}})
+```
+
 ### net.findLobbiesAsync(matchmaker, options)
 
-Searches the lobbies of the matchmaker of the name `matchmaker` that the player may join and returns a promise of their list. Each item is a table with `id`, the ID that [`net.joinLobby`](#netjoinlobbymatchmaker-lobby-options) takes, `memberCount`, the number of its members, `maxMembers` and `data`. The table `options` is optional.
+Searches the lobbies of the matchmaker of the name `matchmaker` that the player may join and returns a promise of their list. Each item is a table with `id`, the ID that [`net.joinLobby`](#netjoinlobbymatchmaker-lobby-options) takes, `memberCount`, the number of its members, `maxMembers` and `data`. The search leaves out a lobby that is locked or full. The table `options` is optional.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `filter` | table | none | A map of the values that the data of every lobby found holds under the same keys. Without it, the search finds every lobby. |
+| `appVersion` | string | the `version` of `haylen.json` | The version of the app of this player. The search leaves out the lobbies of another version. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end gives the search up. |
 | `cancel` | `haylen.Cancellation` | none | A cancellation whose `cancel` gives the search up. |
 
@@ -648,7 +669,7 @@ Makes a [`LobbyServer`](#lobbyserver), the meeting place of the players of a gam
 | `maxFailedJoinsPerMinute` | number | `10` | The joins of one player that name no lobby, `1` or more, at once and then in each minute. Beyond them the server refuses every join of the player until time makes room. |
 | `maxAddressFailedJoinsPerMinute` | number | `60` | The same limit for all the players of one address together, so nobody tries invite codes over many connections. The addresses of one IPv6 network count as one, and players behind one router or one proxy share an address. |
 | `greetingTimeout` | number | `5` | The seconds that a new connection has to greet the server as a player, above `0`. `net.connectLobbies` greets by itself as soon as its peer joined, so only connections that never become a player end, and they cannot fill the `maxConnections` of the server. |
-| `resumeWindow` | number | `60` | The seconds in which a player whose connection ended comes back to its lobbies, `0` or more, where `0` lets no player come back. Meanwhile the other members see it with [`connected`](#lobbymembers) `false`, and it keeps its place, its member number and the lobby that it owns. After them it leaves. |
+| `resumeWindow` | number | `60` | The seconds in which a player whose connection ended comes back to its lobbies, `0` or more, where `0` lets no player come back. Meanwhile the other members see it with [`connected`](#lobbymembers) `false`, and it keeps its place, its member number and the lobby that it owns. After them it leaves. A lobby whose members are all away ends earlier once the server holds `maxLobbies` and a player hosts another one. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the server. |
 
 ```lua
@@ -2386,7 +2407,7 @@ peer:send(server, net.encodeMessagePack({hash = state.hash}))
 
 ## Lobby
 
-A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options) and [`net.joinLobby`](#netjoinlobbymatchmaker-lobby-options) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
+A `Lobby`, named `haylen.Lobby` in messages, is the place of the player in a lobby of a matchmaker, which [`net.hostLobby`](#nethostlobbymatchmaker-options), [`net.joinLobby`](#netjoinlobbymatchmaker-lobby-options) and [`net.joinOrHostLobby`](#netjoinorhostlobbymatchmaker-options) return. It keeps the state of the lobby, which the matchmaker updates, and the events that arrived since the last [`lobby:receive`](#lobbyreceive). A lobby that the app no longer holds closes when Lua collects it.
 
 ### lobby:receive()
 
@@ -2399,9 +2420,11 @@ Returns the list of the events that arrived since the last call, in the order th
 | `'joined'` | The member `member` with the name `name` came in. |
 | `'left'` | The member `member` left. |
 | `'dataChanged'` | The owner replaced the data, which [`lobby.data`](#lobbydata) holds. |
+| `'memberDataChanged'` | The member `member` changed its data, which its entry in [`lobby.members`](#lobbymembers) holds. |
 | `'ownerChanged'` | The member `member` owns the lobby. |
+| `'lockChanged'` | The owner locked the lobby or unlocked it, and [`lobby.locked`](#lobbylocked) tells which. |
 | `'connectionChanged'` | The member `member` lost its connection to the matchmaker, with `connected` set to `false`, or came back, with `connected` set to `true`. |
-| `'closed'` | The matchmaker closed the lobby or left the app, and `code` and `message` say why. |
+| `'closed'` | The player is in the lobby no more, since the owner removed it, the matchmaker closed the lobby or the matchmaker left the app, and `code` and `message` say why. |
 
 ```lua
 for _, event in ipairs(lobby:receive()) do
@@ -2417,11 +2440,14 @@ The lobbies of a [lobby server](#lobbyserver) fail or close with these codes and
 | --- | --- | --- |
 | `notFound` | `No lobby has this ID or invite code.` | The lobby ended, or the text was typed wrong. |
 | `lobbyFull` | `The lobby is full.` | The lobby holds its `maxMembers`. |
+| `lobbyLocked` | `The lobby is locked, so nobody joins it.` | The owner called [`lobby:lock`](#lobbylock). |
+| `versionMismatch` | `The players of the lobby have the version "<version>" of the app, and this player has "<version>". Update the older app.` | The `appVersion` of the lobby and of the player differ. |
+| `removed` | `The owner of the lobby removed the player.` | The owner called [`lobby:removeMember`](#lobbyremovemembermember). |
 | `failed` | `The player is in this lobby already.` | The player joined the lobby twice. |
 | `failed` | `The lobby asks for more members than its server takes.` | The `maxMembers` of the lobby is above the one of the server. |
 | `failed` | `The player is in as many lobbies as the server lets one player join.` | The player is in `maxLobbiesPerPlayer` lobbies. |
 | `serverFull` | `The server holds as many lobbies as it takes.` | The server holds `maxLobbies` lobbies. |
-| `failed` | `The player sent more bytes than the lobby server carries for one player, so it left the lobby.` | What the player sent passed `maxBytesPerSecond`. |
+| `failed` | `The player sent more bytes than the lobby server carries for one player, so it is in the lobby no more.` | What the player sent passed `maxBytesPerSecond`. |
 | `busy` | `Too many joins named no lobby. Wait a moment, check the invite code and join again.` | The failed joins of the player or of its address passed `maxFailedJoinsPerMinute` or `maxAddressFailedJoinsPerMinute`. |
 | `failed` | `The connection to the lobby server ended.` | The server or the network went away and did not come back in time, or the player broke the limits of the server. |
 | `sessionExpired` | `The lobby server no longer knows the player, so its lobbies ended.` | The player came back after the `resumeWindow` of the server, or the server started again. |
@@ -2433,6 +2459,50 @@ Replaces the data of the lobby with the map `data` of strings, numbers and boole
 
 ```lua
 lobby:replaceData({mode = 'duel', started = true})
+```
+
+### lobby:replaceMemberData(data)
+
+Replaces what the player shows the other members with the map `data` of strings, numbers and booleans, such as that it is ready. Each player changes its own data alone, and every member hears `memberDataChanged` once the matchmaker took it. It raises the same messages as [`lobby:replaceData`](#lobbyreplacedatadata).
+
+```lua
+lobby:replaceMemberData({team = 'red', ready = true})
+```
+
+### lobby:removeMember(member)
+
+Takes the member with the ID `member` out of the lobby, which only the owner does. The removed player hears `closed` with the code `removed`, and the others hear `left`. It may come back by the invite code, and only a [lock](#lobbylock) keeps it out. An ID that no other member has raises `No other member of the lobby has the ID "<member>".` with the code `notFound`.
+
+```lua
+for _, member in ipairs(lobby.members) do
+    if member.id ~= lobby.localMember and not member.data.ready then
+        lobby:removeMember(member.id)
+    end
+end
+```
+
+### lobby:transferOwnership(member)
+
+Makes the member with the ID `member` the owner of the lobby, which only the owner does. Every member hears `ownerChanged` once the matchmaker took it. The peer with the role `'server'` that the earlier owner opened ends with it, so the new owner opens the next one. It raises the same messages as [`lobby:removeMember`](#lobbyremovemembermember).
+
+```lua
+lobby:transferOwnership(lobby.members[2].id)
+```
+
+### lobby:lock()
+
+Closes the door, which only the owner does, such as when the match starts. No search finds a locked lobby, and nobody joins it, by its invite code either. The members stay, and one that lost its connection still comes back. Every member hears `lockChanged` once the matchmaker took it.
+
+```lua
+lobby:lock()
+```
+
+### lobby:unlock()
+
+Opens the door again, so searches find the lobby and players join it.
+
+```lua
+lobby:unlock()
 ```
 
 ### lobby:close()
@@ -2493,6 +2563,16 @@ Read-only integer with the members that the lobby holds at most.
 print(#lobby.members .. ' of ' .. lobby.maxMembers)
 ```
 
+#### lobby.locked
+
+Read-only boolean, which is `true` while the owner lets nobody else join.
+
+```lua
+if not lobby.locked then
+    print('Join with ' .. lobby.inviteCode .. '.')
+end
+```
+
 #### lobby.data
 
 Read-only table with the data of the lobby, a map of strings, numbers and booleans.
@@ -2503,11 +2583,11 @@ print(lobby.data.mode)
 
 #### lobby.members
 
-Read-only list of the members of the lobby in the order they came in, each a table with `id`, `name` and `connected`, which is `false` while the member lost its connection to the matchmaker and may still come back.
+Read-only list of the members of the lobby in the order they came in, each a table with `id`, `name`, `data`, the map that the member shows the others, which is empty for one that shows none, and `connected`, which is `false` while the member lost its connection to the matchmaker and may still come back.
 
 ```lua
 for _, member in ipairs(lobby.members) do
-    print(member.name .. (member.connected and '' or ' (away)'))
+    print(member.name .. (member.data.ready and ' is ready' or ' is not ready') .. (member.connected and '' or ' (away)'))
 end
 ```
 
@@ -2517,7 +2597,7 @@ Read-only table `{code, message}` that says why the lobby failed or closed by it
 
 ```lua
 if lobby.state == 'failed' then
-    print(lobby.message)
+    print(lobby.failure.message)
 end
 ```
 
@@ -2655,8 +2735,10 @@ end
 | `failed` | Any other failure, such as a refused connection, a host that does not resolve or a port that another program holds. |
 | `invalid` | The call got a value that it does not take, such as an unknown option, an address of another scheme or broken bytes of MessagePack, or it does not fit the state of its object, such as a second peer of a session that holds one. |
 | `lobbyFull` | The lobby holds as many members as it takes. |
+| `lobbyLocked` | The owner of the lobby locked it, so nobody joins it. |
 | `notFound` | The peer does not reach the player, no lobby has the ID or the invite code, or no plugin added a transport, a matchmaker or an authenticator of the name. |
 | `notOpen` | The socket, the session, the stream, the peer or the lobby is not open, since it still connects or since it ended. |
+| `removed` | The owner of the lobby removed the player. |
 | `serverFull` | The server of a UDP session holds as many players as it takes, or a lobby server as many lobbies. |
 | `serverMismatch` | The server of a UDP session is not the one that the key in `serverKey` names, or has no static key. |
 | `sessionExpired` | The server of a UDP session or of a lobby no longer knows the player, since the time to come back ran out. |
@@ -2667,7 +2749,7 @@ end
 | `tokenUsed` | A player joined with the connect token before. |
 | `tooLarge` | The bytes are more than one message, one datagram, one ping or one close reason carries, or a message of the server passed `maxMessageSize`. |
 | `unsupported` | The platform lacks what the call needs, such as a WebTransport client, WebRTC connections or ping frames. |
-| `versionMismatch` | The server of a UDP session or of lobbies speaks another version of its protocol, or another version of Haylen made the recording of `net.newReplay`. |
+| `versionMismatch` | The server of a UDP session or of lobbies speaks another version of its protocol, the players of a lobby have another version of the app, or another version of Haylen made the recording of `net.newReplay`. |
 
 A plugin that provides a transport, a matchmaker or an authenticator may add codes of its own, which start with its id, such as `store-network.banned`. An argument of another type, such as a number where a table goes, is a mistake in the code and raises the plain error of Lua, `bad argument #<n> to '<function>'`.
 
@@ -2831,7 +2913,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `A sample of a match clock answers a ping sent between 0 and the <time> seconds of the clock, and <sent> is not.` | The first value of `clock:addSample` is outside the time of the clock. |
 | `The step that the authority of a match answers is from 0 to 9007199254740991.` | The second value of `clock:addSample` is negative, not finite or larger than any step. |
 | `No transport is named "<name>". Add the plugin that provides it to the app.` | The function `net.newPeer` named a transport that no plugin of the app added. |
-| `No matchmaker is named "<name>". Add the plugin that provides it to the app.` | The functions `net.hostLobby`, `net.joinLobby` or `net.findLobbiesAsync` named a matchmaker that no plugin of the app added. |
+| `No matchmaker is named "<name>". Add the plugin that provides it to the app.` | The functions `net.hostLobby`, `net.joinLobby`, `net.joinOrHostLobby` or `net.findLobbiesAsync` named a matchmaker that no plugin of the app added. |
 | `The options "maxLobbies", "maxMembers" and "maxLobbiesPerPlayer" of a lobby server are above 0.` | An option of `net.newLobbyServer` is `0`. |
 | `The option "maxRequestsPerSecond" of a lobby server is a number of 10 or more.` | The option is below `10` or not finite. |
 | `The option "maxBytesPerSecond" of a lobby server is a number of 262144 or more.` | The option is below the largest message or not finite. |
@@ -2848,11 +2930,17 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The name of a player in a lobby has up to 128 bytes of UTF-8.` | The option `playerName` is longer or no UTF-8. |
 | `Every ICE server of a lobby connection needs one address or more in "urls".` | An item of the option `iceServers` has no `urls`. |
 | `The connection to the lobby server is closed. Connect to the server again.` | A function named the lobbies of a connection in the moment that it closed, with the code `failed`. |
-| `A lobby holds at least one member.` | The option `maxMembers` of `net.hostLobby` is `0` on a lobby server. |
+| `A lobby holds at least one member.` | The option `maxMembers` of `net.hostLobby` or `net.joinOrHostLobby` is `0` on a lobby server. |
 | `The ID or the invite code of a lobby has from 1 to 128 bytes of UTF-8.` | The function `net.joinLobby` got an empty or longer text for a lobby server, or one that is no UTF-8. |
-| `The data of a lobby is a map of texts in UTF-8, finite numbers and booleans.` | The option `data` of `net.hostLobby` or the data of `lobby:replaceData` holds another value. The filter of a search has the same rule and a sentence that starts with `The filter of a search`. |
+| `The data of a lobby is a map of texts in UTF-8, finite numbers and booleans.` | The option `data` of `net.hostLobby` or the data of `lobby:replaceData` holds another value. The data of a member and the filter of a search have the same rule and sentences that start with `The data of a member` and `The filter of a search`. |
 | `The data of a lobby takes <size> bytes, and a lobby server takes up to 2048.` | The data, or the filter of a search, is too large for a lobby server. |
+| `The data of the lobby and the filter hold different values for "<key>", so no player with the same filter would find the lobby.` | The options `data` and `filter` of `net.joinOrHostLobby` contradict each other. |
+| `The version of the app in a lobby has up to 128 bytes of UTF-8.` | The option `appVersion` is longer or no UTF-8. |
 | `Only the owner of the lobby changes its data.` | The method `lobby:replaceData` ran on another member, with the code `failed`. |
+| `Only the owner of the lobby removes a member.` | The method `lobby:removeMember` ran on another member, with the code `failed`. |
+| `Only the owner of the lobby hands it to another member.` | The method `lobby:transferOwnership` ran on another member, with the code `failed`. |
+| `Only the owner of the lobby locks and unlocks it.` | The method `lobby:lock` or `lobby:unlock` ran on another member, with the code `failed`. |
+| `No other member of the lobby has the ID "<member>".` | The methods `lobby:removeMember` and `lobby:transferOwnership` named the player itself or somebody who is not in the lobby, with the code `notFound`. |
 | `Nobody shares this peer anymore, so it sends nothing more.` | A `peer:send` came after the peer of `net.findSharedPeer` closed or left its name. The code is `notOpen`. |
 | `The shared peer "<name>" needs a name that starts with the id of its plugin and a dot, such as "store-network.Match".` | The name of `net.addSharedPeer` has no word before or after its dot. |
 | `The shared peer "<name>" was already added. Each name holds one shared peer.` | The app or a plugin shares another peer under the name of `net.addSharedPeer`. |
@@ -2867,7 +2955,7 @@ These messages are raised by the functions and methods. Each one has the code `i
 | `The authenticator "<name>" was removed before it answered.` | The plugin of the authenticator removed it, or ended, while `net.signInAsync` waited for it. |
 | `The matchmaker "<name>" gave no answer.` | The matchmaker let a search go without saying what it found. The promise of `net.findLobbiesAsync` rejects with it. |
 | `The matchmaker "<name>" was removed before it answered.` | The plugin of the matchmaker removed it, or ended, while `net.findLobbiesAsync` waited for it. |
-| `The player is not in the lobby, which has not entered yet, failed or closed.` | The method `lobby:replaceData` ran on a lobby whose state is not `'entered'`. |
+| `The player is not in the lobby, which has not entered yet, failed or closed.` | A method that changes the lobby ran while its state is not `'entered'`, with the code `notOpen`. |
 | The sentence of the plugin | A transport, a matchmaker or an authenticator of a plugin refused a call, such as a role that a transport does not serve or data that a matchmaker does not take. |
 | `The WebSocket to "<url>" closes, so it carries no peer.` | The method `socket:addPeer` ran on a socket that closes. |
 | `The WebSocket to "<url>" carries one peer, which it already has.` | The method `socket:addPeer` ran a second time. |

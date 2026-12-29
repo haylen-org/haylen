@@ -20,7 +20,7 @@ namespace haylen::net {
 // The messages that a lobby server and its players exchange over a peer. Each one starts with its kind, a byte, and holds only the fields of that kind, integers of variable length, texts after their length and the data of a lobby as a map. A place is the number that a player gives its place in one lobby, a member is the number of a player in a lobby, and a station is the number of the peer that a member opened there, which no later peer of the lobby takes again, so nothing that was sent to a peer reaches the next one. A player that lost its connection comes back with the number and the secret of its greeting, and the server then tells every place of it again. The reader treats every byte as hostile and throws `std::invalid_argument` for a message that breaks its form.
 class LobbyProtocol final {
   public:
-    static constexpr std::uint32_t kVersion = 3;
+    static constexpr std::uint32_t kVersion = 4;
 
     // The largest text of a name, an ID or an invite code, the largest signal of a direct connection, the largest data of a lobby and the most lobbies that one search answers, which together fit in one message.
     static constexpr std::size_t kMaxTextSize = 128;
@@ -43,7 +43,14 @@ class LobbyProtocol final {
         Hello = 1,
         Host,
         Join,
+        // Joins a lobby that a search with the filter finds, or hosts one.
+        JoinOrHost,
         ReplaceData,
+        ReplaceMemberData,
+        // The owner of the lobby takes a member out, hands the lobby over, or locks and unlocks it.
+        RemoveMember,
+        TransferOwnership,
+        SetLocked,
         Leave,
         Find,
         OpenPeer,
@@ -66,11 +73,13 @@ class LobbyProtocol final {
         PeerClosed,
         // The answer to the greeting: the number and the secret that the player comes back with, how long the server keeps its places, and whether it came back, after everything that the server tells of its places then.
         Greeted,
-        // The server tells a place of a player that came back again from here to `Settled`: the station of its peer, the owner, the data, every member and every peer that it reaches.
+        // The server tells a place of a player that came back again from here to `Settled`: the station of its peer, the owner, the data, the lock, every member and every peer that it reaches.
         Resumed,
         Settled,
         // A member lost its connection to the server or came back.
         ConnectionChanged,
+        MemberDataChanged,
+        LockChanged,
     };
 
     struct FoundLobby {
@@ -98,6 +107,7 @@ class LobbyProtocol final {
         // Whether the player came back in `Greeted`, and whether the two peers reached each other before in `PeerOpened`.
         bool again = false;
         bool connected = false;
+        bool locked = false;
 
         // The bytes that the server carries for the player in a second.
         std::uint32_t bytesPerSecond = 0;
@@ -107,7 +117,12 @@ class LobbyProtocol final {
         std::string text{};
         std::string code{};
         std::string secret{};
+
+        // The version of the app of a player, or the one of the lobby that refuses it.
+        std::string version{};
         core::Variant data{};
+        core::Variant memberData{};
+        core::Variant filter{};
         std::vector<FoundLobby> found{};
     };
 
@@ -128,6 +143,9 @@ class LobbyProtocol final {
 
     // Returns the data of a lobby or the filter of a search, which the noun names in the sentences of the failures, as a map, an empty one for null. Throws `core::ContractError` with the code `invalid` for data that a lobby cannot hold.
     [[nodiscard]] static core::Variant checkData(const core::Variant& data, std::string_view noun);
+
+    // Throws `core::ContractError` with the code `invalid` for a version of an app that no message carries.
+    static void checkVersion(std::string_view version);
 
     // Whether the data holds every value of the filter, where an integer equals the same number.
     [[nodiscard]] static bool matches(const core::Variant& data, const core::Variant& filter);

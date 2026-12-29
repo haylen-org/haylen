@@ -7,6 +7,7 @@
 #include <format>
 #include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -235,7 +236,7 @@ class LobbyConnectionTest : public ::testing::Test {
         }
 
         [[nodiscard]] std::shared_ptr<Lobby> join(LobbyConnection& connection, std::string_view lobby) {
-            return enter(Lobby::join(connection.getMatchmaker(), lobby));
+            return enter(Lobby::join(connection.getMatchmaker(), lobby, {}));
         }
 
         [[nodiscard]] static Peer openPeer(LobbyConnection& connection, const Lobby& lobby, Peer::Role role) {
@@ -321,6 +322,10 @@ class LobbyConnectionTest : public ::testing::Test {
 
     [[nodiscard]] static core::Variant modeOf(const std::string& mode, core::Variant level) {
         return core::Variant::fromMap({{"mode", core::Variant::fromString(mode)}, {"level", std::move(level)}});
+    }
+
+    [[nodiscard]] static core::Variant readyOf(bool ready) {
+        return core::Variant::fromMap({{"ready", core::Variant::fromBool(ready)}});
     }
 
     [[nodiscard]] static std::vector<std::string> namesOf(const Lobby& lobby) {
@@ -497,7 +502,7 @@ TEST_F(LobbyConnectionTest, PlayersOfDifferentTransportsMeetByTheCodeThatOneType
     host->replaceData(next);
     EXPECT_TRUE(venue.waitUntil([&] { return guest->getData() == next; }));
 
-    const std::shared_ptr<Lobby> late = Lobby::join(second.getMatchmaker(), "NOCODE");
+    const std::shared_ptr<Lobby> late = Lobby::join(second.getMatchmaker(), "NOCODE", {});
     EXPECT_TRUE(venue.waitUntil([&] { return late->getState() == Lobby::State::Failed; }));
     EXPECT_EQ(failureOf(*late), "notFound: No lobby has this ID or invite code.");
 
@@ -506,6 +511,242 @@ TEST_F(LobbyConnectionTest, PlayersOfDifferentTransportsMeetByTheCodeThatOneType
     EXPECT_EQ(namesOf(*guest), std::vector<std::string>{"Bruno"});
     guest->close();
     EXPECT_TRUE(venue.waitUntil([&] { return venue.getServer().getStats().lobbies == 0; }));
+}
+
+TEST_F(LobbyConnectionTest, ShowsTheDataOfEachMemberToTheOthers) {
+    Venue venue({});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    LobbyConnection& second = *venue.connect("Bruno", false);
+    const std::shared_ptr<Lobby> host = venue.host(first, {.memberData = readyOf(true)});
+    const std::shared_ptr<Lobby> guest = venue.enter(Lobby::join(second.getMatchmaker(), host->getId(), {.memberData = readyOf(false)}));
+    EXPECT_TRUE(venue.waitUntil([&] { return host->getMembers().size() == 2 && guest->getMembers().size() == 2; }));
+    EXPECT_EQ(guest->getMembers()[0].data, readyOf(true));
+    EXPECT_EQ(host->getMembers()[1].data, readyOf(false));
+    static_cast<void>(newsOf(*host));
+
+    guest->replaceMemberData(readyOf(true));
+    venue.run(20);
+    EXPECT_EQ(newsOf(*host), std::vector<std::string>{"memberDataChanged " + guest->getLocalMember()});
+    EXPECT_EQ(host->getMembers()[1].data, readyOf(true));
+    EXPECT_EQ(guest->getMembers()[1].data, readyOf(true));
+
+    // What a player changes while it is away reaches the others once it is back.
+    venue.getNetworkOf(second).drop();
+    venue.run(20);
+    guest->replaceMemberData(readyOf(false));
+    venue.getNetworkOf(second).comeBack();
+    EXPECT_TRUE(venue.waitUntil([&] { return host->getMembers()[1].data == readyOf(false); }));
+}
+
+// A removed player may come back by the invite, so only the lock keeps it out, and a player that is in keeps its place through a lost connection.
+TEST_F(LobbyConnectionTest, TheOwnerRemovesAMemberAndLocksTheLobby) {
+    Venue venue({.resumeWindow = 5.0});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    LobbyConnection& second = *venue.connect("Bruno", false);
+    LobbyConnection& third = *venue.connect("Caio", false);
+    const std::shared_ptr<Lobby> host = venue.host(first, {});
+    const std::shared_ptr<Lobby> guest = venue.join(second, host->getId());
+    const std::shared_ptr<Lobby> stays = venue.join(third, host->getId());
+    venue.run(20);
+    static_cast<void>(newsOf(*stays));
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { guest->removeMember(stays->getLocalMember()); }), "failed");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { guest->setLocked(true); }), "failed");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { host->removeMember(host->getLocalMember()); }), "notFound");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { host->removeMember("9"); }), "notFound");
+
+    host->removeMember(guest->getLocalMember());
+    venue.run(20);
+    EXPECT_EQ(guest->getState(), Lobby::State::Closed);
+    EXPECT_EQ(failureOf(*guest), "removed: The owner of the lobby removed the player.");
+    EXPECT_EQ(second.getState(), LobbyConnection::State::Open);
+    EXPECT_EQ(newsOf(*stays), std::vector<std::string>{"left " + guest->getLocalMember()});
+    const std::shared_ptr<Lobby> back = venue.join(second, host->getInviteCode());
+    host->removeMember(back->getLocalMember());
+    host->setLocked(true);
+    EXPECT_TRUE(venue.waitUntil([&] { return stays->isLocked(); }));
+
+    const std::shared_ptr<Lobby> refused = Lobby::join(second.getMatchmaker(), host->getInviteCode(), {});
+    const std::shared_ptr<Lobby> own = venue.enter(Lobby::joinOrHost(second.getMatchmaker(), {}, {}));
+    EXPECT_EQ(failureOf(*refused), "lobbyLocked: The lobby is locked, so nobody joins it.");
+    EXPECT_NE(own->getId(), host->getId());
+    EXPECT_FALSE(own->isLocked());
+
+    venue.getNetworkOf(third).drop();
+    venue.run(20);
+    host->setLocked(false);
+    venue.run(20);
+    venue.getNetworkOf(third).comeBack();
+    EXPECT_TRUE(venue.waitUntil([&] { return !stays->isLocked(); }));
+    EXPECT_EQ(stays->getState(), Lobby::State::Entered);
+    EXPECT_EQ(namesOf(*venue.join(second, host->getInviteCode())).front(), "Ana");
+}
+
+// Every member sees one owner at a time: the one that the owner names, or the first connected one in the order they joined.
+TEST_F(LobbyConnectionTest, HandsTheLobbyToOneNextOwner) {
+    Venue venue({.resumeWindow = 5.0});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    LobbyConnection& second = *venue.connect("Bruno", false);
+    const std::shared_ptr<Lobby> host = venue.host(first, {});
+    const std::shared_ptr<Lobby> away = venue.join(second, host->getId());
+    const std::shared_ptr<Lobby> next = venue.join(*venue.connect("Caio", false), host->getId());
+    const std::shared_ptr<Lobby> last = venue.join(*venue.connect("Duda", false), host->getId());
+    venue.run(20);
+    static_cast<void>(newsOf(*last));
+
+    host->transferOwnership(next->getLocalMember());
+    venue.run(20);
+    next->transferOwnership(host->getLocalMember());
+    venue.run(20);
+    EXPECT_EQ(newsOf(*last), (std::vector<std::string>{"ownerChanged " + next->getLocalMember(), "ownerChanged " + host->getLocalMember()}));
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { next->transferOwnership(last->getLocalMember()); }), "failed");
+
+    // A request of the owner that arrives after the lobby changed hands changes nothing and ends nobody.
+    host->transferOwnership(next->getLocalMember());
+    host->replaceData(modeOf("late", core::Variant::fromInteger(1)));
+    host->removeMember(last->getLocalMember());
+    venue.run(20);
+    EXPECT_EQ(newsOf(*last), std::vector<std::string>{"ownerChanged " + next->getLocalMember()});
+    EXPECT_EQ(first.getState(), LobbyConnection::State::Open);
+
+    host->close();
+    venue.getNetworkOf(second).drop();
+    venue.run(20);
+    next->close();
+    venue.run(20);
+    EXPECT_EQ(newsOf(*last), (std::vector<std::string>{"left " + host->getLocalMember(), "connectionChanged " + away->getLocalMember() + " away", "left " + next->getLocalMember(), "ownerChanged " + last->getLocalMember()}));
+}
+
+// The match goes with the lobby: the server of the earlier owner ends before the next one starts, so no player hears two of them.
+TEST_F(LobbyConnectionTest, TheServerOfTheMatchMovesWithTheLobby) {
+    Venue venue({});
+    LobbyConnection& first = *venue.connect("Ana", true);
+    LobbyConnection& second = *venue.connect("Bruno", true);
+    const std::shared_ptr<Lobby> host = venue.host(first, {});
+    const std::shared_ptr<Lobby> next = venue.join(second, host->getId());
+    const Peer server = Venue::openPeer(first, *host, Peer::Role::Server);
+    std::optional<Peer> client(Venue::openPeer(second, *next, Peer::Role::Client));
+    venue.run(50);
+    static_cast<void>(heardBy(server));
+    static_cast<void>(heardBy(*client));
+
+    host->transferOwnership(next->getLocalMember());
+    venue.run(50);
+    EXPECT_EQ(heardBy(server), std::vector<std::string>{"left " + next->getLocalMember()});
+    EXPECT_EQ(heardBy(*client), std::vector<std::string>{"left " + host->getLocalMember()});
+
+    client.reset();
+    const Peer nextServer = Venue::openPeer(second, *next, Peer::Role::Server);
+    const Peer nextClient = Venue::openPeer(first, *host, Peer::Role::Client);
+    venue.run(50);
+    EXPECT_EQ(heardBy(nextClient), std::vector<std::string>{"joined " + next->getLocalMember()});
+    nextServer.send(nextClient.getLocalPlayer(), Peer::Channel::ReliableOrdered, PeerHarness::bytesOf("state"));
+    venue.run(20);
+    EXPECT_EQ(heardBy(nextClient), std::vector<std::string>{"state"});
+}
+
+TEST_F(LobbyConnectionTest, AnOwnerThatHandsTheLobbyOverAsItOpensItsServerStaysConnected) {
+    Venue venue({});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    const std::shared_ptr<Lobby> host = venue.host(first, {});
+    const std::shared_ptr<Lobby> next = venue.join(*venue.connect("Bruno", false), host->getId());
+    venue.run(20);
+    host->transferOwnership(next->getLocalMember());
+    std::optional<Peer> server(Venue::openPeer(first, *host, Peer::Role::Server));
+    venue.run(20);
+    EXPECT_EQ(first.getState(), LobbyConnection::State::Open);
+    server.reset();
+    const Peer client = Venue::openPeer(first, *host, Peer::Role::Client);
+    venue.run(20);
+    EXPECT_EQ(client.getLocalPlayer(), 1U);
+}
+
+// Two builds of a game that cannot play together never meet by accident, and the sentence tells the person what to update.
+TEST_F(LobbyConnectionTest, PlayersOfAnotherVersionOfTheAppDoNotMeet) {
+    Venue venue({});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    LobbyConnection& second = *venue.connect("Bruno", false);
+    const std::shared_ptr<Lobby> host = venue.host(first, {.appVersion = "1.1.0"});
+    const std::shared_ptr<Lobby> refused = Lobby::join(second.getMatchmaker(), host->getInviteCode(), {.appVersion = "1.0.0"});
+    const std::shared_ptr<Lobby> own = venue.enter(Lobby::joinOrHost(second.getMatchmaker(), {}, {.appVersion = "1.0.0"}));
+    EXPECT_EQ(failureOf(*refused), "versionMismatch: The players of the lobby have the version \"1.1.0\" of the app, and this player has \"1.0.0\". Update the older app.");
+    EXPECT_NE(own->getId(), host->getId());
+
+    std::optional<std::size_t> found;
+    second.getMatchmaker().findLobbies({.appVersion = "1.0.0"}, core::ContractCallback::make<MatchmakerClient::Found>([&found](const MatchmakerClient::Found& answer) { found = answer.lobbies.size(); }));
+    EXPECT_TRUE(venue.waitUntil([&found] { return found.has_value(); }));
+    EXPECT_EQ(found, 1U);
+    EXPECT_EQ(venue.enter(Lobby::join(second.getMatchmaker(), host->getInviteCode(), {.appVersion = "1.1.0"}))->getId(), host->getId());
+}
+
+// The server decides each request as one step, so a hundred players who ask in the same moment all get a place, whatever the size of the lobbies and whether anybody shares their filter.
+TEST_F(LobbyConnectionTest, SeatsAHundredPlayersWhoAskAtOnce) {
+    struct Rush {
+        std::uint32_t maxMembers;
+        bool shared;
+        std::size_t lobbies;
+    };
+    constexpr int kPlayers = 100;
+    for (const Rush& rush : {Rush{4, true, 25}, Rush{8, true, 13}, Rush{1, true, 100}, Rush{4, false, 100}}) {
+        SCOPED_TRACE(std::format("{} members, shared {}", rush.maxMembers, rush.shared));
+        Venue venue({});
+        std::vector<std::shared_ptr<Lobby>> places;
+        for (int player = 0; player < kPlayers; ++player) {
+            const core::Variant filter = modeOf("race", core::Variant::fromInteger(rush.shared ? 0 : player));
+            LobbyConnection& connection = *venue.connect("Ana", false, static_cast<std::size_t>(player % 2));
+            places.push_back(Lobby::joinOrHost(connection.getMatchmaker(), filter, {.maxMembers = rush.maxMembers, .data = core::Variant::fromMap({{"map", core::Variant::fromString("ice")}})}));
+        }
+
+        EXPECT_TRUE(venue.waitUntil([&places] { return std::ranges::all_of(places, [](const std::shared_ptr<Lobby>& place) { return place->getState() == Lobby::State::Entered; }); }));
+        venue.run(20);
+        std::set<std::string> lobbies;
+        for (const std::shared_ptr<Lobby>& place : places) {
+            lobbies.insert(place->getId());
+            EXPECT_LE(place->getMembers().size(), rush.maxMembers);
+            EXPECT_EQ(place->getData().find("map")->getString(), "ice");
+        }
+
+        EXPECT_EQ(lobbies.size(), rush.lobbies);
+        EXPECT_EQ(venue.getServer().getStats().members, static_cast<std::uint32_t>(kPlayers));
+    }
+}
+
+// A player that gives up while the server decides, by its own choice or with its connection, leaves no lobby behind that others find empty.
+TEST_F(LobbyConnectionTest, LeavesNoEmptyLobbyBehindWhenAPlayerGivesUp) {
+    Venue venue({.resumeWindow = 5.0});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    LobbyConnection& second = *venue.connect("Bruno", false);
+    const std::shared_ptr<Lobby> given = Lobby::joinOrHost(first.getMatchmaker(), {}, {});
+    const std::shared_ptr<Lobby> dropped = Lobby::joinOrHost(second.getMatchmaker(), {}, {});
+    venue.run(2);
+    given->close();
+    venue.run(3);
+    venue.getNetworkOf(second).drop();
+    venue.run(20);
+    EXPECT_EQ(dropped->getState(), Lobby::State::Failed);
+
+    const std::shared_ptr<Lobby> own = venue.enter(Lobby::joinOrHost(first.getMatchmaker(), {}, {}));
+    venue.run(5);
+    EXPECT_EQ(namesOf(*own), std::vector<std::string>{"Ana"});
+    venue.run(550);
+    EXPECT_EQ(venue.getServer().getStats().lobbies, 1U);
+}
+
+// A lobby that waits for players who are all away never turns a new one down, and one with a player in it stays.
+TEST_F(LobbyConnectionTest, ALobbyWhosePlayersAreAllAwayGivesWay) {
+    Venue venue({.maxLobbies = 1, .resumeWindow = 5.0});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    LobbyConnection& second = *venue.connect("Bruno", false);
+    const std::shared_ptr<Lobby> held = venue.host(first, {});
+    const std::shared_ptr<Lobby> refused = Lobby::host(second.getMatchmaker(), {});
+    venue.run(20);
+    EXPECT_EQ(failureOf(*refused), "serverFull: The server holds as many lobbies as it takes.");
+
+    venue.getNetworkOf(first).drop();
+    venue.run(20);
+    EXPECT_EQ(venue.host(second, {})->getState(), Lobby::State::Entered);
+    venue.getNetworkOf(first).comeBack();
+    venue.run(20);
+    EXPECT_EQ(failureOf(*held), "sessionExpired: The lobby server no longer knows the player, so its lobbies ended.");
 }
 
 // A search shows no lobby that a player cannot enter from it.
@@ -520,7 +761,7 @@ TEST_F(LobbyConnectionTest, FindsThePublicLobbiesWithRoomThatHoldTheFilter) {
     std::vector<std::string> found;
     bool answered = false;
     // clang-format off
-    connection.getMatchmaker().findLobbies(modeOf("race", core::Variant::fromNumber(3.0)), core::ContractCallback::make<MatchmakerClient::Found>([&found, &answered](const MatchmakerClient::Found& answer) {
+    connection.getMatchmaker().findLobbies({.filter = modeOf("race", core::Variant::fromNumber(3.0))}, core::ContractCallback::make<MatchmakerClient::Found>([&found, &answered](const MatchmakerClient::Found& answer) {
         answered = true;
         for (const HaylenNetMatchmakerLobbyInfo& item : answer.lobbies) {
             const MatchmakerClient::LobbyInfo lobby = MatchmakerClient::LobbyInfo::fromC(item);
@@ -589,19 +830,19 @@ TEST_F(LobbyConnectionTest, DropsAPlayerThatBreaksTheProtocolAndKeepsTheOthers) 
     Venue venue({});
     LobbyConnection& connection = *venue.connect("Ana", false);
     const std::shared_ptr<Lobby> lobby = venue.host(connection, {});
-    const std::string_view hello("\x01\x00\x03\x00\x00\x00", 6);
+    const std::string_view hello("\x01\x00\x04\x00\x00\x00", 6);
     const std::vector<std::vector<std::string_view>> attempts{
         // No message, a kind that no protocol has and a request before the greeting.
         {std::string_view()},
         {std::string_view("\xFF", 1)},
-        {std::string_view("\x05\x01", 2)},
+        {std::string_view("\x0A\x01", 2)},
         // A second greeting, a message that only the server sends, a name that ends past the message and bytes after the end of one.
         {hello, hello},
-        {hello, std::string_view("\x0D\x01\x00", 3)},
-        {std::string_view("\x01\x00\x03\x7F"
+        {hello, std::string_view("\x12\x01\x00\x00", 4)},
+        {std::string_view("\x01\x00\x04\x7F"
                           "a",
                           5)},
-        {hello, std::string_view("\x05\x01\x00", 3)},
+        {hello, std::string_view("\x0A\x01\x00", 3)},
     };
 
     for (std::size_t index = 0; index < attempts.size(); ++index) {
@@ -715,7 +956,7 @@ TEST_F(LobbyConnectionTest, EndsThePlaceOfAPlayerThatSendsMoreThanTheServerCarri
 
     flood(*host);
     EXPECT_TRUE(venue.waitUntil([&host] { return host->getState() == Lobby::State::Closed; }));
-    EXPECT_EQ(failureOf(*host), "failed: The player sent more bytes than the lobby server carries for one player, so it left the lobby.");
+    EXPECT_EQ(failureOf(*host), "failed: The player sent more bytes than the lobby server carries for one player, so it is in the lobby no more.");
     EXPECT_TRUE(venue.waitUntil([&guest] { return guest->getMembers().size() == 1; }));
     EXPECT_EQ(connection.getState(), LobbyConnection::State::Open);
 }
@@ -748,13 +989,13 @@ TEST_F(LobbyConnectionTest, RefusesTheJoinsOfAPlayerAndOfAnAddressThatGuessCodes
                 players.push_back(venue.connect("Bruno", false));
             }
 
-            const std::shared_ptr<Lobby> guess = Lobby::join(players.back()->getMatchmaker(), wrongCode);
+            const std::shared_ptr<Lobby> guess = Lobby::join(players.back()->getMatchmaker(), wrongCode, {});
             EXPECT_TRUE(venue.waitUntil([&guess] { return guess->getState() == Lobby::State::Failed; }));
             EXPECT_EQ(failureOf(*guess), "notFound: No lobby has this ID or invite code.");
         }
 
         LobbyConnection& last = guessing.address.empty() ? *players.back() : *venue.connect("Caio", false);
-        const std::shared_ptr<Lobby> refused = Lobby::join(last.getMatchmaker(), hidden->getInviteCode());
+        const std::shared_ptr<Lobby> refused = Lobby::join(last.getMatchmaker(), hidden->getInviteCode(), {});
         EXPECT_TRUE(venue.waitUntil([&refused] { return refused->getState() == Lobby::State::Failed; }));
         EXPECT_EQ(failureOf(*refused), "busy: Too many joins named no lobby. Wait a moment, check the invite code and join again.");
 
@@ -800,7 +1041,7 @@ TEST_F(LobbyConnectionTest, ClosesWhenNoServerAnswersInTime) {
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
     const Peer silent = network->addPeer(Peer::Role::Server);
     const std::shared_ptr<LobbyConnection> connection = LobbyConnection::create(network->addPeer(Peer::Role::Client), {.playerName = "Ana", .connectTimeout = 2.0});
-    const std::shared_ptr<Lobby> lobby = Lobby::join(connection->getMatchmaker(), "K7QX4M");
+    const std::shared_ptr<Lobby> lobby = Lobby::join(connection->getMatchmaker(), "K7QX4M", {});
     static_cast<void>(connection->update(100.0));
     static_cast<void>(connection->update(101.9));
     EXPECT_EQ(connection->getState(), LobbyConnection::State::Connecting);
@@ -1092,7 +1333,7 @@ TEST_F(LobbyConnectionTest, EndsEverythingOfTheConnectionWhenTheServerCloses) {
     PeerHarness::take(server, events);
     ASSERT_EQ(events.size(), 2U);
     EXPECT_EQ(events.back().kind, Peer::EventKind::Left);
-    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(Lobby::join(first.getMatchmaker(), "NOCODE")); }), "failed");
+    EXPECT_EQ(test::ContractFailure::codeOf([&] { static_cast<void>(Lobby::join(first.getMatchmaker(), "NOCODE", {})); }), "failed");
 }
 
 } // namespace haylen::net

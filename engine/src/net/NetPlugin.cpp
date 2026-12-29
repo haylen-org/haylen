@@ -77,6 +77,7 @@ void NetPlugin::start(core::Engine& engine) {
     reconnectingType = SocketsClient::WebSocketReconnecting::addType(types);
     events = core::EventsClient(eventsObject);
     jobs = &engine.getJobs();
+    appVersion = engine.getConfig().version;
     watch->update(getTime());
     network = platform::NetworkClient(networkObject);
     webSockets = platform::WebSocketsClient(webSocketsObject);
@@ -130,24 +131,31 @@ void NetPlugin::forEachReplicator(core::FunctionRef<void(StateReplicator& replic
 
 std::shared_ptr<Lobby> NetPlugin::hostLobby(std::string_view matchmaker, const Lobby::Options& options, const core::Lifetime& owner) {
     const auto entry = matchmakers->resolve(matchmaker);
-    std::shared_ptr<Lobby> lobby = Lobby::host(entry.client, options, entry.lifetime, owner);
+    std::shared_ptr<Lobby> lobby = Lobby::host(entry.client, withVersion(options), entry.lifetime, owner);
     lobbies.push_back(lobby);
     return lobby;
 }
 
-std::shared_ptr<Lobby> NetPlugin::joinLobby(std::string_view matchmaker, std::string_view lobby, const core::Lifetime& owner) {
+std::shared_ptr<Lobby> NetPlugin::joinLobby(std::string_view matchmaker, std::string_view lobby, const Lobby::JoinOptions& options, const core::Lifetime& owner) {
     const auto entry = matchmakers->resolve(matchmaker);
-    std::shared_ptr<Lobby> joined = Lobby::join(entry.client, lobby, entry.lifetime, owner);
+    std::shared_ptr<Lobby> joined = Lobby::join(entry.client, lobby, withVersion(options), entry.lifetime, owner);
     lobbies.push_back(joined);
     return joined;
 }
 
-void NetPlugin::findLobbies(std::string_view matchmaker, const core::Variant& filter, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done) {
+std::shared_ptr<Lobby> NetPlugin::joinOrHostLobby(std::string_view matchmaker, const core::Variant& filter, const Lobby::Options& options, const core::Lifetime& owner) {
+    const auto entry = matchmakers->resolve(matchmaker);
+    std::shared_ptr<Lobby> lobby = Lobby::joinOrHost(entry.client, filter, withVersion(options), entry.lifetime, owner);
+    lobbies.push_back(lobby);
+    return lobby;
+}
+
+void NetPlugin::findLobbies(std::string_view matchmaker, const MatchmakerClient::SearchOptions& options, core::Lifetime owner, std::function<void(const MatchmakerClient::Found&)> done) {
     const auto entry = matchmakers->resolve(matchmaker);
     // clang-format off
     core::ContractAnswer<MatchmakerClient::Found>::ask(*jobs, {.name = std::format("The matchmaker \"{}\"", matchmaker), .lifetime = entry.lifetime}, std::move(owner), [done = std::move(done)](const core::Result<const MatchmakerClient::Found*>& answer) {
         done(answer.isOk() ? *answer.getValue() : MatchmakerClient::Found{.code = answer.getFailure().code, .message = answer.getFailure().message});
-    }, [&](HaylenCallback found) { entry.client.findLobbies(filter, found); });
+    }, [&](HaylenCallback found) { entry.client.findLobbies(withVersion(options), found); });
     // clang-format on
 }
 

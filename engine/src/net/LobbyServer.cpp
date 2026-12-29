@@ -162,7 +162,8 @@ void LobbyServer::hear(ClientKey key, const Peer::Event& event) {
 
 void LobbyServer::answer(Client& client, std::span<const std::byte> data) {
     LobbyProtocol::Message message = LobbyProtocol::read(data);
-    const double cost = message.kind == LobbyProtocol::Kind::Find ? kSearchCost : 1.0;
+    const bool searches = message.kind == LobbyProtocol::Kind::Find || message.kind == LobbyProtocol::Kind::JoinOrHost;
+    const double cost = searches ? kSearchCost : 1.0;
     if (!client.requests->hasRoom(now, cost)) {
         throw std::invalid_argument("The player asks more of the lobby server than it answers.");
     }
@@ -177,19 +178,34 @@ void LobbyServer::answer(Client& client, std::span<const std::byte> data) {
         greet(client, message.count, std::move(message.text), findHeld(message.member, message.secret));
         return;
     case LobbyProtocol::Kind::Host:
-        host(client, message.place, message.count, message.visibility, std::move(message.data));
+        host(client, message.place, {.maxMembers = message.count, .visibility = message.visibility, .data = std::move(message.data), .memberData = std::move(message.memberData), .appVersion = std::move(message.version)});
         return;
     case LobbyProtocol::Kind::Join:
-        join(client, message.place, message.text);
+        join(client, message.place, message.text, {.memberData = std::move(message.memberData), .appVersion = std::move(message.version)});
+        return;
+    case LobbyProtocol::Kind::JoinOrHost:
+        joinOrHost(client, message.place, message.filter, {.maxMembers = message.count, .visibility = message.visibility, .data = std::move(message.data), .memberData = std::move(message.memberData), .appVersion = std::move(message.version)});
         return;
     case LobbyProtocol::Kind::ReplaceData:
         replaceData(client, message.place, std::move(message.data), data.size());
+        return;
+    case LobbyProtocol::Kind::ReplaceMemberData:
+        replaceMemberData(client, message.place, std::move(message.memberData), data.size());
+        return;
+    case LobbyProtocol::Kind::RemoveMember:
+        removeMember(client, message.place, message.member);
+        return;
+    case LobbyProtocol::Kind::TransferOwnership:
+        transferOwnership(client, message.place, message.member);
+        return;
+    case LobbyProtocol::Kind::SetLocked:
+        setLocked(client, message.place, message.locked);
         return;
     case LobbyProtocol::Kind::Leave:
         leave(client, message.place);
         return;
     case LobbyProtocol::Kind::Find:
-        find(client, message.place, message.data);
+        find(client, message.place, message.filter, message.version);
         return;
     case LobbyProtocol::Kind::OpenPeer:
         openPeer(client, message.place, message.role, message.ways);
@@ -262,6 +278,8 @@ void LobbyServer::resume(Client& held, Client& fresh) {
         send(held, Peer::Channel::ReliableOrdered);
         LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::DataChanged, .place = place, .data = lobby->data});
         send(held, Peer::Channel::ReliableOrdered);
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::LockChanged, .place = place, .locked = lobby->locked});
+        send(held, Peer::Channel::ReliableOrdered);
         tellMembers(*lobby, member);
         tellConnection(*lobby, member);
         introduce(*lobby, member, true);
@@ -307,15 +325,15 @@ void LobbyServer::tellConnection(const Lobby& lobby, const Member& member) {
 
 void LobbyServer::tellMembers(const Lobby& lobby, const Member& member) {
     for (const Member& other : lobby.members) {
-        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Joined, .place = member.place, .member = other.number, .text = other.client->name});
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Joined, .place = member.place, .member = other.number, .text = other.client->name, .memberData = other.data});
         send(*member.client, Peer::Channel::ReliableOrdered);
         LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::ConnectionChanged, .place = member.place, .member = other.number, .connected = other.client->key.has_value()});
         send(*member.client, Peer::Channel::ReliableOrdered);
     }
 }
 
-void LobbyServer::host(Client& client, std::uint32_t place, std::uint32_t maxMembers, MatchmakerClient::Visibility visibility, core::Variant data) {
-    if (place == 0 || maxMembers == 0 || client.places.contains(place)) {
+void LobbyServer::host(Client& client, std::uint32_t place, Request request) {
+    if (place == 0 || request.maxMembers == 0 || client.places.contains(place)) {
         throw std::invalid_argument("The player asks for a lobby that no player can host.");
     }
 
@@ -324,24 +342,78 @@ void LobbyServer::host(Client& client, std::uint32_t place, std::uint32_t maxMem
         return;
     }
 
-    if (maxMembers > options.maxMembers) {
+    if (request.maxMembers > options.maxMembers) {
         refuse(client, place, LobbyRefusal::TooManyMembers);
         return;
     }
 
-    if (lobbies.size() >= options.maxLobbies) {
+    if (!makeRoom()) {
         refuse(client, place, LobbyRefusal::ServerFull);
         return;
     }
 
-    auto made = std::make_unique<Lobby>(Lobby{.id = makeId(), .code = makeCode(), .maxMembers = maxMembers, .visibility = visibility, .data = std::move(data)});
+    auto made = std::make_unique<Lobby>(Lobby{.id = makeId(), .code = makeCode(), .maxMembers = request.maxMembers, .visibility = request.visibility, .data = std::move(request.data), .appVersion = std::move(request.appVersion)});
     Lobby& lobby = *made;
     codes.emplace(lobby.code, &lobby);
     lobbies.emplace(lobby.id, std::move(made));
-    enter(client, place, lobby);
+    enter(client, place, lobby, std::move(request.memberData));
 }
 
-void LobbyServer::join(Client& client, std::uint32_t place, std::string_view name) {
+bool LobbyServer::makeRoom() {
+    if (lobbies.size() < options.maxLobbies) {
+        return true;
+    }
+
+    const Lobby* abandoned = nullptr;
+    double earliest = std::numeric_limits<double>::infinity();
+    for (const auto& [id, lobby] : lobbies) {
+        double until = 0.0;
+        for (const Member& member : lobby->members) {
+            until = std::max(until, member.client->key ? std::numeric_limits<double>::infinity() : member.client->deadline);
+        }
+
+        if (until < earliest) {
+            abandoned = lobby.get();
+            earliest = until;
+        }
+    }
+
+    if (abandoned == nullptr) {
+        return false;
+    }
+
+    // The lobby ends with its last member.
+    for (std::size_t left = abandoned->members.size(); left > 0; --left) {
+        const Member& member = abandoned->members.front();
+        leave(*member.client, member.place);
+    }
+
+    return true;
+}
+
+// The fullest lobby takes the player, so lobbies fill up one after the other. The choice and the place are one step, so nobody takes the last place in between.
+void LobbyServer::joinOrHost(Client& client, std::uint32_t place, const core::Variant& filter, Request request) {
+    Lobby* best = nullptr;
+    for (const auto& [id, lobby] : lobbies) {
+        const bool fuller = best == nullptr || lobby->members.size() > best->members.size();
+        if (fuller && isFound(*lobby, filter, request.appVersion) && !findObstacle(client, *lobby, request.appVersion)) {
+            best = lobby.get();
+        }
+    }
+
+    if (best == nullptr) {
+        host(client, place, std::move(request));
+        return;
+    }
+
+    if (place == 0 || client.places.contains(place)) {
+        throw std::invalid_argument("The player asks for a place that it holds already.");
+    }
+
+    enter(client, place, *best, std::move(request.memberData));
+}
+
+void LobbyServer::join(Client& client, std::uint32_t place, std::string_view name, Request request) {
     if (place == 0 || client.places.contains(place)) {
         throw std::invalid_argument("The player asks for a place that it holds already.");
     }
@@ -359,22 +431,39 @@ void LobbyServer::join(Client& client, std::uint32_t place, std::string_view nam
         return;
     }
 
-    if (std::ranges::any_of(client.places, [lobby](const auto& held) { return held.second == lobby; })) {
-        refuse(client, place, LobbyRefusal::Entered);
+    if (const std::optional<LobbyRefusal> obstacle = findObstacle(client, *lobby, request.appVersion)) {
+        refuse(client, place, *obstacle, lobby->appVersion);
         return;
+    }
+
+    enter(client, place, *lobby, std::move(request.memberData));
+}
+
+// A player that cannot play with the members hears that first, since no later moment changes it.
+std::optional<LobbyRefusal> LobbyServer::findObstacle(const Client& client, const Lobby& lobby, std::string_view appVersion) const {
+    if (std::ranges::any_of(client.places, [&lobby](const auto& held) { return held.second == &lobby; })) {
+        return LobbyRefusal::Entered;
+    }
+
+    if (lobby.appVersion != appVersion) {
+        return LobbyRefusal::AppVersion;
+    }
+
+    if (lobby.locked) {
+        return LobbyRefusal::Locked;
     }
 
     if (client.places.size() >= options.maxLobbiesPerPlayer) {
-        refuse(client, place, LobbyRefusal::TooManyLobbies);
-        return;
+        return LobbyRefusal::TooManyLobbies;
     }
 
-    if (lobby->members.size() >= lobby->maxMembers) {
-        refuse(client, place, LobbyRefusal::Full);
-        return;
-    }
+    return lobby.members.size() >= lobby.maxMembers ? std::optional(LobbyRefusal::Full) : std::nullopt;
+}
 
-    enter(client, place, *lobby);
+bool LobbyServer::isFound(const Lobby& lobby, const core::Variant& filter, std::string_view appVersion) {
+    const bool open = lobby.visibility == MatchmakerClient::Visibility::Public && !lobby.locked && lobby.appVersion == appVersion && lobby.members.size() < lobby.maxMembers;
+    const bool attended = open && std::ranges::any_of(lobby.members, [](const Member& member) { return member.client->key.has_value(); });
+    return attended && LobbyProtocol::matches(lobby.data, filter);
 }
 
 // A transport that knows no address of its players leaves the count of each player alone.
@@ -390,15 +479,15 @@ void LobbyServer::countFailedJoin(Client& client) {
 }
 
 // The new member hears the lobby, its owner and every member, itself among them, and the others hear it join.
-void LobbyServer::enter(Client& client, std::uint32_t place, Lobby& lobby) {
+void LobbyServer::enter(Client& client, std::uint32_t place, Lobby& lobby, core::Variant memberData) {
     const std::uint32_t number = lobby.nextMember++;
-    lobby.members.push_back({.number = number, .client = &client, .place = place, .station = {}});
+    lobby.members.push_back({.number = number, .client = &client, .place = place, .station = {}, .data = std::move(memberData)});
     client.places.emplace(place, &lobby);
     if (lobby.members.size() == 1) {
         lobby.owner = number;
     }
 
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Entered, .place = place, .member = number, .count = lobby.maxMembers, .bytesPerSecond = getRate(), .text = lobby.id, .code = lobby.code, .data = lobby.data});
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Entered, .place = place, .member = number, .count = lobby.maxMembers, .locked = lobby.locked, .bytesPerSecond = getRate(), .text = lobby.id, .code = lobby.code, .data = lobby.data});
     send(client, Peer::Channel::ReliableOrdered);
     LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::OwnerChanged, .place = place, .member = lobby.owner});
     send(client, Peer::Channel::ReliableOrdered);
@@ -406,7 +495,7 @@ void LobbyServer::enter(Client& client, std::uint32_t place, Lobby& lobby) {
     tellMembers(lobby, lobby.members.back());
     for (const Member& other : lobby.members) {
         if (other.number != number) {
-            LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Joined, .place = other.place, .member = number, .text = client.name});
+            LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Joined, .place = other.place, .member = number, .text = client.name, .memberData = lobby.members.back().data});
             send(*other.client, Peer::Channel::ReliableOrdered);
         }
     }
@@ -425,60 +514,133 @@ void LobbyServer::leave(Client& client, std::uint32_t place) {
     const std::uint32_t number = member.number;
     closeStation(lobby, member);
     std::erase_if(lobby.members, [number](const Member& other) { return other.number == number; });
+    if (!client.key && client.places.empty()) {
+        client.ended = true;
+    }
+
     if (lobby.members.empty()) {
         codes.erase(lobby.code);
         lobbies.erase(lobbies.find(lobby.id));
         return;
     }
 
-    const bool owned = lobby.owner == number;
-    if (owned) {
-        lobby.owner = lobby.members.front().number;
-    }
-
     for (const Member& other : lobby.members) {
         LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Left, .place = other.place, .member = number});
         send(*other.client, Peer::Channel::ReliableOrdered);
-        if (owned) {
-            LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::OwnerChanged, .place = other.place, .member = lobby.owner});
-            send(*other.client, Peer::Channel::ReliableOrdered);
-        }
+    }
+
+    // The next owner is the member that joined first, and one that is away only when nobody else is left.
+    if (lobby.owner == number) {
+        const auto present = std::ranges::find_if(lobby.members, [](const Member& other) { return other.client->key.has_value(); });
+        lobby.owner = present != lobby.members.end() ? present->number : lobby.members.front().number;
+        tellOwner(lobby);
     }
 }
 
-// The app of a player checks that it owns the lobby, and the lobby may change its owner only when the owner leaves it. Every member takes the data, so it costs its bytes for each one, up to all that the player may send in a second.
-void LobbyServer::replaceData(Client& client, std::uint32_t place, core::Variant data, std::size_t size) {
-    const auto held = client.places.find(place);
-    if (held == client.places.end()) {
-        return;
-    }
-
-    Lobby& lobby = *held->second;
-    if (getMember(lobby, client).number != lobby.owner) {
-        throw std::invalid_argument("The player changes the data of a lobby that another member owns.");
-    }
-
-    const double cost = std::min(static_cast<double>(size * lobby.members.size()), options.maxBytesPerSecond);
-    if (!client.bytes->hasRoom(now, cost)) {
-        refuse(client, place, LobbyRefusal::TooMuchTraffic);
-        leave(client, place);
-        return;
-    }
-
-    client.bytes->take(cost);
-    lobby.data = std::move(data);
+void LobbyServer::tellOwner(const Lobby& lobby) {
     for (const Member& member : lobby.members) {
-        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::DataChanged, .place = member.place, .data = lobby.data});
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::OwnerChanged, .place = member.place, .member = lobby.owner});
         send(*member.client, Peer::Channel::ReliableOrdered);
     }
 }
 
-void LobbyServer::find(Client& client, std::uint32_t request, const core::Variant& filter) {
+LobbyServer::Lobby* LobbyServer::findOwned(const Client& client, std::uint32_t place) {
+    const auto held = client.places.find(place);
+    const bool owned = held != client.places.end() && getMember(*held->second, client).number == held->second->owner;
+    return owned ? held->second : nullptr;
+}
+
+bool LobbyServer::payForData(Client& client, std::uint32_t place, std::size_t size) {
+    const double cost = std::min(static_cast<double>(size * client.places.at(place)->members.size()), options.maxBytesPerSecond);
+    if (!client.bytes->hasRoom(now, cost)) {
+        refuse(client, place, LobbyRefusal::TooMuchTraffic);
+        leave(client, place);
+        return false;
+    }
+
+    client.bytes->take(cost);
+    return true;
+}
+
+void LobbyServer::replaceData(Client& client, std::uint32_t place, core::Variant data, std::size_t size) {
+    Lobby* const lobby = findOwned(client, place);
+    if (lobby == nullptr || !payForData(client, place, size)) {
+        return;
+    }
+
+    lobby->data = std::move(data);
+    for (const Member& member : lobby->members) {
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::DataChanged, .place = member.place, .data = lobby->data});
+        send(*member.client, Peer::Channel::ReliableOrdered);
+    }
+}
+
+void LobbyServer::replaceMemberData(Client& client, std::uint32_t place, core::Variant data, std::size_t size) {
+    const auto held = client.places.find(place);
+    if (held == client.places.end() || !payForData(client, place, size)) {
+        return;
+    }
+
+    Lobby& lobby = *held->second;
+    Member& changed = getMember(lobby, client);
+    changed.data = std::move(data);
+    for (const Member& member : lobby.members) {
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::MemberDataChanged, .place = member.place, .member = changed.number, .memberData = changed.data});
+        send(*member.client, Peer::Channel::ReliableOrdered);
+    }
+}
+
+// The member hears why it left before its place is gone.
+void LobbyServer::removeMember(const Client& client, std::uint32_t place, std::uint32_t number) {
+    Lobby* const lobby = findOwned(client, place);
+    if (lobby == nullptr || number == lobby->owner) {
+        return;
+    }
+
+    const auto found = std::ranges::find(lobby->members, number, &Member::number);
+    if (found == lobby->members.end()) {
+        return;
+    }
+
+    Client& removed = *found->client;
+    const std::uint32_t left = found->place;
+    refuse(removed, left, LobbyRefusal::Removed);
+    leave(removed, left);
+}
+
+void LobbyServer::transferOwnership(const Client& client, std::uint32_t place, std::uint32_t number) {
+    Lobby* const lobby = findOwned(client, place);
+    if (lobby == nullptr || number == lobby->owner || std::ranges::find(lobby->members, number, &Member::number) == lobby->members.end()) {
+        return;
+    }
+
+    // The peer of the earlier owner ends first, so no member ever hears two servers.
+    Member& earlier = getMember(*lobby, client);
+    if (earlier.station.role == Peer::Role::Server) {
+        closeStation(*lobby, earlier);
+    }
+
+    lobby->owner = number;
+    tellOwner(*lobby);
+}
+
+void LobbyServer::setLocked(const Client& client, std::uint32_t place, bool locked) {
+    Lobby* const lobby = findOwned(client, place);
+    if (lobby == nullptr || lobby->locked == locked) {
+        return;
+    }
+
+    lobby->locked = locked;
+    for (const Member& member : lobby->members) {
+        LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::LockChanged, .place = member.place, .locked = locked});
+        send(*member.client, Peer::Channel::ReliableOrdered);
+    }
+}
+
+void LobbyServer::find(Client& client, std::uint32_t request, const core::Variant& filter, std::string_view appVersion) {
     LobbyProtocol::Message answer{.kind = LobbyProtocol::Kind::Found, .place = request};
     for (const auto& [id, lobby] : lobbies) {
-        const bool attended = std::ranges::any_of(lobby->members, [](const Member& member) { return member.client->key.has_value(); });
-        const bool open = attended && lobby->visibility == MatchmakerClient::Visibility::Public && lobby->members.size() < lobby->maxMembers;
-        if (!open || !LobbyProtocol::matches(lobby->data, filter)) {
+        if (!isFound(*lobby, filter, appVersion)) {
             continue;
         }
 
@@ -501,8 +663,13 @@ void LobbyServer::openPeer(Client& client, std::uint32_t place, Peer::Role role,
 
     Lobby& lobby = *held->second;
     Member& member = getMember(lobby, client);
-    if (member.station.number != 0 || (role == Peer::Role::Server && member.number != lobby.owner)) {
-        throw std::invalid_argument("The player opens a peer that its place in the lobby cannot hold.");
+    if (member.station.number != 0) {
+        throw std::invalid_argument("The player opens a second peer in a lobby.");
+    }
+
+    // The player handed the lobby over before it asked, and its app hears so in a moment.
+    if (role == Peer::Role::Server && member.number != lobby.owner) {
+        return;
     }
 
     member.station = {.number = lobby.nextStation++, .role = role, .ways = ways, .cut = {}};
@@ -621,8 +788,8 @@ void LobbyServer::relay(Client& client, Peer::Channel channel, std::span<const s
     relayedBytes += message.data.size();
 }
 
-void LobbyServer::refuse(Client& client, std::uint32_t place, LobbyRefusal refusal) {
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Refused, .place = place, .refusal = refusal});
+void LobbyServer::refuse(Client& client, std::uint32_t place, LobbyRefusal refusal, std::string_view version) {
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Refused, .place = place, .refusal = refusal, .version = std::string(version)});
     send(client, Peer::Channel::ReliableOrdered);
 }
 

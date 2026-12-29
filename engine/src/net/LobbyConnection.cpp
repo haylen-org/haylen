@@ -345,29 +345,51 @@ LobbyClient LobbyConnection::hostLobby(HaylenCallback events, const MatchmakerCl
     }
 
     const core::Variant data = LobbyProtocol::checkData(lobby.data, "The data of a lobby");
-    LobbyPlace& place = addPlace(std::move(callback));
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Host, .place = place.getNumber(), .count = lobby.maxMembers, .visibility = lobby.visibility, .data = data});
+    const core::Variant memberData = LobbyProtocol::checkData(lobby.memberData, "The data of a member");
+    LobbyProtocol::checkVersion(lobby.appVersion);
+    LobbyPlace& place = addPlace(std::move(callback), lobby.appVersion);
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Host, .place = place.getNumber(), .count = lobby.maxMembers, .visibility = lobby.visibility, .version = std::string(lobby.appVersion), .data = data, .memberData = memberData});
     sendWritten();
     return place.getClient();
 }
 
-LobbyClient LobbyConnection::joinLobby(std::string_view lobby, HaylenCallback events) {
+LobbyClient LobbyConnection::joinOrHostLobby(const core::Variant& filter, HaylenCallback events, const MatchmakerClient::LobbyOptions& lobby) {
+    core::ContractCallback callback(events);
+    requireOpen();
+    if (lobby.maxMembers == 0) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, "A lobby holds at least one member.");
+    }
+
+    const core::Variant wanted = LobbyProtocol::checkData(filter, "The filter of a search");
+    const core::Variant data = LobbyProtocol::checkData(lobby.data, "The data of a lobby");
+    const core::Variant memberData = LobbyProtocol::checkData(lobby.memberData, "The data of a member");
+    LobbyProtocol::checkVersion(lobby.appVersion);
+    LobbyPlace& place = addPlace(std::move(callback), lobby.appVersion);
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::JoinOrHost, .place = place.getNumber(), .count = lobby.maxMembers, .visibility = lobby.visibility, .version = std::string(lobby.appVersion), .data = data, .memberData = memberData, .filter = wanted});
+    sendWritten();
+    return place.getClient();
+}
+
+LobbyClient LobbyConnection::joinLobby(std::string_view lobby, HaylenCallback events, const MatchmakerClient::JoinOptions& join) {
     core::ContractCallback callback(events);
     requireOpen();
     if (lobby.empty() || lobby.size() > LobbyProtocol::kMaxTextSize || !core::Utf8::isValid(lobby)) {
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The ID or the invite code of a lobby has from 1 to {} bytes of UTF-8.", LobbyProtocol::kMaxTextSize));
     }
 
-    LobbyPlace& place = addPlace(std::move(callback));
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Join, .place = place.getNumber(), .text = std::string(lobby)});
+    const core::Variant memberData = LobbyProtocol::checkData(join.memberData, "The data of a member");
+    LobbyProtocol::checkVersion(join.appVersion);
+    LobbyPlace& place = addPlace(std::move(callback), join.appVersion);
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Join, .place = place.getNumber(), .text = std::string(lobby), .version = std::string(join.appVersion), .memberData = memberData});
     sendWritten();
     return place.getClient();
 }
 
-void LobbyConnection::findLobbies(const core::Variant& filter, HaylenCallback done) {
+void LobbyConnection::findLobbies(const MatchmakerClient::SearchOptions& search, HaylenCallback done) {
     core::ContractCallback callback(done);
     requireOpen();
-    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Find, .place = nextNumber, .data = LobbyProtocol::checkData(filter, "The filter of a search")});
+    LobbyProtocol::checkVersion(search.appVersion);
+    LobbyProtocol::write(writer, {.kind = LobbyProtocol::Kind::Find, .place = nextNumber, .version = std::string(search.appVersion), .filter = LobbyProtocol::checkData(search.filter, "The filter of a search")});
     searches.emplace(nextNumber++, std::move(callback));
     sendWritten();
 }
@@ -414,9 +436,9 @@ std::shared_ptr<DirectSession> LobbyConnection::makeDirectSession() const {
     return options.direct && reachable && options.makeDirectSession ? options.makeDirectSession(std::move(settings)) : nullptr;
 }
 
-LobbyPlace& LobbyConnection::addPlace(core::ContractCallback events) {
+LobbyPlace& LobbyConnection::addPlace(core::ContractCallback events, std::string_view appVersion) {
     const std::uint32_t place = nextNumber++;
-    return *places.emplace(place, std::make_unique<LobbyPlace>(shared_from_this(), place, std::move(events))).first->second;
+    return *places.emplace(place, std::make_unique<LobbyPlace>(shared_from_this(), place, std::move(events), appVersion)).first->second;
 }
 
 // The peer of the place stays with its holder, who sees every member leave.

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `316c4ba1c59796e8ef88f740812ecc3c38e018857a1c7685bdcdf1d40ae77f27`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `6e73cbd85d416d4f848725c828f8492ed065d4cd2dd6fcdd707b7c81bab2e5e6`.
 #pragma once
 
 #include <cstdint>
@@ -48,8 +48,9 @@ class MatchmakerProvider {
     virtual void releaseChain(const HaylenStruct* /*next*/) noexcept {}
 
     [[nodiscard]] virtual LobbyClient hostLobby(HaylenCallback events, const MatchmakerClient::LobbyOptions& options) = 0;
-    [[nodiscard]] virtual LobbyClient joinLobby(std::string_view lobby, HaylenCallback events) = 0;
-    virtual void findLobbies(const haylen::core::Variant& filter, HaylenCallback done) = 0;
+    [[nodiscard]] virtual LobbyClient joinLobby(std::string_view lobby, HaylenCallback events, const MatchmakerClient::JoinOptions& options) = 0;
+    [[nodiscard]] virtual LobbyClient joinOrHostLobby(const haylen::core::Variant& filter, HaylenCallback events, const MatchmakerClient::LobbyOptions& options) = 0;
+    virtual void findLobbies(const MatchmakerClient::SearchOptions& options, HaylenCallback done) = 0;
 
   protected:
     MatchmakerProvider() = default;
@@ -71,31 +72,57 @@ class MatchmakerProvider {
         // clang-format on
     }
 
-    static HaylenResult joinLobbyEntry(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
+    static HaylenResult joinLobbyEntry(void* self, HaylenString lobby, HaylenCallback events, const HaylenNetMatchmakerJoinOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakerClient::kName, "joinLobby", {}}, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakerClient::kName, "joinLobby", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_MATCHMAKER_JOIN_OPTIONS_TYPE, "haylen.net.Matchmaker.JoinOptions"}}}, [&]() noexcept {
             haylen::core::ContractArguments::release(events);
+            if (options != nullptr && options->header.type == HAYLEN_NET_MATCHMAKER_JOIN_OPTIONS_TYPE) {
+                static_cast<MatchmakerProvider*>(self)->releaseChain(options->header.next);
+            }
         }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MatchmakerProvider*>(self)->getKnownChains(), MatchmakerClient::kName, "joinLobby");
+            const auto optionsValue = MatchmakerClient::JoinOptions::fromC(*options);
             handed.pass();
-            *result = static_cast<MatchmakerProvider*>(self)->joinLobby(haylen::core::ContractValues::fromC(lobby), events).getObject();
+            *result = static_cast<MatchmakerProvider*>(self)->joinLobby(haylen::core::ContractValues::fromC(lobby), events, optionsValue).getObject();
         });
         // clang-format on
     }
 
-    static HaylenResult findLobbiesEntry(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error) noexcept {
+    static HaylenResult joinOrHostLobbyEntry(void* self, HaylenVariant filter, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakerClient::kName, "findLobbies", {}}, [&]() noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakerClient::kName, "joinOrHostLobby", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE, "haylen.net.Matchmaker.LobbyOptions"}}}, [&]() noexcept {
+            haylen::core::ContractArguments::release(events);
+            if (options != nullptr && options->header.type == HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE) {
+                static_cast<MatchmakerProvider*>(self)->releaseChain(options->header.next);
+            }
+        }, [&](auto& handed) {
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MatchmakerProvider*>(self)->getKnownChains(), MatchmakerClient::kName, "joinOrHostLobby");
+            const auto filterValue = haylen::core::ContractValues::fromC(filter);
+            const auto optionsValue = MatchmakerClient::LobbyOptions::fromC(*options);
+            handed.pass();
+            *result = static_cast<MatchmakerProvider*>(self)->joinOrHostLobby(filterValue, events, optionsValue).getObject();
+        });
+        // clang-format on
+    }
+
+    static HaylenResult findLobbiesEntry(void* self, const HaylenNetMatchmakerSearchOptions* options, HaylenCallback done, HaylenError* error) noexcept {
+        // clang-format off
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MatchmakerClient::kName, "findLobbies", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_MATCHMAKER_SEARCH_OPTIONS_TYPE, "haylen.net.Matchmaker.SearchOptions"}}}, [&]() noexcept {
+            if (options != nullptr && options->header.type == HAYLEN_NET_MATCHMAKER_SEARCH_OPTIONS_TYPE) {
+                static_cast<MatchmakerProvider*>(self)->releaseChain(options->header.next);
+            }
             haylen::core::ContractArguments::release(done);
         }, [&](auto& handed) {
-            const auto filterValue = haylen::core::ContractValues::fromC(filter);
+            haylen::core::ContractChain::requireKnown(options->header.next, static_cast<MatchmakerProvider*>(self)->getKnownChains(), MatchmakerClient::kName, "findLobbies");
+            const auto optionsValue = MatchmakerClient::SearchOptions::fromC(*options);
             handed.pass();
-            static_cast<MatchmakerProvider*>(self)->findLobbies(filterValue, done);
+            static_cast<MatchmakerProvider*>(self)->findLobbies(optionsValue, done);
         });
         // clang-format on
     }
 
     [[nodiscard]] static const HaylenNetMatchmakerTable& getTable() noexcept {
-        static constexpr HaylenNetMatchmakerTable table{.hostLobby = &MatchmakerProvider::hostLobbyEntry, .joinLobby = &MatchmakerProvider::joinLobbyEntry, .findLobbies = &MatchmakerProvider::findLobbiesEntry};
+        static constexpr HaylenNetMatchmakerTable table{.hostLobby = &MatchmakerProvider::hostLobbyEntry, .joinLobby = &MatchmakerProvider::joinLobbyEntry, .joinOrHostLobby = &MatchmakerProvider::joinOrHostLobbyEntry, .findLobbies = &MatchmakerProvider::findLobbiesEntry};
         return table;
     }
 };

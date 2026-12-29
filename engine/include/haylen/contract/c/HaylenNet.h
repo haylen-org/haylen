@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `1c4922085adb74783cc8f26848b5e715af8946e713ab0f5c67d17e464b620c1e`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `9e2462ed90e5e109890cbfa9ff5dd49604f4615322efabd4666ec1e4b2dc6da3`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -10,7 +10,7 @@ extern "C" {
 // The network of the app, which the built-in plugin `haylen.net` provides: the WebSockets, the TCP connections and the UDP sockets that it opens on the event loop of the engine, whose events it delivers at the start of every frame and whose connections it reports on the event bus, the peers of the sessions of players, which every transport implements, and the transports, matchmakers and authenticators that plugins add by name.
 
 // Why a call, a connection or a session of the network failed. The errors of the calls of a peer carry the same names as their code.
-enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13, HAYLEN_NET_FAILURE_CODE_NOT_FOUND = 14, HAYLEN_NET_FAILURE_CODE_LOBBY_FULL = 15 };
+enum HaylenNetFailureCode { HAYLEN_NET_FAILURE_CODE_FAILED = 0, HAYLEN_NET_FAILURE_CODE_TIMEOUT = 1, HAYLEN_NET_FAILURE_CODE_NOT_OPEN = 2, HAYLEN_NET_FAILURE_CODE_TOO_LARGE = 3, HAYLEN_NET_FAILURE_CODE_BUSY = 4, HAYLEN_NET_FAILURE_CODE_BAD_DATA = 5, HAYLEN_NET_FAILURE_CODE_SERVER_FULL = 6, HAYLEN_NET_FAILURE_CODE_VERSION_MISMATCH = 7, HAYLEN_NET_FAILURE_CODE_SESSION_EXPIRED = 8, HAYLEN_NET_FAILURE_CODE_SERVER_MISMATCH = 9, HAYLEN_NET_FAILURE_CODE_TOKEN_REQUIRED = 10, HAYLEN_NET_FAILURE_CODE_TOKEN_INVALID = 11, HAYLEN_NET_FAILURE_CODE_TOKEN_EXPIRED = 12, HAYLEN_NET_FAILURE_CODE_TOKEN_USED = 13, HAYLEN_NET_FAILURE_CODE_NOT_FOUND = 14, HAYLEN_NET_FAILURE_CODE_LOBBY_FULL = 15, HAYLEN_NET_FAILURE_CODE_LOBBY_LOCKED = 16, HAYLEN_NET_FAILURE_CODE_REMOVED = 17 };
 
 // A secret key with its public key.
 typedef struct HaylenNetKeyPair {
@@ -143,7 +143,7 @@ typedef struct HaylenNetUdpSocketEvent {
 static const uint64_t HAYLEN_NET_UDP_SOCKET_EVENT_TYPE = 0x49E366D00342B327ULL;
 
 // What happened to the lobby.
-enum HaylenNetLobbyEventKind { HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED = 0, HAYLEN_NET_LOBBY_EVENT_KIND_FAILED = 1, HAYLEN_NET_LOBBY_EVENT_KIND_JOINED = 2, HAYLEN_NET_LOBBY_EVENT_KIND_LEFT = 3, HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED = 4, HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED = 5, HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED = 6, HAYLEN_NET_LOBBY_EVENT_KIND_CONNECTION_CHANGED = 7 };
+enum HaylenNetLobbyEventKind { HAYLEN_NET_LOBBY_EVENT_KIND_ENTERED = 0, HAYLEN_NET_LOBBY_EVENT_KIND_FAILED = 1, HAYLEN_NET_LOBBY_EVENT_KIND_JOINED = 2, HAYLEN_NET_LOBBY_EVENT_KIND_LEFT = 3, HAYLEN_NET_LOBBY_EVENT_KIND_DATA_CHANGED = 4, HAYLEN_NET_LOBBY_EVENT_KIND_OWNER_CHANGED = 5, HAYLEN_NET_LOBBY_EVENT_KIND_CLOSED = 6, HAYLEN_NET_LOBBY_EVENT_KIND_CONNECTION_CHANGED = 7, HAYLEN_NET_LOBBY_EVENT_KIND_MEMBER_DATA_CHANGED = 8, HAYLEN_NET_LOBBY_EVENT_KIND_LOCK_CHANGED = 9 };
 
 // What happened to the lobby, with what it carries, which stays valid while the callback runs.
 typedef struct HaylenNetLobbyEvent {
@@ -158,6 +158,8 @@ typedef struct HaylenNetLobbyEvent {
     uint32_t code;
     HaylenString message;
     bool connected;
+    HaylenVariant memberData;
+    bool locked;
 } HaylenNetLobbyEvent;
 
 // The id of the type of `HaylenNetLobbyEvent`, the hash of `haylen.net.Lobby.Event`.
@@ -197,10 +199,32 @@ typedef struct HaylenNetMatchmakerLobbyOptions {
     uint32_t maxMembers;
     uint32_t visibility;
     HaylenVariant data;
+    HaylenVariant memberData;
+    HaylenString appVersion;
 } HaylenNetMatchmakerLobbyOptions;
 
 // The id of the type of `HaylenNetMatchmakerLobbyOptions`, the hash of `haylen.net.Matchmaker.LobbyOptions`.
 static const uint64_t HAYLEN_NET_MATCHMAKER_LOBBY_OPTIONS_TYPE = 0xE8AFAB823776F20EULL;
+
+// How a player joins a lobby.
+typedef struct HaylenNetMatchmakerJoinOptions {
+    HaylenStruct header;
+    HaylenVariant memberData;
+    HaylenString appVersion;
+} HaylenNetMatchmakerJoinOptions;
+
+// The id of the type of `HaylenNetMatchmakerJoinOptions`, the hash of `haylen.net.Matchmaker.JoinOptions`.
+static const uint64_t HAYLEN_NET_MATCHMAKER_JOIN_OPTIONS_TYPE = 0xB3903701ED75A796ULL;
+
+// What a search looks for.
+typedef struct HaylenNetMatchmakerSearchOptions {
+    HaylenStruct header;
+    HaylenVariant filter;
+    HaylenString appVersion;
+} HaylenNetMatchmakerSearchOptions;
+
+// The id of the type of `HaylenNetMatchmakerSearchOptions`, the hash of `haylen.net.Matchmaker.SearchOptions`.
+static const uint64_t HAYLEN_NET_MATCHMAKER_SEARCH_OPTIONS_TYPE = 0xDF477FDE5CEC123AULL;
 
 // A lobby that a search found.
 typedef struct HaylenNetMatchmakerLobbyInfo {
@@ -645,6 +669,14 @@ typedef struct HaylenNetTransportTable {
 typedef struct HaylenNetLobbyTable {
     // Replaces the data of the lobby, a map of texts, numbers and booleans that searches filter by, which only its owner changes. Every member hears `dataChanged` once the matchmaker took it.
     HaylenResult (*setData)(void* self, HaylenVariant data, HaylenError* error);
+    // Replaces the data of the player in the lobby, a map of texts, numbers and booleans, such as its team or that it is ready. Every member hears `memberDataChanged` once the matchmaker took it.
+    HaylenResult (*setMemberData)(void* self, HaylenVariant data, HaylenError* error);
+    // Takes another member out of the lobby, which only its owner does. The member hears `closed` with the code `removed` and the others hear it leave. It may join again by the invite code unless the lobby is locked.
+    HaylenResult (*removeMember)(void* self, HaylenString member, HaylenError* error);
+    // Makes another member the owner of the lobby, which only its owner does. Every member hears `ownerChanged` once the matchmaker took it.
+    HaylenResult (*transferOwnership)(void* self, HaylenString member, HaylenError* error);
+    // Locks the lobby or unlocks it, which only its owner does. No search finds a locked lobby and nobody joins it, by its ID and its invite code either, while a member that lost its connection still comes back. Every member hears `lockChanged` once the matchmaker took it.
+    HaylenResult (*setLocked)(void* self, bool locked, HaylenError* error);
     // Leaves the lobby without reporting anything more and lets the object go.
     void (*release)(void* self);
 } HaylenNetLobbyTable;
@@ -673,10 +705,12 @@ typedef struct HaylenNetLobbyServerTable {
 typedef struct HaylenNetMatchmakerTable {
     // Opens a new lobby that the player owns and answers its place at once, which reports `entered` once the matchmaker made the lobby, or `failed`.
     HaylenResult (*hostLobby)(void* self, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error);
-    // Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full or gone.
-    HaylenResult (*joinLobby)(void* self, HaylenString lobby, HaylenCallback events, HaylenObject* result, HaylenError* error);
+    // Joins a lobby by its ID or its invite code and answers the place of the player at once, which reports `entered` once the player joined, or `failed`, such as for a lobby that is full, locked, gone or of another version of the app.
+    HaylenResult (*joinLobby)(void* self, HaylenString lobby, HaylenCallback events, const HaylenNetMatchmakerJoinOptions* options, HaylenObject* result, HaylenError* error);
+    // Joins a public lobby that a search with the filter finds, or opens the lobby of the options when none has room, and answers the place of the player at once, as `joinLobby` and `hostLobby` do. The matchmaker decides it as one step, so players who ask at the same time never fail because another one took the last place.
+    HaylenResult (*joinOrHostLobby)(void* self, HaylenVariant filter, HaylenCallback events, const HaylenNetMatchmakerLobbyOptions* options, HaylenObject* result, HaylenError* error);
     // Searches the lobbies that the player may join and calls the callback once on the frame thread with what it found.
-    HaylenResult (*findLobbies)(void* self, HaylenVariant filter, HaylenCallback done, HaylenError* error);
+    HaylenResult (*findLobbies)(void* self, const HaylenNetMatchmakerSearchOptions* options, HaylenCallback done, HaylenError* error);
 } HaylenNetMatchmakerTable;
 
 // A way to sign the player in that a plugin adds to `Authenticators` under a name, such as the account of a store or of a cloud service. The ticket of a sign-in proves the account to the backend of the game, which then lets the player in, such as with a connect token for its servers.

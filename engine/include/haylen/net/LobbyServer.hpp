@@ -25,10 +25,10 @@ enum class LobbyRefusal : std::uint8_t;
 // The meeting place of the players of a game, which a dedicated server or an app runs over the server peers that it is given, such as the ones of a WebSocket server for pages and of a UDP session for native apps, so players of every platform share its lobbies. A player reaches it with a `LobbyConnection`, hosts a lobby, joins one by its ID or its invite code or searches the public ones by their data. The member that entered first after the owner left owns the lobby, and a lobby that its last member left ends. The server carries the signals of the direct connections between the members of a lobby, and the messages of those that no direct connection joins, within the bytes that each player may send. It keeps everything in memory, holds no account of a player and closes no peer but its own.
 class LobbyServer final {
   public:
-    // What one server takes: its lobbies, the members of each lobby, the lobbies that one player is in at once, the requests that a player makes in a second, where a search counts as ten, and the bytes that the server carries for a player in a second. A message or a signal counts its bytes and the data of a lobby its bytes for each member. The connections of the players keep to those bytes by themselves. A player that passes them for longer than a few seconds loses its signals and its messages without a guarantee, and leaves its lobby with a reliable message or new data.
+    // What one server takes: its lobbies, the members of each lobby, the lobbies that one player is in at once, the requests that a player makes in a second, where a search counts as ten, and the bytes that the server carries for a player in a second. A message or a signal counts its bytes, and the data of a lobby or of a member its bytes for each member. The connections of the players keep to those bytes by themselves. A player that passes them for longer than a few seconds loses its signals and its messages without a guarantee, and leaves its lobby with a reliable message or new data.
     // The joins that name no lobby are counted for each player and for each address, so nobody finds a private lobby by trying invite codes over many connections. Both are the joins at once and those of a minute after, and the server then refuses every join until time makes room. The players behind one router or one proxy share an address.
     // A connection that does not greet the server as a player within `greetingTimeout` seconds ends, so silent ones never fill the places of the peers.
-    // A player whose connection ends keeps its places for `resumeWindow` seconds and comes back to them with the secret of its greeting, while the other members see that it is away. After them, or at once for 0, it leaves its lobbies.
+    // A player whose connection ends keeps its places for `resumeWindow` seconds and comes back to them with the secret of its greeting, while the other members see that it is away. After them, or at once for 0, it leaves its lobbies. A lobby whose members are all away ends earlier once the server needs its place for another one.
     struct Options {
         std::uint32_t maxLobbies = 1000;
         std::uint32_t maxMembers = 64;
@@ -92,6 +92,16 @@ class LobbyServer final {
         Client* client = nullptr;
         std::uint32_t place = 0;
         Station station;
+        core::Variant data;
+    };
+
+    // What a player asks for with a lobby that it hosts or joins, and what it brings into it.
+    struct Request {
+        std::uint32_t maxMembers = 0;
+        MatchmakerClient::Visibility visibility = MatchmakerClient::Visibility::Public;
+        core::Variant data{};
+        core::Variant memberData{};
+        std::string appVersion{};
     };
 
     // The members in the order they entered, whose numbers and stations no later one takes again.
@@ -101,6 +111,10 @@ class LobbyServer final {
         std::uint32_t maxMembers = 0;
         MatchmakerClient::Visibility visibility = MatchmakerClient::Visibility::Public;
         core::Variant data;
+
+        // The version of the app of its players, and whether its owner lets nobody else join.
+        std::string appVersion;
+        bool locked = false;
         std::vector<Member> members{};
         std::uint32_t owner = 0;
         std::uint32_t nextMember = 1;
@@ -145,19 +159,40 @@ class LobbyServer final {
     void hear(ClientKey key, const Peer::Event& event);
     void answer(Client& client, std::span<const std::byte> data);
     void greet(Client& client, std::uint32_t version, std::string name, Client* held);
-    void host(Client& client, std::uint32_t place, std::uint32_t maxMembers, MatchmakerClient::Visibility visibility, core::Variant data);
-    void join(Client& client, std::uint32_t place, std::string_view lobby);
+    void host(Client& client, std::uint32_t place, Request request);
+    void join(Client& client, std::uint32_t place, std::string_view lobby, Request request);
+    void joinOrHost(Client& client, std::uint32_t place, const core::Variant& filter, Request request);
     void replaceData(Client& client, std::uint32_t place, core::Variant data, std::size_t size);
-    void find(Client& client, std::uint32_t request, const core::Variant& filter);
+    void replaceMemberData(Client& client, std::uint32_t place, core::Variant data, std::size_t size);
+    void removeMember(const Client& client, std::uint32_t place, std::uint32_t number);
+    void transferOwnership(const Client& client, std::uint32_t place, std::uint32_t number);
+    void setLocked(const Client& client, std::uint32_t place, bool locked);
+    void find(Client& client, std::uint32_t request, const core::Variant& filter, std::string_view appVersion);
     void openPeer(Client& client, std::uint32_t place, Peer::Role role, std::uint32_t ways);
     void closePeer(const Client& client, std::uint32_t place);
     void cut(const Client& client, std::uint32_t place, std::uint32_t station);
     void signal(Client& client, std::uint32_t place, std::uint32_t station, std::string text);
     void relay(Client& client, Peer::Channel channel, std::span<const std::byte> data);
 
-    void enter(Client& client, std::uint32_t place, Lobby& lobby);
+    void enter(Client& client, std::uint32_t place, Lobby& lobby, core::Variant memberData);
+
+    // Whether the server has room for another lobby. A lobby whose members are all away gives way to it, the one that waits longest first.
+    [[nodiscard]] bool makeRoom();
+
+    // Why the player cannot enter the lobby, or nothing.
+    [[nodiscard]] std::optional<LobbyRefusal> findObstacle(const Client& client, const Lobby& lobby, std::string_view appVersion) const;
+
+    // Whether a search for the filter by a player of the version finds the lobby, which somebody who is connected has to attend.
+    [[nodiscard]] static bool isFound(const Lobby& lobby, const core::Variant& filter, std::string_view appVersion);
+
+    // The lobby of the place while the player owns it, or null, since the lobby may have changed hands while the request was on its way.
+    [[nodiscard]] static Lobby* findOwned(const Client& client, std::uint32_t place);
+    void tellOwner(const Lobby& lobby);
+
+    // Takes what new data costs, its bytes for each member up to all that the player may send in a second. A player without room for it leaves the lobby, and the function then answers false.
+    [[nodiscard]] bool payForData(Client& client, std::uint32_t place, std::size_t size);
     void leave(Client& client, std::uint32_t place);
-    void refuse(Client& client, std::uint32_t place, LobbyRefusal refusal);
+    void refuse(Client& client, std::uint32_t place, LobbyRefusal refusal, std::string_view version = {});
     void closeStation(Lobby& lobby, Member& member);
 
     // Tells the member every member of the lobby, itself among them, and who of them is away.

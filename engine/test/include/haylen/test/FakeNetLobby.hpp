@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `94b20e47646a800ee6ca43d4bdeba85c2eacb09e8a5675b440e1d5b10aff82b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `142babab4febe0c0650f94b9d6194e0b0e2223c44940751ef6eaf1e9fce01397`.
 #pragma once
 
 #include <functional>
@@ -14,6 +14,10 @@ class FakeNetLobby final : public haylen::net::LobbyProvider {
   public:
     struct Answers {
         std::function<void(const haylen::core::Variant& data)> setData;
+        std::function<void(const haylen::core::Variant& data)> setMemberData;
+        std::function<void(std::string_view member)> removeMember;
+        std::function<void(std::string_view member)> transferOwnership;
+        std::function<void(bool locked)> setLocked;
         std::function<void()> release;
     };
 
@@ -24,6 +28,34 @@ class FakeNetLobby final : public haylen::net::LobbyProvider {
         calls.emplace_back("setData");
         if (answers.setData) {
             answers.setData(data);
+        }
+    }
+
+    void setMemberData(const haylen::core::Variant& data) override {
+        calls.emplace_back("setMemberData");
+        if (answers.setMemberData) {
+            answers.setMemberData(data);
+        }
+    }
+
+    void removeMember(std::string_view member) override {
+        calls.emplace_back("removeMember");
+        if (answers.removeMember) {
+            answers.removeMember(member);
+        }
+    }
+
+    void transferOwnership(std::string_view member) override {
+        calls.emplace_back("transferOwnership");
+        if (answers.transferOwnership) {
+            answers.transferOwnership(member);
+        }
+    }
+
+    void setLocked(bool locked) override {
+        calls.emplace_back("setLocked");
+        if (answers.setLocked) {
+            answers.setLocked(locked);
         }
     }
 
