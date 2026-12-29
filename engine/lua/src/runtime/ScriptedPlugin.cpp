@@ -385,16 +385,16 @@ void ScriptedPlugin::stop(haylen::core::Engine&) {
         return;
     }
 
-    const Reference stopping = std::move(table);
+    const Reference stoppedTable = std::move(table);
     try {
-        call(stopping, "stop");
+        call(stoppedTable, "stop");
     } catch (...) {
-        release(stopping);
+        release(stoppedTable);
         script->getLifetimes().end(contributions);
         throw;
     }
 
-    release(stopping);
+    release(stoppedTable);
     script->getLifetimes().end(contributions);
 }
 
