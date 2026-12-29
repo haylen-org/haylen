@@ -70,7 +70,7 @@ class EngineTest : public ::testing::Test {
             definition.hook<&FailingFramePlugin::endFrame>(Stages::kEndFrame);
         }
         void start(Engine& engine) override {
-            engine.getService<input::Input>().listen([this](const platform::Event&) { fail(Hook::Input, "input failed"); }, getLifetime());
+            engine.getService<input::Input>().on([this](const platform::Event&) { fail(Hook::Input, "input failed"); }, getLifetime());
         }
         void overlay(Engine&, const StageContext&) {
             fail(Hook::Overlay, "overlay failed");
@@ -124,7 +124,7 @@ class EngineTest : public ::testing::Test {
         void start(Engine& engine) override {
             ++started;
             startedIn = engine.getPhase();
-            engine.getService<input::Input>().listen([this](const platform::Event&) { ++events; }, getLifetime());
+            engine.getService<input::Input>().on([this](const platform::Event&) { ++events; }, getLifetime());
         }
         void stop(Engine&) override {
             ++stopped;

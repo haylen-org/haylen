@@ -85,7 +85,7 @@ class RouterTest : public ::testing::Test, public test::UiFixture {
             {.name = "home", .path = "home", .tab = "home"},
             {.name = "artist", .path = "artist/{artist}", .tab = "search", .screen = named("artist", "artist")},
             {.name = "album", .path = "artist/{artist}/album/{id:integer}", .query = {{"track", Router::Type::Integer}}, .parent = "artist", .screen = named("album", "id")},
-            {.name = "player", .path = "player", .presentation = Presentation::Options{.style = std::string(Presentation::kFullScreen)}, .screen = named("player")},
+            {.name = "player", .path = "player", .present = Presentation::Options{.style = std::string(Presentation::kFullScreen)}, .screen = named("player")},
         };
     }
 
@@ -293,7 +293,7 @@ TEST_F(RouterTest, TellsALinkThatNoRouteReadsAndOpensTheNextOne) {
 // The state that a router keeps survives one owner that ends its tabs before it, as a scene does when the app stops, and a router whose state fails to build closes and leaves the links to the next one.
 TEST_F(RouterTest, KeepsTheStateWhenItsTabsCloseFirstAndClosesWhenItFailsToBuildIt) {
     std::shared_ptr<NavigationTabs> tabs = createTabs();
-    std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .restores = true});
+    std::shared_ptr<Router> router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .restore = true});
     router->open("artist/42");
     frames(30);
     // clang-format off
@@ -308,7 +308,7 @@ TEST_F(RouterTest, KeepsTheStateWhenItsTabsCloseFirstAndClosesWhenItFailsToBuild
 
     frame = mount(R"({"kind": "column", "children": [{"kind": "column", "id": "middle", "grow": 1, "align": "stretch"}]})");
     tabs = createTabs();
-    router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .restores = true});
+    router = getNavigation().createRouter({.routes = createRoutes(), .tabs = tabs, .restore = true});
     frames(30);
     EXPECT_EQ(describe(*tabs->getCurrent()), "search artist:\"42\"");
     router->close();
@@ -320,7 +320,7 @@ TEST_F(RouterTest, KeepsTheStateWhenItsTabsCloseFirstAndClosesWhenItFailsToBuild
     tabs = createTabs();
     std::vector<Router::Route> failing = createRoutes();
     failing[1].screen = [](const core::Json&) -> std::shared_ptr<Screen> { throw std::runtime_error("The artist could not load."); };
-    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = std::move(failing), .tabs = tabs, .schemes = {"music"}, .restores = true})), std::runtime_error);
+    EXPECT_THROW(static_cast<void>(getNavigation().createRouter({.routes = std::move(failing), .tabs = tabs, .schemes = {"music"}, .restore = true})), std::runtime_error);
 
     getEngine().getEvents().emit(core::Engine::LinkOpened{.url = "music://artist/9"});
     frames(2);
@@ -409,7 +409,7 @@ TEST_F(RouterTest, RefusesRoutesThatCannotWork) {
     EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .tab = "lost"}}, .tabs = tabs})); }), "The route \"a\" shows in the tab \"lost\", which the router has no tabs with.");
     EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .parent = "b"}, {.name = "b", .path = "b", .parent = "a"}}, .tabs = tabs})); }), "The parents of the route \"a\" lead back to a route they passed.");
     EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a/{id:color}"}}, .tabs = tabs})); }), "The path of the route \"a\" has a parameter of the type \"color\", which is not \"string\", \"integer\", \"number\" or \"boolean\".");
-    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .detail = true, .presentation = Presentation::Options{}}}, .tabs = tabs})); }), "The route \"a\" shows its screen as a detail or as a presentation, not as both.");
+    EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "a", .path = "a", .detail = true, .present = Presentation::Options{}}}, .tabs = tabs})); }), "The route \"a\" shows its screen as a detail or as a presentation, not as both.");
     EXPECT_EQ(test::Failure::describe([&] { static_cast<void>(getNavigation().createRouter({.routes = {{.name = "artist", .path = "artist/{artist}"}, {.name = "album", .path = "album/{id}", .parent = "artist"}}, .tabs = tabs})); }), "The path of the route \"album\" lacks the parameter \"artist\" of its parent \"artist\".");
 }
 

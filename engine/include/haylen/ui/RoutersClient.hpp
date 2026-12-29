@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `69572d5c41272ea579951cb88a473e3168a8f03142e859075d37c69106c3bd60`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `05f24d1e038d0c711d5081b9089d33410de2bf4bbadeeaf916f90f2fa32517cd`.
 #pragma once
 
 #include <array>
@@ -68,7 +68,7 @@ class RoutersClient final {
         bool detail{};
         bool selectsTab{};
         bool presented{};
-        NavigationClient::PresentationOptions presentation{};
+        NavigationClient::PresentationOptions present{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiRoutersRoute toC(const Route& value) noexcept {
@@ -84,7 +84,7 @@ class RoutersClient final {
             result.detail = value.detail;
             result.selectsTab = value.selectsTab;
             result.presented = value.presented;
-            result.presentation = NavigationClient::PresentationOptions::toC(value.presentation);
+            result.present = NavigationClient::PresentationOptions::toC(value.present);
             return result;
         }
         [[nodiscard]] static Route fromC(const HaylenUiRoutersRoute& value) noexcept {
@@ -97,7 +97,7 @@ class RoutersClient final {
             result.detail = value.detail;
             result.selectsTab = value.selectsTab;
             result.presented = value.presented;
-            result.presentation = NavigationClient::PresentationOptions::fromC(value.presentation);
+            result.present = NavigationClient::PresentationOptions::fromC(value.present);
             result.next = value.header.next;
             return result;
         }
@@ -114,7 +114,7 @@ class RoutersClient final {
         std::span<const HaylenString> schemes{};
         std::span<const HaylenString> hosts{};
         bool links{};
-        bool restores{};
+        bool restore{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenUiRoutersOptions toC(const Options& value) noexcept {
@@ -130,7 +130,7 @@ class RoutersClient final {
             result.hosts = value.hosts.data();
             result.hostsCount = value.hosts.size();
             result.links = value.links;
-            result.restores = value.restores;
+            result.restore = value.restore;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenUiRoutersOptions& value) noexcept {
@@ -141,7 +141,7 @@ class RoutersClient final {
             result.schemes = value.schemesCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.schemes, value.schemesCount);
             result.hosts = value.hostsCount == 0 ? std::span<const HaylenString>() : std::span<const HaylenString>(value.hosts, value.hostsCount);
             result.links = value.links;
-            result.restores = value.restores;
+            result.restore = value.restore;
             result.next = value.header.next;
             return result;
         }

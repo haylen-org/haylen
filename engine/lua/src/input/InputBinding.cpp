@@ -740,7 +740,7 @@ int InputBinding::on(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
 
     // clang-format off
-    haylen::core::Connection connection = getInput(L).listen([function = listener.function, owner = std::move(owner), main, type](const haylen::platform::Event& event) {
+    haylen::core::Connection connection = getInput(L).on([function = listener.function, owner = std::move(owner), main, type](const haylen::platform::Event& event) {
         if (event.type == type) {
             deliver(*function, owner.get(), main, event);
         }

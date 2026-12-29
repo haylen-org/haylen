@@ -188,7 +188,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     // clang-format on
 
     // The UI hears the input of the player in the order of the plugins, before the scenes, and the router hands it to the layers in the stage of the input, while the pointer over an output reaches the surface that the output shows.
-    listeners.add(engine.getService<input::Input>().listen([this](const platform::Event& input) { event(input); }, pluginLifetime));
+    listeners.add(engine.getService<input::Input>().on([this](const platform::Event& input) { event(input); }, pluginLifetime));
     listeners.add(bus.on<platform::Outputs::OutputInput>([this](const platform::Outputs::OutputInput& received, core::EventBus::Event&) { receiveOutputInput(*received.input); }, first));
 
     safeAreaVisible = engine.getConfig().debug.showSafeArea;

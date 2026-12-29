@@ -39,7 +39,7 @@ void ReturnHoldPlugin::start(core::Engine& engine) {
     listeners.add(events.on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) { hold.cancel(); }));
 
     // clang-format off
-    listeners.add(engine.getService<input::Input>().listen([this, &engine](const platform::Event& event) {
+    listeners.add(engine.getService<input::Input>().on([this, &engine](const platform::Event& event) {
         if (engine.isLaunched()) {
             hold.handleEvent(event, engine.getWindow().getPixelDensity());
         }

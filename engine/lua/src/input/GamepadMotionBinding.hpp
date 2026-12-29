@@ -31,26 +31,6 @@ class GamepadMotionBinding final {
     static void addFunctions(lua_State* L);
 
   private:
-    // Ends a request when its owner ends.
-    class Ownership final : public haylen::core::Connection::Link {
-      public:
-        Ownership(haylen::input::GamepadMotion& owner, std::uint64_t request) noexcept : motion(owner), id(request) {}
-
-        void disconnect() override;
-        [[nodiscard]] bool isConnected() const noexcept override {
-            return connected;
-        }
-        void setBlocked(bool) override {}
-        [[nodiscard]] bool isBlocked() const noexcept override {
-            return false;
-        }
-
-      private:
-        haylen::input::GamepadMotion& motion;
-        std::uint64_t id;
-        bool connected = true;
-    };
-
     static constexpr std::array<std::string_view, 2> kStartOptions{"sensors", "owner"};
 
     [[nodiscard]] static haylen::input::Input& getInput(lua_State* L);

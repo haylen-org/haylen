@@ -64,7 +64,7 @@ graphics2d.drawCircle(320, 180, 24, '#FFE0A040', {layer = 2, blend = 'additive'}
 - An object reports its events through `object:on(event, listener, {owner})` and a module, that of a plugin too, through `module.on(event, listener, {owner})`, which both return a [`Connection`](../lua-api/signal.md#connection). An object never takes a function as a property, and a callback of one call, such as `onComplete` of a tween, is an option of that call.
 - A state that the app only reads is a property, such as `batch.size` and `world.bodyCount`, and a state of a module is a function `name()` with its setter `setName(value)`. A state that the app writes as it is is a writable property, never a property next to a method `setX`, and a change that takes more than the value is a method named after what it does, such as `node:reparent(parent, {keepWorld = true})`, next to a read-only property.
 - A switch or a setting of a call goes into its options table, never after it, such as `audio.play(sound, {volume = 0.5, loop = true})`.
-- An object keeps its state with `save()`, which returns it, and takes it back with `restore(saved)`, while `encode()` and `decode(bytes)` work on bytes that a file or the network carries, and `load` reads a file of the package.
+- An object keeps its state with `save()`, which returns it, and takes it back with `restore(saved)`, while `encode()` and `decode(bytes)` work on bytes that a file or the network carries, and `load` reads a document that the app writes by hand, such as a file of the package or the actions and bindings of an [action map](../lua-api/input.md#action-map), whose `save()` gives the same document back, so it has no `restore`.
 
 ### Many objects in one call
 

@@ -390,7 +390,7 @@ text::Direction Catalog::getDirection(std::string_view name) const {
     return text::Direction::LeftToRight;
 }
 
-core::Connection Catalog::addPluralRule(std::string_view name, PluralRule rule, core::Lifetime owner) {
+core::Connection Catalog::addPluralRules(std::string_view name, PluralRule rule, core::Lifetime owner) {
     std::string tag = LanguageTag::normalize(name);
     if (!rule.select) {
         throw std::invalid_argument(std::format("The plural rules of \"{}\" need the function that picks the category of a count.", tag));

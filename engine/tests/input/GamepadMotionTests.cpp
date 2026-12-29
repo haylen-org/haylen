@@ -25,8 +25,8 @@ TEST_F(GamepadMotionTest, RunWhatEveryRequestWantsAndStopWithTheLast) {
     EXPECT_TRUE(fixture.device().getGamepadMotion().none());
 
     GamepadMotion& motion = fixture.engine().getService<GamepadMotion>();
-    const std::uint64_t tilt = motion.start(makeSensors({MotionSensor::Accelerometer}));
-    const std::uint64_t aim = motion.start(makeSensors({MotionSensor::Gyroscope}));
+    const std::uint64_t tilt = motion.start(makeSensors({MotionSensor::Accelerometer}), {});
+    const std::uint64_t aim = motion.start(makeSensors({MotionSensor::Gyroscope}), {});
     EXPECT_TRUE(motion.isRunning(tilt));
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGamepadMotion(), makeSensors({MotionSensor::Accelerometer, MotionSensor::Gyroscope}));
@@ -39,12 +39,12 @@ TEST_F(GamepadMotionTest, RunWhatEveryRequestWantsAndStopWithTheLast) {
     motion.stop(tilt);
     fixture.frames(1);
     EXPECT_TRUE(fixture.device().getGamepadMotion().none());
-    EXPECT_THROW(motion.start({}), std::invalid_argument);
+    EXPECT_THROW(motion.start({}, {}), std::invalid_argument);
 }
 
 TEST_F(GamepadMotionTest, StopInTheBackgroundAndRunAgainInFront) {
     test::EngineFixture fixture;
-    fixture.engine().getService<GamepadMotion>().start(makeSensors({MotionSensor::Accelerometer}));
+    fixture.engine().getService<GamepadMotion>().start(makeSensors({MotionSensor::Accelerometer}), {});
     fixture.frames(1);
     EXPECT_EQ(fixture.device().getGamepadMotion(), makeSensors({MotionSensor::Accelerometer}));
 
@@ -59,7 +59,7 @@ TEST_F(GamepadMotionTest, StopInTheBackgroundAndRunAgainInFront) {
 
 TEST_F(GamepadMotionTest, StopWhatRunsWhenTheAppEnds) {
     test::EngineFixture fixture;
-    fixture.engine().getService<GamepadMotion>().start(makeSensors({MotionSensor::Gyroscope}));
+    fixture.engine().getService<GamepadMotion>().start(makeSensors({MotionSensor::Gyroscope}), {});
     fixture.frames(1);
     EXPECT_TRUE(fixture.device().getGamepadMotion().any());
 

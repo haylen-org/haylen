@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <utility>
 
 #include "platform/ContractGamepads.hpp"
 
@@ -20,13 +21,13 @@ void GamepadMotion::clear() {
     }
 }
 
-std::uint64_t GamepadMotion::start(const Sensors& sensors) {
+std::uint64_t GamepadMotion::start(const Sensors& sensors, core::Lifetime owner) {
     if (sensors.none()) {
         throw std::invalid_argument("The motion of gamepads needs at least one sensor, such as \"accelerometer\".");
     }
 
     const std::uint64_t id = nextId++;
-    requests.push_back({.id = id, .sensors = sensors});
+    requests.push_back({.id = id, .sensors = sensors, .owner = std::move(owner)});
     return id;
 }
 
@@ -35,10 +36,12 @@ void GamepadMotion::stop(std::uint64_t id) {
 }
 
 bool GamepadMotion::isRunning(std::uint64_t id) const noexcept {
-    return std::ranges::find(requests, id, &Request::id) != requests.end();
+    const auto request = std::ranges::find(requests, id, &Request::id);
+    return request != requests.end() && !request->owner.isEnded();
 }
 
 void GamepadMotion::update(bool foreground) {
+    std::erase_if(requests, [](const Request& request) { return request.owner.isEnded(); });
     Sensors wanted;
     if (foreground) {
         for (const Request& request : requests) {

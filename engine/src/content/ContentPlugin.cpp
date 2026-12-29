@@ -73,7 +73,7 @@ void ContentPlugin::start(core::Engine& engine) {
     // clang-format on
 
     // clang-format off
-    engine.getService<input::Input>().listen([this](const platform::Event& event) {
+    engine.getService<input::Input>().on([this](const platform::Event& event) {
         if (screen && !screens.isShowing()) {
             screen->handleEvent(event);
         }

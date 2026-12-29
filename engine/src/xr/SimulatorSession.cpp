@@ -16,7 +16,7 @@ namespace haylen::xr {
 
 SimulatorSession::SimulatorSession(SimulatorRuntime& owner, core::Engine& host, SessionClient::Space space, core::ContractCallback callback) : runtime(owner), engine(host), base(space), states(std::move(callback)) {
     if (input::Input* input = engine.findService<input::Input>()) {
-        input->listen([this](const platform::Event& event) { hear(event); }, lifetime.getLifetime());
+        input->on([this](const platform::Event& event) { hear(event); }, lifetime.getLifetime());
     }
 }
 

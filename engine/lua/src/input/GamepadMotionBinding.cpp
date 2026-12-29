@@ -4,7 +4,6 @@
 #include <lua.hpp>
 #include <optional>
 
-#include <memory>
 #include <stdexcept>
 
 #include "haylen/core/Engine.hpp"
@@ -20,15 +19,6 @@
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::input {
-
-void GamepadMotionBinding::Ownership::disconnect() {
-    if (!connected) {
-        return;
-    }
-
-    connected = false;
-    motion.stop(id);
-}
 
 haylen::input::Input& GamepadMotionBinding::getInput(lua_State* L) {
     return lua::Runtime::getEngine(L).getService<haylen::input::Input>();
@@ -91,12 +81,8 @@ int GamepadMotionBinding::startGamepadMotion(lua_State* L) {
 
     const int owner = lua::Owners::pushOwner(L, fields);
 
-    haylen::input::GamepadMotion& motion = lua::Runtime::getEngine(L).getService<haylen::input::GamepadMotion>();
-    const std::uint64_t id = motion.start(sensors);
-    if (owner != 0) {
-        lua::Owners::add(L, owner, std::make_shared<Ownership>(motion, id));
-    }
-
+    const haylen::core::Lifetime lifetime = owner != 0 ? lua::Owners::getLifetime(L, owner) : haylen::core::Lifetime();
+    const std::uint64_t id = lua::Runtime::getEngine(L).getService<haylen::input::GamepadMotion>().start(sensors, lifetime);
     lua::Userdata::emplace<Request>(L, Request{.id = id, .sensors = sensors});
     lua::Owners::hold(L, owner);
     return 1;

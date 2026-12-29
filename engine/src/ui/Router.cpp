@@ -38,7 +38,7 @@ Router::Router(Navigation& owner, core::Engine& running, Options settings) : nav
             throw std::invalid_argument("The route \"" + route.name + "\" shows in the tab \"" + route.tab + "\", which the router has no tabs with.");
         }
 
-        if (route.detail && route.presentation) {
+        if (route.detail && route.present) {
             throw std::invalid_argument("The route \"" + route.name + "\" shows its screen as a detail or as a presentation, not as both.");
         }
 
@@ -55,7 +55,7 @@ Router::Router(Navigation& owner, core::Engine& running, Options settings) : nav
                 throw std::invalid_argument("The route \"" + step->name + "\" names the parent \"" + step->parent + "\", which no route has.");
             }
 
-            if (parent->detail || parent->presentation) {
+            if (parent->detail || parent->present) {
                 throw std::invalid_argument("The parent of a route is a route of a stack, which \"" + parent->name + "\" is not.");
             }
 
@@ -81,7 +81,7 @@ Router::Router(Navigation& owner, core::Engine& running, Options settings) : nav
         }));
     }
 
-    if (options.restores) {
+    if (options.restore) {
         backgroundConnection = core::ScopedConnection(engine.getEvents().on<core::Engine::AppBackground>([this](const core::Engine::AppBackground&, core::EventBus::Event&) {
             persist();
         }));
@@ -534,7 +534,7 @@ void Router::showDetail(const Route& route, const std::shared_ptr<Screen>& scree
 }
 
 void Router::present(const Route& route, std::shared_ptr<Screen> screen) const {
-    static_cast<void>(navigation.present(std::move(screen), *route.presentation));
+    static_cast<void>(navigation.present(std::move(screen), *route.present));
 }
 
 // The details leave the list before they show, since showing a detail runs the hooks of the app, which may create other splits.
@@ -593,7 +593,7 @@ void Router::open(std::string_view link, const NavigationTransition& transition)
         screens.push_back(stack->getScreens().front());
     }
 
-    const bool aside = route.detail || route.presentation;
+    const bool aside = route.detail || route.present;
     for (const Route* step : chain) {
         if (step->screen && !(step == &route && aside)) {
             screens.push_back(make(*step, found.parameters));
@@ -636,7 +636,7 @@ void Router::push(std::string_view location, const NavigationTransition& transit
         return;
     }
 
-    if (route.presentation) {
+    if (route.present) {
         present(route, std::move(screen));
         return;
     }
@@ -759,7 +759,7 @@ void Router::restore(const core::Json& state) {
             }
 
             for (const core::Json& location : list.is_array() ? list : core::Json::array()) {
-                if (const std::optional<Match> found = find(location); found && found->route->screen && !found->route->detail && !found->route->presentation) {
+                if (const std::optional<Match> found = find(location); found && found->route->screen && !found->route->detail && !found->route->present) {
                     screens.push_back(make(*found->route, found->parameters));
                     if (closed) {
                         return;
@@ -845,7 +845,7 @@ std::vector<std::shared_ptr<Presentation>> Router::getPresented() const {
 
 void Router::stop() {
     // The stacks of the router may have closed first, such as when one owner ends both, and then the state they kept stays as the app stopping or the background left it.
-    if (options.restores && isShowing()) {
+    if (options.restore && isShowing()) {
         persist();
     }
 

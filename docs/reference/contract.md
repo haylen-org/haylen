@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 602 of the contract.
+The engine follows version 603 of the contract.
 
 ## The context ai
 
@@ -23003,7 +23003,7 @@ A route.
 | `detail` | `bool` | Whether the screen shows as the detail of the split that the screen under it holds. |
 | `selectsTab` | `bool` | Whether the route only selects its tab and shows the root of the tab, and so makes no screen. |
 | `presented` | `bool` | Whether the screen shows over everything as `presentation` says instead of in a stack. |
-| `presentation` | `struct<Navigation.PresentationOptions>` | How the screen of a presented route shows. |
+| `present` | `struct<Navigation.PresentationOptions>` | How the screen of a presented route shows. |
 
 #### The struct `Routers.Options` of ui
 
@@ -23017,7 +23017,7 @@ What a router is made of.
 | `schemes` | `list<string>` | The schemes of the links of the app, such as `music`, whose host is the first segment of their path. |
 | `hosts` | `list<string>` | The hosts of the web links of the app, such as `music.example.com`. A link of another scheme or host matches no route. |
 | `links` | `bool` | Whether the router opens the links that open the app or arrive while it runs. |
-| `restores` | `bool` | Whether the router keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background. |
+| `restore` | `bool` | Whether the router keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background. |
 
 #### The struct `Routers.Match` of ui
 

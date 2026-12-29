@@ -117,7 +117,7 @@ void DebugPlugin::start(core::Engine& engine) {
     engine.getFrameComposer().reportStats(lastRendering);
 
     breadcrumbsChanged = true;
-    engine.getService<input::Input>().listen([this](const platform::Event& event) { handleKey(event); }, getLifetime());
+    engine.getService<input::Input>().on([this](const platform::Event& event) { handleKey(event); }, getLifetime());
     listener = core::Log::addListener([this](core::Log::Level level, std::string_view line) { record(level, line); });
     statsMode = engine.getConfig().debug.stats;
     statsDisplay.setItems(engine.getConfig().debug.statsItems);

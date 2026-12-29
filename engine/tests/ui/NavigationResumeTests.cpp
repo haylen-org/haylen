@@ -101,7 +101,7 @@ class NavigationResumeTest : public ::testing::Test {
         }, .selected = "home"});
         const Router::Factory artist = [this](const core::Json& parameters) { return make("artist " + parameters.at("artist").get<std::string>()); };
         // clang-format on
-        router = ui.getNavigation().createRouter({.routes = {{.name = "home", .path = "home", .tab = "home"}, {.name = "artist", .path = "artist/{artist}", .tab = "search", .screen = artist}}, .tabs = tabs, .restores = true});
+        router = ui.getNavigation().createRouter({.routes = {{.name = "home", .path = "home", .tab = "home"}, {.name = "artist", .path = "artist/{artist}", .tab = "search", .screen = artist}}, .tabs = tabs, .restore = true});
     }
 
     std::shared_ptr<Screen> make(const std::string& name) {

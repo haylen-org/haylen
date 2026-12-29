@@ -19,7 +19,7 @@ namespace haylen::ui {
 
 HaylenHandle RoutersService::create(HaylenOwner owner, RouteScreensClient screens, const RoutersClient::Options& options) {
     const core::Lifetime lifetime = owners->toLifetime(owner);
-    Router::Options made{.routes = {}, .links = options.links, .restores = options.restores};
+    Router::Options made{.routes = {}, .links = options.links, .restore = options.restore};
     if (options.tabs != 0) {
         made.tabs = navigation.getTabs(options.tabs);
     }
@@ -105,7 +105,7 @@ Router::Route RoutersService::toRoute(const RoutersClient::Route& route) const {
     }
 
     if (route.presented) {
-        made.presentation = navigation.toPresentation(route.presentation);
+        made.present = navigation.toPresentation(route.present);
     }
 
     return made;

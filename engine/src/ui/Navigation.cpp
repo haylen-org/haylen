@@ -97,7 +97,7 @@ const Navigation::Alert::Action* Navigation::Alert::findCancel() const noexcept 
 
 // A router that keeps the state of the navigation builds again what the run before it kept, and a router whose state fails to build closes, so the links keep waiting for a router that opens them.
 std::shared_ptr<Router> Navigation::createRouter(Router::Options options) {
-    const bool restores = options.restores;
+    const bool restores = options.restore;
     const bool links = options.links;
     auto created = std::make_shared<Router>(*this, engine, std::move(options));
     routers.push_back(created);

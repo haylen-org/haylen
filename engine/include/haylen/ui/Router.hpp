@@ -62,7 +62,7 @@ class Router final : public std::enable_shared_from_this<Router> {
         bool detail = false;
 
         // Presents the screen over everything with these options instead of showing it in a stack.
-        std::optional<Presentation::Options> presentation{};
+        std::optional<Presentation::Options> present{};
 
         // Makes the screen of the route from its parameters. A route without one only selects its tab and shows the root of the tab.
         Factory screen{};
@@ -83,7 +83,7 @@ class Router final : public std::enable_shared_from_this<Router> {
         bool links = true;
 
         // Whether the router keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background.
-        bool restores = false;
+        bool restore = false;
     };
 
     // What a link matched: the route and its typed parameters.

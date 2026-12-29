@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "haylen/core/Lifetime.hpp"
 #include "haylen/input/Controls.hpp"
 #include "haylen/platform/GamepadsClient.hpp"
 
@@ -28,8 +29,8 @@ class GamepadMotion final {
         gamepads = value;
     }
 
-    // Starts a request for the sensors and returns its id. Throws `std::invalid_argument` for a request without sensors.
-    std::uint64_t start(const Sensors& sensors);
+    // Starts a request for the sensors, which runs until `stop` or the end of its owner, and returns its id. Throws `std::invalid_argument` for a request without sensors.
+    std::uint64_t start(const Sensors& sensors, core::Lifetime owner);
 
     void stop(std::uint64_t id);
 
@@ -45,6 +46,7 @@ class GamepadMotion final {
     struct Request {
         std::uint64_t id = 0;
         Sensors sensors;
+        core::Lifetime owner;
     };
 
     platform::GamepadsClient gamepads;

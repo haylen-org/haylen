@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bef17ddbddbcb0dc4ec8c5c87317c4a96d1b03942ee38f7704971cda778e070c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `dd6af2ec452303d80cd9320442f01c8c74d5a288f3afd6116ae202e6f6a319aa`.
 #pragma once
 
 #include <cstddef>
@@ -244,8 +244,8 @@ class ScriptedRoutersProvider final : public haylen::ui::RoutersProvider, public
         lua_setfield(L, -2, "hosts");
         haylen::lua::Stack::push(L, value.links);
         lua_setfield(L, -2, "links");
-        haylen::lua::Stack::push(L, value.restores);
-        lua_setfield(L, -2, "restores");
+        haylen::lua::Stack::push(L, value.restore);
+        lua_setfield(L, -2, "restore");
     }
 
     static void pushUiRoutersParameter(lua_State* L, const haylen::ui::RoutersClient::Parameter& value) {
@@ -282,8 +282,8 @@ class ScriptedRoutersProvider final : public haylen::ui::RoutersProvider, public
         lua_setfield(L, -2, "selectsTab");
         haylen::lua::Stack::push(L, value.presented);
         lua_setfield(L, -2, "presented");
-        pushUiNavigationPresentationOptions(L, value.presentation);
-        lua_setfield(L, -2, "presentation");
+        pushUiNavigationPresentationOptions(L, value.present);
+        lua_setfield(L, -2, "present");
     }
 
     static void pushUiRoutersRouteList(lua_State* L, std::span<const HaylenUiRoutersRoute> items) {

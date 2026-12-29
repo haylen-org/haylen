@@ -135,7 +135,7 @@ The face of C++ runs these on the frame thread besides its hooks:
 
 | A plugin that | Does this |
 | --- | --- |
-| Hears the input of the player, keys, text, the mouse and touches | Listens with `engine.getService<haylen::input::Input>().listen(listener, getLifetime())` from its `start`. The listeners hear each input in the stage `haylen.stage.input` of the next frame, in the order it arrived. Every other fact of the platform reaches the plugin as an event of the bus. |
+| Hears the input of the player, keys, text, the mouse and touches | Listens with `engine.getService<haylen::input::Input>().on(listener, getLifetime())` from its `start`. The listeners hear each input in the stage `haylen.stage.input` of the next frame, in the order it arrived. Every other fact of the platform reaches the plugin as an event of the bus. |
 | Takes the back button of the platform, such as the UI while a popup is open | Listens to `core::Engine::BackRequested` at `EventBus::kBeforeApp` and consumes it, so the press never leaves the app and reaches it as input. The platform asks the question before each press, and a question never asks an app that redraws on change for a frame. |
 | Draws something that changes by itself, without input, such as the UI while a list glides | Asks for the next frame with `engine.getFrames().requestFrame(getLifetime())` in every frame while it moves, as [redraw on change](architecture.md#redraw-on-change) describes. |
 | Draws something that changes at a known moment and rests until then, such as a caret that blinks | Asks for the frame of that moment with `engine.getFrames().requestFrameAfter(getLifetime(), seconds)`, so the frames between draw nothing, as [redraw on change](architecture.md#redraw-on-change) describes. |
@@ -150,7 +150,7 @@ void Spinner::define(haylen::core::PluginDefinition& definition) {
 }
 
 void Spinner::start(haylen::core::Engine& engine) {
-    engine.getService<haylen::input::Input>().listen([this](const haylen::platform::Event& event) { spinning = event.type == haylen::platform::Event::Type::KeyDown; }, getLifetime());
+    engine.getService<haylen::input::Input>().on([this](const haylen::platform::Event& event) { spinning = event.type == haylen::platform::Event::Type::KeyDown; }, getLifetime());
 }
 
 void Spinner::requestFrames(haylen::core::Engine& engine, const StageContext&) {

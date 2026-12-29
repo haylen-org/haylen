@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `87bce8b53bc7c07885a8203c194547c36d4de8fa9f035746d3576a170bacf070`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `a1be641de436c3d1ac025c80d9a7fb313d39c7fda170ea68b8b11bef2dbc1c04`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -656,7 +656,7 @@ typedef struct HaylenUiRoutersRoute {
     bool detail;
     bool selectsTab;
     bool presented;
-    HaylenUiNavigationPresentationOptions presentation;
+    HaylenUiNavigationPresentationOptions present;
 } HaylenUiRoutersRoute;
 
 // The id of the type of `HaylenUiRoutersRoute`, the hash of `haylen.ui.Routers.Route`.
@@ -674,7 +674,7 @@ typedef struct HaylenUiRoutersOptions {
     const HaylenString* hosts;
     size_t hostsCount;
     bool links;
-    bool restores;
+    bool restore;
 } HaylenUiRoutersOptions;
 
 // The id of the type of `HaylenUiRoutersOptions`, the hash of `haylen.ui.Routers.Options`.

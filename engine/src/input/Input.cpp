@@ -34,7 +34,7 @@ float Input::applyDeadZone(float value, float threshold) noexcept {
     return std::copysign((magnitude - threshold) / (1.0F - threshold), value);
 }
 
-core::Connection Input::listen(Listener listener, core::Lifetime owner) {
+core::Connection Input::on(Listener listener, core::Lifetime owner) {
     return listeners.connect(std::move(listener), {.priority = 0, .once = false, .owner = std::move(owner), .queue = nullptr});
 }
 

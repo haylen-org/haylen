@@ -816,7 +816,7 @@ haylen::ui::Router::Route NavigationBinding::readRoute(lua_State* L, int index) 
     if (lua_getfield(L, table, "present") != LUA_TNIL) {
         haylen::ui::Presentation::Options presentation;
         readPresentOptions(L, -1, presentation);
-        route.presentation = std::move(presentation);
+        route.present = std::move(presentation);
     }
 
     lua_pop(L, 1);
@@ -863,7 +863,7 @@ int NavigationBinding::router(lua_State* L) {
     fields.read("schemes", options.schemes);
     fields.read("hosts", options.hosts);
     fields.read("links", options.links);
-    fields.read("restore", options.restores);
+    fields.read("restore", options.restore);
     if (lua_getfield(L, 1, "routes") != LUA_TTABLE) {
         throw std::runtime_error("A router lists its routes in \"routes\", each a table with a \"name\" and a \"path\".");
     }

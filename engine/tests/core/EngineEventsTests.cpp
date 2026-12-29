@@ -43,7 +43,7 @@ class EngineEventsTest : public ::testing::Test {
         }
         void start(Engine& engine) override {
             // clang-format off
-            engine.getService<input::Input>().listen([this](const platform::Event& event) {
+            engine.getService<input::Input>().on([this](const platform::Event& event) {
                 ++events;
                 log.emplace_back(core::EnumNames<platform::Event::Type>::name(event.type));
             }, getLifetime());

@@ -45,7 +45,7 @@ class FiltersTest : public ::testing::Test {
         filters = FiltersClient(engine->findObject(core::Names::intern(FiltersClient::kName)));
         lifetimes = core::LifetimesClient(engine->findObject(core::Names::intern(core::LifetimesClient::kName)));
         owner = lifetimes.create({.parent = 0, .next = nullptr});
-        engine->getService<Input>().listen([this](const platform::Event& event) { heard.push_back(event); }, listening.getLifetime());
+        engine->getService<Input>().on([this](const platform::Event& event) { heard.push_back(event); }, listening.getLifetime());
     }
 
     void TearDown() override {

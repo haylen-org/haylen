@@ -63,7 +63,7 @@ TEST_F(InputPluginTest, HandsTheInputThatTheAppPostsAtTheStartOfTheNextFrame) {
     const input::Input& input = engine.getService<input::Input>();
     core::LifetimeSource owner;
     std::vector<bool> heard;
-    const core::ScopedConnection listener(engine.getService<input::Input>().listen([&heard](const platform::Event& event) { heard.push_back(event.posted); }, owner.getLifetime()));
+    const core::ScopedConnection listener(engine.getService<input::Input>().on([&heard](const platform::Event& event) { heard.push_back(event.posted); }, owner.getLifetime()));
 
     engine.postInput({.type = platform::Event::Type::KeyDown, .key = Key::A});
     EXPECT_FALSE(input.isKeyDown(Key::A));

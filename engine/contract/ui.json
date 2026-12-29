@@ -4615,7 +4615,7 @@
               "documentation": "Whether the screen shows over everything as `presentation` says instead of in a stack."
             },
             {
-              "name": "presentation",
+              "name": "present",
               "type": "struct<Navigation.PresentationOptions>",
               "documentation": "How the screen of a presented route shows."
             }
@@ -4656,7 +4656,7 @@
               "documentation": "Whether the router opens the links that open the app or arrive while it runs."
             },
             {
-              "name": "restores",
+              "name": "restore",
               "type": "bool",
               "documentation": "Whether the router keeps the state of the navigation and builds it again when the app starts after a restart or after the system ended it in the background."
             }

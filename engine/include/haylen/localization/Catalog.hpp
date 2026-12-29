@@ -91,7 +91,7 @@ class Catalog final {
     }
 
     // Adds the plural rules of a language, which pick the plural forms of its texts and of the languages under it without rules of their own, such as `pt-BR` under `pt`, in place of the rules of the engine, until the owner ends or the connection is disconnected. The rules added last answer first. Throws `std::invalid_argument` for a text that is no language tag and for rules without `select`.
-    core::Connection addPluralRule(std::string_view name, PluralRule rule, core::Lifetime owner);
+    core::Connection addPluralRules(std::string_view name, PluralRule rule, core::Lifetime owner);
 
     // Returns the plural category of a count of things in a language by the rules added for the language or the closest language above it, and by the rules of the engine otherwise.
     [[nodiscard]] PluralRuleClient::Category selectPlural(std::string_view name, double count) const;

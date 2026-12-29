@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4436bc2544d873130b6564478f1d7e39514b99cac345c14bc18b553dc2908f43`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6ee204184ed5040c6d2e21a7f5c900d735564cf7d9fb0b4190b2c3e1d3be09f0`.
 #pragma once
 
 #include <array>
@@ -284,7 +284,7 @@ class RoutersClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "schemes", [&] { result.schemes = readStringList(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "hosts", [&] { result.hosts = readStringList(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "links", [&] { result.links = haylen::lua::Stack::read<bool>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "restores", [&] { result.restores = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "restore", [&] { result.restore = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 
@@ -322,7 +322,7 @@ class RoutersClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "detail", [&] { result.detail = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "selectsTab", [&] { result.selectsTab = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "presented", [&] { result.presented = haylen::lua::Stack::read<bool>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "presentation", [&] { result.presentation = readUiNavigationPresentationOptions(L, -1, storage); });
+        haylen::lua::ContractValues::readField(L, table, "present", [&] { result.present = readUiNavigationPresentationOptions(L, -1, storage); });
         return result;
     }
 

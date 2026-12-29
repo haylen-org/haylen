@@ -338,7 +338,7 @@ TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds)
     haylen::core::LifetimeSource owner;
     const Catalog::PluralRule rule{.select = [](double count) { return count > 5 ? PluralRuleClient::Category::Many : PluralRuleClient::Category::One; }, .selectOrdinal = {}};
     const std::uint64_t before = catalog.getRevision();
-    const haylen::core::Connection connection = catalog.addPluralRule("PT", rule, owner.getLifetime());
+    const haylen::core::Connection connection = catalog.addPluralRules("PT", rule, owner.getLifetime());
     EXPECT_GT(catalog.getRevision(), before);
     EXPECT_EQ(catalog.getText("coins", arguments({{"count", 7}})), "7 moedas");
     EXPECT_EQ(catalog.selectOrdinal("pt-BR", 3), PluralRuleClient::Category::Other);
@@ -349,7 +349,7 @@ TEST_F(CatalogTest, PicksPluralFormsByTheRulesThatTheAppAddsUntilTheirOwnerEnds)
     EXPECT_FALSE(connection.isConnected());
     EXPECT_GT(catalog.getRevision(), added);
     EXPECT_EQ(catalog.getText("coins", arguments({{"count", 7}})), "7 moedonas");
-    EXPECT_THROW(static_cast<void>(catalog.addPluralRule("pt", {}, {})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(catalog.addPluralRules("pt", {}, {})), std::invalid_argument);
 }
 
 // A rule counts while a text is written, so a text keeps the rule and the forms that it began with, whatever the rule does to the catalog.
@@ -362,13 +362,13 @@ TEST_F(CatalogTest, WritesATextWhoseRuleReplacesItselfAndAddsTexts) {
     // clang-format off
     const auto select = [&](double) {
         own.disconnect();
-        own = catalog.addPluralRule("en", later, {});
+        own = catalog.addPluralRules("en", later, {});
         catalog.addTexts("en", texts(haylen::core::Json::parse(R"({"plums": "plums"})")));
         return PluralRuleClient::Category::One;
     };
     // clang-format on
 
-    own = catalog.addPluralRule("en", {.select = select, .selectOrdinal = {}}, {});
+    own = catalog.addPluralRules("en", {.select = select, .selectOrdinal = {}}, {});
     EXPECT_EQ(catalog.getText("pears", arguments({{"count", 1}})), "one pear");
     EXPECT_EQ(catalog.getText("pears", arguments({{"count", 1}})), "many pears");
     EXPECT_EQ(catalog.getText("plums"), "plums");
