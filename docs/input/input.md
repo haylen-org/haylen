@@ -162,9 +162,32 @@ scene.push({
 
 ### Bindings
 
-A binding is a string with a source and a name, such as `key:space`, `mouse:left`, `button:south`, `axis:rightTrigger+`, `stick:left`, `virtual:attack` or `virtualStick:move`, or the path of a control of a [device of a plugin](#devices-of-plugins), such as `<wheel>/steer+`. A binding may carry modifiers, a dead zone, a scale and the inversion of the axes of a stick, which shape what it reads before the action takes it. Gamepad buttons have names by their place, so `button:south` is the bottom face button whatever its label says. Gamepad bindings read every connected gamepad and take the strongest, unless the action map of a [player](#local-multiplayer) picks one gamepad or none. The reference lists every [binding form](../lua-api/input.md#bindings), every [key name](../lua-api/input.md#key-names) and every [gamepad name](../lua-api/input.md#gamepad-names).
+A binding is a string with a source and a name, such as `key:space`, `mouse:left`, `button:south`, `axis:rightTrigger+`, `stick:left`, `virtual:attack` or `virtualStick:move`, or the path of a control of a [device of a plugin](#devices-of-plugins), such as `<wheel>/steer+`. A binding may carry modifiers, such as dead zones, a curve, a scale and the inversion of the axes of a stick, which shape what it reads before the action takes it, as [sticks](#sticks) explains. Gamepad buttons have names by their place, so `button:south` is the bottom face button whatever its label says. Gamepad bindings read every connected gamepad and take the strongest, unless the action map of a [player](#local-multiplayer) picks one gamepad or none. The reference lists every [binding form](../lua-api/input.md#bindings), every [key name](../lua-api/input.md#key-names) and every [gamepad name](../lua-api/input.md#gamepad-names).
 
 Many keyboards cannot report every set of keys held at once. A third or fourth key pressed together with some others never arrives, which players call ghosting. So keep the keys that one player holds together apart in the default bindings, such as WASD with the space bar, or the arrows with the right Control key. Let players pick keys their keyboard reports, as [remapping](#remapping) shows. The test `INP-001` of the test project shows every key that the keyboard reports, which tells whether a set of keys reaches the app.
+
+### Sticks
+
+A thumb never pushes a stick exactly forward. The push is off by some degrees, and it trembles. A character that takes every push as it is walks a little to the side, and the player corrects without end. Four modifiers of a binding make a stick calm, and none of them acts unless the binding asks for it.
+
+- The `angularDeadZone` takes a push close to an axis as a push along that axis. With `0.26`, about 15 degrees, a push that is nearly forward goes straight forward. Give it to every stick that walks, drives or turns a view.
+- The `outerDeadZone` takes the last part of the way as the whole push, for sticks that do not reach their end.
+- The `curve` makes a stick fine around its middle. Give a curve near `2` to a stick that turns a view or aims.
+- The `deadZone` adds to the dead zone of the gamepad, which already drops the small lean of a stick at rest.
+
+```lua
+input.loadActions({actions = {
+    {name = 'move', type = 'vector', bindings = {
+        {binding = 'stick:left', outerDeadZone = 0.05, angularDeadZone = 0.26},
+        {binding = 'virtualStick:move', angularDeadZone = 0.26},
+    }},
+    {name = 'look', type = 'vector', bindings = {{binding = 'stick:right', angularDeadZone = 0.17, curve = 1.8}}},
+}})
+```
+
+Leave the `angularDeadZone` out where the direction itself is the aim, such as the heading of a plane or the aim of a weapon with a stick.
+
+A third-person camera that turns by itself needs care too. The walk goes where the camera looks, so a camera that turns with every push to the side bends the walk, and the walk turns the camera again, until the player runs in a circle. Turn the camera by itself only while the push goes clearly to the side, slowly, and never while the player walks ahead or along a diagonal.
 
 ### Loading actions
 

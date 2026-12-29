@@ -46,7 +46,7 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
   public:
     static void describe(core::TypeBuilder<ActionMap>& type);
 
-    // One physical or virtual input written as `key:w`, `mouse:left`, `button:south`, `axis:leftY-`, `stick:left`, `tilt:x+`, `stick:tilt`, `rotary:clockwise`, `virtual:attack`, `virtualStick:move` or the path of a control of a device of a plugin, such as `<wheel>/horn`, `<wheel>/steer+` for one direction of its first axis or `<wheel>/shifter` as a stick. The tilt reads how far a gamepad leans, as `Input::getGamepadTilt` measures it, one direction of one axis at a time or as a whole stick, and the rotary input reads the steps that the crown or the bezel of a watch turned one way in the frame, up to one. Its modifiers shape what it reads: the dead zone drops what stays under it and stretches the rest back over the whole range, the scale multiplies the result and a stick turns the sign of its x or y axis.
+    // One physical or virtual input written as `key:w`, `mouse:left`, `button:south`, `axis:leftY-`, `stick:left`, `tilt:x+`, `stick:tilt`, `rotary:clockwise`, `virtual:attack`, `virtualStick:move` or the path of a control of a device of a plugin, such as `<wheel>/horn`, `<wheel>/steer+` for one direction of its first axis or `<wheel>/shifter` as a stick. The tilt reads how far a gamepad leans, as `Input::getGamepadTilt` measures it, one direction of one axis at a time or as a whole stick, and the rotary input reads the steps that the crown or the bezel of a watch turned one way in the frame, up to one. Its modifiers shape what it reads: the dead zone drops what stays under it, the outer dead zone takes what comes so near to the end as the whole push, and what lies between them stretches over the whole range, which the curve then raises to its power, so a curve above 1 is fine around the middle. The angular dead zone of a stick, in radians, takes a push that close to an axis as a push along that axis and stretches the directions between two axes, so none is lost. The scale multiplies the result and a stick turns the sign of its x or y axis.
     struct Binding {
         enum class Source : std::uint8_t {
             Key,
@@ -99,6 +99,9 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
         bool directed = false;
         std::string name{};
         float deadZone = 0.0F;
+        float outerDeadZone = 0.0F;
+        float angularDeadZone = 0.0F;
+        float curve = 1.0F;
         float scale = 1.0F;
         bool invertX = false;
         bool invertY = false;
@@ -109,7 +112,7 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
         [[nodiscard]] static Binding require(std::string_view text);
         [[nodiscard]] std::string toString() const;
         [[nodiscard]] bool hasModifiers() const noexcept {
-            return deadZone != 0.0F || scale != 1.0F || invertX || invertY;
+            return deadZone != 0.0F || outerDeadZone != 0.0F || angularDeadZone != 0.0F || curve != 1.0F || scale != 1.0F || invertX || invertY;
         }
         [[nodiscard]] bool isStick() const noexcept;
         [[nodiscard]] float modify(float value) const noexcept;
@@ -118,6 +121,10 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
 
       private:
         [[nodiscard]] static std::string write(Prefix prefix, std::string_view value);
+
+        // Returns the share of the whole range for how far a binding is pushed.
+        [[nodiscard]] float shape(float magnitude) const noexcept;
+        [[nodiscard]] math::Vec2 snapToAxes(math::Vec2 value) const noexcept;
     };
 
     // What turns the bindings of a button action into its presses, such as `{"type": "hold", "seconds": 0.5}`, or a trigger that a plugin added, such as `{"type": "fighting.charge", "seconds": 0.8}`, whose seconds from 0 it reads as it likes. A press goes down with its bindings, a release presses the action for one frame as its bindings let go, a hold once its bindings stayed down for the seconds, a tap for one frame as its bindings let go within the seconds, a double tap at the second press within the seconds of the first, and a chord while its bindings and every action it names are down. A sequence has no bindings and presses its action for one fixed step, the step whose presses complete the actions it names in order, the first and the last of them within the seconds of steps and no other action that a sequence names pressed between them. Of the sequences that complete on one step, the one of the highest priority presses, the first one on a tie, and it takes the buffered presses of the actions it names.
@@ -444,6 +451,7 @@ class ActionMap final : public std::enable_shared_from_this<ActionMap> {
     [[nodiscard]] static std::vector<Binding> parseBindings(const core::Json& action, const char* field);
     [[nodiscard]] static Binding parseBinding(const core::Json& entry);
     [[nodiscard]] static float readModifier(const core::Json& entry, const char* key, float fallback, float lowest, float highest);
+    static void saveModifier(core::Json& entry, const char* key, float value, float fallback);
     [[nodiscard]] static core::Json saveBindings(const std::vector<Binding>& list);
 
     // Rejects binding lists the type of the action never reads, so a misplaced binding never goes unnoticed.

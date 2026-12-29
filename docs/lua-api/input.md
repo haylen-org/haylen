@@ -1481,6 +1481,9 @@ A binding with modifiers is a table with the binding in `binding` and these keys
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `deadZone` | number | `0` | A value from `0` to `0.99`. What the binding reads under it counts as `0`, and what passes it stretches back to the whole range, so the binding still reaches `1`. A stick measures its length. |
+| `outerDeadZone` | number | `0` | A value from `0` to `0.99`. A push that comes this near to the end of the range already counts as the whole push, since many sticks never reach their end. It must stay below `1` together with the `deadZone`. |
+| `angularDeadZone` | number | `0` | An angle in radians from `0` to `0.78`. A push that points this close to straight up, down, left or right counts as a push along that axis, and the directions between two axes stretch over the rest, so every direction stays in reach and nothing jumps. The length of the push stays. Only a stick takes it. |
+| `curve` | number | `1` | The power from `0.1` to `10` that the push is raised to. Above `1` the binding is fine around its middle and still reaches `1` at its end, and below `1` it reacts sooner. |
 | `scale` | number | `1` | A number from `-100` to `100` that multiplies what the binding reads. |
 | `invertX` | boolean | `false` | Turns the sign of the `x` axis of a stick. Only a stick takes it. |
 | `invertY` | boolean | `false` | Turns the sign of the `y` axis of a stick, such as for a look that pulls down to look up. Only a stick takes it. |
@@ -1488,7 +1491,8 @@ A binding with modifiers is a table with the binding in `binding` and these keys
 ```lua
 local input = require('haylen.input')
 
-input.defineAction({name = 'look', type = 'vector', bindings = {{binding = 'stick:right', deadZone = 0.15, invertY = true}}})
+input.defineAction({name = 'walk', type = 'vector', bindings = {{binding = 'stick:left', outerDeadZone = 0.05, angularDeadZone = 0.26}}})
+input.defineAction({name = 'look', type = 'vector', bindings = {{binding = 'stick:right', curve = 1.8, invertY = true}}})
 input.defineAction({name = 'steer', type = 'axis', positive = {'<wheel>/steer+'}, negative = {'<wheel>/steer-'}})
 ```
 
@@ -2889,8 +2893,10 @@ scene.push({
 | `The type of an action must be "button", "axis" or "vector", not "<type>".` | An action has another type. |
 | `The "<list>" of an action must be a list of bindings.` | A binding list is not a list. |
 | `The input binding "<binding>" is invalid. Use a binding such as "key:space", "mouse:left", "button:south", "axis:leftX+", "stick:left", "tilt:x+", "rotary:clockwise" or "<wheel>/steer".` | A binding is not a string in one of the forms of [Bindings](#bindings). |
-| `Unknown key "<key>" in an input binding.` | A binding table has a key other than `binding`, `deadZone`, `scale`, `invertX` and `invertY`. |
-| `The "<key>" of an input binding must be a number from <lowest> to <highest>.` | The `deadZone` or the `scale` of a binding is out of its range. |
+| `Unknown key "<key>" in an input binding.` | A binding table has a key other than `binding`, `deadZone`, `outerDeadZone`, `angularDeadZone`, `curve`, `scale`, `invertX` and `invertY`. |
+| `The "<key>" of an input binding must be a number from <lowest> to <highest>.` | The `deadZone`, the `outerDeadZone`, the `angularDeadZone`, the `curve` or the `scale` of a binding is out of its range. |
+| `The "deadZone" and the "outerDeadZone" of the input binding "<binding>" must add up to less than 1.` | The two dead zones of a binding leave no range between them. |
+| `Only a stick has a direction, so the input binding "<binding>" takes no "angularDeadZone".` | A binding other than a stick has an `angularDeadZone`. |
 | `The "<key>" of the input binding "<binding>" must be true or false.` | The `invertX` or `invertY` of a binding is no boolean. |
 | `Only a stick turns the sign of an axis, so the input binding "<binding>" takes no "<key>".` | A binding that is no stick has `invertX` or `invertY`. |
 | `The <type> action "<name>" does not read "<list>".` | An action has a binding list that its type never reads. |

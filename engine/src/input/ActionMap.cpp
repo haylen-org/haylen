@@ -22,6 +22,7 @@
 #include "haylen/input/Recording.hpp"
 #include "haylen/input/Triggers.hpp"
 #include "haylen/input/VirtualInput.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::input {
 
@@ -203,25 +204,49 @@ bool ActionMap::Binding::isStick() const noexcept {
     return source == Source::GamepadStick || source == Source::TiltStick || source == Source::VirtualStick || controlStick;
 }
 
-// What stays under the dead zone reads as nothing, and what passes it stretches back over the whole range, so the binding still reaches its full value.
-float ActionMap::Binding::modify(float value) const noexcept {
-    const float magnitude = std::fabs(value);
+float ActionMap::Binding::shape(float magnitude) const noexcept {
     if (magnitude <= deadZone) {
         return 0.0F;
     }
 
-    const float stretched = (magnitude - deadZone) / (1.0F - deadZone);
-    return std::copysign(stretched, value) * scale;
+    const float stretched = (magnitude - deadZone) / (1.0F - deadZone - outerDeadZone);
+    const float limited = outerDeadZone > 0.0F ? std::min(stretched, 1.0F) : stretched;
+    return curve == 1.0F ? limited : math::Math::pow(limited, curve);
+}
+
+// The direction is measured from the nearest axis, up to the diagonal at an eighth of a turn, which stays where it is.
+math::Vec2 ActionMap::Binding::snapToAxes(math::Vec2 value) const noexcept {
+    const bool level = std::fabs(value.x) >= std::fabs(value.y);
+    const float along = level ? value.x : value.y;
+    const float across = level ? value.y : value.x;
+    const float length = value.getLength();
+    const float angle = math::Math::atan2(std::fabs(across), std::fabs(along));
+
+    float snappedAlong = std::copysign(length, along);
+    float snappedAcross = 0.0F;
+    if (angle > angularDeadZone) {
+        constexpr float diagonal = math::Math::kPi * 0.25F;
+        const float stretched = (angle - angularDeadZone) / (diagonal - angularDeadZone) * diagonal;
+        snappedAlong = std::copysign(math::Math::cos(stretched) * length, along);
+        snappedAcross = std::copysign(math::Math::sin(stretched) * length, across);
+    }
+
+    return level ? math::Vec2{snappedAlong, snappedAcross} : math::Vec2{snappedAcross, snappedAlong};
+}
+
+float ActionMap::Binding::modify(float value) const noexcept {
+    return std::copysign(shape(std::fabs(value)), value) * scale;
 }
 
 math::Vec2 ActionMap::Binding::modify(math::Vec2 value) const noexcept {
     const float length = value.getLength();
-    if (length <= deadZone) {
+    const float share = shape(length);
+    if (share == 0.0F) {
         return {};
     }
 
-    const float stretched = (length - deadZone) / (1.0F - deadZone);
-    math::Vec2 shaped = value * (stretched * scale / length);
+    const math::Vec2 aimed = angularDeadZone > 0.0F ? snapToAxes(value) : value;
+    math::Vec2 shaped = aimed * (share * scale / length);
     if (invertX) {
         shaped.x = -shaped.x;
     }
@@ -438,8 +463,19 @@ ActionMap::Binding ActionMap::parseBinding(const core::Json& entry) {
         return binding;
     }
 
-    core::JsonValidator::requireKnownKeys(entry, {"binding", "deadZone", "scale", "invertX", "invertY"}, "an input binding");
+    core::JsonValidator::requireKnownKeys(entry, {"binding", "deadZone", "outerDeadZone", "angularDeadZone", "curve", "scale", "invertX", "invertY"}, "an input binding");
     binding.deadZone = readModifier(entry, "deadZone", 0.0F, 0.0F, 0.99F);
+    binding.outerDeadZone = readModifier(entry, "outerDeadZone", 0.0F, 0.0F, 0.99F);
+    if (binding.deadZone + binding.outerDeadZone >= 1.0F) {
+        throw std::invalid_argument("The \"deadZone\" and the \"outerDeadZone\" of the input binding \"" + written + "\" must add up to less than 1.");
+    }
+
+    binding.angularDeadZone = readModifier(entry, "angularDeadZone", 0.0F, 0.0F, 0.78F);
+    if (entry.contains("angularDeadZone") && !binding.isStick()) {
+        throw std::invalid_argument("Only a stick has a direction, so the input binding \"" + written + "\" takes no \"angularDeadZone\".");
+    }
+
+    binding.curve = readModifier(entry, "curve", 1.0F, 0.1F, 10.0F);
     binding.scale = readModifier(entry, "scale", 1.0F, -100.0F, 100.0F);
     for (const auto& [key, flag] : {std::pair{"invertX", &binding.invertX}, std::pair{"invertY", &binding.invertY}}) {
         const auto field = entry.find(key);
@@ -475,6 +511,12 @@ float ActionMap::readModifier(const core::Json& entry, const char* key, float fa
     return core::JsonNumber::toFloat(*field);
 }
 
+void ActionMap::saveModifier(core::Json& entry, const char* key, float value, float fallback) {
+    if (value != fallback) {
+        entry[key] = core::JsonNumber::fromFloat(value);
+    }
+}
+
 core::Json ActionMap::saveBindings(const std::vector<Binding>& list) {
     core::Json saved = core::Json::array();
     for (const Binding& binding : list) {
@@ -484,13 +526,11 @@ core::Json ActionMap::saveBindings(const std::vector<Binding>& list) {
         }
 
         core::Json shaped = {{"binding", binding.toString()}};
-        if (binding.deadZone != 0.0F) {
-            shaped["deadZone"] = core::JsonNumber::fromFloat(binding.deadZone);
-        }
-
-        if (binding.scale != 1.0F) {
-            shaped["scale"] = core::JsonNumber::fromFloat(binding.scale);
-        }
+        saveModifier(shaped, "deadZone", binding.deadZone, 0.0F);
+        saveModifier(shaped, "outerDeadZone", binding.outerDeadZone, 0.0F);
+        saveModifier(shaped, "angularDeadZone", binding.angularDeadZone, 0.0F);
+        saveModifier(shaped, "curve", binding.curve, 1.0F);
+        saveModifier(shaped, "scale", binding.scale, 1.0F);
 
         if (binding.invertX) {
             shaped["invertX"] = true;

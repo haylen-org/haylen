@@ -1,6 +1,7 @@
 #include <gtest/gtest.h>
 
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -22,6 +23,7 @@
 #include "haylen/input/Input.hpp"
 #include "haylen/input/Triggers.hpp"
 #include "haylen/input/VirtualInput.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/platform/Event.hpp"
 #include "input/InputFixture.hpp"
 #include "support/ActionBindings.hpp"
@@ -158,17 +160,69 @@ TEST_F(ActionMapTest, ReadsTheControlsOfPluginsAndShapesBindingsWithModifiers) {
     EXPECT_TRUE(actions.isReleased("horn"));
 
     // clang-format off
-    const std::array<std::string_view, 5> invalid{
+    const std::array<std::string_view, 8> invalid{
         R"({"actions": [{"name": "a", "type": "button", "bindings": ["<Wheel>/horn"]}]})",
         R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "invertY": true}]}]})",
         R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "deadZone": 1}]}]})",
-        R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "curve": 2}]}]})",
+        R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "ease": 2}]}]})",
+        R"({"actions": [{"name": "a", "type": "button", "bindings": [{"binding": "key:a", "angularDeadZone": 0.2}]}]})",
+        R"({"actions": [{"name": "a", "type": "vector", "bindings": [{"binding": "stick:left", "angularDeadZone": 0.8}]}]})",
+        R"({"actions": [{"name": "a", "type": "vector", "bindings": [{"binding": "stick:left", "deadZone": 0.5, "outerDeadZone": 0.5}]}]})",
         R"({"actions": [{"name": "a", "type": "vector", "bindings": ["<wheel>/steer+"]}]})",
     };
     // clang-format on
     for (const std::string_view text : invalid) {
         EXPECT_THROW(actions.load(core::Json::parse(text)), std::invalid_argument) << text;
     }
+}
+
+// A push close to an axis runs along it, the directions between two axes stretch without a jump, and the outer dead zone and the curve shape how far a push reaches.
+TEST_F(ActionMapTest, ShapesTheDirectionAndTheReachOfAStick) {
+    // clang-format off
+    const core::Json document = core::Json::parse(R"({
+        "actions": [
+            {"name": "walk", "type": "vector", "bindings": [{"binding": "virtualStick:walk", "angularDeadZone": 0.25}]},
+            {"name": "look", "type": "vector", "bindings": [{"binding": "virtualStick:look", "deadZone": 0.1, "outerDeadZone": 0.1, "curve": 2}]}
+        ]
+    })");
+    // clang-format on
+    ActionMap actions;
+    actions.load(document);
+    EXPECT_EQ(actions.save(), document);
+
+    Input input;
+    VirtualInput virtualInput;
+    // clang-format off
+    const auto walk = [&](float angle, float length) {
+        virtualInput.setStick("walk", {std::sin(angle) * length, -std::cos(angle) * length});
+        actions.update(input, virtualInput, false);
+        return actions.getVector("walk");
+    };
+    // clang-format on
+
+    EXPECT_EQ(walk(0.2F, 1.0F).x, 0.0F);
+    EXPECT_NEAR(walk(0.2F, 0.6F).y, -0.6F, 1e-5F);
+    EXPECT_EQ(walk(-0.2F, 1.0F).x, 0.0F);
+    EXPECT_EQ(walk(math::Math::kHalfPi - 0.2F, 1.0F).y, 0.0F);
+    EXPECT_EQ(walk(math::Math::kPi + 0.2F, 1.0F).x, 0.0F);
+
+    EXPECT_NEAR(walk(0.2501F, 1.0F).x, 0.0F, 1e-3F);
+    const math::Vec2 between = walk(-0.5F, 0.8F);
+    EXPECT_NEAR(between.getLength(), 0.8F, 1e-5F);
+    EXPECT_NEAR(std::atan2(between.x, -between.y), -0.25F / (math::Math::kPi * 0.25F - 0.25F) * math::Math::kPi * 0.25F, 1e-4F);
+    const math::Vec2 diagonal = walk(math::Math::kPi * 0.25F, 1.0F);
+    EXPECT_NEAR(diagonal.x, -diagonal.y, 1e-5F);
+
+    // clang-format off
+    const auto look = [&](float push) {
+        virtualInput.setStick("look", {push, 0.0F});
+        actions.update(input, virtualInput, false);
+        return actions.getVector("look").x;
+    };
+    // clang-format on
+    EXPECT_EQ(look(0.1F), 0.0F);
+    EXPECT_NEAR(look(0.5F), 0.25F, 1e-5F);
+    EXPECT_NEAR(look(0.92F), 1.0F, 1e-5F);
 }
 
 // A source of an action stands in for its bindings to the controls of its layouts and leaves its other bindings alone, until its owner ends.
