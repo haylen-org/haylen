@@ -288,7 +288,7 @@ TEST_F(Joint3DTest, WakesTheBodiesOfAJointThatLetsGoSoTheyFall) {
     hook.setEnabled(true);
     run(world, 600);
     ASSERT_FALSE(hanging.isAwake());
-    hook.destroy();
+    hook.remove();
     run(world, 30);
     EXPECT_LT(hanging.getPosition().y, 3.0F);
 }
@@ -359,7 +359,7 @@ TEST_F(Joint3DTest, TurnsASwingTwistJointTowardItsTargetRotationInTheSpaceOfTheJ
 
         EXPECT_NEAR(math::Quat::angleBetween(limb.getRotation(), target), 0.0F, 0.02F);
         EXPECT_TRUE(shoulder.isValid());
-        limb.destroy();
+        limb.remove();
     }
 }
 
@@ -393,7 +393,7 @@ TEST_F(Joint3DTest, TakesAGearAwayWithAHingeItFollows) {
     const Joint3D first = world.addJoint(Joint3D::Type::Hinge, driver, frame);
     const Joint3D second = world.addJoint(Joint3D::Type::Hinge, driven, std::nullopt, {.point = {3.0F, 0.0F, 0.0F}});
     const Joint3D gear = world.addJoint(Joint3D::Type::Gear, driver, driven, {.joints = {first, second}});
-    frame.destroy();
+    frame.remove();
     run(world, 2);
     EXPECT_FALSE(gear.isValid());
     EXPECT_TRUE(second.isValid());
@@ -429,9 +429,9 @@ TEST_F(Joint3DTest, EndsTheJointsOfABodyWithItAndRefusesWhatItCannotHold) {
     Body3D first = world.addBody({.shape = crate});
     Body3D second = world.addBody({.shape = crate, .position = {2.0F, 0.0F, 0.0F}});
     const Joint3D joint = world.addJoint(Joint3D::Type::Hinge, first, second, {.point = {1.0F, 0.0F, 0.0F}});
-    second.destroy();
+    second.remove();
     EXPECT_FALSE(joint.isValid());
-    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(joint.getAngle()); }), "The 3D physics joint was destroyed.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(joint.getAngle()); }), "The 3D physics joint was removed.");
 
     Body3D third = world.addBody({.shape = crate, .position = {4.0F, 0.0F, 0.0F}});
     const Joint3D glue = world.addJoint(Joint3D::Type::Fixed, first, third);

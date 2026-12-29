@@ -106,7 +106,7 @@ TEST_F(PhysicsSenses3DTest, LosesSightBehindAWallAndPastTheLoseRange) {
     EXPECT_TRUE(sight.getVisible().empty());
     EXPECT_TRUE(sight.getPerception()->getRecords().empty());
 
-    wall.destroy();
+    wall.remove();
     world.step(kStep);
     EXPECT_EQ(sight.getVisible().size(), 1U);
 
@@ -155,7 +155,7 @@ TEST_F(PhysicsSenses3DTest, HearsNoisesWithinItsRangeAndTheirs) {
     senses.reportNoise({.position = {0.0F, 0.0F, 5.0F}, .range = 10.0F, .loudness = 1.0F, .source = std::nullopt, .team = std::nullopt});
     hearing.setMask(1);
     senses.reportNoise({.position = {0.0F, 0.0F, 5.0F}, .range = 10.0F, .loudness = 1.0F, .source = player});
-    player.destroy();
+    player.remove();
     world.step(kStep);
     ASSERT_EQ(perception.getEvents().size(), 1U);
     EXPECT_EQ(perception.getEvents()[0].record.target, ai::Perception::kUnknownTarget);
@@ -248,7 +248,7 @@ TEST_F(PhysicsSenses3DTest, DrawsTheConeAndRefusesOptionsOutOfTheirRange) {
     const Body3D stranger = addGuard(other);
     EXPECT_EQ(refusal<std::invalid_argument>([&] { Hearing3D hearing(senses, {.body = stranger}); }), "The body of a 3D hearing must be a live body of the world of its senses.");
 
-    senses.destroy();
+    senses.remove();
     EXPECT_FALSE(sight.isValid());
     EXPECT_EQ(refusal<std::logic_error>([&] { senses.reportNoise({}); }), "The senses of the 3D physics world were destroyed.");
 }

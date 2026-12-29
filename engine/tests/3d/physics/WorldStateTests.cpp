@@ -385,7 +385,7 @@ TEST_F(PhysicsWorldState3DTest, TakesTheWavesUnderABoatBack) {
     run(world, 90);
     EXPECT_EQ(world.computeStateHash(), ahead);
 
-    sea.destroy();
+    sea.remove();
     EXPECT_THROW(world.restore(state), std::invalid_argument);
 }
 

@@ -77,7 +77,7 @@ end
 function unit.destroy(self)
     self.x, self.y = self:position()
     self.alive = false
-    self.body:destroy()
+    self.body:remove()
     self.body = nil
 end
 

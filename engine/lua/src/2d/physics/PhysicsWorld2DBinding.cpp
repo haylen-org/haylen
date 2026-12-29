@@ -374,7 +374,7 @@ void PhysicsWorld2DBinding::releaseDestroyedBodies(lua_State* L, int worldIndex)
     std::vector<std::uint64_t> destroyed;
     world.takeDestroyedBodies(destroyed);
 
-    // The end of a helper destroys the bodies it owns, which join the list.
+    // The end of a helper removes the bodies it owns, which join the list.
     for (std::size_t index = 0; index < destroyed.size(); ++index) {
         lua::Userdata::pushField(L, object, "data");
         lua_pushnil(L);
@@ -385,7 +385,7 @@ void PhysicsWorld2DBinding::releaseDestroyedBodies(lua_State* L, int worldIndex)
     }
 }
 
-// Lets go of what belonged to destroyed bodies, runs the step hooks of Lua around the step of the world and then calls the listeners of its events, reading only the events that some listener hears.
+// Lets go of what belonged to removed bodies, runs the step hooks of Lua around the step of the world and then calls the listeners of its events, reading only the events that some listener hears.
 int PhysicsWorld2DBinding::step(lua_State* L) {
     haylen::physics2d::PhysicsWorld2D& world = check(L);
     releaseDestroyedBodies(L, 1);

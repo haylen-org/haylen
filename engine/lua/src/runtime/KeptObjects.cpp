@@ -93,7 +93,7 @@ void KeptObjects::endPart(lua_State* L, int keeper, std::uint64_t part) {
         lua_pop(L, 1);
         const int object = lua_gettop(L);
         release(L, owner, object);
-        lua_getfield(L, object, "destroy");
+        lua_getfield(L, object, "remove");
         lua_pushvalue(L, object);
         lua_call(L, 1, 0);
         lua_settop(L, base);

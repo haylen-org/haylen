@@ -18,7 +18,7 @@ Rope2D Rope2D::create(PhysicsWorld2D& world, const Options& options) {
     try {
         rope.build(world, options);
     } catch (...) {
-        rope.destroy();
+        rope.remove();
         throw;
     }
 
@@ -119,9 +119,9 @@ std::vector<math::Vec2> Rope2D::getPoints() const {
     return points;
 }
 
-void Rope2D::destroy() {
+void Rope2D::remove() {
     for (Body2D& body : bodies) {
-        body.destroy();
+        body.remove();
     }
 
     bodies.clear();

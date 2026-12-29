@@ -58,7 +58,7 @@ TEST(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("local hold = boxes[2] return string.format('%d %.2f %.2f %.2f %.2f %s', #boxes, hold.center.x, hold.center.y, hold.halfExtents.x, boxes[1].halfExtents.z, tostring(hold:contains({4.6, 3.25, 0})))"), "2 4.50 3.25 0.50 3.00 true");
     EXPECT_EQ(fixture.lua("hull.position = {-4, 3, 0} return string.format('%.2f', sea:exclusionBoxes()[2].center.x)"), "-3.50");
-    EXPECT_EQ(fixture.lua("hull:destroy() return #sea:exclusionBoxes()"), "1");
+    EXPECT_EQ(fixture.lua("hull:remove() return #sea:exclusionBoxes()"), "1");
 }
 
 // An app moves the dry hold of a boat and changes the current of a river while they live, by the list and the map that made them.
@@ -86,7 +86,7 @@ TEST(ForceField3DTest, ChangesItsExclusionsAndItsFlowMapWhileItLives) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("local held = river.exclusions return string.format('%d %.1f %s %.1f', #held, held[1].size.x, tostring(held[2].body == hull), held[2].size.y)"), "2 2.0 true 0.5");
     EXPECT_EQ(fixture.lua("return string.format('%.1f %.1f %.1f', west.x, east.x, still.x)"), "1.0 3.0 0.0");
-    EXPECT_EQ(fixture.lua("local held = river.exclusions hull:destroy() river.exclusions = held return #river.exclusions"), "1");
+    EXPECT_EQ(fixture.lua("local held = river.exclusions hull:remove() river.exclusions = held return #river.exclusions"), "1");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(river.setFlowMap, river, {1, 0, 3, 0}, 3) return message:match('The flow.*')"), "The flow map of a 3D force field holds finite velocities that fill rows of \"flowMapColumns\" each.");
 }
 

@@ -182,7 +182,7 @@ function Rooms:buildSound()
     Look.dress(self.muffler, 'brick')
     self.occlusion = self.world:addSoundOcclusion({direct = 0.95, reverb = 0.6, spread = 30, smoothing = 0.15})
     if self.voice then
-        self.occlusion:add(self.voice)
+        self.occlusion:addVoice(self.voice)
     end
 end
 
@@ -193,7 +193,7 @@ function Rooms:play(value)
     end
     if value then
         self.voice = audio.play(sounds.track('audio/music/lively-loop.mp3'), {loop = true, volume = 0.5, x = Rooms.speaker[1], y = Rooms.speaker[2]})
-        self.occlusion:add(self.voice)
+        self.occlusion:addVoice(self.voice)
     end
 end
 
@@ -201,7 +201,7 @@ end
 function Rooms.keep(list, body, count)
     list[#list + 1] = body
     if #list > count then
-        table.remove(list, 1):destroy()
+        table.remove(list, 1):remove()
     end
 end
 

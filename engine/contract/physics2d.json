@@ -1396,7 +1396,7 @@
         },
         {
           "name": "Break",
-          "documentation": "A joint that the last step destroyed because its load passed its break limits.",
+          "documentation": "A joint that the last step removed because its load passed its break limits.",
           "fields": [
             {
               "name": "joint",

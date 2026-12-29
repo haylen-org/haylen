@@ -24,7 +24,7 @@ namespace haylen::physics3d {
 class Backend3D;
 class PhysicsWorld3D;
 
-// Breaks dynamic bodies of a 3D world into pieces when a hit carries enough energy, in C++ after every step. A body breaks into the pieces it was given, such as the pieces that `haylen app bake fracture` wrote into a glTF file, or into convex pieces cut through the point of the hit. The pieces take the place, the velocity and the spin of the body with its motion locks, its flags and its events besides those of hits, so those of a sensor are sensors and those of a body that is off are off. The fracture keeps no more than `maxPieces` at once, destroying the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. The fracture acts every step of its world until it is destroyed, so it must go before its world.
+// Breaks dynamic bodies of a 3D world into pieces when a hit carries enough energy, in C++ after every step. A body breaks into the pieces it was given, such as the pieces that `haylen app bake fracture` wrote into a glTF file, or into convex pieces cut through the point of the hit. The pieces take the place, the velocity and the spin of the body with its motion locks, its flags and its events besides those of hits, so those of a sensor are sensors and those of a body that is off are off. The fracture keeps no more than `maxPieces` at once, destroying the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. The fracture acts every step of its world until it is removed, so it must go before its world.
 class Fracture3D final {
   public:
     // A piece of a body, its shape and its place in the space of the body.
@@ -49,7 +49,7 @@ class Fracture3D final {
         std::vector<Piece> pieces{};
     };
 
-    // A body that broke in the last step, which is destroyed, the pieces that took its place, the point of the hit and its energy.
+    // A body that broke in the last step, which is removed, the pieces that took its place, the point of the hit and its energy.
     struct Break {
         Body3D body{};
         std::vector<Body3D> pieces{};
@@ -67,16 +67,16 @@ class Fracture3D final {
     Fracture3D(const Fracture3D&) = delete;
     Fracture3D& operator=(const Fracture3D&) = delete;
 
-    // Stops the fracture at once. The bodies and pieces stay in the world. Destroying a destroyed fracture does nothing.
-    void destroy() noexcept;
+    // Stops the fracture at once. The bodies and pieces stay in the world. Removing a removed fracture does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return !destroyed;
     }
 
     // Makes a dynamic body of the world breakable, replacing what it had. Throws `std::invalid_argument` for a body that is not a live dynamic body of the world, an energy that is not positive and finite, cuts outside 1 to `kMaxCuts`, pieces without a shape, of another backend or not finite, and a body without pieces whose shape cannot be cut.
-    void add(const Body3D& body, Breakable breakable);
-    void remove(const Body3D& body) noexcept;
-    [[nodiscard]] bool contains(const Body3D& body) const noexcept;
+    void addBody(const Body3D& body, Breakable breakable);
+    void removeBody(const Body3D& body) noexcept;
+    [[nodiscard]] bool hasBody(const Body3D& body) const noexcept;
 
     // Breaks a breakable body at once at a point of the world, such as where a bullet struck, and returns its pieces. Throws `std::invalid_argument` for a body that the fracture does not hold or a point that is not finite.
     std::vector<Body3D> shatter(const Body3D& body, math::Vec3 point);

@@ -156,7 +156,7 @@ function TopDownCar:place(start)
         if not start then
             x, y, rotation = body.x, body.y, body.rotation
         end
-        self.car:destroy()
+        self.car:remove()
     end
     self.car = self.world:addTopDownVehicle({position = {x, y}, rotation = rotation, length = TopDownCar.length, width = TopDownCar.width, frontAxle = TopDownCar.axle, rearAxle = -TopDownCar.axle, drive = self.drive, grip = self.grip, topSpeed = 1100, acceleration = 800})
     if start then

@@ -113,7 +113,7 @@ TEST_F(PhysicsTypes3DTest, ReadsAndWritesBodiesByTheirProperties) {
     EXPECT_THROW(write("mass", core::Variant::fromNumber(-1.0)), std::invalid_argument);
     EXPECT_THROW(write("type", core::Variant::fromString("floating")), std::invalid_argument);
 
-    crate.destroy();
+    crate.remove();
     EXPECT_FALSE(bodyType().isValid(&crate));
 }
 

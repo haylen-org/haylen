@@ -54,18 +54,18 @@ int SoundOcclusion2DBinding::addSoundOcclusion(lua_State* L) {
     return 1;
 }
 
-int SoundOcclusion2DBinding::add(lua_State* L) {
-    check(L).add(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id);
+int SoundOcclusion2DBinding::addVoice(lua_State* L) {
+    check(L).addVoice(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id);
     return 0;
 }
 
-int SoundOcclusion2DBinding::remove(lua_State* L) {
-    check(L).remove(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id);
+int SoundOcclusion2DBinding::removeVoice(lua_State* L) {
+    check(L).removeVoice(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id);
     return 0;
 }
 
-int SoundOcclusion2DBinding::has(lua_State* L) {
-    lua::Stack::push(L, check(L).has(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id));
+int SoundOcclusion2DBinding::hasVoice(lua_State* L) {
+    lua::Stack::push(L, check(L).hasVoice(lua::Userdata::check<lua::audio::AudioBinding::Voice>(L, 2).id));
     return 1;
 }
 
@@ -130,7 +130,7 @@ int SoundOcclusion2DBinding::setIgnore(lua_State* L) {
 }
 
 void SoundOcclusion2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Owned::Scripted>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("has", &lua::Binding::native<&has>).function("blocked", &lua::Binding::native<&getBlocked>).function("destroy", &lua::Binding::native<&Owned::destroy>).property("valid", &lua::Binding::native<&Owned::isValid>).property("count", &lua::Binding::native<&getCount>).property("direct", &lua::Binding::native<&getOption<&Options::direct>>, &lua::Binding::native<&setOption<&Options::direct, float>>).property("reverb", &lua::Binding::native<&getOption<&Options::reverb>>, &lua::Binding::native<&setOption<&Options::reverb, float>>).property("spread", &lua::Binding::native<&getOption<&Options::spread>>, &lua::Binding::native<&setOption<&Options::spread, float>>).property("smoothing", &lua::Binding::native<&getOption<&Options::smoothing>>, &lua::Binding::native<&setOption<&Options::smoothing, float>>).property("sensors", &lua::Binding::native<&getOption<&Options::sensors>>, &lua::Binding::native<&setOption<&Options::sensors, bool>>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).property("ignore", &lua::Binding::native<&getIgnore>, &lua::Binding::native<&setIgnore>).install();
+    lua::ClassBuilder<Owned::Scripted>(L).function("addVoice", &lua::Binding::native<&addVoice>).function("removeVoice", &lua::Binding::native<&removeVoice>).function("hasVoice", &lua::Binding::native<&hasVoice>).function("blocked", &lua::Binding::native<&getBlocked>).function("remove", &lua::Binding::native<&Owned::remove>).property("valid", &lua::Binding::native<&Owned::isValid>).property("count", &lua::Binding::native<&getCount>).property("direct", &lua::Binding::native<&getOption<&Options::direct>>, &lua::Binding::native<&setOption<&Options::direct, float>>).property("reverb", &lua::Binding::native<&getOption<&Options::reverb>>, &lua::Binding::native<&setOption<&Options::reverb, float>>).property("spread", &lua::Binding::native<&getOption<&Options::spread>>, &lua::Binding::native<&setOption<&Options::spread, float>>).property("smoothing", &lua::Binding::native<&getOption<&Options::smoothing>>, &lua::Binding::native<&setOption<&Options::smoothing, float>>).property("sensors", &lua::Binding::native<&getOption<&Options::sensors>>, &lua::Binding::native<&setOption<&Options::sensors, bool>>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).property("ignore", &lua::Binding::native<&getIgnore>, &lua::Binding::native<&setIgnore>).install();
 }
 
 } // namespace haylen::lua::physics2d

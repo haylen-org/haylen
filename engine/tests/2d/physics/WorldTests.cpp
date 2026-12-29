@@ -161,12 +161,12 @@ TEST_F(World2DTest, DropsBodiesOntoGroundAndReportsContacts) {
     EXPECT_FLOAT_EQ(crate.getMaterial().friction, 0.4F);
     EXPECT_EQ(world.getGravity(), haylen::math::Vec2(0.0F, 980.0F));
 
-    crate.destroy();
+    crate.remove();
     world.step(1.0F / 60.0F);
     EXPECT_FALSE(crate.isValid());
     EXPECT_EQ(world.getBodyCount(), 1U);
     EXPECT_THROW(static_cast<void>(crate.getPosition()), std::logic_error);
-    crate.destroy();
+    crate.remove();
 }
 
 TEST_F(World2DTest, MovesAndConfiguresBodies) {
@@ -429,7 +429,7 @@ TEST_F(World2DTest, RefusesTheNumbersThatWouldSpreadThroughTheWorld) {
     EXPECT_LT(body.getPosition().y, 200.0F);
 }
 
-// The simulation of a new world may hand out the body and joint ids of a destroyed one, as the built-in backend does once it reuses the slot of the world, so a handle checks the key of its world as well.
+// The simulation of a new world may hand out the body and joint ids of a removed one, as the built-in backend does once it reuses the slot of the world, so a handle checks the key of its world as well.
 TEST_F(World2DTest, DetectsHandlesOfADestroyedWorldWhoseSlotANewWorldReuses) {
     Body2D staleBody;
     Joint2D staleJoint;
@@ -464,8 +464,8 @@ TEST_F(World2DTest, DetectsHandlesOfADestroyedWorldWhoseSlotANewWorldReuses) {
     }
 
     // Destroying through a stale handle leaves the new world alone.
-    staleBody.destroy();
-    staleJoint.destroy();
+    staleBody.remove();
+    staleJoint.remove();
     EXPECT_TRUE(body.isValid() && joint.isValid());
     EXPECT_EQ(reused.getBodyCount(), 2U);
 }
@@ -502,7 +502,7 @@ TEST_F(World2DTest, DestroysTheWorldBeforeItsObjectGoes) {
     }
 
     // Handles of the destroyed world destroy nothing, so the owners of bodies, such as vehicles and terrains, go quietly after it.
-    body.destroy();
+    body.remove();
     EXPECT_FALSE(body.isValid());
 }
 
@@ -676,10 +676,10 @@ TEST_F(World2DTest, ConnectsBodiesWithJoints) {
     EXPECT_THROW(joints[0].setTarget({}), std::logic_error);
     EXPECT_THROW(static_cast<void>(joints[1].getTarget()), std::logic_error);
 
-    joints[0].destroy();
+    joints[0].remove();
     EXPECT_FALSE(joints[0].isValid());
     EXPECT_THROW(joints[0].setMotor(drive), std::logic_error);
-    joints[0].destroy();
+    joints[0].remove();
 
     // A filter joint lets a crate fall through the floor it would otherwise land on.
     const Body2D floor = world.addBody({.type = Body2D::Type::Static, .shape = box({200.0F, 20.0F}), .position = {500.0F, 200.0F}});

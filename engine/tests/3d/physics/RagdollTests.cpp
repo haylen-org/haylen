@@ -219,9 +219,9 @@ TEST_F(Ragdoll3DTest, GoesOnWithoutTheLimbsThatCameOff) {
     ragdoll.getModifier()->bind(*skeleton);
     std::optional<Joint3D> shoulder = ragdoll.getJoint(3);
     ASSERT_TRUE(shoulder);
-    shoulder->destroy();
+    shoulder->remove();
     Body3D head = ragdoll.getBody(2);
-    head.destroy();
+    head.remove();
     Body3D arm = ragdoll.getBody(3);
     arm.setLinearVelocity({3.0F, 0.0F, 0.0F});
 
@@ -245,16 +245,16 @@ TEST_F(Ragdoll3DTest, TakesItsBodiesOutOfTheWorldWhenDestroyed) {
     PhysicsWorld3D world({}, backend);
     Ragdoll3D ragdoll(world, makeOptions({}));
     const Body3D hips = ragdoll.getBody(0);
-    ragdoll.destroy();
+    ragdoll.remove();
     EXPECT_FALSE(ragdoll.isValid());
     EXPECT_FALSE(hips.isValid());
     EXPECT_EQ(world.getStats().bodies, 0);
-    EXPECT_EQ(refusal<std::logic_error>([&] { ragdoll.setKinematic(true); }), "The 3D ragdoll was destroyed.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { ragdoll.setKinematic(true); }), "The 3D ragdoll was removed.");
 
     Ragdoll3D outlived(world, makeOptions({}));
     world.destroy();
     EXPECT_FALSE(outlived.isValid());
-    outlived.destroy();
+    outlived.remove();
 }
 
 TEST_F(Ragdoll3DTest, DrivesStepsAndReadsWithoutAllocating) {
@@ -311,8 +311,8 @@ TEST_F(Ragdoll3DTest, FollowsAnAnimatorAsKinematicBodiesAndShowsItsFallThroughIt
     EXPECT_LT(fallen.getModelMatrices()[1].getTranslation().y, 0.8F);
     EXPECT_EQ(fallen.getLocalTransforms()[0].position, skeleton->getBones()[0].rest.position);
 
-    // A destroyed ragdoll leaves the pose to the animation, and the modifier takes no other skeleton.
-    ragdoll.destroy();
+    // A removed ragdoll leaves the pose to the animation, and the modifier takes no other skeleton.
+    ragdoll.remove();
     animation3d::Pose3D after(skeleton);
     modify(*modifier, after, origin, kStep);
     EXPECT_EQ(after.getLocalTransforms()[1].position, skeleton->getBones()[1].rest.position);

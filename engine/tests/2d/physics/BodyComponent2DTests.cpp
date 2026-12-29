@@ -186,14 +186,14 @@ TEST_F(BodyComponent2DTest, PlacesItsNodeOnceItsParentGrowsFromNothing) {
     EXPECT_NEAR(child.getWorldPosition().y, 284.0F, 1.0F);
 }
 
-// An app may destroy the body that a component made, and the node of a kinematic body then moves on alone.
+// An app may remove the body that a component made, and the node of a kinematic body then moves on alone.
 TEST_F(BodyComponent2DTest, KeepsRunningOnceTheAppDestroysABodyThatFollowsItsNode) {
     const nodes::Component lift = addBody({200.0F, 200.0F}, {{"type", "kinematic"}, {"shape", "circle"}});
     run(1);
     std::optional<Body2D> body = physics().findBody(lift);
     ASSERT_TRUE(body.has_value());
 
-    body->destroy();
+    body->remove();
     run(2);
     EXPECT_EQ(app.engine().getError(), nullptr);
 }

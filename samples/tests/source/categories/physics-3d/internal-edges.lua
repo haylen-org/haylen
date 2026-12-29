@@ -120,7 +120,7 @@ function InternalEdges:buildFloor()
     for _, half in ipairs(self.halves) do
         if half.ground then
             self:forget(half.ground)
-            half.ground:destroy()
+            half.ground:remove()
             self:renderWorld(half.pane):remove(half.edges)
         end
         half.ground = half.world:addBody({type = 'static', shape = self.floor, friction = 0.2})
@@ -163,7 +163,7 @@ function InternalEdges:launch()
     for _, half in ipairs(self.halves) do
         for _, crate in ipairs(half.crates) do
             self:forget(crate)
-            crate:destroy()
+            crate:remove()
         end
         local crate = half.world:addBody({shape = self.crate, position = InternalEdges.start, rotation = m.lookRotation(direction, m.vec3(0, 1, 0)), linearVelocity = direction * self.speed, friction = self.friction})
         half.crates = {crate}

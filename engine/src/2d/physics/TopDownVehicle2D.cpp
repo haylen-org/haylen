@@ -36,13 +36,13 @@ TopDownVehicle2D::TopDownVehicle2D(PhysicsWorld2D& owner, const Options& setting
 
     body = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Box{.size = options.size}), .material = {.density = options.density, .friction = options.friction, .restitution = options.restitution}, .filter = options.filter, .position = options.position, .rotation = options.rotation, .angularDamping = options.angularDamping, .bullet = options.bullet});
     hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     world.addHelper(*this);
     world.topDownVehicles.push_back(this);
 }
 
 TopDownVehicle2D::~TopDownVehicle2D() {
-    destroy();
+    remove();
 }
 
 void TopDownVehicle2D::setForward(float value) {
@@ -130,7 +130,7 @@ void TopDownVehicle2D::update(float deltaSeconds) {
     body.applyImpulse(heading * (-math::Vec2::dot(body.getLinearVelocity(), heading) * body.getMass() * drag));
 }
 
-void TopDownVehicle2D::destroy() {
+void TopDownVehicle2D::remove() {
     if (lifetime.isEnded()) {
         return;
     }
@@ -141,7 +141,7 @@ void TopDownVehicle2D::destroy() {
     world.removeHelper(*this);
     ending.disconnect();
     hook.disconnect();
-    body.destroy();
+    body.remove();
     lifetime.end();
 }
 

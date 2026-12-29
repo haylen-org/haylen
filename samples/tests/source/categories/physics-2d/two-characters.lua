@@ -155,7 +155,7 @@ function TwoCharacters:throw()
         Look.dress(ball, 'iron', {spin = true})
         course.balls[#course.balls + 1] = ball
         if #course.balls > TwoCharacters.maxBalls then
-            table.remove(course.balls, 1):destroy()
+            table.remove(course.balls, 1):remove()
         end
     end
 end

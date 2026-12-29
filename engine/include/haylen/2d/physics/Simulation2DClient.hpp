@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `f9bd160e13f878f8272584d05a27949662845eee72a41d4ef07c9bebe7c2078a`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `a63a3317bf9465442dcfe286d1ce2191b646e726e7d3049a8c467628517da1ef`.
 #pragma once
 
 #include <array>
@@ -700,7 +700,7 @@ class Simulation2DClient final {
         }
     };
 
-    // A joint that the last step destroyed because its load passed its break limits.
+    // A joint that the last step removed because its load passed its break limits.
     struct Break {
         static constexpr std::uint64_t kType = HAYLEN_PHYSICS2D_SIMULATION2D_BREAK_TYPE;
         static constexpr std::string_view kTypeName = "haylen.physics2d.Simulation2D.Break";

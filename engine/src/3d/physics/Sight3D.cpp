@@ -37,10 +37,10 @@ Sight3D::Sight3D(Senses3D& owner, Options settings) : options(std::move(settings
 }
 
 Sight3D::~Sight3D() {
-    destroy();
+    remove();
 }
 
-void Sight3D::destroy() noexcept {
+void Sight3D::remove() noexcept {
     if (senses == nullptr) {
         return;
     }
@@ -127,7 +127,7 @@ void Sight3D::setOccluders(std::uint32_t value) {
 void Sight3D::getDebugLines(std::vector<math::Segment3D>& lines, std::size_t rimSegments) const {
     lines.clear();
     if (!options.body.isValid()) {
-        throw std::logic_error("The body of the 3D sight was destroyed.");
+        throw std::logic_error("The body of the 3D sight was removed.");
     }
 
     const Body3D::Transform transform = options.body.getTransform();

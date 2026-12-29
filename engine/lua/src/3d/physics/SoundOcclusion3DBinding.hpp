@@ -37,11 +37,11 @@ class SoundOcclusion3DBinding final {
     // Returns the occlusion at index 1, and raises an error once its world was destroyed.
     [[nodiscard]] static haylen::physics3d::SoundOcclusion3D& check(lua_State* L);
 
-    static int add(lua_State* L);
-    static int remove(lua_State* L);
-    static int has(lua_State* L);
+    static int addVoice(lua_State* L);
+    static int removeVoice(lua_State* L);
+    static int hasVoice(lua_State* L);
     static int getBlocked(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int isValid(lua_State* L);
     static int getCount(lua_State* L);
     template <auto Field> static int getOption(lua_State* L);

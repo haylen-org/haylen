@@ -227,7 +227,7 @@ class PhysicsWorld2D final {
     // The number of a live body among all that the world ever held, which no other body of the world takes, while the id of a body that went comes back once its slot was reused often enough. The Lua layer keeps one value for each body by it.
     [[nodiscard]] std::uint64_t getBodySerial(const Body2D& body) const;
 
-    // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
+    // Moves the ids of the bodies removed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
     void takeDestroyedBodies(std::vector<std::uint64_t>& ids);
 
     // The closest hit of a ray, any hit, which stops at the first one it finds and suits a line of sight, or every hit in order from the start of the ray, such as the walls that a bullet passes through. A ray that starts inside a shape does not hit it, a ray without end reaches as far as a world holds bodies, and a ray of length zero hits nothing. Queries never change the world, and the ones that fill a list clear it first and allocate nothing once it grew. Every query throws `std::invalid_argument` with a sentence that names what to change for a value out of its range, such as a point that is not finite or lies past the hundred kilometers around the origin that a world holds, and for bodies to ignore that are not live bodies of this world, and `std::logic_error` once the world is destroyed.

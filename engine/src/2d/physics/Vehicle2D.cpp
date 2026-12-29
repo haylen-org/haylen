@@ -44,13 +44,13 @@ Vehicle2D::Vehicle2D(PhysicsWorld2D& owner, const Options& settings) : world(own
     }
 
     hook = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     world.addHelper(*this);
     world.vehicles.push_back(this);
 }
 
 Vehicle2D::~Vehicle2D() {
-    destroy();
+    remove();
 }
 
 void Vehicle2D::build() {
@@ -182,7 +182,7 @@ bool Vehicle2D::isValid() const noexcept {
     return body.isValid() && wheels[0].isValid() && wheels[1].isValid();
 }
 
-void Vehicle2D::destroy() {
+void Vehicle2D::remove() {
     if (lifetime.isEnded()) {
         return;
     }
@@ -198,10 +198,10 @@ void Vehicle2D::destroy() {
 }
 
 void Vehicle2D::destroyBodies() {
-    body.destroy();
+    body.remove();
 
     for (Body2D& wheel : wheels) {
-        wheel.destroy();
+        wheel.remove();
     }
 }
 

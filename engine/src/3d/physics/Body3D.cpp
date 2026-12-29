@@ -170,7 +170,7 @@ PhysicsWorld3D& Body3D::checkedWorld() const {
     }
 
     if (!world->getSimulation().isBodyValid(id)) {
-        throw std::logic_error("The 3D physics body was destroyed.");
+        throw std::logic_error("The 3D physics body was removed.");
     }
 
     return *world;
@@ -180,7 +180,7 @@ bool Body3D::isValid() const noexcept {
     return world != nullptr && WorldSlots3D::isLive(key) && world->simulation->isBodyValid(id);
 }
 
-void Body3D::destroy() {
+void Body3D::remove() {
     if (!isValid()) {
         return;
     }

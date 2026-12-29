@@ -52,7 +52,7 @@ class GltfPhysics3DBinding final {
     static int joint(lua_State* L);
     static int getBodies(lua_State* L);
     static int getJoints(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int isValid(lua_State* L);
 };
 

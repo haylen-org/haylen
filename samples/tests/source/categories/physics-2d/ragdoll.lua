@@ -88,7 +88,7 @@ function Ragdoll:drop(x, y)
     })
     self.dolls[#self.dolls + 1] = {doll = doll, outfit = Figure.dress(doll, self.groups)}
     if #self.dolls > Ragdoll.maxDolls then
-        table.remove(self.dolls, 1).doll:destroy()
+        table.remove(self.dolls, 1).doll:remove()
     end
 end
 

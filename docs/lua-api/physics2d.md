@@ -32,7 +32,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`physics2d.node(body)`](#physics2dnodebody) | A [node](nodes2d.md) or `nil` | [The body2d component](#the-body2d-component) |
 | [`physics2d.bodyEvents(component)`](#physics2dbodyeventscomponent) | A [`BodyEvents2D`](#bodyevents2d) | [The body2d component](#the-body2d-component) |
 
-A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. The world keeps it until its `destroy`, until the body that it depends on ends or until the world ends, so it acts whether or not the app holds it. A vehicle depends on its chassis, a character on its body and a [sight](#sight2d) or a [hearing](#hearing2d) on the body that has it. Once a helper ended, its bodies are gone, its `valid` is `false` and its `destroy` does nothing.
+A vehicle, top-down vehicle, character, grabber, force field, terrain, fluid or tile collision owns what it adds to the world. The world keeps it until its `remove`, until the body that it depends on ends or until the world ends, so it acts whether or not the app holds it. A vehicle depends on its chassis, a character on its body and a [sight](#sight2d) or a [hearing](#hearing2d) on the body that has it. Once a helper ended, its bodies are gone, its `valid` is `false` and its `remove` does nothing.
 
 ### Units
 
@@ -128,7 +128,7 @@ Returns the [`Body2D`](#body2d) that a [`Component`](nodes.md#component) of the 
 
 #### physics2d.node(body)
 
-Returns the [node](nodes2d.md) whose `body2d` component built the [`Body2D`](#body2d), such as the body that a ray hit, or `nil` for a body that the app added itself and for one that is destroyed.
+Returns the [node](nodes2d.md) whose `body2d` component built the [`Body2D`](#body2d), such as the body that a ray hit, or `nil` for a body that the app added itself and for one that is removed.
 
 ```lua
 local hit = world:raycast(m.ray2d({0, 0}, {1, 0}, 600))
@@ -232,7 +232,7 @@ print(#pieces)
 
 ## PhysicsWorld2D
 
-A `PhysicsWorld2D`, named `haylen.PhysicsWorld2D` in messages, holds bodies, shapes and joints and moves them when the app steps it. Each [`World`](nodes.md#world) of nodes, such as the world of a scene, has at most one, which [`physics2d.world`](#physics2dworldworld-options) gives, and the world of nodes destroys it when it is destroyed itself, such as when its scene unloads. The [guide](../2d/physics.md#what-a-world-holds) explains what a world holds.
+A `PhysicsWorld2D`, named `haylen.PhysicsWorld2D` in messages, holds bodies, shapes and joints and moves them when the app steps it. Each [`World`](nodes.md#world) of nodes, such as the world of a scene, has at most one, which [`physics2d.world`](#physics2dworldworld-options) gives, and the world of nodes removes it when it is removed itself, such as when its scene unloads. The [guide](../2d/physics.md#what-a-world-holds) explains what a world holds.
 
 A world joins the [snapshots](snapshots.md) of a simulation as a part with `snapshots.add('physics2d', world)`, so a game that rolls back takes it back to a step and plays the steps after it again to the same state, bit for bit. The state holds every setting of the bodies and the joints, such as a shape, a material, a filter or a motor, the contact rules, and the vehicles, force fields, fluids, characters and grabbers of the world too. A restore needs the same bodies, joints and helpers that the world held when it saved, made in the same order, and raises an error otherwise. The [guide](../2d/physics.md#snapshots-and-rollback) explains what the state holds.
 
@@ -360,9 +360,9 @@ scene.push({
 
 ### world:destroy()
 
-Destroys the world at once with all its bodies, joints and helpers, and lets its event callbacks and the `data` of its bodies go. The [physics drawing](debug.md#drawings) stops showing it in the same frame. Call it before the app gives the same world a new physics world, such as a level that starts over, since [`physics2d.world`](#physics2dworldworld-options) makes a new one only once the old one is destroyed. Destroying a world twice does nothing.
+Destroys the world at once with all its bodies, joints and helpers, and lets its event callbacks and the `data` of its bodies go. The [physics drawing](debug.md#drawings) stops showing it in the same frame. Call it before the app gives the same world a new physics world, such as a level that starts over, since [`physics2d.world`](#physics2dworldworld-options) makes a new one only once the old one is removed. Destroying a world twice does nothing.
 
-After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was destroyed.` or `The physics world of the joint was destroyed.`. Their `destroy` methods do nothing. A helper of the world, such as a vehicle or a terrain, ends with it, so its `valid` is `false` and its other members raise that it was destroyed. Making a helper for the world raises `The physics world was destroyed.`.
+After it, `world.destroyed` is `true`, and every other method and property of the world raises `The physics world was destroyed.`. The bodies and joints of the world report `valid` as `false`, and their other members raise `The physics world of the body was removed.` or `The physics world of the joint was removed.`. Their `remove` methods do nothing. A helper of the world, such as a vehicle or a terrain, ends with it, so its `valid` is `false` and its other members raise that it was removed. Making a helper for the world raises `The physics world was destroyed.`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -401,7 +401,7 @@ The table `options` is optional. With `interpolated` set to `true`, a world crea
 These errors can happen:
 
 - A list of another world raises `This list of bodies belongs to another 2D physics world.`.
-- A body of the list that was destroyed raises `Body transforms need live bodies of this world.`.
+- A body of the list that was removed raises `Body transforms need live bodies of this world.`.
 - A buffer without three values for each body from `first` raises `Body transforms take three floats for each body.`.
 - A `first` outside the buffer raises a bad argument error with `the first position is outside the buffer`.
 - An `interpolated` read in a world without interpolation raises `Only a world created with interpolation blends the transforms of its bodies.`.
@@ -1177,7 +1177,7 @@ scene.push({
 
 #### world:on(event, listener, options)
 
-Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. Without one it belongs to the [default owner](events.md#owners), or without that to the world, so a listener that refers to the world never keeps it alive. The events are `contactBegin`, `contactPersist`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd`, `bodyWake`, `bodySleep` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contacts that continue, contact ends, hits, sensor begins, sensor ends, bodies that woke, bodies that fell asleep and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may destroy bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
+Connects `listener` to an event of the world and returns a `Connection`. The table `options` takes `owner`, whose end disconnects the listener. Without one it belongs to the [default owner](events.md#owners), or without that to the world, so a listener that refers to the world never keeps it alive. The events are `contactBegin`, `contactPersist`, `contactEnd`, `hit`, `sensorBegin`, `sensorEnd`, `bodyWake`, `bodySleep` and `jointBreak`. Every listener runs inside `world:step()` for the events of that step, in this order: contact begins, contacts that continue, contact ends, hits, sensor begins, sensor ends, bodies that woke, bodies that fell asleep and joint breaks. The world gathers the events of a step before the first listener runs. So a listener may remove bodies, or even step the world again, and every event of the step still arrives. A listener ends with its owner or with `disconnect` on its connection, and a name that is no event raises `The 2D physics world has no event "<name>".` with the names it has.
 
 Every call and every event gives the same value for the same body while a script keeps it, so a table finds what it holds under a body, such as `enemies[hit.body]`, and a body that comes later never finds what belonged to one that went. The state of a body may also stay in `body.data`.
 
@@ -1189,7 +1189,7 @@ The contact tables of `contactBegin`, `contactPersist`, `contactEnd` and `hit`, 
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `first`, `second` | `Body2D` or nil | The two bodies, each `nil` in the events of the world for a body that was destroyed. |
+| `first`, `second` | `Body2D` or nil | The two bodies, each `nil` in the events of the world for a body that was removed. |
 | `point` | `Vec2` or nil | The first contact point, or `nil` without points. |
 | `normal` | `Vec2` | The contact normal as a unit vector, pointing from the first body toward the second. So the second body was hit from the side the normal points away from, and the first from the side it points to. |
 | `speed` | number | How fast the bodies closed in along the normal before the step solved them, the fastest over the points, in world units per second. It is 0 for bodies that rest or move apart. |
@@ -1263,7 +1263,7 @@ end)
 
 #### contactEnd(contact)
 
-Raised when solid parts of two bodies stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a body was destroyed during the step, `first` or `second` is `nil`.
+Raised when solid parts of two bodies stop touching. The table `contact` carries `firstShape` and `secondShape`. It has no `point`, its normal and speed are 0, and its `points` list is empty. When a body was removed during the step, `first` or `second` is `nil`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1319,7 +1319,7 @@ end)
 
 #### sensorEnd(event)
 
-Raised when a body stops overlapping a sensor, with the same table as `sensorBegin`. When a body was destroyed during the step, `sensor` or `visitor` is `nil`.
+Raised when a body stops overlapping a sensor, with the same table as `sensorBegin`. When a body was removed during the step, `sensor` or `visitor` is `nil`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1583,7 +1583,7 @@ Calls `listener` with one table for every event of the name `event`, and returns
 | `sensorBegin` | The body enters a sensor, or a body enters it when it is a sensor. | `sensorEvents` |
 | `sensorEnd` | The body leaves a sensor, or a body leaves it when it is a sensor. | `sensorEvents` |
 
-The table holds `body`, the [`Body2D`](#body2d) of the component, `other`, the body it met, and `node`, the node whose component built the other body, or `nil` for a body that the app added itself. The events of contacts also hold the fields of the [contact tables](#contact-tables), whose `normal` points from `body` toward `other`. A sensor event holds `firstShape` and `secondShape` besides the bodies. A body that is gone, such as one that a listener destroyed, arrives as `nil`.
+The table holds `body`, the [`Body2D`](#body2d) of the component, `other`, the body it met, and `node`, the node whose component built the other body, or `nil` for a body that the app added itself. The events of contacts also hold the fields of the [contact tables](#contact-tables), whose `normal` points from `body` toward `other`. A sensor event holds `firstShape` and `secondShape` besides the bodies. A body that is gone, such as one that a listener removed, arrives as `nil`.
 
 The listeners run inside `world:step()`, after the bodies moved, and may change nodes, components and bodies. The world gathers every event of a step before the first one runs, so an event of a body that a listener removed still arrives. The switches of either body raise a contact, as [contacts and events](#contacts-and-events) explains.
 
@@ -1601,7 +1601,7 @@ A `BodyList2D`, named `haylen.BodyList2D` in messages, is an ordered list of bod
 | `list:clear()` | Takes every body out. |
 
 - A body of another world raises `This 2D body belongs to another 2D physics world.`.
-- A body that was destroyed raises `The 2D physics body was destroyed.` when it joins. A body that the list holds when it is destroyed stays in the list until the app takes it out, and the calls that read the list raise their error for it.
+- A body that was removed raises `The 2D physics body was removed.` when it joins. A body that the list holds when it is removed stays in the list until the app takes it out, and the calls that read the list raise their error for it.
 - A position outside `1` to `#list + 1` raises `The list holds <count> values, so a value goes at a position from 1 to <count + 1>.`, and `nil` raises `A list holds no nil. Take a value out with "remove".`.
 - A position that `remove` does not hold raises `The list holds <count> values, so it has no position <index> to remove.`, and an empty list raises `The list is empty, so it has nothing to remove.`.
 
@@ -1610,7 +1610,7 @@ local crates = world:newBodyList()
 for index = 1, 100 do
     crates:add(world:addBody({shape = box, position = {index * 20, 0}}))
 end
-crates:remove():destroy() -- Takes the last crate out and destroys it.
+crates:remove():remove() -- Takes the last crate out and removes it.
 ```
 
 ## CollisionShape2D
@@ -1802,7 +1802,7 @@ print(child.shape == capsule, child.position.x, child.friction)
 
 A `Body2D`, named `haylen.Body2D` in messages, is an object that moves. The method `world:addBody()` makes one. A body collides through its [shape](#collisionshape2d), which the `shape` option or property gives it, and a body without a shape touches nothing. The material, the collision filter, the sensor flag and the event switches of the body apply to every part of its shape, unless a child of a compound gives its own, as [`physics2d.newCompound`](#physics2dnewcompoundchildren) describes.
 
-Every member except `valid`, `world` and `destroy` raises `The body was destroyed.` once the body is gone. Two handles of the same body compare equal with `==`. The methods [`body:addSight`](#bodyaddsightoptions) and [`body:addHearing`](#bodyaddhearingoptions) give the body senses.
+Every member except `valid`, `world` and `remove` raises `The body was removed.` once the body is gone. Two handles of the same body compare equal with `==`. The methods [`body:addSight`](#bodyaddsightoptions) and [`body:addHearing`](#bodyaddhearingoptions) give the body senses.
 
 ### world:addBody(options)
 
@@ -1935,7 +1935,7 @@ wall:changeChildren({4, 5, 6}, {{shape = physics2d.newCircle(8), position = {200
 
 ### body:overlaps()
 
-Returns the list of bodies inside the sensor parts of the body after the last step, each once. It stays right through teleports and destroyed visitors, where counting the sensor events would not. Visitors need `sensorEvents` on, as for the events. Static bodies count too, so a pressure plate keeps a small gap above the ground it rests on, or the ground turns off its `sensorEvents`. A body without sensor parts returns an empty list.
+Returns the list of bodies inside the sensor parts of the body after the last step, each once. It stays right through teleports and removed visitors, where counting the sensor events would not. Visitors need `sensorEvents` on, as for the events. Static bodies count too, so a pressure plate keeps a small gap above the ground it rests on, or the ground turns off its `sensorEvents`. A body without sensor parts returns an empty list.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2305,9 +2305,9 @@ scene.push({
 })
 ```
 
-### body:destroy()
+### body:remove()
 
-Destroys the body with its joints, and releases its `data` at once. The senses of the body end with it, and so does the vehicle or the character that it is the body of. Destroying a body twice does nothing.
+Removes the body with its joints, and releases its `data` at once. The senses of the body end with it, and so does the vehicle or the character that it is the body of. Removing a body twice does nothing.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -2316,7 +2316,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local enemy = world:addBody({shape = physics2d.newCircle(10)})
-enemy:destroy()
+enemy:remove()
 print(enemy.valid)
 ```
 
@@ -2348,7 +2348,7 @@ scene.push({
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `valid` | boolean | read | The value is `false` once the body is destroyed. |
+| `valid` | boolean | read | The value is `false` once the body is removed. |
 | `world` | World2D | read | The world that owns the body. |
 | `type` | string | read and write | `'static'`, `'kinematic'` or `'dynamic'`. |
 | `x`, `y` | number | read and write | Position of the body origin. Writing teleports the body. |
@@ -2381,11 +2381,11 @@ scene.push({
 | `bounds` | Rect2D | read | The box that holds every part of the body in world units, with the small collision margin of the world. |
 | `data` | any | read and write | Any Lua value attached to the body, such as the entity it belongs to. |
 
-The world keeps `data` until the body is destroyed. The method `body:destroy()` releases it at once and ends the senses and the helpers of the body. The next `world:step()` does both for the bodies destroyed any other way:
+The world keeps `data` until the body is removed. The method `body:remove()` releases it at once and ends the senses and the helpers of the body. The next `world:step()` does both for the bodies removed any other way:
 
-- The function `physics2d.fracture` destroyed them.
-- The `destroy` of a rope, ragdoll, vehicle or character destroyed them.
-- A terrain destroyed them.
+- The function `physics2d.fracture` removed them.
+- The `remove` of a rope, ragdoll, vehicle or character removed them.
+- A terrain removed them.
 
 These errors can happen:
 
@@ -2504,7 +2504,7 @@ scene.push({
 
 ## Joint2D
 
-A `Joint2D`, named `haylen.Joint2D` in messages, holds two bodies of a world together, or one body to the world. The method [`world:addJoint`](#worldaddjointtype-first-second-options) makes one. Every setting also changes while the joint runs, and a change wakes the bodies of the joint. Every member except `valid` and `destroy` raises `The physics joint was destroyed.` once the joint or one of its bodies is gone. A member that the type of the joint lacks raises a sentence that names the joint types that have it, such as `Only hinges have an angle.`. Two handles of the same joint compare equal with `==`. The [guide](../2d/physics.md#what-a-world-holds) explains which joint suits which object.
+A `Joint2D`, named `haylen.Joint2D` in messages, holds two bodies of a world together, or one body to the world. The method [`world:addJoint`](#worldaddjointtype-first-second-options) makes one. Every setting also changes while the joint runs, and a change wakes the bodies of the joint. Every member except `valid` and `remove` raises `The physics joint was removed.` once the joint or one of its bodies is gone. A member that the type of the joint lacks raises a sentence that names the joint types that have it, such as `Only hinges have an angle.`. Two handles of the same joint compare equal with `==`. The [guide](../2d/physics.md#what-a-world-holds) explains which joint suits which object.
 
 ### world:addJoint(type, first, second, options)
 
@@ -2539,7 +2539,7 @@ A target joint pulls with a spring of 4 hertz and a damping of 1 when its spring
 
 These errors can happen, and the joint is not made:
 
-- A body that is destroyed or belongs to another world, or one body twice, raises `A joint needs live bodies of this world, and two different ones when it has a second body.`.
+- A body that is removed or belongs to another world, or one body twice, raises `A joint needs live bodies of this world, and two different ones when it has a second body.`.
 - A filter joint without a second body raises `A filter joint needs a second body.`.
 - A distance joint shorter than 0.005 meters or with a negative `restLength` raises `A distance joint needs a rest length of at least 0.005 meters.`. That is 0.32 world units at the default 64 pixels per meter, so give a distance joint its anchors or a `restLength`.
 - One limit without the other raises `A 2D joint takes both of its limits or neither.`.
@@ -2623,7 +2623,7 @@ print(hook.enabled, hook.valid) -- false true
 
 ### Breaking joints
 
-A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units, and a negative one raises `A joint needs a break force and a break torque of zero or more.`. The backend `box2d` checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit destroys it after the simulation advances the bodies, and the world reports the event [`jointBreak`](#jointbreakjoint-info) of `world:on` once for it, in the order of the joints. Without a listener the joint breaks all the same.
+A joint with a `breakForce` breaks once the force it applies to hold its bodies reaches that value. A joint with a `breakTorque` breaks once its torque reaches that value. Both are in world units, and a negative one raises `A joint needs a break force and a break torque of zero or more.`. The backend `box2d` checks the load in every sub-step, so a short jolt within a step breaks the joint too. The step that loads the joint to its limit removes it after the simulation advances the bodies, and the world reports the event [`jointBreak`](#jointbreakjoint-info) of `world:on` once for it, in the order of the joints. Without a listener the joint breaks all the same.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -2656,9 +2656,9 @@ Changes both limits of a hinge, a slider, a wheel or a distance joint at once an
 hinge:setLimits(-0.5, 0.5)
 ```
 
-### joint:destroy()
+### joint:remove()
 
-Removes the joint, so its bodies move on their own again. Destroying a joint twice does nothing. Destroying one of its bodies destroys the joint too.
+Removes the joint, so its bodies move on their own again. Removing a joint twice does nothing. Removing one of its bodies removes the joint too.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -2668,7 +2668,7 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local b = world:addBody({position = {50, 0}, shape = physics2d.newCircle(10)})
 local link = world:addJoint('fixed', b, nil, {point = {50, 0}})
-link:destroy()
+link:remove()
 print(link.valid)
 ```
 
@@ -2760,7 +2760,7 @@ scene.push({
         if input.mousePressed() then
             drag = world:addJoint('target', crate, nil, {point = {x, y}})
         elseif input.mouseReleased() and drag then
-            drag:destroy()
+            drag:remove()
             drag = nil
         elseif drag then
             drag.target = {x, y}
@@ -3084,9 +3084,9 @@ if input.keyPressed('down') and hero.onGround then
 end
 ```
 
-### character:destroy()
+### character:remove()
 
-Destroys the body of the character. After that the character stops moving.
+Removes the body of the character. After that the character stops moving.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3095,7 +3095,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local hero = world:addCharacter({shape = physics2d.newCapsule({0, -12}, {0, 12}, 12)})
-hero:destroy()
+hero:remove()
 print(hero.valid) -- false
 ```
 
@@ -3113,14 +3113,14 @@ print(hero.valid) -- false
 | `maxSlopeAngle` | number | read and write | The steepest walkable ground in radians. |
 | `floorDistance` | number | read and write | How far below its feet the character sticks to the floor. |
 | `strength` | number | read | The most force with which the character pushes dynamic bodies. |
-| `valid` | boolean | read | The value is `false` once the character was destroyed. |
+| `valid` | boolean | read | The value is `false` once the character was removed. |
 
 These errors can happen:
 
 - A position that is not finite raises `The position of a 2D body must be a vector of two finite numbers.`.
 - A slope that is negative or not below half pi radians raises `A character needs a slope of zero or more and below half pi radians.`.
 - A floor distance that is negative or not finite raises `A character needs a finite floor distance of zero or more.`.
-- Every member except `valid` and `destroy` raises `The character was destroyed.` once the character is destroyed.
+- Every member except `valid` and `remove` raises `The character was removed.` once the character is removed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3136,7 +3136,7 @@ print(hero.x, hero.y, hero.shape.radius, hero.stepHeight, hero.onWall, hero:grou
 
 ## RigidCharacter2D
 
-A `RigidCharacter2D`, named `haylen.RigidCharacter2D` in messages, is a character that is a dynamic body of its world with its rotation locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass. It tells the ground it stands on as a [`Character2D`](#character2d) does. It neither climbs steps nor sticks to the floor, which a `Character2D` does. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains which one suits what. Its world keeps it until it is destroyed or the world ends. Two values of the same character compare equal with `==`. Every member but `valid` and `destroy` raises `The 2D rigid character was destroyed.` once it is gone.
+A `RigidCharacter2D`, named `haylen.RigidCharacter2D` in messages, is a character that is a dynamic body of its world with its rotation locked, so the solver moves it: gravity pulls it, bodies push it and it pushes them by its mass. It tells the ground it stands on as a [`Character2D`](#character2d) does. It neither climbs steps nor sticks to the floor, which a `Character2D` does. The [guide](../2d/physics.md#characters-on-slopes-and-steps) explains which one suits what. Its world keeps it until it is removed or the world ends. Two values of the same character compare equal with `==`. Every member but `valid` and `remove` raises `The 2D rigid character was removed.` once it is gone.
 
 ### world:addRigidCharacter(options)
 
@@ -3191,9 +3191,9 @@ Switches to another shape unless the new shape overlaps the geometry around the 
 
 Returns where the character stands, the table of [`character:ground`](#characterground), as the last step left it. So a character that was just made stands in the air until the world steps.
 
-### rigidCharacter:destroy()
+### rigidCharacter:remove()
 
-Takes the body of the character out of the world at once. Destroying a destroyed character does nothing.
+Takes the body of the character out of the world at once. Removing a removed character does nothing.
 
 ### RigidCharacter2D properties
 
@@ -3216,7 +3216,7 @@ A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by 
 
 Builds a chain of segments from `from` to `to`, joined by hinges, and returns a `Rope2D`. An end can hang from a body. An end can also be pinned in place by a hinge to the world. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
 
-With `limitLength`, on by default, a slack distance joint between the two ends keeps the rope from stretching past its length. A chain of hinges alone stretches under a load much heavier than its segments. The limit goes in the next step after any other joint of the rope is destroyed, breaks or goes with its segment. So the pieces of a cut rope fall apart.
+With `limitLength`, on by default, a slack distance joint between the two ends keeps the rope from stretching past its length. A chain of hinges alone stretches under a load much heavier than its segments. The limit goes in the next step after any other joint of the rope is removed, breaks or goes with its segment. So the pieces of a cut rope fall apart.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -3235,7 +3235,7 @@ These errors can happen, and a rope that fails leaves none of its bodies in the 
 
 - A rope with a segment count outside 1 to 4096, with both ends in the same place or without thickness raises `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.`.
 - An invalid material or damping raises the errors of the options of [`world:addBody`](#worldaddbodyoptions).
-- An end body that is destroyed or belongs to another world raises `A joint needs live bodies of this world, and two different ones when it has a second body.`.
+- An end body that is removed or belongs to another world raises `A joint needs live bodies of this world, and two different ones when it has a second body.`.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3280,7 +3280,7 @@ end
 
 ### rope:joints()
 
-Returns the list of the joints of the rope: the joints between segments, then the joints that hang the ends, and last the length limit, which a rope has unless the world holds both of its ends, as those of a bridge. Destroying a joint of the list cuts the rope there, and the length limit goes in the next step.
+Returns the list of the joints of the rope: the joints between segments, then the joints that hang the ends, and last the length limit, which a rope has unless the world holds both of its ends, as those of a bridge. Removing a joint of the list cuts the rope there, and the length limit goes in the next step.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3290,7 +3290,7 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local rope = world:addRope({from = {0, 0}, to = {0, 200}, segments = 10, pinStart = true})
 -- Cuts the rope in the middle.
-rope:joints()[5]:destroy()
+rope:joints()[5]:remove()
 ```
 
 ### rope:segments()
@@ -3350,7 +3350,7 @@ scene.push({
 })
 ```
 
-### rope:destroy()
+### rope:remove()
 
 Removes the segments and their joints.
 
@@ -3361,7 +3361,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local rope = world:addRope({from = {0, 0}, to = {0, 120}, pinStart = true})
-rope:destroy()
+rope:remove()
 print(rope.valid) -- false
 ```
 
@@ -3369,7 +3369,7 @@ print(rope.valid) -- false
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `valid` | boolean | read | The value is `false` once a segment was destroyed. |
+| `valid` | boolean | read | The value is `false` once a segment was removed. |
 | `segmentLength` | number | read | Length of each segment. |
 
 ```lua
@@ -3482,7 +3482,7 @@ local doll = world:addRagdoll()
 print(#doll:joints()) -- 10
 ```
 
-### ragdoll:destroy()
+### ragdoll:remove()
 
 Removes the figure with its parts and joints.
 
@@ -3493,7 +3493,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local doll = world:addRagdoll()
-doll:destroy()
+doll:remove()
 print(doll.valid) -- false
 ```
 
@@ -3501,7 +3501,7 @@ print(doll.valid) -- false
 
 | Property | Type | Access | Meaning |
 | --- | --- | --- | --- |
-| `valid` | boolean | read | The value is `false` once a part was destroyed. |
+| `valid` | boolean | read | The value is `false` once a part was removed. |
 | `mass` | number | read | The mass of the parts that are left, in kilograms. |
 
 ```lua
@@ -3602,7 +3602,7 @@ for _, suspension in ipairs(vehicle:joints()) do
 end
 ```
 
-### vehicle:destroy()
+### vehicle:remove()
 
 Removes the car with its chassis, wheels and joints.
 
@@ -3613,7 +3613,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local vehicle = world:addVehicle()
-vehicle:destroy()
+vehicle:remove()
 print(vehicle.valid) -- false
 ```
 
@@ -3627,9 +3627,9 @@ print(vehicle.valid) -- false
 | `speed` | number | read | Speed of the chassis along its own axis in units per second, positive toward its front. |
 | `body`, `rearWheel`, `frontWheel` | Body2D | read | The bodies of the car, `body` being the chassis. |
 | `drive` | string | read | The driven wheels. |
-| `valid` | boolean | read | The value is `false` once a part was destroyed. |
+| `valid` | boolean | read | The value is `false` once a part was removed. |
 
-A parked car [sleeps](../2d/physics.md#sleeping) like any body. A `forward` or a `brake` that changes wakes it, and it stays awake while `forward` is not 0. A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once a part is gone.
+A parked car [sleeps](../2d/physics.md#sleeping) like any body. A `forward` or a `brake` that changes wakes it, and it stays awake while `forward` is not 0. A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `remove` raises `The vehicle was removed.` once a part is gone.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3713,7 +3713,7 @@ scene.push({
 })
 ```
 
-### car:destroy()
+### car:remove()
 
 Removes the car and its body.
 
@@ -3724,7 +3724,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld, {gravity = {0, 0}})
 local car = world:addTopDownVehicle()
-car:destroy()
+car:remove()
 print(car.valid) -- false
 ```
 
@@ -3741,9 +3741,9 @@ print(car.valid) -- false
 | `slip` | number | read | Sideways speed of the rear axle in units per second, which grows while the car drifts. |
 | `drifting` | boolean | read | Whether a tire slid in the last step, because the turn asked for more grip than it has. |
 | `body` | Body2D | read | The body of the car. |
-| `valid` | boolean | read | The value is `false` once the body was destroyed. |
+| `valid` | boolean | read | The value is `false` once the body was removed. |
 
-A parked car [sleeps](../2d/physics.md#sleeping) like any body, while its front tires still turn with `right`. A `forward` other than 0 wakes it and keeps it awake. A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `destroy` raises `The vehicle was destroyed.` once the body is gone.
+A parked car [sleeps](../2d/physics.md#sleeping) like any body, while its front tires still turn with `right`. A `forward` other than 0 wakes it and keeps it awake. A `forward`, `right` or `brake` that is not finite raises `The controls of a vehicle must be finite numbers.`. Every member except `valid` and `remove` raises `The vehicle was removed.` once the body is gone.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3966,9 +3966,9 @@ for _, body in ipairs(terrain:bodies()) do
 end
 ```
 
-### terrain:destroy()
+### terrain:remove()
 
-Destroys the terrain with the bodies of its chunks. Destroying a terrain twice does nothing.
+Removes the terrain with the bodies of its chunks. Removing a terrain twice does nothing.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -3977,7 +3977,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local terrain = world:addTerrain({columns = 65, rows = 33, cellSize = 8})
-terrain:destroy()
+terrain:remove()
 print(terrain.valid) -- false
 ```
 
@@ -3991,9 +3991,9 @@ print(terrain.valid) -- false
 | `bounds` | Rect | read | The area the terrain covers. |
 | `chunkCount` | integer | read | Number of chunks. |
 | `dirtyChunkCount` | integer | read | Chunks that wait for `update`. |
-| `valid` | boolean | read | The value is `false` once the terrain was destroyed. |
+| `valid` | boolean | read | The value is `false` once the terrain was removed. |
 
-Every member except `valid` and `destroy` raises `The terrain was destroyed.` once the terrain is destroyed.
+Every member except `valid` and `remove` raises `The terrain was removed.` once the terrain is removed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4127,7 +4127,7 @@ local water = world:addFluid({maxParticles = 500})
 print(water:fill({0, 0, 400, 400}, {0, 50})) -- 500
 ```
 
-### fluid:remove(index)
+### fluid:removeParticle(index)
 
 Removes the particle at the position `index`, counted from 1, and moves the last particle into its place. A position below 1 raises a bad argument error with `particles count from 1`. A position past the last particle raises `The fluid has no such particle.`.
 
@@ -4139,7 +4139,7 @@ local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local water = world:addFluid()
 water:fill({0, 0, 80, 80})
-water:remove(1)
+water:removeParticle(1)
 print(water.count)
 ```
 
@@ -4242,9 +4242,9 @@ scene.push({
 })
 ```
 
-### fluid:destroy()
+### fluid:remove()
 
-Destroys the fluid with its particles. Destroying a fluid twice does nothing.
+Removes the fluid with its particles. Removing a fluid twice does nothing.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4253,7 +4253,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local water = world:addFluid({radius = 5})
-water:destroy()
+water:remove()
 print(water.valid) -- false
 ```
 
@@ -4264,9 +4264,9 @@ print(water.valid) -- false
 | `count` | integer | read | Number of particles. |
 | `radius` | number | read | Radius of the particles. |
 | `stepTime` | number | read | Seconds that the fluid took in the last step. The [guide](../2d/physics.md#the-physics-benchmark) lists what fluids of several sizes cost. |
-| `valid` | boolean | read | The value is `false` once the fluid was destroyed. |
+| `valid` | boolean | read | The value is `false` once the fluid was removed. |
 
-Every member except `valid` and `destroy` raises `The fluid was destroyed.` once the fluid is destroyed.
+Every member except `valid` and `remove` raises `The fluid was removed.` once the fluid is removed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4385,9 +4385,9 @@ grabber:release()
 print(grabber.holding, grabber.force) -- false 0.0
 ```
 
-### grabber:destroy()
+### grabber:remove()
 
-Lets go of the held body and destroys the grabber. Destroying a grabber twice does nothing.
+Lets go of the held body and removes the grabber. Removing a grabber twice does nothing.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4396,7 +4396,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local grabber = world:addGrabber()
-grabber:destroy()
+grabber:remove()
 print(grabber.valid) -- false
 ```
 
@@ -4411,9 +4411,9 @@ print(grabber.valid) -- false
 | `force` | number | read | The most force of the pull in world units, which `grab` sized for the bodies joined to the held one. It is 0 while nothing is held. |
 | `pickRadius`, `strength` | number | read and write | The options. A change also applies to a body already held. |
 | `spring` | table | read and write | The spring of the options, `{frequency, damping}`. A read returns a copy, a table that lacks a key keeps the value of the grabber, and a change also applies to a body already held. |
-| `valid` | boolean | read | The value is `false` once the grabber was destroyed. |
+| `valid` | boolean | read | The value is `false` once the grabber was removed. |
 
-Every member except `valid` and `destroy` raises `The grabber was destroyed.` once the grabber is destroyed.
+Every member except `valid` and `remove` raises `The grabber was removed.` once the grabber is removed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4478,7 +4478,7 @@ Bad options raise `A force field needs a circle, a rectangle or a polygon of at 
 
 A number that is not finite raises `The values of a force field must be finite numbers.`.
 
-An exclusion without a `size` on both axes raises `An exclusion of a force field needs a size above zero on both axes.`, and one whose `body` is destroyed or of another world raises `An exclusion of a force field moves with a live body of its own world.`.
+An exclusion without a `size` on both axes raises `An exclusion of a force field needs a size above zero on both axes.`, and one whose `body` is removed or of another world raises `An exclusion of a force field moves with a live body of its own world.`.
 
 An unknown kind or falloff raises a bad argument error with `unknown value '<name>'`.
 
@@ -4559,7 +4559,7 @@ scene.push({
 })
 ```
 
-### field:destroy()
+### field:remove()
 
 Stops the field for good and wakes the bodies inside it, so what floated in it falls.
 
@@ -4570,7 +4570,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local field = world:addForceField({kind = 'vortex', radius = 200, strength = 300})
-field:destroy()
+field:remove()
 print(field.valid) -- false
 ```
 
@@ -4587,10 +4587,10 @@ print(field.valid) -- false
 | `density` | number | read and write | The density of the water. |
 | `linearDrag`, `angularDrag` | number | read and write | The drags of the field. |
 | `airDrag`, `lift` | number | read and write | The drag and the lift of the air of a wind field. |
-| `exclusions` | list | read and write | The rectangles that the field never reaches, a new list of the tables of the option, without those whose body was destroyed. Writing takes a whole list, so a change of one rectangle writes the list back. |
+| `exclusions` | list | read and write | The rectangles that the field never reaches, a new list of the tables of the option, without those whose body was removed. Writing takes a whole list, so a change of one rectangle writes the list back. |
 | `bounds` | Rect | read | The bounds of the area. |
 | `bodyCount` | integer | read | The bodies the field pushed in the last step. |
-| `valid` | boolean | read | The value is `false` once the field was destroyed. |
+| `valid` | boolean | read | The value is `false` once the field was removed. |
 
 These errors can happen:
 
@@ -4598,7 +4598,7 @@ These errors can happen:
 - A negative density raises `A force field needs a density of zero or more.`.
 - A negative drag raises `A force field needs drags of zero or more.`.
 - A value that is not finite raises `The values of a force field must be finite numbers.`.
-- Every member except `valid` and `destroy` raises `The force field was destroyed.` once the field is destroyed.
+- Every member except `valid` and `remove` raises `The force field was removed.` once the field is removed.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -4615,7 +4615,7 @@ print(field.kind, field.bounds.width, field.bodyCount, field.enabled)
 
 ## Sight2D
 
-A `Sight2D`, named `haylen.Sight2D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` world units of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies with a shape whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`. Each body in view is a stimulus of sight in its perception, with the category of its shape as its team. It works until its `destroy`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+A `Sight2D`, named `haylen.Sight2D` in messages, is an eye on a body that sees the bodies within a cone after every step: within `range` world units of the eye, within `angle` radians around the direction it looks and with a clear line from the eye to the middle of their bounds. It sees the bodies with a shape whose category shares a bit with its `mask`, and a body in view stays in view until it passes `loseRange`. Each body in view is a stimulus of sight in its perception, with the category of its shape as its team. It works until its `remove`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `remove` raises `The 2D sense was removed.` once it is removed.
 
 ### body:addSight(options)
 
@@ -4664,9 +4664,9 @@ scene.push({
 })
 ```
 
-### sight:destroy()
+### sight:remove()
 
-Stops the sight at once. Destroying a destroyed sight does nothing.
+Stops the sight at once. Removing a removed sight does nothing.
 
 ### Sight2D properties
 
@@ -4679,7 +4679,7 @@ Stops the sight at once. Destroying a destroyed sight does nothing.
 
 ## Hearing2D
 
-A `Hearing2D`, named `haylen.Hearing2D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` world units of the ear and within their own range, whose team shares a bit with its `mask`. With `occlusion` above zero, a noise whose line to the ear crosses a shape of `occluders`, other than the shapes of the bodies of the noise and of the ear, loses that share of its strength. It works until its `destroy`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `destroy` raises `The 2D sense was destroyed.` once it is destroyed.
+A `Hearing2D`, named `haylen.Hearing2D` in messages, is an ear on a body that hears the noises of [`world:reportNoise`](#worldreportnoiseposition-options) after every step: the noises within `range` world units of the ear and within their own range, whose team shares a bit with its `mask`. With `occlusion` above zero, a noise whose line to the ear crosses a shape of `occluders`, other than the shapes of the bodies of the noise and of the ear, loses that share of its strength. It works until its `remove`, or until its body or its world ends, whether or not the app holds it. Every member but `valid` and `remove` raises `The 2D sense was removed.` once it is removed.
 
 ### body:addHearing(options)
 
@@ -4701,9 +4701,9 @@ A range of zero or less raises `The range of a 2D hearing must be a finite numbe
 local ears = guard:addHearing({perception = eyes.perception, range = 400, occlusion = 0.5})
 ```
 
-### hearing:destroy()
+### hearing:remove()
 
-Stops the hearing at once. Destroying a destroyed hearing does nothing.
+Stops the hearing at once. Removing a removed hearing does nothing.
 
 ### Hearing2D properties
 
@@ -4715,7 +4715,7 @@ Stops the hearing at once. Destroying a destroyed hearing does nothing.
 
 ## SoundOcclusion2D
 
-A `SoundOcclusion2D`, named `haylen.SoundOcclusion2D` in messages, sets the [occlusion](audio.md#voiceocclusion) of the voices of `haylen.audio` from the bodies of its world, in C++ after every step. The function `world:addSoundOcclusion` makes one. For each voice it follows, it casts five rays in one batch from the listener: one to the voice and four to points across the line to it, up to `spread` world units to each side. The share of the rays that hit a body moves toward its new value over about `smoothing` seconds, and the occlusion of the voice becomes that share times `direct` and times `reverb`. A voice that ends leaves on its own, and a voice that leaves, or that the occlusion follows when it is destroyed, hears no obstacle again. Its world keeps it until it is destroyed or the world ends. Every member but `valid` and `destroy` raises `The 2D sound occlusion was destroyed.` once it or its world is gone. The [spatial audio guide](../audio/spatial.md#occlusion-from-physics) shows where it fits.
+A `SoundOcclusion2D`, named `haylen.SoundOcclusion2D` in messages, sets the [occlusion](audio.md#voiceocclusion) of the voices of `haylen.audio` from the bodies of its world, in C++ after every step. The function `world:addSoundOcclusion` makes one. For each voice it follows, it casts five rays in one batch from the listener: one to the voice and four to points across the line to it, up to `spread` world units to each side. The share of the rays that hit a body moves toward its new value over about `smoothing` seconds, and the occlusion of the voice becomes that share times `direct` and times `reverb`. A voice that ends leaves on its own, and a voice that leaves, or that the occlusion follows when it is removed, hears no obstacle again. Its world keeps it until it is removed or the world ends. Every member but `valid` and `remove` raises `The 2D sound occlusion was removed.` once it or its world is gone. The [spatial audio guide](../audio/spatial.md#occlusion-from-physics) shows where it fits.
 
 ### world:addSoundOcclusion(options)
 
@@ -4737,31 +4737,31 @@ local audio = require('haylen.audio')
 
 local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.4, smoothing = 0.15, ignore = {player}})
 local generator = audio.play(assets.load('sfx/generator.ogg'), {loop = true, x = 600, y = 40})
-occlusion:add(generator)
+occlusion:addVoice(generator)
 ```
 
-### occlusion:add(voice)
+### occlusion:addVoice(voice)
 
 Follows a voice that plays in the plane of a 2D scene. Following a voice twice does nothing. Another voice raises `A 2D sound occlusion follows only a voice that plays in the plane of a 2D scene. Place the voice with "x" and "y" instead of a "position".`.
 
 ```lua
-occlusion:add(audio.play(assets.load('sfx/drip.ogg'), {loop = true, x = -200, y = 60}))
+occlusion:addVoice(audio.play(assets.load('sfx/drip.ogg'), {loop = true, x = -200, y = 60}))
 ```
 
-### occlusion:remove(voice)
+### occlusion:removeVoice(voice)
 
 Stops following the voice, which hears no obstacle again.
 
 ```lua
-occlusion:remove(generator)
+occlusion:removeVoice(generator)
 ```
 
-### occlusion:has(voice)
+### occlusion:hasVoice(voice)
 
 Returns whether the occlusion follows the voice.
 
 ```lua
-print(occlusion:has(generator))
+print(occlusion:hasVoice(generator))
 ```
 
 ### occlusion:blocked(voice)
@@ -4772,12 +4772,12 @@ Returns the smoothed share of the rays of the voice that a body blocks, from `0`
 print(occlusion:blocked(generator))
 ```
 
-### occlusion:destroy()
+### occlusion:remove()
 
-Stops the occlusion at once and lets every voice it followed sound unoccluded. Destroying a destroyed occlusion does nothing.
+Stops the occlusion at once and lets every voice it followed sound unoccluded. Removing a removed occlusion does nothing.
 
 ```lua
-occlusion:destroy()
+occlusion:remove()
 ```
 
 ### SoundOcclusion2D properties
@@ -4805,7 +4805,7 @@ Adds the collision of the map `map` to the world and returns a `TileCollision2D`
 
 Before each step of the world, the collision catches up with the [revisions](tiled.md#revisions) of the map: an edit of cells traces the blocks of 32 by 32 cells around them again, and a layer that joins or leaves the map gains or loses its body. Chain loops have no inside. So point queries such as `world:queryPoint` find nothing inside a solid region of a tile layer, ray casts hit its outline only from outside, and shape casts hit its outline from both sides.
 
-The table `options` is optional. Its only key, `owner`, a table or a userdata such as a scene, ends the collision when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the collision takes the default owner. The world keeps the collision until its owner ends, until its `destroy` or until the world ends. An unknown key raises `Unknown option "<key>".`.
+The table `options` is optional. Its only key, `owner`, a table or a userdata such as a scene, ends the collision when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the collision takes the default owner. The world keeps the collision until its owner ends, until its `remove` or until the world ends. An unknown key raises `Unknown option "<key>".`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4854,7 +4854,7 @@ scene.push({
 
 ### collision:bodies()
 
-Returns the bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without children, so an edit of the map keeps the same bodies. A body that the app destroys leaves the list and takes the collision of its layer along, which no later edit of the map brings back.
+Returns the bodies of the collision in map order, as `Body2D` handles. The body of a tile layer stays while the layer does, even without children, so an edit of the map keeps the same bodies. A body that the app removes leaves the list and takes the collision of its layer along, which no later edit of the map brings back.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4889,9 +4889,9 @@ walls:update()
 print(#walls:bodies()[1]:outlines())
 ```
 
-### collision:destroy()
+### collision:remove()
 
-Destroys the bodies of the collision and stops following the map. A collision that ended does nothing.
+Removes the bodies of the collision and stops following the map. A collision that ended does nothing.
 
 ```lua
 local assets = require('haylen.assets')
@@ -4902,7 +4902,7 @@ local tiled = require('haylen.tiled')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local walls = world:addTileCollision(tiled.newMap(assets.load('maps/level.tmj')))
-walls:destroy()
+walls:remove()
 print(walls.valid, world.bodyCount) -- false 0
 ```
 
@@ -4934,10 +4934,10 @@ Invalid input raises Lua errors with these messages.
 | `A step of a 2D physics world takes a time of zero seconds or more.` | The method `world:step()` got a time that is negative or not finite. |
 | `The gravity of a 2D physics world must be a vector of two finite numbers.` | The option or the property `gravity` of a world holds a part that is not finite. |
 | `The "contactSpring" of a physics world needs a "frequency" and a "damping" above 0.` | The option or the property `contactSpring` of a world got a value that is not positive. |
-| `Body transforms need live bodies of this world.` | The list of `world:readTransforms()` or `world:writeTransforms()` holds a body that was destroyed. |
+| `Body transforms need live bodies of this world.` | The list of `world:readTransforms()` or `world:writeTransforms()` holds a body that was removed. |
 | `This list of bodies belongs to another 2D physics world.` | The method `world:readTransforms()` or `world:writeTransforms()` got a list that another world made. |
 | `This 2D body belongs to another 2D physics world.` | A body of another world joined a `BodyList2D`. |
-| `The 2D physics body was destroyed.` | A destroyed body joined a `BodyList2D`. |
+| `The 2D physics body was removed.` | A removed body joined a `BodyList2D`. |
 | `Body transforms take three floats for each body.` | The buffer of `world:readTransforms()` or `world:writeTransforms()` is too short. |
 | `the first position is outside the buffer` | The position `first` of `world:readTransforms()` or `world:writeTransforms()` lies outside the buffer. It comes inside a bad argument error. |
 | `Only a world created with interpolation blends the transforms of its bodies.` | The method `world:readTransforms()` asked for interpolated transforms of a world without `interpolate`. |
@@ -4952,7 +4952,7 @@ Invalid input raises Lua errors with these messages.
 | `The motion of a shape of a 2D physics query must be a vector of finite numbers no longer than two hundred kilometers.` | A shape cast got a motion that is not finite or too long. |
 | `The option "<name>" of <subject> takes the names of categories or whole numbers of 32 bits.` | A `category`, `mask`, `occluders` or `team` is negative, not whole or past 32 bits, where `<subject>` is `a 2D physics filter`, `a 2D physics query`, `a grabber`, `an explosion`, `a 2D sense` or `a 2D noise`. |
 | `No 2D collision category is named "<name>".` and the rest of its sentence | A name that `physics2d.categories` of `haylen.json` lacks. |
-| `The bodies that a 2D physics query ignores must be live bodies of its world.` | The `ignore` of a query filter names a destroyed body or a body of another world. |
+| `The bodies that a 2D physics query ignores must be live bodies of its world.` | The `ignore` of a query filter names a removed body or a body of another world. |
 | `A bouncing ray takes from 0 to 1024 bounces.` | The method `world:bounceRay()` got a bounce count outside 0 to 1024. |
 | `the ray must have an end` | The method `world:bounceRay()` got a ray without end. It comes inside a bad argument error. |
 | `the length must be finite` | The method `world:rayFan()` got an infinite length. It comes inside a bad argument error. |
@@ -4965,7 +4965,7 @@ Invalid input raises Lua errors with these messages.
 | `The rays of a ray batch take five floats for each ray: the origin, the direction and the length.` | The buffer of `batch:writeRays()` holds too few values. |
 | `The hits of a ray batch take six floats for each ray: whether it hit, the distance, the point and the normal.` | The buffer of `batch:readHits()` holds too few values. |
 | `the first position is outside the buffer` | The `first` of `batch:writeRays()` or `batch:readHits()` lies outside the buffer. It comes inside a bad argument error. |
-| `The body was destroyed.` | A destroyed body was used. |
+| `The body was removed.` | A removed body was used. |
 | `The <value> of a 2D body must be a finite number.` | A rotation, an angular velocity, a gravity scale, a torque or an angular impulse of a body is not finite. |
 | `The <value> of a 2D body must be a vector of two finite numbers.` | A position, a linear velocity, a force, an impulse or the point of a push of a body, or the position of a character, holds a part that is not finite. |
 | `A body moves only to another world.` | The method `body:moveToWorld()` got the world the body is in. |
@@ -4981,7 +4981,7 @@ Invalid input raises Lua errors with these messages.
 | `A character needs a strength of zero or more.` | The method `world:addCharacter()` got a negative strength. |
 | `A character needs a slope of zero or more and below half pi radians.` | The method `world:addCharacter()` or the property `character.maxSlopeAngle` got a bad slope. |
 | `A character needs a finite floor distance of zero or more.` | The method `world:addCharacter()` or the property `character.floorDistance` got a bad floor distance. |
-| `The character was destroyed.` | A destroyed character was used. |
+| `The character was removed.` | A removed character was used. |
 | `A physics material needs a finite density, friction, restitution and rolling resistance of zero or more.` | The material options or properties of a body or a child of a compound, or the material options of a rope, ragdoll, vehicle or terrain, are negative or not finite. |
 | `A physics material needs a finite tangent speed.` | A body, a child of a compound or a terrain got a tangent speed that is not finite. |
 | `A one-way direction needs a finite direction that is not zero.` | The property `body.oneWay` or the option `oneWay` got a zero or infinite vector. |
@@ -5012,7 +5012,7 @@ Invalid input raises Lua errors with these messages.
 | `Only polygons and chains have points.` | The property `shape.points` was read on another kind of shape. |
 | `Only chains close into a loop.` | The property `shape.loop` was read on another kind of shape. |
 | `Only compounds have children.` | The property `shape.children` was read on another kind of shape. |
-| `A joint needs live bodies of this world, and two different ones when it has a second body.` | A body of a joint, or an end body of a rope, is destroyed, belongs to another world or is given twice. |
+| `A joint needs live bodies of this world, and two different ones when it has a second body.` | A body of a joint, or an end body of a rope, is removed, belongs to another world or is given twice. |
 | `A filter joint needs a second body.` | The method `world:addJoint()` got a filter joint to the world. |
 | `The friction of a 2D joint must be a finite number of zero or more.` | A joint got a `friction` out of range. |
 | `Only hinges and sliders have a friction.` | The option or the property `friction` went to a joint of another type. |
@@ -5034,14 +5034,14 @@ Invalid input raises Lua errors with these messages.
 | `A motor joint needs a finite angular offset.` | The property `joint.angularOffset` got an angle that is not finite. |
 | `A target joint needs a finite target.` | The property `joint.target` got a target that is not finite. |
 | `Only target joints have a target.` and the other messages that start with `Only` | A joint property was used on a joint type that lacks it, as [Joint2D properties](#joint2d-properties) lists. |
-| `The physics joint was destroyed.` | A destroyed joint was used. |
+| `The physics joint was removed.` | A removed joint was used. |
 | `A rope needs from 1 to 4096 segments, two distinct ends and a positive thickness.` | The function `world:addRope()` or `world:addBridge()` got bad options. |
 | `A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1.` | The function `world:addRagdoll()` got bad options. |
 | `unknown ragdoll part` | The method `ragdoll:body()` or `ragdoll:joint()` got an unknown part name. It comes inside a bad argument error. |
 | `The controls of a vehicle must be finite numbers.` | The property `forward`, `right` or `brake` of a vehicle got a value that is not finite. |
 | `A vehicle needs a chassis and wheels with a size, a suspension travel of zero or more, a negative collision group, a positive acceleration, top speed and brake, air control of zero or more and an anti-roll from 0 to 1.` | The function `world:addVehicle()` got bad options. |
 | `A top-down vehicle needs a size, a front axle ahead of the rear one, positive accelerations, speeds, brake, grip and steering speed, a steering lock and rolling drag of zero or more, and a hand brake grip and high speed lock from 0 to 1.` | The function `world:addTopDownVehicle()` got bad options. |
-| `The vehicle was destroyed.` | A vehicle whose bodies are gone was used. |
+| `The vehicle was removed.` | A vehicle whose bodies are gone was used. |
 | `A grabber needs a finite pick radius of zero or more.` | The function `world:addGrabber()` or the property `grabber.pickRadius` got a negative or infinite radius. |
 | `A grabber needs a finite target.` | The method `grabber:moveTo()` got a target that is not finite. |
 | `A grabber needs a positive "strength", and a "spring" with a positive "frequency" and "damping".` | The function `world:addGrabber()` or a property of the grabber got a value that is not positive. |
@@ -5051,19 +5051,19 @@ Invalid input raises Lua errors with these messages.
 | `A force field needs a density of zero or more.` | The property `field.density` got a negative value. |
 | `A force field needs drags of zero or more.` | The property `field.linearDrag` or `field.angularDrag` got a negative value. |
 | `An exclusion of a force field needs a size above zero on both axes.` | The `exclusions` of a force field hold one without a size. |
-| `An exclusion of a force field moves with a live body of its own world.` | The `body` of an exclusion was destroyed or belongs to another world. |
+| `An exclusion of a force field moves with a live body of its own world.` | The `body` of an exclusion was removed or belongs to another world. |
 | `The app has no audio, so no sound occlusion can follow its voices. Keep the plugin "haylen.audio" in the "engine" section of "haylen.json".` | A sound occlusion is added to an app that removed the audio. |
 | `A 2D sound occlusion ignores only live bodies of its world.` | A body that a sound occlusion ignores is destroyed or of another world. |
 | `A 2D rigid character needs the option "shape", such as "physics2d.newCapsule({0, -12}, {0, 12}, 12)".` | Raised by `world:addRigidCharacter`, as its section explains. |
 | `A 2D rigid character needs a shape with an area, such as a capsule.` | Raised by `world:addRigidCharacter` and `rigidCharacter:switchShape`, as their sections explain. |
 | `The mass of a 2D rigid character must be a finite number above zero, and its friction and gravity scale finite numbers of zero or more.` | Raised by `world:addRigidCharacter`, as its section explains. |
-| `The 2D rigid character was destroyed.` | A rigid character is used after `destroy` or after its body or its world ended. |
-| `The 2D sound occlusion was destroyed.` | A sound occlusion is used after `destroy` or after its world ended. |
-| `The force field was destroyed.` | A destroyed force field was used. |
-| `The terrain was destroyed.` | A destroyed terrain was used. |
-| `The fluid was destroyed.` | A destroyed fluid was used. |
-| `The grabber was destroyed.` | A destroyed grabber was used. |
-| `The tile collision was destroyed.` | A tile collision that ended was used. |
+| `The 2D rigid character was removed.` | A rigid character is used after `remove` or after its body or its world ended. |
+| `The 2D sound occlusion was removed.` | A sound occlusion is used after `remove` or after its world ended. |
+| `The force field was removed.` | A removed force field was used. |
+| `The terrain was removed.` | A removed terrain was used. |
+| `The fluid was removed.` | A removed fluid was used. |
+| `The grabber was removed.` | A removed grabber was used. |
+| `The tile collision was removed.` | A tile collision that ended was used. |
 | `An explosion needs a positive and finite radius and a finite impulse.` | The function `world:explode()` or the method `terrain:explode()` got a radius that is not positive and finite, or an impulse that is not finite. |
 | `A terrain needs at least 2 by 2 samples, a positive cell size and chunk size, and a tolerance of at least zero.` | The function `world:addTerrain()` got bad options. |
 | `The values of a terrain and of the shapes that fill or carve it must be finite numbers.` | An option of `world:addTerrain()`, a circle or a point of a polygon is not finite. |
@@ -5074,8 +5074,8 @@ Invalid input raises Lua errors with these messages.
 | `A fluid needs a positive particle radius, a larger smoothing radius, from 1 to 64 iterations, a viscosity from 0 to 1, and a density, friction, restitution and top speed of zero or more.` | The function `world:addFluid()` got bad options. |
 | `The values of a fluid must be finite numbers.` | An option of `world:addFluid()`, or the position, the velocity or the area of `fluid:spawn()` or `fluid:fill()` is not finite. |
 | `A fluid holds at most 1048576 particles.` | The function `world:addFluid()` got a `maxParticles` above 1048576. |
-| `particles count from 1` | The method `fluid:remove()` got a position below 1. It comes inside a bad argument error. |
-| `The fluid has no such particle.` | The method `fluid:remove()` got a position past the last particle. |
+| `particles count from 1` | The method `fluid:removeParticle` got a position below 1. It comes inside a bad argument error. |
+| `The fluid has no such particle.` | The method `fluid:removeParticle` got a position past the last particle. |
 | `the buffer needs two values for each particle` | The float buffer of `fluid:readPositions()` or `fluid:readVelocities()` is too short. It comes inside a bad argument error. |
 | `The collision property "<name>" of the Tiled layer "<layer>" needs a whole number of 32 bits, from 0 to 4294967295.` | The property `category` or `mask` of a layer of a map of `world:addTileCollision` is not a whole number of 32 bits. |
 | `The collision object <id> of the Tiled map has no usable shape. <reason>` | A collision object of a map of `world:addTileCollision` has no area, such as a rectangle of size zero, or a polyline repeats a point. The number is the one that Tiled shows for the object. |

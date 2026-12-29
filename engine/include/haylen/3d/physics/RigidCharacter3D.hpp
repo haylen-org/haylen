@@ -49,13 +49,13 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
 
     static void describe(core::TypeBuilder<RigidCharacter3D>& type);
 
-    // Takes the body of the character out of the world at once. Destroying a destroyed character does nothing.
-    void destroy() noexcept;
+    // Takes the body of the character out of the world at once. Removing a removed character does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return motion != nullptr;
     }
 
-    // The lifetime of the character, which ends as it is destroyed, for what follows it without owning it.
+    // The lifetime of the character, which ends as it is removed, for what follows it without owning it.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
     }
@@ -65,7 +65,7 @@ class RigidCharacter3D final : public std::enable_shared_from_this<RigidCharacte
         return world;
     }
 
-    // The velocity of the body of the character, in meters per second, which the solver changes as gravity and contacts act on it. Throws `std::logic_error` once the character is destroyed, and `std::invalid_argument` for a velocity that is not finite.
+    // The velocity of the body of the character, in meters per second, which the solver changes as gravity and contacts act on it. Throws `std::logic_error` once the character is removed, and `std::invalid_argument` for a velocity that is not finite.
     [[nodiscard]] math::Vec3 getVelocity() const;
     void setVelocity(math::Vec3 value);
 

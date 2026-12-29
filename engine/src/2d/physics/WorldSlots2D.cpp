@@ -26,7 +26,7 @@ std::uint64_t WorldSlots2D::acquire() {
         return (static_cast<std::uint64_t>(generation) << 32) | index;
     }
 
-    throw std::runtime_error(std::format("The app holds {} live 2D physics worlds, the most at once. Destroy the worlds it no longer steps.", kMaxWorlds));
+    throw std::runtime_error(std::format("The app holds {} live 2D physics worlds, the most at once. Remove the worlds it no longer steps.", kMaxWorlds));
 }
 
 void WorldSlots2D::release(std::uint64_t key) noexcept {

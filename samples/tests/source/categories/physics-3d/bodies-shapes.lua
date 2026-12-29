@@ -119,7 +119,7 @@ end
 function BodiesShapes:remove(index)
     local body = table.remove(self.bodies, index)
     self:forget(body)
-    body:destroy()
+    body:remove()
 end
 
 function BodiesShapes:fixedUpdate(step)

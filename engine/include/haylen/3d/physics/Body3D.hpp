@@ -186,8 +186,8 @@ class Body3D final {
 
     [[nodiscard]] bool isValid() const noexcept;
 
-    // Destroys the body with the joints that hold it. Destroying a destroyed body does nothing. The body of a character or a vehicle goes with its owner, so destroying it, changing its type or changing its shape throws `std::logic_error`.
-    void destroy();
+    // Removes the body with the joints that hold it. Removing a removed body does nothing. The body of a character or a vehicle goes with its owner, so removing it, changing its type or changing its shape throws `std::logic_error`.
+    void remove();
 
     // A static body never moves, a kinematic body moves only as its velocity or `moveTo` says, and a dynamic body moves by every force and contact. Throws `std::invalid_argument` when the shape does not suit the type, as `PhysicsWorld3D::addBody` says.
     [[nodiscard]] Type getType() const;
@@ -328,7 +328,7 @@ class Body3D final {
     // A rotation may be off a length of one by this much.
     static constexpr float kRotationTolerance = 1.0e-3F;
 
-    // Returns the world of a live body. Throws `std::logic_error` once the world or the body is destroyed.
+    // Returns the world of a live body. Throws `std::logic_error` once the world or the body is removed.
     [[nodiscard]] PhysicsWorld3D& checkedWorld() const;
     void requireDynamic(std::string_view action) const;
     void requireOwnBody() const;

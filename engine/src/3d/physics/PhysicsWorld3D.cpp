@@ -405,7 +405,7 @@ void PhysicsWorld3D::setBreakLimits(Simulation3D::JointId id, const BreakLimits&
     }
 }
 
-// A joint that its body took with it leaves the list here, and a joint loaded past a limit is destroyed and recorded once.
+// A joint that its body took with it leaves the list here, and a joint loaded past a limit is removed and recorded once.
 void PhysicsWorld3D::breakJoints() {
     jointBreaks.clear();
     for (std::size_t index = 0; index < breakables.size();) {

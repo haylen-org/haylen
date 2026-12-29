@@ -117,7 +117,7 @@ int Destruction2DBinding::terrainSetSamples(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    // The function of the samples may have destroyed the terrain.
+    // The function of the samples may have removed the terrain.
     checkTerrain(L).setSamples(values);
     return 0;
 }
@@ -268,7 +268,7 @@ int Destruction2DBinding::splitPolygon(lua_State* L) {
 }
 
 void Destruction2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::Terrain2D>>(L).function("destroy", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Terrain2D>::destroy>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Terrain2D>::isValid>).function("sample", &lua::Binding::native<&terrainSample>).function("isSolid", &lua::Binding::native<&terrainIsSolid>).function("fill", &lua::Binding::native<&terrainFill>).function("carve", &lua::Binding::native<&terrainCarve>).function("fillPolygon", &lua::Binding::native<&terrainFillPolygon>).function("carvePolygon", &lua::Binding::native<&terrainCarvePolygon>).function("explode", &lua::Binding::native<&terrainExplode>).function("update", &lua::Binding::native<&terrainUpdate>).function("outlines", &lua::Binding::native<&terrainOutlines>).function("bodies", &lua::Binding::native<&terrainBodies>).property("samples", &lua::Binding::native<&terrainGetSamples>, &lua::Binding::native<&terrainSetSamples>).property("columns", &lua::Binding::native<&terrainColumns>).property("rows", &lua::Binding::native<&terrainRows>).property("cellSize", &lua::Binding::native<&terrainCellSize>).property("bounds", &lua::Binding::native<&terrainBounds>).property("chunkCount", &lua::Binding::native<&terrainChunkCount>).property("dirtyChunkCount", &lua::Binding::native<&terrainDirtyChunkCount>).install();
+    lua::ClassBuilder<lua::physics::SharedHelper<haylen::physics2d::PhysicsWorld2D, haylen::physics2d::Terrain2D>>(L).function("remove", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Terrain2D>::remove>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::Terrain2D>::isValid>).function("sample", &lua::Binding::native<&terrainSample>).function("isSolid", &lua::Binding::native<&terrainIsSolid>).function("fill", &lua::Binding::native<&terrainFill>).function("carve", &lua::Binding::native<&terrainCarve>).function("fillPolygon", &lua::Binding::native<&terrainFillPolygon>).function("carvePolygon", &lua::Binding::native<&terrainCarvePolygon>).function("explode", &lua::Binding::native<&terrainExplode>).function("update", &lua::Binding::native<&terrainUpdate>).function("outlines", &lua::Binding::native<&terrainOutlines>).function("bodies", &lua::Binding::native<&terrainBodies>).property("samples", &lua::Binding::native<&terrainGetSamples>, &lua::Binding::native<&terrainSetSamples>).property("columns", &lua::Binding::native<&terrainColumns>).property("rows", &lua::Binding::native<&terrainRows>).property("cellSize", &lua::Binding::native<&terrainCellSize>).property("bounds", &lua::Binding::native<&terrainBounds>).property("chunkCount", &lua::Binding::native<&terrainChunkCount>).property("dirtyChunkCount", &lua::Binding::native<&terrainDirtyChunkCount>).install();
 }
 
 void Destruction2DBinding::addFunctions(lua_State* L) {

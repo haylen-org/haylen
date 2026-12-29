@@ -29,7 +29,7 @@ Character3D& Character3DBinding::check(lua_State* L) {
     }
 
     if (!scripted.helper->isValid()) {
-        throw std::runtime_error("The 3D character was destroyed.");
+        throw std::runtime_error("The 3D character was removed.");
     }
 
     return *scripted.helper;
@@ -105,8 +105,8 @@ int Character3DBinding::update(lua_State* L) {
     return 0;
 }
 
-int Character3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedCharacter>(L, 1).helper->destroy();
+int Character3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedCharacter>(L, 1).helper->remove();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
@@ -211,7 +211,7 @@ int Character3DBinding::setMask(lua_State* L) {
 
 void Character3DBinding::install(lua_State* L) {
     using haylen::math::Vec3;
-    lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("update", &lua::Binding::native<&update>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).property("stepHeight", &lua::Binding::native<&getOption<&Options::stepHeight>>, &lua::Binding::native<&setOption<&Options::stepHeight, float>>).property("floorDistance", &lua::Binding::native<&getOption<&Options::floorDistance>>, &lua::Binding::native<&setOption<&Options::floorDistance, float>>).property("mass", &lua::Binding::native<&getOption<&Options::mass>>, &lua::Binding::native<&setOption<&Options::mass, float>>).property("strength", &lua::Binding::native<&getOption<&Options::strength>>, &lua::Binding::native<&setOption<&Options::strength, float>>).property("recoverySpeed", &lua::Binding::native<&getOption<&Options::recoverySpeed>>, &lua::Binding::native<&setOption<&Options::recoverySpeed, float>>).property("padding", &lua::Binding::native<&getOption<&Options::padding>>).property("predictiveDistance", &lua::Binding::native<&getOption<&Options::predictiveDistance>>).property("gravity", &lua::Binding::native<&getOption<&Options::gravity>>, &lua::Binding::native<&setOption<&Options::gravity, bool>>).property("enabled", &lua::Binding::native<&getOption<&Options::enabled>>, &lua::Binding::native<&setOption<&Options::enabled, bool>>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedCharacter>>).install();
+    lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("update", &lua::Binding::native<&update>).function("ground", &lua::Binding::native<&ground>).function("remove", &lua::Binding::native<&remove>).property("valid", &lua::Binding::native<&isValid>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).property("stepHeight", &lua::Binding::native<&getOption<&Options::stepHeight>>, &lua::Binding::native<&setOption<&Options::stepHeight, float>>).property("floorDistance", &lua::Binding::native<&getOption<&Options::floorDistance>>, &lua::Binding::native<&setOption<&Options::floorDistance, float>>).property("mass", &lua::Binding::native<&getOption<&Options::mass>>, &lua::Binding::native<&setOption<&Options::mass, float>>).property("strength", &lua::Binding::native<&getOption<&Options::strength>>, &lua::Binding::native<&setOption<&Options::strength, float>>).property("recoverySpeed", &lua::Binding::native<&getOption<&Options::recoverySpeed>>, &lua::Binding::native<&setOption<&Options::recoverySpeed, float>>).property("padding", &lua::Binding::native<&getOption<&Options::padding>>).property("predictiveDistance", &lua::Binding::native<&getOption<&Options::predictiveDistance>>).property("gravity", &lua::Binding::native<&getOption<&Options::gravity>>, &lua::Binding::native<&setOption<&Options::gravity, bool>>).property("enabled", &lua::Binding::native<&getOption<&Options::enabled>>, &lua::Binding::native<&setOption<&Options::enabled, bool>>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedCharacter>>).install();
     lua::physics::HelperObjects<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::Character3D, Vehicle3DBinding>::add(L);
 }
 

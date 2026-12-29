@@ -48,8 +48,8 @@ TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     const audio::Mixer::VoiceId open = playAt({20.0F, 0.0F, 0.0F});
 
     SoundOcclusion3D occlusion(world, client, {.direct = 0.8F, .reverb = 0.4F, .smoothing = 0.0F});
-    occlusion.add(hidden);
-    occlusion.add(open);
+    occlusion.addVoice(hidden);
+    occlusion.addVoice(open);
     run(world, 1);
     EXPECT_FLOAT_EQ(occlusion.getBlocked(hidden), 1.0F);
     EXPECT_FLOAT_EQ(mixer.getOcclusion(hidden).direct, 0.8F);
@@ -62,7 +62,7 @@ TEST_F(SoundOcclusion3DTest, MufflesAVoiceThatAWallHidesFromTheListener) {
     EXPECT_EQ(mixer.getOcclusion(hidden).direct, 0.0F);
 
     // The occlusion still takes a change once a body that it ignores left.
-    slab.destroy();
+    slab.remove();
     occlusion.setOptions({.direct = 0.5F, .ignore = {slab}});
     EXPECT_TRUE(occlusion.getOptions().ignore.empty());
 }
@@ -73,7 +73,7 @@ TEST_F(SoundOcclusion3DTest, SmoothsTheChangeOverTime) {
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
 
     SoundOcclusion3D occlusion(world, client, {.smoothing = 0.5F});
-    occlusion.add(hidden);
+    occlusion.addVoice(hidden);
     run(world, 1);
     const float first = occlusion.getBlocked(hidden);
     EXPECT_GT(first, 0.0F);
@@ -90,8 +90,8 @@ TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     const audio::Mixer::VoiceId ending = playAt({0.0F, 1.0F, -4.0F});
 
     SoundOcclusion3D occlusion(world, client, {.smoothing = 0.0F});
-    occlusion.add(hidden);
-    occlusion.add(ending);
+    occlusion.addVoice(hidden);
+    occlusion.addVoice(ending);
     run(world, 1);
     ASSERT_EQ(occlusion.size(), 2U);
 
@@ -99,16 +99,16 @@ TEST_F(SoundOcclusion3DTest, LetsAVoiceGoWhenItEndsOrLeaves) {
     mixer.update(0.1F);
     ASSERT_FALSE(mixer.isActive(ending));
     run(world, 1);
-    EXPECT_FALSE(occlusion.has(ending));
+    EXPECT_FALSE(occlusion.hasVoice(ending));
 
-    occlusion.remove(hidden);
+    occlusion.removeVoice(hidden);
     EXPECT_EQ(mixer.getOcclusion(hidden).direct, 0.0F);
 
-    occlusion.add(hidden);
+    occlusion.addVoice(hidden);
     run(world, 1);
-    occlusion.destroy();
+    occlusion.remove();
     EXPECT_EQ(mixer.getOcclusion(hidden).direct, 0.0F);
-    EXPECT_THROW(occlusion.add(hidden), std::logic_error);
+    EXPECT_THROW(occlusion.addVoice(hidden), std::logic_error);
 }
 
 // A voice may play on after the scene whose wall hid it, and nothing hides it any more.
@@ -117,7 +117,7 @@ TEST_F(SoundOcclusion3DTest, OpensItsVoicesWhenTheWorldEnds) {
     world.addBody({.type = Body3D::Type::Static, .shape = wall, .position = {0.0F, 0.0F, -2.0F}});
     const audio::Mixer::VoiceId hidden = playAt({0.0F, 0.0F, -4.0F});
     SoundOcclusion3D occlusion(world, client, {.smoothing = 0.0F});
-    occlusion.add(hidden);
+    occlusion.addVoice(hidden);
     run(world, 1);
     ASSERT_GT(mixer.getOcclusion(hidden).direct, 0.0F);
 
@@ -128,7 +128,7 @@ TEST_F(SoundOcclusion3DTest, OpensItsVoicesWhenTheWorldEnds) {
 TEST_F(SoundOcclusion3DTest, RefusesVoicesOutsideTheWorldAndOptionsOutOfRange) {
     SoundOcclusion3D occlusion(world, client, {});
     const audio::Mixer::VoiceId flat = mixer.play(audio::Sound::fromSamples(std::vector<float>(kRate, 0.5F), 1, kRate), {.loop = true});
-    EXPECT_THROW(occlusion.add(flat), std::invalid_argument);
+    EXPECT_THROW(occlusion.addVoice(flat), std::invalid_argument);
     EXPECT_THROW(occlusion.setOptions({.direct = 2.0F}), std::invalid_argument);
     EXPECT_THROW(occlusion.setOptions({.spread = -1.0F}), std::invalid_argument);
     EXPECT_THROW(SoundOcclusion3D(world, client, {.smoothing = -1.0F}), std::invalid_argument);

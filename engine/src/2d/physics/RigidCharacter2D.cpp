@@ -38,16 +38,16 @@ RigidCharacter2D::RigidCharacter2D(PhysicsWorld2D& owner, const Options& setting
     setMaxSlopeAngle(settings.maxSlopeAngle);
     body = world.addBody({.type = Body2D::Type::Dynamic, .shape = settings.shape, .material = {.friction = settings.friction}, .filter = settings.filter, .position = settings.position, .gravityScale = settings.gravityScale, .locks = {.rotation = true}});
     body.setMass(settings.mass);
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     world.addHelper(*this);
     world.rigidCharacters.push_back(this);
 }
 
 RigidCharacter2D::~RigidCharacter2D() {
-    destroy();
+    remove();
 }
 
-void RigidCharacter2D::destroy() {
+void RigidCharacter2D::remove() {
     if (lifetime.isEnded()) {
         return;
     }
@@ -57,7 +57,7 @@ void RigidCharacter2D::destroy() {
     std::erase(world.rigidCharacters, this);
     world.removeHelper(*this);
     ending.disconnect();
-    body.destroy();
+    body.remove();
     lifetime.end();
 }
 
@@ -70,7 +70,7 @@ void RigidCharacter2D::checkShape(const std::shared_ptr<const CollisionShape2D>&
 
 Body2D RigidCharacter2D::requireBody() const {
     if (!body.isValid()) {
-        throw std::logic_error("The 2D rigid character was destroyed.");
+        throw std::logic_error("The 2D rigid character was removed.");
     }
 
     return body;

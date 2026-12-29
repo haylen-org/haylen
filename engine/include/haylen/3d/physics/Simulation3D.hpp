@@ -262,7 +262,7 @@ class Simulation3D {
     virtual void removeChild(BodyId id, std::size_t index) = 0;
     virtual void setChildTransform(BodyId id, std::size_t index, const Body3D::Transform& value) = 0;
 
-    // Makes a joint of options that the world checked, between the first body and the second one or the world, whose `joints` the world checked to be live joints of the right types. A body that is destroyed takes its joints with it.
+    // Makes a joint of options that the world checked, between the first body and the second one or the world, whose `joints` the world checked to be live joints of the right types. A body that is removed takes its joints with it.
     [[nodiscard]] virtual JointId addJoint(Joint3D::Type type, BodyId first, std::optional<BodyId> second, const Joint3D::Options& options) = 0;
 
     // A gear and a rack and pinion go with the first of the joints they follow.
@@ -299,7 +299,7 @@ class Simulation3D {
     // Makes the motion of a rigid character of options that the character checked, a dynamic body of the simulation with its rotation locked.
     [[nodiscard]] virtual std::unique_ptr<RigidCharacterMotion3D> createRigidCharacter(const RigidCharacter3D::Options& options) = 0;
 
-    // Makes the motion of a wheeled vehicle of options that the vehicle checked on the chassis, a dynamic body of the simulation, which then belongs to the vehicle. The world destroys the chassis once the motion is gone.
+    // Makes the motion of a wheeled vehicle of options that the vehicle checked on the chassis, a dynamic body of the simulation, which then belongs to the vehicle. The world removes the chassis once the motion is gone.
     [[nodiscard]] virtual std::unique_ptr<WheeledVehicleMotion3D> createWheeledVehicle(BodyId chassis, const WheeledVehicle3D::Options& options) = 0;
 
     // Makes the motion of a tracked vehicle of options that the vehicle checked on the chassis, as `createWheeledVehicle` does.

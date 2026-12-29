@@ -26,10 +26,10 @@ Fracture3D::Fracture3D(PhysicsWorld3D& owner, const Options& settings) : world(o
 }
 
 Fracture3D::~Fracture3D() {
-    destroy();
+    remove();
 }
 
-void Fracture3D::destroy() noexcept {
+void Fracture3D::remove() noexcept {
     destroyed = true;
     hook.disconnect();
     entries.clear();
@@ -73,7 +73,7 @@ void Fracture3D::checkCuttable(const CollisionShape3D& shape) {
     throw std::invalid_argument(std::format("A body breaks into cut pieces only with a solid convex shape, and a shape of the kind \"{}\" is not one. Give the body its pieces, such as those of \"haylen app bake fracture\".", core::EnumNames<CollisionShape3D::Kind>::name(shape.getKind())));
 }
 
-void Fracture3D::add(const Body3D& body, Breakable breakable) {
+void Fracture3D::addBody(const Body3D& body, Breakable breakable) {
     if (body.getWorldKey() != world.getKey() || !body.isValid() || body.getType() != Body3D::Type::Dynamic) {
         throw std::invalid_argument("A 3D fracture breaks live dynamic bodies of its own world.");
     }
@@ -114,11 +114,11 @@ void Fracture3D::add(const Body3D& body, Breakable breakable) {
     entries.push_back({.body = body, .breakable = std::move(breakable)});
 }
 
-void Fracture3D::remove(const Body3D& body) noexcept {
+void Fracture3D::removeBody(const Body3D& body) noexcept {
     std::erase_if(entries, [&body](const Entry& entry) { return entry.body == body; });
 }
 
-bool Fracture3D::contains(const Body3D& body) const noexcept {
+bool Fracture3D::hasBody(const Body3D& body) const noexcept {
     return find(body).has_value();
 }
 
@@ -141,7 +141,7 @@ std::vector<Body3D> Fracture3D::shatter(const Body3D& body, math::Vec3 point) {
     return breaks.back().pieces;
 }
 
-// The energy of a hit is the kinetic energy that the closing speed carries for the two masses together, the mass of a body alone against a static or kinematic body. Each body breaks once, by its strongest hit. A hook of the step that ran before may have destroyed a body of a hit, which has no mass left to read.
+// The energy of a hit is the kinetic energy that the closing speed carries for the two masses together, the mass of a body alone against a static or kinematic body. Each body breaks once, by its strongest hit. A hook of the step that ran before may have removed a body of a hit, which has no mass left to read.
 void Fracture3D::update(float deltaSeconds) {
     breaks.clear();
     entries.erase(std::remove_if(entries.begin(), entries.end(), [](const Entry& entry) { return !entry.body.isValid(); }), entries.end());
@@ -231,14 +231,14 @@ void Fracture3D::breakAt(std::size_t entry, math::Vec3 point, float energy) {
         }
     } catch (...) {
         for (Body3D& piece : broken.pieces) {
-            piece.destroy();
+            piece.remove();
         }
 
         throw;
     }
 
     entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(entry));
-    body.destroy();
+    body.remove();
     for (const Body3D& piece : broken.pieces) {
         pieces.push_back({.body = piece});
     }
@@ -250,13 +250,13 @@ void Fracture3D::ageAndTrim(float deltaSeconds) {
     for (LivePiece& piece : pieces) {
         piece.age += deltaSeconds;
         if (piece.body.isValid() && piece.age >= options.pieceLifetime) {
-            piece.body.destroy();
+            piece.body.remove();
         }
     }
 
     std::erase_if(pieces, [](const LivePiece& piece) { return !piece.body.isValid(); });
     while (pieces.size() > options.maxPieces) {
-        pieces.front().body.destroy();
+        pieces.front().body.remove();
         pieces.erase(pieces.begin());
     }
 }

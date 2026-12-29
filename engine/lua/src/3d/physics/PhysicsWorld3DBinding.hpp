@@ -48,7 +48,7 @@ class PhysicsWorld3DBinding final {
     // Gives the Lua world object at the index its state table, which keeps the data of its bodies.
     static void resetState(lua_State* L, int index);
 
-    // Returns the live world of the first argument, and raises an error once it was destroyed.
+    // Returns the live world of the first argument, and raises an error once it was removed.
     [[nodiscard]] static haylen::physics3d::PhysicsWorld3D& check(lua_State* L);
 
     // Drops the data of the bodies that the world at the index saw go, and ends the helpers and the senses that cannot act without them. A body ends through its `destroy`, and also with its owner, in a fracture or in C++, so every step calls it too.

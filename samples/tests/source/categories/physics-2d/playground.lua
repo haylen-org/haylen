@@ -157,7 +157,7 @@ function Playground:shoot()
     self.shots[#self.shots + 1] = ball
     -- The oldest shots leave, so a long stream of them never fills the room.
     if #self.shots > 30 then
-        table.remove(self.shots, 1):destroy()
+        table.remove(self.shots, 1):remove()
     end
 end
 

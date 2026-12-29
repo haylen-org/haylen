@@ -143,7 +143,7 @@ function Planets:removeShip(index)
             break
         end
     end
-    ship:destroy()
+    ship:remove()
 end
 
 -- A press marks where the ship starts and the release launches it, faster the farther the pointer went, unless the start lies inside a planet.

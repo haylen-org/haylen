@@ -46,17 +46,17 @@ Character3D::Character3D(PhysicsWorld3D& owner, Options settings) : world(owner)
     }
 
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { update(deltaSeconds); });
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     world.characters.push_back(this);
     world.addHelper(*this);
 }
 
 Character3D::~Character3D() {
-    destroy();
+    remove();
 }
 
 // The body leaves the count of the world before the motion takes it out of the simulation.
-void Character3D::destroy() noexcept {
+void Character3D::remove() noexcept {
     if (motion == nullptr) {
         return;
     }
@@ -96,7 +96,7 @@ void Character3D::check(const Options& value) const {
 
 void Character3D::requireLive() const {
     if (motion == nullptr) {
-        throw std::logic_error("The 3D character was destroyed.");
+        throw std::logic_error("The 3D character was removed.");
     }
 }
 

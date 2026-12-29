@@ -17,7 +17,7 @@ class Hearing2D;
 class Sight2D;
 class PhysicsWorld2D;
 
-// The senses of the agents of one 2D world, which look and listen after every step of the world in C++ and publish what they find into the perception of each agent, in world units. Every sight finds the bodies in reach of its eye with the broad phase and casts its rays of line of sight, and the sights of a step spread over the job system of the world. Every hearing hears the noises reported since the step before within its range and theirs. Then each perception that a sense ever published into updates once with the time of the step while somebody uses it, on the first senses that it serves, so its events are ready when the step returns and a target is lost once its last sense ended too. Positions reach the perceptions with a z of 0. The senses act every step of their world until they are destroyed or their world ends, and must go before their world, and their sights and hearings before them.
+// The senses of the agents of one 2D world, which look and listen after every step of the world in C++ and publish what they find into the perception of each agent, in world units. Every sight finds the bodies in reach of its eye with the broad phase and casts its rays of line of sight, and the sights of a step spread over the job system of the world. Every hearing hears the noises reported since the step before within its range and theirs. Then each perception that a sense ever published into updates once with the time of the step while somebody uses it, on the first senses that it serves, so its events are ready when the step returns and a target is lost once its last sense ended too. Positions reach the perceptions with a z of 0. The senses act every step of their world until they are removed or their world ends, and must go before their world, and their sights and hearings before them.
 class Senses2D final {
   public:
     // A noise heard as far as `range` world units, where it fades to nothing, as loud as `loudness` from 0 to 1 at its position. The body that made it is the target its hearers perceive, and its team is the category of the first shape of that body unless `team` names one. A noise without a body is perceived as the target `ai::Perception::kUnknownTarget`, and a noise without a team reaches every hearing.
@@ -36,8 +36,8 @@ class Senses2D final {
     Senses2D(const Senses2D&) = delete;
     Senses2D& operator=(const Senses2D&) = delete;
 
-    // Stops the senses at once, before the object goes, as the end of their world does, and loses the targets in view in their perceptions. Destroying destroyed senses does nothing.
-    void destroy() noexcept;
+    // Stops the senses at once, before the object goes, as the end of their world does, and loses the targets in view in their perceptions. Destroying removed senses does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return !destroyed;
     }

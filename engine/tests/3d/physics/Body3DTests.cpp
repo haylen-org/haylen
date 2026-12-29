@@ -265,7 +265,7 @@ TEST_F(PhysicsBody3DTest, LeavesABodyThatIsNotEnabledStillWhateverPushesOrHoldsI
     EXPECT_NEAR(hanging.getPosition().y, 8.0F - 0.5F * math::Math::kStandardGravity * 0.25F, 0.1F);
     EXPECT_EQ(rope.getLoad().force, 0.0F);
 
-    rope.destroy();
+    rope.remove();
     EXPECT_FALSE(stored.isAwake());
     stored.setEnabled(true);
     run(world, 30);
@@ -276,7 +276,7 @@ TEST_F(PhysicsBody3DTest, LeavesABodyThatIsNotEnabledStillWhateverPushesOrHoldsI
 TEST_F(PhysicsBody3DTest, WakesWhatRestsOnABodyThatStopsHoldingIt) {
     // clang-format off
     const std::array<void (*)(Body3D&, const std::shared_ptr<const CollisionShape3D>&), 6> changes{
-        [](Body3D& shelf, const auto&) { shelf.destroy(); },
+        [](Body3D& shelf, const auto&) { shelf.remove(); },
         [](Body3D& shelf, const auto&) { shelf.setEnabled(false); },
         [](Body3D& shelf, const auto&) { shelf.setPosition({0.0F, -5.0F, 0.0F}); },
         [](Body3D& shelf, const auto&) { shelf.setFilter({.mask = 0}); },
@@ -484,9 +484,9 @@ TEST_F(PhysicsBody3DTest, TurnsItsHandlesInvalidOnceTheBodyOrItsWorldGoes) {
     Body3D body = world->addBody({.shape = ball});
     const Body3D kept = world->addBody({.shape = ball});
     EXPECT_TRUE(body.isValid());
-    body.destroy();
+    body.remove();
     EXPECT_FALSE(body.isValid());
-    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(body.getPosition()); }), "The 3D physics body was destroyed.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(body.getPosition()); }), "The 3D physics body was removed.");
 
     const Body3D reused = world->addBody({.shape = ball});
     EXPECT_EQ(reused.getId() & 0x7FFFFFU, body.getId() & 0x7FFFFFU);
@@ -497,7 +497,7 @@ TEST_F(PhysicsBody3DTest, TurnsItsHandlesInvalidOnceTheBodyOrItsWorldGoes) {
     EXPECT_FALSE(kept.isValid());
     EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(kept.getPosition()); }), "The 3D physics world of the body was destroyed.");
 
-    // A world made after the destroyed one may take its slot, and the handles of the old world stay invalid.
+    // A world made after the removed one may take its slot, and the handles of the old world stay invalid.
     world.reset();
     PhysicsWorld3D next({}, backend);
     const Body3D fresh = next.addBody({.shape = ball});

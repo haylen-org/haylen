@@ -12,9 +12,9 @@ Fracture.panes = 2
 Fracture.code = [[
 local fracture = world:addFracture({maxPieces = 120, pieceLifetime = 3.5})
 -- Pieces made ahead of time, such as those of "haylen app bake fracture".
-fracture:add(slab, {energy = 400, pieces = physics3d.splitVoronoi(shape, 10)})
+fracture:addBody(slab, {energy = 400, pieces = physics3d.splitVoronoi(shape, 10)})
 -- Or pieces cut through the point of the hit.
-fracture:add(other, {energy = 400, cuts = 3})]]
+fracture:addBody(other, {energy = 400, cuts = 3})]]
 
 -- A ball falls every few seconds, and the slab of its world comes back for the next one once the pieces of the last one lived their time, so a new slab never lands in old pieces.
 Fracture.period = 5
@@ -51,15 +51,15 @@ function Fracture:drop()
     for index, half in ipairs(self.halves) do
         if half.slab and half.slab.valid then
             self:forget(half.slab)
-            half.slab:destroy()
+            half.slab:remove()
         end
         if half.falling and half.falling.valid then
             self:forget(half.falling)
-            half.falling:destroy()
+            half.falling:remove()
         end
         half.slab = half.world:addBody({shape = self.slabShape, position = {0, 1.15, 0}})
         self:show(half.slab, {pane = half.pane})
-        half.fracture:add(half.slab, index == 1 and {energy = 400, pieces = self.cells} or {energy = 400, cuts = 3})
+        half.fracture:addBody(half.slab, index == 1 and {energy = 400, pieces = self.cells} or {energy = 400, cuts = 3})
         half.falling = half.world:addBody({shape = self.heavyBall, position = {0.3, 4.5, 0.1}})
         self:show(half.falling, {pane = half.pane, color = 'accent'})
     end

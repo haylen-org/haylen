@@ -416,7 +416,7 @@ function Robot:vanish()
     self.agent = nil
     self.topSpeed = nil
     self.memory:clear()
-    self.body:destroy()
+    self.body:remove()
 end
 
 function Robot:update(dt)

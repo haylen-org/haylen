@@ -18,7 +18,7 @@ TEST(PhysicsFracture3DTest, BreaksACrateThatFallsHardIntoPiecesThatKeepItsMass) 
         crate = world:addBody({shape = physics3d.newBox({0.6, 0.6, 0.6}), position = {0, 6, 0}})
         mass = crate.mass
         fracture = world:addFracture({maxPieces = 64, pieceLifetime = 30, seed = 5})
-        fracture:add(crate, {energy = 50, cuts = 3})
+        fracture:addBody(crate, {energy = 50, cuts = 3})
         broken = nil
         for step = 1, 120 do
             world:step(1 / 60)
@@ -47,16 +47,16 @@ TEST(PhysicsFracture3DTest, CutsAndSplitsShapesIntoPiecesThatShatterUses) {
         for _, piece in ipairs(cells) do volume = volume + piece.shape.volume end
         body = world:addBody({shape = crate, position = {0, 2, 0}})
         fracture = world:addFracture()
-        fracture:add(body, {pieces = cells})
+        fracture:addBody(body, {pieces = cells})
         pieces = fracture:shatter(body, {0, 2, 0})
     )");
     // clang-format on
 
     EXPECT_EQ(fixture.lua("return tostring(#cut >= 2) .. ' ' .. tostring(math.abs(volume - 1) < 0.02) .. ' ' .. tostring(#pieces == #cells)"), "true true true");
-    EXPECT_EQ(fixture.lua("return tostring(body.valid) .. ' ' .. tostring(fracture:contains(pieces[1]))"), "false false");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(fracture.add, fracture, pieces[1], {energy = 0}) return message:match('The.*')"), "The \"energy\" that breaks a body must be a finite number of joules above zero.");
+    EXPECT_EQ(fixture.lua("return tostring(body.valid) .. ' ' .. tostring(fracture:hasBody(pieces[1]))"), "false false");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(fracture.addBody, fracture, pieces[1], {energy = 0}) return message:match('The.*')"), "The \"energy\" that breaks a body must be a finite number of joules above zero.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addFracture, world, {pieces = 3}) return message:match('Unknown.*')"), "Unknown option \"pieces\".");
-    EXPECT_EQ(fixture.lua("fracture:destroy() return tostring(fracture.valid)"), "false");
+    EXPECT_EQ(fixture.lua("fracture:remove() return tostring(fracture.valid)"), "false");
 }
 
 } // namespace haylen::lua::physics3d

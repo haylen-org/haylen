@@ -35,7 +35,7 @@ Terrain2D::Terrain2D(PhysicsWorld2D& owner, const Options& settings) : world(own
 
 Terrain2D::~Terrain2D() {
     for (Chunk& chunk : chunks) {
-        chunk.body.destroy();
+        chunk.body.remove();
     }
 }
 
@@ -246,7 +246,7 @@ void Terrain2D::rebuild(std::size_t index) {
 
     chunk.dirty = false;
     if (chunk.outlines.empty()) {
-        chunk.body.destroy();
+        chunk.body.remove();
         return;
     }
 

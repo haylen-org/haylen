@@ -64,7 +64,7 @@ TEST(PhysicsVehicle3DTest, DrivesACarAndReportsItsWheels) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{lateralFriction = {{0.1, 1}, {0.05, 1.2}}}}}) return message:match('The \"long.*')"), "The \"longitudinalFriction\" and \"lateralFriction\" of a wheel of a 3D vehicle are curves of at least one point, each a slip and a friction of zero or more, whose slips grow from each point to the next.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1})}) return message:match('A 3D vehicle.*')"), "A 3D vehicle needs the option \"wheels\", a list of wheel tables such as {position = {0.8, -0.2, -1.4}}.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addWheeledVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{}, {position = {1, 0, 0}}}}) return message:match('A 3D vehicle.*')"), "A 3D vehicle needs at least one differential, each with a \"ratio\" above zero, a \"leftRightSplit\" from 0 to 1, a \"limitedSlipRatio\" above 1 and an \"engineTorqueRatio\" of zero or more, and the \"engineTorqueRatio\" values of its differentials, their shares of the engine, must add up to 1.");
-    EXPECT_EQ(fixture.lua("car:destroy() return tostring(car.valid)"), "false");
+    EXPECT_EQ(fixture.lua("car:remove() return tostring(car.valid)"), "false");
 }
 
 // The tank turns on the spot from rest with its tracks running opposite ways, then drives straight with both running forward.
@@ -110,7 +110,7 @@ TEST(PhysicsVehicle3DTest, DrivesATankOnItsTracksAndTurnsItOnTheSpot) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() tank.leftRatio = 0 end) return message:match('The \"forward\".*')"), "The \"forward\" input of a 3D tracked vehicle goes from -1 to 1, its \"leftRatio\" and \"rightRatio\" from -1 to 1 without 0, and its \"brake\" from 0 to 1.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addTrackedVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{}}, leftTrack = {wheels = {1}}}) return message:match('A 3D tracked.*')"), "A 3D tracked vehicle needs the options \"leftTrack\" and \"rightTrack\", tables of \"wheels\", the places of the wheels of the track in the list of wheels, and \"drivenWheel\", the place of the wheel that the engine turns, such as {wheels = {1, 2, 3}, drivenWheel = 3}.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addTrackedVehicle, world, {shape = physics3d.newBox({1, 1, 1}), wheels = {{lateralFriction = 1, spokes = 3}}}) return message:match('Unknown.*')"), "Unknown option \"spokes\".");
-    EXPECT_EQ(fixture.lua("tank:destroy() return string.format('%s %d', tostring(tank.valid), world.bodyCount)"), "false 1");
+    EXPECT_EQ(fixture.lua("tank:remove() return string.format('%s %d', tostring(tank.valid), world.bodyCount)"), "false 1");
 }
 
 TEST(PhysicsVehicle3DTest, SailsABoatOnWater) {
@@ -142,7 +142,7 @@ TEST(PhysicsVehicle3DTest, SailsABoatOnWater) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() boat.right = 2 end) return message:match('The \"forward\".*')"), "The \"forward\" and \"right\" inputs of a 3D boat go from -1 to 1.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addBoat, world, {body = hull}) return message:match('A 3D boat.*')"), "A 3D boat needs the options \"body\", the dynamic body of its hull, and \"water\", a force field of the kind \"buoyancy\" that it floats on.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addBoat, world, {body = hull, water = lake, sails = 2}) return message:match('Unknown.*')"), "Unknown option \"sails\".");
-    EXPECT_EQ(fixture.lua("boat:destroy() local ok, message = pcall(function() return boat.forward end) return string.format('%s %s', tostring(boat.valid), message:match('The 3D boat.*'))"), "false The 3D boat was destroyed.");
+    EXPECT_EQ(fixture.lua("boat:remove() local ok, message = pcall(function() return boat.forward end) return string.format('%s %s', tostring(boat.valid), message:match('The 3D boat.*'))"), "false The 3D boat was removed.");
 }
 
 // A plugin drives the car that the script made, and the script drives the car that the plugin made and handed over, whose object is the same each time and hands out its chassis. The car leaves with the owner of the plugin, whatever the script still holds.
@@ -209,7 +209,7 @@ TEST(PhysicsVehicle3DTest, OutlivesTheEndOfItsWorld) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return string.format('%s %s', tostring(car.valid), tostring(hero.valid))"), "false false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return car.rpm end) return message:match('The 3D physics.*')"), "The 3D physics world of the vehicle was destroyed.");
-    EXPECT_EQ(fixture.lua("car:destroy() car = nil hero = nil collectgarbage() collectgarbage() return 'freed'"), "freed");
+    EXPECT_EQ(fixture.lua("car:remove() car = nil hero = nil collectgarbage() collectgarbage() return 'freed'"), "freed");
 }
 
 } // namespace haylen::lua::physics3d

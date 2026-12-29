@@ -114,7 +114,7 @@ TEST_F(PhysicsGltf3DTest, MakesTheBodiesOfTheNodesWithTheirShapesMaterialsAndFil
     EXPECT_NEAR(physics.findBody(9)->getShape()->getBounds().max.x, 2.0F, 1.0e-4F);
     EXPECT_FALSE(physics.findBody(3));
 
-    physics.destroy();
+    physics.remove();
     EXPECT_FALSE(physics.isValid());
     EXPECT_FALSE(ball.isValid());
     EXPECT_EQ(world.getStats().bodies, 0);

@@ -107,7 +107,7 @@ TEST_F(JointRuntime2DTest, FrictionHoldsAJointBesideItsSpring) {
         run(space, 3.0F);
         EXPECT_NEAR(reached(), 0.0F, 0.02F * std::abs(away));
         EXPECT_THROW(joint.setFriction(-1.0F), std::invalid_argument);
-        lever.destroy();
+        lever.remove();
     }
 
     const Body2D wheel = space.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{10.0F})});
@@ -173,7 +173,7 @@ TEST_F(JointRuntime2DTest, JointsBreakAboveTheirBreakForce) {
 
     Joint2D endless = world.addJoint(Joint2D::Type::Fixed, shelf, std::nullopt, {.breakForce = std::numeric_limits<float>::infinity()});
     EXPECT_FALSE(endless.getBreakForce().has_value());
-    endless.destroy();
+    endless.remove();
     simulate(2.0F);
     EXPECT_TRUE(glue.isValid());
     EXPECT_NEAR(glue.getLoad().force, weight, weight * 0.05F);
@@ -261,7 +261,7 @@ TEST_F(JointRuntime2DTest, MotorsWithoutABoundStopAtTheLimits) {
         EXPECT_GT(read(joint), *options.upper - speed * 0.51F);
         run(space, 0.5F);
         EXPECT_NEAR(read(joint), *options.upper - speed * 0.5F, speed * 0.001F);
-        body.destroy();
+        body.remove();
     }
 }
 

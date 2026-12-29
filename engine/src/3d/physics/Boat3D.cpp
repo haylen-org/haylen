@@ -24,10 +24,10 @@ Boat3D::Boat3D(PhysicsWorld3D& owner, const ForceField3D& field, const Options& 
 }
 
 Boat3D::~Boat3D() {
-    destroy();
+    remove();
 }
 
-void Boat3D::destroy() noexcept {
+void Boat3D::remove() noexcept {
     destroyed = true;
     world.removeHelper(*this);
     hook.disconnect();
@@ -57,7 +57,7 @@ void Boat3D::check() const {
 
 void Boat3D::requireLive() const {
     if (destroyed) {
-        throw std::logic_error("The 3D boat was destroyed.");
+        throw std::logic_error("The 3D boat was removed.");
     }
 }
 

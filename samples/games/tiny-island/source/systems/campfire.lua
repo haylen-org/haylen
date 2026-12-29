@@ -34,7 +34,7 @@ end
 -- The barrier is a closed chain at the current radius, rebuilt whenever the circle changes enough to matter.
 function campfire:buildBarrier()
     if self.barrier then
-        self.barrier:destroy()
+        self.barrier:remove()
         self.barrier = nil
     end
     self.barrierRadius = self.radius

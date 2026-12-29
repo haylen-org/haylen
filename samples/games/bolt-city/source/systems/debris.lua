@@ -65,14 +65,14 @@ end
 function Debris:drop(piece)
     self.world:remove(piece.instance)
     if piece.owned and piece.body.valid then
-        piece.body:destroy()
+        piece.body:remove()
     end
 end
 
 -- Lets a wooden thing of the streets break into planks from a hit at a point.
 function Debris:shatter(node, point)
     local body = physics3d.body(node:component('body3d'))
-    self.fracture:add(body, {energy = 1e6, cuts = 3})
+    self.fracture:addBody(body, {energy = 1e6, cuts = 3})
     for _, piece in ipairs(self.fracture:shatter(body, point)) do
         local mesh = graphics3d.newMesh({positions = piece.shape:triangles(), generateNormals = 0.5})
         piece.category = 'bolts'

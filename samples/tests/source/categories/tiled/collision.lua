@@ -80,7 +80,7 @@ function Collision:throw(x, y)
     ball.data = {blue = blue, wet = 0}
     self.balls[#self.balls + 1] = ball
     if #self.balls > kMaxBalls then
-        table.remove(self.balls, 1):destroy()
+        table.remove(self.balls, 1):remove()
     end
 end
 

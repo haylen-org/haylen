@@ -29,10 +29,10 @@ Hearing2D::Hearing2D(Senses2D& owner, Options settings) : options(std::move(sett
 }
 
 Hearing2D::~Hearing2D() {
-    destroy();
+    remove();
 }
 
-void Hearing2D::destroy() noexcept {
+void Hearing2D::remove() noexcept {
     if (senses == nullptr) {
         return;
     }

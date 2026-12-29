@@ -103,7 +103,7 @@ void PhysicsWorld3DBinding::releaseDestroyedBodies(lua_State* L, int worldIndex)
     std::vector<std::uint64_t> destroyed;
     world.takeDestroyedBodies(destroyed);
 
-    // The end of a helper destroys the bodies it owns, which join the list.
+    // The end of a helper removes the bodies it owns, which join the list.
     for (std::size_t index = 0; index < destroyed.size(); ++index) {
         lua::Userdata::pushField(L, object, "data");
         lua_pushnil(L);
@@ -114,7 +114,7 @@ void PhysicsWorld3DBinding::releaseDestroyedBodies(lua_State* L, int worldIndex)
     }
 }
 
-// Lets go of what belonged to destroyed bodies and advances the world by a time in seconds with `step(seconds)`.
+// Lets go of what belonged to removed bodies and advances the world by a time in seconds with `step(seconds)`.
 int PhysicsWorld3DBinding::step(lua_State* L) {
     static_cast<void>(check(L));
     releaseDestroyedBodies(L, 1);

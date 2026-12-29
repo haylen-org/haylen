@@ -183,7 +183,7 @@ TEST_F(PhysicsHelper3DTest, DragsABodyTowardItsTargetAndLetsGoWhenTheBodyGoes) {
     EXPECT_NEAR(hand.getHandle().y, 4.0F, 0.05F);
 
     EXPECT_FALSE(hand.grab({.origin = {50.0F, 10.0F, 0.0F}, .direction = {0.0F, -1.0F, 0.0F}, .length = 20.0F}));
-    crate.destroy();
+    crate.remove();
     world.step(kStep);
     EXPECT_FALSE(hand.isHolding());
     EXPECT_EQ(refusal<std::invalid_argument>([&] { static_cast<void>(Grabber3D(world, {.spring = {.frequency = 0.0F}})); }), "A 3D grabber needs a positive and finite \"strength\", and a \"spring\" with a positive and finite \"frequency\" and \"damping\".");

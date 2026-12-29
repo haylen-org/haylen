@@ -161,7 +161,7 @@ TEST_F(PhysicsContact3DTest, EndsAContactOnceWhenTheBodiesPartAndWhenABodyGoes) 
 
     const Counts again = run(world, 90);
     EXPECT_EQ(again.begins, 1U);
-    dropped.destroy();
+    dropped.remove();
     world.step(kStep);
     ASSERT_EQ(world.getContactEnds().size(), 1U);
     EXPECT_FALSE(world.getContactEnds().front().first.isValid() && world.getContactEnds().front().second.isValid());
@@ -248,7 +248,7 @@ TEST_F(PhysicsContact3DTest, EndsTheContactsOfASleepingBodyThatGoesOrIsTurnedOff
     static_cast<void>(run(world, 150));
     ASSERT_FALSE(first.isAwake() || second.isAwake());
 
-    first.destroy();
+    first.remove();
     const Counts gone = run(world, 2);
     EXPECT_EQ(gone.ends, 1U);
 

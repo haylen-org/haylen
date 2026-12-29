@@ -24,10 +24,10 @@ Grabber3D::Grabber3D(PhysicsWorld3D& owner, const Options& settings) : world(own
 }
 
 Grabber3D::~Grabber3D() {
-    destroy();
+    remove();
 }
 
-void Grabber3D::destroy() noexcept {
+void Grabber3D::remove() noexcept {
     destroyed = true;
     world.removeHelper(*this);
     hook.disconnect();

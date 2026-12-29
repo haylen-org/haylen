@@ -121,7 +121,7 @@ function ContactRules:drop()
             list[#list + 1] = ghost
         end
         if #list > limit then
-            table.remove(list, 1):destroy()
+            table.remove(list, 1):remove()
         end
     end
 end

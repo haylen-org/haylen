@@ -12,11 +12,11 @@ namespace haylen::physics2d {
 
 class PhysicsWorld2D;
 
-// A chain of segments from start to end joined by hinges, such as a rope, a chain or a rope bridge. Each end can hang from a body or be pinned in place. The handles stay valid until the bodies are destroyed, by `destroy` or otherwise.
+// A chain of segments from start to end joined by hinges, such as a rope, a chain or a rope bridge. Each end can hang from a body or be pinned in place. The handles stay valid until the bodies are removed, by `remove` or otherwise.
 class Rope2D final {
   public:
     static constexpr int kMaxSegments = 4096;
-    // Segments are capsules, or boxes with `planks` set. An end with a body hangs from it at the end point, and a pinned end without a body hangs from the world at the end point. With `limitLength`, a slack distance joint between the two ends keeps the rope from stretching past its length under heavy loads, and the next step after any other joint of the rope goes destroys it, so the pieces of a cut rope fall apart.
+    // Segments are capsules, or boxes with `planks` set. An end with a body hangs from it at the end point, and a pinned end without a body hangs from the world at the end point. With `limitLength`, a slack distance joint between the two ends keeps the rope from stretching past its length under heavy loads, and the next step after any other joint of the rope goes removes it, so the pieces of a cut rope fall apart.
     struct Options {
         math::Vec2 from{};
         math::Vec2 to{};
@@ -64,7 +64,7 @@ class Rope2D final {
     [[nodiscard]] std::vector<math::Vec2> getPoints() const;
 
     // Destroys the segments and their joints.
-    void destroy();
+    void remove();
 
   private:
     void build(PhysicsWorld2D& world, const Options& options);

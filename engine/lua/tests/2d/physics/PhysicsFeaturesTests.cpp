@@ -43,7 +43,7 @@ TEST_F(PhysicsFeatures2DTest, BuildsRopesBridgesRagdollsAndVehicles) {
     EXPECT_EQ(lua("return car.brake .. ' ' .. math.floor(math.abs(car.speed))"), "1.0 0");
     EXPECT_EQ(lua("return tostring(rope:points()[6].y > 30)"), "true");
 
-    fixture.runLua("rope:destroy() doll:destroy() car:destroy() bridge:destroy()");
+    fixture.runLua("rope:remove() doll:remove() car:remove() bridge:remove()");
     EXPECT_EQ(lua("return tostring(rope.valid) .. ' ' .. tostring(doll.valid) .. ' ' .. tostring(car.valid) .. ' ' .. world.bodyCount"), "false false false 2");
     EXPECT_NE(lua("doll:body('tail')").find("unknown ragdoll part"), std::string::npos);
     EXPECT_NE(lua("world:addRope({from = {0, 0}, to = {0, 0}})").find("two distinct ends"), std::string::npos);
@@ -229,7 +229,7 @@ TEST_F(PhysicsFeatures2DTest, FluidsExposePositionsInBulk) {
     // clang-format on
     EXPECT_EQ(lua("return added .. ' ' .. tostring(spawned) .. ' ' .. water.count .. ' ' .. water.radius .. ' ' .. #buffer .. ' ' .. #velocities .. ' ' .. tostring(water.stepTime >= 0)"), "50 true 51 4.0 102 102 true");
     EXPECT_EQ(lua("return tostring(floats:get(3) == buffer[1]) .. ' ' .. tostring(floats:get(4) == buffer[2]) .. ' ' .. tostring(buffer[2] < 200)"), "true true true");
-    EXPECT_EQ(lua("water:remove(1) water:readPositions(buffer) return water.count .. ' ' .. #buffer .. ' ' .. tostring(buffer[101])"), "50 100 nil");
+    EXPECT_EQ(lua("water:removeParticle(1) water:readPositions(buffer) return water.count .. ' ' .. #buffer .. ' ' .. tostring(buffer[101])"), "50 100 nil");
     EXPECT_NE(lua("water:readPositions(require('haylen.collections').newFloatBuffer(1))").find("the buffer needs two values for each particle"), std::string::npos);
 
     // The particles draw as metaballs straight from the fluid.
@@ -237,7 +237,7 @@ TEST_F(PhysicsFeatures2DTest, FluidsExposePositionsInBulk) {
     fixture.frames(1);
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_EQ(lua("water:clear() return water.count .. ' ' .. world.bodyCount"), "0 1");
-    EXPECT_NE(lua("water:remove(0)").find("particles count from 1"), std::string::npos);
+    EXPECT_NE(lua("water:removeParticle(0)").find("particles count from 1"), std::string::npos);
     EXPECT_NE(lua("water:draw({size = 2})").find("Unknown option \"size\""), std::string::npos);
     EXPECT_NE(lua("world:addFluid({radius = 4, smoothingRadius = 3})").find("larger smoothing radius"), std::string::npos);
     EXPECT_NE(lua("world:addFluid({density = -1})").find("A fluid needs"), std::string::npos);
@@ -262,8 +262,8 @@ TEST_F(PhysicsFeatures2DTest, ReleasesTheDataOfBodiesHoweverTheyAreDestroyed) {
         kept.data = {}
         released.kept = kept.data
         physics2d.fracture(glass)
-        rope:destroy()
-        doll:destroy()
+        rope:remove()
+        doll:remove()
         world:step(0)
         collectgarbage()
     )");
@@ -366,7 +366,7 @@ TEST_F(PhysicsFeatures2DTest, ChangesBodiesAndJointsWhileRunning) {
     EXPECT_NE(lua("slider:setLimits(2, 1)").find("A joint needs finite limits whose lower one is not above the upper one."), std::string::npos);
     EXPECT_NE(lua("rope.restLength = 0").find("A distance joint needs a rest length of at least 0.005 meters."), std::string::npos);
     EXPECT_NE(lua("hinge.constraintSpring = {frequency = 0, damping = 1}").find("A joint needs a constraint spring of a positive frequency"), std::string::npos);
-    EXPECT_NE(lua("hinge:destroy() return hinge.motor").find("The physics joint was destroyed."), std::string::npos);
+    EXPECT_NE(lua("hinge:remove() return hinge.motor").find("The physics joint was removed."), std::string::npos);
     EXPECT_NE(lua("box.mass = -1").find("A physics body needs a finite mass"), std::string::npos);
     EXPECT_NE(lua("box:moveTo({0, 0}, 0, 0)").find("A physics body moves to a target over a positive time."), std::string::npos);
     EXPECT_NE(lua("box.friction = -1").find("A physics material needs a finite density"), std::string::npos);
@@ -409,8 +409,8 @@ TEST_F(PhysicsFeatures2DTest, MovesCharactersAndDragsBodies) {
     EXPECT_NE(lua("hero:dropThrough(-1)").find("for a finite time of zero or more"), std::string::npos);
     EXPECT_NE(lua("world:addCharacter({position = {0, 0}})").find("A 2D character needs the option \"shape\""), std::string::npos);
     EXPECT_NE(lua("hero.maxSlopeAngle = 2").find("A character needs a slope"), std::string::npos);
-    EXPECT_EQ(lua("hero:destroy() return tostring(hero.valid)"), "false");
-    EXPECT_NE(lua("hero:move({1, 0})").find("The character was destroyed."), std::string::npos);
+    EXPECT_EQ(lua("hero:remove() return tostring(hero.valid)"), "false");
+    EXPECT_NE(lua("hero:move({1, 0})").find("The character was removed."), std::string::npos);
 
     // clang-format off
     fixture.runLua(R"(
@@ -453,8 +453,8 @@ TEST_F(PhysicsFeatures2DTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {
     EXPECT_EQ(lua("wind.direction = {1, 0} wind.enabled = true water.density = 2 water.flow = {0, 0} return wind.direction.x .. ' ' .. tostring(wind.enabled) .. ' ' .. water.density .. ' ' .. water.flow.x .. ' ' .. water.kind"), "1.0 true 2.0 0.0 buoyancy");
     EXPECT_EQ(lua("breeze.airDrag = 0.5 breeze.lift = 0.25 return breeze.kind .. ' ' .. breeze.airDrag .. ' ' .. breeze.lift"), "wind 0.5 0.25");
     EXPECT_NE(lua("breeze.lift = 0 / 0").find("The values of a force field must be finite numbers."), std::string::npos);
-    EXPECT_EQ(lua("magnet:destroy() return tostring(magnet.valid)"), "false");
-    EXPECT_NE(lua("return magnet.strength").find("The force field was destroyed."), std::string::npos);
+    EXPECT_EQ(lua("magnet:remove() return tostring(magnet.valid)"), "false");
+    EXPECT_NE(lua("return magnet.strength").find("The force field was removed."), std::string::npos);
     EXPECT_EQ(lua("local boat = space:addBody({position = {0, 9000}, shape = physics2d.newBox({40, 40})}) water.exclusions = {{body = boat, position = {0, 5}, rotation = 0.5, size = {30, 20}}, {size = {10, 10}}} local list = water.exclusions return #list .. ' ' .. tostring(list[1].body == boat) .. ' ' .. list[1].size.x .. ' ' .. list[1].rotation .. ' ' .. tostring(list[2].body)"), "2 true 30.0 0.5 nil");
     EXPECT_NE(lua("space:addForceField({kind = 'tornado', radius = 10})").find("unknown value 'tornado'"), std::string::npos);
     EXPECT_NE(lua("space:addForceField({kind = 'buoyancy', radius = 10})").find("A force field needs"), std::string::npos);
@@ -473,8 +473,8 @@ TEST_F(PhysicsFeatures2DTest, PushesBodiesWithFieldsAndDrivesTopDownCars) {
     // clang-format on
     EXPECT_EQ(lua("return tostring(cruising > 300) .. ' ' .. tostring(drifted) .. ' ' .. car.forward .. ' ' .. car.right .. ' ' .. tostring(car.handBrake) .. ' ' .. tostring(car.steeringAngle > 0) .. ' ' .. tostring(car.slip ~= nil) .. ' ' .. car.body.type"), "true true 1.0 1.0 true true true dynamic");
     EXPECT_EQ(lua("car.brake = 2 return car.brake .. ' ' .. tostring(car.valid)"), "1.0 true");
-    EXPECT_EQ(lua("car:destroy() return tostring(car.valid)"), "false");
-    EXPECT_NE(lua("return car.speed").find("The vehicle was destroyed."), std::string::npos);
+    EXPECT_EQ(lua("car:remove() return tostring(car.valid)"), "false");
+    EXPECT_NE(lua("return car.speed").find("The vehicle was removed."), std::string::npos);
     EXPECT_NE(lua("space:addTopDownVehicle({grip = 0})").find("A top-down vehicle needs"), std::string::npos);
 }
 
@@ -489,7 +489,7 @@ TEST_F(PhysicsFeatures2DTest, WalksARigidCharacterThatTheSolverMoves) {
     )");
     // clang-format on
     EXPECT_EQ(lua("local ground = hero:ground() return tostring(first) .. ' ' .. tostring(hero.onGround) .. ' ' .. ground.state .. ' ' .. tostring(ground.body == floor) .. ' ' .. math.floor(hero.body.mass + 0.5) .. ' ' .. math.floor(hero.velocity.x + 0.5)"), "false true onGround true 80 120");
-    EXPECT_EQ(lua("local stood = hero:switchShape(physics2d.newCapsule({0, -16}, {0, -12}, 12)) hero:destroy() return tostring(stood) .. ' ' .. tostring(hero.valid)"), "true false");
+    EXPECT_EQ(lua("local stood = hero:switchShape(physics2d.newCapsule({0, -16}, {0, -12}, 12)) hero:remove() return tostring(stood) .. ' ' .. tostring(hero.valid)"), "true false");
     EXPECT_NE(lua("world:addRigidCharacter({})").find("A 2D rigid character needs the option \"shape\""), std::string::npos);
 }
 

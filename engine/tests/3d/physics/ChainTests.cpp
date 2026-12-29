@@ -107,7 +107,7 @@ TEST_F(Chain3DTest, LaysItsLinksFromStartToEndAndTurnsItsTethersOffAndOn) {
     EXPECT_TRUE(chain.isTethered());
     EXPECT_THROW(static_cast<void>(chain.getLink(4)), std::out_of_range);
 
-    chain.destroy();
+    chain.remove();
     EXPECT_FALSE(chain.isValid());
     EXPECT_EQ(world.getStats().bodies, 0);
     EXPECT_THROW(static_cast<void>(chain.getStretch()), std::logic_error);
@@ -121,7 +121,7 @@ TEST_F(Chain3DTest, MeasuresItsStretchWithAMovedOriginAndPastAJointThatLeft) {
 
     std::optional<Joint3D> middle = chain.getJoint(3);
     ASSERT_TRUE(middle);
-    middle->destroy();
+    middle->remove();
     for (int step = 0; step < 60; ++step) {
         world.step(kStep);
     }
@@ -140,7 +140,7 @@ TEST_F(Chain3DTest, LetsThePiecesPastAJointThatBreaksFallApart) {
 
     std::optional<Joint3D> middle = chain.getJoint(3);
     ASSERT_TRUE(middle);
-    middle->destroy();
+    middle->remove();
     for (int step = 0; step < 90; ++step) {
         world.step(kStep);
     }

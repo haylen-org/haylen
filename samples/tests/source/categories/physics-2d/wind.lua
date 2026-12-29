@@ -146,7 +146,7 @@ function Wind:dropLeaves(count)
         leaf.data = {colors = Wind.leafColors[self.random:integer(1, #Wind.leafColors)]}
         self.leaves[#self.leaves + 1] = leaf
         if #self.leaves > Wind.maxLeaves then
-            table.remove(self.leaves, 1):destroy()
+            table.remove(self.leaves, 1):remove()
         end
     end
 end

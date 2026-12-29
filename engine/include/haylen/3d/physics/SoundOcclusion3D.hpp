@@ -22,7 +22,7 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3D;
 
-// Muffles the voices of a mixer that obstacles of a 3D world hide from the listener, like a sound behind a wall or a pillar. After every step the world casts, in one batch, five rays from the listener to each voice it follows: one to the voice and four to points `spread` meters around it, so an obstacle that hides part of the voice blocks part of its sound. The share of the rays that hit a body moves the occlusion of the voice toward that share times `direct` for its direct sound and times `reverb` for what it sends to reverb buses, over about `smoothing` seconds, so a voice that passes behind a pillar fades instead of snapping. Rays ignore the bodies of `ignore`, such as the body of the player and the bodies that make the sounds, the bodies outside `mask` and sensors unless `sensors` is true. A voice that ends leaves on its own, and a voice that leaves or that the occlusion still follows when it is destroyed hears no obstacle again. The occlusion acts every step of its world until it is destroyed, which the end of its world does too.
+// Muffles the voices of a mixer that obstacles of a 3D world hide from the listener, like a sound behind a wall or a pillar. After every step the world casts, in one batch, five rays from the listener to each voice it follows: one to the voice and four to points `spread` meters around it, so an obstacle that hides part of the voice blocks part of its sound. The share of the rays that hit a body moves the occlusion of the voice toward that share times `direct` for its direct sound and times `reverb` for what it sends to reverb buses, over about `smoothing` seconds, so a voice that passes behind a pillar fades instead of snapping. Rays ignore the bodies of `ignore`, such as the body of the player and the bodies that make the sounds, the bodies outside `mask` and sensors unless `sensors` is true. A voice that ends leaves on its own, and a voice that leaves or that the occlusion still follows when it is removed hears no obstacle again. The occlusion acts every step of its world until it is removed, which the end of its world does too.
 class SoundOcclusion3D final {
   public:
     struct Options {
@@ -45,8 +45,8 @@ class SoundOcclusion3D final {
     SoundOcclusion3D(const SoundOcclusion3D&) = delete;
     SoundOcclusion3D& operator=(const SoundOcclusion3D&) = delete;
 
-    // Stops the occlusion at once, before the object goes, and lets every voice it followed sound unoccluded. Destroying a destroyed occlusion does nothing.
-    void destroy() noexcept;
+    // Stops the occlusion at once, before the object goes, and lets every voice it followed sound unoccluded. Removing a removed occlusion does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return !destroyed;
     }
@@ -59,12 +59,12 @@ class SoundOcclusion3D final {
     void setOptions(Options value);
 
     // Follows a voice that plays in the world of a 3D scene. Following a voice twice does nothing. Throws `std::invalid_argument` for a voice that does not play in the world, and `std::logic_error` once destroyed.
-    void add(HaylenHandle voice);
+    void addVoice(HaylenHandle voice);
 
     // Stops following the voice, which hears no obstacle again. Removing a voice that the occlusion does not follow does nothing.
-    void remove(HaylenHandle voice);
+    void removeVoice(HaylenHandle voice);
 
-    [[nodiscard]] bool has(HaylenHandle voice) const noexcept;
+    [[nodiscard]] bool hasVoice(HaylenHandle voice) const noexcept;
     [[nodiscard]] std::size_t size() const noexcept;
 
     // Returns the share of the rays of the voice that hit a body, smoothed, from 0 to 1, or 0 for a voice that the occlusion does not follow.

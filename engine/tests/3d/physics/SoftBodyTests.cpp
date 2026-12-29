@@ -212,7 +212,7 @@ TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
     EXPECT_NEAR(held.y, 2.0F, 0.02F);
     EXPECT_GT(positionsOf(rope)[10].y, -0.1F);
 
-    hook.destroy();
+    hook.remove();
     run(world, 30);
     const math::Vec3 left = positionsOf(rope)[0];
     run(world, 30);
@@ -341,9 +341,9 @@ TEST_F(SoftBody3DTest, InvalidatesItsHandleWithItselfAndItsWorld) {
     world.querySoftBodies({{-1.0F, -2.0F, -1.0F}, {1.0F, 1.0F, 1.0F}}, found);
     EXPECT_EQ(found.size(), 2U);
 
-    rope.destroy();
+    rope.remove();
     EXPECT_FALSE(rope.isValid());
-    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(rope.getVolume()); }), "The 3D soft body was destroyed.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(rope.getVolume()); }), "The 3D soft body was removed.");
     EXPECT_EQ(world.getStats().softBodies, 1);
 
     world.destroy();

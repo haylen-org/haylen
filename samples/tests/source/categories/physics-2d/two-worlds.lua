@@ -195,7 +195,7 @@ function TwoWorlds:remove(body)
         end
     end
     if body.valid then
-        body:destroy()
+        body:remove()
     end
 end
 

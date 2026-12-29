@@ -74,8 +74,8 @@ class Joint2D final {
 
     [[nodiscard]] bool isValid() const noexcept;
 
-    // Destroys the joint. Destroying a destroyed joint does nothing.
-    void destroy();
+    // Removes the joint. Removing a removed joint does nothing.
+    void remove();
 
     [[nodiscard]] Type getType() const;
     [[nodiscard]] Body2D getFirst() const;
@@ -161,7 +161,7 @@ class Joint2D final {
     }
 
   private:
-    // Returns the world of a live joint. Throws `std::logic_error` once the world or the joint was destroyed.
+    // Returns the world of a live joint. Throws `std::logic_error` once the world or the joint was removed.
     [[nodiscard]] PhysicsWorld2D& checkedWorld() const;
     // Returns the world when the joint is one of the types, and throws `std::logic_error` with the message otherwise.
     [[nodiscard]] PhysicsWorld2D& checkedWorld(std::initializer_list<Type> types, const char* message) const;

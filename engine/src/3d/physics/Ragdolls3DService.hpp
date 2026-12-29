@@ -67,7 +67,7 @@ class Ragdolls3DService final : public Ragdolls3DProvider {
     // The body of the root part, which names the ragdoll.
     [[nodiscard]] static HaylenHandle getRoot(const Ragdoll3D& ragdoll);
 
-    // Whether the ragdoll and the body that names it live, which a call on the body may destroy alone.
+    // Whether the ragdoll and the body that names it live, which a call on the body may remove alone.
     [[nodiscard]] static bool isWhole(const Ragdoll3D& ragdoll);
 
     // Returns the floats of a pose of the skeleton. Throws `core::ContractError` with `HAYLEN_RESULT_INVALID` for a view of another size.

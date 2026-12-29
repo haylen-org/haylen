@@ -25,10 +25,10 @@ ShapeCast3D::ShapeCast3D(PhysicsWorld3D& owner, Options settings) : world(owner)
 }
 
 ShapeCast3D::~ShapeCast3D() {
-    destroy();
+    remove();
 }
 
-void ShapeCast3D::destroy() noexcept {
+void ShapeCast3D::remove() noexcept {
     destroyed = true;
     hook.disconnect();
     originHook.disconnect();
@@ -45,7 +45,7 @@ void ShapeCast3D::checkShape(const std::shared_ptr<const CollisionShape3D>& valu
 
 void ShapeCast3D::update() {
     if (destroyed) {
-        throw std::logic_error("The shape cast was destroyed.");
+        throw std::logic_error("The shape cast was removed.");
     }
 
     if (!options.enabled) {
@@ -57,7 +57,7 @@ void ShapeCast3D::update() {
     math::Vec3 motion = options.motion;
     if (options.body) {
         if (!options.body->isValid()) {
-            throw std::logic_error("The body that a shape cast moves with was destroyed. Destroy the shape cast with its body.");
+            throw std::logic_error("The body that a shape cast moves with was removed. Remove the shape cast with its body.");
         }
 
         const Body3D::Transform transform = options.body->getTransform();
@@ -69,7 +69,7 @@ void ShapeCast3D::update() {
     hit = world.castShape(*options.shape, start, motion, {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
 }
 
-// The body may end in another hook of the step, such as a crate that shatters, and the cast then hits nothing until the app destroys it.
+// The body may end in another hook of the step, such as a crate that shatters, and the cast then hits nothing until the app removes it.
 void ShapeCast3D::step() {
     if (options.body && !options.body->isValid()) {
         hit.reset();

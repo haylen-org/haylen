@@ -19,7 +19,7 @@ TerrainGround3D::~TerrainGround3D() {
 void TerrainGround3D::clear() noexcept {
     for (const std::shared_ptr<Slab>& slab : slabs) {
         if (slab->body.isValid()) {
-            slab->body.destroy();
+            slab->body.remove();
         }
     }
 
@@ -73,7 +73,7 @@ void TerrainGround3D::update(const std::shared_ptr<physics3d::PhysicsWorld3D>& w
     std::erase_if(slabs, [tiles](const std::shared_ptr<Slab>& slab) {
         const bool gone = std::ranges::find(tiles, slab->terrain.get(), &TerrainLod3D::Tile::terrain) == tiles.end();
         if (gone && slab->body.isValid()) {
-            slab->body.destroy();
+            slab->body.remove();
         }
 
         return gone;

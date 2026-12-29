@@ -175,9 +175,9 @@ TEST_F(PhysicsBoat3DTest, RefusesOptionsWithSentencesThatNameThem) {
 
     Boat3D boat(world, lake, boatOptions(hull));
     EXPECT_EQ(refusal<std::invalid_argument>([&] { boat.setInput({.right = 2.0F}); }), "The \"forward\" and \"right\" inputs of a 3D boat go from -1 to 1.");
-    boat.destroy();
+    boat.remove();
     EXPECT_FALSE(boat.isValid());
-    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(boat.getInput()); }), "The 3D boat was destroyed.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(boat.getInput()); }), "The 3D boat was removed.");
 }
 
 } // namespace haylen::physics3d

@@ -26,7 +26,7 @@ Chain3DBinding::Chain& Chain3DBinding::check(lua_State* L) {
     }
 
     if (!scripted.helper.isValid()) {
-        throw std::runtime_error("The 3D chain was destroyed.");
+        throw std::runtime_error("The 3D chain was removed.");
     }
 
     return scripted.helper;
@@ -143,15 +143,15 @@ int Chain3DBinding::isValid(lua_State* L) {
     return 1;
 }
 
-int Chain3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedChain>(L, 1).helper.destroy();
+int Chain3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedChain>(L, 1).helper.remove();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 
 void Chain3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedChain>(L).function("link", &lua::Binding::native<&getLink>).function("joint", &lua::Binding::native<&getJoint>).function("destroy", &lua::Binding::native<&destroy>).property("linkCount", &lua::Binding::native<&getLinkCount>).property("linkLength", &lua::Binding::native<&getLinkLength>).property("length", &lua::Binding::native<&getLength>).property("stretch", &lua::Binding::native<&getStretch>).property("tethered", &lua::Binding::native<&isTethered>, &lua::Binding::native<&setTethered>).property("valid", &lua::Binding::native<&isValid>).install();
+    lua::ClassBuilder<ScriptedChain>(L).function("link", &lua::Binding::native<&getLink>).function("joint", &lua::Binding::native<&getJoint>).function("remove", &lua::Binding::native<&remove>).property("linkCount", &lua::Binding::native<&getLinkCount>).property("linkLength", &lua::Binding::native<&getLinkLength>).property("length", &lua::Binding::native<&getLength>).property("stretch", &lua::Binding::native<&getStretch>).property("tethered", &lua::Binding::native<&isTethered>, &lua::Binding::native<&setTethered>).property("valid", &lua::Binding::native<&isValid>).install();
 }
 
 } // namespace haylen::lua::physics3d

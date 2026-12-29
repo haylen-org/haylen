@@ -26,10 +26,10 @@ Raycast3D::Raycast3D(PhysicsWorld3D& owner, Options settings) : world(owner), op
 }
 
 Raycast3D::~Raycast3D() {
-    destroy();
+    remove();
 }
 
-void Raycast3D::destroy() noexcept {
+void Raycast3D::remove() noexcept {
     destroyed = true;
     hook.disconnect();
     originHook.disconnect();
@@ -54,7 +54,7 @@ math::Ray3D Raycast3D::getRay() const {
     }
 
     if (!options.body->isValid()) {
-        throw std::logic_error("The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.");
+        throw std::logic_error("The body that a ray cast moves with was removed. Remove the ray cast with its body.");
     }
 
     const Body3D::Transform transform = options.body->getTransform();
@@ -63,7 +63,7 @@ math::Ray3D Raycast3D::getRay() const {
 
 void Raycast3D::update() {
     if (destroyed) {
-        throw std::logic_error("The ray cast was destroyed.");
+        throw std::logic_error("The ray cast was removed.");
     }
 
     if (!options.enabled) {
@@ -76,7 +76,7 @@ void Raycast3D::update() {
     hit = world.raycast(ray, {.mask = options.mask, .sensors = options.sensors, .ignore = skipped});
 }
 
-// The body may end in another hook of the step, such as a crate that shatters, and the cast then hits nothing until the app destroys it.
+// The body may end in another hook of the step, such as a crate that shatters, and the cast then hits nothing until the app removes it.
 void Raycast3D::step() {
     if (options.body && !options.body->isValid()) {
         hit.reset();

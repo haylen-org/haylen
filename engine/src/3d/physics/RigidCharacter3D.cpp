@@ -38,17 +38,17 @@ RigidCharacter3D::RigidCharacter3D(PhysicsWorld3D& owner, Options settings) : wo
     body = world.adoptBody(motion->getBodyId());
     motion->findGround();
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { motion->findGround(); });
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     world.rigidCharacters.push_back(this);
     world.addHelper(*this);
 }
 
 RigidCharacter3D::~RigidCharacter3D() {
-    destroy();
+    remove();
 }
 
 // The body leaves the count of the world before the motion takes it out of the simulation.
-void RigidCharacter3D::destroy() noexcept {
+void RigidCharacter3D::remove() noexcept {
     if (motion == nullptr) {
         return;
     }
@@ -75,7 +75,7 @@ void RigidCharacter3D::check(const Options& value) const {
 
 void RigidCharacter3D::requireLive() const {
     if (motion == nullptr) {
-        throw std::logic_error("The 3D rigid character was destroyed.");
+        throw std::logic_error("The 3D rigid character was removed.");
     }
 }
 

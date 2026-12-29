@@ -21,7 +21,7 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3D;
 
-// A chain of a 3D world, such as a chain, a rope of rigid segments or a cable: links of one shape in a line from `from` to `to`, each a dynamic body joined to the next by a point joint at the end they share. It hangs from `startBody` at `from`, or from the world there with `pinStart`, and holds `endBody` at `to`, or hangs from the world there too with `pinEnd`. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, since the solver moves them much more than the load, so with `tethers` a chain that hangs from something ties each link and the end body to its start with a distance joint that lets it come no farther than its length along the chain, as the long range attachments of cloth do, which holds the chain at its length under a heavy load and a hard pull along it. A joint of the chain that breaks or goes takes the tethers past it after that step, so the pieces of a broken chain fall apart. It owns its links and joints and takes them out of the world when it is destroyed, and it must go before its world.
+// A chain of a 3D world, such as a chain, a rope of rigid segments or a cable: links of one shape in a line from `from` to `to`, each a dynamic body joined to the next by a point joint at the end they share. It hangs from `startBody` at `from`, or from the world there with `pinStart`, and holds `endBody` at `to`, or hangs from the world there too with `pinEnd`. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, since the solver moves them much more than the load, so with `tethers` a chain that hangs from something ties each link and the end body to its start with a distance joint that lets it come no farther than its length along the chain, as the long range attachments of cloth do, which holds the chain at its length under a heavy load and a hard pull along it. A joint of the chain that breaks or goes takes the tethers past it after that step, so the pieces of a broken chain fall apart. It owns its links and joints and takes them out of the world when it is removed, and it must go before its world.
 class Chain3D final : public WorldHelper3D {
   public:
     static constexpr int kMaxLinks = 4096;
@@ -52,8 +52,8 @@ class Chain3D final : public WorldHelper3D {
     Chain3D(const Chain3D&) = delete;
     Chain3D& operator=(const Chain3D&) = delete;
 
-    // Takes the links and joints of the chain out of the world at once. Destroying a destroyed chain, or one whose world is gone, does nothing.
-    void destroy() noexcept;
+    // Takes the links and joints of the chain out of the world at once. Removing a removed chain, or one whose world is gone, does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept;
 
     [[nodiscard]] std::size_t getLinkCount() const noexcept {
@@ -79,10 +79,10 @@ class Chain3D final : public WorldHelper3D {
         return tethered;
     }
 
-    // Turns the tethers off, so the chain stretches as its joints alone let it, and on again. Throws `std::logic_error` for a chain made without tethers or once it is destroyed.
+    // Turns the tethers off, so the chain stretches as its joints alone let it, and on again. Throws `std::logic_error` for a chain made without tethers or once it is removed.
     void setTethered(bool value);
 
-    // How much longer than at rest the chain hangs, in meters: the sum of the gaps that its joints opened between the ends they join, where a joint that broke or left counts for none. Throws `std::logic_error` once the chain is destroyed.
+    // How much longer than at rest the chain hangs, in meters: the sum of the gaps that its joints opened between the ends they join, where a joint that broke or left counts for none. Throws `std::logic_error` once the chain is removed.
     [[nodiscard]] float getStretch() const;
 
     // The state of the helper, as `WorldHelper3D` describes.

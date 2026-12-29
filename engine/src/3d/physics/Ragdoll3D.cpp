@@ -34,7 +34,7 @@ Ragdoll3D::Ragdoll3D(PhysicsWorld3D& owner, Options settings) : world(owner), op
     check();
     build();
     modifier = std::make_shared<RagdollModifier3D>(*this);
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::Before, [this](float deltaSeconds) { followGoals(deltaSeconds); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
     world.ragdolls.push_back(this);
@@ -42,7 +42,7 @@ Ragdoll3D::Ragdoll3D(PhysicsWorld3D& owner, Options settings) : world(owner), op
 }
 
 Ragdoll3D::~Ragdoll3D() {
-    destroy();
+    remove();
 }
 
 // Every part names a bone of the skeleton once, and exactly one part has no ancestor with a part, so the parts form one tree.
@@ -178,12 +178,12 @@ void Ragdoll3D::build() {
             built.joint = world.addJoint(Joint3D::Type::SwingTwist, parent.body, built.body, {.point = bone.position, .axis = axis, .normal = normal, .lower = part.twistLower, .upper = part.twistUpper, .halfConeAngle = part.swingLimit, .planeHalfConeAngle = part.swingLimit});
         }
     } catch (...) {
-        destroy();
+        remove();
         throw;
     }
 }
 
-void Ragdoll3D::destroy() noexcept {
+void Ragdoll3D::remove() noexcept {
     if (destroyed) {
         return;
     }
@@ -202,7 +202,7 @@ void Ragdoll3D::destroy() noexcept {
 
     for (Built& built : parts) {
         if (built.body.isValid()) {
-            built.body.destroy();
+            built.body.remove();
         }
     }
 
@@ -215,7 +215,7 @@ bool Ragdoll3D::isValid() const noexcept {
 
 void Ragdoll3D::requireLive() const {
     if (!isValid()) {
-        throw std::logic_error("The 3D ragdoll was destroyed.");
+        throw std::logic_error("The 3D ragdoll was removed.");
     }
 }
 

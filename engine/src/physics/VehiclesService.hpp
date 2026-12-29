@@ -40,7 +40,7 @@ template <typename Types> class VehiclesService : public Types::VehiclesProvider
     }
 
     void remove(HaylenHandle world, HaylenHandle vehicle) override {
-        std::visit([](auto* removed) { removed->destroy(); }, require(world, vehicle));
+        std::visit([](auto* removed) { removed->remove(); }, require(world, vehicle));
     }
 
     void listVehicles(HaylenHandle world, HaylenSink vehicles) override {
@@ -69,7 +69,7 @@ template <typename Types> class VehiclesService : public Types::VehiclesProvider
         }
 
         if (!isWhole(*given)) {
-            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} vehicle was destroyed.", Types::kDimension));
+            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} vehicle was removed.", Types::kDimension));
         }
 
         const HaylenHandle world = worlds.getHandle(std::visit([](const auto* asked) { return &asked->getWorld(); }, *given));
@@ -129,7 +129,7 @@ template <typename Types> class VehiclesService : public Types::VehiclesProvider
     }
 
   private:
-    // Whether the vehicle and its chassis live, which a call on the body may destroy alone.
+    // Whether the vehicle and its chassis live, which a call on the body may remove alone.
     [[nodiscard]] static bool isWhole(const Vehicle& vehicle) {
         return std::visit([](const auto* asked) { return asked->isValid() && asked->getBody().isValid(); }, vehicle);
     }

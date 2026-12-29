@@ -27,7 +27,7 @@ GltfPhysics3DBinding::Physics& GltfPhysics3DBinding::check(lua_State* L) {
     }
 
     if (!scripted.helper.isValid()) {
-        throw std::runtime_error("The glTF physics was destroyed.");
+        throw std::runtime_error("The glTF physics was removed.");
     }
 
     return scripted.helper;
@@ -149,8 +149,8 @@ int GltfPhysics3DBinding::getJoints(lua_State* L) {
     return 1;
 }
 
-int GltfPhysics3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedPhysics>(L, 1).helper.destroy();
+int GltfPhysics3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedPhysics>(L, 1).helper.remove();
     lua_getiuservalue(L, 1, 1);
     lua_rawgeti(L, -1, kWorldSlot);
     lua::KeptObjects::release(L, -1, 1);
@@ -164,7 +164,7 @@ int GltfPhysics3DBinding::isValid(lua_State* L) {
 }
 
 void GltfPhysics3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedPhysics>(L).function("body", &lua::Binding::native<&body>).function("joint", &lua::Binding::native<&joint>).function("destroy", &lua::Binding::native<&destroy>).property("bodies", &lua::Binding::native<&getBodies>).property("joints", &lua::Binding::native<&getJoints>).property("valid", &lua::Binding::native<&isValid>).install();
+    lua::ClassBuilder<ScriptedPhysics>(L).function("body", &lua::Binding::native<&body>).function("joint", &lua::Binding::native<&joint>).function("remove", &lua::Binding::native<&remove>).property("bodies", &lua::Binding::native<&getBodies>).property("joints", &lua::Binding::native<&getJoints>).property("valid", &lua::Binding::native<&isValid>).install();
 }
 
 } // namespace haylen::lua::physics3d

@@ -102,7 +102,7 @@ function PhysicsView3D:act(ray, pane)
     if #reach.balls >= PhysicsView3D.maxBalls then
         local oldest = table.remove(reach.balls, 1)
         self:forget(oldest)
-        oldest:destroy()
+        oldest:remove()
     end
 
     local scale = reach.scale

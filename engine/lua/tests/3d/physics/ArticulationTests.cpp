@@ -116,8 +116,8 @@ TEST_F(Articulation3DTest, RaisesOnBadOptionsWrongJointsAndOnceItIsGone) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {links = {{shape = physics3d.newSphere(1), parent = 0}}}) return message:match('The \"parent\".*')"), "The \"parent\" of a link of a 3D articulation is the number of a link listed before it, counting from one.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addArticulation, world, {bones = {}}) return message:match('Unknown.*')"), "Unknown option \"bones\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(arm.link, arm, 2) return message:match('the link.*')"), "the link is outside the articulation)");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(arm:link(1).destroy, arm:link(1)) return message:match('The link.*')"), "The link of a 3D articulation belongs to the articulation. Change it through the articulation.");
-    EXPECT_EQ(fixture.lua("arm:destroy() local ok, message = pcall(function() return arm.linkCount end) return string.format('%s %s %d', tostring(arm.valid), message:match('The 3D articulation.*'), world.bodyCount)"), "false The 3D articulation was destroyed. 0");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(arm:link(1).remove, arm:link(1)) return message:match('The link.*')"), "The link of a 3D articulation belongs to the articulation. Change it through the articulation.");
+    EXPECT_EQ(fixture.lua("arm:remove() local ok, message = pcall(function() return arm.linkCount end) return string.format('%s %s %d', tostring(arm.valid), message:match('The 3D articulation.*'), world.bodyCount)"), "false The 3D articulation was removed. 0");
 }
 
 } // namespace haylen::lua::physics3d

@@ -131,7 +131,7 @@ class VehicleComponent3D final : public nodes::ComponentType {
         // Destroys what the vehicle built, which scripts and plugins may hold too.
         static void clear(Vehicle& vehicle) noexcept;
 
-        // Whether the vehicle that the component built lives, which a script or a plugin that reaches it may have destroyed.
+        // Whether the vehicle that the component built lives, which a script or a plugin that reaches it may have removed.
         [[nodiscard]] static bool isBuilt(const Vehicle& vehicle) noexcept;
 
         // Gathers the wheels of the vehicle when a wheel or the children of its node changed, and marks it changed when they differ from those it built.

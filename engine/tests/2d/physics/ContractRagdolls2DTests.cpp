@@ -77,7 +77,7 @@ TEST_F(ContractRagdolls2DTest, APluginDropsAFigureAndTakesItAway) {
 // The plugin knows only the body of the leg that it hit, finds the figure of the app that the leg belongs to, which lost an arm before, and throws the whole rest of the figure to the right.
 TEST_F(ContractRagdolls2DTest, APluginThrowsTheFigureOfTheAppWhoseLegItHit) {
     const Ragdoll2D figure = Ragdoll2D::create(*world, {.position = {0.0F, 100.0F}});
-    figure.getBody(Ragdoll2D::Part::LowerArmLeft).destroy();
+    figure.getBody(Ragdoll2D::Part::LowerArmLeft).remove();
 
     HaylenHandle found = 0;
     ASSERT_EQ(tumble().hurl(tumbleObject.self, tree, figure.getBody(Ragdoll2D::Part::LowerLegRight).getId(), {600.0F, -200.0F}, &found, nullptr), HAYLEN_RESULT_OK);

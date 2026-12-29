@@ -72,8 +72,8 @@ class SoftBody3D final {
 
     [[nodiscard]] bool isValid() const noexcept;
 
-    // Takes the soft body out of its world. Destroying a destroyed soft body does nothing.
-    void destroy();
+    // Takes the soft body out of its world. Removing a removed soft body does nothing.
+    void remove();
 
     [[nodiscard]] std::shared_ptr<const SoftBodyShape3D> getShape() const;
     [[nodiscard]] std::size_t getVertexCount() const;
@@ -149,7 +149,7 @@ class SoftBody3D final {
     }
 
   private:
-    // Returns the world of a live soft body. Throws `std::logic_error` once the world or the soft body is destroyed.
+    // Returns the world of a live soft body. Throws `std::logic_error` once the world or the soft body is removed.
     [[nodiscard]] PhysicsWorld3D& checkedWorld() const;
 
     [[nodiscard]] float getValue(Value which) const;

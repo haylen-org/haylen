@@ -26,14 +26,14 @@ SoundOcclusion2D::SoundOcclusion2D(PhysicsWorld2D& owner, audio::MixerClient sou
     check(options);
     world.requireCapability(world.getCapabilities().rayQueries, Simulation2DClient::kWithoutRayQueries);
     hook = world.addStepHook(PhysicsWorld2D::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
 }
 
 SoundOcclusion2D::~SoundOcclusion2D() {
-    destroy();
+    remove();
 }
 
-void SoundOcclusion2D::destroy() noexcept {
+void SoundOcclusion2D::remove() noexcept {
     if (destroyed) {
         return;
     }
@@ -59,9 +59,9 @@ void SoundOcclusion2D::setOptions(Options value) {
     options = std::move(value);
 }
 
-void SoundOcclusion2D::add(HaylenHandle voice) {
+void SoundOcclusion2D::addVoice(HaylenHandle voice) {
     if (destroyed) {
-        throw std::logic_error("The 2D sound occlusion was destroyed.");
+        throw std::logic_error("The 2D sound occlusion was removed.");
     }
 
     if (!voices->canFollow(voice)) {
@@ -71,11 +71,11 @@ void SoundOcclusion2D::add(HaylenHandle voice) {
     voices->add(voice);
 }
 
-void SoundOcclusion2D::remove(HaylenHandle voice) {
+void SoundOcclusion2D::removeVoice(HaylenHandle voice) {
     voices->remove(voice);
 }
 
-bool SoundOcclusion2D::has(HaylenHandle voice) const noexcept {
+bool SoundOcclusion2D::hasVoice(HaylenHandle voice) const noexcept {
     return voices->has(voice);
 }
 

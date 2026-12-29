@@ -94,13 +94,13 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
 
     static void describe(core::TypeBuilder<TrackedVehicle3D>& type);
 
-    // Takes the vehicle and its chassis out of the world at once. Destroying a destroyed vehicle does nothing.
-    void destroy() noexcept;
+    // Takes the vehicle and its chassis out of the world at once. Removing a removed vehicle does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return motion != nullptr;
     }
 
-    // The lifetime of the vehicle, which ends as it is destroyed, for what follows it without owning it.
+    // The lifetime of the vehicle, which ends as it is removed, for what follows it without owning it.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
     }
@@ -110,7 +110,7 @@ class TrackedVehicle3D final : public std::enable_shared_from_this<TrackedVehicl
         return world;
     }
 
-    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is destroyed. A throttle and a change of the throttle or the brake wake its chassis, while the same brake again leaves a parked vehicle asleep.
+    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the vehicle is removed. A throttle and a change of the throttle or the brake wake its chassis, while the same brake again leaves a parked vehicle asleep.
     [[nodiscard]] Input getInput() const;
     void setInput(const Input& value);
 

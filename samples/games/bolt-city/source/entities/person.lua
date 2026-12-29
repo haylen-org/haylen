@@ -66,7 +66,7 @@ function Person:vanish()
         self.city.paths.crowd:removeAgent(self.agent)
         self.agent = nil
     end
-    self.body:destroy()
+    self.body:remove()
 end
 
 function Person:setSpeed(speed)

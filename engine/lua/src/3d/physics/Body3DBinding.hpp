@@ -103,7 +103,7 @@ class Body3DBinding final {
     static int removeChild(lua_State* L);
     static int setChildTransform(lua_State* L);
     static int renderTransform(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int equal(lua_State* L);
 };
 

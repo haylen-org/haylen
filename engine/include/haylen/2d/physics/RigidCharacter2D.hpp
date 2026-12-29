@@ -47,13 +47,13 @@ class RigidCharacter2D final : public std::enable_shared_from_this<RigidCharacte
     RigidCharacter2D(const RigidCharacter2D&) = delete;
     RigidCharacter2D& operator=(const RigidCharacter2D&) = delete;
 
-    // Takes the body of the character out of the world at once. Destroying a destroyed character does nothing.
-    void destroy();
+    // Takes the body of the character out of the world at once. Removing a removed character does nothing.
+    void remove();
     [[nodiscard]] bool isValid() const noexcept {
         return body.isValid();
     }
 
-    // The lifetime of the character, which ends as it is destroyed, for what follows it without owning it.
+    // The lifetime of the character, which ends as it is removed, for what follows it without owning it.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
     }
@@ -63,15 +63,15 @@ class RigidCharacter2D final : public std::enable_shared_from_this<RigidCharacte
         return world;
     }
 
-    // The velocity of the body of the character, in world units per second, which the solver changes as gravity and contacts act on it. Throws `std::logic_error` once the character is destroyed.
+    // The velocity of the body of the character, in world units per second, which the solver changes as gravity and contacts act on it. Throws `std::logic_error` once the character is removed.
     [[nodiscard]] math::Vec2 getVelocity() const;
     void setVelocity(math::Vec2 value);
 
-    // Setting the position teleports the character. Throws `std::logic_error` once the character is destroyed.
+    // Setting the position teleports the character. Throws `std::logic_error` once the character is removed.
     [[nodiscard]] math::Vec2 getPosition() const;
     void setPosition(math::Vec2 value);
 
-    // The ground as the last step left it, so a character that was just made stands in the air. A destroyed character stands in the air too.
+    // The ground as the last step left it, so a character that was just made stands in the air. A removed character stands in the air too.
     [[nodiscard]] CharacterGround2D getGround() const;
     [[nodiscard]] bool isOnGround() const;
 

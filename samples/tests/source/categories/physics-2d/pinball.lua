@@ -243,7 +243,7 @@ function Pinball:fixedUpdate(step)
     end
     self:simulate(self.world, step)
     if self.ball.y > 460 then
-        self.ball:destroy()
+        self.ball:remove()
         self.balls = self.balls + 1
         self:serve()
     end

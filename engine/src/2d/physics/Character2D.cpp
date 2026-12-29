@@ -75,22 +75,22 @@ Character2D::Character2D(PhysicsWorld2D& owner, const Options& settings) : world
     try {
         motion = world.changeSimulation().createCharacter(body.getId(), options);
     } catch (...) {
-        body.destroy();
+        body.remove();
         throw;
     }
 
     applyState(motion->setPosition(position));
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     following = world.addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float deltaSeconds) { moveBody(deltaSeconds); });
     world.addHelper(*this);
     world.characters.push_back(this);
 }
 
 Character2D::~Character2D() {
-    destroy();
+    remove();
 }
 
-void Character2D::destroy() {
+void Character2D::remove() {
     if (lifetime.isEnded()) {
         return;
     }
@@ -101,14 +101,14 @@ void Character2D::destroy() {
     world.removeHelper(*this);
     ending.disconnect();
     following.disconnect();
-    body.destroy();
+    body.remove();
     motion.reset();
     lifetime.end();
 }
 
 CharacterMotion2D& Character2D::changeMotion() {
     if (!motion || !body.isValid()) {
-        throw std::logic_error("The character was destroyed.");
+        throw std::logic_error("The character was removed.");
     }
 
     world.finishReads();
@@ -216,7 +216,7 @@ void Character2D::saveState(std::vector<std::byte>& bytes) const {
     motion->saveState(bytes);
 }
 
-// A character leaves the world as it is destroyed, so a character that restores always has its motion. The parts of the simulation came back before it, so a shape that differs reaches the motion without a look at what stands around it.
+// A character leaves the world as it is removed, so a character that restores always has its motion. The parts of the simulation came back before it, so a shape that differs reaches the motion without a look at what stands around it.
 bool Character2D::restoreState(std::span<const std::byte>& bytes) {
     math::Vec3 saved;
     if (!physics::StateBytes::read(bytes, saved)) {

@@ -423,7 +423,7 @@ TEST_F(Articulation3DTest, FallsOnceTheGroundItSleepsOnLeaves) {
     }
 
     ASSERT_FALSE(articulation.isAwake());
-    ground.destroy();
+    ground.remove();
     for (int step = 0; step < 60; ++step) {
         world.step(kStep);
     }
@@ -695,13 +695,13 @@ TEST_F(Articulation3DTest, OwnsItsLinksAndTakesThemOutWhenItGoes) {
     Body3D link = articulation.getLink(3);
     EXPECT_EQ(articulation.getJointType(3), Articulation3D::JointType::Spherical);
     EXPECT_EQ(link.getType(), Body3D::Type::Kinematic);
-    EXPECT_THROW(link.destroy(), std::logic_error);
+    EXPECT_THROW(link.remove(), std::logic_error);
     EXPECT_THROW(link.setType(Body3D::Type::Dynamic), std::logic_error);
     EXPECT_THROW(static_cast<void>(articulation.getJointPosition(3)), std::logic_error);
     EXPECT_THROW(static_cast<void>(articulation.getLink(13)), std::out_of_range);
     EXPECT_EQ(world.getStats().bodies, 13);
 
-    articulation.destroy();
+    articulation.remove();
     EXPECT_FALSE(articulation.isValid());
     EXPECT_FALSE(link.isValid());
     EXPECT_EQ(world.getStats().bodies, 0);

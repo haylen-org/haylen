@@ -93,3 +93,12 @@ class DocsTest:
         in_blocks = set().union(*(DocsTest.listed(index, reference) for index in DocsTest.DOCS.glob("*/README.md") if index.parent != reference))
         assert sorted(pages - in_reference) == []
         assert sorted(pages - in_blocks) == []
+
+    def test_no_type_that_remove_ends_also_removes_a_part_with_it(self):
+        # An empty value would end the whole object instead of the part, as `docs/tools/api-policy.md` says.
+        both = []
+        for path in (DocsTest.DOCS / "lua-api").glob("*.md"):
+            removes = re.findall(r"^#+ (\w+):remove\((.*)\)$", path.read_text(encoding="utf-8"), re.MULTILINE)
+            whole = {name for name, value in removes if not value}
+            both += [f"{DocsTest.shown(path)}: {name}:remove({value})" for name, value in removes if value and name in whole]
+        assert both == []

@@ -373,7 +373,7 @@ TEST_F(WorldQueries2DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsF
     EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(batch->getHit(0)); }), "A 2D physics world casts the ray batch now, so its hits are ready once the cast ends.");
 
     // The first post goes only once every ray was cast, so every ray still hits it.
-    range.posts[0].destroy();
+    range.posts[0].remove();
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&done] { return done; }));
     EXPECT_FALSE(batch->isCasting());
     for (std::size_t index = 0; index < batch->size(); ++index) {

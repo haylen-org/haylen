@@ -339,7 +339,7 @@ TEST_F(Destruction2DTest, ShatteringIntoManyPiecesLeavesOutOnlySlivers) {
         float total = 0.0F;
         for (Body2D& piece : pieces) {
             total += piece.getMass();
-            piece.destroy();
+            piece.remove();
         }
 
         EXPECT_GT(total, mass * 0.97F);

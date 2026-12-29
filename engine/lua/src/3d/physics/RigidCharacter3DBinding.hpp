@@ -39,7 +39,7 @@ class RigidCharacter3DBinding final {
 
     static int switchShape(lua_State* L);
     static int ground(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int isValid(lua_State* L);
     static int getVelocity(lua_State* L);
     static int setVelocity(lua_State* L);

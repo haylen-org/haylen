@@ -355,7 +355,7 @@ TEST_F(PhysicsQuery3DTest, CastsABatchInTheBackgroundThatAChangeOfTheWorldWaitsF
     EXPECT_TRUE(batch->isCasting());
     EXPECT_EQ(refusal<std::logic_error>([&] { batch->setRay(0, down({})); }), "A 3D physics world casts the ray batch now, so it takes no change until the cast ends.");
     EXPECT_EQ(refusal<std::logic_error>([&] { static_cast<void>(batch->getHit(0)); }), "A 3D physics world casts the ray batch now, so its hits are ready once the cast ends.");
-    box.destroy();
+    box.remove();
     ASSERT_TRUE(test::SchedulerPump::pumpUntil(jobs.getScheduler(), [&done] { return done; }));
 
     EXPECT_FALSE(batch->isCasting());
@@ -393,10 +393,10 @@ TEST_F(PhysicsQuery3DTest, KeepsTheHitOfARayCastAfterEveryStepAndMovesItWithItsB
     feet.setLength(10.0F);
     world.step(kStep);
     ASSERT_TRUE(feet.getHit());
-    walker.destroy();
+    walker.remove();
     world.step(kStep);
     EXPECT_FALSE(feet.getHit());
-    EXPECT_EQ(refusal<std::logic_error>([&] { feet.update(); }), "The body that a ray cast moves with was destroyed. Destroy the ray cast with its body.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { feet.update(); }), "The body that a ray cast moves with was removed. Remove the ray cast with its body.");
 }
 
 TEST_F(PhysicsQuery3DTest, KeepsTheHitOfAShapeCastAfterEveryStep) {
@@ -421,7 +421,7 @@ TEST_F(PhysicsQuery3DTest, KeepsCastingOnceABodyThatItIgnoresIsGone) {
     Body3D guard = world.addBody({.type = Body3D::Type::Static, .shape = crate, .position = {0.0F, 2.0F, 0.0F}});
     Raycast3D ray(world, {.origin = {0.0F, 5.0F, 0.0F}, .length = 10.0F, .ignore = {guard}});
     ShapeCast3D probe(world, {.shape = ball, .position = {0.0F, 5.0F, 0.0F}, .motion = {0.0F, -10.0F, 0.0F}, .ignore = {guard}});
-    guard.destroy();
+    guard.remove();
     world.step(kStep);
     ASSERT_TRUE(ray.getHit());
     EXPECT_EQ(ray.getHit()->body, floor);

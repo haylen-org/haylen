@@ -192,7 +192,7 @@ class Body2D final {
     [[nodiscard]] Events getEvents() const;
     void setEvents(const Events& value);
 
-    // Returns the bodies inside the sensor parts of the body now, each once, which stays right through teleports and destroyed visitors where counting events would not.
+    // Returns the bodies inside the sensor parts of the body now, each once, which stays right through teleports and removed visitors where counting events would not.
     [[nodiscard]] std::vector<Body2D> getOverlaps() const;
 
     // Returns the box that holds every part of the body in the world, with the small collision margin of the world.
@@ -203,7 +203,7 @@ class Body2D final {
 
     // Returns the outlines of every part in world space for drawing: the corners of a polygon, a circle or a capsule traced with short straight steps, the line of a segment and each chain as one outline that a loop closes, while open chains that go on where another one ends make one outline.
     [[nodiscard]] std::vector<Outline> getOutlines() const;
-    void destroy();
+    void remove();
 
     // Moves the body to another world, where it obeys that world from then on. It keeps its type, place, velocities, damping, gravity scale, flags, mass, shape, material, filter, sensor flag and events, in world units, so worlds of different scales keep its size and speed. The body of this world is destroyed with its joints, which cannot cross worlds. Returns the body in the other world. Throws `std::invalid_argument` when the world is the one the body is in.
     Body2D moveToWorld(PhysicsWorld2D& target);
@@ -224,7 +224,7 @@ class Body2D final {
   private:
     static const PushOptions kDefaultPush;
 
-    // Returns the world of a live body. Throws `std::logic_error` once the world or the body was destroyed.
+    // Returns the world of a live body. Throws `std::logic_error` once the world or the body was removed.
     [[nodiscard]] PhysicsWorld2D& checkedWorld() const;
     // Returns the children of the compound of the body, which a body without a shape has none of. Throws `std::logic_error` for a shape of another kind.
     [[nodiscard]] CollisionShape2D::Compound readCompound() const;

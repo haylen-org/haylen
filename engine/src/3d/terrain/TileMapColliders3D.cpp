@@ -18,7 +18,7 @@ TileMapColliders3D::~TileMapColliders3D() {
 void TileMapColliders3D::destroy(Block& block) const noexcept {
     for (auto& [material, body] : block.bodies) {
         if (body.isValid()) {
-            body.destroy();
+            body.remove();
         }
     }
 
@@ -206,7 +206,7 @@ void TileMapColliders3D::build(const TileMap3D::ChunkPlace& place, Block& block,
         }
 
         if (held->second.isValid()) {
-            held->second.destroy();
+            held->second.remove();
         }
         held = block.bodies.erase(held);
     }

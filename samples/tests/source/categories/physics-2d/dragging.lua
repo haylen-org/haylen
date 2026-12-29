@@ -137,7 +137,7 @@ function Dragging:release(half)
     if half.grabber then
         half.hand:release()
     elseif half.joint then
-        half.joint:destroy()
+        half.joint:remove()
         half.joint, half.held = nil, nil
     end
 end

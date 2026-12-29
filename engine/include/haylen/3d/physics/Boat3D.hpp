@@ -14,7 +14,7 @@ namespace haylen::physics3d {
 class ForceField3D;
 class PhysicsWorld3D;
 
-// A boat of a 3D world: a dynamic body that floats on the water of a buoyancy force field, which a propeller at a point of its hull pushes and whose rudder steers by turning that push. The water holds the hull more across its direction than along it, so the boat goes where it points instead of sliding sideways, and slows its turns. Before every step, in C++, the boat pushes while its propeller is under the surface and drags while its hull touches the water. A boat without input only slows its hull, and a hull that sleeps it leaves alone, so a boat in still water falls asleep as the water lets it. A body that is destroyed or stops being dynamic, or water that is destroyed or stops being water, leaves the boat without effect. The boat acts every step of its world until it is destroyed, so it must go before its world and its water.
+// A boat of a 3D world: a dynamic body that floats on the water of a buoyancy force field, which a propeller at a point of its hull pushes and whose rudder steers by turning that push. The water holds the hull more across its direction than along it, so the boat goes where it points instead of sliding sideways, and slows its turns. Before every step, in C++, the boat pushes while its propeller is under the surface and drags while its hull touches the water. A boat without input only slows its hull, and a hull that sleeps it leaves alone, so a boat in still water falls asleep as the water lets it. A body that is removed or stops being dynamic, or water that is destroyed or stops being water, leaves the boat without effect. The boat acts every step of its world until it is removed, so it must go before its world and its water.
 class Boat3D final : public WorldHelper3D {
   public:
     // The propeller pushes at `thrustPoint` of the body, along its `forward`, with at most `maxThrust` newtons, and the rudder turns the push around the `up` of the body by at most `maxRudderAngle` radians. The drags are the rates per second at which the hull loses its speed through the water along its direction, across it and in turns around its up direction, so a drag of 1 takes away about 63 percent of that speed each second. Points and directions are in the space of the body.
@@ -43,13 +43,13 @@ class Boat3D final : public WorldHelper3D {
     Boat3D(const Boat3D&) = delete;
     Boat3D& operator=(const Boat3D&) = delete;
 
-    // Stops the boat at once and leaves its body to the world. Destroying a destroyed boat does nothing.
-    void destroy() noexcept;
+    // Stops the boat at once and leaves its body to the world. Removing a removed boat does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return !destroyed;
     }
 
-    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the boat is destroyed. A throttle wakes the body.
+    // Throws `std::invalid_argument` for values out of their ranges, and `std::logic_error` once the boat is removed. A throttle wakes the body.
     [[nodiscard]] Input getInput() const;
     void setInput(const Input& value);
 

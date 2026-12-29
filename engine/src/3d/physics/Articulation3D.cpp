@@ -35,7 +35,7 @@ Articulation3D::Articulation3D(PhysicsWorld3D& owner, Options settings) : world(
 }
 
 Articulation3D::~Articulation3D() {
-    destroy();
+    remove();
 }
 
 void Articulation3D::check() const {
@@ -179,7 +179,7 @@ void Articulation3D::build() {
             dynamics->update();
         }
         forces.assign(dynamics->getDegrees(), 0.0);
-        ending = world.addDestroyHook([this] { destroy(); });
+        ending = world.addDestroyHook([this] { remove(); });
         origin = world.addOriginHook([this](math::Vec3 offset) { dynamics->shiftOrigin(offset); });
         if (world.articulationIslands == nullptr) {
             world.articulationIslands = std::make_unique<ArticulationIslands3D>();
@@ -188,13 +188,13 @@ void Articulation3D::build() {
         world.articulations.push_back(this);
         world.addHelper(*this);
     } catch (...) {
-        destroy();
+        remove();
         throw;
     }
 }
 
 // The links belong to the articulation, so it takes them out of the simulation itself.
-void Articulation3D::destroy() noexcept {
+void Articulation3D::remove() noexcept {
     if (destroyed) {
         return;
     }
@@ -227,7 +227,7 @@ bool Articulation3D::isValid() const noexcept {
 
 void Articulation3D::requireLive() const {
     if (!isValid()) {
-        throw std::logic_error("The 3D articulation was destroyed.");
+        throw std::logic_error("The 3D articulation was removed.");
     }
 }
 

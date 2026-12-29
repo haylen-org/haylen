@@ -106,7 +106,7 @@ end
 
 function Vehicle:place(x, y)
     if self.car then
-        self.car:destroy()
+        self.car:remove()
     end
     self.car = self.world:addVehicle({
         position = {x, y}, chassisWidth = 240, chassisHeight = 50, wheelRadius = Vehicle.wheelRadius, rearWheel = {-70, 34}, frontWheel = {70, 34},

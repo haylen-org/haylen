@@ -133,7 +133,7 @@ function LocksAndAir:dropBalls()
         Look.dress(ball, 'blue')
         self.balls[#self.balls + 1] = ball
         if #self.balls > 20 then
-            table.remove(self.balls, 1):destroy()
+            table.remove(self.balls, 1):remove()
         end
     end
 end
@@ -146,7 +146,7 @@ function LocksAndAir:fire()
     self.fired = self.fired + 1
     self.shots[#self.shots + 1] = shot
     if #self.shots > LocksAndAir.maxShots then
-        table.remove(self.shots, 1):destroy()
+        table.remove(self.shots, 1):remove()
     end
 end
 
@@ -157,7 +157,7 @@ function LocksAndAir:dropPlates(count)
         Look.dress(plate, LocksAndAir.plateColors[self.random:integer(1, #LocksAndAir.plateColors)])
         self.plates[#self.plates + 1] = plate
         if #self.plates > LocksAndAir.maxPlates then
-            table.remove(self.plates, 1):destroy()
+            table.remove(self.plates, 1):remove()
         end
     end
 end

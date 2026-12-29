@@ -93,7 +93,7 @@ void Physics2DBinding::setNumber(lua_State* L, const char* name, float value) {
     lua_setfield(L, -2, name);
 }
 
-// Returns the 2D physics world of a world with `world(world, {gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, backend, ...})`, which the world makes the first time it is asked for, and again once it was destroyed, with the settings of `haylen.json` and the options, stepped on the job system of the engine, whose backend is the selected one unless `backend` names another. It ends with the world, and options for a world that already has a physics world raise an error.
+// Returns the 2D physics world of a world with `world(world, {gravity = {0, 980}, pixelsPerMeter = 64, subSteps = 4, threads, continuous, sleepEnabled, interpolate, backend, ...})`, which the world makes the first time it is asked for, and again once it was removed, with the settings of `haylen.json` and the options, stepped on the job system of the engine, whose backend is the selected one unless `backend` names another. It ends with the world, and options for a world that already has a physics world raise an error.
 int Physics2DBinding::world(lua_State* L) {
     haylen::nodes::World& nodesWorld = lua::nodes::WorldBinding::check(L, 1);
     haylen::physics2d::Physics2DPlugin& physics = lua::Runtime::getEngine(L).getService<haylen::physics2d::Physics2DPlugin>();

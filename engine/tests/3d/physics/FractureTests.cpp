@@ -150,8 +150,8 @@ TEST_F(PhysicsFracture3DTest, BreaksABodyWhenAHitCarriesEnoughEnergy) {
     Body3D strong = world.addBody({.shape = box({0.6F, 0.6F, 0.6F}), .position = {-2.0F, 6.0F, 0.0F}});
     Body3D weak = world.addBody({.shape = box({0.6F, 0.6F, 0.6F}), .position = {2.0F, 6.0F, 0.0F}});
     const float mass = weak.getMass();
-    fracture.add(strong, {.energy = 1.0e6F});
-    fracture.add(weak, {.energy = 50.0F, .cuts = 3});
+    fracture.addBody(strong, {.energy = 1.0e6F});
+    fracture.addBody(weak, {.energy = 50.0F, .cuts = 3});
 
     std::vector<Fracture3D::Break> seen;
     for (int step = 0; step < 120; ++step) {
@@ -183,7 +183,7 @@ TEST_F(PhysicsFracture3DTest, ShattersAtOnceWithThePiecesItWasGiven) {
     Fracture3D fracture(world, {});
     const auto half = box({0.5F, 1.0F, 1.0F});
     Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 3.0F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}, .linearDamping = 0.0F, .gravityScale = 0.0F});
-    fracture.add(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
+    fracture.addBody(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
 
     const std::vector<Body3D> pieces = fracture.shatter(crate, {0.0F, 3.0F, 0.0F});
     ASSERT_EQ(pieces.size(), 2U);
@@ -205,11 +205,11 @@ TEST_F(PhysicsFracture3DTest, KeepsABodyBreakableThatFoundNoRoomToBreak) {
     const auto half = box({0.5F, 1.0F, 1.0F});
     Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
     Body3D other = world.addBody({.shape = half, .position = {5.0F, 0.0F, 0.0F}});
-    fracture.add(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
+    fracture.addBody(crate, {.pieces = {{.shape = half, .position = {-0.25F, 0.0F, 0.0F}}, {.shape = half, .position = {0.25F, 0.0F, 0.0F}}}});
     EXPECT_THROW(fracture.shatter(crate, {}), std::length_error);
     EXPECT_TRUE(crate.isValid());
 
-    other.destroy();
+    other.remove();
     EXPECT_EQ(fracture.shatter(crate, {}).size(), 2U);
 }
 
@@ -220,13 +220,13 @@ TEST_F(PhysicsFracture3DTest, PassesOverAHitWhoseBodyLeftInTheSameStep) {
     // clang-format off
     world.addStepHook(PhysicsWorld3D::StepPhase::After, [&world, &ball](float) {
         if (!world.getContactHits().empty() && ball.isValid()) {
-            ball.destroy();
+            ball.remove();
         }
     });
     // clang-format on
     Fracture3D fracture(world, {});
     const Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F})});
-    fracture.add(crate, {.energy = 1.0F});
+    fracture.addBody(crate, {.energy = 1.0F});
     run(world, 30);
     EXPECT_FALSE(ball.isValid());
     EXPECT_TRUE(crate.isValid());
@@ -239,7 +239,7 @@ TEST_F(PhysicsFracture3DTest, KeepsNoMorePiecesThanItsLimitAndEndsThemByTime) {
     std::vector<Body3D> first;
     for (int index = 0; index < 2; ++index) {
         Body3D crate = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {3.0F * static_cast<float>(index), 3.0F, 0.0F}});
-        fracture.add(crate, {.cuts = 2});
+        fracture.addBody(crate, {.cuts = 2});
         const std::vector<Body3D> pieces = fracture.shatter(crate, crate.getPosition());
         if (index == 0) {
             first = pieces;
@@ -260,8 +260,8 @@ TEST_F(PhysicsFracture3DTest, GivesThePiecesTheFlagsOfTheirBody) {
     Body3D ghost = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}, .locks = {.z = true}, .sleepEnabled = false, .sensor = true, .events = {.sensor = true}});
     Body3D off = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {4.0F, 4.0F, 0.0F}});
     off.setEnabled(false);
-    fracture.add(ghost, {.energy = 1.0F});
-    fracture.add(off, {.energy = 1.0F});
+    fracture.addBody(ghost, {.energy = 1.0F});
+    fracture.addBody(off, {.energy = 1.0F});
 
     const std::vector<Body3D> passable = fracture.shatter(ghost, {0.1F, 4.0F, 0.0F});
     ASSERT_FALSE(passable.empty());
@@ -308,9 +308,9 @@ TEST_F(PhysicsFracture3DTest, RefusesWhatItCannotBreak) {
     const Body3D ball = world.addBody({.shape = box({1.0F, 1.0F, 1.0F}), .position = {0.0F, 4.0F, 0.0F}});
     const auto floor = backend.createShape({.geometry = CollisionShape3D::Mesh{.positions = {0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F}}});
 
-    EXPECT_EQ(refusal([&] { fracture.add(wall, {}); }), "A 3D fracture breaks live dynamic bodies of its own world.");
-    EXPECT_EQ(refusal([&] { fracture.add(ball, {.energy = -1.0F}); }), "The \"energy\" that breaks a body must be a finite number of joules above zero.");
-    EXPECT_EQ(refusal([&] { fracture.add(ball, {.cuts = 0}); }), "A body breaks by 1 to 8 \"cuts\".");
+    EXPECT_EQ(refusal([&] { fracture.addBody(wall, {}); }), "A 3D fracture breaks live dynamic bodies of its own world.");
+    EXPECT_EQ(refusal([&] { fracture.addBody(ball, {.energy = -1.0F}); }), "The \"energy\" that breaks a body must be a finite number of joules above zero.");
+    EXPECT_EQ(refusal([&] { fracture.addBody(ball, {.cuts = 0}); }), "A body breaks by 1 to 8 \"cuts\".");
     EXPECT_EQ(refusal([&] { static_cast<void>(Fracture3D::cut(backend, *floor, {}, 2, 1)); }), "A body breaks into cut pieces only with a solid convex shape, and a shape of the kind \"mesh\" is not one. Give the body its pieces, such as those of \"haylen app bake fracture\".");
     EXPECT_EQ(refusal([&] { static_cast<void>(fracture.shatter(ball, {})); }), "A 3D fracture shatters only the live bodies that it holds.");
     EXPECT_EQ(refusal([&] { Fracture3D other(world, {.maxPieces = 0}); }), "A 3D fracture keeps at least one piece, so \"maxPieces\" must be above zero.");

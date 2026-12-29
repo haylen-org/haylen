@@ -281,10 +281,10 @@ void BodyComponent3D::Pool::releaseAll() {
     placed.clear();
 }
 
-// A body of a world that is gone is gone with it, so only a live body is destroyed.
+// A body of a world that is gone is gone with it, so only a live body is removed.
 void BodyComponent3D::Pool::release(Entry& entry) {
     if (entry.body && entry.body->isValid()) {
-        entry.body->destroy();
+        entry.body->remove();
     }
 
     entry.body.reset();

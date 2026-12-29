@@ -94,7 +94,7 @@ end)
 
 Body and joint handles keep their world alive, while shapes belong to no world. A world goes away once no Lua value of the app refers to it, to one of its handles or to one of its helpers. The method [`world:destroy`](../lua-api/physics2d.md#worlddestroy) ends a world at once, before that. Its bodies, joints and helpers end with it, its handles fail with a clear error, and the physics drawing stops showing it. Use it when the app builds a new world in place of an old one, such as when a level starts over.
 
-Some helpers own bodies or act in every step: vehicles, characters, grabbers, force fields, terrains and fluids. The world keeps each one until its `destroy`, until the body that it depends on ends or until the world ends, so a helper acts whether or not the app holds it. Keep a helper in a variable only to change it or to end it early. A vehicle depends on its chassis and a character on its body, and the [senses](#senses-of-agents) of a body depend on that body. A helper that ends takes with it what it added, and its `valid` turns `false`.
+Some helpers own bodies or act in every step: vehicles, characters, grabbers, force fields, terrains and fluids. The world keeps each one until its `remove`, until the body that it depends on ends or until the world ends, so a helper acts whether or not the app holds it. Keep a helper in a variable only to change it or to end it early. A vehicle depends on its chassis and a character on its body, and the [senses](#senses-of-agents) of a body depend on that body. A helper that ends takes with it what it added, and its `valid` turns `false`.
 
 ```lua
 local physics2d = require('haylen.physics2d')
@@ -114,7 +114,7 @@ scene.push({
 
 ### Moving a body to another world
 
-A body can move to another world with [`body:moveToWorld`](../lua-api/physics2d.md#bodymovetoworldworld). The engine rebuilds the body in the new world with its state, its shape, its settings and its data. Then it destroys the body in the first world, together with its joints. From the next step the body obeys the world it landed in. Use this for an object that passes a portal, or that leaves one level for another.
+A body can move to another world with [`body:moveToWorld`](../lua-api/physics2d.md#bodymovetoworldworld). The engine rebuilds the body in the new world with its state, its shape, its settings and its data. Then it removes the body in the first world, together with its joints. From the next step the body obeys the world it landed in. Use this for an object that passes a portal, or that leaves one level for another.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -241,7 +241,7 @@ A fixed step keeps the simulation stable, and it makes the simulation repeat exa
 
 One step does this, in order:
 
-1. It releases the `data` of the bodies destroyed since the last step.
+1. It releases the `data` of the bodies removed since the last step.
 2. The step hooks of Lua of the phase `'before'` run.
 3. Tile collisions take the tiles that changed since the last step, and vehicles and force fields apply their forces.
 4. Box2D advances the bodies in the sub-steps of the world, on its threads.
@@ -401,7 +401,7 @@ A state holds everything that the steps of the world read. So a game goes back o
 - The settings and the contact rules of the world.
 - Every helper with its settings and what it keeps: characters with their shape, their ground and their slope, vehicles with their input, force fields with every setting that their setters change, fluids with their particles, and grabbers with the body they hold.
 
-The bodies, the parts, the contacts and the joints come from the snapshot API of Box2D itself, which writes the whole world into one block of memory and reads it back in place, so the handles of bodies and joints stay valid. A state shares the shapes of the bodies, which never change once they are made, instead of copying them. A restore needs the same bodies, joints and helpers that the world held when it saved, made in the same order. A body added or destroyed or a joint that broke since the save makes it fail with a sentence that says so, and the world stays as it was, while a fluid may hold another count of particles. A save writes into the memory that its state kept from an earlier save, Box2D included, and a restore reads the state back into the memory that the world already holds, so a game that saves in every step and rolls back often allocates nothing once its states and its world grew. Only a body whose shape or material changed since the save builds its parts again.
+The bodies, the parts, the contacts and the joints come from the snapshot API of Box2D itself, which writes the whole world into one block of memory and reads it back in place, so the handles of bodies and joints stay valid. A state shares the shapes of the bodies, which never change once they are made, instead of copying them. A restore needs the same bodies, joints and helpers that the world held when it saved, made in the same order. A body added or removed or a joint that broke since the save makes it fail with a sentence that says so, and the world stays as it was, while a fluid may hold another count of particles. A save writes into the memory that its state kept from an earlier save, Box2D included, and a restore reads the state back into the memory that the world already holds, so a game that saves in every step and rolls back often allocates nothing once its states and its world grew. Only a body whose shape or material changed since the save builds its parts again.
 
 ## Sleeping
 
@@ -470,7 +470,7 @@ world:on('sensorBegin', function(event)
     local sensor = event.sensor
     if sensor.data and sensor.data.kind == 'coin' then
         print('Coin taken.')
-        sensor:destroy()
+        sensor:remove()
     end
 end)
 world:on('hit', function(contact)
@@ -634,7 +634,7 @@ A `RayBatch2D` holds many rays and the closest hit of each. The method `world:ra
 
 ## Senses of agents
 
-The sights and hearings of 2D worlds work in world units and turn with their bodies. The method `body:addSight` or `body:addHearing` gives a body a sense, which works until its `destroy`, or until its body or its world ends. While its body is not enabled, it sees and hears nothing, so what it knew counts as lost. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies whose category shares a bit with its `mask` and whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoiseposition-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
+The sights and hearings of 2D worlds work in world units and turn with their bodies. The method `body:addSight` or `body:addHearing` gives a body a sense, which works until its `remove`, or until its body or its world ends. While its body is not enabled, it sees and hears nothing, so what it knew counts as lost. A [`Sight2D`](../lua-api/physics2d.md#sight2d) looks along `forward` in the space of its body, positive x by default, and sees the bodies whose category shares a bit with its `mask` and whose middle lies in its cone with a clear line, and a [`Hearing2D`](../lua-api/physics2d.md#hearing2d) hears the noises of [`world:reportNoise`](../lua-api/physics2d.md#worldreportnoiseposition-options). The records they publish into their [perception](../core/ai.md#perception) hold `Vec2` positions. The method [`sight:debugDraw`](../lua-api/physics2d.md#sightdebugdraworder) draws the cone, its range and a line to each body in view on the current canvas, with lines that keep their width at any zoom.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1225,7 +1225,7 @@ What follows from it:
 
 The C++ API lives in `haylen/2d/physics/`, in the namespace `haylen::physics2d`.
 
-- A `PhysicsWorld2D` takes its `WorldSettings2D`, the `Backend2D` that simulates it and, for more than one thread, the job system of the engine, as in `physics2d::PhysicsWorld2D world({.threads = 4}, backend, &engine.getJobs())`. The plugin `Physics2DPlugin` keeps the physics world of each `nodes::World`, such as the one that `core::Scene::getWorld` returns. Its `getWorld(world)` gives it, made the first time with `getDefaultSettings()`, and `createWorld(world, settings)` or `createWorld(world, settings, backend)` makes it on the job system of the engine with the selected backend or another one of its registry, in place of the one the world had. The default settings hold the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`. The 2D tree of the world takes the physics world, the world of nodes destroys it when it is destroyed itself, `findWorld(world)` returns it while it lives, and the debug drawing shows every world the plugin made. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
+- A `PhysicsWorld2D` takes its `WorldSettings2D`, the `Backend2D` that simulates it and, for more than one thread, the job system of the engine, as in `physics2d::PhysicsWorld2D world({.threads = 4}, backend, &engine.getJobs())`. The plugin `Physics2DPlugin` keeps the physics world of each `nodes::World`, such as the one that `core::Scene::getWorld` returns. Its `getWorld(world)` gives it, made the first time with `getDefaultSettings()`, and `createWorld(world, settings)` or `createWorld(world, settings, backend)` makes it on the job system of the engine with the selected backend or another one of its registry, in place of the one the world had. The default settings hold the `physics2d` section of `haylen.json` that `WorldSettings2D::readSection` read, with the categories of `getCategories()`, a `CollisionCategories2D`. The 2D tree of the world takes the physics world, the world of nodes removes it when it is removed itself, `findWorld(world)` returns it while it lives, and the debug drawing shows every world the plugin made. A world of more than one thread without a job system throws `std::invalid_argument` with `A physics world with more than one thread needs a job system.`.
 - `Body2D` and `Joint2D` are handles. A handle turns invalid when what it refers to goes, or when its world goes, and `getWorldKey` names the world it belongs to, the `getKey` of its `PhysicsWorld2D`, which no other world of the process shares. `PhysicsWorld2D::addJoint` takes the type, the first body, the second body or `std::nullopt` for a joint to the world, and the `Joint2D::Options` with its `Joint2D::Motor` and `Joint2D::Spring`, and a `PhysicsWorld2D::JointBreak` holds the joint, its bodies and the `Joint2D::Load` that broke it.
 - `CollisionShape2D` is a value that never changes, which `CollisionShape2D::make` returns as a `std::shared_ptr<const CollisionShape2D>` that bodies of any world share. Its `Geometry` is one of `Circle`, `Box`, `Capsule`, `Segment`, `Polygon`, `Chain` and `Compound`, whose `Child` holds the shape, its place and an optional `PhysicsMaterial2D`, `CollisionFilter2D` and sensor flag. A body takes the shape, the material, the filter, the sensor flag and the events in its `Body2D::Options` and changes them with `setShape`, `setMaterial`, `setFilter`, `setSensor`, `setEvents`, `addChild` and `removeChild`.
 - The queries live in the world: `PhysicsWorld2D::raycast`, `raycastAny` and `raycastAll` take a `math::Ray2D`, `castShape`, `castShapeAny` and `castShapeAll` take a shape, a `Body2D::Transform` and a motion, and `overlapShape`, `queryPoint`, `queryCircle`, `queryRect` and `pick` fill a list of `Body2D` values, each body once. Each one takes a `PhysicsQueryFilter2D` last, and `raycastBatch` casts a `RayBatch2D` on the job system of the world with a filter without `accept`. The method `raycastBatchAsync` takes the batch as a `std::shared_ptr`, casts it on the workers while frames go on and calls its completion on the frame thread once every ray is cast, and it throws `std::logic_error` with `A 2D physics world casts a ray batch in the background only with the job system of the engine.` for a world without one. The lists are arguments that the query clears first and that allocate nothing once they grew, so a query in every frame costs no allocation.
@@ -1373,7 +1373,7 @@ Lua lists the backends with `physics2d.backends()`, reads what one offers with `
 
 A plugin of any language works with the physics of the app through two services of the [plugin contract](../reference/contract.md). The service `haylen.physics2d.Worlds2D` asks a world what it holds and hears its steps, and `haylen.physics2d.Bodies2D` reads, moves and pushes its bodies.
 
-The function `getOfTree` returns the physics world that the 2D nodes of a scene join, by the key of their tree. A body is named by its world and its handle. The function `findOfNode` returns both for the component `body2d` of a node, and `findNode` returns the node of a body, such as the body that a ray hit. A new component builds its body at the next frame, and until then the handle is 0. The handle of a body that was destroyed fails with `stale`.
+The function `getOfTree` returns the physics world that the 2D nodes of a scene join, by the key of their tree. A body is named by its world and its handle. The function `findOfNode` returns both for the component `body2d` of a node, and `findNode` returns the node of a body, such as the body that a ray hit. A new component builds its body at the next frame, and until then the handle is 0. The handle of a body that was removed fails with `stale`.
 
 | What a plugin wants | Functions |
 | --- | --- |

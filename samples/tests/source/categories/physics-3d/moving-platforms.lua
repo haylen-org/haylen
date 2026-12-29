@@ -54,7 +54,7 @@ end
 function MovingPlatforms:stackCrates(half)
     for _, crate in ipairs(half.crates) do
         self:forget(crate)
-        crate:destroy()
+        crate:remove()
     end
     half.crates = {}
     half.fallen = {}

@@ -29,7 +29,7 @@ class ArticulationIslands3D;
 class ArticulationSolver3D;
 class PhysicsWorld3D;
 
-// An articulated body of a 3D world in reduced coordinates, such as a chain under a heavy load, a ragdoll that never comes apart, a crane or a robot arm: a tree of links whose state is the place of its root and the angles and offsets of its joints alone, so no joint can open, stretch or drift whatever the masses and loads, which the joints between separate bodies cannot promise. Each step solves the whole tree at once with its mass matrix, including its contacts with the bodies it touches, the limits of its joints and the springs that drive them, and then moves each link as a kinematic body of the world to where the tree puts it, so raycasts, contacts and nodes see the links as bodies and dynamic bodies are pushed by them. The links never collide with each other. It falls asleep as bodies do and wakes when something touches it, and its root holds to the world or to a body that carries it: a dynamic body that the tree and the world move together, or a kinematic or static body that moves the base of the tree as it moves. It owns its links, which the app reads but never moves, retypes, reshapes or destroys, and takes them out of the world when it is destroyed. It must go before its world, and the state that `PhysicsWorld3D::save` keeps and the hash of the world hold its state.
+// An articulated body of a 3D world in reduced coordinates, such as a chain under a heavy load, a ragdoll that never comes apart, a crane or a robot arm: a tree of links whose state is the place of its root and the angles and offsets of its joints alone, so no joint can open, stretch or drift whatever the masses and loads, which the joints between separate bodies cannot promise. Each step solves the whole tree at once with its mass matrix, including its contacts with the bodies it touches, the limits of its joints and the springs that drive them, and then moves each link as a kinematic body of the world to where the tree puts it, so raycasts, contacts and nodes see the links as bodies and dynamic bodies are pushed by them. The links never collide with each other. It falls asleep as bodies do and wakes when something touches it, and its root holds to the world or to a body that carries it: a dynamic body that the tree and the world move together, or a kinematic or static body that moves the base of the tree as it moves. It owns its links, which the app reads but never moves, retypes, reshapes or destroys, and takes them out of the world when it is removed. It must go before its world, and the state that `PhysicsWorld3D::save` keeps and the hash of the world hold its state.
 class Articulation3D final : public WorldHelper3D {
   public:
     static constexpr std::size_t kMaxLinks = 64;
@@ -80,19 +80,19 @@ class Articulation3D final : public WorldHelper3D {
     Articulation3D(const Articulation3D&) = delete;
     Articulation3D& operator=(const Articulation3D&) = delete;
 
-    // Takes the links out of the world at once. Destroying a destroyed articulation, or one whose world is gone, does nothing.
-    void destroy() noexcept;
+    // Takes the links out of the world at once. Removing a removed articulation, or one whose world is gone, does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept;
 
     [[nodiscard]] std::size_t getLinkCount() const noexcept {
         return links.size();
     }
 
-    // Throws `std::out_of_range` for a link past the last one and `std::logic_error` once the articulation is destroyed.
+    // Throws `std::out_of_range` for a link past the last one and `std::logic_error` once the articulation is removed.
     [[nodiscard]] Body3D getLink(std::size_t index) const;
     [[nodiscard]] JointType getJointType(std::size_t index) const;
 
-    // The angle in radians of a revolute joint, or the offset in meters of a prismatic one, from where it started, and how fast it changes. Setting them places the links at once. Throws `std::out_of_range` for a link past the last one, `std::logic_error` for a joint of another type or once the articulation is destroyed, and `std::invalid_argument` for a value that is not finite.
+    // The angle in radians of a revolute joint, or the offset in meters of a prismatic one, from where it started, and how fast it changes. Setting them places the links at once. Throws `std::out_of_range` for a link past the last one, `std::logic_error` for a joint of another type or once the articulation is removed, and `std::invalid_argument` for a value that is not finite.
     [[nodiscard]] float getJointPosition(std::size_t index) const;
     void setJointPosition(std::size_t index, float value);
     [[nodiscard]] float getJointVelocity(std::size_t index) const;
@@ -108,11 +108,11 @@ class Articulation3D final : public WorldHelper3D {
     void setJointTarget(std::size_t index, float value);
     void setJointTarget(std::size_t index, const math::Quat& value);
 
-    // Pushes a link in the next step with a force in newtons at a point of the world, or at its center of mass, or turns it with a torque in newton meters. A force or torque that does not wake the tree acts only while it is awake and leaves its sleep timer running, as on a body. Throws `std::out_of_range` for a link past the last one, `std::invalid_argument` for a value that is not finite and `std::logic_error` once the articulation is destroyed.
+    // Pushes a link in the next step with a force in newtons at a point of the world, or at its center of mass, or turns it with a torque in newton meters. A force or torque that does not wake the tree acts only while it is awake and leaves its sleep timer running, as on a body. Throws `std::out_of_range` for a link past the last one, `std::invalid_argument` for a value that is not finite and `std::logic_error` once the articulation is removed.
     void applyForce(std::size_t index, math::Vec3 force, std::optional<math::Vec3> point = std::nullopt, const Body3D::PushOptions& options = {});
     void applyTorque(std::size_t index, math::Vec3 torque, const Body3D::PushOptions& options = {});
 
-    // Where the root stands, its angular velocity and the velocity of its center of mass, as those of a body. Only a free root takes them, which the setters place at once and wake, so they throw `std::logic_error` for a root of another joint or once the articulation is destroyed, and `std::invalid_argument` for values that are not finite or a rotation without length.
+    // Where the root stands, its angular velocity and the velocity of its center of mass, as those of a body. Only a free root takes them, which the setters place at once and wake, so they throw `std::logic_error` for a root of another joint or once the articulation is removed, and `std::invalid_argument` for values that are not finite or a rotation without length.
     [[nodiscard]] Body3D::Transform getRootTransform() const;
     void setRootTransform(const Body3D::Transform& value);
     [[nodiscard]] math::Vec3 getRootLinearVelocity() const;
@@ -120,7 +120,7 @@ class Articulation3D final : public WorldHelper3D {
     [[nodiscard]] math::Vec3 getRootAngularVelocity() const;
     void setRootAngularVelocity(math::Vec3 value);
 
-    // Whether the tree is awake. Setting it puts the tree to sleep at once, with its joints at rest, or wakes it. Throws `std::logic_error` once the articulation is destroyed.
+    // Whether the tree is awake. Setting it puts the tree to sleep at once, with its joints at rest, or wakes it. Throws `std::logic_error` once the articulation is removed.
     [[nodiscard]] bool isAwake() const;
     void setAwake(bool value);
 

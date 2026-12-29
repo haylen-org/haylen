@@ -77,8 +77,8 @@ TEST_F(PhysicsSenses3DTest, HearsNoisesIntoAPerceptionThatSensesShare) {
 
     // A perception serves the senses of one world.
     EXPECT_NE(lua("local otherPlace = nodes.newWorld() local other = physics3d.world(otherPlace) local body = other:addBody({type = 'static', shape = physics3d.newBox({1, 1, 1})}) body:addSight({perception = memory})").find("A perception serves the senses of one physics world."), std::string::npos);
-    EXPECT_EQ(lua("sight:destroy() return tostring(sight.valid)"), "false");
-    EXPECT_NE(lua("return sight.range").find("The 3D sense was destroyed."), std::string::npos);
+    EXPECT_EQ(lua("sight:remove() return tostring(sight.valid)"), "false");
+    EXPECT_NE(lua("return sight.range").find("The 3D sense was removed."), std::string::npos);
 }
 
 TEST_F(PhysicsSenses3DTest, KeepsSensesActingWhileTheAppHoldsNone) {
@@ -108,7 +108,7 @@ TEST_F(PhysicsSenses3DTest, EndsWhatDependsOnABodyWithTheBody) {
         lost = 0
         kept.sight.perception:on('lost', function(record) lost = lost + (record.target == player and 1 or 0) end)
         world:step(1 / 60)
-        guard:destroy()
+        guard:remove()
         ended = not kept.sight.valid and not kept.hearing.valid and not kept.raycast.valid
         collectgarbage()
         collectgarbage()

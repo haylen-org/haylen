@@ -23,15 +23,15 @@ Senses3D::Senses3D(PhysicsWorld3D& owner) : world(owner) {
     }
 
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
-    destroyHook = world.addDestroyHook([this] { destroy(); });
+    destroyHook = world.addDestroyHook([this] { remove(); });
     originHook = world.addOriginHook([this](math::Vec3 offset) { shift(offset); });
 }
 
 Senses3D::~Senses3D() {
-    destroy();
+    remove();
 }
 
-void Senses3D::destroy() noexcept {
+void Senses3D::remove() noexcept {
     if (destroyed) {
         return;
     }

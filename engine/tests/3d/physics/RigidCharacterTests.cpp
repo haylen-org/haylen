@@ -101,7 +101,7 @@ TEST_F(PhysicsRigidCharacter3DTest, RefusesOptionsWithSentencesThatNameThemAndKe
     EXPECT_EQ(refusal<std::invalid_argument>([&] { hero->setOptions(heavier); }), "The mass, friction, gravity scale, category and mask of a 3D rigid character are those of its body. Change them through the body.");
 
     Body3D body = hero->getBody();
-    EXPECT_EQ(refusal<std::logic_error>([&] { body.destroy(); }), "The body of a 3D character belongs to the character. Change it through the character.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { body.remove(); }), "The body of a 3D character belongs to the character. Change it through the character.");
     hero.reset();
     run(world, 2);
     EXPECT_FALSE(body.isValid());

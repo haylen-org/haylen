@@ -42,7 +42,7 @@ class Boat3DBinding final {
     // Returns the boat at index 1, and raises an error once it or its world was destroyed.
     [[nodiscard]] static Boat& check(lua_State* L);
 
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int isValid(lua_State* L);
     template <float Boat::Input::* Field> static int getInput(lua_State* L);
     template <float Boat::Input::* Field> static int setInput(lua_State* L);

@@ -54,7 +54,7 @@ Ragdoll2D Ragdoll2D::create(PhysicsWorld2D& world, const Options& options) {
     try {
         ragdoll.build(world, options);
     } catch (...) {
-        ragdoll.destroy();
+        ragdoll.remove();
         throw;
     }
 
@@ -121,9 +121,9 @@ bool Ragdoll2D::isValid() const noexcept {
     return std::all_of(bodies.begin(), bodies.end(), [](const Body2D& body) { return body.isValid(); });
 }
 
-void Ragdoll2D::destroy() {
+void Ragdoll2D::remove() {
     for (Body2D& body : bodies) {
-        body.destroy();
+        body.remove();
     }
 
     joints.clear();

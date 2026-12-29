@@ -91,9 +91,9 @@ TEST_F(Fluid2DTest, SpreadsAndSettlesInsideItsContainer) {
 
     EXPECT_GT(fluid.getStepTime(), 0.0F);
 
-    fluid.remove(0);
+    fluid.removeParticle(0);
     EXPECT_EQ(fluid.getCount(), 299U);
-    EXPECT_THROW(fluid.remove(500), std::out_of_range);
+    EXPECT_THROW(fluid.removeParticle(500), std::out_of_range);
     fluid.clear();
     EXPECT_EQ(fluid.getCount(), 0U);
     simulate(0.1F);

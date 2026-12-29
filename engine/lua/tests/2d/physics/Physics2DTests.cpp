@@ -60,7 +60,7 @@ TEST(Physics2DTest, FindsWhatATableKeepsUnderABody) {
         hit = world:raycast(require('haylen.math').ray2d({-100, 74}, {1, 0}, 200))
         seen, again = {[crate] = true}, 0
         for i = 1, 50 do
-            crate:destroy()
+            crate:remove()
             crate = world:addBody({position = {0, 60}, shape = physics2d.newBox({32, 32})})
             again = again + (seen[crate] and 1 or 0)
             seen[crate] = true
@@ -86,13 +86,13 @@ TEST(Physics2DTest, MovesPushesAndDestroysABody) {
     EXPECT_EQ(fixture.lua("return crate.position.x .. ' ' .. crate.linearVelocity.x .. ' ' .. crate.gravityScale .. ' ' .. tostring(crate.bullet) .. ' ' .. tostring(crate.awake) .. ' ' .. tostring(crate.enabled)"), "50.0 10.0 0.0 true true true");
     fixture.runLua("crate:applyImpulse({0, -10}) crate:applyForce({1, 0}) crate:applyForce({1, 0}, {50, 100}) crate:applyImpulse({1, 0}, {50, 100}) crate:applyTorque(1) crate:applyAngularImpulse(1) crate:setTransform({0, 0}, 0.5) crate.type = 'kinematic'");
     EXPECT_EQ(fixture.lua("return crate.type .. ' ' .. string.format('%.1f', crate.rotation) .. ' ' .. crate.linearDamping .. ' ' .. crate.angularDamping"), "kinematic 0.5 0.0 0.0");
-    EXPECT_EQ(fixture.lua("local slider = world:addBody({locks = {x = true}}) local first = slider.locks slider.locks = {y = true} local locks = slider.locks slider:destroy() return tostring(first.x) .. ' ' .. tostring(locks.x) .. ' ' .. tostring(locks.y) .. ' ' .. tostring(locks.rotation)"), "true false true false");
-    EXPECT_EQ(fixture.lua("local coin = world:addBody({continuousThreshold = 0.2}) coin.continuousThreshold = 0.25 local threshold = coin.continuousThreshold coin:destroy() return tostring(threshold)"), "0.25");
+    EXPECT_EQ(fixture.lua("local slider = world:addBody({locks = {x = true}}) local first = slider.locks slider.locks = {y = true} local locks = slider.locks slider:remove() return tostring(first.x) .. ' ' .. tostring(locks.x) .. ' ' .. tostring(locks.y) .. ' ' .. tostring(locks.rotation)"), "true false true false");
+    EXPECT_EQ(fixture.lua("local coin = world:addBody({continuousThreshold = 0.2}) coin.continuousThreshold = 0.25 local threshold = coin.continuousThreshold coin:remove() return tostring(threshold)"), "0.25");
     EXPECT_NE(fixture.lua("world:addBody({continuousThreshold = -1})").find("A physics body needs a finite continuous threshold of zero or more."), std::string::npos);
     EXPECT_NE(fixture.lua("crate.linearDamping = -1").find("A physics body needs a finite damping of zero or more."), std::string::npos);
 
-    EXPECT_EQ(fixture.lua("crate:destroy() crate:destroy() return tostring(crate.valid) .. ' ' .. world.bodyCount"), "false 0");
-    EXPECT_NE(fixture.lua("return crate.x").find("The body was destroyed."), std::string::npos);
+    EXPECT_EQ(fixture.lua("crate:remove() crate:remove() return tostring(crate.valid) .. ' ' .. world.bodyCount"), "false 0");
+    EXPECT_NE(fixture.lua("return crate.x").find("The body was removed."), std::string::npos);
 }
 
 TEST(Physics2DTest, FindsBodiesWithTheOptionsOfAQuery) {
@@ -156,7 +156,7 @@ TEST(Physics2DTest, JoinsBodiesWithAHingeAndATarget) {
     EXPECT_NE(fixture.lua("world:addJoint('fixed', hinge, bob, {speed = 1})").find("Unknown option \"speed\""), std::string::npos);
     EXPECT_NE(fixture.lua("world:addJoint('distance', hinge, bob)").find("A distance joint needs a rest length of at least 0.005 meters."), std::string::npos);
     EXPECT_NE(fixture.lua("world:addJoint('hinge', hinge, bob, {lower = 1, upper = 0})").find("A hinge needs a lower limit"), std::string::npos);
-    EXPECT_EQ(fixture.lua("joint:destroy() return tostring(joint.valid)"), "false");
+    EXPECT_EQ(fixture.lua("joint:remove() return tostring(joint.valid)"), "false");
 }
 
 TEST(Physics2DTest, SetsTheGravityOfAWorldAndNamesItsEvents) {
@@ -413,7 +413,7 @@ TEST(Physics2DTest, DestroysWorldsFromLua) {
     EXPECT_NE(fixture.lua("world:addVehicle({position = {0, 0}})").find("The physics world was destroyed."), std::string::npos);
     EXPECT_NE(fixture.lua("return crate.x").find("The physics world of the body was destroyed."), std::string::npos);
     EXPECT_NE(fixture.lua("return hinge.type").find("The physics world of the joint was destroyed."), std::string::npos);
-    EXPECT_EQ(fixture.lua("crate:destroy() return tostring(physics2d.world(nodesWorld).destroyed)"), "false");
+    EXPECT_EQ(fixture.lua("crate:remove() return tostring(physics2d.world(nodesWorld).destroyed)"), "false");
 }
 
 // A body gives one occluder of the lights of 2D for each part of its shape, placed where the body stands.
@@ -429,7 +429,7 @@ TEST(Physics2DTest, BuildsTheOccludersOfABody) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("local list = crate:occluders() return #list .. ' ' .. #list[1].points .. ' ' .. list[1].x .. ' ' .. tostring(list[1].closed)"), "1 4 100.0 true");
-    EXPECT_NE(fixture.lua("crate:destroy() crate:occluders()").find("The body was destroyed."), std::string::npos);
+    EXPECT_NE(fixture.lua("crate:remove() crate:occluders()").find("The body was removed."), std::string::npos);
 }
 
 TEST(Physics2DTest, FollowsTheCollisionOfATiledMap) {
@@ -452,11 +452,11 @@ TEST(Physics2DTest, FollowsTheCollisionOfATiledMap) {
     // Digging a solid tile out of the ground takes its loop away once the world steps.
     EXPECT_EQ(fixture.lua("local ground = collision:bodies()[1] map:setTile('ground', 3, 0, 1) local before = #ground:outlines() world:step(1 / 60) return before .. ' ' .. #ground:outlines()"), "4 3");
 
-    // The collision ends with its owner or with `destroy`, which destroys its bodies.
+    // The collision ends with its owner or with `remove`, which removes its bodies.
     fixture.runLua("owner = nil collectgarbage() collectgarbage()");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return tostring(owned.valid) .. ' ' .. world.bodyCount"), "false 5");
-    EXPECT_EQ(fixture.lua("local first = collision:bodies()[1] collision:destroy() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. tostring(first.valid)"), "false 0 false");
+    EXPECT_EQ(fixture.lua("local first = collision:bodies()[1] collision:remove() return tostring(collision.valid) .. ' ' .. world.bodyCount .. ' ' .. tostring(first.valid)"), "false 0 false");
     EXPECT_NE(fixture.lua("world:addTileCollision(require('haylen.assets').load('maps/island.tmj'))").find("haylen.Map2D expected, got haylen.MapAsset2D"), std::string::npos);
     EXPECT_NE(fixture.lua("world:addTileCollision(map, {owners = {}})").find("Unknown option \"owners\"."), std::string::npos);
 }

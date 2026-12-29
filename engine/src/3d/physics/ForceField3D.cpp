@@ -29,11 +29,11 @@ ForceField3D::ForceField3D(PhysicsWorld3D& owner, const Options& settings) : wor
 }
 
 ForceField3D::~ForceField3D() {
-    destroy();
+    remove();
 }
 
 // The bodies that sleep in the field rest on what it does to them, such as a crate that floats in water, so they wake and fall once it goes.
-void ForceField3D::destroy() noexcept {
+void ForceField3D::remove() noexcept {
     if (destroyed) {
         return;
     }
@@ -169,7 +169,7 @@ bool ForceField3D::isExcluded(const Body3D& body, math::Vec3 center) const {
     return false;
 }
 
-// An exclusion that the field took with a live body and whose body was destroyed since.
+// An exclusion that the field took with a live body and whose body was removed since.
 bool ForceField3D::isGone(const Exclusion& exclusion) const {
     return exclusion.body && !exclusion.body->isValid() && std::ranges::any_of(options.exclusions, [&exclusion](const Exclusion& held) { return held.body == exclusion.body; });
 }

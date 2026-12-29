@@ -169,7 +169,7 @@ function Tunneling:fixedUpdate(step)
             self:follow(half, shot)
             if shot.age > Tunneling.lifetime then
                 self:forget(shot.body)
-                shot.body:destroy()
+                shot.body:remove()
                 table.remove(half.shots, index)
             end
         end

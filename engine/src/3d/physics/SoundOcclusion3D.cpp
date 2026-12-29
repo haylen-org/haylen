@@ -25,14 +25,14 @@ SoundOcclusion3D::SoundOcclusion3D(PhysicsWorld3D& owner, audio::MixerClient sou
     check(options);
     world.requireCapability(world.getCapabilities().rayQueries, Simulation3DClient::kWithoutRayQueries);
     hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float deltaSeconds) { update(deltaSeconds); });
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
 }
 
 SoundOcclusion3D::~SoundOcclusion3D() {
-    destroy();
+    remove();
 }
 
-void SoundOcclusion3D::destroy() noexcept {
+void SoundOcclusion3D::remove() noexcept {
     if (destroyed) {
         return;
     }
@@ -58,9 +58,9 @@ void SoundOcclusion3D::setOptions(Options value) {
     options = std::move(value);
 }
 
-void SoundOcclusion3D::add(HaylenHandle voice) {
+void SoundOcclusion3D::addVoice(HaylenHandle voice) {
     if (destroyed) {
-        throw std::logic_error("The 3D sound occlusion was destroyed.");
+        throw std::logic_error("The 3D sound occlusion was removed.");
     }
 
     if (!voices->canFollow(voice)) {
@@ -70,11 +70,11 @@ void SoundOcclusion3D::add(HaylenHandle voice) {
     voices->add(voice);
 }
 
-void SoundOcclusion3D::remove(HaylenHandle voice) {
+void SoundOcclusion3D::removeVoice(HaylenHandle voice) {
     voices->remove(voice);
 }
 
-bool SoundOcclusion3D::has(HaylenHandle voice) const noexcept {
+bool SoundOcclusion3D::hasVoice(HaylenHandle voice) const noexcept {
     return voices->has(voice);
 }
 

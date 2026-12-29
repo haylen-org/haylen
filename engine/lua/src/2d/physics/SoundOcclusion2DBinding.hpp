@@ -38,9 +38,9 @@ class SoundOcclusion2DBinding final {
     // Returns the occlusion at index 1, and raises an error once it or its world was destroyed.
     [[nodiscard]] static haylen::physics2d::SoundOcclusion2D& check(lua_State* L);
 
-    static int add(lua_State* L);
-    static int remove(lua_State* L);
-    static int has(lua_State* L);
+    static int addVoice(lua_State* L);
+    static int removeVoice(lua_State* L);
+    static int hasVoice(lua_State* L);
     static int getBlocked(lua_State* L);
     static int getCount(lua_State* L);
     template <auto Field> static int getOption(lua_State* L);

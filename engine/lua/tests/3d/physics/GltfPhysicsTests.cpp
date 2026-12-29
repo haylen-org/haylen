@@ -38,7 +38,7 @@ TEST_F(PhysicsGltf3DTest, AddsTheBodiesTriggersAndJointsOfADocument) {
     EXPECT_EQ(fixture.lua("return string.format('%s %s %s', tostring(physics:body(document.nodes[4])), tostring(physics:body(document.nodes[5]).sensor), tostring(physics.valid))"), "nil true true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addGltf, world, document, {scene = 3}) return message:match('a scene table.*')"), "a scene table of the glTF document expected)");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addGltf, world, document, {gravity = 3}) return message:match('Unknown.*')"), "Unknown option \"gravity\".");
-    EXPECT_EQ(fixture.lua("physics:destroy() local ok, message = pcall(function() return physics.bodies end) return string.format('%s %d %s', tostring(physics.valid), world.bodyCount, message:match('The glTF.*'))"), "false 0 The glTF physics was destroyed.");
+    EXPECT_EQ(fixture.lua("physics:remove() local ok, message = pcall(function() return physics.bodies end) return string.format('%s %d %s', tostring(physics.valid), world.bodyCount, message:match('The glTF.*'))"), "false 0 The glTF physics was removed.");
 }
 
 } // namespace haylen::lua::physics3d

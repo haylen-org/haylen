@@ -52,7 +52,7 @@ TEST(Physics3DTest, FindsWhatATableKeepsUnderABody) {
         hit = world:raycast(require('haylen.math').ray3d({0, 10, 0}, {0, -1, 0}, 20))
         seen, again = {[crate] = true}, 0
         for i = 1, 600 do
-            crate:destroy()
+            crate:remove()
             crate = world:addBody({position = {0, 1, 0}, shape = box})
             again = again + (seen[crate] and 1 or 0)
             seen[crate] = true
@@ -148,7 +148,7 @@ TEST(Physics3DTest, EndsAWorldWithTheOwnerOfItsWorldOrWhenDestroyed) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return owned.gravity end) return message:match('The 3D.*')"), "The 3D physics world was destroyed.");
 }
 
-// A world tells its listeners that it ended at once when Lua destroys it, and in a later frame when the owner of its world ends it.
+// A world tells its listeners that it ended at once when Lua removes it, and in a later frame when the owner of its world ends it.
 TEST(Physics3DTest, TellsItsListenersThatTheWorldEnded) {
     test::LuaFixture fixture;
     // clang-format off
@@ -450,7 +450,7 @@ TEST(Physics3DTest, TweensTheTransformOfABodyNatively) {
         tween.to(door, 1, {position = m.vec3(4, 0, 0), rotation = m.fromAxisAngle({0, 1, 0}, math.pi / 2)})
         gone = world:addBody({type = 'kinematic', shape = physics3d.newSphere(1)})
         tween.to(gone, 1, {position = m.vec3(0, 5, 0)})
-        gone:destroy()
+        gone:remove()
     )");
     // clang-format on
 
@@ -521,7 +521,7 @@ TEST(Physics3DTest, KeepsTheBodiesOfAListInOrder) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() local other = nodes.newWorld() world:readTransforms(physics3d.world(other):newBodyList(), buffer) end) return message:match('This.*')"), "This list of bodies belongs to another 3D physics world.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies[2] = nil end) return message:match('A list.*')"), "A list holds no nil. Take a value out with \"remove\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() bodies[5] = made[1] end) return message:match('The list.*')"), "The list holds 2 values, so a value goes at a position from 1 to 3.");
-    EXPECT_EQ(fixture.lua("made[2]:destroy() local ok, message = pcall(function() world:readTransforms(bodies, buffer) end) return message:match('Body.*')"), "Body transforms need live bodies of this world.");
+    EXPECT_EQ(fixture.lua("made[2]:remove() local ok, message = pcall(function() world:readTransforms(bodies, buffer) end) return message:match('Body.*')"), "Body transforms need live bodies of this world.");
     EXPECT_EQ(fixture.lua("bodies:clear() local ok, message = pcall(function() bodies:remove() end) return #bodies .. ' ' .. message:match('The list.*')"), "0 The list is empty, so it has nothing to remove.");
 }
 
@@ -558,7 +558,7 @@ TEST(Physics3DTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutliveT
         ball = physics3d.newSphere(0.5)
         body = world:addBody({shape = ball})
         body.data = 'kept'
-        body:destroy()
+        body:remove()
         otherPlace = nodes.newWorld()
         other = physics3d.world(otherPlace)
         stranger = other:addBody({shape = ball})
@@ -570,7 +570,7 @@ TEST(Physics3DTest, RefusesBodiesThatTheirOptionsDoNotSuitAndHandlesThatOutliveT
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addBody({shape = ball, spin = 1}) end) return message:match('Unknown.*')"), "Unknown option \"spin\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addBody({shape = ball, type = 'flying'}) end) return tostring(message:find('flying') ~= nil)"), "true");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() world:addBody({shape = physics3d.newPlane({0, 1, 0}, 0)}) end) return message:match('A dynamic.*')"), "A dynamic 3D body needs a shape with a volume, and a plane has none. Make the body static or kinematic, or give it a convex hull or a compound of convex shapes.");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return body.position end) return tostring(body.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D physics body was destroyed.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return body.position end) return tostring(body.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D physics body was removed.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return stranger.mass end) return message:match('The 3D.*')"), "The 3D physics world of the body was destroyed.");
 }
 

@@ -148,7 +148,7 @@ HaylenHandle Characters3DService::createRigid(HaylenHandle world, HaylenOwner ow
 }
 
 void Characters3DService::release(HaylenHandle character) {
-    characters.destroy(character);
+    characters.remove(character);
 }
 
 std::vector<Characters3DService::Character> Characters3DService::collect(const PhysicsWorld3D& world) {
@@ -251,7 +251,7 @@ HaylenHandle Characters3DService::fromInstance(HaylenInstance instance) {
 
     const HaylenHandle world = physics::HelperVariants::isValid(*given) ? worlds.getHandle(std::visit([](const auto* known) { return &known->getWorld(); }, *given)) : 0;
     if (world == 0) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, "The 3D character was destroyed.");
+        throw core::ContractError(HAYLEN_RESULT_STALE, "The 3D character was removed.");
     }
 
     return characters.getHandle(world, *given);

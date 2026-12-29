@@ -75,7 +75,7 @@ scene.push({
 
 The shorter examples below call this physics world `world`.
 
-A physics world belongs to a [world of nodes](../lua-api/nodes.md#world), such as the one that every scene owns, and [`physics3d.world`](../lua-api/physics3d.md#physics3dworldworld-options) makes it the first time it is asked for and returns the same one afterward. It ends with its world of nodes, so a physics world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles, soft bodies and ragdolls end with it, so their `valid` turns `false`, and destroying one of them afterward does nothing.
+A physics world belongs to a [world of nodes](../lua-api/nodes.md#world), such as the one that every scene owns, and [`physics3d.world`](../lua-api/physics3d.md#physics3dworldworld-options) makes it the first time it is asked for and returns the same one afterward. It ends with its world of nodes, so a physics world never outlives the scene it belongs to. The method `world:destroy` ends it earlier. Once a world ends, every call on it raises an error, so code that keeps a world it should not keep fails at once instead of stepping a world that is gone. Its bodies, joints, characters, vehicles, soft bodies and ragdolls end with it, so their `valid` turns `false`, and removing one of them afterward does nothing.
 
 An app makes as many worlds as it needs, such as the world of the level and the world of a preview of an object that turns in a menu, which [`nodes.newWorld`](../lua-api/nodes.md#nodesnewworldoptions) gives its own world of nodes. Worlds never touch each other.
 
@@ -418,7 +418,7 @@ A body in Lua and in C++ is a handle, which stays cheap to copy. A handle knows 
 
 ### Bodies in the type registry
 
-The 3D physics plugin registers its types in the [type registry](../core/types.md) of the engine as it starts, by the names that Lua gives them: `Body3D`, `PhysicsWorld3D`, `Joint3D`, `SoftBody3D`, `CollisionShape3D`, `Character3D`, `RigidCharacter3D`, `WheeledVehicle3D`, `TrackedVehicle3D` and `Ragdoll3D`. Their properties carry their units, such as `meters` for the position of a body, `kilograms` for its mass and `newtons` for the break force of a joint, and their marks: what a save keeps, what tweens animate and what the inspector shows. So a tool reads and writes a body by the names of its properties, a tween moves it by name, and the inspector lists a body that C++ watches. A handle that is gone is no longer usable for the registry either, so nothing reads a destroyed body. The values that only some types of joint hold, such as `angle` or `halfConeAngle`, are not shown in the inspector, since it lists every joint alike:
+The 3D physics plugin registers its types in the [type registry](../core/types.md) of the engine as it starts, by the names that Lua gives them: `Body3D`, `PhysicsWorld3D`, `Joint3D`, `SoftBody3D`, `CollisionShape3D`, `Character3D`, `RigidCharacter3D`, `WheeledVehicle3D`, `TrackedVehicle3D` and `Ragdoll3D`. Their properties carry their units, such as `meters` for the position of a body, `kilograms` for its mass and `newtons` for the break force of a joint, and their marks: what a save keeps, what tweens animate and what the inspector shows. So a tool reads and writes a body by the names of its properties, a tween moves it by name, and the inspector lists a body that C++ watches. A handle that is gone is no longer usable for the registry either, so nothing reads a removed body. The values that only some types of joint hold, such as `angle` or `halfConeAngle`, are not shown in the inspector, since it lists every joint alike:
 
 ```cpp
 #include "haylen/core/PropertyTrack.hpp"
@@ -476,7 +476,7 @@ The way back works the same for every query. The function [`physics3d.node(body)
 local hit = world:raycast(m.ray3d(muzzle.worldPosition, aim))
 local target = hit and physics3d.node(hit.body)
 if target and target:hasTag('enemy') then
-    target:destroy()
+    target:remove()
 end
 ```
 
@@ -508,7 +508,7 @@ A limit keeps a hinge, a slider or a twist between two values. Its spring soften
 
 The two bodies of a joint do not collide with each other unless `collideConnected` says so, so the parts of a ragdoll overlap at their joints without pushing apart.
 
-A joint breaks when its force or torque in a step passes its `breakForce` or `breakTorque`. The world destroys it after that step and reports the event `jointBreak` of `world:on` once for it, so a bridge that collapses or a chain that snaps runs the effects of the app at the moment it breaks.
+A joint breaks when its force or torque in a step passes its `breakForce` or `breakTorque`. The world removes it after that step and reports the event `jointBreak` of `world:on` once for it, so a bridge that collapses or a chain that snaps runs the effects of the app at the moment it breaks.
 
 ```lua
 local glue = world:addJoint('fixed', plank, beam, {point = {2, 3, 0}, breakForce = 20000})
@@ -560,7 +560,7 @@ Each step of the world solves the whole tree at once. It builds the mass matrix 
 
 The links are kinematic bodies of the world, which the articulation moves to where its tree puts them at the end of every step. Rays, shape casts and the nodes of a scene see them as bodies, and dynamic bodies that they meet are pushed by them. The contact events of [`world:on`](#contacts-and-events) tell of their contacts with dynamic bodies, as they do for every kinematic body, and of those with static and kinematic bodies, such as the ground under a foot, once the app sets `collideWithStatic` of the link, such as `chain:link(3).collideWithStatic = true`. The links rest on static bodies either way. The articulation finds the bodies that each link overlaps or nearly touches once in each step, with up to four points for each pair, which the contact manifold of the pair reduces to its widest corners, and solves those contacts with friction: a static body holds still, a kinematic body moves at its own velocity, and a dynamic body moves back by the impulse that it gives the link, so a crate that falls on a ragdoll presses it into the ground. Articulations that come close enough to touch solve together, in the most `substeps` and `iterations` that one of them asks for, so a ragdoll that falls on another presses it with its weight. Two articulations that hang from the same dynamic body are the exception: they solve one after the other, and each one meets the links of the other as kinematic bodies. The links of one articulation never collide with each other, and its `category`, `mask` and `group` decide which bodies they meet. A flat face that lands on the ground meets it at its corners, so a box rests still on its face as a body does.
 
-An articulation owns its links: the app reads them with `articulation:link`, but moving, retyping, reshaping or destroying one fails with a sentence, since the next step would undo it. The app moves the tree through its joints instead, with `setJointPosition` and `setJointRotation`, which place the links at once, and their velocities, and pushes its links with `applyForce` and `applyTorque` for the next step. A free root also moves where the app places it, with `setRootTransform` and the velocities `rootLinearVelocity` and `rootAngularVelocity`, as a body does, such as a ragdoll that a character leaves where it stood. An awake articulation costs its step: the mass matrix grows with the square of its degrees of freedom, three for each spherical joint and one for each revolute or prismatic joint, and its solve with their cube, so a few large trees cost much more than many small ones, and an articulation holds 64 links at most. The state of every articulation joins the saved state of its world and its state hash.
+An articulation owns its links: the app reads them with `articulation:link`, but moving, retyping, reshaping or removing one fails with a sentence, since the next step would undo it. The app moves the tree through its joints instead, with `setJointPosition` and `setJointRotation`, which place the links at once, and their velocities, and pushes its links with `applyForce` and `applyTorque` for the next step. A free root also moves where the app places it, with `setRootTransform` and the velocities `rootLinearVelocity` and `rootAngularVelocity`, as a body does, such as a ragdoll that a character leaves where it stood. An awake articulation costs its step: the mass matrix grows with the square of its degrees of freedom, three for each spherical joint and one for each revolute or prismatic joint, and its solve with their cube, so a few large trees cost much more than many small ones, and an articulation holds 64 links at most. The state of every articulation joins the saved state of its world and its state hash.
 
 An articulation falls asleep as a body does, once every point of every link moves slower than the `sleepVelocity` of the world for its `timeBeforeSleep`, while the sleep of the world and its own `sleepEnabled` are on. Articulations that solve together fall asleep together, once all of them are still. A sleeping tree stops its links and costs only a look at the bodies around it. It wakes when an awake body that its filter meets reaches the bounds of its links, when a body that it rests on leaves or changes, when the app moves it, sets a joint target or pushes it, and when its parent wakes or the app places it elsewhere. A force or a torque with `{wake = false}` acts only while the tree is awake, as on a body, and `articulation.awake` tells and sets whether it sleeps.
 
@@ -837,7 +837,7 @@ A ragdoll works in three ways, and a character moves between them as its story g
 - Kinematic, it moves its parts along the animation with `ragdoll:moveToPose` before every step, so the animated character pushes crates and knocks over what it walks into, while nothing pushes it back. Once the ragdoll turns dynamic it keeps the velocity of each part, so a character hit while running falls on with the speed of its run instead of stopping in the air.
 - Driven, its motors follow the pose of the animation with `ragdoll:driveToPose` by the strength `motorStrength`, from 0, limp, to 1. This is physical animation: the character plays its animation while the hits it takes push its limbs, and a strength that falls over a second blends a character that stands into one that goes limp, or the other way around.
 
-A part can come off, such as an arm that a blast tears away: destroying the joint of the part with `ragdoll:joint(part):destroy()` lets the limb fly off with every part below it, and destroying its body takes it out of the world. The parts that are left go on as before, and the bone of a part without a body keeps the animation.
+A part can come off, such as an arm that a blast tears away: removing the joint of the part with `ragdoll:joint(part):remove()` lets the limb fly off with every part below it, and removing its body takes it out of the world. The parts that are left go on as before, and the bone of a part without a body keeps the animation.
 
 A ragdoll that lies still hands its pose back with `ragdoll:readPose`, which writes the local transforms of its bones into a pose and returns the placement of the skeleton. The bones keep the scale that the pose gives them, whatever it is, such as a skeleton exported in centimeters or a figure that an animation squashes, while the shapes of the parts keep their size. An animation then blends from that pose into a clip that gets up, so the character rises from where and how it fell.
 
@@ -930,7 +930,7 @@ A world tells the app what happened in a step through the events that `world:on`
 
 Each body has switches for its events: `contactEvents` and `sensorEvents`, which start on, and `persistEvents`, `hitEvents` and `sleepEvents`, which start off. A world of thousands of pieces of debris turns off the events nobody hears, which also saves their cost.
 
-A body that falls asleep keeps its contacts. Its pairs raise no events while it sleeps, and when it wakes a contact goes on without a new begin, or ends after the first step awake if the bodies no longer touch. A body that is destroyed or turned off ends its contacts in the next step.
+A body that falls asleep keeps its contacts. Its pairs raise no events while it sleeps, and when it wakes a contact goes on without a new begin, or ends after the first step awake if the bodies no longer touch. A body that is removed or turned off ends its contacts in the next step.
 
 ```lua
 local coin = world:addBody({type = 'static', shape = physics3d.newSphere(0.3), position = {4, 1, 0}, sensor = true})
@@ -938,7 +938,7 @@ local coin = world:addBody({type = 'static', shape = physics3d.newSphere(0.3), p
 world:on('sensorBegin', function(event)
     if event.sensor == coin and event.visitor == hero then
         score = score + 1
-        coin:destroy()
+        coin:remove()
     end
 end, {owner = self})
 ```
@@ -994,7 +994,7 @@ A query finds the bodies whose category shares a bit with its mask, skips sensor
 
 A character asks every step whether it stands on the ground, and a turret whether it sees its target. A `Raycast3D` or a `ShapeCast3D` does that in C++ after every step of its world, so the app reads the last hit as a property and makes no call of Lua for each step. A cast can move with a body, in the space of that body, and then never hits the body it moves with.
 
-The world owns its bodies and joints, so `PhysicsWorld3D::addBody` and `PhysicsWorld3D::addJoint` add them in C++ as `world:addBody` and `world:addJoint` do in Lua, while a helper that acts on the world every step, such as a `Raycast3D`, belongs to the code that made it, so C++ makes it with its world, as in `physics3d::Raycast3D cast(world, options)`, and ends it with `destroy` or its destructor, and Lua makes it with a method of the world, such as `world:addRaycast`, and the world keeps it until its `destroy`, until the body that it depends on ends or until the world ends.
+The world owns its bodies and joints, so `PhysicsWorld3D::addBody` and `PhysicsWorld3D::addJoint` add them in C++ as `world:addBody` and `world:addJoint` do in Lua, while a helper that acts on the world every step, such as a `Raycast3D`, belongs to the code that made it, so C++ makes it with its world, as in `physics3d::Raycast3D cast(world, options)`, and ends it with `remove` or its destructor, and Lua makes it with a method of the world, such as `world:addRaycast`, and the world keeps it until its `remove`, until the body that it depends on ends or until the world ends.
 
 ```lua
 local feet = world:addShapeCast({body = hero, shape = physics3d.newSphere(0.25), position = {0, -0.7, 0}, motion = {0, -0.15, 0}})
@@ -1015,7 +1015,7 @@ A query allocates nothing once the lists it fills have grown, and a ray without 
 
 ## Senses of agents
 
-Physics knows what blocks a line, so the eyes and ears of agents live here. A [`Sight3D`](../lua-api/physics3d.md#sight3d) on a body finds the bodies near its eye with the broad phase, keeps those inside its cone and range, and casts one ray to each, which a wall in between stops. A [`Hearing3D`](../lua-api/physics3d.md#hearing3d) measures each noise of [`world:reportNoise`](../lua-api/physics3d.md#worldreportnoiseposition-options) at its ear, which fades over the range of the noise and can lose strength behind walls. Both act in a step hook after the simulation advanced, so they see the bodies where the step left them, and they spread their work over the job system of the world. What they find goes into an [`ai` perception](../core/ai.md#perception), whose events run as `world:step` returns. The methods `body:addSight` and `body:addHearing` make them, and a sense works until its `destroy`, or until its body or its world ends, whether or not the app holds it. While its body is not enabled, it sees and hears nothing, so what it knew counts as lost.
+Physics knows what blocks a line, so the eyes and ears of agents live here. A [`Sight3D`](../lua-api/physics3d.md#sight3d) on a body finds the bodies near its eye with the broad phase, keeps those inside its cone and range, and casts one ray to each, which a wall in between stops. A [`Hearing3D`](../lua-api/physics3d.md#hearing3d) measures each noise of [`world:reportNoise`](../lua-api/physics3d.md#worldreportnoiseposition-options) at its ear, which fades over the range of the noise and can lose strength behind walls. Both act in a step hook after the simulation advanced, so they see the bodies where the step left them, and they spread their work over the job system of the world. What they find goes into an [`ai` perception](../core/ai.md#perception), whose events run as `world:step` returns. The methods `body:addSight` and `body:addHearing` make them, and a sense works until its `remove`, or until its body or its world ends, whether or not the app holds it. While its body is not enabled, it sees and hears nothing, so what it knew counts as lost.
 
 ```lua
 local nodes = require('haylen.nodes')
@@ -1115,16 +1115,16 @@ A sound occlusion follows voices of the audio and, after every step, casts a few
 
 ```lua
 local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.4, ignore = {player}})
-occlusion:add(machine.voice)
+occlusion:addVoice(machine.voice)
 ```
 
 ## Fracture
 
-A [`Fracture3D`](../lua-api/physics3d.md#fracture3d) breaks dynamic bodies into pieces when a hit carries enough energy, such as a vase that falls, a crate that a car rams or a pane that a ball hits. After every step it reads the hits of the world and measures the energy of each one, the kinetic energy of the speed at which the two bodies close in for their two masses together. A body whose hit reaches its `energy` in joules is destroyed, and its pieces take its place with its velocity at their middles and its spin, so a spinning body flies apart as it spun, and each piece takes the share of the mass of the body that its volume holds. The pieces also keep what the body was, so the pieces of a sensor are sensors and those of a body that is off are off. The app reads `fracture.breaks` after each step to swap the mesh of the body for the meshes of its pieces, whose shapes give their triangles.
+A [`Fracture3D`](../lua-api/physics3d.md#fracture3d) breaks dynamic bodies into pieces when a hit carries enough energy, such as a vase that falls, a crate that a car rams or a pane that a ball hits. After every step it reads the hits of the world and measures the energy of each one, the kinetic energy of the speed at which the two bodies close in for their two masses together. A body whose hit reaches its `energy` in joules is removed, and its pieces take its place with its velocity at their middles and its spin, so a spinning body flies apart as it spun, and each piece takes the share of the mass of the body that its volume holds. The pieces also keep what the body was, so the pieces of a sensor are sensors and those of a body that is off are off. The app reads `fracture.breaks` after each step to swap the mesh of the body for the meshes of its pieces, whose shapes give their triangles.
 
 A body breaks in one of two ways. Pieces made ahead of time look best and cost nothing when the body breaks: the command `haylen app bake fracture` splits the mesh of a node of a glTF file into the cells of random points inside it, as stone and glass break, and writes each cell as a mesh and a node of a scene of its own, which `physics3d.piecesFromGltf` reads. The function `physics3d.splitVoronoi` makes the same cells while the app runs. A body without pieces breaks into convex pieces cut by planes through the point of the hit, so it splits where it was struck, which takes a solid convex shape such as a box or a convex hull.
 
-Pieces pile up, so a fracture keeps at most `maxPieces` of them and destroys the oldest first, and destroys each piece once it lived `pieceLifetime` seconds. A cut that would leave a sliver thinner than `minPieceSize` across one of its faces is not made, since a sliver collides poorly, while a body thinner than that, such as a pane of glass, breaks into pieces as thick as itself.
+Pieces pile up, so a fracture keeps at most `maxPieces` of them and removes the oldest first, and removes each piece once it lived `pieceLifetime` seconds. A cut that would leave a sliver thinner than `minPieceSize` across one of its faces is not made, since a sliver collides poorly, while a body thinner than that, such as a pane of glass, breaks into pieces as thick as itself.
 
 ```lua
 local physics3d = require('haylen.physics3d')
@@ -1133,8 +1133,8 @@ local gltf = require('haylen.gltf')
 local document = gltf.read('models/statue.glb')
 local statue = document.nodes[3]
 local fracture = world:addFracture({maxPieces = 200, pieceLifetime = 12})
-fracture:add(statueBody, {energy = 1500, pieces = physics3d.piecesFromGltf(document, statue)})
-fracture:add(crate, {energy = 250, cuts = 3})
+fracture:addBody(statueBody, {energy = 1500, pieces = physics3d.piecesFromGltf(document, statue)})
+fracture:addBody(crate, {energy = 250, cuts = 3})
 
 function Scene:fixedUpdate(step)
     world:step(step)
@@ -1155,7 +1155,7 @@ local physics3d = require('haylen.physics3d')
 
 local fracture = world:addFracture()
 local crate = world:addBody({position = {0, 1, -5}, mass = 20, shape = physics3d.newBox({1, 1, 1})})
-fracture:add(crate, {energy = 250, cuts = 3})
+fracture:addBody(crate, {energy = 250, cuts = 3})
 
 local pieces = fracture:shatter(crate, {0, 1.2, -4.5})
 for _, piece in ipairs(pieces) do
@@ -1300,7 +1300,7 @@ The checks of the world keep every rule that Jolt holds its settings to, so a va
 
 ### Backends of the plugin contract
 
-A plugin of any language brings a backend through the [plugin contract](../reference/contract.md). The registry `haylen.physics3d.Backends3D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `jolt`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. When a backend leaves, because the plugin removes it or its owner ends, the worlds that run on it are destroyed before it goes.
+A plugin of any language brings a backend through the [plugin contract](../reference/contract.md). The registry `haylen.physics3d.Backends3D` adds a backend under an owner, removes it and finds a backend by its name. A backend that `find` returns is the object of its plugin, or a loan of a backend of the engine, such as `jolt`, so a plugin wraps the built-in backend instead of writing a physics engine of its own. When a backend leaves, because the plugin removes it or its owner ends, the worlds that run on it are removed before it goes.
 
 A backend of the contract implements the interface `haylen.physics3d.Backend3D`. Its `createShape` and `createSoftBodyShape` make the objects `haylen.physics3d.Shape3D` and `haylen.physics3d.SoftBodyShape3D` from the settings of a shape or a template, which the engine checked first, and its `createSimulation` makes the `haylen.physics3d.Simulation3D` of one world with the settings of the world. The simulation offers what `physics3d::Simulation3D` offers in C++: bodies, joints and soft bodies as ids that are never 0, characters and vehicles as the objects `CharacterMotion3D`, `RigidCharacterMotion3D`, `WheeledVehicleMotion3D` and `TrackedVehicleMotion3D`, the contact rules of the world through the object `ContactFilter3D` that the world hands it, and the events of a step, which the world reads once the step ends. Every value crosses only after the world checked it, so the simulation of a plugin never sees a value that the engine refuses.
 
@@ -1386,7 +1386,7 @@ Lua reads what a backend offers with `physics3d.capabilities(backend)` and names
 
 A plugin of any language works with the physics of the app through the services of the [plugin contract](../reference/contract.md). The service `haylen.physics3d.Worlds3D` asks a world what it holds and hears its steps, `haylen.physics3d.Bodies3D` reads, moves and pushes its bodies, and `haylen.physics3d.Shapes3D` makes the shapes that a plugin sweeps and overlaps. They take the words and the order of the services of [2D physics](../2d/physics.md#worlds-and-bodies-from-plugins), in meters, kilograms and newtons.
 
-The function `getOfTree` returns the physics world that the 3D nodes of a scene join, by the key of their tree. A body is named by its world and its handle. The function `findOfNode` returns both for the component `body3d` of a node, and `findNode` returns the node of a body, such as the body that a ray hit. A new component builds its body at the next frame, and until then the handle is 0. The handle of a body that was destroyed fails with `stale`.
+The function `getOfTree` returns the physics world that the 3D nodes of a scene join, by the key of their tree. A body is named by its world and its handle. The function `findOfNode` returns both for the component `body3d` of a node, and `findNode` returns the node of a body, such as the body that a ray hit. A new component builds its body at the next frame, and until then the handle is 0. The handle of a body that was removed fails with `stale`.
 
 | What a plugin wants | Functions |
 | --- | --- |

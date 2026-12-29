@@ -81,7 +81,7 @@ class Senses2DBinding final {
     template <typename Sense> [[nodiscard]] static Sense& check(lua_State* L);
 
     template <typename Sense> static int getPerception(lua_State* L);
-    template <typename Sense> static int destroy(lua_State* L);
+    template <typename Sense> static int remove(lua_State* L);
     template <typename Sense> static int isValid(lua_State* L);
     template <typename Sense> static int getEnabled(lua_State* L);
     template <typename Sense> static int setEnabled(lua_State* L);

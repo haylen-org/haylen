@@ -107,7 +107,7 @@ function Occlusion:buildSound()
 
     self.voice = self:play(sounds.track('audio/music/lively-loop.mp3'), {loop = true, position = Occlusion.speakerAt, direction = Occlusion.aim})
     self.occlusion = self.physics:addSoundOcclusion({direct = self.direct, reverb = self.reverb, smoothing = self.smoothing})
-    self.occlusion:add(self.voice)
+    self.occlusion:addVoice(self.voice)
     self:setHall(self.hallOn)
 end
 
@@ -147,7 +147,7 @@ end
 function Occlusion:source()
     local lines = {
         string.format('occlusion = world:addSoundOcclusion({direct = %.2f, reverb = %.2f, smoothing = %.2f})', self.direct, self.reverb, self.smoothing),
-        'occlusion:add(speaker)',
+        'occlusion:addVoice(speaker)',
         self.hallOn and "hall = audio.addZone({center = {0, 1.5, -3.5}, halfExtents = {3, 1.5, 2}, bus = 'hall'})" or '-- The hall zone is off, so the speaker plays on its own bus.',
     }
     return table.concat(lines, '\n')
@@ -206,7 +206,7 @@ end
 
 function Occlusion:exit()
     Occlusion.super.exit(self)
-    self.occlusion:destroy()
+    self.occlusion:remove()
 end
 
 return Occlusion

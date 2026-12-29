@@ -123,7 +123,7 @@ TEST_F(ContractBodies2DTest, APluginSweepsAShapeOfItsOwnAndMovesTheBodyThatItHit
     // The handle of a shape that the plugin released and of a body that is gone fail instead of reading what took their place.
     shapes.release(ball);
     EXPECT_THROW(static_cast<void>(worlds.castShape(asked, ball, {}, {1.0F, 0.0F}, {})), core::ContractError);
-    physics().findBody(body)->destroy();
+    physics().findBody(body)->remove();
     EXPECT_THROW(static_cast<void>(bodies.getTransform(asked, hit.body)), core::ContractError);
 }
 

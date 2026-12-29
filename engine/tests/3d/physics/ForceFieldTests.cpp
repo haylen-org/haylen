@@ -155,7 +155,7 @@ TEST_F(ForceField3DTest, KeepsTheWaterOutOfItsExclusions) {
     EXPECT_EQ(refusal([&] { static_cast<void>(ForceField3D(world, foreign)); }), "An exclusion of a 3D force field moves with a live body of its own world.");
 }
 
-// The boxes of the exclusions, which the water surface of the renderer cuts away, lie where the field keeps the water out: a fixed one where it was placed and one of a body moved and turned with that body, while the exclusion of a destroyed body leaves the list.
+// The boxes of the exclusions, which the water surface of the renderer cuts away, lie where the field keeps the water out: a fixed one where it was placed and one of a body moved and turned with that body, while the exclusion of a removed body leaves the list.
 TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     PhysicsWorld3D world({}, backend);
     const math::Quat turn = math::Quat::fromAxisAngle(math::Vec3::up(), math::Math::kPi * 0.5F);
@@ -184,7 +184,7 @@ TEST_F(ForceField3DTest, ReadsTheBoxesOfItsExclusionsWhereTheyLieNow) {
     ASSERT_EQ(boxes.size(), 2U);
     EXPECT_NEAR(boxes[1].center.x, -4.0F, 1.0e-4F);
 
-    hull.destroy();
+    hull.remove();
     water.readExclusionBoxes(boxes);
     ASSERT_EQ(boxes.size(), 1U);
     EXPECT_NEAR(boxes[0].center.y, -2.0F, 1.0e-5F);
@@ -201,7 +201,7 @@ TEST_F(ForceField3DTest, LetsWhatSleepsInItsWaterFallOnceItIsDestroyed) {
     Body3D crate = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {1.0F, 1.0F, 1.0F}}, .density = 500.0F})});
     run(world, 10);
     crate.setAwake(false);
-    water.destroy();
+    water.remove();
     run(world, 60);
     EXPECT_LT(crate.getPosition().y, -2.0F);
 }

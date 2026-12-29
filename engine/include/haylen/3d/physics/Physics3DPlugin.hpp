@@ -92,7 +92,7 @@ class Physics3DPlugin final : public core::Plugin, public debug::DrawerProvider 
         return categories;
     }
 
-    // The physics world of a world of nodes, which the plugin makes the first time it is asked for, and again once it was destroyed, with the settings of `getDefaultSettings` and the selected backend.
+    // The physics world of a world of nodes, which the plugin makes the first time it is asked for, and again once it was removed, with the settings of `getDefaultSettings` and the selected backend.
     [[nodiscard]] std::shared_ptr<PhysicsWorld3D> getWorld(nodes::World& world);
 
     // Makes the physics world of a world of nodes with the settings and the selected backend, or a backend of `getBackends`, on the job system of the engine, in place of the one it had, which it destroys. The 3D tree of the world takes it, so the physics components of the tree, such as its bodies and vehicles, build in it, and the debug drawing shows it. It ends with the world. Throws as `PhysicsWorld3D` does, and `std::logic_error` for a destroyed world.

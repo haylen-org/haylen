@@ -74,7 +74,7 @@ function Occluders:enter()
         view = {bounds.height, bounds.height},
         controls = {ui.button{id = 'remove', text = 'Remove the crates', onClick = function()
             for _, crate in ipairs(self.crates) do
-                crate.body:destroy()
+                crate.body:remove()
             end
             self.crates = {}
         end}},
@@ -84,7 +84,7 @@ end
 
 function Occluders:drop(x, y)
     if #self.crates >= Occluders.maxCrates then
-        table.remove(self.crates, 1).body:destroy()
+        table.remove(self.crates, 1).body:remove()
     end
     local body = self.world:addBody({shape = Occluders.crateShape, friction = 0.7, position = {x, y}, rotation = #self.crates * 0.4})
     self.crates[#self.crates + 1] = {body = body, occluders = Occluders.shadeBehind(body:occluders())}

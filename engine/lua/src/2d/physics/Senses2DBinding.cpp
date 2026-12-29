@@ -36,7 +36,7 @@ using haylen::physics2d::Sight2D;
 template <typename Sense> Sense& Senses2DBinding::check(lua_State* L) {
     Sense& scripted = lua::Userdata::check<Sense>(L, 1);
     if (!scripted.sense.isValid()) {
-        throw std::runtime_error("The 2D sense was destroyed.");
+        throw std::runtime_error("The 2D sense was removed.");
     }
 
     return scripted;
@@ -231,7 +231,7 @@ void Senses2DBinding::end(lua_State* L, int worldIndex) {
         lua_pop(L, 1);
 
         const std::shared_ptr<ScriptedSenses2D> senses = lua::Userdata::checkShared<ScriptedSenses2D>(L, -1);
-        senses->senses.destroy();
+        senses->senses.remove();
         lua::ai::SensedPerceptions::dispatch(L, -1, senses->senses);
     }
 
@@ -245,10 +245,10 @@ template <typename Sense> int Senses2DBinding::getPerception(lua_State* L) {
 }
 
 // The perception of the sense stays until the next step of the world, whose listeners hear it lose what the sense saw.
-template <typename Sense> int Senses2DBinding::destroy(lua_State* L) {
+template <typename Sense> int Senses2DBinding::remove(lua_State* L) {
     Sense& scripted = lua::Userdata::check<Sense>(L, 1);
     const bool ending = scripted.sense.isValid();
-    scripted.sense.destroy();
+    scripted.sense.remove();
 
     lua::Userdata::pushField(L, 1, "world");
     const int world = lua_gettop(L);
@@ -392,8 +392,8 @@ int Senses2DBinding::setOcclusion(lua_State* L) {
 
 void Senses2DBinding::install(lua_State* L) {
     lua::ClassBuilder<ScriptedSenses2D>(L).install();
-    lua::ClassBuilder<Sight>(L).property("perception", &lua::Binding::native<&getPerception<Sight>>).property("valid", &lua::Binding::native<&isValid<Sight>>).property("enabled", &lua::Binding::native<&getEnabled<Sight>>, &lua::Binding::native<&setEnabled<Sight>>).property("angle", &lua::Binding::native<&getAngle>, &lua::Binding::native<&setAngle>).property("range", &lua::Binding::native<&getRange<Sight>>, &lua::Binding::native<&setRange<Sight>>).property("loseRange", &lua::Binding::native<&getLoseRange>, &lua::Binding::native<&setLoseRange>).property("eye", &lua::Binding::native<&getEye>, &lua::Binding::native<&setEye>).property("forward", &lua::Binding::native<&getForward>, &lua::Binding::native<&setForward>).property("mask", &lua::Binding::native<&getMask<Sight>>, &lua::Binding::native<&setMask<Sight>>).property("occluders", &lua::Binding::native<&getOccluders<Sight>>, &lua::Binding::native<&setOccluders<Sight>>).property("visible", &lua::Binding::native<&getVisible>).function("debugDraw", &lua::Binding::native<&debugDraw>).function("destroy", &lua::Binding::native<&destroy<Sight>>).install();
-    lua::ClassBuilder<Hearing>(L).property("perception", &lua::Binding::native<&getPerception<Hearing>>).property("valid", &lua::Binding::native<&isValid<Hearing>>).property("enabled", &lua::Binding::native<&getEnabled<Hearing>>, &lua::Binding::native<&setEnabled<Hearing>>).property("range", &lua::Binding::native<&getRange<Hearing>>, &lua::Binding::native<&setRange<Hearing>>).property("ear", &lua::Binding::native<&getEar>, &lua::Binding::native<&setEar>).property("mask", &lua::Binding::native<&getMask<Hearing>>, &lua::Binding::native<&setMask<Hearing>>).property("occlusion", &lua::Binding::native<&getOcclusion>, &lua::Binding::native<&setOcclusion>).property("occluders", &lua::Binding::native<&getOccluders<Hearing>>, &lua::Binding::native<&setOccluders<Hearing>>).function("destroy", &lua::Binding::native<&destroy<Hearing>>).install();
+    lua::ClassBuilder<Sight>(L).property("perception", &lua::Binding::native<&getPerception<Sight>>).property("valid", &lua::Binding::native<&isValid<Sight>>).property("enabled", &lua::Binding::native<&getEnabled<Sight>>, &lua::Binding::native<&setEnabled<Sight>>).property("angle", &lua::Binding::native<&getAngle>, &lua::Binding::native<&setAngle>).property("range", &lua::Binding::native<&getRange<Sight>>, &lua::Binding::native<&setRange<Sight>>).property("loseRange", &lua::Binding::native<&getLoseRange>, &lua::Binding::native<&setLoseRange>).property("eye", &lua::Binding::native<&getEye>, &lua::Binding::native<&setEye>).property("forward", &lua::Binding::native<&getForward>, &lua::Binding::native<&setForward>).property("mask", &lua::Binding::native<&getMask<Sight>>, &lua::Binding::native<&setMask<Sight>>).property("occluders", &lua::Binding::native<&getOccluders<Sight>>, &lua::Binding::native<&setOccluders<Sight>>).property("visible", &lua::Binding::native<&getVisible>).function("debugDraw", &lua::Binding::native<&debugDraw>).function("remove", &lua::Binding::native<&remove<Sight>>).install();
+    lua::ClassBuilder<Hearing>(L).property("perception", &lua::Binding::native<&getPerception<Hearing>>).property("valid", &lua::Binding::native<&isValid<Hearing>>).property("enabled", &lua::Binding::native<&getEnabled<Hearing>>, &lua::Binding::native<&setEnabled<Hearing>>).property("range", &lua::Binding::native<&getRange<Hearing>>, &lua::Binding::native<&setRange<Hearing>>).property("ear", &lua::Binding::native<&getEar>, &lua::Binding::native<&setEar>).property("mask", &lua::Binding::native<&getMask<Hearing>>, &lua::Binding::native<&setMask<Hearing>>).property("occlusion", &lua::Binding::native<&getOcclusion>, &lua::Binding::native<&setOcclusion>).property("occluders", &lua::Binding::native<&getOccluders<Hearing>>, &lua::Binding::native<&setOccluders<Hearing>>).function("remove", &lua::Binding::native<&remove<Hearing>>).install();
 }
 
 } // namespace haylen::lua::physics2d

@@ -34,11 +34,11 @@ template <typename Types> class BodiesService : public Types::BodiesProvider {
         engine = nullptr;
     }
 
-    // Returns a body that lives. Throws as `WorldsService::require` does, and `core::ContractError` with `HAYLEN_RESULT_STALE` for a body that was destroyed.
+    // Returns a body that lives. Throws as `WorldsService::require` does, and `core::ContractError` with `HAYLEN_RESULT_STALE` for a body that was removed.
     [[nodiscard]] Body require(HaylenHandle world, HaylenHandle body) const {
         Body found = Types::toBody(*worlds.require(world), body);
         if (!found.isValid()) {
-            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} physics world {} holds no body {}. It was destroyed, or it belongs to another world.", Types::kDimension, world, body));
+            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} physics world {} holds no body {}. It was removed, or it belongs to another world.", Types::kDimension, world, body));
         }
 
         return found;
@@ -133,7 +133,7 @@ template <typename Types> class BodiesService : public Types::BodiesProvider {
         const Body& given = *static_cast<const Body*>(instance.pointer);
         const HaylenHandle world = given.isValid() ? worlds.getHandle(given.getWorld()) : 0;
         if (world == 0) {
-            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} body was destroyed.", Types::kDimension));
+            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} body was removed.", Types::kDimension));
         }
 
         return {.world = world, .body = given.getId()};

@@ -26,7 +26,7 @@ void TileCollision2DBinding::OwnerLink::disconnect() {
         return;
     }
 
-    locked->helper->destroy();
+    locked->helper->remove();
     const int base = lua_gettop(state);
     lua::Owners::pushWeakTable(state, kCollisions, "v");
     if (lua_rawgetp(state, -1, locked.get()) == LUA_TUSERDATA) {
@@ -79,7 +79,7 @@ int TileCollision2DBinding::update(lua_State* L) {
 }
 
 void TileCollision2DBinding::install(lua_State* L) {
-    lua::ClassBuilder<Scripted>(L).function("bodies", &lua::Binding::native<&bodies>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::TileCollision2D>::isValid>).function("update", &lua::Binding::native<&update>).function("destroy", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::TileCollision2D>::destroy>).install();
+    lua::ClassBuilder<Scripted>(L).function("bodies", &lua::Binding::native<&bodies>).property("valid", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::TileCollision2D>::isValid>).function("update", &lua::Binding::native<&update>).function("remove", &lua::Binding::native<&Owner2DBinding<haylen::physics2d::TileCollision2D>::remove>).install();
 }
 
 } // namespace haylen::lua::physics2d

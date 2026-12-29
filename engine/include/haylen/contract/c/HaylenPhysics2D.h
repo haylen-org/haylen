@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `d5f552ef819986f73fc4d7585c1119750c2f97aeb8c6313a1631492312639fdf`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `fc221ad1a44a5369c8da0719bc08062f3c4e1c306ef8c4290ae92757d84441b5`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -367,7 +367,7 @@ typedef struct HaylenPhysics2DSimulation2DLoad {
 // The id of the type of `HaylenPhysics2DSimulation2DLoad`, the hash of `haylen.physics2d.Simulation2D.Load`.
 static const uint64_t HAYLEN_PHYSICS2D_SIMULATION2D_LOAD_TYPE = 0x0169C67670C87236ULL;
 
-// A joint that the last step destroyed because its load passed its break limits.
+// A joint that the last step removed because its load passed its break limits.
 typedef struct HaylenPhysics2DSimulation2DBreak {
     HaylenStruct header;
     HaylenHandle joint;

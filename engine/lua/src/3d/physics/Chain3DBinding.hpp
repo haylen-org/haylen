@@ -47,7 +47,7 @@ class Chain3DBinding final {
     static int isTethered(lua_State* L);
     static int setTethered(lua_State* L);
     static int isValid(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
 };
 
 } // namespace haylen::lua::physics3d

@@ -28,21 +28,21 @@ template <typename Owner> class Owner2DBinding final {
         lua::KeptObjects::keep(L, 1, -1, body);
     }
 
-    // Returns the helper at index 1, and raises `The <name> was destroyed.` once it ended.
+    // Returns the helper at index 1, and raises `The <name> was removed.` once it ended.
     [[nodiscard]] static Owner& check(lua_State* L, const char* name) {
         Scripted& scripted = lua::Userdata::check<Scripted>(L, 1);
         if (!scripted.isValid()) {
-            throw std::runtime_error("The " + std::string(name) + " was destroyed.");
+            throw std::runtime_error("The " + std::string(name) + " was removed.");
         }
 
         return *scripted.helper;
     }
 
     // Ends the helper at once, and its world lets go of it. Ending an ended helper does nothing.
-    static int destroy(lua_State* L) {
+    static int remove(lua_State* L) {
         std::shared_ptr<Owner>& helper = lua::Userdata::check<Scripted>(L, 1).helper;
-        if constexpr (requires { helper->destroy(); }) {
-            helper->destroy();
+        if constexpr (requires { helper->remove(); }) {
+            helper->remove();
         } else {
             helper.reset();
         }

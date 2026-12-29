@@ -18,7 +18,7 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3D;
 
-// A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, which acts on the point with the mass that the point has, the weight of the body and its turn around its center of mass, so a point far from the center of mass, even far outside a thin body, follows as calmly as one on it at any step, and whose push stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is destroyed, so it must go before its world.
+// A hand that drags a dynamic body of a 3D world with a mouse, a finger or a controller. It holds the body by the point it took, and before every step it pulls that point toward its target with a soft spring, in C++, which acts on the point with the mass that the point has, the weight of the body and its turn around its center of mass, so a point far from the center of mass, even far outside a thin body, follows as calmly as one on it at any step, and whose push stays below `strength` times the weight of the body under standard gravity, so a heavy body follows slower than a light one and nothing it pulls flies off. A body that stops being dynamic or is destroyed slips out of the hand. The grabber acts every step of its world until it is removed, so it must go before its world.
 class Grabber3D final : public WorldHelper3D {
   public:
     // The spring that pulls has its frequency in hertz and the ratio of its damping, where 1 stops without a swing.
@@ -40,8 +40,8 @@ class Grabber3D final : public WorldHelper3D {
     Grabber3D(const Grabber3D&) = delete;
     Grabber3D& operator=(const Grabber3D&) = delete;
 
-    // Stops the grabber at once and lets go of what it holds. Destroying a destroyed grabber does nothing.
-    void destroy() noexcept;
+    // Stops the grabber at once and lets go of what it holds. Removing a removed grabber does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return !destroyed;
     }

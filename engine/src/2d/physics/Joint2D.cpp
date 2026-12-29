@@ -50,7 +50,7 @@ PhysicsWorld2D& Joint2D::checkedWorld() const {
     }
 
     if (!isValid()) {
-        throw std::logic_error("The physics joint was destroyed.");
+        throw std::logic_error("The physics joint was removed.");
     }
 
     return *world;
@@ -69,7 +69,7 @@ bool Joint2D::isValid() const noexcept {
     return world != nullptr && WorldSlots2D::isLive(worldKey) && world->simulation->isJointValid(id);
 }
 
-void Joint2D::destroy() {
+void Joint2D::remove() {
     if (isValid()) {
         world->changeSimulation().removeJoint(id);
     }

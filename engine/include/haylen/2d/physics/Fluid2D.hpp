@@ -49,7 +49,7 @@ class Fluid2D final : public WorldHelper2D {
     // Fills the area with particles half a smoothing radius apart, nudged off a perfect grid, and returns how many it added.
     std::size_t fill(const math::Rect2D& area, math::Vec2 velocity = {});
     // Removes a particle, moving the last particle into its place. Throws `std::out_of_range` for an unknown index.
-    void remove(std::size_t index);
+    void removeParticle(std::size_t index);
     void clear();
 
     [[nodiscard]] std::size_t getCount() const noexcept {

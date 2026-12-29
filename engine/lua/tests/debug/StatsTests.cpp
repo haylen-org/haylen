@@ -115,7 +115,7 @@ TEST_F(ObjectCounterTest, CountsEngineResources) {
         haylen::physics2d::Body2D body = world->addBody();
         world->addBody();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 2);
-        body.destroy();
+        body.remove();
         EXPECT_EQ(counted("PhysicsBody2D").alive, bodies + 1);
         EXPECT_EQ(counted("PhysicsBody2D").destroyed, counted("PhysicsBody2D").created - counted("PhysicsBody2D").alive);
     }

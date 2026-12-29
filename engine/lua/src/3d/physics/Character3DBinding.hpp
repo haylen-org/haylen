@@ -40,7 +40,7 @@ class Character3DBinding final {
     static void readInnerShape(lua_State* L, Options& options);
     static int switchShape(lua_State* L);
     static int update(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int isValid(lua_State* L);
     static int getVelocity(lua_State* L);
     static int setVelocity(lua_State* L);

@@ -49,7 +49,7 @@
 
 namespace haylen::lua::physics3d {
 
-// Returns the 3D physics world of a world with `world(world, {gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, backend})`, which the world makes the first time it is asked for, and again once it was destroyed, with the settings of the `physics3d` section of `haylen.json` and the options, and whose backend is the selected one unless `backend` names another. It ends with the world, and options for a world that already has a physics world raise an error.
+// Returns the 3D physics world of a world with `world(world, {gravity, collisionSteps, velocitySteps, positionSteps, sleepEnabled, timeBeforeSleep, sleepVelocity, speculativeContactDistance, penetrationSlop, restitutionThreshold, hitThreshold, maxBodies, maxBodyPairs, maxContactConstraints, threads, interpolate, enhancedInternalEdgeRemoval, backend})`, which the world makes the first time it is asked for, and again once it was removed, with the settings of the `physics3d` section of `haylen.json` and the options, and whose backend is the selected one unless `backend` names another. It ends with the world, and options for a world that already has a physics world raise an error.
 int Physics3DBinding::world(lua_State* L) {
     haylen::nodes::World& nodesWorld = lua::nodes::WorldBinding::check(L, 1);
     haylen::physics3d::Physics3DPlugin& plugin = lua::Runtime::getEngine(L).getService<haylen::physics3d::Physics3DPlugin>();

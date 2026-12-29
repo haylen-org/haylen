@@ -69,7 +69,7 @@ function GltfPhysics:addFile()
         for _, entry in ipairs(self.physics.bodies) do
             self:forget(entry.body)
         end
-        self.physics:destroy()
+        self.physics:remove()
     end
     self.inside = 0
     self.physics = self.world:addGltf(self.document)

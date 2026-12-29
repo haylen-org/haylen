@@ -37,16 +37,16 @@ template <typename Handle> class OwnedHandles final {
             room = std::max(kMinRoom, entries.size() * 2);
         }
 
-        entries.push_back({.handle = added, .ending = lifetime.onEnd([handle = added]() mutable { handle.destroy(); })});
+        entries.push_back({.handle = added, .ending = lifetime.onEnd([handle = added]() mutable { handle.remove(); })});
     }
 
     // Takes every object out of its world.
-    void destroy() {
+    void remove() {
         std::vector<Entry> ending;
         std::swap(ending, entries);
         for (Entry& known : ending) {
             known.ending.disconnect();
-            known.handle.destroy();
+            known.handle.remove();
         }
     }
 

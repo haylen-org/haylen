@@ -39,10 +39,10 @@ Sight2D::Sight2D(Senses2D& owner, Options settings) : options(std::move(settings
 }
 
 Sight2D::~Sight2D() {
-    destroy();
+    remove();
 }
 
-void Sight2D::destroy() noexcept {
+void Sight2D::remove() noexcept {
     if (senses == nullptr) {
         return;
     }
@@ -129,7 +129,7 @@ void Sight2D::setOccluders(std::uint32_t value) {
 
 void Sight2D::debugDraw(const debug::DebugDrawClient& target) const {
     if (!options.body.isValid()) {
-        throw std::logic_error("The body of the 2D sight was destroyed.");
+        throw std::logic_error("The body of the 2D sight was removed.");
     }
 
     const float rotation = options.body.getRotation();

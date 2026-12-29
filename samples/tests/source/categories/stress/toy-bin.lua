@@ -159,7 +159,7 @@ function ToyBin:remove(amount)
     local count = #self.bodies
     local keep = math.max(0, count - (amount - waiting))
     for index = count, keep + 1, -1 do
-        self.bodies[index]:destroy()
+        self.bodies[index]:remove()
         self.bodies:remove()
     end
     self.batch:resize(keep)
@@ -169,7 +169,7 @@ end
 -- Removes the toy at `index`, which the last toy takes the place of, such as a toy a blast threw out of the bin.
 function ToyBin:removeAt(index)
     local last = #self.bodies
-    self.bodies[index]:destroy()
+    self.bodies[index]:remove()
     if index ~= last then
         self.bodies[index] = self.bodies[last]
         local sprite = self.batch:get(last)

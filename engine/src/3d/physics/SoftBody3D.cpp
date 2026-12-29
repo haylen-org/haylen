@@ -64,7 +64,7 @@ PhysicsWorld3D& SoftBody3D::checkedWorld() const {
     }
 
     if (!world->getSimulation().isSoftBodyValid(id)) {
-        throw std::logic_error("The 3D soft body was destroyed.");
+        throw std::logic_error("The 3D soft body was removed.");
     }
 
     return *world;
@@ -74,7 +74,7 @@ bool SoftBody3D::isValid() const noexcept {
     return world != nullptr && WorldSlots3D::isLive(key) && world->simulation->isSoftBodyValid(id);
 }
 
-void SoftBody3D::destroy() {
+void SoftBody3D::remove() {
     if (!isValid()) {
         return;
     }

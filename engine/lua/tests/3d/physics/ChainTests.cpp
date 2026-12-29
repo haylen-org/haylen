@@ -48,7 +48,7 @@ TEST_F(Chain3DTest, RaisesOnBadOptionsAndOnceItIsGone) {
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addChain, world, {links = 0}) return message:match('A 3D chain.*')"), "A 3D chain needs from 1 to 4096 \"links\", and it has 0.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addChain, world, {knots = 3}) return message:match('Unknown.*')"), "Unknown option \"knots\".");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(free.link, free, 3) return message:match('the link.*')"), "the link is outside the chain)");
-    EXPECT_EQ(fixture.lua("free:destroy() local ok, message = pcall(function() return free.stretch end) return string.format('%s %s %d', tostring(free.valid), message:match('The 3D chain.*'), world.bodyCount)"), "false The 3D chain was destroyed. 0");
+    EXPECT_EQ(fixture.lua("free:remove() local ok, message = pcall(function() return free.stretch end) return string.format('%s %s %d', tostring(free.valid), message:match('The 3D chain.*'), world.bodyCount)"), "false The 3D chain was removed. 0");
 }
 
 } // namespace haylen::lua::physics3d

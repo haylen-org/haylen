@@ -44,7 +44,7 @@ TEST_F(Vehicle2DTest, DrivesOnItsMotorsAndBrakes) {
     simulate(1.5F);
     EXPECT_NEAR(car.getSpeed(), 0.0F, 5.0F);
 
-    car.destroy();
+    car.remove();
     EXPECT_FALSE(car.isValid());
     EXPECT_THROW(Vehicle2D(world, {.wheelRadius = 0.0F}), std::invalid_argument);
     EXPECT_THROW(Vehicle2D(world, {.suspensionTravel = -1.0F}), std::invalid_argument);

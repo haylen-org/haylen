@@ -107,8 +107,8 @@ TEST_F(Ragdoll3DTest, RaisesOnBadPartsAndOnceItIsGone) {
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addRagdoll, world, {skeleton = skeleton, parts = {{bone = 'tail', shape = block}}}) return message:match('A part.*')"), "A part of a 3D ragdoll names the bone \"tail\", which its skeleton lacks.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addRagdoll, world, {skeleton = skeleton, parts = parts, stiff = true}) return message:match('Unknown.*')"), "Unknown option \"stiff\".");
-    EXPECT_EQ(fixture.lua("local count = world:stats().bodies ragdoll:destroy() return string.format('%d %d %s', count, world:stats().bodies, tostring(ragdoll.valid))"), "4 0 false");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return ragdoll.partCount end) return message:match('The 3D ragdoll.*')"), "The 3D ragdoll was destroyed.");
+    EXPECT_EQ(fixture.lua("local count = world:stats().bodies ragdoll:remove() return string.format('%d %d %s', count, world:stats().bodies, tostring(ragdoll.valid))"), "4 0 false");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(function() return ragdoll.partCount end) return message:match('The 3D ragdoll.*')"), "The 3D ragdoll was removed.");
 }
 
 // The modifier of a ragdoll joins it to an animator: a kinematic ragdoll follows the animation, and the animator shows where the bodies of a dynamic one stand by the weight of the modifier.
@@ -141,7 +141,7 @@ TEST_F(Ragdoll3DTest, JoinsAnAnimatorThroughItsModifier) {
     fixture.runLua("animator:fadeModifier('ragdoll', 0)");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return hips()"), "0.00 1.00 0.00");
-    EXPECT_EQ(fixture.lua("ragdoll:destroy() animator:fadeModifier('ragdoll', 1) return tostring(ragdoll.valid)"), "false");
+    EXPECT_EQ(fixture.lua("ragdoll:remove() animator:fadeModifier('ragdoll', 1) return tostring(ragdoll.valid)"), "false");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return hips()"), "0.00 1.00 0.00");
 }

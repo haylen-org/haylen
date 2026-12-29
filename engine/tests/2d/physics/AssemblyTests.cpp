@@ -50,7 +50,7 @@ TEST_F(Assembly2DTest, RopesChainTheirSegmentsAndHang) {
     EXPECT_EQ(rope.getSegments().size(), 10U);
     EXPECT_FLOAT_EQ(rope.getSegments().front().length, 20.0F);
 
-    rope.destroy();
+    rope.remove();
     EXPECT_FALSE(rope.isValid());
     EXPECT_EQ(world.getBodyCount(), 1U);
     EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.segments = 0})), std::invalid_argument);
@@ -75,7 +75,7 @@ TEST_F(Assembly2DTest, BridgesHoldLoadsBetweenPinnedEnds) {
     EXPECT_GT(crate.getPosition().y, 60.0F);
     EXPECT_LT(crate.getPosition().y, 200.0F);
 
-    bridge.destroy();
+    bridge.remove();
     EXPECT_EQ(world.getBodyCount(), 1U);
 }
 
@@ -95,7 +95,7 @@ TEST_F(Assembly2DTest, RagdollsFallAsOneFigure) {
 
     EXPECT_LT(math::Vec2::distance(ragdoll.getBody(Ragdoll2D::Part::Head).getPosition(), ragdoll.getBody(Ragdoll2D::Part::Chest).getPosition()), 64.0F);
 
-    ragdoll.destroy();
+    ragdoll.remove();
     EXPECT_FALSE(ragdoll.isValid());
     EXPECT_THROW(static_cast<void>(Ragdoll2D::create(world, {.filter = {.group = 1}})), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(Ragdoll2D::create(world, {.stiffness = 2.0F})), std::invalid_argument);
@@ -199,9 +199,9 @@ TEST_F(Assembly2DTest, CutRopesFallApart) {
     ASSERT_EQ(loose.getJoints().size(), 17U);
     ASSERT_TRUE(loose.getJoints().back().isValid());
 
-    Joint2D(loose.getJoints()[8]).destroy();
+    Joint2D(loose.getJoints()[8]).remove();
     Joint2D(hanging.getJoints()[8]).setBreakForce(0.0F);
-    Body2D(torn.getBodies()[8]).destroy();
+    Body2D(torn.getBodies()[8]).remove();
     simulate(2.0F);
 
     EXPECT_FALSE(loose.getJoints().back().isValid());

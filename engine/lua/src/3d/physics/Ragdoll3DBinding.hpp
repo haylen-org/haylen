@@ -62,7 +62,7 @@ class Ragdoll3DBinding final {
     static int getMotorStrength(lua_State* L);
     static int setMotorStrength(lua_State* L);
     static int isValid(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
 };
 
 } // namespace haylen::lua::physics3d

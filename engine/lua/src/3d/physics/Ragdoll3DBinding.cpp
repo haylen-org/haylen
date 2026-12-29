@@ -31,7 +31,7 @@ Ragdoll3DBinding::Ragdoll& Ragdoll3DBinding::check(lua_State* L) {
     }
 
     if (!scripted.helper->isValid()) {
-        throw std::runtime_error("The 3D ragdoll was destroyed.");
+        throw std::runtime_error("The 3D ragdoll was removed.");
     }
 
     return *scripted.helper;
@@ -230,15 +230,15 @@ int Ragdoll3DBinding::isValid(lua_State* L) {
     return 1;
 }
 
-int Ragdoll3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedRagdoll>(L, 1).helper->destroy();
+int Ragdoll3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedRagdoll>(L, 1).helper->remove();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
 }
 
 void Ragdoll3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("destroy", &lua::Binding::native<&destroy>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("modifier", &lua::Binding::native<&getModifier>).property("valid", &lua::Binding::native<&isValid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedRagdoll>>).install();
+    lua::ClassBuilder<ScriptedRagdoll>(L).function("body", &lua::Binding::native<&getBody>).function("joint", &lua::Binding::native<&getJoint>).function("findPart", &lua::Binding::native<&findPart>).function("setPose", &lua::Binding::native<&setPose>).function("moveToPose", &lua::Binding::native<&moveToPose>).function("driveToPose", &lua::Binding::native<&driveToPose>).function("readPose", &lua::Binding::native<&readPose>).function("remove", &lua::Binding::native<&remove>).property("partCount", &lua::Binding::native<&getPartCount>).property("kinematic", &lua::Binding::native<&isKinematic>, &lua::Binding::native<&setKinematic>).property("motorStrength", &lua::Binding::native<&getMotorStrength>, &lua::Binding::native<&setMotorStrength>).property("modifier", &lua::Binding::native<&getModifier>).property("valid", &lua::Binding::native<&isValid>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedRagdoll>>).install();
     lua::physics::HelperObjects<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::Ragdoll3D, Vehicle3DBinding>::add(L);
 }
 

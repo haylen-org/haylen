@@ -32,7 +32,7 @@ namespace haylen::physics2d {
 // The simulation of one 2D physics world, which a backend makes for `PhysicsWorld2D`, in the world units of the settings of the world. The world checks every value before it reaches the simulation and calls it on the thread that steps the world, so a simulation trusts its input and needs no lock of its own. The casts of rays, `findBodies` and `castLine` only read the simulation, so the threads of a batch of rays and of the senses run them side by side while nothing changes the simulation, and the other queries reuse storage of the simulation on the thread that steps the world.
 class Simulation2D {
   public:
-    // The id of a body or of a joint names it while it lives and is never 0, so 0 names no body, and the id of a destroyed body never names a body that comes after it.
+    // The id of a body or of a joint names it while it lives and is never 0, so 0 names no body, and the id of a removed body never names a body that comes after it.
     using BodyId = std::uint64_t;
     using JointId = std::uint64_t;
 
@@ -223,7 +223,7 @@ class Simulation2D {
     Simulation2D(const Simulation2D&) = delete;
     Simulation2D& operator=(const Simulation2D&) = delete;
 
-    // Releases the bodies that drop through one-way platforms once their time ends, advances the world by the time in the sub-steps of the settings and destroys the joints whose load passed their break limits.
+    // Releases the bodies that drop through one-way platforms once their time ends, advances the world by the time in the sub-steps of the settings and removes the joints whose load passed their break limits.
     virtual void step(float deltaSeconds) = 0;
 
     // Fills `contacts` with the events of a kind of the last step, after clearing it.
@@ -268,7 +268,7 @@ class Simulation2D {
     // Makes a body of options that the world checked with its shape. Throws `std::invalid_argument` with a sentence that says what to change when the simulation cannot build a part of the shape at its scale, and leaves no body behind.
     [[nodiscard]] virtual BodyId addBody(const Body2D::Options& options) = 0;
 
-    // Destroys a body with its joints.
+    // Removes a body with its joints.
     virtual void removeBody(BodyId id) = 0;
     [[nodiscard]] virtual bool isBodyValid(BodyId id) const noexcept = 0;
 
@@ -315,7 +315,7 @@ class Simulation2D {
     // Builds the parts of a new shape or sensor flag again, which give the body the mass of their density and area, or gives the parts it has a new material, filter or events. Throws `std::invalid_argument` as `addBody` does, and leaves the body with the shape it had.
     virtual void setBodyShape(BodyId id, const BodyShape& value) = 0;
 
-    // Takes the compound of the body without the children at the removed indices, in ascending order, and with as many new children at its end as `added` tells, destroying and building only the parts of those, so the contacts of the other children go on. Throws `std::invalid_argument` as `addBody` does, and leaves the body with the shape it had.
+    // Takes the compound of the body without the children at the removed indices, in ascending order, and with as many new children at its end as `added` tells, removing and building only the parts of those, so the contacts of the other children go on. Throws `std::invalid_argument` as `addBody` does, and leaves the body with the shape it had.
     virtual void changeChildren(BodyId id, const std::shared_ptr<const CollisionShape2D>& compound, std::span<const std::uint32_t> removed, std::size_t added) = 0;
 
     // Fills `bodies` with the bodies inside the sensor parts of the body now, each once, after clearing it.

@@ -20,7 +20,7 @@ world:addRope({from = top, to = {-380, -40}, segments = 16, pinStart = true})
 world:addRope({from = leftPost, to = rightPost, segments = 24, pinStart = true, pinEnd = true})
 world:addRope({from = top, to = crateTop, segments = 10, planks = true, pinStart = true, endBody = crate})
 world:addRope({from = {470, 300}, to = {690, 300}, startBody = left, endBody = right})
-rope:joints()[7]:destroy()  -- Cuts the rope in the middle.]]
+rope:joints()[7]:remove()  -- Cuts the rope in the middle.]]
 
 Ropes.ground = 330
 Ropes.beam = -330
@@ -114,7 +114,7 @@ function Ropes:cut()
         if entry.rope.valid and not entry.cut then
             local joints = entry.rope:joints()
             entry.cut = #joints // 2 + 1
-            joints[entry.cut]:destroy()
+            joints[entry.cut]:remove()
         end
     end
 end

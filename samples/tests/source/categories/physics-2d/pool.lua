@@ -125,7 +125,7 @@ function Pool:sink(ball)
         ball.linearVelocity = {0, 0}
     else
         self.pocketed = self.pocketed + 1
-        ball:destroy()
+        ball:remove()
     end
 end
 

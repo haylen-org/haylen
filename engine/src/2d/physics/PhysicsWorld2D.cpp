@@ -278,7 +278,7 @@ void PhysicsWorld2D::tieToChain(const Joint2D& joint, std::span<const Joint2D> c
     }
 }
 
-// Destroys the joints whose chains lost a link since the last step, so the pieces of a cut rope fall apart.
+// Removes the joints whose chains lost a link since the last step, so the pieces of a cut rope fall apart.
 void PhysicsWorld2D::releaseBrokenChains() {
     Simulation2D& simulated = changeSimulation();
     // clang-format off
@@ -396,7 +396,7 @@ Body2D::Transform PhysicsWorld2D::getInterpolatedTransform(const Body2D& body, f
     return blendMotion(body, std::clamp(blend, 0.0F, 1.0F));
 }
 
-// A body that the app destroyed since the step is no longer listed.
+// A body that the app removed since the step is no longer listed.
 void PhysicsWorld2D::collectAwakeBodies(std::vector<Body2D>& bodies) {
     bodies.clear();
     const Simulation2D& stepped = getSimulation();

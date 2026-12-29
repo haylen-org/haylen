@@ -25,10 +25,10 @@ TileCollision2D::TileCollision2D(PhysicsWorld2D& owner, std::shared_ptr<const ti
 }
 
 TileCollision2D::~TileCollision2D() {
-    destroy();
+    remove();
 }
 
-void TileCollision2D::destroy() {
+void TileCollision2D::remove() {
     destroyed = true;
     hook.disconnect();
     destroyAll();
@@ -178,13 +178,13 @@ void TileCollision2D::destroyLayer(std::uint32_t id) {
         return;
     }
 
-    found->second.body.destroy();
+    found->second.body.remove();
     entries.erase(found);
 }
 
 void TileCollision2D::destroyAll() {
     for (auto& [id, entry] : entries) {
-        entry.body.destroy();
+        entry.body.remove();
     }
 
     entries.clear();
@@ -232,7 +232,7 @@ void TileCollision2D::update() {
         // clang-format off
         std::erase_if(entries, [](auto& item) {
             const bool followed = item.second.body.isValid();
-            item.second.body.destroy();
+            item.second.body.remove();
             return followed;
         });
         // clang-format on

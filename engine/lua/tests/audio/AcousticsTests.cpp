@@ -98,19 +98,19 @@ TEST_F(AcousticsTest, BodiesOfA3DWorldOccludeTheVoicesTheyHide) {
         world = physics3d.world(place, {gravity = {0, 0, 0}})
         wall = world:addBody({type = 'static', shape = physics3d.newBox({6, 6, 0.2}), position = {0, 0, -0.5}})
         occlusion = world:addSoundOcclusion({direct = 0.8, reverb = 0.5, smoothing = 0})
-        occlusion:add(voice)
+        occlusion:addVoice(voice)
         world:step(1 / 60)
     )");
     // clang-format on
-    EXPECT_EQ(fixture->lua("return occlusion:blocked(voice) .. ' ' .. voice.occlusion.reverb .. ' ' .. occlusion.count .. ' ' .. tostring(occlusion:has(voice))"), "1.0 0.5 1 true");
+    EXPECT_EQ(fixture->lua("return occlusion:blocked(voice) .. ' ' .. voice.occlusion.reverb .. ' ' .. occlusion.count .. ' ' .. tostring(occlusion:hasVoice(voice))"), "1.0 0.5 1 true");
 
     fixture->runLua("occlusion.ignore = wall world:step(1 / 60) ignored = occlusion:blocked(voice) held = occlusion.ignore[1] == wall occlusion.ignore = nil world:step(1 / 60) again = occlusion:blocked(voice) occlusion.mask = 2 world:step(1 / 60)");
     EXPECT_EQ(fixture->lua("return ignored .. ' ' .. tostring(held) .. ' ' .. again .. ' ' .. occlusion:blocked(voice) .. ' ' .. occlusion.mask .. ' ' .. tostring(occlusion.sensors)"), "0.0 true 1.0 0.0 2 false");
 
-    fixture->runLua("occlusion:remove(voice)");
+    fixture->runLua("occlusion:removeVoice(voice)");
     EXPECT_EQ(fixture->lua("return voice.occlusion.direct .. ' ' .. occlusion.count"), "0.0 0");
 
-    fixture->runLua("occlusion:add(voice) occlusion:destroy()");
+    fixture->runLua("occlusion:addVoice(voice) occlusion:destroy()");
     EXPECT_EQ(fixture->lua("return voice.occlusion.direct .. ' ' .. tostring(occlusion.valid)"), "0.0 false");
     EXPECT_NE(fixture->lua("flat = audio.play(hit, {loop = true}) other = world:addSoundOcclusion() other:add(flat)").find("A 3D sound occlusion follows only a voice that plays in the world of a 3D scene."), std::string::npos);
     EXPECT_NE(fixture->lua("world:addSoundOcclusion({direct = 2})").find("A 3D sound occlusion needs a \"direct\" and a \"reverb\" from 0 to 1."), std::string::npos);
@@ -126,7 +126,7 @@ TEST_F(AcousticsTest, BodiesOfA2DWorldOccludeTheVoicesTheyHide) {
         wall = world:addBody({type = 'static', shape = physics2d.newBox({20, 400}), position = {200, 0}})
         fire = audio.play(hit, {loop = true, x = 400})
         occlusion = world:addSoundOcclusion({direct = 0.8, reverb = 0.5, smoothing = 0})
-        occlusion:add(fire)
+        occlusion:addVoice(fire)
         world:step(1 / 60)
     )");
     // clang-format on

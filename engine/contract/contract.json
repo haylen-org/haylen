@@ -1,6 +1,6 @@
 {
-  "version": 589,
-  "digest": "71a7469e30a5df8cb49418006cdde806c3396e130a8450dfcfab2afdd463a1c8",
+  "version": 590,
+  "digest": "679b86632ca6e155ac518254d2c831157ea242959e7d1fe87705b47d6fe3a8e9",
   "fields": {
     "haylen.ai.BehaviorNode.Step": 5,
     "haylen.ai.BehaviorTrees.Options": 2,

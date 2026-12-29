@@ -48,11 +48,11 @@ TEST_F(RigidCharacter2DTest, TellsTheGroundItCanStandOnFromTheOneTooSteep) {
     EXPECT_NEAR(hero.getPosition().y, ground.position.y, 1.0F);
     EXPECT_EQ(climber.getGround().state, CharacterGround2D::State::OnSteepGround);
 
-    // A jump leaves the ground, and what the hero stood on goes with a destroyed character.
+    // A jump leaves the ground, and what the hero stood on goes with a removed character.
     hero.setVelocity({0.0F, -600.0F});
     run(10);
     EXPECT_EQ(hero.getGround().state, CharacterGround2D::State::InAir);
-    hero.destroy();
+    hero.remove();
     EXPECT_FALSE(hero.isValid());
     EXPECT_THROW(hero.setVelocity({}), std::logic_error);
 }

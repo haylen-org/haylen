@@ -69,7 +69,7 @@ class Ragdoll2D final {
     [[nodiscard]] std::optional<Joint2D> getJoint(Part part) const;
     [[nodiscard]] float getMass() const;
 
-    // Whether every part lives, which the app may destroy alone, such as an arm that comes off.
+    // Whether every part lives, which the app may remove alone, such as an arm that comes off.
     [[nodiscard]] bool isValid() const noexcept;
 
     // The world of the ragdoll, or null for one that `create` did not make.
@@ -82,7 +82,7 @@ class Ragdoll2D final {
         return left.bodies == right.bodies;
     }
 
-    void destroy();
+    void remove();
 
   private:
     // Capsule ends and radius in heights, relative to the center of the hips.

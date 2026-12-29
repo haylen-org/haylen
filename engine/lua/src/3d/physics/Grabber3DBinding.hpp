@@ -46,7 +46,7 @@ class Grabber3DBinding final {
     static int grab(lua_State* L);
     static int moveTo(lua_State* L);
     static int release(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int isValid(lua_State* L);
     static int isHolding(lua_State* L);
     static int getBody(lua_State* L);

@@ -16,7 +16,7 @@ class KeptObjects final {
     // Lets go of the object, or does nothing for one that the keeper does not hold.
     static void release(lua_State* L, int keeper, int object);
 
-    // Lets go of every object that depends on the part and calls its method `destroy`.
+    // Lets go of every object that depends on the part and calls its method `remove`.
     static void endPart(lua_State* L, int keeper, std::uint64_t part);
 
     // Lets go of every object at once and pushes the value that still holds them, so they live until the caller pops it.

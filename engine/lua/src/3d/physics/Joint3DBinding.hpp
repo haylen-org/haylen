@@ -84,7 +84,7 @@ class Joint3DBinding final {
     static int setTargetAngularVelocity(lua_State* L);
     static int getAxis(lua_State* L);
     static int setAxis(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int equal(lua_State* L);
 };
 

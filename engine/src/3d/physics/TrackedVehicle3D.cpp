@@ -37,21 +37,21 @@ TrackedVehicle3D::TrackedVehicle3D(PhysicsWorld3D& owner, Options settings) : wo
     try {
         motion = world.changeSimulation().createTrackedVehicle(body.getId(), options);
     } catch (...) {
-        body.destroy();
+        body.remove();
         throw;
     }
 
-    ending = world.addDestroyHook([this] { destroy(); });
+    ending = world.addDestroyHook([this] { remove(); });
     world.trackedVehicles.push_back(this);
     world.addHelper(*this);
 }
 
 TrackedVehicle3D::~TrackedVehicle3D() {
-    destroy();
+    remove();
 }
 
 // The motion lets go of the chassis before the chassis leaves the world.
-void TrackedVehicle3D::destroy() noexcept {
+void TrackedVehicle3D::remove() noexcept {
     if (motion == nullptr) {
         return;
     }
@@ -103,7 +103,7 @@ void TrackedVehicle3D::check(const Options& value) const {
 
 void TrackedVehicle3D::requireLive() const {
     if (motion == nullptr) {
-        throw std::logic_error("The 3D vehicle was destroyed.");
+        throw std::logic_error("The 3D vehicle was removed.");
     }
 }
 

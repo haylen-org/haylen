@@ -113,7 +113,7 @@ class SoftBody3DBinding final {
     static int detach(lua_State* L);
     static int skin(lua_State* L);
     static int applyWind(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int equal(lua_State* L);
 };
 

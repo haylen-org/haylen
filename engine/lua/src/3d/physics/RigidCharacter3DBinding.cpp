@@ -28,7 +28,7 @@ RigidCharacter3D& RigidCharacter3DBinding::check(lua_State* L) {
     }
 
     if (!scripted.helper->isValid()) {
-        throw std::runtime_error("The 3D rigid character was destroyed.");
+        throw std::runtime_error("The 3D rigid character was removed.");
     }
 
     return *scripted.helper;
@@ -84,8 +84,8 @@ int RigidCharacter3DBinding::ground(lua_State* L) {
     return 1;
 }
 
-int RigidCharacter3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedCharacter>(L, 1).helper->destroy();
+int RigidCharacter3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedCharacter>(L, 1).helper->remove();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
@@ -162,7 +162,7 @@ template <auto Field, typename Value> int RigidCharacter3DBinding::setOption(lua
 
 void RigidCharacter3DBinding::install(lua_State* L) {
     using haylen::math::Vec3;
-    lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("ground", &lua::Binding::native<&ground>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedCharacter>>).install();
+    lua::ClassBuilder<ScriptedCharacter>(L).function("switchShape", &lua::Binding::native<&switchShape>).function("ground", &lua::Binding::native<&ground>).function("remove", &lua::Binding::native<&remove>).property("valid", &lua::Binding::native<&isValid>).property("velocity", &lua::Binding::native<&getVelocity>, &lua::Binding::native<&setVelocity>).property("position", &lua::Binding::native<&getPosition>, &lua::Binding::native<&setPosition>).property("rotation", &lua::Binding::native<&getRotation>, &lua::Binding::native<&setRotation>).property("onGround", &lua::Binding::native<&isOnGround>).property("shape", &lua::Binding::native<&getShape>).property("body", &lua::Binding::native<&getBody>).property("up", &lua::Binding::native<&getOption<&Options::up>>, &lua::Binding::native<&setOption<&Options::up, Vec3>>).property("maxSlopeAngle", &lua::Binding::native<&getOption<&Options::maxSlopeAngle>>, &lua::Binding::native<&setOption<&Options::maxSlopeAngle, float>>).meta("__eq", &lua::Binding::native<&lua::Userdata::equal<ScriptedCharacter>>).install();
     lua::physics::HelperObjects<haylen::physics3d::PhysicsWorld3D, haylen::physics3d::RigidCharacter3D, Vehicle3DBinding>::add(L);
 }
 

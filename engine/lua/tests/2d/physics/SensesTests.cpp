@@ -52,7 +52,7 @@ TEST_F(PhysicsSenses2DTest, SeesHearsAndForgetsWithTheStepsOfTheWorld) {
     EXPECT_NE(lua("guard:addSight({angle = 0})").find("The angle of a 2D sight must be a number of radians above 0 and at most two pi."), std::string::npos);
     EXPECT_NE(lua("guard:addSight({fov = 1})").find("Unknown option \"fov\"."), std::string::npos);
     EXPECT_NE(lua("world:reportNoise({0, 0}, {range = -1})").find("The range of a noise must be a finite number of world units above zero."), std::string::npos);
-    EXPECT_EQ(lua("hearing:destroy() return tostring(hearing.valid)"), "false");
+    EXPECT_EQ(lua("hearing:remove() return tostring(hearing.valid)"), "false");
 }
 
 TEST_F(PhysicsSenses2DTest, KeepsSensesAndHelpersActingWhileTheAppHoldsNone) {
@@ -84,8 +84,8 @@ TEST_F(PhysicsSenses2DTest, EndsWhatDependsOnABodyWithTheBody) {
         lost = 0
         kept.sight.perception:on('lost', function(record) lost = lost + (record.target == player and 1 or 0) end)
         world:step(1 / 60)
-        guard:destroy()
-        kept.vehicle.body:destroy()
+        guard:remove()
+        kept.vehicle.body:remove()
         ended = not kept.sight.valid and not kept.hearing.valid and not kept.vehicle.valid
         collectgarbage()
         collectgarbage()

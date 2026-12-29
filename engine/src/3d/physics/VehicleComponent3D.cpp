@@ -126,10 +126,10 @@ void VehicleComponent3D::Pool::release(Vehicle& vehicle) noexcept {
 
 void VehicleComponent3D::Pool::clear(Vehicle& vehicle) noexcept {
     if (vehicle.wheeled) {
-        vehicle.wheeled->destroy();
+        vehicle.wheeled->remove();
     }
     if (vehicle.tracked) {
-        vehicle.tracked->destroy();
+        vehicle.tracked->remove();
     }
 
     vehicle.wheeled.reset();

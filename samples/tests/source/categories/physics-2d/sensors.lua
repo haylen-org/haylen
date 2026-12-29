@@ -121,13 +121,13 @@ function Sensors:dropBall(x, y)
     Look.dress(ball, Sensors.colors[self.random:integer(1, #Sensors.colors)])
     self.balls[#self.balls + 1] = ball
     if #self.balls > Sensors.maxBalls then
-        table.remove(self.balls, 1):destroy()
+        table.remove(self.balls, 1):remove()
     end
 end
 
 function Sensors:clear()
     for _, ball in ipairs(self.balls) do
-        ball:destroy()
+        ball:remove()
     end
     self.balls = {}
 end

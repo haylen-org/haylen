@@ -637,7 +637,7 @@ std::size_t Fluid2D::fill(const math::Rect2D& area, math::Vec2 velocity) {
     return added;
 }
 
-void Fluid2D::remove(std::size_t index) {
+void Fluid2D::removeParticle(std::size_t index) {
     if (index >= positions.size()) {
         throw std::out_of_range("The fluid has no such particle.");
     }

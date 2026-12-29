@@ -30,7 +30,7 @@ TEST(PhysicsRigidCharacter3DTest, StandsWalksAndReportsItsGroundAndBody) {
     EXPECT_EQ(fixture.lua("return string.format('%s %.0f %d %s', hero.body.type, hero.body.mass, hero.body.category, tostring(hero.shape.volume == shape.volume))"), "dynamic 80 2 true");
     EXPECT_EQ(fixture.lua("hero.maxSlopeAngle = 0.5 return string.format('%.1f', hero.maxSlopeAngle)"), "0.5");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addRigidCharacter, world, {}) return message:match('A 3D.*')"), "A 3D rigid character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
-    EXPECT_EQ(fixture.lua("hero:destroy() local ok, message = pcall(function() return hero.position end) return tostring(hero.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D rigid character was destroyed.");
+    EXPECT_EQ(fixture.lua("hero:remove() local ok, message = pcall(function() return hero.position end) return tostring(hero.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D rigid character was removed.");
 }
 
 } // namespace haylen::lua::physics3d

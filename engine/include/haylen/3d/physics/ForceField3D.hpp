@@ -26,7 +26,7 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3D;
 
-// An area of a 3D world that acts on the awake dynamic bodies inside it before every step, in C++ without a call for each body: radial fields pull toward their center, like a magnet or the gravity of a small planet, or push away with a negative strength, directional fields push one way, like an area of other gravity or a jet of air, vortex fields swirl around their axis, wind fields drag bodies toward the velocity of their air and push the faces of soft bodies by the area they show it, and buoyancy fields are water that floats bodies by the volume they have under its surface. A field never wakes a body, so bodies that rest in it fall asleep, and changing the field wakes the bodies inside it. The field acts every step of its world until it is destroyed, so it must go before its world.
+// An area of a 3D world that acts on the awake dynamic bodies inside it before every step, in C++ without a call for each body: radial fields pull toward their center, like a magnet or the gravity of a small planet, or push away with a negative strength, directional fields push one way, like an area of other gravity or a jet of air, vortex fields swirl around their axis, wind fields drag bodies toward the velocity of their air and push the faces of soft bodies by the area they show it, and buoyancy fields are water that floats bodies by the volume they have under its surface. A field never wakes a body, so bodies that rest in it fall asleep, and changing the field wakes the bodies inside it. The field acts every step of its world until it is removed, so it must go before its world.
 class ForceField3D final : public WorldHelper3D {
   public:
     enum class Kind : std::uint8_t {
@@ -92,8 +92,8 @@ class ForceField3D final : public WorldHelper3D {
     ForceField3D(const ForceField3D&) = delete;
     ForceField3D& operator=(const ForceField3D&) = delete;
 
-    // Stops the field at once, before the object goes. Destroying a destroyed field does nothing.
-    void destroy() noexcept;
+    // Stops the field at once, before the object goes. Removing a removed field does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return !destroyed;
     }
@@ -102,7 +102,7 @@ class ForceField3D final : public WorldHelper3D {
         return options;
     }
 
-    // Changes the options, checked as the constructor checks them, and wakes the bodies inside the field before and after the change. An exclusion that the field already held leaves once its body was destroyed.
+    // Changes the options, checked as the constructor checks them, and wakes the bodies inside the field before and after the change. An exclusion that the field already held leaves once its body was removed.
     void setOptions(const Options& value);
 
     // The box that holds the area of the field in the world.
@@ -114,7 +114,7 @@ class ForceField3D final : public WorldHelper3D {
     // The surface of the water above or below the point, with its waves at the time of the field and the velocity of its flow, flow map and waves there. Allocates nothing.
     [[nodiscard]] Surface getSurface(math::Vec3 point) const;
 
-    // Writes the box of each exclusion where it lies now in the world into the list, which it clears first, such as for a water surface that keeps the water it draws out of a dry hold. A box of a body moves with that body, and an exclusion whose body was destroyed writes no box. Allocates only while the list grows.
+    // Writes the box of each exclusion where it lies now in the world into the list, which it clears first, such as for a water surface that keeps the water it draws out of a dry hold. A box of a body moves with that body, and an exclusion whose body was removed writes no box. Allocates only while the list grows.
     void readExclusionBoxes(std::vector<math::Obb3D>& boxes) const;
 
     // The time of the waves in seconds, which every step of the world advances while the field is enabled, so a renderer that draws the same waves reads it. Throws `std::invalid_argument` for a time that is not finite.

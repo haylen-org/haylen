@@ -32,15 +32,15 @@ class Sight3D final {
         bool enabled = true;
     };
 
-    // Throws `std::invalid_argument` for a body that is not a live body of the world of the senses, an angle that is not above zero and at most two pi, a range that is not a finite number above zero, a lose range below the range, an eye that is not finite and a forward direction that is zero or not finite, and `std::logic_error` for destroyed senses.
+    // Throws `std::invalid_argument` for a body that is not a live body of the world of the senses, an angle that is not above zero and at most two pi, a range that is not a finite number above zero, a lose range below the range, an eye that is not finite and a forward direction that is zero or not finite, and `std::logic_error` for removed senses.
     Sight3D(Senses3D& owner, Options settings);
     ~Sight3D();
 
     Sight3D(const Sight3D&) = delete;
     Sight3D& operator=(const Sight3D&) = delete;
 
-    // Stops the sight at once, before the object goes. Destroying a destroyed sight does nothing.
-    void destroy() noexcept;
+    // Stops the sight at once, before the object goes. Removing a removed sight does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return senses != nullptr;
     }

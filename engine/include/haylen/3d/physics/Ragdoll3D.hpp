@@ -37,7 +37,7 @@ namespace haylen::physics3d {
 class RagdollModifier3D;
 class PhysicsWorld3D;
 
-// A ragdoll of a 3D world built from a skeleton: a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone, whose cone and twist limits keep the limb within its natural reach. The bodies of a joint never collide with each other, while the other parts of a ragdoll do, so an arm rests on the chest. A ragdoll goes limp, follows an animated pose with the motors of its joints by a strength from 0 to 1, or moves as kinematic bodies along an animated pose, which it leaves with the velocities it had for a smooth fall, and it reads its pose back into the pose of the skeleton, so an animation blends from it, such as getting up. Its skeleton modifier joins it to an animator, which then drives the ragdoll by its animation and shows where its bodies are. It owns its bodies and joints and takes them out of the world when it is destroyed.
+// A ragdoll of a 3D world built from a skeleton: a dynamic body for each bone that has a part, joined to the body of its nearest ancestor with a part by a swing twist joint at the bone, whose cone and twist limits keep the limb within its natural reach. The bodies of a joint never collide with each other, while the other parts of a ragdoll do, so an arm rests on the chest. A ragdoll goes limp, follows an animated pose with the motors of its joints by a strength from 0 to 1, or moves as kinematic bodies along an animated pose, which it leaves with the velocities it had for a smooth fall, and it reads its pose back into the pose of the skeleton, so an animation blends from it, such as getting up. Its skeleton modifier joins it to an animator, which then drives the ragdoll by its animation and shows where its bodies are. It owns its bodies and joints and takes them out of the world when it is removed.
 class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D>, public WorldHelper3D {
   public:
     // A part of the ragdoll on the bone named `bone`: its shape placed in the space of the bone, its mass in kilograms or the mass of its shape, and the limits of its joint to its parent part. The twist axis in the space of the bone points along the limb, the swing limit is the half angle of the cone that the limb turns in, and the twist limits turn it around its own axis, all in radians.
@@ -75,11 +75,11 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D>, public W
 
     static void describe(core::TypeBuilder<Ragdoll3D>& type);
 
-    // Takes the bodies and joints of the ragdoll out of the world at once. Destroying a destroyed ragdoll, or one whose world is gone, does nothing.
-    void destroy() noexcept;
+    // Takes the bodies and joints of the ragdoll out of the world at once. Removing a removed ragdoll, or one whose world is gone, does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept;
 
-    // The lifetime of the ragdoll, which ends as it is destroyed, for what follows it without owning it.
+    // The lifetime of the ragdoll, which ends as it is removed, for what follows it without owning it.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
     }
@@ -105,7 +105,7 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D>, public W
     [[nodiscard]] Body3D getBody(std::size_t part) const;
     [[nodiscard]] std::optional<Joint3D> getJoint(std::size_t part) const;
 
-    // Places every part where the pose and the placement put its bone, at rest, such as when the ragdoll starts from the pose of an animation. Throws `std::invalid_argument` for a pose of another skeleton, and `std::logic_error` once the ragdoll is destroyed.
+    // Places every part where the pose and the placement put its bone, at rest, such as when the ragdoll starts from the pose of an animation. Throws `std::invalid_argument` for a pose of another skeleton, and `std::logic_error` once the ragdoll is removed.
     void setPose(const animation3d::Pose3D& pose, const Body3D::Transform& placement);
 
     // Moves every part as a kinematic body to where the pose and the placement put its bone by the end of the seconds, so an animated character pushes what it touches. A ragdoll that turns dynamic afterward keeps the velocities of these moves, so it falls on from the motion of the animation. Throws as `setPose` does, and `std::logic_error` for a ragdoll that is not kinematic.
@@ -131,7 +131,7 @@ class Ragdoll3D final : public std::enable_shared_from_this<Ragdoll3D>, public W
         return options;
     }
 
-    // The skeleton modifier that joins the ragdoll to one animator of its skeleton: a kinematic ragdoll follows the pose before the modifier, which it leaves as it is, so the animated character pushes what it touches, and a dynamic ragdoll takes that pose as the target of its motors while the modifier writes the bones with parts as the bodies stand, mixed with the animation by the weight of the modifier. Fading that weight blends the animation into the fallen ragdoll and the fallen ragdoll back into a clip that gets up. The first update after it joins, or after `reset`, places the parts at the pose at rest, and once the ragdoll is destroyed the modifier leaves the pose as it is. The node of the animator has no scale.
+    // The skeleton modifier that joins the ragdoll to one animator of its skeleton: a kinematic ragdoll follows the pose before the modifier, which it leaves as it is, so the animated character pushes what it touches, and a dynamic ragdoll takes that pose as the target of its motors while the modifier writes the bones with parts as the bodies stand, mixed with the animation by the weight of the modifier. Fading that weight blends the animation into the fallen ragdoll and the fallen ragdoll back into a clip that gets up. The first update after it joins, or after `reset`, places the parts at the pose at rest, and once the ragdoll is removed the modifier leaves the pose as it is. The node of the animator has no scale.
     [[nodiscard]] std::shared_ptr<animation3d::SkeletonModifier3D> getModifier() const;
 
     // The state of the helper, as `WorldHelper3D` describes.

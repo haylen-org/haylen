@@ -23,7 +23,7 @@ Boat3DBinding::Boat& Boat3DBinding::check(lua_State* L) {
     }
 
     if (!scripted.helper.isValid()) {
-        throw std::runtime_error("The 3D boat was destroyed.");
+        throw std::runtime_error("The 3D boat was removed.");
     }
 
     return scripted.helper;
@@ -65,8 +65,8 @@ int Boat3DBinding::addBoat(lua_State* L) {
     return 1;
 }
 
-int Boat3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedBoat>(L, 1).helper.destroy();
+int Boat3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedBoat>(L, 1).helper.remove();
     lua_getiuservalue(L, 1, 1);
     lua_rawgeti(L, -1, kWorldSlot);
     lua::KeptObjects::release(L, -1, 1);
@@ -106,7 +106,7 @@ template <int Slot> int Boat3DBinding::getSlot(lua_State* L) {
 
 void Boat3DBinding::install(lua_State* L) {
     using Input = Boat::Input;
-    lua::ClassBuilder<ScriptedBoat>(L).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("forward", &lua::Binding::native<&getInput<&Input::forward>>, &lua::Binding::native<&setInput<&Input::forward>>).property("right", &lua::Binding::native<&getInput<&Input::right>>, &lua::Binding::native<&setInput<&Input::right>>).property("inWater", &lua::Binding::native<&isInWater>).property("body", &lua::Binding::native<&getSlot<kBodySlot>>).property("water", &lua::Binding::native<&getSlot<kWaterSlot>>).install();
+    lua::ClassBuilder<ScriptedBoat>(L).function("remove", &lua::Binding::native<&remove>).property("valid", &lua::Binding::native<&isValid>).property("forward", &lua::Binding::native<&getInput<&Input::forward>>, &lua::Binding::native<&setInput<&Input::forward>>).property("right", &lua::Binding::native<&getInput<&Input::right>>, &lua::Binding::native<&setInput<&Input::right>>).property("inWater", &lua::Binding::native<&isInWater>).property("body", &lua::Binding::native<&getSlot<kBodySlot>>).property("water", &lua::Binding::native<&getSlot<kWaterSlot>>).install();
 }
 
 } // namespace haylen::lua::physics3d

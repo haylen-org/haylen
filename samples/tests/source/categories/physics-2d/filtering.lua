@@ -90,7 +90,7 @@ function Filtering:dropBall(index)
     ball.data.team = index
     self.balls[#self.balls + 1] = ball
     if #self.balls > Filtering.maxBalls then
-        table.remove(self.balls, 1):destroy()
+        table.remove(self.balls, 1):remove()
     end
 end
 
@@ -115,7 +115,7 @@ end
 
 function Filtering:clear()
     for _, ball in ipairs(self.balls) do
-        ball:destroy()
+        ball:remove()
     end
     self.balls = {}
 end

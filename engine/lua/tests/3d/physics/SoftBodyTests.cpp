@@ -153,7 +153,7 @@ TEST(SoftBody3DTest, RaisesOnceTheSoftBodyOrItsWorldIsGone) {
 
     ASSERT_EQ(fixture.engine().getError(), nullptr) << fixture.engine().getError()->what();
     EXPECT_EQ(fixture.lua("return tostring(rope == same) .. ' ' .. tostring(rope == other)"), "true false");
-    EXPECT_EQ(fixture.lua("rope:destroy() local ok, message = pcall(function() return rope.volume end) return tostring(rope.valid) .. ' ' .. message:match('The 3D soft.*')"), "false The 3D soft body was destroyed.");
+    EXPECT_EQ(fixture.lua("rope:remove() local ok, message = pcall(function() return rope.volume end) return tostring(rope.valid) .. ' ' .. message:match('The 3D soft.*')"), "false The 3D soft body was removed.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addSoftBody, world, {shape = shape, stiffness = 1}) return message:match('Unknown.*')"), "Unknown option \"stiffness\".");
     EXPECT_EQ(fixture.lua("world:destroy() local ok, message = pcall(function() return other.awake end) return message:match('The 3D physics.*')"), "The 3D physics world of the soft body was destroyed.");
 }

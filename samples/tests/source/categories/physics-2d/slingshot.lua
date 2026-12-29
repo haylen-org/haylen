@@ -106,7 +106,7 @@ function Slingshot:build()
             if body and body.valid and body.data and body.data.target then
                 self.pops:fire(body.x, body.y)
                 self.popped = self.popped + 1
-                body:destroy()
+                body:remove()
             end
         end
     end)
@@ -126,7 +126,7 @@ function Slingshot:launch()
     self.shot.linearVelocity = self.pull * -Slingshot.power
     self.shots[#self.shots + 1] = self.shot
     if #self.shots > Slingshot.maxShots then
-        table.remove(self.shots, 1):destroy()
+        table.remove(self.shots, 1):remove()
     end
     self.shot, self.dragging, self.reload = nil, false, Slingshot.reloadTime
     self.launched = self.launched + 1

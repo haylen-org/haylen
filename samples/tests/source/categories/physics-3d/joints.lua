@@ -118,7 +118,7 @@ end
 function Joints:buildShelf()
     if self.shelf then
         self:forget(self.shelf)
-        self.shelf:destroy()
+        self.shelf:remove()
     end
     self.shelf = self.world:addBody({shape = physics3d.newBox({2.4, 0.2, 1}), position = {6.35, 2.6, 0}})
     self:show(self.shelf, {color = 'wood'})
@@ -129,7 +129,7 @@ function Joints:dropHeavyBall()
     if #self.heavyBalls >= Joints.maxHeavyBalls then
         local oldest = table.remove(self.heavyBalls, 1)
         self:forget(oldest)
-        oldest:destroy()
+        oldest:remove()
     end
     local ball = self.world:addBody({shape = self.heavyBall, position = {6.8, 7, 0}})
     self.heavyBalls[#self.heavyBalls + 1] = ball

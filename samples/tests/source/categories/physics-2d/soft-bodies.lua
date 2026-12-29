@@ -123,7 +123,7 @@ function SoftBodies:blob(x, y)
     self.blobs[#self.blobs + 1] = blob
     if #self.blobs > SoftBodies.maxBlobs then
         for _, body in ipairs(table.remove(self.blobs, 1).bodies) do
-            body:destroy()
+            body:remove()
         end
     end
 end

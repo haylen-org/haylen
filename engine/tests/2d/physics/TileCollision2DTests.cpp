@@ -117,7 +117,7 @@ TEST_F(TileCollision2DTest, TracesTileCollisionAgainAfterSetTile) {
     gone.destroy();
     map->setTile("ground", 0, 0, 0);
     lost.update();
-    lost.destroy();
+    lost.remove();
     EXPECT_EQ(map->getTile("ground", 0, 0), 0U);
 }
 
@@ -129,7 +129,7 @@ TEST_F(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
 
     // A tile layer that joins gets a body after the bodies of the layers under it, and a group that leaves takes the bodies of its layers along.
     map->addLayer({.name = "extra", .kind = tiled::Layer2D::Kind::Tile});
-    map->fill("extra", spatial2d::CellGrid2D(1, 1, 1), 1, 3, 0);
+    map->fill("extra", 1, 3, spatial2d::CellGrid2D(1, 1, 1));
     collision.update();
     const std::vector<Body2D> joined = collision.getBodies();
     ASSERT_EQ(joined.size(), 6U);
@@ -139,7 +139,7 @@ TEST_F(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     ASSERT_EQ(collision.getBodies().size(), 5U);
     EXPECT_EQ(collision.getBodies().back(), joined.back());
 
-    // More edits than the map keeps build every body again, and removing the collision destroys its bodies.
+    // More edits than the map keeps build every body again, and removing the collision removes its bodies.
     for (std::size_t edit = 0; edit <= tiled::Map2D::kMaxChanges; ++edit) {
         map->setTile("extra", 3, 0, 0);
     }
@@ -148,7 +148,7 @@ TEST_F(TileCollision2DTest, FollowsTheLayersThatJoinAndLeaveItsMap) {
     const std::vector<Body2D> rebuilt = collision.getBodies();
     ASSERT_EQ(rebuilt.size(), 5U);
     EXPECT_TRUE(rebuilt.back().getOutlines().empty());
-    collision.destroy();
+    collision.remove();
     EXPECT_FALSE(collision.isValid());
     EXPECT_FALSE(rebuilt.front().isValid());
     EXPECT_EQ(world.getStats().bodies, 0);
@@ -161,7 +161,7 @@ TEST_F(TileCollision2DTest, LeavesALayerWhoseBodyTheAppDestroyedWithoutCollision
     const math::Ray2D down = math::Ray2D::between({24.0F, -10.0F}, {24.0F, 15.0F});
     ASSERT_TRUE(world.raycast(down).has_value());
     Body2D ground = collision.getBodies().front();
-    ground.destroy();
+    ground.remove();
     ASSERT_EQ(collision.getBodies().size(), 4U);
 
     // Neither the edit of a cell nor more edits than the map keeps bring it back, and the other layers go on following the map.

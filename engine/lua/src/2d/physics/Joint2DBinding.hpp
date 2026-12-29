@@ -30,7 +30,7 @@ class Joint2DBinding final {
     static void pushMotor(lua_State* L, const haylen::physics2d::Joint2D::Motor& motor);
 
     static int isValid(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int getFirst(lua_State* L);
     static int getSecond(lua_State* L);
     static int isEnabled(lua_State* L);

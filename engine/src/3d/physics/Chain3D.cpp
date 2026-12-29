@@ -24,7 +24,7 @@ Chain3D::Chain3D(PhysicsWorld3D& owner, Options settings) : world(owner), option
 }
 
 Chain3D::~Chain3D() {
-    destroy();
+    remove();
 }
 
 void Chain3D::check() const {
@@ -142,12 +142,12 @@ void Chain3D::build() {
             hook = world.addStepHook(PhysicsWorld3D::StepPhase::After, [this](float) { cutBroken(); });
         }
     } catch (...) {
-        destroy();
+        remove();
         throw;
     }
 }
 
-void Chain3D::destroy() noexcept {
+void Chain3D::remove() noexcept {
     if (destroyed) {
         return;
     }
@@ -158,16 +158,16 @@ void Chain3D::destroy() noexcept {
     hook.disconnect();
     originHook.disconnect();
     if (endTether && endTether->isValid()) {
-        endTether->destroy();
+        endTether->remove();
     }
 
     if (endJoint && endJoint->isValid()) {
-        endJoint->destroy();
+        endJoint->remove();
     }
 
     for (Link& link : links) {
         if (link.body.isValid()) {
-            link.body.destroy();
+            link.body.remove();
         }
     }
 }
@@ -178,7 +178,7 @@ bool Chain3D::isValid() const noexcept {
 
 void Chain3D::requireLive() const {
     if (!isValid()) {
-        throw std::logic_error("The 3D chain was destroyed.");
+        throw std::logic_error("The 3D chain was removed.");
     }
 }
 
@@ -260,12 +260,12 @@ void Chain3D::cutBroken() {
 
     for (std::size_t index = hanging; index < cut; ++index) {
         if (links[index].tether && links[index].tether->isValid()) {
-            links[index].tether->destroy();
+            links[index].tether->remove();
         }
     }
 
     if (endTether && endTether->isValid()) {
-        endTether->destroy();
+        endTether->remove();
     }
 
     cut = hanging;

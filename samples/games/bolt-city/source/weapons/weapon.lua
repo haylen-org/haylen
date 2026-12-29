@@ -100,7 +100,7 @@ end
 
 function Weapon:removeFlight(flight)
     self.city.world:remove(flight.instance)
-    flight.body:destroy()
+    flight.body:remove()
 end
 
 -- Moves the looks with their bodies and ends the flights that touched something or took too long.

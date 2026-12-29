@@ -26,15 +26,15 @@ class Hearing2D final {
         bool enabled = true;
     };
 
-    // Throws `std::invalid_argument` for a body that is not a live body of the world of the senses, a range that is not a finite number above zero, an ear that is not finite and an occlusion out of 0 to 1, and `std::logic_error` for destroyed senses.
+    // Throws `std::invalid_argument` for a body that is not a live body of the world of the senses, a range that is not a finite number above zero, an ear that is not finite and an occlusion out of 0 to 1, and `std::logic_error` for removed senses.
     Hearing2D(Senses2D& owner, Options settings);
     ~Hearing2D();
 
     Hearing2D(const Hearing2D&) = delete;
     Hearing2D& operator=(const Hearing2D&) = delete;
 
-    // Stops the hearing at once, before the object goes. Destroying a destroyed hearing does nothing.
-    void destroy() noexcept;
+    // Stops the hearing at once, before the object goes. Removing a removed hearing does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return senses != nullptr;
     }

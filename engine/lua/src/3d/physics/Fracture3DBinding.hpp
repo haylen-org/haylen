@@ -56,11 +56,11 @@ class Fracture3DBinding final {
     static int splitVoronoi(lua_State* L);
     static int piecesFromGltf(lua_State* L);
 
-    static int add(lua_State* L);
-    static int remove(lua_State* L);
-    static int contains(lua_State* L);
+    static int addBody(lua_State* L);
+    static int removeBody(lua_State* L);
+    static int hasBody(lua_State* L);
     static int shatter(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int isValid(lua_State* L);
     static int getBreaks(lua_State* L);
     static int getPieceCount(lua_State* L);

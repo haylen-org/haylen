@@ -71,7 +71,7 @@ class PhysicsWorld3D final {
     using StepHook = std::function<void(float deltaSeconds)>;
     using OriginHook = std::function<void(math::Vec3 offset)>;
 
-    // A joint that the last step destroyed because its force or torque passed its break limit, with the bodies it held and its load in that step. Each break is recorded once, by the step that breaks the joint.
+    // A joint that the last step removed because its force or torque passed its break limit, with the bodies it held and its load in that step. Each break is recorded once, by the step that breaks the joint.
     struct JointBreak {
         Joint3D joint;
         Body3D first;
@@ -114,7 +114,7 @@ class PhysicsWorld3D final {
         return jointBreaks;
     }
 
-    // The events of the last step, which the switches of `Body3D::Events` ask for, in an order that the same steps repeat. Those of the bodies that woke or fell asleep also hold the changes since the step before, such as a body that the app woke. They stay until the next step, and a body of an event may be gone, such as the body of a contact that ended because it was destroyed.
+    // The events of the last step, which the switches of `Body3D::Events` ask for, in an order that the same steps repeat. Those of the bodies that woke or fell asleep also hold the changes since the step before, such as a body that the app woke. They stay until the next step, and a body of an event may be gone, such as the body of a contact that ended because it was removed.
     [[nodiscard]] const std::vector<ContactEvent3D>& getContactBegins() const noexcept {
         return contactBegins;
     }
@@ -201,7 +201,7 @@ class PhysicsWorld3D final {
     // The number of a live body among all that the world ever held, which no other body of the world takes, while the id of a body that went comes back once its slot was reused often enough. The Lua layer keeps one value for each body by it.
     [[nodiscard]] std::uint64_t getBodySerial(const Body3D& body) const;
 
-    // Moves the ids of the bodies destroyed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
+    // Moves the ids of the bodies removed since the last call into `ids`, which lets owners of per-body data release it without scanning every body.
     void takeDestroyedBodies(std::vector<std::uint64_t>& ids);
 
     // The closest hit of a ray, any hit, which stops at the first one it finds and suits a line of sight, or every surface that the ray enters from its start. A ray without end reaches as far as the bodies of the world, and a ray of length zero hits nothing. Queries never change the world, and the ones that fill a list clear it first and allocate nothing once it grew. Every query throws `std::invalid_argument` with a sentence that names what to change for a value out of its range, such as a point farther than a thousand kilometers from the origin or a shape without a volume, and for bodies to ignore that are not live bodies of this world, and `std::logic_error` once the world is destroyed.

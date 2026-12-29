@@ -29,11 +29,11 @@ ForceField2D::ForceField2D(PhysicsWorld2D& owner, const Options& settings) : wor
 }
 
 ForceField2D::~ForceField2D() {
-    destroy();
+    remove();
 }
 
 // The bodies that sleep in the field rest on what it does to them, such as a crate that floats in water, so they wake and fall once it goes.
-void ForceField2D::destroy() {
+void ForceField2D::remove() {
     if (destroyed) {
         return;
     }

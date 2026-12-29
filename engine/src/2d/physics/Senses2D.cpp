@@ -19,14 +19,14 @@ Senses2D::Senses2D(PhysicsWorld2D& owner) : world(owner) {
     }
 
     hook = world.addStepHook(PhysicsWorld2D::StepPhase::After, [this](float deltaSeconds) { step(deltaSeconds); });
-    destroyHook = world.addDestroyHook([this] { destroy(); });
+    destroyHook = world.addDestroyHook([this] { remove(); });
 }
 
 Senses2D::~Senses2D() {
-    destroy();
+    remove();
 }
 
-void Senses2D::destroy() noexcept {
+void Senses2D::remove() noexcept {
     if (destroyed) {
         return;
     }

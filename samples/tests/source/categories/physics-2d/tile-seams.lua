@@ -117,7 +117,7 @@ function TileSeams:count(half, step)
         if shot.fade then
             shot.fade = shot.fade + step
             if shot.fade > TileSeams.fade then
-                shot.body:destroy()
+                shot.body:remove()
                 table.remove(half.shots, index)
             end
         else

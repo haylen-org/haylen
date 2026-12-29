@@ -856,7 +856,7 @@ TEST_F(PhysicsVehicle3DTest, RefusesOptionsWithSentencesThatNameThemAndOwnsItsCh
     EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle->setInput({.forward = 2.0F}); }), "The \"forward\" and \"right\" inputs of a 3D vehicle go from -1 to 1, and its \"brake\" and \"handBrake\" from 0 to 1.");
     EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle->setGear(9); }), "The gearbox of the 3D vehicle has no such gear.");
     Body3D chassis = vehicle->getBody();
-    EXPECT_EQ(refusal<std::logic_error>([&] { chassis.destroy(); }), "The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { chassis.remove(); }), "The body of a 3D vehicle belongs to the vehicle. Change it through the vehicle.");
     EXPECT_EQ(world.getStats().bodies, 1);
     vehicle.reset();
     EXPECT_FALSE(chassis.isValid());
@@ -960,7 +960,7 @@ TEST_F(PhysicsVehicle3DTest, RefusesTracksWithSentencesThatNameThem) {
     TrackedVehicle3D vehicle(world, tank());
     EXPECT_EQ(refusal<std::invalid_argument>([&] { vehicle.setInput({.forward = 1.0F, .leftRatio = 0.0F}); }), "The \"forward\" input of a 3D tracked vehicle goes from -1 to 1, its \"leftRatio\" and \"rightRatio\" from -1 to 1 without 0, and its \"brake\" from 0 to 1.");
     EXPECT_EQ(world.getStats().bodies, 1);
-    vehicle.destroy();
+    vehicle.remove();
     EXPECT_EQ(world.getStats().bodies, 0);
 }
 
@@ -1028,10 +1028,10 @@ TEST_F(PhysicsVehicle3DTest, LetsGoOfItsVehiclesAndCharactersWhenTheWorldEnds) {
     EXPECT_FALSE(rigid.isValid());
     EXPECT_FALSE(character.isValid());
     EXPECT_THROW(static_cast<void>(vehicle.getEngineRPM()), std::logic_error);
-    vehicle.destroy();
-    tracked.destroy();
-    character.destroy();
-    rigid.destroy();
+    vehicle.remove();
+    tracked.remove();
+    character.remove();
+    rigid.remove();
 }
 
 } // namespace haylen::physics3d

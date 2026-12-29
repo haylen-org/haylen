@@ -89,6 +89,7 @@ world:writeTransforms(meshes, places)
 A value that names something inside a world, such as a `Body3D`, a `Node3D` or a `MeshInstance3D`, is a handle. It is small, two handles of one thing compare equal, and the thing still ends when the app removes it, however many handles refer to it.
 
 - The thing ends with its verb, such as `remove()` or `destroy()`, with its owner or with its world. From then on `valid` reads `false` and every other member raises a sentence that says what is gone.
+- A type whose `remove()` ends itself has no `remove(x)`, since an empty value would then end the whole thing instead of the part. What takes a part out names the part, such as `removeVoice(voice)` of a sound occlusion beside its `addVoice(voice)`.
 - A later thing never takes over the handle of a gone one, so a handle that an app kept too long fails instead of moving a stranger.
 
 ### Events and callbacks

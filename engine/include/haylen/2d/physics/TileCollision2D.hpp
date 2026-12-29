@@ -38,14 +38,14 @@ class TileCollision2D final {
         return !destroyed;
     }
 
-    // Returns the bodies in map order. The body of a tile layer stays while the layer does, even without shapes, so the tiles that edits place later collide on it. A body that the app destroyed stays away with the collision of its layer.
+    // Returns the bodies in map order. The body of a tile layer stays while the layer does, even without shapes, so the tiles that edits place later collide on it. A body that the app removed stays away with the collision of its layer.
     [[nodiscard]] std::vector<Body2D> getBodies() const;
 
     // Catches up with the edits of the map at once, which the world also does before each step.
     void update();
 
-    // Destroys the bodies and stops following the map.
-    void destroy();
+    // Removes the bodies and stops following the map.
+    void remove();
 
   private:
     struct Entry {
@@ -68,7 +68,7 @@ class TileCollision2D final {
 
     void build(const tiled::Layer2D& layer, math::Vec2 origin);
     void buildAll();
-    // Returns whether somebody else destroyed the body of the layer.
+    // Returns whether somebody else removed the body of the layer.
     [[nodiscard]] bool isTakenAway(std::uint32_t id) const;
     void destroyLayer(std::uint32_t id);
     void destroyAll();

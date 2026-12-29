@@ -134,7 +134,7 @@ TEST_F(PhysicsQuery3DTest, GivesUpABatchWhenTheOwnerOrTheCancellationEndsOrTheWo
         giveUp('world:raycastBatchAsync', 'cancel', world:raycastBatchAsync(aimed(), {cancel = cancellation}))
         giveUp('world:raycastBatchAsync', 'destroyed', doomed:raycastBatchAsync(aimed()))
         expected['world:raycastBatchAsync destroyed'] = 'The call "world:raycastBatchAsync" was cancelled because its world was destroyed. cancelled'
-        doomed:destroy()
+        doomed:remove()
         owner = nil
         collectgarbage()
         cancellation:cancel()
@@ -161,7 +161,7 @@ TEST_F(PhysicsQuery3DTest, KeepsTheHitsOfRayAndShapeCastsAfterEveryStep) {
 
     EXPECT_EQ(fixture.lua("return before .. ' ' .. tostring(feet.hit.body == floor) .. string.format(' %.2f %.2f', feet.hit.distance, probe.hit.distance)"), "nil true 2.50 4.50");
     EXPECT_EQ(fixture.lua("feet.length = 1 feet:update() return tostring(feet.hit) .. ' ' .. feet.length .. ' ' .. tostring(feet.valid) .. ' ' .. #probe.ignore"), "nil 1.0 true 1");
-    EXPECT_EQ(fixture.lua("probe:destroy() return tostring(probe.valid) .. ' ' .. tostring(probe.hit)"), "false nil");
+    EXPECT_EQ(fixture.lua("probe:remove() return tostring(probe.valid) .. ' ' .. tostring(probe.hit)"), "false nil");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addShapeCast, world, {}) return message:match('A shape cast.*')"), "A shape cast needs the option \"shape\", such as \"physics3d.newSphere(0.3)\".");
 }
 

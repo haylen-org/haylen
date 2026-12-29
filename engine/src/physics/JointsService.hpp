@@ -56,7 +56,7 @@ template <typename Types> class JointsService : public Types::JointsProvider {
     }
 
     void remove(HaylenHandle world, HaylenHandle joint) override {
-        change(world, joint, [](Joint& removed) { removed.destroy(); });
+        change(world, joint, [](Joint& removed) { removed.remove(); });
     }
 
     [[nodiscard]] typename SimulationClient::JointType getType(HaylenHandle world, HaylenHandle joint) override {
@@ -115,7 +115,7 @@ template <typename Types> class JointsService : public Types::JointsProvider {
         const Joint& given = *static_cast<const Joint*>(instance.pointer);
         const HaylenHandle world = given.isValid() ? worlds.getHandle(given.getWorld()) : 0;
         if (world == 0) {
-            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} joint was destroyed.", Types::kDimension));
+            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("The {} joint was removed.", Types::kDimension));
         }
 
         return {.world = world, .joint = given.getId()};

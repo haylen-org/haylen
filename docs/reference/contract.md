@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 589 of the contract.
+The engine follows version 590 of the contract.
 
 ## The context ai
 
@@ -13165,7 +13165,7 @@ The load that a joint holds.
 
 #### The struct `Simulation2D.Break` of physics2d
 
-A joint that the last step destroyed because its load passed its break limits.
+A joint that the last step removed because its load passed its break limits.
 
 | Field | Type | Description |
 | --- | --- | --- |

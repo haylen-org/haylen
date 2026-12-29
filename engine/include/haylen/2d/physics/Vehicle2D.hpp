@@ -25,7 +25,7 @@ namespace haylen::physics2d {
 
 class PhysicsWorld2D;
 
-// A car seen from the side: a box chassis on two wheels held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration it asks for, so the car accelerates, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels may spin fast, an anti-roll coupling between the axles resists pitching, and the throttle turns the car in the air. The parts share a negative collision group, so the wheels never hit the chassis. The vehicle owns its bodies and acts on them every step of its world, and the end of its world destroys it.
+// A car seen from the side: a box chassis on two wheels held by wheel joints on springy suspension along the vertical axis of the chassis. The motors size their torque from the mass of the car and the acceleration it asks for, so the car accelerates, brakes and coasts without lifting its nose or flipping. The center of mass sits at the height of the axles, the wheels may spin fast, an anti-roll coupling between the axles resists pitching, and the throttle turns the car in the air. The parts share a negative collision group, so the wheels never hit the chassis. The vehicle owns its bodies and acts on them every step of its world, and the end of its world removes it.
 class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_this<Vehicle2D> {
   public:
     enum class Drive : std::uint8_t {
@@ -99,7 +99,7 @@ class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_thi
     }
     [[nodiscard]] bool isValid() const noexcept;
 
-    // The lifetime of the vehicle, which ends as it is destroyed, for what follows it without owning it.
+    // The lifetime of the vehicle, which ends as it is removed, for what follows it without owning it.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
     }
@@ -109,8 +109,8 @@ class Vehicle2D final : public WorldHelper2D, public std::enable_shared_from_thi
         return world;
     }
 
-    // Takes the bodies of the vehicle out of the world. Destroying a destroyed vehicle does nothing.
-    void destroy();
+    // Takes the bodies of the vehicle out of the world. Removing a removed vehicle does nothing.
+    void remove();
 
     void saveState(std::vector<std::byte>& bytes) const override;
     [[nodiscard]] bool restoreState(std::span<const std::byte>& bytes) override;

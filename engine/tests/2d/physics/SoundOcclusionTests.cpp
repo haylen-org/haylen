@@ -44,7 +44,7 @@ TEST_F(SoundOcclusion2DTest, MufflesAVoiceByTheShareOfItThatAWallHides) {
 
     SoundOcclusion2D occlusion(world, client, {.direct = 0.8F, .reverb = 0.4F, .spread = 40.0F, .smoothing = 0.0F});
     for (const audio::Mixer::VoiceId voice : {hidden, grazed, open}) {
-        occlusion.add(voice);
+        occlusion.addVoice(voice);
     }
 
     world.step(1.0F / 60.0F);
@@ -54,8 +54,8 @@ TEST_F(SoundOcclusion2DTest, MufflesAVoiceByTheShareOfItThatAWallHides) {
     EXPECT_LT(occlusion.getBlocked(grazed), 0.9F);
     EXPECT_EQ(occlusion.getBlocked(open), 0.0F);
 
-    EXPECT_THROW(occlusion.add(playAt(Space::World, {0.0F, 0.0F, -4.0F})), std::invalid_argument);
-    occlusion.destroy();
+    EXPECT_THROW(occlusion.addVoice(playAt(Space::World, {0.0F, 0.0F, -4.0F})), std::invalid_argument);
+    occlusion.remove();
     EXPECT_EQ(mixer.getOcclusion(hidden).direct, 0.0F);
 }
 

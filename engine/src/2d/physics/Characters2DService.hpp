@@ -35,7 +35,7 @@ class Characters2DService final : public Characters2DProvider {
         engine = &owner;
     }
 
-    // Destroys the characters of plugins and forgets the others once the plugin stops.
+    // Removes the characters of plugins and forgets the others once the plugin stops.
     void stop();
 
     [[nodiscard]] Simulation2DClient::CharacterOptions getDefaultOptions() noexcept override;

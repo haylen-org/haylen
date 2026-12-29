@@ -55,7 +55,7 @@ PhysicsWorld2D& Body2D::checkedWorld() const {
     }
 
     if (!isValid()) {
-        throw std::logic_error("The physics body was destroyed.");
+        throw std::logic_error("The physics body was removed.");
     }
 
     return *world;
@@ -469,11 +469,11 @@ Body2D Body2D::moveToWorld(PhysicsWorld2D& target) {
 
     moved.setEnabled(isEnabled());
     moved.setAwake(isAwake());
-    destroy();
+    remove();
     return moved;
 }
 
-void Body2D::destroy() {
+void Body2D::remove() {
     if (!isValid()) {
         return;
     }

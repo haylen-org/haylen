@@ -78,8 +78,8 @@ int Grabber3DBinding::release(lua_State* L) {
     return 0;
 }
 
-int Grabber3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedGrabber>(L, 1).helper.destroy();
+int Grabber3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedGrabber>(L, 1).helper.remove();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
@@ -173,7 +173,7 @@ int Grabber3DBinding::setMask(lua_State* L) {
 }
 
 void Grabber3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedGrabber>(L).function("grab", &lua::Binding::native<&grab>).function("moveTo", &lua::Binding::native<&moveTo>).function("release", &lua::Binding::native<&release>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("holding", &lua::Binding::native<&isHolding>).property("body", &lua::Binding::native<&getBody>).property("handle", &lua::Binding::native<&getHandle>).property("target", &lua::Binding::native<&getTarget>).property("strength", &lua::Binding::native<&getOption<&Options::strength>>, &lua::Binding::native<&setOption<&Options::strength>>).property("spring", &lua::Binding::native<&getSpring>, &lua::Binding::native<&setSpring>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).install();
+    lua::ClassBuilder<ScriptedGrabber>(L).function("grab", &lua::Binding::native<&grab>).function("moveTo", &lua::Binding::native<&moveTo>).function("release", &lua::Binding::native<&release>).function("remove", &lua::Binding::native<&remove>).property("valid", &lua::Binding::native<&isValid>).property("holding", &lua::Binding::native<&isHolding>).property("body", &lua::Binding::native<&getBody>).property("handle", &lua::Binding::native<&getHandle>).property("target", &lua::Binding::native<&getTarget>).property("strength", &lua::Binding::native<&getOption<&Options::strength>>, &lua::Binding::native<&setOption<&Options::strength>>).property("spring", &lua::Binding::native<&getSpring>, &lua::Binding::native<&setSpring>).property("mask", &lua::Binding::native<&getMask>, &lua::Binding::native<&setMask>).install();
 }
 
 } // namespace haylen::lua::physics3d

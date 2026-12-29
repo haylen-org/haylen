@@ -279,7 +279,7 @@ function garage:enter()
     local player = world:addBody({position = {0, 1, 0}, shape = physics3d.newBox({0.6, 1.8, 0.6})})
     local occlusion = world:addSoundOcclusion({direct = 0.9, reverb = 0.5, ignore = {player}})
     local engine = audio.play(assets.load('sfx/engine.ogg'), {loop = true, position = {4, 0, -12}})
-    occlusion:add(engine)
+    occlusion:addVoice(engine)
 end
 
 return garage
@@ -304,7 +304,7 @@ function cellar:enter()
 
     -- The wall muffles the fire, whose bass still comes through.
     local occlusion = world:addSoundOcclusion({direct = 0.8, reverb = 0.3, spread = 24, ignore = {hero}})
-    occlusion:add(audio.play(assets.load('sfx/fire.ogg'), {loop = true, x = 400, y = 0}))
+    occlusion:addVoice(audio.play(assets.load('sfx/fire.ogg'), {loop = true, x = 400, y = 0}))
 end
 
 return cellar

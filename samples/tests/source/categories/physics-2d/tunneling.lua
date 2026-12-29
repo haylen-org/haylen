@@ -103,7 +103,7 @@ function Tunneling:count(half, step)
         if shot.counted then
             shot.counted = shot.counted + step
             if shot.counted > Tunneling.fade then
-                body:destroy()
+                body:remove()
                 table.remove(half.shots, index)
             end
         else

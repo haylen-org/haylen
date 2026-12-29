@@ -44,7 +44,7 @@ PhysicsWorld3D& Joint3D::checkedWorld() const {
     }
 
     if (!world->getSimulation().isJointValid(id)) {
-        throw std::logic_error("The 3D physics joint was destroyed.");
+        throw std::logic_error("The 3D physics joint was removed.");
     }
 
     return *world;
@@ -69,7 +69,7 @@ bool Joint3D::isValid() const noexcept {
     return world != nullptr && WorldSlots3D::isLive(key) && world->simulation->isJointValid(id);
 }
 
-void Joint3D::destroy() {
+void Joint3D::remove() {
     if (!isValid()) {
         return;
     }

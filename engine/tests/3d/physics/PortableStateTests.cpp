@@ -113,7 +113,7 @@ TEST_F(PhysicsPortableState3DTest, RefusesAStateOfAWorldThatHoldsOtherBodiesOrJo
 
     test::PortableStates3D unjointed;
     Joint3D distance = unjointed.getJoints()[2];
-    distance.destroy();
+    distance.remove();
     EXPECT_EQ(unjointed.restore(bytes), Problem::World);
 
     test::PortableStates3D turned;

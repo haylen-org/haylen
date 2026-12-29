@@ -25,7 +25,7 @@ namespace haylen::physics2d {
 Ragdolls2DService::Ragdolls2DService(Worlds2DService& made, Bodies2DService& held) noexcept : worlds(made), bodies(held) {}
 
 void Ragdolls2DService::stop() {
-    owned.destroy();
+    owned.remove();
     handed.reset();
     engine = nullptr;
 }
@@ -34,8 +34,8 @@ bool Ragdolls2DService::Owned::isValid() const noexcept {
     return std::ranges::any_of(ragdoll.getBodies(), &Body2D::isValid);
 }
 
-void Ragdolls2DService::Owned::destroy() {
-    ragdoll.destroy();
+void Ragdolls2DService::Owned::remove() {
+    ragdoll.remove();
 }
 
 Ragdolls2DClient::Options Ragdolls2DService::getDefaultOptions() noexcept {
@@ -70,7 +70,7 @@ HaylenHandle Ragdolls2DService::add(HaylenHandle world, HaylenOwner owner, const
 
 void Ragdolls2DService::remove(HaylenHandle world, HaylenHandle ragdoll) {
     Ragdoll2D removed = require(world, ragdoll);
-    physics::WorldCalls::run([&] { removed.destroy(); });
+    physics::WorldCalls::run([&] { removed.remove(); });
 }
 
 void Ragdolls2DService::listRagdolls(HaylenHandle world, HaylenSink ragdolls) {
@@ -125,7 +125,7 @@ Ragdolls2DClient::RagdollOfWorld Ragdolls2DService::fromInstance(HaylenInstance 
     const Ragdoll2D& given = *static_cast<const Ragdoll2D*>(instance.pointer);
     const HaylenHandle world = getRoot(given).isValid() ? worlds.getHandle(given.getWorld()) : 0;
     if (world == 0) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, "The 2D ragdoll was destroyed.");
+        throw core::ContractError(HAYLEN_RESULT_STALE, "The 2D ragdoll was removed.");
     }
 
     return {.world = world, .ragdoll = getRoot(given).getId()};

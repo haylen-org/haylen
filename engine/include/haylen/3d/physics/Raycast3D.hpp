@@ -14,7 +14,7 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3D;
 
-// A ray that its world casts after every step, in C++, and whose closest hit stays until the next step, such as the check of a character for the ground under its feet or the sight of a turret, so the app reads a hit without casting it. A ray that moves with a body has its origin and direction in the space of that body and never hits it. The ray acts every step of its world until it is destroyed, so it must go before its world. A cast whose body ended hits nothing in the steps after it. A body to ignore that the world destroys leaves the list by itself.
+// A ray that its world casts after every step, in C++, and whose closest hit stays until the next step, such as the check of a character for the ground under its feet or the sight of a turret, so the app reads a hit without casting it. A ray that moves with a body has its origin and direction in the space of that body and never hits it. The ray acts every step of its world until it is removed, so it must go before its world. A cast whose body ended hits nothing in the steps after it. A body to ignore that the world destroys leaves the list by itself.
 class Raycast3D final {
   public:
     // The direction is scaled to a length of one, and a length of `math::Ray3D::length` without end reaches as far as the bodies of the world.
@@ -36,13 +36,13 @@ class Raycast3D final {
     Raycast3D(const Raycast3D&) = delete;
     Raycast3D& operator=(const Raycast3D&) = delete;
 
-    // Stops the casts at once, before the object goes, and forgets the last hit. Destroying a destroyed ray cast does nothing.
-    void destroy() noexcept;
+    // Stops the casts at once, before the object goes, and forgets the last hit. Removing a removed ray cast does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return !destroyed;
     }
 
-    // Casts the ray now, as the step does, which suits a ray that the app moved since the step. Throws `std::logic_error` once the body it moves with or the cast is destroyed.
+    // Casts the ray now, as the step does, which suits a ray that the app moved since the step. Throws `std::logic_error` once the body it moves with or the cast is removed.
     void update();
 
     // The closest hit of the last cast, or nothing for a ray that hit nothing or that is not enabled.

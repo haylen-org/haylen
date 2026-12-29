@@ -169,8 +169,8 @@ int Fracture3DBinding::addFracture(lua_State* L) {
     return 1;
 }
 
-// Makes a body breakable with `add(body[, {energy, cuts, pieces}])`.
-int Fracture3DBinding::add(lua_State* L) {
+// Makes a body breakable with `addBody(body[, {energy, cuts, pieces}])`.
+int Fracture3DBinding::addBody(lua_State* L) {
     Fracture3D& fracture = check(L);
     const haylen::physics3d::Body3D& body = Body3DBinding::check(L, 2);
     Fracture3D::Breakable breakable;
@@ -186,17 +186,17 @@ int Fracture3DBinding::add(lua_State* L) {
         lua_pop(L, 1);
     }
 
-    fracture.add(body, std::move(breakable));
+    fracture.addBody(body, std::move(breakable));
     return 0;
 }
 
-int Fracture3DBinding::remove(lua_State* L) {
-    check(L).remove(Body3DBinding::check(L, 2));
+int Fracture3DBinding::removeBody(lua_State* L) {
+    check(L).removeBody(Body3DBinding::check(L, 2));
     return 0;
 }
 
-int Fracture3DBinding::contains(lua_State* L) {
-    lua::Stack::push(L, check(L).contains(Body3DBinding::check(L, 2)));
+int Fracture3DBinding::hasBody(lua_State* L) {
+    lua::Stack::push(L, check(L).hasBody(Body3DBinding::check(L, 2)));
     return 1;
 }
 
@@ -208,8 +208,8 @@ int Fracture3DBinding::shatter(lua_State* L) {
     return 1;
 }
 
-int Fracture3DBinding::destroy(lua_State* L) {
-    lua::Userdata::check<ScriptedFracture>(L, 1).helper.destroy();
+int Fracture3DBinding::remove(lua_State* L) {
+    lua::Userdata::check<ScriptedFracture>(L, 1).helper.remove();
     lua_getiuservalue(L, 1, 1);
     lua::KeptObjects::release(L, -1, 1);
     return 0;
@@ -287,7 +287,7 @@ void Fracture3DBinding::addFunctions(lua_State* L) {
 }
 
 void Fracture3DBinding::install(lua_State* L) {
-    lua::ClassBuilder<ScriptedFracture>(L).function("add", &lua::Binding::native<&add>).function("remove", &lua::Binding::native<&remove>).function("contains", &lua::Binding::native<&contains>).function("shatter", &lua::Binding::native<&shatter>).function("destroy", &lua::Binding::native<&destroy>).property("valid", &lua::Binding::native<&isValid>).property("breaks", &lua::Binding::native<&getBreaks>).property("pieceCount", &lua::Binding::native<&getPieceCount>).property("maxPieces", &lua::Binding::native<&getMaxPieces>, &lua::Binding::native<&setMaxPieces>).property("pieceLifetime", &lua::Binding::native<&getOption<&Options::pieceLifetime>>, &lua::Binding::native<&setOption<&Options::pieceLifetime>>).property("minPieceSize", &lua::Binding::native<&getOption<&Options::minPieceSize>>, &lua::Binding::native<&setOption<&Options::minPieceSize>>).install();
+    lua::ClassBuilder<ScriptedFracture>(L).function("addBody", &lua::Binding::native<&addBody>).function("removeBody", &lua::Binding::native<&removeBody>).function("hasBody", &lua::Binding::native<&hasBody>).function("shatter", &lua::Binding::native<&shatter>).function("remove", &lua::Binding::native<&remove>).property("valid", &lua::Binding::native<&isValid>).property("breaks", &lua::Binding::native<&getBreaks>).property("pieceCount", &lua::Binding::native<&getPieceCount>).property("maxPieces", &lua::Binding::native<&getMaxPieces>, &lua::Binding::native<&setMaxPieces>).property("pieceLifetime", &lua::Binding::native<&getOption<&Options::pieceLifetime>>, &lua::Binding::native<&setOption<&Options::pieceLifetime>>).property("minPieceSize", &lua::Binding::native<&getOption<&Options::minPieceSize>>, &lua::Binding::native<&setOption<&Options::minPieceSize>>).install();
 }
 
 } // namespace haylen::lua::physics3d

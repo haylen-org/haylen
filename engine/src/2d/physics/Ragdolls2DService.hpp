@@ -46,7 +46,7 @@ class Ragdolls2DService final : public Ragdolls2DProvider {
         Ragdoll2D ragdoll;
 
         [[nodiscard]] bool isValid() const noexcept;
-        void destroy();
+        void remove();
     };
 
     // Returns a ragdoll that lives. Throws as `Worlds2DService::require` does, and `core::ContractError` with `HAYLEN_RESULT_STALE` for a ragdoll that is gone.

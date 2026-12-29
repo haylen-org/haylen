@@ -143,7 +143,7 @@ function Cannon:fire()
     self.carriage:applyImpulse({-dx * bullet.mass * self.power, -dy * bullet.mass * self.power}, {x, y})
     self.bullets[#self.bullets + 1] = bullet
     if #self.bullets > Cannon.maxBullets then
-        table.remove(self.bullets, 1):destroy()
+        table.remove(self.bullets, 1):remove()
     end
     self.flash:fire(x + dx * (length + 10), y + dy * (length + 10), 1, math.atan(dy, dx))
     self.shots, self.reloading = self.shots + 1, Cannon.cooldown

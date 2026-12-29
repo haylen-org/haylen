@@ -29,7 +29,7 @@ TEST(PhysicsCharacter3DTest, WalksStandsAndReportsItsGround) {
     EXPECT_EQ(fixture.lua("return tostring(hero:switchShape(crouched)) .. ' ' .. tostring(hero.shape.volume == crouched.volume) .. string.format(' %.1f %.1f', hero.stepHeight, hero.padding)"), "true true 0.3 0.0");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(function() hero.padding = 1 end) return tostring(ok)"), "false");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addCharacter, world, {}) return message:match('A 3D character.*')"), "A 3D character needs the option \"shape\", such as \"physics3d.newCapsule(1.8, 0.3)\".");
-    EXPECT_EQ(fixture.lua("hero:destroy() local ok, message = pcall(function() return hero.position end) return tostring(hero.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D character was destroyed.");
+    EXPECT_EQ(fixture.lua("hero:remove() local ok, message = pcall(function() return hero.position end) return tostring(hero.valid) .. ' ' .. message:match('The 3D.*')"), "false The 3D character was removed.");
 }
 
 TEST(PhysicsCharacter3DTest, HasABodyUnlessItsOptionsTurnItOff) {
@@ -50,7 +50,7 @@ TEST(PhysicsCharacter3DTest, HasABodyUnlessItsOptionsTurnItOff) {
     // clang-format on
 
     EXPECT_EQ(fixture.lua("local hit = world:raycast(m.ray3d({0, 1, 5}, {0, 0, -1}, 10)) return string.format('%s %s %d %s', tostring(hit.body == hero.body), hero.body.type, hero.body.category, tostring(ghost.body))"), "true kinematic 4 nil");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(hero.body.destroy, hero.body) return message:match('The body.*')"), "The body of a 3D character belongs to the character. Change it through the character.");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(hero.body.remove, hero.body) return message:match('The body.*')"), "The body of a 3D character belongs to the character. Change it through the character.");
     EXPECT_EQ(fixture.lua("local ok, message = pcall(world.addCharacter, world, {shape = shape, innerShape = true}) return message:match('The option.*')"), "The option \"innerShape\" of a 3D character takes a shape, or false for a character without a body.");
 }
 

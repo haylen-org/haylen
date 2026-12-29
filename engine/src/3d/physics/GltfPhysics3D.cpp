@@ -19,7 +19,7 @@ GltfPhysics3D::GltfPhysics3D(PhysicsWorld3D& owner, const gltf::GltfDocument3D& 
         GltfPhysicsBuilder3D builder(world, document, settings);
         builder.build(bodies, joints, followers);
     } catch (...) {
-        destroy();
+        remove();
         throw;
     }
 
@@ -36,10 +36,10 @@ GltfPhysics3D::GltfPhysics3D(PhysicsWorld3D& owner, const gltf::GltfDocument3D& 
 }
 
 GltfPhysics3D::~GltfPhysics3D() {
-    destroy();
+    remove();
 }
 
-void GltfPhysics3D::destroy() noexcept {
+void GltfPhysics3D::remove() noexcept {
     if (!valid) {
         return;
     }
@@ -54,11 +54,11 @@ void GltfPhysics3D::destroy() noexcept {
 
     followers.clear();
     for (NodeJoint& each : joints) {
-        each.joint.destroy();
+        each.joint.remove();
     }
 
     for (NodeBody& each : bodies) {
-        each.body.destroy();
+        each.body.remove();
     }
 
     joints.clear();

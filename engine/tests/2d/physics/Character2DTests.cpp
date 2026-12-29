@@ -205,9 +205,9 @@ TEST_F(Character2DTest, RidesMovingPlatforms) {
         walk(character, 0.0F, 0.3F);
         EXPECT_LT((character.getPosition().x - wall.getPosition().x) * side, -21.0F);
         EXPECT_NEAR(character.getPosition().y - platform.getPosition().y, place.y, 0.1F);
-        character.destroy();
-        platform.destroy();
-        wall.destroy();
+        character.remove();
+        platform.remove();
+        wall.remove();
     }
 }
 

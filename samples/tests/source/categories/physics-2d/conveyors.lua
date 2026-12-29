@@ -92,7 +92,7 @@ function Conveyors:dropCrate(x, y)
     Look.dress(crate, 'woodCrate')
     self.crates[#self.crates + 1] = crate
     if #self.crates > Conveyors.maxCrates then
-        table.remove(self.crates, 1):destroy()
+        table.remove(self.crates, 1):remove()
     end
 end
 
@@ -103,11 +103,11 @@ function Conveyors:collect()
         local crate = self.crates[index]
         local inBin = math.abs(crate.x - bin.x) < bin.width / 2
         if inBin and crate.y > bin.top + 26 then
-            crate:destroy()
+            crate:remove()
             table.remove(self.crates, index)
         elseif not inBin and crate.y > Conveyors.ground - 26 then
             self.breaks:fire(crate.x, crate.y)
-            crate:destroy()
+            crate:remove()
             table.remove(self.crates, index)
         end
     end
@@ -115,7 +115,7 @@ end
 
 function Conveyors:clear()
     for _, crate in ipairs(self.crates) do
-        crate:destroy()
+        crate:remove()
     end
     self.crates = {}
 end

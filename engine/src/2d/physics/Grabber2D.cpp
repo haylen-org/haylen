@@ -120,7 +120,7 @@ void Grabber2D::moveTo(math::Vec2 value) {
 }
 
 void Grabber2D::release() {
-    joint.destroy();
+    joint.remove();
     joint = {};
     held = {};
 }

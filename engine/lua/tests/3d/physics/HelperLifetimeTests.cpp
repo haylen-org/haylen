@@ -87,7 +87,7 @@ class PhysicsHelperLifetime3DTest : public ::testing::Test {
             local breaking = world('fracture')
             vase = breaking:addBody({shape = physics3d.newBox({0.6, 0.6, 0.6}), position = {0, 6, 0}})
             kept.fracture = breaking:addFracture({maxPieces = 64, pieceLifetime = 30, seed = 5})
-            kept.fracture:add(vase, {energy = 50, cuts = 3})
+            kept.fracture:addBody(vase, {energy = 50, cuts = 3})
 
             kinds = {'field', 'raycast', 'shapeCast', 'grabber', 'character', 'rigidCharacter', 'wheeledVehicle', 'trackedVehicle', 'boat', 'gltf', 'ragdoll', 'chain', 'fracture'}
             collectgarbage()
@@ -152,7 +152,7 @@ TEST_F(PhysicsHelperLifetime3DTest, KeepsEveryHelperActingWhileTheAppHoldsNoHand
 }
 
 TEST_F(PhysicsHelperLifetime3DTest, EndsEveryHelperWithItsDestroy) {
-    fixture.runLua("holding = hold() for _, kind in ipairs(kinds) do holding[kind]:destroy() end");
+    fixture.runLua("holding = hold() for _, kind in ipairs(kinds) do holding[kind]:remove() end");
 
     EXPECT_EQ(fixture.lua("return validity()"), kAllEnded);
     EXPECT_EQ(fixture.lua("local names = {} for name, each in pairs(worlds) do if each.destroyed then names[#names + 1] = name end end return table.concat(names, ' ')"), "");

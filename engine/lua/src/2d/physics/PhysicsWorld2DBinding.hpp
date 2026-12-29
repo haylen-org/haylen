@@ -48,7 +48,7 @@ class PhysicsWorld2DBinding final {
     // Drops the data of the bodies that the world at the index saw go, and ends the helpers and the senses that cannot act without them. A body ends through its `destroy`, and also with its owner, in a fracture or in C++, so every step calls it too.
     static void releaseDestroyedBodies(lua_State* L, int worldIndex);
 
-    // Returns the live world at index 1, and raises an error once it was destroyed.
+    // Returns the live world at index 1, and raises an error once it was removed.
     [[nodiscard]] static haylen::physics2d::PhysicsWorld2D& check(lua_State* L);
 
   private:

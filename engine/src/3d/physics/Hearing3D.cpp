@@ -29,10 +29,10 @@ Hearing3D::Hearing3D(Senses3D& owner, Options settings) : options(std::move(sett
 }
 
 Hearing3D::~Hearing3D() {
-    destroy();
+    remove();
 }
 
-void Hearing3D::destroy() noexcept {
+void Hearing3D::remove() noexcept {
     if (senses == nullptr) {
         return;
     }

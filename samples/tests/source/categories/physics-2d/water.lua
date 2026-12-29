@@ -89,7 +89,7 @@ end
 function Water:add(body)
     self.bodies[#self.bodies + 1] = body
     if #self.bodies > Water.maxBodies then
-        table.remove(self.bodies, 1):destroy()
+        table.remove(self.bodies, 1):remove()
     end
     return body
 end

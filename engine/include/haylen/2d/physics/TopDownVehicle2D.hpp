@@ -21,7 +21,7 @@ namespace haylen::physics2d {
 
 class PhysicsWorld2D;
 
-// A car seen from above on a world without gravity: a box body with a front and a rear axle whose tires grip sideways up to a limit, so it steers, drifts when a turn asks for more grip than the tires have, skids on the hand brake and slows down by rolling drag. It faces its positive x axis at rotation 0. The vehicle owns its body and acts on it every step of its world, and the end of its world destroys it.
+// A car seen from above on a world without gravity: a box body with a front and a rear axle whose tires grip sideways up to a limit, so it steers, drifts when a turn asks for more grip than the tires have, skids on the hand brake and slows down by rolling drag. It faces its positive x axis at rotation 0. The vehicle owns its body and acts on it every step of its world, and the end of its world removes it.
 class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_from_this<TopDownVehicle2D> {
   public:
     // The axles are distances along the car from its center, front positive. Accelerations are in world units per second squared and speeds in world units per second. Grip is the sideways acceleration the tires hold before they slide, and the hand brake keeps `handBrakeGrip` of the rear grip. Steering turns the front tires up to `maxSteerAngle` radians at `steeringSpeed` radians per second, and the lock shrinks toward `highSpeedLock` of itself at the top speed. Rolling drag slows the car by that share of its speed every second.
@@ -101,7 +101,7 @@ class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_f
         return body.isValid();
     }
 
-    // The lifetime of the vehicle, which ends as it is destroyed, for what follows it without owning it.
+    // The lifetime of the vehicle, which ends as it is removed, for what follows it without owning it.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
     }
@@ -111,8 +111,8 @@ class TopDownVehicle2D final : public WorldHelper2D, public std::enable_shared_f
         return world;
     }
 
-    // Takes the body of the vehicle out of the world. Destroying a destroyed vehicle does nothing.
-    void destroy();
+    // Takes the body of the vehicle out of the world. Removing a removed vehicle does nothing.
+    void remove();
 
     void saveState(std::vector<std::byte>& bytes) const override;
     [[nodiscard]] bool restoreState(std::span<const std::byte>& bytes) override;

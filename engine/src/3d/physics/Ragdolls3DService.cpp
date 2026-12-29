@@ -91,7 +91,7 @@ HaylenHandle Ragdolls3DService::add(HaylenHandle world, HaylenOwner owner, const
 }
 
 void Ragdolls3DService::remove(HaylenHandle world, HaylenHandle ragdoll) {
-    require(world, ragdoll).destroy();
+    require(world, ragdoll).remove();
 }
 
 void Ragdolls3DService::listRagdolls(HaylenHandle world, HaylenSink ragdolls) {
@@ -254,7 +254,7 @@ Ragdolls3DClient::RagdollOfWorld Ragdolls3DService::fromInstance(HaylenInstance 
     const Ragdoll3D& given = *static_cast<const Ragdoll3D*>(instance.pointer);
     const HaylenHandle world = isWhole(given) ? worlds.getHandle(&given.getWorld()) : 0;
     if (world == 0) {
-        throw core::ContractError(HAYLEN_RESULT_STALE, "The 3D ragdoll was destroyed.");
+        throw core::ContractError(HAYLEN_RESULT_STALE, "The 3D ragdoll was removed.");
     }
 
     return {.world = world, .ragdoll = getRoot(given)};

@@ -142,7 +142,7 @@ TEST_F(ForceField2DTest, BuoyancyFloatsBodiesAtTheirDensity) {
 
     // A cork that sleeps on the water falls once the water goes.
     cork.setAwake(false);
-    water.destroy();
+    water.remove();
     simulate(world, 1.0F);
     EXPECT_GT(cork.getPosition().y, 100.0F);
 }
@@ -198,7 +198,7 @@ TEST_F(ForceField2DTest, LeavesAloneWhatLiesInItsExclusions) {
     simulate(sea, 1.0F);
     EXPECT_LT(dry.getPosition().y, 10.0F);
 
-    boat.destroy();
+    boat.remove();
     current.setExclusions(current.getOptions().exclusions);
     EXPECT_EQ(current.getOptions().exclusions.size(), 1U);
     EXPECT_THROW(current.setExclusions({{.position = {0.0F, 0.0F}}}), std::invalid_argument);

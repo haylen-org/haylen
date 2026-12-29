@@ -17,7 +17,7 @@ namespace haylen::physics3d {
 class CollisionCategories3D;
 class PhysicsWorld3D;
 
-// The rigid bodies, colliders, triggers and joints that a glTF file describes with the extension `KHR_physics_rigid_bodies` and the shapes of `KHR_implicit_shapes`, added to a 3D world where the nodes of a scene of the file stand. A node with a motion is a dynamic or kinematic body made of the colliders of the node and of its children that move with it, a collider outside every moving node is a static body, a trigger is a sensor body, which follows the body it belongs to after every step and never reports it, and a joint holds the bodies of its two nodes. The physics owns what it made and takes it out of the world when it is destroyed, so it must go before its world.
+// The rigid bodies, colliders, triggers and joints that a glTF file describes with the extension `KHR_physics_rigid_bodies` and the shapes of `KHR_implicit_shapes`, added to a 3D world where the nodes of a scene of the file stand. A node with a motion is a dynamic or kinematic body made of the colliders of the node and of its children that move with it, a collider outside every moving node is a static body, a trigger is a sensor body, which follows the body it belongs to after every step and never reports it, and a joint holds the bodies of its two nodes. The physics owns what it made and takes it out of the world when it is removed, so it must go before its world.
 class GltfPhysics3D final {
   public:
     // The scene of the file, its default scene or the first one by default, stands at the transform in the world. The collision systems of the filters of the file are the names of `categories`, the categories of `physics3d.categories` in `haylen.json`.
@@ -45,8 +45,8 @@ class GltfPhysics3D final {
     GltfPhysics3D(const GltfPhysics3D&) = delete;
     GltfPhysics3D& operator=(const GltfPhysics3D&) = delete;
 
-    // Takes every joint and body that the physics made out of the world. Destroying a destroyed physics does nothing.
-    void destroy() noexcept;
+    // Takes every joint and body that the physics made out of the world. Removing a removed physics does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return valid;
     }

@@ -102,7 +102,7 @@ end
 function Collisions:keep(body)
     self.bodies[#self.bodies + 1] = body
     if #self.bodies > Collisions.maxBodies then
-        table.remove(self.bodies, 1):destroy()
+        table.remove(self.bodies, 1):remove()
     end
 end
 

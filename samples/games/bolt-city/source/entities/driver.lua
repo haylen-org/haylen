@@ -90,7 +90,7 @@ function Driver:vanish()
     end
     self.alive = false
     self.node.visible = false
-    self.body:destroy()
+    self.body:remove()
     if self.voice then
         sound.stop(self.voice)
         self.voice = nil

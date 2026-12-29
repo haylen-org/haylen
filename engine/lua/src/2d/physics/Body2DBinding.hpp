@@ -116,7 +116,7 @@ class Body2DBinding final {
     static int overlaps(lua_State* L);
     static int outlines(lua_State* L);
     static int occluders(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
     static int moveToWorld(lua_State* L);
 };
 

@@ -58,13 +58,13 @@ class Character3D final : public std::enable_shared_from_this<Character3D>, publ
 
     static void describe(core::TypeBuilder<Character3D>& type);
 
-    // Stops the character at once. Destroying a destroyed character does nothing.
-    void destroy() noexcept;
+    // Stops the character at once. Removing a removed character does nothing.
+    void remove() noexcept;
     [[nodiscard]] bool isValid() const noexcept {
         return motion != nullptr;
     }
 
-    // The lifetime of the character, which ends as it is destroyed, for what follows it without owning it.
+    // The lifetime of the character, which ends as it is removed, for what follows it without owning it.
     [[nodiscard]] core::Lifetime getLifetime() const noexcept {
         return lifetime.getLifetime();
     }
@@ -74,7 +74,7 @@ class Character3D final : public std::enable_shared_from_this<Character3D>, publ
         return world;
     }
 
-    // Moves the character by its velocity now, as the step does. Throws `std::logic_error` once the character is destroyed.
+    // Moves the character by its velocity now, as the step does. Throws `std::logic_error` once the character is removed.
     void update(float deltaSeconds);
 
     // The velocity of the character itself, in meters per second, without that of the ground it rides. On ground it can climb, the character walks along the ground at the full length of the sideways part of its velocity, uphill and downhill alike, and keeps that sideways velocity. The character falls by adding gravity to it while nothing holds it, it slides down ground steeper than its slope, and a move keeps the share of it that the geometry let through, so a character that runs into a wall stops along the wall and a ceiling ends a jump, while a dynamic body that it pushes takes nothing from it.

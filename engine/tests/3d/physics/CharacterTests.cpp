@@ -243,7 +243,7 @@ TEST_F(PhysicsCharacter3DTest, HasABodyThatBodiesAndQueriesMeet) {
     EXPECT_EQ(hit->body, body);
 
     Body3D handle = body;
-    EXPECT_EQ(refusal<std::logic_error>([&] { handle.destroy(); }), "The body of a 3D character belongs to the character. Change it through the character.");
+    EXPECT_EQ(refusal<std::logic_error>([&] { handle.remove(); }), "The body of a 3D character belongs to the character. Change it through the character.");
     EXPECT_EQ(refusal<std::logic_error>([&] { handle.setType(Body3D::Type::Dynamic); }), "The body of a 3D character belongs to the character. Change it through the character.");
     EXPECT_EQ(refusal<std::logic_error>([&] { handle.setShape(standing(1.0F)); }), "The body of a 3D character belongs to the character. Change it through the character.");
 
@@ -291,7 +291,7 @@ TEST_F(PhysicsCharacter3DTest, RefusesOptionsWithSentencesThatNameThem) {
     Character3D::Options wider = hero.getOptions();
     wider.padding = 0.1F;
     EXPECT_EQ(refusal<std::invalid_argument>([&] { hero.setOptions(wider); }), "The \"padding\" and the \"predictiveDistance\" of a 3D character stay as it was made with. Make another character to change them.");
-    hero.destroy();
+    hero.remove();
     EXPECT_FALSE(hero.isValid());
     EXPECT_THROW(static_cast<void>(hero.getTransform()), std::logic_error);
 }

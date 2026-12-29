@@ -56,15 +56,15 @@ template <typename Types, typename Helper> class HelperHandles final {
     [[nodiscard]] Helper require(HaylenHandle handle) const {
         const Helper found = find(handle);
         if (!HelperVariants::isValid(found)) {
-            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("{} lost its body, which was destroyed.", describe(handle)));
+            throw core::ContractError(HAYLEN_RESULT_STALE, std::format("{} lost its body, which was removed.", describe(handle)));
         }
 
         return found;
     }
 
-    // Destroys a helper, also one that lost its body. Throws as `require` does for one that is gone.
-    void destroy(HaylenHandle handle) {
-        std::visit([](auto* ended) { ended->destroy(); }, find(handle));
+    // Removes a helper, also one that lost its body. Throws as `require` does for one that is gone.
+    void remove(HaylenHandle handle) {
+        std::visit([](auto* ended) { ended->remove(); }, find(handle));
     }
 
   private:

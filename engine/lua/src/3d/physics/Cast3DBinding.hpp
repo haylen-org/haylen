@@ -58,7 +58,7 @@ class Cast3DBinding final {
     // Pushes the hit of the cast at index 1 with the bodies of its world, or `nil`.
     template <typename Cast> static int getHit(lua_State* L);
     template <typename Cast> static int update(lua_State* L);
-    template <typename Cast> static int destroy(lua_State* L);
+    template <typename Cast> static int remove(lua_State* L);
     template <typename Cast> static int isValid(lua_State* L);
     template <typename Cast> static int getMask(lua_State* L);
     template <typename Cast> static int setMask(lua_State* L);

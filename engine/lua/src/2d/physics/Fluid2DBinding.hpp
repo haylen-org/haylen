@@ -33,7 +33,7 @@ class Fluid2DBinding final {
 
     static int spawn(lua_State* L);
     static int fill(lua_State* L);
-    static int remove(lua_State* L);
+    static int removeParticle(lua_State* L);
     static int clear(lua_State* L);
     static int readPositions(lua_State* L);
     static int readVelocities(lua_State* L);

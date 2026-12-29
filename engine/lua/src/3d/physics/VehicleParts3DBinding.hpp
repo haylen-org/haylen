@@ -105,7 +105,7 @@ class VehicleParts3DBinding final {
         }
 
         if (!scripted.helper->isValid()) {
-            throw std::runtime_error("The 3D vehicle was destroyed.");
+            throw std::runtime_error("The 3D vehicle was removed.");
         }
 
         return *scripted.helper;
@@ -123,8 +123,8 @@ class VehicleParts3DBinding final {
         return 1;
     }
 
-    template <typename Vehicle> static int destroy(lua_State* L) {
-        lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, Vehicle>>(L, 1).helper->destroy();
+    template <typename Vehicle> static int remove(lua_State* L) {
+        lua::Userdata::check<lua::physics::SharedHelper<haylen::physics3d::PhysicsWorld3D, Vehicle>>(L, 1).helper->remove();
         lua_getiuservalue(L, 1, 1);
         lua::KeptObjects::release(L, -1, 1);
         return 0;

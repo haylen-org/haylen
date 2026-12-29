@@ -70,7 +70,7 @@ class ForceField3DBinding final {
     static int getBounds(lua_State* L);
     static int getBodyCount(lua_State* L);
     static int isValid(lua_State* L);
-    static int destroy(lua_State* L);
+    static int remove(lua_State* L);
 };
 
 } // namespace haylen::lua::physics3d

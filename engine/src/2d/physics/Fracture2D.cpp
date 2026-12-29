@@ -133,14 +133,14 @@ std::vector<Body2D> Fracture2D::fracture(Body2D body, const Options& options) {
         }
     } catch (...) {
         for (Body2D& fragment : fragments) {
-            fragment.destroy();
+            fragment.remove();
         }
 
         throw;
     }
 
     if (!fragments.empty()) {
-        body.destroy();
+        body.remove();
     }
 
     return fragments;
