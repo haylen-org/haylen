@@ -17,8 +17,8 @@ local Test = require('harness.test')
 local Positional = haylen.class('Positional', AudioTest)
 
 Positional.code = [[
-audio.setSpatialization({model = 'inverse', minDistance = 200, maxDistance = 1500, rolloff = 1})
-audio.setSpatialization({panDistance = 900, doppler = 1})  -- Keys left out keep their values.
+audio.setSpatialization({space = 'plane', model = 'inverse', minDistance = 200, maxDistance = 1500, rolloff = 1})
+audio.setSpatialization({space = 'plane', panDistance = 900, doppler = 1})  -- Keys left out keep their values.
 audio.setListener(camera:audioListener())  -- Every frame, or {position = m.vec3(x, y, 0)}.
 local fire = audio.play(crackle, {bus = 'ambience', loop = true, x = -760, y = -300})
 hum.position = m.vec2(x, y)  -- A moving sound pans and gets the Doppler pitch.]]
@@ -45,7 +45,7 @@ local kSettings = {
 }
 
 function Positional:enter()
-    self.defaults = audio.spatialization()
+    self.defaults = audio.spatialization('plane')
     self.world = graphics2d.newCamera()
     self.x, self.y = 0, 0
     self.orbitSpeed, self.angle = 600, 0
@@ -56,7 +56,7 @@ function Positional:enter()
         self.orbitPath[#self.orbitPath + 1] = math.sin(angle) * kOrbit
     end
     self.following = true
-    audio.setSpatialization({doppler = 1})
+    audio.setSpatialization({space = 'plane', doppler = 1})
 
     self.emitters = {
         {name = 'Campfire', kind = 'fire', x = -760, y = -300, voice = audio.play(sounds.get('audio/ambient/fire-loop.ogg'), {bus = 'ambience', loop = true, x = -760, y = -300})},
@@ -86,7 +86,7 @@ function Positional:enter()
         cutter.swing = 0
     end, {owner = self})
 
-    local settings = audio.spatialization()
+    local settings = audio.spatialization('plane')
     local controls = {
         ui.formField{label = 'Fade model', ui.segmentedControl{id = 'model', items = kModels, selected = settings.model, onChange = function(event) self:apply({model = event.value}) end}},
     }
@@ -123,7 +123,7 @@ end
 
 -- The distances must keep the minimum below the maximum, and the inverse and exponential models need a minimum above 0, which the sliders already keep.
 function Positional:apply(changes)
-    local settings = audio.spatialization()
+    local settings = audio.spatialization('plane')
     for key, value in pairs(changes) do
         settings[key] = value
     end
@@ -133,7 +133,7 @@ end
 
 -- The volume and pan a positional voice gets from the listener, with the formulas of the fade models.
 function Positional:heard(emitter, listenerX, listenerY)
-    local settings = audio.spatialization()
+    local settings = audio.spatialization('plane')
     local distance = math.max(settings.minDistance, math.min(settings.maxDistance, math.sqrt((emitter.x - listenerX) ^ 2 + (emitter.y - listenerY) ^ 2)))
     local volume
     if settings.model == 'linear' then
@@ -149,7 +149,7 @@ end
 
 -- The pitch the Doppler effect gives a moving sound, from the movement of the sound and the listener since the last frame along the line between them, within two octaves.
 function Positional:dopplerPitch(emitter, lx, ly, dt)
-    local settings = audio.spatialization()
+    local settings = audio.spatialization('plane')
     local previous = self.previous or {emitter.x, emitter.y, lx, ly}
     self.previous = {emitter.x, emitter.y, lx, ly}
     local dx, dy = lx - emitter.x, ly - emitter.y
@@ -214,7 +214,7 @@ function Positional:update(dt)
 end
 
 function Positional:drawWorld()
-    local settings = audio.spatialization()
+    local settings = audio.spatialization('plane')
     local unit = 1 / self.world.zoom.x
     for line = -2000, 2000, 250 do
         graphics2d.drawLine(line, -1500, line, 1500, 2 * unit, '#FF1F2536')
@@ -271,7 +271,7 @@ function Positional:draw(area)
 
     -- The legend sits on a plate in the lower corner of the play area, above the world.
     graphics2d.beginWorld(self.camera)
-    local settings = audio.spatialization()
+    local settings = audio.spatialization('plane')
     local width = math.min(area.width - 32, 540)
     local rows = {
         {Test.green, string.format('Full volume within %.0f', settings.minDistance)},

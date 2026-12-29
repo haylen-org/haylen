@@ -4,6 +4,7 @@
 #include <array>
 #include <cstdint>
 #include <exception>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -12,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "audio/AudioPlace.hpp"
 #include "haylen/audio/Effect.hpp"
 #include "haylen/audio/EffectObject.hpp"
 #include "haylen/audio/Emitter.hpp"
@@ -67,6 +69,15 @@ class AudioBinding final {
     [[nodiscard]] static const haylen::audio::MixerClient::PlayOptions& takeEffects(PlayRequest& request);
 
     [[nodiscard]] static haylen::audio::MixerClient getClient(lua_State* L);
+
+    // A place among the options of a sound under its key, which tells the space of the sound when the options hold it.
+    struct NamedPlace {
+        std::string_view key;
+        const std::optional<AudioPlace>& place;
+    };
+
+    // Returns the space of a sound from the option `space`, from its places or from what it had before, and raises an error that names both when two of them disagree and one that says what to give when nothing tells it. The subject starts the sentence of the error.
+    [[nodiscard]] static haylen::audio::Emitter::Space readSpace(const lua::Options& fields, std::string_view subject, std::initializer_list<NamedPlace> places, std::optional<haylen::audio::Emitter::Space> before = {});
 
     // Returns the bus of a name that the mixer makes from the start, such as `sfx`.
     [[nodiscard]] static HaylenHandle findBus(lua_State* L, std::string_view name);
@@ -142,7 +153,6 @@ class AudioBinding final {
     [[nodiscard]] static haylen::audio::Emitter::Falloff makeFalloff(lua_State* L, const FalloffFields& fields, haylen::audio::Emitter::Space space);
     [[nodiscard]] static haylen::audio::Emitter readEmitter(lua_State* L, int index);
     static void pushEmitter(lua_State* L, const haylen::audio::Emitter& value);
-    [[nodiscard]] static haylen::audio::Emitter::Space readSpace(lua_State* L, int index);
 
     static int newSound(lua_State* L);
     static int openStreamAsync(lua_State* L);
@@ -238,7 +248,6 @@ class AudioBinding final {
     [[nodiscard]] static std::optional<haylen::audio::Emitter> findEmitter(lua_State* L, HaylenHandle voice);
 
     // Whether the value at the index is a table that holds a `z`, by name or third in its list, which places a voice in the world of a 3D scene.
-    [[nodiscard]] static bool hasDepth(lua_State* L, int index);
     static int getVoiceEmitter(lua_State* L);
     static int setVoiceEmitter(lua_State* L);
     static int getVoiceCursor(lua_State* L);

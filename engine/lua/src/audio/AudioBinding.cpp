@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "audio/AudioBus.hpp"
+#include "audio/AudioPlace.hpp"
 #include "audio/AudioStreamBinding.hpp"
 #include "audio/CaptureBinding.hpp"
 #include "audio/EffectBinding.hpp"
@@ -81,7 +82,7 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
     haylen::audio::MixerClient::PlayOptions& options = request.options;
     std::optional<float> x;
     std::optional<float> y;
-    std::optional<haylen::math::Vec3> position;
+    std::optional<AudioPlace> position;
     std::optional<haylen::math::Vec3> velocity;
     std::optional<haylen::math::Vec3> direction;
     std::optional<haylen::audio::Emitter::Cone> cone;
@@ -147,7 +148,7 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
     // clang-format on
     const bool plane = x || y;
     if (plane && position) {
-        throw std::runtime_error("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both.");
+        throw std::runtime_error("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\", not both.");
     }
 
     if (!plane && !position) {
@@ -158,7 +159,7 @@ AudioBinding::PlayRequest AudioBinding::readPlayOptions(lua_State* L, int index,
         return request;
     }
 
-    haylen::audio::Emitter placed = plane ? haylen::audio::Emitter::onPlane({x.value_or(0.0F), y.value_or(0.0F)}) : haylen::audio::Emitter{.position = *position};
+    haylen::audio::Emitter placed = plane ? haylen::audio::Emitter::onPlane({x.value_or(0.0F), y.value_or(0.0F)}) : haylen::audio::Emitter{.space = position->space, .position = position->value};
     placed.velocity = velocity;
     placed.direction = direction.value_or(placed.direction);
     placed.cone = cone.value_or(placed.cone);
@@ -215,13 +216,15 @@ haylen::audio::Emitter::Falloff AudioBinding::makeFalloff(lua_State* L, const Fa
     return {.model = fields.model.value_or(settings.model), .minDistance = fields.minDistance.value_or(settings.minDistance), .maxDistance = fields.maxDistance.value_or(settings.maxDistance), .rolloff = fields.rolloff.value_or(settings.rolloff)};
 }
 
-// Reads `{space, position, velocity, direction, cone, falloff}`, whose keys it leaves out take the defaults of an emitter in the world, whose velocity the mixer measures.
+// Reads `{space, position, velocity, direction, cone, falloff}`. The position tells the space, which a table without one names, and the other keys that the table leaves out take the defaults of an emitter whose velocity the mixer measures.
 haylen::audio::Emitter AudioBinding::readEmitter(lua_State* L, int index) {
     luaL_checktype(L, index, LUA_TTABLE);
     const lua::Options fields(L, index, {kEmitterFields});
     haylen::audio::Emitter value;
-    fields.read("space", value.space);
-    fields.read("position", value.position);
+    std::optional<AudioPlace> position;
+    fields.read("position", position);
+    value.space = readSpace(fields, "The emitter of a voice", {{"position", position}});
+    value.position = position ? position->value : value.position;
     fields.read("velocity", value.velocity);
     fields.read("direction", value.direction);
 
@@ -244,7 +247,7 @@ void AudioBinding::pushEmitter(lua_State* L, const haylen::audio::Emitter& value
     lua_createtable(L, 0, 6);
     lua::Stack::push(L, value.space);
     lua_setfield(L, -2, "space");
-    lua::Stack::push(L, value.position);
+    lua::Stack::push(L, AudioPlace{.value = value.position, .space = value.space});
     lua_setfield(L, -2, "position");
     if (value.velocity) {
         lua::Stack::push(L, *value.velocity);
@@ -277,8 +280,31 @@ void AudioBinding::pushEmitter(lua_State* L, const haylen::audio::Emitter& value
     }
 }
 
-haylen::audio::Emitter::Space AudioBinding::readSpace(lua_State* L, int index) {
-    return lua_isnoneornil(L, index) ? haylen::audio::Emitter::Space::Plane : lua::Stack::read<haylen::audio::Emitter::Space>(L, index);
+haylen::audio::Emitter::Space AudioBinding::readSpace(const lua::Options& fields, std::string_view subject, std::initializer_list<NamedPlace> places, std::optional<haylen::audio::Emitter::Space> before) {
+    using Names = haylen::core::EnumNames<haylen::audio::Emitter::Space>;
+
+    std::optional<haylen::audio::Emitter::Space> space = before;
+    std::string_view teller = "space";
+    fields.read("space", space);
+    for (const auto& [key, place] : places) {
+        if (!place) {
+            continue;
+        }
+
+        if (space && *space != place->space) {
+            throw std::invalid_argument(std::format("{} lies in two spaces: its \"{}\" tells \"{}\" and its \"{}\" tells \"{}\". A place of \"x\" and \"y\" lies on the \"plane\" of a 2D scene and one with \"z\" too in the \"world\" of a 3D scene.", subject, teller, Names::name(*space), key, Names::name(place->space)));
+        }
+
+        space = place->space;
+        teller = key;
+    }
+
+    if (!space) {
+        const std::string place = places.size() == 0 ? std::string() : std::format("a \"{}\", whose type tells its space, or ", places.begin()->key);
+        throw std::invalid_argument(std::format("{} needs {}the option \"space\", \"plane\" for a 2D scene or \"world\" for a 3D scene.", subject, place));
+    }
+
+    return *space;
 }
 
 // The sink reaches each effect during its write alone, so it keeps the effect of the engine behind it, and an effect of a plugin has no Lua class to keep.
@@ -804,12 +830,11 @@ int AudioBinding::listener(lua_State* L) {
     return 1;
 }
 
-// Changes the fields that `setSpatialization({space, model, minDistance, maxDistance, rolloff, panDistance, doppler, speedOfSound, airAbsorption})` names in the settings of the space, the plane by default, and keeps the others.
+// Changes the fields that `setSpatialization({space, model, minDistance, maxDistance, rolloff, panDistance, doppler, speedOfSound, airAbsorption})` names in the settings of the space and keeps the others.
 int AudioBinding::setSpatialization(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kSpatializationFields});
-    haylen::audio::Emitter::Space space = haylen::audio::Emitter::Space::Plane;
-    fields.read("space", space);
+    const haylen::audio::Emitter::Space space = readSpace(fields, "The function \"audio.setSpatialization\"", {});
     const haylen::audio::MixerClient mixer = getClient(L);
     haylen::audio::Spatialization settings = haylen::audio::MixerValues::toSpatialization(mixer.getSpatialization(space));
     fields.read("model", settings.model);
@@ -825,7 +850,7 @@ int AudioBinding::setSpatialization(lua_State* L) {
 }
 
 int AudioBinding::spatialization(lua_State* L) {
-    const haylen::audio::Emitter::Space space = readSpace(L, 1);
+    const auto space = lua::Stack::read<haylen::audio::Emitter::Space>(L, 1);
     const haylen::audio::Spatialization settings = haylen::audio::MixerValues::toSpatialization(getClient(L).getSpatialization(space));
     lua_createtable(L, 0, 9);
     lua::Stack::push(L, space);
@@ -851,7 +876,8 @@ int AudioBinding::spatialization(lua_State* L) {
 
 int AudioBinding::distanceGain(lua_State* L) {
     const auto distance = lua::Stack::read<float>(L, 1);
-    const haylen::audio::Spatialization settings = haylen::audio::MixerValues::toSpatialization(getClient(L).getSpatialization(readSpace(L, 2)));
+    const auto space = lua::Stack::read<haylen::audio::Emitter::Space>(L, 2);
+    const haylen::audio::Spatialization settings = haylen::audio::MixerValues::toSpatialization(getClient(L).getSpatialization(space));
     lua::Stack::push(L, settings.getGain(distance));
     return 1;
 }
@@ -1155,12 +1181,7 @@ int AudioBinding::getVoicePosition(lua_State* L) {
         return 1;
     }
 
-    if (found->space == haylen::audio::Emitter::Space::Plane) {
-        lua::Stack::push(L, haylen::math::Vec2{found->position.x, found->position.y});
-        return 1;
-    }
-
-    lua::Stack::push(L, found->position);
+    lua::Stack::push(L, AudioPlace{.value = found->position, .space = found->space});
     return 1;
 }
 
@@ -1168,34 +1189,15 @@ int AudioBinding::getVoicePosition(lua_State* L) {
 int AudioBinding::setVoicePosition(lua_State* L) {
     const HaylenHandle voice = checkVoice(L);
     haylen::audio::Emitter emitter = findEmitter(L, voice).value_or(haylen::audio::Emitter{});
-    if (lua::Userdata::test<haylen::math::Vec3>(L, 3) != nullptr || hasDepth(L, 3)) {
-        emitter.space = haylen::audio::Emitter::Space::World;
-        emitter.position = lua::Stack::read<haylen::math::Vec3>(L, 3);
-        getClient(L).setEmitter(voice, haylen::audio::MixerValues::fromEmitter(emitter));
-        return 0;
-    }
-
-    if (lua::Userdata::test<haylen::math::Vec2>(L, 3) == nullptr && !lua_istable(L, 3)) {
+    if (!lua::Stack::is<AudioPlace>(L, 3)) {
         throw std::invalid_argument("The position of a voice is a \"Vec2\" on the plane of a 2D scene or a \"Vec3\" in the world of a 3D scene.");
     }
 
-    const haylen::math::Vec2 place = lua::Stack::read<haylen::math::Vec2>(L, 3);
-    const haylen::audio::Emitter onPlane = haylen::audio::Emitter::onPlane(place);
-    emitter.space = onPlane.space;
-    emitter.position = onPlane.position;
+    const auto place = lua::Stack::read<AudioPlace>(L, 3);
+    emitter.space = place.space;
+    emitter.position = place.value;
     getClient(L).setEmitter(voice, haylen::audio::MixerValues::fromEmitter(emitter));
     return 0;
-}
-
-bool AudioBinding::hasDepth(lua_State* L, int index) {
-    if (!lua_istable(L, index)) {
-        return false;
-    }
-
-    const bool named = lua_getfield(L, index, "z") != LUA_TNIL;
-    const bool listed = lua_geti(L, index, 3) != LUA_TNIL;
-    lua_pop(L, 2);
-    return named || listed;
 }
 
 int AudioBinding::getVoiceEmitter(lua_State* L) {

@@ -163,16 +163,16 @@ TEST_F(MixerTest, ChainsOfEffectsComeFromDescriptions) {
 
 TEST_F(MixerTest, SpatializesAndFollowsCameras) {
     const auto fixture = makeEngine();
-    fixture->runLua("audio.setSpatialization({model = 'inverse', minDistance = 50, rolloff = 2, doppler = 1, speedOfSound = 1000, panDistance = 300})");
+    fixture->runLua("audio.setSpatialization({space = 'plane', model = 'inverse', minDistance = 50, rolloff = 2, doppler = 1, speedOfSound = 1000, panDistance = 300})");
     // clang-format off
     EXPECT_EQ(fixture->lua(R"(
-        local settings = audio.spatialization()
+        local settings = audio.spatialization('plane')
         return table.concat({settings.model, settings.minDistance, settings.maxDistance, settings.rolloff, settings.panDistance, settings.doppler, settings.speedOfSound}, ' ')
     )"), "inverse 50.0 1500.0 2.0 300.0 1.0 1000.0");
     // clang-format on
-    EXPECT_NE(fixture->lua("audio.setSpatialization({model = 'cubic'})").find("model"), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.setSpatialization({minDistance = 0})").find("need a minimum distance above 0"), std::string::npos);
-    EXPECT_NE(fixture->lua("audio.setSpatialization({range = 3})").find("Unknown option \"range\""), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'plane', model = 'cubic'})").find("model"), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'plane', minDistance = 0})").find("need a minimum distance above 0"), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'plane', range = 3})").find("Unknown option \"range\""), std::string::npos);
 
     // A 2D camera gives the listener that hears what its view shows, at its position plus its offset.
     fixture->runLua("camera = require('haylen.graphics2d').newCamera() camera.x = 120 camera.y = 80 camera.offset = {10, 0} audio.setListener(camera:audioListener())");
@@ -186,7 +186,7 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
     EXPECT_EQ(fixture->lua(R"(
         local settings = audio.spatialization('world')
         local text = table.concat({settings.space, settings.model, settings.minDistance, settings.maxDistance, settings.panDistance, settings.doppler, settings.speedOfSound}, ' ')
-        return text .. string.format(' %.2f %.2f', settings.airAbsorption, audio.spatialization().airAbsorption)
+        return text .. string.format(' %.2f %.2f', settings.airAbsorption, audio.spatialization('plane').airAbsorption)
     )"), "world inverse 1.0 500.0 1.0 1.0 343.0 0.05 0.00");
     // clang-format on
 
@@ -199,7 +199,7 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
     EXPECT_EQ(fixture->lua("local mix = voice.spatialMix return string.format('%.2f %.2f %.2f', mix.pan, mix.left, mix.right) .. ' ' .. voice.emitter.space"), "-1.00 0.50 0.00 world");
 
     // The speaker faces away from the listener, which hears its outer gains, with highs that the air between them muffles too, and it comes closer at a tenth of the speed of sound.
-    fixture->runLua("voice.emitter = {position = {0, 0, -10}, direction = {0, 0, -1}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.25, outerHighGain = 0.5}, velocity = {0, 0, 34.3}}");
+    fixture->runLua("voice.emitter = {space = 'world', position = {0, 0, -10}, direction = {0, 0, -1}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.25, outerHighGain = 0.5}, velocity = {0, 0, 34.3}}");
     fixture->frames(1);
     EXPECT_EQ(fixture->lua("local mix = voice.spatialMix local emitter = voice.emitter return string.format('%.3f %.4f %.3f %s %.2f %.2f %.1f', mix.gain, mix.pitch, mix.highGain, emitter.space, emitter.cone.outerGain, emitter.cone.outerHighGain, emitter.velocity.z)"), "0.025 1.1111 0.475 world 0.25 0.50 34.3");
 
@@ -210,23 +210,43 @@ TEST_F(MixerTest, PlacesVoicesInTheWorldOfA3DScene) {
 
     // The plane keeps its own settings, which a change of the world leaves alone, and its voices keep their space.
     fixture->runLua("audio.setSpatialization({space = 'world', model = 'linear', minDistance = 0, maxDistance = 20}) flat = audio.play(hit, {loop = true, x = 10, y = 20}) flat.position = m.vec2(30, 40)");
-    EXPECT_EQ(fixture->lua("return audio.spatialization('world').model .. ' ' .. audio.spatialization().maxDistance .. ' ' .. flat.emitter.space .. ' ' .. flat.emitter.position.x"), "linear 1500.0 plane 30.0");
-    EXPECT_EQ(fixture->lua("return string.format('%.2f %.2f', audio.distanceGain(10, 'world'), audio.distanceGain(800))"), "0.50 0.50");
+    EXPECT_EQ(fixture->lua("return audio.spatialization('world').model .. ' ' .. audio.spatialization('plane').maxDistance .. ' ' .. flat.emitter.space .. ' ' .. flat.emitter.position.x"), "linear 1500.0 plane 30.0");
+    EXPECT_EQ(fixture->lua("return string.format('%.2f %.2f', audio.distanceGain(10, 'world'), audio.distanceGain(800, 'plane'))"), "0.50 0.50");
     EXPECT_EQ(fixture->lua("local plain = audio.play(hit) return tostring(plain.spatialMix) .. ' ' .. tostring(plain.emitter)"), "nil nil");
     EXPECT_EQ(fixture->lua("local emitters = audio.emitters() local last = emitters[#emitters] return emitters[1].space .. ' ' .. last.space .. ' ' .. last.position.y"), "world plane 40.0");
 
-    EXPECT_NE(fixture->lua("audio.play(hit, {x = 1, position = {0, 0, 0}})").find("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\" in a 3D world, not both."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.play(hit, {x = 1, position = {0, 0, 0}})").find("A voice takes \"x\" and \"y\" on the plane of a 2D scene or \"position\", not both."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.play(hit, {cone = {}})").find("The options \"velocity\", \"direction\", \"cone\" and \"falloff\" need the place of the voice in \"x\" and \"y\" or in \"position\"."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.play(hit, {position = {0, 0, 0}, cone = {inner = 1}})").find("Unknown option \"inner\"."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {spot = 1}").find("Unknown option \"spot\"."), std::string::npos);
-    EXPECT_NE(fixture->lua("voice.emitter = {direction = {0, 0, 0}}").find("The direction of an audio emitter must be finite and not zero."), std::string::npos);
-    EXPECT_NE(fixture->lua("voice.emitter = {cone = {innerAngle = 3, outerAngle = 2}}").find("The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1."), std::string::npos);
-    EXPECT_NE(fixture->lua("voice.emitter = {cone = {outerHighGain = 2}}").find("outer gains from 0 to 1."), std::string::npos);
+    EXPECT_NE(fixture->lua("voice.emitter = {space = 'world', direction = {0, 0, 0}}").find("The direction of an audio emitter must be finite and not zero."), std::string::npos);
+    EXPECT_NE(fixture->lua("voice.emitter = {space = 'world', cone = {innerAngle = 3, outerAngle = 2}}").find("The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1."), std::string::npos);
+    EXPECT_NE(fixture->lua("voice.emitter = {space = 'world', cone = {outerHighGain = 2}}").find("outer gains from 0 to 1."), std::string::npos);
     EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'world', airAbsorption = -1})").find("The audio rolloff, Doppler factor and air absorption cannot be negative."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.emitter = {space = 'volume'}").find("space"), std::string::npos);
+    EXPECT_NE(fixture->lua("voice.emitter = {}").find("The emitter of a voice needs a \"position\", whose type tells its space, or the option \"space\", \"plane\" for a 2D scene or \"world\" for a 3D scene."), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.setSpatialization({minDistance = 5})").find("The function \"audio.setSpatialization\" needs the option \"space\""), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.addZone({bus = 'music'})").find("An audio zone needs a \"center\", whose type tells its space, or the option \"space\""), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.spatialization()").find("bad argument #1"), std::string::npos);
+    EXPECT_NE(fixture->lua("audio.distanceGain(10)").find("bad argument #2"), std::string::npos);
     EXPECT_NE(fixture->lua("audio.spatialization('volume')").find("volume"), std::string::npos);
     EXPECT_NE(fixture->lua("audio.setSpatialization({space = 'world', speedOfSound = 0})").find("The audio pan distance and speed of sound must be positive."), std::string::npos);
     EXPECT_NE(fixture->lua("voice.position = m.vec3(0, 0, 0 / 0)").find("Audio needs a finite position."), std::string::npos);
+}
+
+// A place tells the space of a sound by its type, so a script names the space only where no place does.
+TEST_F(MixerTest, TakesTheSpaceOfASoundFromTheTypeOfItsPlace) {
+    const auto fixture = makeEngine();
+    fixture->runLua("voice = audio.play(hit, {loop = true}) function space(position) voice.emitter = {position = position} return voice.emitter.space end");
+    EXPECT_EQ(fixture->lua("return space(m.vec2(3, 4)) .. ' ' .. space({3, 4}) .. ' ' .. space({x = 3, y = 4})"), "plane plane plane");
+    EXPECT_EQ(fixture->lua("return space(m.vec3(3, 4, 5)) .. ' ' .. space({3, 4, 5}) .. ' ' .. space({x = 3, y = 4, z = 5})"), "world world world");
+    EXPECT_EQ(fixture->lua("return audio.play(hit, {position = m.vec2(3, 4)}).emitter.space .. ' ' .. audio.play(hit, {position = m.vec3(3, 4, 5)}).emitter.space"), "plane world");
+
+    // Nothing but the word tells the space of an emitter without a place, and an emitter that a script reads goes back as it is.
+    EXPECT_EQ(fixture->lua("voice.emitter = {space = 'plane'} voice.emitter = voice.emitter return voice.emitter.space .. ' ' .. voice.emitter.position.x"), "plane 0.0");
+
+    EXPECT_NE(fixture->lua("voice.emitter = {space = 'plane', position = m.vec3(1, 2, 3)}").find("The emitter of a voice lies in two spaces: its \"space\" tells \"plane\" and its \"position\" tells \"world\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("voice.emitter = {space = 'world', position = {1, 2}}").find("its \"space\" tells \"world\" and its \"position\" tells \"plane\"."), std::string::npos);
 }
 
 // Voices of one space at one distance each fade by a falloff of their own, whose keys left out come from the space, and only the voice without one follows a change of the space.

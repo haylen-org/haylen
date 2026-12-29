@@ -166,7 +166,7 @@ Starts a voice for `sound` and returns its [`Voice`](#voice). The table `options
 | `startAt` | number | `0` | Seconds into the sound where the voice starts. A voice that starts past the end of its sound plays nothing. |
 | `loopStart`, `loopEnd` | number | `0` and the length | The part of a looping voice that repeats, in seconds. The voice plays from its start to `loopEnd` once, then repeats from `loopStart` without a gap, also for streamed sounds. |
 | `x`, `y` | number | none | A position on the plane of a 2D scene, in the units of its world, which makes the voice [positional](#positional-audio). When only one is given, the other is `0`. |
-| `position` | `Vec3` | none | A position in the world of a 3D scene, in meters, which makes the voice positional instead of `x` and `y`. |
+| `position` | `Vec3` or `Vec2` | none | A position that makes the voice positional instead of `x` and `y`: a `Vec3` in the world of a 3D scene, in meters, or a `Vec2` on the plane of a 2D scene. |
 | `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second, which the Doppler effect reads. Without it, the engine measures the velocity from the movement of the voice between frames. |
 | `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone of the voice faces. |
 | `cone` | table | every direction | The [cone](#cones) of a voice that sounds louder in front of it, such as a speaker: `innerAngle`, `outerAngle` and `outerGain`. |
@@ -181,7 +181,7 @@ A call that raises an error stops no voice, even when every voice is busy. These
 - An unknown key raises `Unknown option "<key>".`.
 - An unknown bus raises `The audio bus "<name>" does not exist. Add it with "audio.addBus" first.`.
 - A `volume`, `pan`, `startAt`, `x`, `y`, `position` or `velocity` that is not a finite number, such as `0 / 0` or `math.huge`, raises `Audio needs a finite volume.`, `Audio needs a finite pan.`, `Audio needs a finite start time.`, `Audio needs a finite position.` or `Audio needs a finite velocity.`.
-- Both `x` or `y` and `position` raise `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.`.
+- Both `x` or `y` and `position` raise `A voice takes "x" and "y" on the plane of a 2D scene or "position", not both.`.
 - A `velocity`, `direction`, `cone` or `falloff` without a place raises `The options "velocity", "direction", "cone" and "falloff" need the place of the voice in "x" and "y" or in "position".`.
 - A bad `direction`, `cone` or `falloff` raises the errors of the [`emitter`](#voiceemitter) of a voice.
 - A `pitch` that is not a finite number above `0` raises `Audio needs a finite pitch above 0.`.
@@ -672,7 +672,7 @@ end
 
 ### Positional audio
 
-A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. A voice lives in one of two spaces, named by the strings `'plane'` and `'world'`. The plane is the plane of a 2D scene, measured in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, measured in meters, where `position` places a voice. Each space has its own [settings](#audiosetspatializationsettings). The engine updates every positional voice once per frame, after the scenes update. The [spatial audio guide](../audio/spatial.md#positional-audio) explains the spaces, the fade models, cones and the Doppler effect.
+A positional voice has a place in the world. It fades with its distance to the listener, pans by its side of the listener and can shift its pitch while it moves. A voice lives in one of two spaces, named by the strings `'plane'` and `'world'`. The plane is the plane of a 2D scene, measured in the units of its world, where `x` and `y` place a voice. The world is the world of a 3D scene, measured in meters, where a `Vec3` places a voice. The type of a place tells its space everywhere: a `Vec2`, or a table of two numbers, lies on the plane, and a `Vec3`, or a table of three, in the world, so a call names the `space` only where it takes no place. Each space has its own [settings](#audiosetspatializationsettings). The engine updates every positional voice once per frame, after the scenes update. The [spatial audio guide](../audio/spatial.md#positional-audio) explains the spaces, the fade models, cones and the Doppler effect.
 
 #### audio.setListener(listener)
 
@@ -733,7 +733,7 @@ Changes how the positional voices of one space sound. It changes the keys that `
 
 | Key | Type | Plane | World | Meaning |
 | --- | --- | --- | --- | --- |
-| `space` | string | `'plane'` | `'world'` | The space whose settings change, `'plane'` when the key is left out. |
+| `space` | string | — | — | The space whose settings change, `'plane'` for a 2D scene or `'world'` for a 3D scene. It is required. |
 | `model` | string | `'linear'` | `'inverse'` | How the volume falls with distance: `'linear'`, `'inverse'` or `'exponential'`. |
 | `minDistance` | number | `100` | `1` | Within this distance a voice plays at full volume. |
 | `maxDistance` | number | `1500` | `500` | The distance where the fade stops. With `'linear'` and a `rolloff` of `1`, a voice is silent there. |
@@ -746,6 +746,7 @@ Changes how the positional voices of one space sound. It changes the keys that `
 These errors can happen:
 
 - An unknown key raises `Unknown option "<key>".`.
+- A table without `space` raises `The function "audio.setSpatialization" needs the option "space", "plane" for a 2D scene or "world" for a 3D scene.`.
 - A value that is not finite raises `Audio needs a finite spatialization setting.`.
 - Distances outside `0 <= minDistance < maxDistance` raise `Audio attenuation needs 0 <= minimum distance < maximum distance.`.
 - A `minDistance` of `0` with `'inverse'` or `'exponential'` raises `The inverse and exponential audio models need a minimum distance above 0.`.
@@ -755,14 +756,14 @@ These errors can happen:
 ```lua
 local audio = require('haylen.audio')
 
-audio.setSpatialization({model = 'inverse', minDistance = 50, maxDistance = 1000, rolloff = 1.5})
-audio.setSpatialization({doppler = 1, speedOfSound = 2000})
+audio.setSpatialization({space = 'plane', model = 'inverse', minDistance = 50, maxDistance = 1000, rolloff = 1.5})
+audio.setSpatialization({space = 'plane', doppler = 1, speedOfSound = 2000})
 audio.setSpatialization({space = 'world', model = 'exponential', minDistance = 2, rolloff = 1.5})
 ```
 
 #### audio.spatialization(space)
 
-Returns every key of the settings of the space, `'plane'` or `'world'`, in one table with its `space`, so `audio.setSpatialization` takes it back. The space is `'plane'` when it is left out, and another name raises an error.
+Returns every key of the settings of the space, `'plane'` or `'world'`, in one table with its `space`, so `audio.setSpatialization` takes it back. Another name raises an error.
 
 ```lua
 local audio = require('haylen.audio')
@@ -773,7 +774,7 @@ print(settings.model, settings.minDistance, settings.maxDistance, settings.doppl
 
 #### audio.distanceGain(distance, space)
 
-Returns the volume that the fade model of the space, `'plane'` when it is left out, gives a voice at the `distance` from the listener, such as for a chart of the fade.
+Returns the volume that the fade model of the space, `'plane'` or `'world'`, gives a voice at the `distance` from the listener, such as for a chart of the fade.
 
 ```lua
 local audio = require('haylen.audio')
@@ -912,10 +913,10 @@ Adds a zone and returns its [`AudioZone`](#audiozone). The mixer places the voic
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `space` | string | `'world'` | The space of the zone, `'world'` for a 3D scene or `'plane'` for a 2D scene. |
+| `space` | string | the space of `center` or `halfExtents` | The space of the zone, `'plane'` for a 2D scene or `'world'` for a 3D scene, which only a zone without `center` and `halfExtents` needs. |
 | `shape` | string | `'box'` | The shape of the zone, `'box'` or `'sphere'`. |
-| `center` | `Vec3` or `Vec2` | `(0, 0, 0)` | The center of the zone, a `Vec2` on the plane. |
-| `halfExtents` | `Vec3` or `Vec2` | `(1, 1, 1)` | Half the size of a box along each of its axes, a `Vec2` on the plane. |
+| `center` | `Vec3` or `Vec2` | the origin | The center of the zone, a `Vec2` on the plane and a `Vec3` in the world. |
+| `halfExtents` | `Vec3` or `Vec2` | `1` along each axis | Half the size of a box along each of its axes, a `Vec2` on the plane and a `Vec3` in the world. |
 | `radius` | number | `1` | The radius of a sphere. |
 | `rotation` | `Quat` | no turn | The turn of a box around its center. |
 | `blend` | number | `0` | The distance inside the edge over which the send grows to its level. |
@@ -925,7 +926,7 @@ Adds a zone and returns its [`AudioZone`](#audiozone). The mixer places the voic
 | `priority` | integer | `0` | The zone of the highest priority wins where zones overlap, the one added last among equals. |
 | `owner` | table or userdata | the default owner | The owner that the zone ends with, such as a scene. |
 
-A zone needs `bus`, `reverbBus` or both, or it raises `An audio zone needs a bus to route its voices to, a reverb bus to send them to, or both.`. A box without size or a sphere without radius raises `An audio zone needs a box with half extents above 0 or a sphere with a radius above 0.`, a blend below `0` or a rotation that is not finite raises `An audio zone needs a finite blend of 0 or more and a finite rotation.`, and a `send` out of range raises `Audio needs a zone send from 0 to 1.`.
+A zone that nothing places in a space raises `An audio zone needs a "center", whose type tells its space, or the option "space", "plane" for a 2D scene or "world" for a 3D scene.`, and one whose keys disagree raises `An audio zone lies in two spaces: its "center" tells "plane" and its "halfExtents" tells "world". A place of "x" and "y" lies on the "plane" of a 2D scene and one with "z" too in the "world" of a 3D scene.`. A zone needs `bus`, `reverbBus` or both, or it raises `An audio zone needs a bus to route its voices to, a reverb bus to send them to, or both.`. A box without size or a sphere without radius raises `An audio zone needs a box with half extents above 0 or a sphere with a radius above 0.`, a blend below `0` or a rotation that is not finite raises `An audio zone needs a finite blend of 0 or more and a finite rotation.`, and a `send` out of range raises `Audio needs a zone send from 0 to 1.`.
 
 ```lua
 local audio = require('haylen.audio')
@@ -1476,12 +1477,12 @@ print(tv.occlusion.direct)
 
 #### voice.emitter
 
-The whole emitter of a positional voice, the place it sounds from. Reading it returns a table with `space`, `position`, `direction` and `cone`, and `velocity` and `falloff` when the voice has them of its own, or `nil` for a voice that is not positional. Writing a table gives the voice its whole emitter and makes it positional. The keys that the table leaves out take their defaults.
+The whole emitter of a positional voice, the place it sounds from. Reading it returns a table with `space`, `position`, `direction` and `cone`, and `velocity` and `falloff` when the voice has them of its own, or `nil` for a voice that is not positional. Writing a table gives the voice its whole emitter and makes it positional. The other keys that the table leaves out take their defaults.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `space` | string | `'world'` | The space of the voice: `'plane'` for a 2D scene or `'world'` for a 3D scene. |
-| `position` | `Vec3` | `(0, 0, 0)` | Where the voice sounds from, in the units of its space. |
+| `space` | string | the space of `position` | The space of the voice: `'plane'` for a 2D scene or `'world'` for a 3D scene, which only an emitter without `position` needs. |
+| `position` | `Vec3` or `Vec2` | the origin | Where the voice sounds from, in the units of its space: a `Vec2` on the plane and a `Vec3` in the world. |
 | `velocity` | `Vec3` | measured | How fast the voice moves, in units of its space per second. Without it, the engine measures the velocity from the movement of the voice between frames. |
 | `direction` | `Vec3` | `(0, 0, -1)` | The direction that the cone faces. |
 | `cone` | table | every direction | The [cone](#cones) of the voice. |
@@ -1490,6 +1491,8 @@ The whole emitter of a positional voice, the place it sounds from. Reading it re
 These errors can happen:
 
 - An unknown key raises `Unknown option "<key>".`.
+- A table without `position` and `space` raises `The emitter of a voice needs a "position", whose type tells its space, or the option "space", "plane" for a 2D scene or "world" for a 3D scene.`.
+- A `space` that its `position` contradicts raises `The emitter of a voice lies in two spaces: its "space" tells "plane" and its "position" tells "world". A place of "x" and "y" lies on the "plane" of a 2D scene and one with "z" too in the "world" of a 3D scene.`.
 - A `position` or `velocity` that is not finite raises `Audio needs a finite position.` or `Audio needs a finite velocity.`.
 - A `direction` that is not finite or has no length raises `The direction of an audio emitter must be finite and not zero.`.
 - A cone whose angles do not run `0 <= innerAngle <= outerAngle <= 2 * math.pi`, or whose `outerGain` or `outerHighGain` lies outside `0` to `1`, raises `The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1.`.
@@ -1735,7 +1738,7 @@ An `AudioZone`, named `haylen.AudioZone` in messages, is an area that [`audio.ad
 | `shape` | string | The shape of the zone. Read-only. |
 | `center` | `Vec3` or `Vec2` | The center of the zone. Read-only. |
 | `bus`, `reverbBus` | string | The buses of the zone, or `nil` for one it does not have. Read-only. |
-| `zone:set(options)` | | Changes the options that the table names, the options of `audio.addZone` but `owner`, and keeps the rest. A zone that is gone raises `The audio zone was removed. Add a new zone with "audio.addZone".`. |
+| `zone:set(options)` | | Changes the options that the table names, the options of `audio.addZone` but `owner`, and keeps the rest. A place of the other space needs its `space` with it, so no zone changes its space by a slip. A zone that is gone raises `The audio zone was removed. Add a new zone with "audio.addZone".`. |
 | `zone:remove()` | | Removes the zone at once. The voices inside go back to their own buses in the next frame. |
 
 ```lua
@@ -2150,7 +2153,7 @@ end)
 | `Audio needs a finite start time.` | The function `audio.play` or `audio.playMusic` got a `startAt` that is not finite. |
 | `Audio needs a finite position.` | The function `audio.play` or the property `position` or `emitter` of a voice got a coordinate that is not finite. |
 | `Audio needs a finite velocity.` | The function `audio.play` or the property `emitter` of a voice got a velocity that is not finite. |
-| `A voice takes "x" and "y" on the plane of a 2D scene or "position" in a 3D world, not both.` | The function `audio.play` got `x` or `y` together with `position`. |
+| `A voice takes "x" and "y" on the plane of a 2D scene or "position", not both.` | The function `audio.play` got `x` or `y` together with `position`. |
 | `The options "velocity", "direction", "cone" and "falloff" need the place of the voice in "x" and "y" or in "position".` | The function `audio.play` got a `velocity`, `direction`, `cone` or `falloff` without a place. |
 | `The direction of an audio emitter must be finite and not zero.` | The function `audio.play` or the property `emitter` of a voice got a `direction` that is not finite or has no length. |
 | `The cone of an audio emitter needs angles of 0 <= inner <= outer <= a full turn in radians and outer gains from 0 to 1.` | The function `audio.play` or the property `emitter` of a voice got a bad `cone`. |

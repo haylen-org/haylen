@@ -4,6 +4,7 @@
 #include <optional>
 #include <string_view>
 
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/MixerClient.hpp"
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/Connection.hpp"
@@ -32,8 +33,8 @@ class ZoneBinding final {
     static constexpr std::array<std::string_view, 12> kAddFields{"space", "shape", "center", "halfExtents", "radius", "rotation", "blend", "bus", "reverbBus", "send", "priority", "owner"};
     static constexpr std::array<std::string_view, 11> kSetFields{"space", "shape", "center", "halfExtents", "radius", "rotation", "blend", "bus", "reverbBus", "send", "priority"};
 
-    // Reads the keys that the options hold over the zone, and keeps the rest of it.
-    static void readZone(const lua::Options& fields, haylen::audio::MixerClient::Zone& zone);
+    // Reads the keys that the options hold over the zone, and keeps the rest of it. A zone that exists has a space before, which its new places keep unless `space` names another one.
+    static void readZone(const lua::Options& fields, haylen::audio::MixerClient::Zone& zone, std::optional<haylen::audio::Emitter::Space> before);
 
     // Returns the handle of the bus that the field names, or 0 for a field that names none.
     [[nodiscard]] static HaylenHandle readBus(const lua::Options& fields, const char* field, HaylenHandle current);

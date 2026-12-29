@@ -13,7 +13,7 @@ local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local chop = assets.load('audio/effects/chop.ogg')
-audio.setSpatialization({maxDistance = 1200, panDistance = 800, doppler = 1})
+audio.setSpatialization({space = 'plane', maxDistance = 1200, panDistance = 800, doppler = 1})
 
 scene.push({
     enter = function(self)
@@ -84,7 +84,7 @@ In a [large world](../3d/world-cells.md#worlds-of-many-kilometers) the origin mo
 
 ### How the volume falls
 
-The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosetspatializationsettings) picks the fade model and its distances for one space, the plane unless `space` names the world. Every model measures the distance `d` clamped between `minDistance` and `maxDistance`. A voice within `minDistance` plays at full volume.
+The function [`audio.setSpatialization(settings)`](../lua-api/audio.md#audiosetspatializationsettings) picks the fade model and its distances for the space that `space` names, `'plane'` or `'world'`. Every model measures the distance `d` clamped between `minDistance` and `maxDistance`. A voice within `minDistance` plays at full volume.
 
 | Model | Volume at distance `d` |
 | --- | --- |
@@ -109,7 +109,7 @@ The air also takes the highs of a far voice, so a distant thunder sounds dull. T
 local audio = require('haylen.audio')
 
 audio.setSpatialization({space = 'world', airAbsorption = 0.1})
-audio.setSpatialization({airAbsorption = 0.005})
+audio.setSpatialization({space = 'plane', airAbsorption = 0.005})
 ```
 
 ### Seeing the voices
@@ -135,7 +135,7 @@ local m = require('haylen.math')
 local scene = require('haylen.scene')
 
 -- A car drives past the listener from left to right and its pitch drops as it passes.
-audio.setSpatialization({doppler = 1, speedOfSound = 3430})
+audio.setSpatialization({space = 'plane', doppler = 1, speedOfSound = 3430})
 audio.setListener({})
 local car = audio.play(assets.load('sfx/car.ogg'), {loop = true, x = -2000, y = 100})
 

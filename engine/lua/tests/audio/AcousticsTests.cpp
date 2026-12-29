@@ -79,6 +79,16 @@ TEST_F(AcousticsTest, MakesEarlyReflections) {
     EXPECT_NE(fixture->lua("audio.newEffect('earlyReflections', {width = 1})").find("Unknown option \"width\"."), std::string::npos);
 }
 
+TEST_F(AcousticsTest, AZoneLiesInTheSpaceThatItsPlacesTell) {
+    const auto fixture = makeEngine();
+    fixture->runLua("m = require('haylen.math') flat = audio.addZone({halfExtents = m.vec2(100, 50), reverbBus = 'hall'}) deep = audio.addZone({center = m.vec3(1, 2, 3), reverbBus = 'hall'})");
+    EXPECT_EQ(fixture->lua("return flat.center == m.vec2(0, 0) and deep.center == m.vec3(1, 2, 3)"), "true");
+    EXPECT_EQ(fixture->lua("flat:set({center = {5, 6}}) return flat.center == m.vec2(5, 6)"), "true");
+
+    EXPECT_NE(fixture->lua("audio.addZone({center = {0, 0}, halfExtents = {1, 1, 1}, bus = 'hall'})").find("An audio zone lies in two spaces: its \"center\" tells \"plane\" and its \"halfExtents\" tells \"world\"."), std::string::npos);
+    EXPECT_NE(fixture->lua("flat:set({center = {1, 2, 3}})").find("its \"space\" tells \"plane\" and its \"center\" tells \"world\"."), std::string::npos);
+}
+
 TEST_F(AcousticsTest, BodiesOfA3DWorldOccludeTheVoicesTheyHide) {
     const auto fixture = makeEngine();
     // clang-format off

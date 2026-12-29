@@ -6,8 +6,10 @@
 #include <stdexcept>
 #include <utility>
 
+#include "audio/AudioBinding.hpp"
 #include "audio/AudioBus.hpp"
-#include "haylen/audio/SpatializerClient.hpp"
+#include "audio/AudioPlace.hpp"
+#include "haylen/audio/Emitter.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
@@ -44,8 +46,8 @@ int ZoneBinding::pushBus(lua_State* L, HaylenHandle bus) {
 int ZoneBinding::addZone(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kAddFields});
-    haylen::audio::MixerClient::Zone zone{.space = haylen::audio::SpatializerClient::Space::World, .shape = haylen::audio::MixerClient::ZoneShape::Box, .halfExtents = {1.0F, 1.0F, 1.0F}, .radius = 1.0F, .rotation = haylen::math::Quat::identity(), .send = 1.0F};
-    readZone(fields, zone);
+    haylen::audio::MixerClient::Zone zone{.shape = haylen::audio::MixerClient::ZoneShape::Box, .halfExtents = {1.0F, 1.0F, 1.0F}, .radius = 1.0F, .rotation = haylen::math::Quat::identity(), .send = 1.0F};
+    readZone(fields, zone, {});
 
     HaylenOwner owner = 0;
     const int holder = lua::Owners::pushOwner(L, fields);
@@ -73,7 +75,7 @@ int ZoneBinding::set(lua_State* L) {
     }
 
     const lua::Options fields(L, 2, {kSetFields});
-    readZone(fields, *zone);
+    readZone(fields, *zone, zone->space);
     getClient(L).setZone(id, *zone);
     return 0;
 }
@@ -106,12 +108,7 @@ int ZoneBinding::getCenter(lua_State* L) {
         return 1;
     }
 
-    if (zone->space == haylen::audio::SpatializerClient::Space::Plane) {
-        lua::Stack::push(L, haylen::math::Vec2{zone->center.x, zone->center.y});
-        return 1;
-    }
-
-    lua::Stack::push(L, zone->center);
+    lua::Stack::push(L, AudioPlace{.value = zone->center, .space = zone->space});
     return 1;
 }
 
@@ -126,21 +123,22 @@ int ZoneBinding::getReverbBus(lua_State* L) {
 }
 
 // A zone of the plane takes its center and its half extents as 2D vectors, and its depth stays the one of the plane.
-void ZoneBinding::readZone(const lua::Options& fields, haylen::audio::MixerClient::Zone& zone) {
-    fields.read("space", zone.space);
-    fields.read("shape", zone.shape);
-    if (zone.space == haylen::audio::SpatializerClient::Space::Plane) {
-        haylen::math::Vec2 center{zone.center.x, zone.center.y};
-        haylen::math::Vec2 halfExtents{zone.halfExtents.x, zone.halfExtents.y};
-        fields.read("center", center);
-        fields.read("halfExtents", halfExtents);
-        zone.center = {center.x, center.y, 0.0F};
-        zone.halfExtents = {halfExtents.x, halfExtents.y, zone.halfExtents.z};
-    } else {
-        fields.read("center", zone.center);
-        fields.read("halfExtents", zone.halfExtents);
+void ZoneBinding::readZone(const lua::Options& fields, haylen::audio::MixerClient::Zone& zone, std::optional<haylen::audio::Emitter::Space> before) {
+    std::optional<AudioPlace> center;
+    std::optional<AudioPlace> halfExtents;
+    fields.read("center", center);
+    fields.read("halfExtents", halfExtents);
+    zone.space = AudioBinding::readSpace(fields, "An audio zone", {{"center", center}, {"halfExtents", halfExtents}}, before);
+    if (center) {
+        zone.center = center->value;
     }
 
+    if (halfExtents) {
+        const float depth = zone.space == haylen::audio::Emitter::Space::Plane ? zone.halfExtents.z : halfExtents->value.z;
+        zone.halfExtents = {halfExtents->value.x, halfExtents->value.y, depth};
+    }
+
+    fields.read("shape", zone.shape);
     fields.read("radius", zone.radius);
     fields.read("rotation", zone.rotation);
     fields.read("blend", zone.blend);
