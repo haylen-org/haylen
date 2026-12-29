@@ -29,9 +29,10 @@ Lamplighter.poleLean = m.vec3(-0.12, 1, 0.22):normalized()
 Lamplighter.poleBack = {position = m.vec3(0, 0.55, -0.24), direction = m.vec3(0.45, 1, 0):normalized()}
 Lamplighter.swing = {{0, m.vec3(-0.12, 1, 0.22)}, {0.25, m.vec3(-0.9, 0.55, -0.1)}, {0.5, m.vec3(0, 0.12, 1)}, {0.72, m.vec3(0.85, 0.1, 0.45)}, {1, m.vec3(-0.12, 1, 0.22)}}
 
--- The layer that only the player has. The lamp of the pole hangs so near that it would wash the yellow out of the coat, so it leaves the player out, who takes a light of the same lamp from `lampAway` meters off the chest instead, as far as the ground around is from the lamp.
+-- The layer that only the player has. The lamp of the pole hangs so near that it would wash the yellow out of the coat, so it leaves the player out, who takes a light of the lamp from `lampAway` meters off the chest instead, as far as the ground around is from the lamp. That light is paler and has a share of the strength of the lamp, since the orange of the flame turns the yellow of the coat into salmon.
 Lamplighter.layer = 2
 Lamplighter.lampAway = 1.4
+Lamplighter.lampShare = 0.5
 Lamplighter.chest = 0.75
 
 function Lamplighter:init(cove)
@@ -55,7 +56,7 @@ function Lamplighter:init(cove)
     self.pole = cove.world:add({mesh = pole.meshes[1], materials = cove.props:materials(pole)})
     self.node:find('Body Mesh'):component('mesh3d'):set('layers', Lamplighter.layer)
     self.lamp = cove.world:addLight({type = 'point', color = '#FFFFB45E', intensity = 0, range = 9, layers = 0xFFFFFFFF & ~Lamplighter.layer})
-    self.shine = cove.world:addLight({type = 'point', color = '#FFFFB45E', intensity = 0, range = 9, layers = Lamplighter.layer})
+    self.shine = cove.world:addLight({type = 'point', color = '#FFFFE3A0', intensity = 0, range = 9, layers = Lamplighter.layer})
     self:restart()
 end
 
@@ -354,7 +355,7 @@ function Lamplighter:placePole(dt, darkness)
     self.lamp.intensity = m.lerp(0, 14, darkness)
     local chest = self.position + m.vec3(0, Lamplighter.chest, 0)
     self.shine.position = chest + (self.lamp.position - chest):normalized() * Lamplighter.lampAway
-    self.shine.intensity = self.lamp.intensity
+    self.shine.intensity = self.lamp.intensity * Lamplighter.lampShare
 
     -- The player blinks during the mercy after a hit.
     local shown = self.mercy <= 0 or math.floor(self.mercy * 12) % 2 == 0
