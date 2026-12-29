@@ -257,6 +257,21 @@ bool EnvironmentBaker3D::takePrograms(Entry& entry, const lighting3d::Environmen
     return ready && taken;
 }
 
+bool EnvironmentBaker3D::isCompiling(const lighting3d::Environment3D& environment) {
+    if (!canBake(device.getGpu().getCapabilities())) {
+        return false;
+    }
+
+    const lighting3d::Environment3D::Options& options = environment.getOptions();
+    const bool ready = areProgramsReady(options);
+    if (options.sky != lighting3d::Environment3D::Sky::Shader) {
+        return !ready;
+    }
+
+    SkyShader3D::check(options.shader);
+    return !ready || skyShaders.getFaceState(options.shader, kFormat) == gpu::Device::PipelineState::Compiling;
+}
+
 EnvironmentBaker3D::Program EnvironmentBaker3D::getSourceProgram(const lighting3d::Environment3D::Options& options) noexcept {
     using Sky = lighting3d::Environment3D::Sky;
     switch (options.sky) {

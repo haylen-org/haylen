@@ -2021,7 +2021,7 @@ TEST_F(Renderer3DTest, StartsItsStillFramesOverWhenTheLightOfAProbeLands) {
     EXPECT_EQ(effect->stillFrames, 0U);
 }
 
-// A view takes at most the reflection probes that its programs hold, those that cover the most of it, and counts the ones it leaves out, and a probe with an environment of its own lights at once without a capture.
+// A view takes at most the reflection probes that its programs hold, those that cover the most of it, and counts the ones it leaves out, and a probe with an environment of its own lights without a capture, as soon as the programs of its sky compiled.
 TEST_F(Renderer3DTest, TakesTheReflectionProbesThatItSeesUpToItsLimit) {
     static_cast<void>(addAt({}, Material3D::create()));
     const lighting3d::Environment3D sky = lighting3d::Environment3D::create({.sky = lighting3d::Environment3D::Sky::Color, .resolution = 16});
@@ -2032,8 +2032,7 @@ TEST_F(Renderer3DTest, TakesTheReflectionProbesThatItSeesUpToItsLimit) {
     static_cast<void>(world->addReflectionProbe({.visible = false}));
     static_cast<void>(world->addReflectionProbe({.layers = 0}));
     renderWorldEachFrame();
-    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1; }));
-    EXPECT_FALSE(getRenderer().isAwaitingProbes());
+    ASSERT_TRUE(fixture.frameUntil([this] { return getRenderer().getStats().views == 1 && !getRenderer().isAwaitingProbes(); }));
     fixture.frames(1);
     const Renderer3D::Stats& stats = getRenderer().getStats();
     EXPECT_EQ(stats.reflectionProbes, RenderWorld3D::kMaxViewReflectionProbes);

@@ -67,6 +67,9 @@ class EnvironmentBaker3D final {
     // Returns the bake of an environment for a view of the frame, which sees the sky of an atmosphere from its sight, while every other sky looks the same from everywhere, the clouds around the eye of the first view of the frame, and asks for a bake of its version when its cube holds another, which `bake` records before the views draw, so the cube of a first bake shows in the frame that asks for it once its programs are ready. An environment without a bake whose programs still compile returns nothing, as does a device that cannot bake.
     [[nodiscard]] std::optional<Bake> request(const lighting3d::Environment3D& environment, const SkySight3D& sight, std::uint64_t frame);
 
+    // Whether the programs of a first bake of the environment still compile, which the call asks for, so a capture under its sky draws only once the sky can come with it. A device that cannot bake compiles none.
+    [[nodiscard]] bool isCompiling(const lighting3d::Environment3D& environment);
+
     // Takes back a request of the frame whose sky nobody waits for, since its view goes on with the one that it had.
     void excuse(const lighting3d::Environment3D& environment, const SkySight3D& sight, std::uint64_t frame);
 

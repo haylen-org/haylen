@@ -89,7 +89,7 @@ bool ReflectionProbes3D::isDue(const Entry& entry) const noexcept {
 void ReflectionProbes3D::startNext() {
     const Entry* next = nullptr;
     for (const Entry& entry : entries) {
-        if (isSeen(entry) && isDue(entry) && !entry.world.expired() && (next == nullptr || std::tuple(entry.ready, entry.startedAt) < std::tuple(next->ready, next->startedAt))) {
+        if (isSeen(entry) && isDue(entry) && !entry.awaitsSky && !entry.world.expired() && (next == nullptr || std::tuple(entry.ready, entry.startedAt) < std::tuple(next->ready, next->startedAt))) {
             next = &entry;
         }
     }
@@ -106,6 +106,12 @@ ReflectionProbes3D::Studio& ReflectionProbes3D::getStudio(int resolution) {
         for (graphics::RenderTarget& face : studio->faces) {
             face = device.createRenderTarget(resolution, resolution, {.filter = graphics::Texture::Filter::Linear}, {.colors = {EnvironmentBaker3D::kFormat}, .announcesLoss = false});
         }
+
+        // The programs of the bake compile while the faces draw.
+        lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Faces, .ambient = lighting3d::Environment3D::Ambient::Color, .ambientColor = math::Color::black(), .resolution = resolution};
+        std::ranges::transform(studio->faces, options.faces.begin(), [](const graphics::RenderTarget& face) { return face.getTexture(); });
+        studio->environment = lighting3d::Environment3D::create(options);
+        static_cast<void>(environments.isCompiling(*studio->environment));
     }
 
     studio->usedFrame = frame;
@@ -170,7 +176,7 @@ void ReflectionProbes3D::fail(std::string_view reason) {
     job.reset();
 }
 
-// The faces drew in frames before this one, so the bake of this frame reads them whole. Every capture draws into the same images, so the baker bakes them again although the options of the environment stay the same.
+// The faces drew in frames before this one, so the bake of this frame reads them whole, once its programs compiled. Every capture draws into the same images, so the baker bakes them again although the options of the environment stay the same.
 void ReflectionProbes3D::prepare() {
     if (!job || !std::ranges::all_of(job->drawn, std::identity{})) {
         return;
@@ -178,10 +184,8 @@ void ReflectionProbes3D::prepare() {
 
     Entry* entry = find(job->address, job->turn);
     Studio& studio = getStudio(job->subject.resolution);
-    if (!studio.environment) {
-        lighting3d::Environment3D::Options options{.sky = lighting3d::Environment3D::Sky::Faces, .ambient = lighting3d::Environment3D::Ambient::Color, .ambientColor = math::Color::black(), .resolution = studio.resolution};
-        std::ranges::transform(studio.faces, options.faces.begin(), [](const graphics::RenderTarget& face) { return face.getTexture(); });
-        studio.environment = lighting3d::Environment3D::create(options);
+    if (entry != nullptr && environments.isCompiling(*studio.environment)) {
+        return;
     }
 
     const std::optional<EnvironmentBaker3D::Bake> bake = environments.request(*studio.environment, {}, frame);
@@ -220,6 +224,7 @@ std::optional<ReflectionProbes3D::Light> ReflectionProbes3D::request(const std::
     }
 
     entry->seenFrame = frame;
+    entry->awaitsSky = world->getEnvironment() && environments.isCompiling(*world->getEnvironment());
     const Sky seen = entry->subject.sky;
     entry->subject = getSubject(*world, reflection);
     if (entry->probe.update == lighting3d::ReflectionProbe3D::Update::Sky && !entry->probe.environment) {

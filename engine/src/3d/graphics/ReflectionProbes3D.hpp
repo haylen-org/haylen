@@ -146,6 +146,9 @@ class ReflectionProbes3D final {
         bool failed = false;
         std::optional<std::uint64_t> refusedAt{};
         std::uint32_t revision = 0;
+
+        // Whether the sky over the probe waits for its programs in this frame, without which a capture would show the world of before.
+        bool awaitsSky = false;
     };
 
     // The images of the captures of one resolution, and the environment that bakes them.
