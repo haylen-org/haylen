@@ -22,7 +22,7 @@ local crate = world:addBody({shape = box, position = {-200, 0}, sleepEvents = tr
 world:on('bodySleep', function(body) body.data.lit = true end)
 world:on('bodyWake', function(body) body.data.lit = false end)
 world:addForceField({kind = 'wind', size = {360, 600}, strength = 400, exclusions = {{position = shelter, size = {190, 270}}}})
-world:addSoundOcclusion({direct = 0.95, reverb = 0.6}):add(voice)  -- The bodies between muffle the voice.]]
+world:addSoundOcclusion({direct = 0.95, reverb = 0.6}):addVoice(voice)  -- The bodies between muffle the voice.]]
 
 Rooms.ground = 340
 Rooms.walls = {-800, -400, 0, 400, 800}
