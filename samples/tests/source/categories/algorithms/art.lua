@@ -74,7 +74,7 @@ end
 -- Draws the adventurer standing on `x`, `y`, `height` units tall, in the colors of a team of `Art.teams` or a table of part colors.
 function Art:character(x, y, height, team, layer, flip)
     local options = self.personOptions
-    options.width, options.height, options.layer, options.flipHorizontal = height, height, layer or 0, flip or false
+    options.width, options.height, options.layer, options.flipHorizontal = height * self.person.width / self.person.height, height, layer or 0, flip or false
     options.partColors = type(team) == 'string' and Art.teams[team] or team
     graphics2d.draw(self.person, x, y, options)
 end
