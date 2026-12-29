@@ -68,6 +68,7 @@ class DriverIssuesTest : public ::testing::Test {
             {.name = "MakeFloatDepthWithStencil", .issue = Issue::MakeFloatDepthWithStencil, .having = {translator, swiftShader}, .lacking = {newerSwiftShader, translatorOfAngle, translatorInVulkan, adreno}},
             {.name = "NoColorlessFragmentDepth", .issue = Issue::NoColorlessFragmentDepth, .having = {translator, swiftShader}, .lacking = {newerSwiftShader, translatorOfAngle, translatorInVulkan, adreno}},
             {.name = "NoDepthReadsBesideComparisons", .issue = Issue::NoDepthReadsBesideComparisons, .having = {translator}, .lacking = {translatorOfAngle, translatorInVulkan, {.api = Api::OpenGlEs, .renderer = "Mesa Intel(R) UHD Graphics 620 (KBL GT2)", .version = "OpenGL ES 3.2 Mesa 26.0.8"}, adreno}},
+            {.name = "NoLargeComputePrograms", .issue = Issue::NoLargeComputePrograms, .having = {translatorOfAngle}, .lacking = {{.api = Api::Vulkan, .renderer = gfxstream}, xclipse, adreno}},
             {.name = "NoAnisotropy", .issue = Issue::NoAnisotropy,
              .having = {ofMesa(llvmpipe, "4.5 (Core Profile) Mesa 26.0.8-1ubuntu0.3"), ofMesa("llvmpipe (LLVM 19.1.1, 128 bits)", "4.5 (Core Profile) Mesa 25.2.8")},
              .lacking = {ofMesa(llvmpipe, "4.5 (Core Profile) Mesa 26.1.0-devel (git-56997723)"), {.api = Api::Vulkan, .renderer = llvmpipe, .versionNumber = (26U << 22U) | 8U}, mesaOfAmd}},

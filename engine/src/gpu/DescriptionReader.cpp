@@ -55,6 +55,7 @@ Device::Capabilities DescriptionReader::read(const DeviceCapabilities& capabilit
         .depthLayers = capabilities.depthLayers,
         .colorlessFragmentDepth = capabilities.colorlessFragmentDepth,
         .depthReadsBesideComparisons = capabilities.depthReadsBesideComparisons,
+        .largeComputePrograms = capabilities.largeComputePrograms,
         .depthRange = capabilities.zeroToOneDepth ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne,
         .independentBlend = capabilities.independentBlend,
         .depthResolves = readByte(capabilities.depthResolves),

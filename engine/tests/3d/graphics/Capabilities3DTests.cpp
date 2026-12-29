@@ -62,6 +62,7 @@ class Capabilities3DTest : public ::testing::Test {
             {.name = "broken comparisons", .limit = [](Device::Capabilities& capabilities) {
                 capabilities.depthReadsBesideComparisons = false;
             }, .reduced = {{Kind::Transmission, none}, {Kind::TransmissionBlur, none}, {Kind::Shadows, none}, {Kind::ShadowAtlas, none}, {Kind::ShadowEdges, none}, {Kind::ShadowFilter, none}, {Kind::ShadowTransmittance, none}, {Kind::Caustics, none}}},
+            {.name = "small programs", .limit = [](Device::Capabilities& capabilities) { capabilities.largeComputePrograms = false; }, .reduced = {{Kind::PathTracing, none}}},
             {.name = "no shading rates", .limit = [](Device::Capabilities& capabilities) { capabilities.shadingRateTile = 0; }, .reduced = {{Kind::VariableRateShading, none}}},
             {.name = "one sample", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 1); }, .reduced = {{Kind::Samples, none}, {Kind::SampleResolve, none}}},
             {.name = "two samples", .limit = [](Device::Capabilities& capabilities) { limitSamples(capabilities, 3); }, .reduced = {{Kind::Samples, fallback}}},

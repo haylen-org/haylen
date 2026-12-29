@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `5ca0a11e8a7eb28c6997a7ac54d9a178fe894297527b2cc4eff2eae27a4b680a`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `2bb08963fc2ce5d42a337cc2b242142a0710396d29002e7d778330e447b00c83`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -127,6 +127,7 @@ typedef struct HaylenGpuDeviceCapabilities {
     bool depthLayers;
     bool colorlessFragmentDepth;
     bool depthReadsBesideComparisons;
+    bool largeComputePrograms;
     bool zeroToOneDepth;
     bool independentBlend;
     uint32_t depthResolves;

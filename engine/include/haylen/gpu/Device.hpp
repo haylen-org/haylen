@@ -352,6 +352,9 @@ class Device {
         // Whether a draw that samples a depth image through a sampler that does not compare keeps the comparisons of its other samplers, which the shadows of 3D need and a driver of the table of driver issues lacks.
         bool depthReadsBesideComparisons = true;
 
+        // Whether the driver compiles compute programs as large as the one that traces the paths of 3D, which a driver of the table of driver issues never finishes.
+        bool largeComputePrograms = true;
+
         // The range of depth in clip space that the vertex stages write and the device maps onto the depth of its attachments: `0` to `1` on Metal, Direct3D, Vulkan and WebGPU, and on OpenGL, OpenGL ES and WebGL2 where the driver takes the range through clip control, and `-1` to `1` on those without it, whose projections take the range.
         math::Mat4::DepthRange depthRange = math::Mat4::DepthRange::ZeroToOne;
 

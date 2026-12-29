@@ -145,7 +145,7 @@ The paths leave out these parts of a material or a light:
 
 ## Cameras and devices
 
-A view needs a device that runs compute programs with 8 storage buffers and reads storage buffers in its fragment stage. WebGL2 and OpenGL ES 3.0 have neither. The [capabilities](performance.md#what-a-device-draws-with-less) tell before the first frame, under the kind `pathTracing`:
+A view needs a device that runs compute programs with 8 storage buffers and reads storage buffers in its fragment stage. WebGL2 and OpenGL ES 3.0 have neither. The driver also needs to compile a program of that size, which the capability [`largeComputePrograms`](../graphics/rhi.md#driver-issues) tells. The [capabilities](performance.md#what-a-device-draws-with-less) tell before the first frame, under the kind `pathTracing`:
 
 ```lua
 local paths = graphics3d.capabilities().features.pathTracing

@@ -25,7 +25,7 @@ bool PathTracer3D::Programs::isReady(graphics::Device& graphics) const {
 
 bool PathTracer3D::runs(const gpu::Device::Capabilities& capabilities) noexcept {
     static_assert(kShowStorages <= gpu::Device::kMinStorageBuffers, "Every device that runs compute programs shows the paths.");
-    return TraceScene3D::canTrace(capabilities);
+    return TraceScene3D::canTrace(capabilities) && capabilities.largeComputePrograms;
 }
 
 PathTracer3D::PathTracer3D(graphics::Device& graphics, std::span<const float> cosines) : device(graphics) {

@@ -42,6 +42,8 @@ class DriverIssues final {
         NoColorlessFragmentDepth,
         // A draw that samples a depth texture through a sampler that does not compare, beside the lookups of a sampler that compares, breaks the comparisons, so 3D views draw without shadows.
         NoDepthReadsBesideComparisons,
+        // A compute program as large as the one that traces the paths of 3D takes the memory of the machine before it compiles, so 3D views trace no paths.
+        NoLargeComputePrograms,
         // Objects take no names for GPU debuggers, since the naming of the driver reads the handles of some objects as objects of its own runtime and crashes.
         NoObjectNames,
         // The framebuffer that the context reads from does not stay bound, so every blit and readback binds it again.

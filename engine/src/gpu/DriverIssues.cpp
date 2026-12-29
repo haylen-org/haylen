@@ -107,6 +107,12 @@ std::span<const DriverIssues::Entry> DriverIssues::getEntries() noexcept {
             .reason = "The OpenGL ES translator of the Android emulator on SwiftShader 4.0.0.1 breaks the comparisons of a draw that also samples a depth texture through a sampler that does not compare, any depth texture, so every light that reads a shadow map comes out as 0, against GLSL ES 3.00 and OpenGL ES 3.0, which give each unit the comparison of its own sampler, which the x86_64 images of Android 17 showed on a Linux host, so 3D views draw without shadows there.",
         },
         {
+            .api = Api::OpenGlEs,
+            .issue = Issue::NoLargeComputePrograms,
+            .renderer = "SwiftShader Device",
+            .reason = "The OpenGL ES of ANGLE on SwiftShader never finishes the compute program that traces the paths of 3D, which the Android emulator showed on Linux, where it held 13 GB of memory after 12 minutes and still compiled, so 3D views trace no paths there.",
+        },
+        {
             .api = Api::OpenGl,
             .issue = Issue::NoAnisotropy,
             .renderer = "llvmpipe",

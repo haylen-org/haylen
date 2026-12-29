@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 521 of the contract.
+The engine follows version 522 of the contract.
 
 ## The context ai
 
@@ -4576,6 +4576,7 @@ What the device can do, from its GPU when it starts, so the values differ betwee
 | `depthLayers` | `bool` | Whether a pass draws depth into a layer after the first of a depth image of an array, a cube or a cube array. |
 | `colorlessFragmentDepth` | `bool` | Whether a draw that writes no color keeps the depth that its fragment stage writes. |
 | `depthReadsBesideComparisons` | `bool` | Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers. |
+| `largeComputePrograms` | `bool` | Whether the driver compiles compute programs as large as the one that traces the paths of 3D. |
 | `zeroToOneDepth` | `bool` | Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`. |
 | `independentBlend` | `bool` | Whether each color target of a pipeline takes a blend and a write mask of its own. |
 | `depthResolves` | `u32` | The modes of `DepthResolve` that a pass resolves a multisampled depth attachment with, as bits from the first mode on. |

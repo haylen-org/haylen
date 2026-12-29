@@ -174,12 +174,13 @@ void Device::applyDriverIssues() {
     const std::optional<std::string_view> laterDepthLayers = DriverIssues::find(driver, DriverIssues::Issue::NoDepthLayers);
     const std::optional<std::string_view> colorlessDepth = DriverIssues::find(driver, DriverIssues::Issue::NoColorlessFragmentDepth);
     const std::optional<std::string_view> comparedDepths = DriverIssues::find(driver, DriverIssues::Issue::NoDepthReadsBesideComparisons);
+    const std::optional<std::string_view> endlessPrograms = DriverIssues::find(driver, DriverIssues::Issue::NoLargeComputePrograms);
     const std::optional<std::string_view> lostReads = DriverIssues::find(driver, DriverIssues::Issue::LosesReadFramebuffer);
     const std::optional<std::string_view> layerInvalidates = DriverIssues::find(driver, DriverIssues::Issue::InvalidatesEveryLayer);
     const std::optional<std::string_view> lostFirstViews = DriverIssues::find(driver, DriverIssues::Issue::LosesFirstViewOfLaterLayers);
     const std::optional<std::string_view> indexReads = DriverIssues::find(driver, DriverIssues::Issue::RefusesIndexReads);
 
-    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, lostReads, layerInvalidates, lostFirstViews, indexReads}) {
+    for (const std::optional<std::string_view>& reason : {floatFiltering, passFlushes, noGpuDisjoint, callingThread, layerClears, sampleClears, noAnisotropy, depthWithStencil, laterDepthLayers, colorlessDepth, comparedDepths, endlessPrograms, lostReads, layerInvalidates, lostFirstViews, indexReads}) {
         if (reason) {
             core::Log::info("The OpenGL device works around its driver. {}", *reason);
         }
@@ -196,6 +197,7 @@ void Device::applyDriverIssues() {
     depthLayers = !laterDepthLayers.has_value();
     colorlessFragmentDepth = !colorlessDepth.has_value();
     depthReadsBesideComparisons = !comparedDepths.has_value();
+    largeComputePrograms = !endlessPrograms.has_value();
     indexReadUsage = indexReads ? Gl::kStreamCopy : Gl::kStreamRead;
     state.setReadFramebufferLost(lostReads.has_value());
 
@@ -235,6 +237,7 @@ void Device::readCapabilities() {
     capabilities.multisampledTextures = features.multisampledTextures;
     capabilities.colorlessFragmentDepth = colorlessFragmentDepth;
     capabilities.depthReadsBesideComparisons = depthReadsBesideComparisons;
+    capabilities.largeComputePrograms = largeComputePrograms;
     capabilities.depthRange = features.clipControl ? math::Mat4::DepthRange::ZeroToOne : math::Mat4::DepthRange::NegativeOneToOne;
     capabilities.independentBlend = features.drawBuffersIndexed;
 

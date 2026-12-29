@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `00ba542701c78466d1951b9768c533e4df29465eed0cf93e26557f2b75c85588`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `f0543f379b95c6f68d0013d271243d535733155232285f99445a24fa896afcde`.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +24,7 @@ struct DeviceCapabilities {
     bool depthLayers{};
     bool colorlessFragmentDepth{};
     bool depthReadsBesideComparisons{};
+    bool largeComputePrograms{};
     bool zeroToOneDepth{};
     bool independentBlend{};
     std::uint32_t depthResolves{};
@@ -79,6 +80,7 @@ struct DeviceCapabilities {
         result.depthLayers = value.depthLayers;
         result.colorlessFragmentDepth = value.colorlessFragmentDepth;
         result.depthReadsBesideComparisons = value.depthReadsBesideComparisons;
+        result.largeComputePrograms = value.largeComputePrograms;
         result.zeroToOneDepth = value.zeroToOneDepth;
         result.independentBlend = value.independentBlend;
         result.depthResolves = value.depthResolves;
@@ -132,6 +134,7 @@ struct DeviceCapabilities {
         result.depthLayers = value.depthLayers;
         result.colorlessFragmentDepth = value.colorlessFragmentDepth;
         result.depthReadsBesideComparisons = value.depthReadsBesideComparisons;
+        result.largeComputePrograms = value.largeComputePrograms;
         result.zeroToOneDepth = value.zeroToOneDepth;
         result.independentBlend = value.independentBlend;
         result.depthResolves = value.depthResolves;

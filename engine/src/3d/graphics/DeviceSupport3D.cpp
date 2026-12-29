@@ -192,7 +192,7 @@ std::string_view DeviceSupport3D::getReason(Kind kind) const noexcept {
     case Kind::FogVolumes:
         return "This device runs no compute programs, so the volumes of fog of 3D glow around the sun alone, without the shadows, the lamps and the shafts of light in them, and a view shows fewer of them at once.";
     case Kind::PathTracing:
-        return "This device lacks compute programs that read 8 storage buffers, or storage buffers in its fragment stage, so the 3D views whose cameras trace paths draw their surfaces instead.";
+        return capabilities.largeComputePrograms ? "This device lacks compute programs that read 8 storage buffers, or storage buffers in its fragment stage, so the 3D views whose cameras trace paths draw their surfaces instead." : "The driver of this device never finishes compiling the program that traces paths, so the 3D views whose cameras trace paths draw their surfaces instead.";
     case Kind::VolumetricClouds:
         return tier == Tier3D::Modern ? "This device samples no depth image of 3D views, up to whose surfaces the clouds with a thickness reach, so they show the flat form of their layer." : "The portable tier of the 3D renderer marches through no clouds, so the clouds with a thickness show the flat form of their layer.";
     case Kind::Effect:

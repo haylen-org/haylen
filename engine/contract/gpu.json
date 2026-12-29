@@ -484,6 +484,7 @@
         {"name": "depthLayers", "type": "bool", "documentation": "Whether a pass draws depth into a layer after the first of a depth image of an array, a cube or a cube array."},
         {"name": "colorlessFragmentDepth", "type": "bool", "documentation": "Whether a draw that writes no color keeps the depth that its fragment stage writes."},
         {"name": "depthReadsBesideComparisons", "type": "bool", "documentation": "Whether a draw that samples a depth image without a comparison keeps the comparisons of its other samplers."},
+        {"name": "largeComputePrograms", "type": "bool", "documentation": "Whether the driver compiles compute programs as large as the one that traces the paths of 3D."},
         {"name": "zeroToOneDepth", "type": "bool", "documentation": "Whether the range of depth in clip space is `0` to `1`, rather than `-1` to `1`."},
         {"name": "independentBlend", "type": "bool", "documentation": "Whether each color target of a pipeline takes a blend and a write mask of its own."},
         {"name": "depthResolves", "type": "u32", "documentation": "The modes of `DepthResolve` that a pass resolves a multisampled depth attachment with, as bits from the first mode on."},

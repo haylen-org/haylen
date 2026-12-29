@@ -29,6 +29,7 @@ DeviceCapabilities DescriptionWriter::write(const Device::Capabilities& capabili
         .depthLayers = capabilities.depthLayers,
         .colorlessFragmentDepth = capabilities.colorlessFragmentDepth,
         .depthReadsBesideComparisons = capabilities.depthReadsBesideComparisons,
+        .largeComputePrograms = capabilities.largeComputePrograms,
         .zeroToOneDepth = capabilities.depthRange == math::Mat4::DepthRange::ZeroToOne,
         .independentBlend = capabilities.independentBlend,
         .depthResolves = capabilities.depthResolves,
