@@ -59,7 +59,7 @@ end
 
 function Seeking:exit()
     Seeking.super.exit(self)
-    audio.stopMusic(0.3)
+    audio.stopMusic({fadeOut = 0.3})
 end
 
 -- Plays the track of another format on from the place of the one that plays.

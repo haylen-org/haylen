@@ -71,17 +71,17 @@ TEST_F(AudioTest, PlaysSoundsFromLua) {
     EXPECT_NE(fixture.lua("voice:stop({fade = 1})").find("Unknown option \"fade\"."), std::string::npos);
     EXPECT_EQ(fixture.lua("local varied = audio.play(hit, {pitch = 1, pitchVariation = 0.2}) local p = varied.pitch varied:stop() return tostring(p >= 0.8 and p <= 1.2) .. ' ' .. voice.pitch"), "true 1.5");
     fixture.runLua("voice:pause() voice:resume() voice.volume = 1 voice.pitch = 1 voice.pan = 0 voice.position = m.vec2(0, 0)");
-    fixture.runLua("voice:stop() second = audio.play(hit) audio.stopAll(0.1)");
+    fixture.runLua("voice:stop() second = audio.play(hit) audio.stopAll({fadeOut = 0.1})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("voice.volume = 0.25 voice:pause() return string.format('%s %.1f %s', tostring(voice.active), voice.volume, tostring(voice.paused))"), "false 0.0 false");
 
     fixture.runLua("music = audio.playMusic(theme, {volume = 0.8, fade = 0, loop = false, bus = 'music', startAt = 0.01}) music.cursor = 0.02 music:pause()");
     EXPECT_EQ(fixture.lua("return tostring(audio.music() == theme) .. ' ' .. tostring(music.paused) .. ' ' .. tostring(audio.playMusic(theme) == music)"), "true true true");
-    fixture.runLua("audio.stopMusic(0)");
+    fixture.runLua("audio.stopMusic({fadeOut = 0})");
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return audio.music()"), "nil");
 
-    fixture.runLua("audio.addBus('steps', {parent = 'sfx'}) audio.addBus('voices') audio.setBusVolume('steps', 0.3, 0.5) audio.setBusMuted('voices', true)");
+    fixture.runLua("audio.addBus('steps', {parent = 'sfx'}) audio.addBus('voices') audio.setBusVolume('steps', 0.3, {fade = 0.5}) audio.setBusMuted('voices', true)");
     EXPECT_EQ(fixture.lua("return audio.busVolume('steps') > 0.29 and audio.busMuted('voices') and #audio.buses() == 7"), "true");
     fixture.runLua("audio.setListener({position = {5, 6, 0}, velocity = {1, 0, 0}}) audio.setSpatialization({space = 'plane', minDistance = 10, maxDistance = 20})");
     EXPECT_EQ(fixture.lua("local listener = audio.listener() return listener.position.x .. ',' .. listener.position.y .. ' ' .. listener.velocity.x .. ' ' .. listener.forward.z .. ' ' .. listener.up.y"), "5.0,6.0 1.0 -1.0 1.0");

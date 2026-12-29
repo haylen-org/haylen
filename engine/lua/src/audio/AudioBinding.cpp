@@ -536,8 +536,17 @@ int AudioBinding::seedVariation(lua_State* L) {
     return 0;
 }
 
+float AudioBinding::readFade(lua_State* L, int index, std::span<const std::string_view, 1> field, float fallback) {
+    float seconds = fallback;
+    if (const std::optional<lua::Options> fields = lua::Options::find(L, index, {lua::Table::FieldNames(field)})) {
+        fields->read(field.front().data(), seconds);
+    }
+
+    return seconds;
+}
+
 int AudioBinding::stopAll(lua_State* L) {
-    getClient(L).stopAll(lua::Converter<float>::readOr(L, 1, 0.0));
+    getClient(L).stopAll(readFade(L, 1, kStopFields, 0.0F));
     return 0;
 }
 
@@ -584,7 +593,7 @@ int AudioBinding::playMusic(lua_State* L) {
 }
 
 int AudioBinding::stopMusic(lua_State* L) {
-    getClient(L).stopMusic(lua::Converter<float>::readOr(L, 1, 1.0));
+    getClient(L).stopMusic(readFade(L, 1, kStopFields, 1.0F));
     return 0;
 }
 
@@ -638,7 +647,7 @@ int AudioBinding::removeBus(lua_State* L) {
 }
 
 int AudioBinding::setBusVolume(lua_State* L) {
-    getClient(L).setBusVolume(lua::Stack::read<AudioBus>(L, 1).handle, lua::Stack::read<float>(L, 2), lua::Converter<float>::readOr(L, 3, 0.0));
+    getClient(L).setBusVolume(lua::Stack::read<AudioBus>(L, 1).handle, lua::Stack::read<float>(L, 2), readFade(L, 3, kBusVolumeFields, 0.0F));
     return 0;
 }
 
@@ -1306,12 +1315,7 @@ int AudioBinding::getVoiceEffects(lua_State* L) {
 // Stops a voice with `voice:stop({fadeOut})`, at once or over `fadeOut` seconds.
 int AudioBinding::stopVoice(lua_State* L) {
     const HaylenHandle voice = checkVoice(L);
-    float fadeOut = 0.0F;
-    if (const std::optional<lua::Options> fields = lua::Options::find(L, 2, {kStopFields})) {
-        fields->read("fadeOut", fadeOut);
-    }
-
-    getClient(L).stop(voice, fadeOut);
+    getClient(L).stop(voice, readFade(L, 2, kStopFields, 0.0F));
     return 0;
 }
 

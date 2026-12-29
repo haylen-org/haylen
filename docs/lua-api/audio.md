@@ -207,14 +207,14 @@ audio.play(click, {bus = 'ui', processMode = 'always', effects = {audio.newEffec
 audio.play(fire, {loop = true, position = {2, 0, -5}, cone = {innerAngle = math.pi / 2, outerAngle = math.pi, outerGain = 0.3}})
 ```
 
-#### audio.stopAll(fadeOut)
+#### audio.stopAll(options)
 
-Stops every voice, music included. It fades them out over `fadeOut` seconds, `0` by default.
+Stops every voice, music included. The option `fadeOut` fades them out over that many seconds, `0` by default.
 
 ```lua
 local audio = require('haylen.audio')
 
-audio.stopAll(0.3)
+audio.stopAll({fadeOut = 0.3})
 ```
 
 #### audio.pauseAll()
@@ -368,15 +368,15 @@ music:pause()
 music:resume()
 ```
 
-#### audio.stopMusic(fadeOut)
+#### audio.stopMusic(options)
 
-Stops the music track. It fades the track out over `fadeOut` seconds, `1` by default, and `0` stops it at once.
+Stops the music track. The option `fadeOut` fades the track out over that many seconds, `1` by default, and `0` stops it at once.
 
 ```lua
 local audio = require('haylen.audio')
 
 audio.stopMusic()
-audio.stopMusic(0)
+audio.stopMusic({fadeOut = 0})
 ```
 
 #### audio.music()
@@ -436,15 +436,15 @@ audio.addBus('radio', {parent = 'sfx'})
 audio.removeBus('radio')
 ```
 
-#### audio.setBusVolume(bus, volume, fade)
+#### audio.setBusVolume(bus, volume, options)
 
-Changes the volume of a bus. It fades over `fade` seconds, `0` by default. A negative volume becomes `0`. A volume that is not finite raises `Audio needs a finite bus volume.`.
+Changes the volume of a bus. The option `fade` fades to it over that many seconds, `0` by default. A negative volume becomes `0`. A volume that is not finite raises `Audio needs a finite bus volume.`.
 
 ```lua
 local audio = require('haylen.audio')
 
 audio.setBusVolume('music', 0.5)
-audio.setBusVolume('master', 0, 1.5)
+audio.setBusVolume('master', 0, {fade = 1.5})
 ```
 
 #### audio.busVolume(bus)

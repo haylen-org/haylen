@@ -17,7 +17,7 @@ local kPaused = '#30FF8A84'
 local kInset = 16
 -- The pieces of the curve where a stop cuts a fade in short and the two fades multiply.
 local kCurveSteps = 8
-local kCode = "local music = audio.playMusic(track, {fade = 2, loop = true, volume = 0.8, startAt = 0, loopStart = 4})\nmusic:pause()\nmusic:resume()\nmusic.cursor = music.cursor + 10\naudio.stopMusic(2)\naudio.music() == track"
+local kCode = "local music = audio.playMusic(track, {fade = 2, loop = true, volume = 0.8, startAt = 0, loopStart = 4})\nmusic:pause()\nmusic:resume()\nmusic.cursor = music.cursor + 10\naudio.stopMusic({fadeOut = 2})\naudio.music() == track"
 
 function Music:enter()
     self.fade, self.loop, self.volume, self.startAt, self.loopStart = 2, true, 0.8, 0, 0
@@ -53,7 +53,7 @@ end
 
 function Music:exit()
     Music.super.exit(self)
-    audio.stopMusic(0.3)
+    audio.stopMusic({fadeOut = 0.3})
 end
 
 function Music:current()
@@ -122,7 +122,7 @@ function Music:seek(seconds)
 end
 
 function Music:stop()
-    audio.stopMusic(self.fade)
+    audio.stopMusic({fadeOut = self.fade})
     self:endCurrent(self.fade)
 end
 

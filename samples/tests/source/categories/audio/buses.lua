@@ -13,7 +13,7 @@ local Buses = haylen.class('Buses', AudioTest)
 
 Buses.code = [[
 audio.addBus('footsteps', {parent = 'sfx', owner = self})
-audio.setBusVolume('music', 0.6, 0.1)
+audio.setBusVolume('music', 0.6, {fade = 0.1})
 audio.setBusMuted('ambience', true)
 audio.setBusProcessMode('ui', 'always')  -- Plays on while haylen.setPaused(true) holds the game.
 audio.play(step, {bus = 'footsteps', volume = 0.7, pitchVariation = 0.05})
@@ -73,7 +73,7 @@ function Buses:enter()
                 ui.label{text = bus.parent and 'Under "' .. bus.parent .. '"' or 'The root of the tree', color = 'textMuted', font = 'caption'},
             },
             ui.row{gap = 12,
-                ui.slider{id = bus.name .. 'Volume', focusDown = bus.name .. 'Muted', accessibilityLabel = 'Volume of the bus "' .. bus.name .. '"', grow = 1, min = 0, max = 1, step = 0.05, value = audio.busVolume(bus.name), showValue = true, onChange = function(event) audio.setBusVolume(bus.name, event.value, 0.1) end},
+                ui.slider{id = bus.name .. 'Volume', focusDown = bus.name .. 'Muted', accessibilityLabel = 'Volume of the bus "' .. bus.name .. '"', grow = 1, min = 0, max = 1, step = 0.05, value = audio.busVolume(bus.name), showValue = true, onChange = function(event) audio.setBusVolume(bus.name, event.value, {fade = 0.1}) end},
                 ui.checkbox{id = bus.name .. 'Muted', focusUp = bus.name .. 'Volume', focusDown = bus.name .. 'Mode', text = 'Mute', onChange = function(event) audio.setBusMuted(bus.name, event.checked) end},
             },
             ui.combo{id = bus.name .. 'Mode', focusUp = bus.name .. 'Muted', accessibilityLabel = 'Mode of the bus "' .. bus.name .. '"', items = kModes, selected = audio.busProcessMode(bus.name), onChange = function(event) audio.setBusProcessMode(bus.name, event.value) end},
@@ -91,7 +91,7 @@ function Buses:exit()
         audio.setBusProcessMode(bus.name, bus.mode)
     end
     self.fire:stop({fadeOut = 0.3})
-    audio.stopMusic(0.3)
+    audio.stopMusic({fadeOut = 0.3})
 end
 
 function Buses:readStats()

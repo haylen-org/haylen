@@ -484,7 +484,7 @@ audio.setBusVolume('music', 0.5)
 audio.setBusMuted('ui', true)
 
 -- Fades the whole mix out over a second and a half.
-audio.setBusVolume('master', 0, 1.5)
+audio.setBusVolume('master', 0, {fade = 1.5})
 ```
 
 A volume without a fade and a mute glide over 10 milliseconds, so a slider never crackles. A bus that plays nothing takes them at once. A bus never cuts the peaks of what it mixes, at any volume, so the [limiter](#loudness-and-latency) on `master` always hears the whole wave.
@@ -522,7 +522,7 @@ music:resume()
 - A call for the track that already plays keeps it going on the same voice, paused or not, and only changes its volume. So a scene can call `playMusic` in its `enter` hook, and the music never restarts when the player comes back to the scene.
 - A paused track that the next one replaces stops without sounding again, and the next track plays.
 - A track that cannot play raises an error and leaves the current track playing.
-- The function `audio.stopMusic(fadeOut)` fades the track out over 1 second by default, and `audio.stopMusic(0)` stops it at once.
+- The function `audio.stopMusic({fadeOut = 0.5})` fades the track out over that many seconds, over 1 second by default, and a `fadeOut` of `0` stops it at once.
 - The function `audio.music()` returns the sound that plays or is paused, or `nil`. A track stopped through its voice counts as over.
 - The music voice is the last one that the voice limit stops.
 

@@ -86,7 +86,7 @@ function Player.load(startAt)
         end
         Player.loading = false
         -- The mixer keeps the voice of a track that plays already, so it ends first and the song starts where the player asks, with its new repeat.
-        audio.stopMusic(0.25)
+        audio.stopMusic({fadeOut = 0.25})
         Player.voice = audio.playMusic(sound, {loop = Player.loops(), fade = 0.25, startAt = startAt or 0})
         Player.voiceTrack = track
         if not Player.playing then

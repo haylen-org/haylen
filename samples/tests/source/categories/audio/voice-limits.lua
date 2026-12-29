@@ -57,7 +57,7 @@ function VoiceLimits:exit()
     VoiceLimits.super.exit(self)
     self:setFlicker(false)
     audio.setLimit(self.coin, {})
-    audio.stopAll(0.1)
+    audio.stopAll({fadeOut = 0.1})
 end
 
 function VoiceLimits:applyLimit()

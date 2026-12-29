@@ -67,7 +67,7 @@ function Effects:exit()
     Effects.super.exit(self)
     self:detach()
     self:stopVoice()
-    audio.stopMusic(0.3)
+    audio.stopMusic({fadeOut = 0.3})
 end
 
 function Effects:stopVoice()
@@ -83,7 +83,7 @@ function Effects:start()
         self:stopVoice()
         audio.playMusic(sounds.track(sounds.tracks[2].path), {fade = 0.5, volume = 0.8})
     else
-        audio.stopMusic(0.5)
+        audio.stopMusic({fadeOut = 0.5})
         self.voice = audio.play(sounds.get('audio/generated/pluck-loop.wav'), {loop = true, volume = 0.8})
     end
 end

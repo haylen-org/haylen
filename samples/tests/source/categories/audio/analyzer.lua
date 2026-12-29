@@ -51,7 +51,7 @@ end
 function Analyzer:exit()
     Analyzer.super.exit(self)
     audio.removeBusEffect(self.bus, self.analyzer)
-    audio.stopMusic(0.3)
+    audio.stopMusic({fadeOut = 0.3})
 end
 
 function Analyzer:play(id)

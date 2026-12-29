@@ -68,10 +68,11 @@ TEST_F(MixerTest, RefusesFadesThatAreNotSeconds) {
     const auto fixture = makeEngine();
     fixture->runLua("voice = audio.play(hit, {loop = true})");
     const std::string message = "Audio needs a fade from 0 to 86400 seconds.";
-    for (const std::string call : {"voice:stop({fadeOut = math.huge})", "voice:stop({fadeOut = -1})", "audio.stopAll(0 / 0)", "audio.stopMusic(1e30)", "audio.setBusVolume('sfx', 1, 0 / 0)", "audio.play(hit, {fadeIn = 1e30})", "audio.playMusic(hit, {fade = math.huge})"}) {
+    for (const std::string call : {"voice:stop({fadeOut = math.huge})", "voice:stop({fadeOut = -1})", "audio.stopAll({fadeOut = 0 / 0})", "audio.stopMusic({fadeOut = 1e30})", "audio.setBusVolume('sfx', 1, {fade = 0 / 0})", "audio.play(hit, {fadeIn = 1e30})", "audio.playMusic(hit, {fade = math.huge})"}) {
         EXPECT_NE(fixture->lua(call).find(message), std::string::npos) << call;
     }
 
+    EXPECT_NE(fixture->lua("audio.stopMusic({fade = 1})").find("Unknown option \"fade\"."), std::string::npos);
     EXPECT_EQ(fixture->lua("return voice.active"), "true");
     fixture->runLua("voice:stop({fadeOut = 86400})");
     EXPECT_EQ(fixture->lua("return voice.active"), "false");

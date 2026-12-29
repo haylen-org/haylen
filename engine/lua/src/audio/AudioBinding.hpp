@@ -101,6 +101,7 @@ class AudioBinding final {
     static constexpr std::array<std::string_view, 4> kConeFields{"innerAngle", "outerAngle", "outerGain", "outerHighGain"};
     static constexpr std::array<std::string_view, 2> kBusFields{"parent", "owner"};
     static constexpr std::array<std::string_view, 1> kStopFields{"fadeOut"};
+    static constexpr std::array<std::string_view, 1> kBusVolumeFields{"fade"};
     static constexpr std::array<std::string_view, 2> kOcclusionFields{"direct", "reverb"};
 
     // The effects of a chain that the mixer writes, and the failure of a write, which the call raises once the mixer returns.
@@ -168,6 +169,9 @@ class AudioBinding final {
     static int setLimit(lua_State* L);
     static int limit(lua_State* L);
     static int seedVariation(lua_State* L);
+    // Reads the seconds of the one option that a call takes, which an absent table leaves at the fallback.
+    [[nodiscard]] static float readFade(lua_State* L, int index, std::span<const std::string_view, 1> field, float fallback);
+
     static int stopAll(lua_State* L);
     static int voiceCount(lua_State* L);
     static int pauseAll(lua_State* L);

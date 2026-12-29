@@ -104,7 +104,7 @@ end
 function Lifecycle:exit()
     Lifecycle.super.exit(self)
     haylen.setLifecycle(self.saved)
-    audio.stopMusic(0.3)
+    audio.stopMusic({fadeOut = 0.3})
 end
 
 function Lifecycle:update(dt)

@@ -113,7 +113,7 @@ function Engine:enter()
 end
 
 function Engine:exit()
-    audio.stopMusic(0.3)
+    audio.stopMusic({fadeOut = 0.3})
     settings.restore(self.snapshot)
     Engine.super.exit(self)
 end
