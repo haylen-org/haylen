@@ -117,10 +117,10 @@ sign:setStyle({size = 40, color = '#FFF0473E'})
 
 The `anchor` is the point of the block of the text that lies at the origin of its transform. The style takes no anchor, rotation, scale or pixel snap, since the anchor and the transform of the text do their work.
 
-A [rich text](../graphics/text.md#markup) of `graphics2d.newRichText` takes the place of the text and its style, with its colors, images, links, effects and typewriter. The app updates it as it does in 2D, and one rich text may show in the world and in 2D at once.
+A [rich text](../graphics/text.md#markup) of `text.newRichText` takes the place of the text and its style, with its colors, images, links, effects and typewriter. The app updates it as it does in 2D, and one rich text may show in the world and in 2D at once.
 
 ```lua
-local words = graphics2d.newRichText('[b][gradient=#FFFFE9A8,#FFFFC93C]Harbor[/gradient][/b] [wave]opens[/wave]', {size = 40})
+local words = text.newRichText('[b][gradient=#FFFFE9A8,#FFFFC93C]Harbor[/gradient][/b] [wave]opens[/wave]', {size = 40})
 world:addText({richText = words, transform = m.compose({0, 2.3, -0.89})})
 
 function Scene:update(dt)

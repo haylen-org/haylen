@@ -1,6 +1,7 @@
 -- Outlines and small text: outlines wide enough to reach the letters beside them, at every size from 10 to 96, in plain and rich text and over a shadow, where every outline must stay under every letter. Beside them, small text drifts slowly, once at its exact place and once with the style option "pixelSnap", which keeps its strokes on whole pixels.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -16,7 +17,7 @@ OutlinesSmallText.code = [[
 local family = graphics.newFontFamily({regular = assets.font('text/fonts/fira-sans-regular.otf')})
 graphics2d.drawText(family, 'WAVE Ty fall 17', x, y, {size = 36, outlineWidth = 5, outlineColor = '#FF203070'})
 graphics2d.drawText(family, 'Size 11: Wood 12, Stone 4', x, y, {size = 11, pixelSnap = true})
-local rich = graphics2d.newRichText('[outline=7 color=#FF6A1830]Rich WAVE[/outline]', {family = family, size = 48})]]
+local rich = text.newRichText('[outline=7 color=#FF6A1830]Rich WAVE[/outline]', {family = family, size = 48})]]
 
 function OutlinesSmallText:init(entry)
     OutlinesSmallText.super.init(self, entry)
@@ -46,7 +47,7 @@ end
 -- The rich text takes its outline from its markup, so it follows the slider, and its glow reaches past the outline, so it shows around it.
 function OutlinesSmallText:refresh()
     local outline = math.floor(48 * self.reach + 0.5)
-    self.rich = graphics2d.newRichText(string.format('[outline=%d color=#FF6A1830][glow=%d color=#C0FFC040]Rich WAVE[/glow][/outline]', outline, outline + 12), {family = self.family, size = 48, color = '#FFFFF0D0'})
+    self.rich = text.newRichText(string.format('[outline=%d color=#FF6A1830][glow=%d color=#C0FFC040]Rich WAVE[/glow][/outline]', outline, outline + 12), {family = self.family, size = 48, color = '#FFFFF0D0'})
 end
 
 function OutlinesSmallText:update(dt)
@@ -95,7 +96,7 @@ function OutlinesSmallText:draw(area)
     TextTest.fill(OutlinesSmallText.backdrop)
     local right = layout.width * 0.52
     self:outlines(layout.height)
-    self.rich:draw(right, 0)
+    graphics2d.drawRichText(self.rich, right, 0)
     TextTest.label('Rich text with an outline and a glow', right, 76)
     local top = 150
     self:smallText(right, top, layout.width - right, layout.height - top)

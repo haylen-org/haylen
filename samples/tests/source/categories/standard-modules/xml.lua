@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local xml = require('xml')
 
 local Test = require('harness.test')
@@ -103,7 +104,7 @@ function Xml:draw(area)
         local x, y, size = left + shape.x * scale, margin + shape.y * scale, shape.size * scale
         graphics2d.draw(self.cove, x, y, {source = {Xml.cells[shape.name] * 256, 0, 256, 256}, width = size, height = size, pivotX = 0.5, pivotY = 1, layer = 3})
         local name = shape.name:sub(1, 1):upper() .. shape.name:sub(2)
-        local labelWidth = graphics2d.measureText(nil, name, {size = 16}) + 20
+        local labelWidth = text.measure(nil, name, {size = 16}) + 20
         graphics2d.drawShape({x - labelWidth / 2, y + 4, labelWidth, 24}, {radius = 12, color = '#D91E1B33', layer = 4})
         graphics2d.drawText(nil, name, x, y + 16, {size = 16, color = Test.ink, anchor = {0.5, 0.5}, layer = 5})
     end

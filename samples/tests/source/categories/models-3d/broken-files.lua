@@ -3,6 +3,7 @@ local gltf = require('haylen.gltf')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Model = require('categories.models-3d.model')
@@ -163,7 +164,7 @@ function BrokenFiles:draw(area)
     local stage = self.stage
     local margin, padding = BrokenFiles.margin, BrokenFiles.padding
     local width = stage.width - margin * 2
-    local _, height = graphics2d.measureText(nil, self.failure, {size = BrokenFiles.textSize, maxWidth = width - padding * 2})
+    local _, height = text.measure(nil, self.failure, {size = BrokenFiles.textSize, maxWidth = width - padding * 2})
     graphics2d.drawShape({stage.x + margin, stage.y + margin, width, height + padding * 2}, {kind = 'rectangle', radius = 10, color = '#E0301820', borderWidth = 2, borderColor = Test.red, layer = 40})
     graphics2d.drawText(nil, self.failure, stage.x + margin + padding, stage.y + margin + padding, {size = BrokenFiles.textSize, maxWidth = width - padding * 2, color = Test.ink, layer = 41})
 end

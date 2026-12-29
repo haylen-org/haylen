@@ -42,6 +42,9 @@ class Graphics2DBinding final {
   public:
     static void install(lua_State* L);
 
+    // The function `measure` of `haylen.text`, whose style is the one of `drawText` with its draw order, so one table measures and draws.
+    static int measureText(lua_State* L);
+
     [[nodiscard]] static haylen::graphics2d::Renderer2D::CanvasOptions readCanvasOptions(lua_State* L, int index);
 
   private:
@@ -125,7 +128,6 @@ class Graphics2DBinding final {
     static int drawMesh(lua_State* L);
     static int drawText(lua_State* L);
     static int drawTextOnPath(lua_State* L);
-    static int measureText(lua_State* L);
     static int drawNineSlice(lua_State* L);
     static int drawLight(lua_State* L);
     static int drawOccluder(lua_State* L);
@@ -155,7 +157,6 @@ class Graphics2DBinding final {
     static void pushPostProcess(lua_State* L, const haylen::graphics2d::PostProcess2D& process);
     static int lightTexture(lua_State* L);
     static int hdrLighting(lua_State* L);
-    static int defaultFont(lua_State* L);
 
     // The sprite, the texture and the font of the `sprite2d`, `frame2d` and `text2d` components of 2D nodes, which `Graphics2DPlugin` sets.
     static int componentSprite(lua_State* L);

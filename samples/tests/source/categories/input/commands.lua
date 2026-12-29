@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -159,10 +160,10 @@ function Commands:drawStep(step, x, y, size, lit, layer)
         graphics2d.drawPolygon(points, prompts.ink, {layer = layer + 1})
         return size
     end
-    local text = step:sub(1, 1):upper() .. step:sub(2)
-    local width = graphics2d.measureText(prompts.font(), text, {size = size * 0.5}) + size * 0.8
+    local content = step:sub(1, 1):upper() .. step:sub(2)
+    local width = text.measure(prompts.font(), content, {size = size * 0.5}) + size * 0.8
     graphics2d.drawShape({x, y - radius, width, size}, {radius = radius, color = prompts.faceColors[kFaces[step]], borderWidth = lit and 4 or 2, borderColor = lit and '#FFFFFFFF' or prompts.ink, layer = layer})
-    graphics2d.drawText(prompts.font(), text, x + width / 2, y, {size = size * 0.5, color = '#FFFFFFFF', anchor = {0.5, 0.5}, outlineWidth = 2, outlineColor = prompts.ink, layer = layer + 1})
+    graphics2d.drawText(prompts.font(), content, x + width / 2, y, {size = size * 0.5, color = '#FFFFFFFF', anchor = {0.5, 0.5}, outlineWidth = 2, outlineColor = prompts.ink, layer = layer + 1})
     return width
 end
 

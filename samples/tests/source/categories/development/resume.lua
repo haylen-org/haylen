@@ -3,6 +3,7 @@ local debugging = require('haylen.debug')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local DevelopmentTest = require('categories.development.development-test')
@@ -56,7 +57,7 @@ function Resume:draw(area)
     graphics2d.drawText(nil, string.format('%d', self.frames), left + 40, top + 62, {size = 64, color = Test.ink})
 
     local badge = self.armed and 'Armed, the update raises until a fix is saved' or 'Not armed'
-    local badgeWidth = graphics2d.measureText(nil, badge, {size = 22}) + 48
+    local badgeWidth = text.measure(nil, badge, {size = 22}) + 48
     local color = self.armed and Test.red or Test.green
     graphics2d.drawShape({left + width - 40 - badgeWidth, top + 40, badgeWidth, 44}, {radius = 22, color = m.color(color):withAlpha(0.18), borderWidth = 2, borderColor = color})
     graphics2d.drawText(nil, badge, left + width - 40 - badgeWidth / 2, top + 62, {size = 22, color = color, anchor = {0.5, 0.5}})

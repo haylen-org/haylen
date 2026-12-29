@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 local window = require('haylen.window')
@@ -58,7 +59,7 @@ function CustomGui:draw(area)
         self.clicks, self.volume, self.name.text, self.name.caret = 0, 0.6, '', 0
     end
     self.sound = gui:checkbox('sound', {left, top + 110, 400, 56}, 'Sound effects', self.sound)
-    local _, textHeight = graphics2d.measureText(nil, 'Volume', {size = Immediate.size})
+    local _, textHeight = text.measure(nil, 'Volume', {size = Immediate.size})
     gui:label('Volume', left, top + 228 - textHeight / 2)
     self.volume = gui:slider('volume', {left + 130, top + 200, 330, 56}, self.volume, 0, 1)
     gui:label(string.format('%d%%', math.floor(self.volume * 100 + 0.5)), left + 490, top + 228 - textHeight / 2, Immediate.colors.muted)

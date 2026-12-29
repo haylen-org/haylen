@@ -86,7 +86,7 @@ TEST_F(Billboard3DTest, ShowsTexts) {
 
     fixture.runLua("wide = text.worldSize.x text:setStyle({size = 25}) text.text = 'Pier'");
     EXPECT_EQ(lua("return tostring(text.worldSize.x < wide / 2) .. ' ' .. text.text"), "true Pier");
-    fixture.runLua("rich = require('haylen.graphics2d').newRichText('[b]Dock[/b]', {size = 20}) text.richText = rich text.font = graphics.fontFamily('monospace')");
+    fixture.runLua("rich = require('haylen.text').newRichText('[b]Dock[/b]', {size = 20}) text.richText = rich text.font = graphics.fontFamily('monospace')");
     EXPECT_EQ(lua("return tostring(text.richText == rich) .. ' ' .. tostring(text.font == graphics.fontFamily('monospace'))"), "true true");
     EXPECT_EQ(draw(), "1");
 

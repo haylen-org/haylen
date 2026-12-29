@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Meadow = require('categories.animation-2d.meadow')
@@ -149,7 +150,7 @@ function Remap:draw(area)
     graphics2d.drawShape({self.x - 56, self.y - 12, 112, 24}, {kind = 'ellipse', color = '#55203018', softness = 10})
     graphics2d.draw(self.walker, self.x, self.y - lift, {source = {frame % 8 * 256, frame // 8 * 256, 256, 256}, width = kHeroSize, height = kHeroSize, pivotY = kFeet, flipHorizontal = self.facing < 0, flash = dashing and '#55FFC93C' or nil, layer = 1})
     local title = 'Move, jump and dash with your bindings'
-    local titleWidth = graphics2d.measureText(prompts.font(), title, {size = 26})
+    local titleWidth = text.measure(prompts.font(), title, {size = 26})
     graphics2d.drawShape({area.width / 2 - titleWidth / 2 - 24, 20, titleWidth + 48, 48}, {radius = 24, color = '#E6151A2A', layer = 2})
     graphics2d.drawText(prompts.font(), title, area.width / 2, 44, {size = 26, anchor = {0.5, 0.5}, layer = 3})
 

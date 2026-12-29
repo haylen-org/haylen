@@ -1,6 +1,7 @@
 -- Font families: rich text picks the face of each run from its style. Crimson Text has real bold, italic and bold italic faces and Space Mono for code, while Lilita One and the bitmap Haylen Pixel have one face, so their bold and italic are synthesized. Plain text underlines and strikes itself through its style too.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -10,7 +11,7 @@ local Families = haylen.class('Families', TextTest)
 
 Families.code = [[
 local family = graphics.newFontFamily({regular = serif, bold = serifBold, italic = serifItalic, mono = mono})
-local line = graphics2d.newRichText('Regular [b]Bold[/b] [i]Italic[/i] [code]mono()[/code]', {family = family, size = 44})
+local line = text.newRichText('Regular [b]Bold[/b] [i]Italic[/i] [code]mono()[/code]', {family = family, size = 44})
 local face = family:select({italic = true})
 graphics2d.drawText(family, 'Read the map carefully', x, y, {size = 36, underline = true})
 graphics2d.drawText(family, 'Old price 120 coins', x, y, {size = 36, strike = true})]]
@@ -71,8 +72,8 @@ function Families:resize(area)
         if index == #self.rows then
             lineSize, paragraphSize = self:pixelSize(self.pixel, lineSize), self:pixelSize(self.pixel, paragraphSize)
         end
-        row.line = graphics2d.newRichText(Families.markup, {family = row.family, size = lineSize, color = Test.ink})
-        row.text = graphics2d.newRichText(Families.paragraph, {family = row.family, size = paragraphSize, maxWidth = width, color = Test.ink})
+        row.line = text.newRichText(Families.markup, {family = row.family, size = lineSize, color = Test.ink})
+        row.text = text.newRichText(Families.paragraph, {family = row.family, size = paragraphSize, maxWidth = width, color = Test.ink})
     end
 end
 
@@ -96,9 +97,9 @@ function Families:draw(area)
         if index == #self.rows then
             x, top = self:onPixel(0, top)
         end
-        row.line:draw(x, top)
+        graphics2d.drawRichText(row.line, x, top)
         local _, lineHeight = row.line:size()
-        row.text:draw(x, top + lineHeight + 10)
+        graphics2d.drawRichText(row.text, x, top + lineHeight + 10)
         y = y + heights[index] + gap
     end
 

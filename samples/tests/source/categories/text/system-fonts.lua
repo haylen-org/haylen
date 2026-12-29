@@ -2,6 +2,7 @@
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local TextTest = require('categories.text.text-test')
@@ -9,8 +10,8 @@ local TextTest = require('categories.text.text-test')
 local SystemFonts = haylen.class('SystemFonts', TextTest)
 
 SystemFonts.code = [[
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
-local fixed = graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false})
+local family = graphics.newFontFamily({regular = text.defaultFont()})
+local fixed = graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false})
 graphics2d.drawText(family, '東京 서울 กรุงเทพ नमस्ते', x, y, {size = 40})
 graphics2d.drawText(fixed, '東京 서울 กรุงเทพ नमस्ते', x, y, {size = 40})
 local names = graphics.systemFonts()]]
@@ -26,8 +27,8 @@ SystemFonts.size = 40
 
 function SystemFonts:init(entry)
     SystemFonts.super.init(self, entry)
-    self.family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
-    self.fixed = graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false})
+    self.family = graphics.newFontFamily({regular = text.defaultFont()})
+    self.fixed = graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false})
     self.typed = '安娜 Ana'
 end
 

@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local profiler = require('haylen.debug')
+local text = require('haylen.text')
 local tiled = require('haylen.tiled')
 
 local Pointer = require('harness.pointer')
@@ -70,17 +71,17 @@ function MapTest.frameMap(bounds, options)
 end
 
 -- Draws a label in a dark pill with a light text, centered on `x` and with its bottom at `y` unless the options anchor it otherwise, the way the Tiled tests name things on their maps.
-function MapTest.pill(text, x, y, options)
+function MapTest.pill(content, x, y, options)
     options = options or {}
     local unit = graphics2d.canvasUnitSize()
     local size = (options.size or 20) * unit
-    local width, height = graphics2d.measureText(nil, text, {size = size})
+    local width, height = text.measure(nil, content, {size = size})
     local anchor = options.anchor or {0.5, 1}
     local padX, padY = 12 * unit, 5 * unit
     local left, top = x - (width + padX * 2) * anchor[1], y - (height + padY * 2) * anchor[2]
     local layer = options.layer or 9
     graphics2d.drawShape({left, top, width + padX * 2, height + padY * 2}, {radius = (height + padY * 2) / 2, color = options.fill or '#E61E1B33', borderWidth = 2 * unit, borderColor = options.border or '#FF3A4066', layer = layer})
-    graphics2d.drawText(nil, text, left + padX, top + padY, {size = size, color = options.color or '#FFF2F3FF', layer = layer + 1})
+    graphics2d.drawText(nil, content, left + padX, top + padY, {size = size, color = options.color or '#FFF2F3FF', layer = layer + 1})
 end
 
 -- Shows lines that change only now and then, such as the object under the pointer, in the `details` label of the panel.

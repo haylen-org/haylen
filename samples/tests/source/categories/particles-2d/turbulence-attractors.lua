@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local particles2d = require('haylen.particles2d')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local ParticleTest = require('categories.particles-2d.particle-test')
@@ -103,11 +104,11 @@ end
 -- Draws the coin counter at the cursor as a chip of the interface, whose coin covers the kill radius of the attractor, with the number of coins it caught.
 function TurbulenceAttractors:drawCounter()
     local x, y = self.cursorX, self.cursorY
-    local text = tostring(self.caught)
-    local width = graphics2d.measureText(nil, text, {size = 36}) + 112
+    local content = tostring(self.caught)
+    local width = text.measure(nil, content, {size = 36}) + 112
     graphics2d.drawShape({x - 46, y - 34, width, 68}, {radius = 34, color = '#E02F3352', borderWidth = 4, borderColor = '#FF15172A', layer = 4})
     graphics2d.draw(self.coinLook.texture, x, y, {source = self.coinLook.frames[1], width = 56, height = 56, layer = 5})
-    graphics2d.drawText(nil, text, x + 42, y, {size = 36, anchor = {0, 0.5}, color = '#FFFFE08A', outlineWidth = 3, layer = 5})
+    graphics2d.drawText(nil, content, x + 42, y, {size = 36, anchor = {0, 0.5}, color = '#FFFFE08A', outlineWidth = 3, layer = 5})
 end
 
 return TurbulenceAttractors

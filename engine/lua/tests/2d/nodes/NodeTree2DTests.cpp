@@ -154,8 +154,8 @@ TEST(Nodes2DTest, DrawsTheComponentsThatCodeChanges) {
         return tostring(graphics2d.sprite(sprite).flipHorizontal)
     )"), "true");
     // clang-format on
-    EXPECT_EQ(fixture.lua("label = tree:add({components = {text2d = {text = 'Score'}}}) graphics2d.setFont(label:component('text2d'), graphics2d.defaultFont()) return label:component('text2d'):get('text')"), "Score");
-    EXPECT_EQ(fixture.lua("local ok, message = pcall(graphics2d.setFont, near:component('sprite2d'), graphics2d.defaultFont()) return message:match('This call.*')"), "This call needs a component of the type \"text2d\".");
+    EXPECT_EQ(fixture.lua("label = tree:add({components = {text2d = {text = 'Score'}}}) graphics2d.setFont(label:component('text2d'), require('haylen.text').defaultFont()) return label:component('text2d'):get('text')"), "Score");
+    EXPECT_EQ(fixture.lua("local ok, message = pcall(graphics2d.setFont, near:component('sprite2d'), require('haylen.text').defaultFont()) return message:match('This call.*')"), "This call needs a component of the type \"text2d\".");
 
     // Particles play at their node from the emitter that code gives them, also those of a burst that comes before the first frame.
     fixture.runLua("sparks = tree:add({x = 300, components = {particles2d = {}}}) particles2d.setEmitter(sparks:component('particles2d'), {texture = graphics.whiteTexture(), rate = 600})");

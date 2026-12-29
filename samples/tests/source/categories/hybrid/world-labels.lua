@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Stage3D = require('harness.stage3d')
@@ -162,7 +163,7 @@ end
 -- A plate is a rounded box as wide as its text with a stem down to its point.
 function WorldLabels:drawPlate(label)
     local size = WorldLabels.textSize * label.scale
-    local width = graphics2d.measureText(nil, label.text, {size = size}) + size
+    local width = text.measure(nil, label.text, {size = size}) + size
     local height = size * 1.5
     local x, y = label.x, label.y - size * 0.6
     local color = label == self.focus and Test.warm or Test.accent

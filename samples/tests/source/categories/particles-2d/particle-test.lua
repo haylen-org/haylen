@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Pointer = require('harness.pointer')
 local Test = require('harness.test')
@@ -101,7 +102,7 @@ function ParticleTest.legend(lines)
     local area = graphics2d.canvasBounds()
     for index, line in ipairs(lines) do
         local x, y = area.x + 40, area.y + 40 + (index - 1) * 76
-        local width = graphics2d.measureText(nil, line.text, {size = 32}) + (line.color and 84 or 56)
+        local width = text.measure(nil, line.text, {size = 32}) + (line.color and 84 or 56)
         graphics2d.drawShape({x, y, width, 60}, {radius = 30, color = '#D02F3352', borderWidth = 3, borderColor = '#FF15172A', layer = 30})
         if line.color then
             graphics2d.drawCircle(x + 32, y + 30, 13, line.color, {layer = 31})

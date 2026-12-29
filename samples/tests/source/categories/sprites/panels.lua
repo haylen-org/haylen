@@ -1,6 +1,7 @@
 -- The panels that sprite tests lay their demonstrations out in: a landscape or a portrait layout of rounded cards with a title, captions centered under what they name and labels on dark pills that read over any picture.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 
@@ -51,13 +52,13 @@ function Panels.caption(text, x, y, options)
 end
 
 -- Draws a label on a dark pill centered at `x`, `y`, for names drawn over a picture.
-function Panels.pill(text, x, y, options)
+function Panels.pill(content, x, y, options)
     options = options or {}
     local size = options.size or 24
-    local width, height = graphics2d.measureText(nil, text, {size = size})
+    local width, height = text.measure(nil, content, {size = size})
     local layer = options.layer or 20
     graphics2d.drawShape({x - width / 2 - size * 0.6, y - height / 2 - size * 0.25, width + size * 1.2, height + size * 0.5}, {radius = height, color = options.fill or Panels.pillColor, layer = layer})
-    graphics2d.drawText(nil, text, x, y, {size = size, color = options.color or '#FFFFFFFF', anchor = {0.5, 0.5}, layer = layer + 1})
+    graphics2d.drawText(nil, content, x, y, {size = size, color = options.color or '#FFFFFFFF', anchor = {0.5, 0.5}, layer = layer + 1})
 end
 
 return Panels

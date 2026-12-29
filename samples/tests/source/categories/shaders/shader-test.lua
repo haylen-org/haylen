@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Pointer = require('harness.pointer')
 local Test = require('harness.test')
@@ -110,7 +111,7 @@ function ShaderTest:drawCard(cell, title, night)
     end
     graphics2d.popMask()
     graphics2d.drawShape(rect, {radius = 20, color = '#00000000', borderWidth = 3, borderColor = ShaderTest.ink, layer = 8})
-    local width = graphics2d.measureText(self:font(), title, {size = 26}) + 36
+    local width = text.measure(self:font(), title, {size = 26}) + 36
     local plate = {rect[1] + rect[3] / 2 - width / 2, rect[2] + rect[4] - 52, width, 40}
     graphics2d.drawShape(plate, {radius = 20, color = '#E62F3352', borderWidth = 2, borderColor = ShaderTest.ink, layer = 9})
     graphics2d.drawText(self:font(), title, rect[1] + rect[3] / 2, plate[2] + 20, {size = 26, anchor = {0.5, 0.5}, outlineWidth = 3, outlineColor = ShaderTest.ink, layer = 10})

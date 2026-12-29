@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local profiler = require('haylen.debug')
+local text = require('haylen.text')
 
 local Look = require('categories.physics-2d.look')
 local Test = require('harness.test')
@@ -55,14 +56,14 @@ function PhysicsTest:update(dt)
 end
 
 -- Draws a label on a plate at `x`, `y` of the world, which keeps its size on the screen at any zoom. The table `options` takes the `anchor` of the plate, `{0.5, 0.5}` by default, a text `color`, a `plate` color, the `size` in pixels of the screen and the `layer`.
-function PhysicsTest:label(text, x, y, options)
+function PhysicsTest:label(content, x, y, options)
     options = options or {}
     local unit = Look.pixel
     local style = self.labelText
     style.size = (options.size or PhysicsTest.labelSize) * unit
     style.color = options.color or '#FFFFFFFF'
     style.layer = (options.layer or 40) + 1
-    local width, height = graphics2d.measureText(self.labelFont, text, style)
+    local width, height = text.measure(self.labelFont, content, style)
     local plateWidth, plateHeight = width + style.size * 0.9, height + style.size * 0.35
     local anchor = options.anchor
     local left = x - plateWidth * (anchor and anchor[1] or 0.5)
@@ -72,7 +73,7 @@ function PhysicsTest:label(text, x, y, options)
     plate.radius, plate.borderWidth, plate.layer = math.min(plateHeight / 2, 10 * unit), 2 * unit, options.layer or 40
     plate.color = options.plate or PhysicsTest.plate
     graphics2d.drawShape(area, plate)
-    graphics2d.drawText(self.labelFont, text, left + plateWidth / 2, top + plateHeight / 2, style)
+    graphics2d.drawText(self.labelFont, content, left + plateWidth / 2, top + plateHeight / 2, style)
 end
 
 -- Draws a short text with the bold outline of the art at `x`, `y` of the world, such as the value written on a body, which keeps its size on the screen at any zoom. The table `options` takes the `anchor` of the text, `{0.5, 0.5}` by default, the `size` in pixels of the screen, a `color`, an `opacity` from 0 to 1 that fades white letters and their outline together, and the `layer`.

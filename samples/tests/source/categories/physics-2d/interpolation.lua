@@ -5,6 +5,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local physics2d = require('haylen.physics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Look = require('categories.physics-2d.look')
@@ -233,17 +234,17 @@ function Interpolation.blended(body)
 end
 
 -- Draws a call of the API in the monospace font of the code card, on a dark pill at `x`, `y` of the world, which keeps its size on the screen at any zoom.
-function Interpolation:codeTag(text, x, y)
+function Interpolation:codeTag(content, x, y)
     local unit = Look.pixel
     local style = self.codeText
     style.size = 16 * unit
-    local width, height = graphics2d.measureText(self.codeFont, text, style)
+    local width, height = text.measure(self.codeFont, content, style)
     local plateWidth, plateHeight = width + 22 * unit, height + 10 * unit
     local rect = self.codeRect
     rect[1], rect[2], rect[3], rect[4] = x - plateWidth / 2, y - plateHeight / 2, plateWidth, plateHeight
     self.codePlate.radius, self.codePlate.borderWidth = plateHeight / 2, 2 * unit
     graphics2d.drawShape(rect, self.codePlate)
-    graphics2d.drawText(self.codeFont, text, x, y, style)
+    graphics2d.drawText(self.codeFont, content, x, y, style)
 end
 
 function Interpolation:draw(area)

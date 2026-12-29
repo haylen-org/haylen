@@ -23,7 +23,7 @@ class Graphics2DTest : public ::testing::Test {
     }
 
     void SetUp() override {
-        fixture.runLua("graphics = require('haylen.graphics') graphics2d = require('haylen.graphics2d') m = require('haylen.math') assets = require('haylen.assets') hero = assets.texture('images/hero.png')");
+        fixture.runLua("graphics = require('haylen.graphics') graphics2d = require('haylen.graphics2d') text = require('haylen.text') m = require('haylen.math') assets = require('haylen.assets') hero = assets.texture('images/hero.png')");
     }
 
     std::string lua(const std::string& source) {
@@ -48,20 +48,20 @@ TEST_F(Graphics2DTest, PicksADebugViewOfTheCanvases) {
 }
 
 TEST_F(Graphics2DTest, MeasuresTextWithFonts) {
-    EXPECT_EQ(lua("local font = graphics2d.defaultFont() local w, h = font:measure('Hello', {size = 32}) return w > 0 and h == font:lineHeight(32)"), "true");
-    EXPECT_EQ(lua("local font = graphics2d.defaultFont() local l = font:layout('Hi\\nyou', {size = 20}) local w, h = font:measure('Hi\\nyou', {size = 20}) return #l.quads .. ' ' .. l.lineCount .. ' ' .. tostring(l.size.x == w and l.size.y == h) .. ' ' .. tostring(l.quads[1].size.x > 0 and l.quads[1].source.width > 0 and l.quads[4].position.y > l.quads[1].position.y)"), "5 2 true true");
-    EXPECT_EQ(lua("local font = graphics2d.defaultFont() return font:ascent(40) > 0 and font:ascent(40) < font:lineHeight(40) and font:ascent(40) == 2 * font:ascent(20)"), "true");
+    EXPECT_EQ(lua("local font = text.defaultFont() local w, h = font:measure('Hello', {size = 32}) return w > 0 and h == font:lineHeight(32)"), "true");
+    EXPECT_EQ(lua("local font = text.defaultFont() local l = font:layout('Hi\\nyou', {size = 20}) local w, h = font:measure('Hi\\nyou', {size = 20}) return #l.quads .. ' ' .. l.lineCount .. ' ' .. tostring(l.size.x == w and l.size.y == h) .. ' ' .. tostring(l.quads[1].size.x > 0 and l.quads[1].source.width > 0 and l.quads[4].position.y > l.quads[1].position.y)"), "5 2 true true");
+    EXPECT_EQ(lua("local font = text.defaultFont() return font:ascent(40) > 0 and font:ascent(40) < font:lineHeight(40) and font:ascent(40) == 2 * font:ascent(20)"), "true");
 
     // The capital H of the default font reaches 1456 of its 2048 units to the em above the baseline.
-    EXPECT_EQ(lua("local font = graphics2d.defaultFont() return math.floor(font:capHeight(2048) + 0.5) .. ' ' .. tostring(font:capHeight(40) < font:ascent(40))"), "1456 true");
-    EXPECT_EQ(lua("local w, h = graphics2d.measureText(nil, 'Hello', {size = 32}) return w > 0 and h > 0"), "true");
+    EXPECT_EQ(lua("local font = text.defaultFont() return math.floor(font:capHeight(2048) + 0.5) .. ' ' .. tostring(font:capHeight(40) < font:ascent(40))"), "1456 true");
+    EXPECT_EQ(lua("local w, h = text.measure(nil, 'Hello', {size = 32}) return w > 0 and h > 0"), "true");
 
-    // The style table of `drawText` also works for `measureText`, while a font only accepts the text style.
-    EXPECT_EQ(lua("local w = graphics2d.measureText(nil, 'Hello', {size = 32, layer = 2}) return w == graphics2d.measureText(nil, 'Hello', {size = 32})"), "true");
+    // The style table of `drawText` also works for `text.measure`, while a font only accepts the text style.
+    EXPECT_EQ(lua("local w = text.measure(nil, 'Hello', {size = 32, layer = 2}) return w == text.measure(nil, 'Hello', {size = 32})"), "true");
 
     // A scaled draw covers the block measured with the same scale.
-    EXPECT_EQ(lua("local w, h = graphics2d.measureText(nil, 'Hello', {size = 32}) local sw, sh = graphics2d.measureText(nil, 'Hello', {size = 32, scale = {2, 3}}) return tostring(sw == 2 * w and sh == 3 * h)"), "true");
-    EXPECT_EQ(lua("local font = graphics2d.defaultFont() local w, h = font:measure('Hello', {size = 32}) local sw, sh = font:measure('Hello', {size = 32, scale = {2, 3}}) return tostring(sw == 2 * w and sh == 3 * h)"), "true");
+    EXPECT_EQ(lua("local w, h = text.measure(nil, 'Hello', {size = 32}) local sw, sh = text.measure(nil, 'Hello', {size = 32, scale = {2, 3}}) return tostring(sw == 2 * w and sh == 3 * h)"), "true");
+    EXPECT_EQ(lua("local font = text.defaultFont() local w, h = font:measure('Hello', {size = 32}) local sw, sh = font:measure('Hello', {size = 32, scale = {2, 3}}) return tostring(sw == 2 * w and sh == 3 * h)"), "true");
     EXPECT_EQ(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hello', 0, 0, {size = 32, scale = {2, 0.5}, layer = 1})"), "nil");
 
     // The lines under and through plain text draw after its glyphs, one for each.
@@ -71,7 +71,7 @@ TEST_F(Graphics2DTest, MeasuresTextWithFonts) {
     EXPECT_EQ(std::stoi(lua("return graphics2d.stats().instances")), bare + 2);
     EXPECT_EQ(render("local camera = graphics2d.newCamera() camera.zoom = {1.5, 1.5} graphics2d.beginWorld(camera) graphics2d.drawText(nil, 'Small', 0.3, 0.6, {size = 9, pixelSnap = true})"), "nil");
     EXPECT_NE(render("graphics2d.beginScreen() graphics2d.drawText(nil, 'Hello', 0, 0, {scale = 'wide'})").find("The option \"scale\" of \"drawText\""), std::string::npos);
-    EXPECT_NE(lua("graphics2d.defaultFont():measure('Hello', {layer = 2})").find("Unknown option \"layer\""), std::string::npos);
+    EXPECT_NE(lua("text.defaultFont():measure('Hello', {layer = 2})").find("Unknown option \"layer\""), std::string::npos);
 }
 
 // A text path follows points, a path or a spline with its alignment, offset and distance, and plain and rich text draw along it with the style and the options of their straight draws.
@@ -426,7 +426,7 @@ TEST_F(Graphics2DTest, DrawsShapesTextMeshesAndLights) {
         graphics2d.popFade()
         graphics2d.popClip()
         graphics2d.beginScreen()
-        graphics2d.drawText(graphics2d.defaultFont(), 'UI', 0, 0)
+        graphics2d.drawText(text.defaultFont(), 'UI', 0, 0)
         local target = graphics.newRenderTarget(32, 32)
         graphics2d.beginTarget(target, graphics2d.newCamera(), {clear = '#00000000'})
         graphics2d.drawRect({0, 0, 4, 4}, '#FFFFFF')
@@ -532,7 +532,7 @@ TEST_F(Graphics2DTest, KeepsGpuPoolsSteadyAcrossFrames) {
         local occluder = lighting2d.newOccluder({points = {40, 0, 40, 40, 50, 40}})
         local capture = graphics.newRenderTarget(64, 32)
         local target = graphics.newRenderTarget(32, 32)
-        local rich = graphics2d.newRichText('[color=#FF0000]Hello[/color] world', {size = 16})
+        local rich = text.newRichText('[color=#FF0000]Hello[/color] world', {size = 16})
         local camera = graphics2d.newCamera()
         local hud = ui.mount(ui.column{ui.label{id = 'frame', text = ''}, ui.button{text = 'Play'}})
         local frame = 0
@@ -558,7 +558,7 @@ TEST_F(Graphics2DTest, KeepsGpuPoolsSteadyAcrossFrames) {
                     graphics2d.beginTarget(target, camera, {clear = '#00000000'})
                     graphics2d.drawRect({0, 0, 4, 4}, '#FFFFFF')
                     graphics2d.beginScreen()
-                    rich:draw(0, 0)
+                    graphics2d.drawRichText(rich, 0, 0)
                     graphics2d.drawImageBlend(capture.texture, target.texture, {0, 0, 64, 32}, {pattern = 'radial', progress = 0.5})
                 end,
             }
@@ -864,12 +864,12 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         slice = graphics2d.newNineSlice(hero, {borders = {2, 2, 2, 2}})
         tiles = graphics2d.newTileLayer(hero, {cellWidth = 4, cellHeight = 4}) tiles:defineFrame(1, {source = {0, 0, 4, 4}}) tiles:setCell(0, 0, 1)
         pixels = graphics2d.newPixelCanvas(32, 32)
-        rich = graphics2d.newRichText('[b]Hi[/b] there', {size = 16})
+        rich = text.newRichText('[b]Hi[/b] there', {size = 16})
         sprite = graphics2d.newSprite(hero, {x = 4, y = 4})
         spline = m.spline2d({{0, 0}, {40, 20}, {80, 0}})
         lamp = lighting2d.newLight({x = 20, y = 20, radius = 60})
         wall = lighting2d.newOccluder({points = {40, 0, 40, 40, 50, 40}})
-        family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
+        family = graphics.newFontFamily({regular = text.defaultFont()})
         target = graphics.newRenderTarget(16, 16)
         maskShape = function() graphics2d.drawCircle(8, 8, 8, '#FFFFFFFF') end
         laid = require('haylen.text').layout(nil, 'Laid out', {size = 16}) placement = m.transform2d({4, 4}, 0.3, {2, 2})
@@ -925,7 +925,7 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         graphics2d.pushMask(maskShape) graphics2d.drawRect({0, 0, 16, 16}, '#FF00FF00') graphics2d.popMask()
         graphics2d.drawText(nil, 'Gold', 0, 0, {size = 16, gradient = {colors = {'#FFFF0000', '#FF0000FF'}}, outlineWidth = 1})
         graphics2d.drawText(family, 'Hello', 10, 10, {size = 16})
-        graphics2d.measureText(nil, 'Hello', {size = 16})
+        text.measure(nil, 'Hello', {size = 16})
         graphics2d.drawNineSlice(slice, {0, 0, 50, 50}, '#FFFFFFFF', {borderScale = 2})
         graphics2d.drawMetaballs({1, 2, 3, 4}, 4, {color = '#FFFFFFFF'})
         graphics2d.drawImageBlend(hero, hero, {0, 0, 10, 10}, {pattern = 'dissolve', progress = 0.5})
@@ -942,7 +942,7 @@ TEST_F(Graphics2DTest, DrawsEveryKindOfDrawWithoutAllocating) {
         batch:draw({layer = 1})
         sprite:draw()
         pixels:draw(0, 0, 32, 32)
-        rich:draw(0, 0)
+        graphics2d.drawRichText(rich, 0, 0)
     )";
     const auto measure = [this](const std::string& body) {
         lua("require('haylen.scene').clear() require('haylen.scene').push({render = function() " + body + " end})");

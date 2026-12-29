@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 local timer = require('haylen.timer')
 local viewport = require('haylen.viewport')
 
@@ -112,7 +113,7 @@ function Card:render()
     local scale = math.min(area.width / 1920, area.height / 1080)
     local centerX, top = area.x + area.width / 2, area.y + area.height * 0.32
     local titleSize, captionSize = 96 * scale, 34 * scale
-    local width = math.max(graphics2d.measureText(self.font, self.title, {size = titleSize}), graphics2d.measureText(nil, self.caption, {size = captionSize})) + 120 * scale
+    local width = math.max(text.measure(self.font, self.title, {size = titleSize}), text.measure(nil, self.caption, {size = captionSize})) + 120 * scale
     local height = 200 * scale
     graphics2d.drawShape({centerX - width / 2, top - height / 2 + 10 * scale, width, height}, {radius = 40 * scale, color = '#66000000', softness = 30 * scale})
     graphics2d.drawShape({centerX - width / 2, top - height / 2, width, height}, {radius = 36 * scale, color = '#E62F3352', borderWidth = 5 * scale, borderColor = '#FFFFC93C', layer = 1})

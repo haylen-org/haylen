@@ -3,6 +3,7 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local ShaderTest = require('categories.shaders.shader-test')
@@ -85,7 +86,7 @@ function TextureUniforms:draw(area)
     graphics2d.drawText(nil, 'Dark', rect[1] + 40, cells[3].y + 60, {size = 22, color = '#FFB9C0E0', layer = 2})
     graphics2d.drawText(nil, 'Bright', rect[1] + 40 + width, cells[3].y + 60, {size = 22, color = '#FFB9C0E0', anchor = {1, 0}, layer = 2})
     local title = 'The gradient texture'
-    local plate = graphics2d.measureText(self:font(), title, {size = 26}) + 36
+    local plate = text.measure(self:font(), title, {size = 26}) + 36
     graphics2d.drawShape({rect[1] + rect[3] / 2 - plate / 2, rect[2] + rect[4] - 52, plate, 40}, {radius = 20, color = '#E62F3352', borderWidth = 2, borderColor = ShaderTest.ink, layer = 9})
     graphics2d.drawText(self:font(), title, rect[1] + rect[3] / 2, rect[2] + rect[4] - 32, {size = 26, anchor = {0.5, 0.5}, outlineWidth = 3, outlineColor = ShaderTest.ink, layer = 10})
 end

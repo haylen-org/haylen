@@ -1,6 +1,7 @@
 -- Fitting text in a box: a style whose "minScale" is below 1 draws text that does not fit its box smaller, down to that share of its size. A name that does not wrap shrinks until it fits the width of its plate, and a story that wraps shrinks until its lines fit the height of its box.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -73,8 +74,8 @@ function Fitting:update(dt)
         self:set('width', {value = self.width})
         self:set('height', {value = self.height})
     end
-    local nameWidth = graphics2d.measureText(self.latin, Fitting.name, self:nameStyle())
-    local _, storyHeight = graphics2d.measureText(self.latin, Fitting.story, self:storyStyle())
+    local nameWidth = text.measure(self.latin, Fitting.name, self:nameStyle())
+    local _, storyHeight = text.measure(self.latin, Fitting.story, self:storyStyle())
     self:status(string.format('The boxes are %.0f by %.0f, the name takes %.0f of their width and the story %.0f of their height, shrinking to no less than %.2f of their size.', self.width, self.height, nameWidth, storyHeight, self.minScale))
 end
 

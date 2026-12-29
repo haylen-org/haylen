@@ -1,6 +1,7 @@
 -- The names over the planes. Where two of them would run into each other, the one that came later climbs above the other, and it glides there so no name jumps.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
 local Art = require('view.art')
 local Modes = require('rules.modes')
@@ -61,7 +62,7 @@ end
 function Labels:width(name, size)
     local known = self.widths[name]
     if not known or known.size ~= size then
-        known = {size = size, width = (graphics2d.measureText(Labels.font(), name, {size = size}))}
+        known = {size = size, width = (text.measure(Labels.font(), name, {size = size}))}
         self.widths[name] = known
     end
     return known.width

@@ -3,6 +3,7 @@ local async = require('async')
 local datetime = require('datetime')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local timer = require('haylen.timer')
 
 local Test = require('harness.test')
@@ -135,7 +136,7 @@ function Cancellation:draw(area)
         local style = {size = 18, color = Test.muted, anchor = {0, 0.5}, layer = 2}
         graphics2d.drawCircle(x + 8, margin + 12, 8, entry[2])
         graphics2d.drawText(nil, entry[1], x + 24, margin + 12, style)
-        x = x + 48 + graphics2d.measureText(nil, entry[1], style)
+        x = x + 48 + text.measure(nil, entry[1], style)
     end
 
     local axis = area.height - margin - 20

@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local World = require('categories.camera-2d.world')
@@ -26,16 +27,16 @@ function CameraTest:unload()
 end
 
 -- Draws a label for people on a dark pill whose bottom middle sits at `x`, `y`, as large on the screen whatever the zoom of the canvas. The table `options` takes the `color` of the rim, the `size` of the text, the `layer`, and `anchorX`, the share of the width of the pill at `x`, from 0 for its left edge to 1 for its right edge.
-function CameraTest.tag(text, x, y, options)
+function CameraTest.tag(content, x, y, options)
     options = options or {}
     local unit = graphics2d.canvasUnitSize()
     local size = (options.size or 26) * unit
-    local width, height = graphics2d.measureText(nil, text, {size = size})
+    local width, height = text.measure(nil, content, {size = size})
     local padX, padY = 16 * unit, 7 * unit
     local box = {x - (width + padX * 2) * (options.anchorX or 0.5), y - height - padY * 2, width + padX * 2, height + padY * 2}
     local layer = options.layer or 20
     graphics2d.drawShape(box, {radius = box[4] / 2, color = '#E6151A2A', borderWidth = 2 * unit, borderColor = options.color or Test.accent, layer = layer})
-    graphics2d.drawText(nil, text, box[1] + box[3] / 2, y - padY, {size = size, color = Test.ink, anchor = {0.5, 1}, layer = layer + 1})
+    graphics2d.drawText(nil, content, box[1] + box[3] / 2, y - padY, {size = size, color = Test.ink, anchor = {0.5, 1}, layer = layer + 1})
 end
 
 function CameraTest:update(dt)

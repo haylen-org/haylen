@@ -1,7 +1,7 @@
 -- The component `ui.richText` with styles, colors, outlines, shadows and glows, links and hints, inline images and icons, lists and tables, animated effects and a dialogue with a typewriter reveal.
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -10,7 +10,7 @@ local layout = require('categories.interface.layout')
 local RichText = haylen.class('RichText', Test)
 
 RichText.code = [[
-graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png', {filter = 'nearest'}), {owner = self})
+text.addIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png', {filter = 'nearest'}), {owner = self})
 ui.richText{text = '[b]Bold[/b], [color=gold]gold[/color], [wave]waves[/wave], the [url=map]map[/url] and [icon=coin] coins.', onLink = function(event) open(event.link) end}
 ui.richText{id = 'dialogue', text = '[b]Keeper:[/b] You made it.[pause=0.5] Few do.', revealSpeed = 30}
 gui:set('dialogue', {text = line, visibleCharacters = 0})  -- Reveals the next line from its start.
@@ -52,8 +52,8 @@ end
 -- The fantasy theme adds the font that the markup names, and the icons that `[icon=name]` shows are added for the whole app.
 function RichText:enter()
     ui.loadTheme('interface/themes/fantasy/theme.json', 'dark')
-    graphics2d.addTextIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png', {filter = 'nearest'}), {owner = self})
-    graphics2d.addTextIcon('confirm', assets.texture('interface/themes/fantasy/icons/star.png', {filter = 'nearest'}), {owner = self})
+    text.addIcon('coin', assets.texture('interface/themes/fantasy/icons/coin.png', {filter = 'nearest'}), {owner = self})
+    text.addIcon('confirm', assets.texture('interface/themes/fantasy/icons/star.png', {filter = 'nearest'}), {owner = self})
     self:frame{
         hint = 'Click, tap or focus a link and press Enter to follow it, and rest the pointer on FAQ for its hint. Next line reveals the next line of the dialogue, and Skip shows the rest at once.',
         code = RichText.code,

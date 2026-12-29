@@ -3,6 +3,7 @@ local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local AudioTest = require('categories.audio.audio-test')
@@ -115,7 +116,7 @@ function AudioStage3D:drawEars(mix)
     for _, row in ipairs(rows) do
         local word = string.format('%s %.2f', row[1], row[2])
         Test.caption(word, x, middle, {size = 15, color = Test.ink, anchor = {0, 0.5}, wrap = false, layer = 41})
-        x = x + graphics2d.measureText(nil, word, {size = 15}) + 10
+        x = x + text.measure(nil, word, {size = 15}) + 10
         AudioStage3D.meter(x, middle - 6, AudioStage3D.meterWidth, row[2], Stage3D.legendColor(row[3]))
         x = x + AudioStage3D.meterWidth + 24
     end

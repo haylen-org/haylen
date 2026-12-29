@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 
 local Cover = require('categories.algorithms.cover')
 local ParticleTest = require('categories.particles-2d.particle-test')
@@ -62,15 +63,15 @@ function Festival:draw(ground)
 end
 
 -- Writes the name of an effect on a dark sign centered under a point, with the option that makes it in a smaller second line when one is given, which wraps within `width` units.
-function Festival.caption(text, x, y, option, width)
-    local titleWidth = graphics2d.measureText(nil, text, {size = 40})
+function Festival.caption(content, x, y, option, width)
+    local titleWidth = text.measure(nil, content, {size = 40})
     local optionWidth, optionHeight = 0, 0
     if option then
-        optionWidth, optionHeight = graphics2d.measureText(nil, option, {size = 32, maxWidth = width or 0})
+        optionWidth, optionHeight = text.measure(nil, option, {size = 32, maxWidth = width or 0})
     end
     local signWidth, signHeight = math.max(titleWidth, optionWidth) + 48, option and 62 + optionHeight or 66
     graphics2d.drawShape({x - signWidth / 2, y - 8, signWidth, signHeight}, {radius = 18, color = '#D8141428', borderWidth = 3, borderColor = '#FF5A5478', layer = 19})
-    ParticleTest.label(text, x, y, option, width)
+    ParticleTest.label(content, x, y, option, width)
 end
 
 -- Draws a soft round light around a point.

@@ -5,6 +5,7 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local physics3d = require('haylen.physics3d')
+local text = require('haylen.text')
 
 local Results = require('harness.results')
 local ShapeMesh = require('harness.shape-mesh')
@@ -484,18 +485,18 @@ function PhysicsView3D:compare(problem, solution)
 end
 
 -- Draws the text on a plate of the color at the left of the band of a pane, as wide as the text, which wraps to a second line inside the pane instead of shrinking.
-function PhysicsView3D:plate(text, color, pane)
+function PhysicsView3D:plate(content, color, pane)
     local rect = self.orbit.panes[pane].rect
     if not rect then
         return
     end
     local margin, padding, size = PhysicsView3D.plateMargin, PhysicsView3D.platePadding, PhysicsView3D.plateText
     local height = self.orbit.caption - margin * 2
-    local textWidth = graphics2d.measureText(nil, text, {size = size})
+    local textWidth = text.measure(nil, content, {size = size})
     local width = math.min(textWidth + padding * 2, rect.width - margin * 2)
     local left, top = rect.x + margin, rect.y + margin
     graphics2d.drawShape({left, top, width, height}, {kind = 'rectangle', radius = 8, color = color, layer = 40})
-    graphics2d.drawText(nil, text, left + width / 2, top + height / 2, {size = size, maxWidth = width - padding * 2, wrap = true, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 41})
+    graphics2d.drawText(nil, content, left + width / 2, top + height / 2, {size = size, maxWidth = width - padding * 2, wrap = true, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = 41})
 end
 
 function PhysicsView3D:draw(area)

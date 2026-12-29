@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 591 of the contract.
+The engine follows version 592 of the contract.
 
 ## The context ai
 
@@ -21192,7 +21192,7 @@ The text of the engine: the formats of the font files that fonts read, the shape
 
 An interface. An animation that rich text runs over the glyphs inside its tag, such as `[wave]`, which `Effects` holds. The C++ layer calls it through `text::EffectClient` and implements it through `text::EffectProvider`.
 
-In Lua: Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers.
+In Lua: Scripts add effects with `text.addEffect`, whose functions change the fields of the glyphs in float buffers.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -21225,7 +21225,7 @@ The glyphs of one tag in one frame.
 
 An interface. The attributes of the tag that an effect of rich text runs for, such as the `amp` of `[wave amp=20]`, where a value given as `[name=value]` is the attribute `value`. The engine hands them to the effect for the duration of a call. The C++ layer calls it through `text::EffectParametersClient` and implements it through `text::EffectParametersProvider`.
 
-In Lua: Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers.
+In Lua: Scripts add effects with `text.addEffect`, whose functions change the fields of the glyphs in float buffers.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -21442,7 +21442,7 @@ A glyph of a shaped run, with its lengths in font units and y pointing up.
 
 A registry service. The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes. The C++ layer calls it through `text::EffectsClient` and implements it through `text::EffectsProvider`.
 
-In Lua: Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers.
+In Lua: Scripts add effects with `text.addEffect`, whose functions change the fields of the glyphs in float buffers.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
@@ -21489,7 +21489,7 @@ In Lua: Formats read files on the threads of the workers, where Lua never runs, 
 
 A singleton service. The icons that `[icon=name]` shows inside a rich text, such as the buttons of a gamepad. The C++ layer calls it through `text::IconsClient` and implements it through `text::IconsProvider`.
 
-In Lua: Scripts add icons with `graphics2d.addTextIcon`, whose icons hold textures of Lua.
+In Lua: Scripts add icons with `text.addIcon`, whose icons hold textures of Lua.
 
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |

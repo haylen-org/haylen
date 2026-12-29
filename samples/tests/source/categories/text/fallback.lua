@@ -2,6 +2,7 @@
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -13,7 +14,7 @@ Fallback.code = [[
 local cjk = assets.font('text/fonts/mplus-1p-regular.ttf')
 local symbols = assets.font('text/fonts/noto-sans-symbols-2-regular.ttf')
 local family = graphics.newFontFamily({regular = serif, fallbacks = {cjk, symbols}})
-local line = graphics2d.newRichText(japanese, {family = family, size = 34})
+local line = text.newRichText(japanese, {family = family, size = 34})
 local face = family:resolve(star, {bold = true})]]
 
 Fallback.lines = {
@@ -35,10 +36,10 @@ function Fallback:init(entry)
     local size = Fallback.textSize
     self.lines = {}
     for index, line in ipairs(Fallback.lines) do
-        self.lines[index] = Fallback.labelled(line[1], graphics2d.newRichText(line[2], {family = family, size = size, color = Test.ink}))
+        self.lines[index] = Fallback.labelled(line[1], text.newRichText(line[2], {family = family, size = size, color = Test.ink}))
     end
-    self.alone = Fallback.labelled('Without fallbacks', graphics2d.newRichText('日本 ★ ♥', {family = graphics.newFontFamily({regular = crimson}), size = size, color = Test.ink}))
-    self.missing = Fallback.labelled('In no font', graphics2d.newRichText('⚓', {family = family, size = size, color = Test.ink}))
+    self.alone = Fallback.labelled('Without fallbacks', text.newRichText('日本 ★ ♥', {family = graphics.newFontFamily({regular = crimson}), size = size, color = Test.ink}))
+    self.missing = Fallback.labelled('In no font', text.newRichText('⚓', {family = family, size = size, color = Test.ink}))
 
     local candidates = {{crimson, 'Crimson Text'}, {cjk, 'M PLUS 1p'}, {symbols, 'Noto Sans Symbols 2'}}
     self.probes = {}
@@ -51,7 +52,7 @@ function Fallback:init(entry)
         end
         local face = family:resolve(character, {bold = true})
         local note = drawn and string.format('%s, %s', drawn, face.syntheticBold and 'bold synthesized' or 'with a real bold face') or 'No font has it, so the missing box shows'
-        self.probes[index] = {glyph = graphics2d.newRichText(character, {family = family, size = size, color = Test.ink}), note = note}
+        self.probes[index] = {glyph = text.newRichText(character, {family = family, size = size, color = Test.ink}), note = note}
     end
 end
 
@@ -60,15 +61,15 @@ function Fallback:enter()
 end
 
 -- A labeled line keeps the height and the first baseline of its text, which places its label on that baseline.
-function Fallback.labelled(label, text)
-    local _, height = text:size()
-    return {label = label, text = text, height = height, baseline = text:frame().lines[1].baseline - graphics2d.defaultFont():ascent(26)}
+function Fallback.labelled(label, content)
+    local _, height = content:size()
+    return {label = label, text = content, height = height, baseline = content:frame().lines[1].baseline - text.defaultFont():ascent(26)}
 end
 
 function Fallback:row(line, y, pitch)
     local top = y + (pitch - line.height) / 2
     TextTest.label(line.label, 0, top + line.baseline)
-    line.text:draw(Fallback.textX, top)
+    graphics2d.drawRichText(line.text, Fallback.textX, top)
 end
 
 function Fallback:draw(area)
@@ -92,7 +93,7 @@ function Fallback:draw(area)
     for index, probe in ipairs(self.probes) do
         local top = index * pitch
         local width, height = probe.glyph:size()
-        probe.glyph:draw(right + 24 - width / 2, top + (pitch - height) / 2)
+        graphics2d.drawRichText(probe.glyph, right + 24 - width / 2, top + (pitch - height) / 2)
         TextTest.label(probe.note, right + 72, top + (pitch - 30) / 2)
     end
 end

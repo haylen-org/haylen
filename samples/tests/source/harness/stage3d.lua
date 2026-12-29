@@ -5,6 +5,7 @@ local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Labels3D = require('harness.labels3d')
@@ -500,7 +501,7 @@ function Stage3D:drawLegend(rect, middle)
     for index = #self.stageLegend, 1, -1 do
         local item = self.stageLegend[index]
         local word = item[2]
-        local width = graphics2d.measureText(nil, word, {size = 15})
+        local width = text.measure(nil, word, {size = 15})
         Test.caption(word, x, middle, {size = 15, color = Test.ink, anchor = {1, 0.5}, wrap = false, layer = 41})
         x = x - width - 8
         graphics2d.drawCircle(x - 6, middle, 6, Stage3D.legendColor(item[1]), {layer = 41})

@@ -1,6 +1,7 @@
 -- Alignment: each line of a wrapped block aligns left, center, right or fills the width, and the anchor places the block around its position. Rich text aligns paragraph by paragraph.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -13,7 +14,7 @@ local font = assets.font('text/fonts/crimson-text-regular.ttf')
 graphics2d.drawText(font, story, x, y, {size = 30, maxWidth = 400, align = 'fill'})
 graphics2d.drawText(font, 'Anchored', x, y, {size = 44, anchor = {1, 1}})
 graphics2d.drawText(font, 'Turned', x, y, {size = 44, anchor = {0.5, 0.5}, rotation = 0.3})
-local rich = graphics2d.newRichText('[center]A centered paragraph.[/center]', {family = family, size = 30, maxWidth = 820})]]
+local rich = text.newRichText('[center]A centered paragraph.[/center]', {family = family, size = 30, maxWidth = 820})]]
 
 Alignment.text = 'The ferry leaves the harbor at noon, and the keeper lights the beacon when the sun goes down over the western cliffs.'
 Alignment.aligns = {{'left', 'Left'}, {'center', 'Centered'}, {'right', 'Right'}, {'fill', 'Filled to both edges'}}
@@ -40,13 +41,13 @@ function Alignment:resize(area)
     Alignment.super.resize(self, area)
     local layout, padding = self.layout, Alignment.padding
     self.boxWidth = (layout.width - Alignment.gap * 3) / 4
-    local _, height = graphics2d.measureText(self.font, Alignment.text, {size = Alignment.size, maxWidth = self.boxWidth - padding * 2})
+    local _, height = text.measure(self.font, Alignment.text, {size = Alignment.size, maxWidth = self.boxWidth - padding * 2})
     self.boxHeight = height + padding * 2
 
     local halfWidth = (layout.width - Alignment.gap) / 2
     local options = {family = self.family, size = Alignment.size, maxWidth = halfWidth - padding * 2, color = Test.ink}
-    self.paragraphs = graphics2d.newRichText(Alignment.paragraphs, options)
-    self.filled = graphics2d.newRichText(Alignment.filled, options)
+    self.paragraphs = text.newRichText(Alignment.paragraphs, options)
+    self.filled = text.newRichText(Alignment.filled, options)
     local _, first = self.paragraphs:size()
     local _, second = self.filled:size()
     self.richWidth = halfWidth
@@ -78,14 +79,14 @@ function Alignment:draw(area)
     local cell = layout.width / #Alignment.anchors
     for index, anchor in ipairs(Alignment.anchors) do
         local centerX, centerY = (index - 0.5) * cell, y + caption + anchorHeight / 2
-        local width, height = graphics2d.measureText(self.font, 'Anchored', {size = 44})
+        local width, height = text.measure(self.font, 'Anchored', {size = 44})
         local x = centerX + (anchor[1][1] - 0.5) * width
         local markY = centerY + (anchor[1][2] - 0.5) * height
-        local text = anchor[3] and 'Turned' or 'Anchored'
-        local textWidth = graphics2d.measureText(self.font, text, {size = 44})
+        local content = anchor[3] and 'Turned' or 'Anchored'
+        local textWidth = text.measure(self.font, content, {size = 44})
         TextTest.label(anchor[2], centerX, y, {anchor = {0.5, 0}})
         graphics2d.drawShape({x - anchor[1][1] * textWidth, markY - anchor[1][2] * height, textWidth, height}, {radius = 6, rotation = anchor[3] or 0, color = '#14FFFFFF', borderWidth = 1.5, borderColor = '#40FFFFFF', layer = -2})
-        graphics2d.drawText(self.font, text, x, markY, {size = 44, anchor = anchor[1], rotation = anchor[3] or 0, color = anchor[3] and '#FF7FCBF2' or '#FFFFE070'})
+        graphics2d.drawText(self.font, content, x, markY, {size = 44, anchor = anchor[1], rotation = anchor[3] or 0, color = anchor[3] and '#FF7FCBF2' or '#FFFFE070'})
         Alignment.mark(x, markY)
     end
 
@@ -93,10 +94,10 @@ function Alignment:draw(area)
     local right = self.richWidth + Alignment.gap
     TextTest.label('Rich text paragraphs with their own alignment', 0, y)
     TextTest.box({0, y + caption, self.richWidth, self.richHeight})
-    self.paragraphs:draw(padding, y + caption + padding)
+    graphics2d.drawRichText(self.paragraphs, padding, y + caption + padding)
     TextTest.label('A rich text paragraph filled to both edges', right, y)
     TextTest.box({right, y + caption, self.richWidth, self.richHeight})
-    self.filled:draw(right + padding, y + caption + padding)
+    graphics2d.drawRichText(self.filled, right + padding, y + caption + padding)
 end
 
 return Alignment

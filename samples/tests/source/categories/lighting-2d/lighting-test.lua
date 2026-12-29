@@ -1,6 +1,7 @@
 -- The base of the lighting tests: a lit canvas over the play area that fits a world of 1920 by 1080 around the origin, and for the tests that ask for it a cursor that starts in the middle and follows the mouse, a finger, the arrows, WASD, the directional pad and the sticks inside the play area. A click, a tap, Enter, Space, the south button or the right trigger place what a test places.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Pointer = require('harness.pointer')
 local Test = require('harness.test')
@@ -70,10 +71,10 @@ end
 -- Draws a label for people on a dark plate in screen coordinates: a title and an optional line under it, centered on `x` with its top at `y`, or placed by `anchor`, the shares of its width and height at `x`, `y`.
 function LightingTest.tag(title, detail, x, y, anchor)
     anchor = anchor or {0.5, 0}
-    local titleWidth, titleHeight = graphics2d.measureText(nil, title, {size = LightingTest.tagSizes[1]})
+    local titleWidth, titleHeight = text.measure(nil, title, {size = LightingTest.tagSizes[1]})
     local detailWidth, detailHeight = 0, 0
     if detail then
-        detailWidth, detailHeight = graphics2d.measureText(nil, detail, {size = LightingTest.tagSizes[2]})
+        detailWidth, detailHeight = text.measure(nil, detail, {size = LightingTest.tagSizes[2]})
     end
     local padX, padY = 18, 8
     local width, height = math.max(titleWidth, detailWidth) + padX * 2, titleHeight + detailHeight + padY * 2

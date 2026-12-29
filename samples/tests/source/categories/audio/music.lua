@@ -2,6 +2,7 @@
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local AudioTest = require('categories.audio.audio-test')
@@ -279,11 +280,11 @@ function Music:draw(area)
         local sound = sounds.track(track.path)
         local rowY = y + (index - 1) * 44
         local playing = current ~= nil and current.track == track
-        local text = string.format('%s: a %s %s of %d seconds at %.1f kHz', track.text, sound.channels == 1 and 'mono' or 'stereo', sound.streamed and 'stream' or 'decoded sound', math.floor(sound.duration + 0.5), sound.sampleRate / 1000)
+        local content = string.format('%s: a %s %s of %d seconds at %.1f kHz', track.text, sound.channels == 1 and 'mono' or 'stereo', sound.streamed and 'stream' or 'decoded sound', math.floor(sound.duration + 0.5), sound.sampleRate / 1000)
         graphics2d.drawCircle(left + 12, rowY + 14, 10, kColors[track.id], {layer = 1})
-        Test.caption(text, left + 34, rowY, {size = 22, color = playing and Test.ink or Test.muted})
+        Test.caption(content, left + 34, rowY, {size = 22, color = playing and Test.ink or Test.muted})
         if playing then
-            local textWidth = graphics2d.measureText(nil, text, {size = 22})
+            local textWidth = text.measure(nil, content, {size = 22})
             graphics2d.drawShape({left + 50 + textWidth, rowY - 2, 120, 32}, {radius = 16, color = '#FF2C3A66', layer = 1})
             Test.caption('Now playing', left + 110 + textWidth, rowY + 14, {size = 18, color = Test.accent, anchor = {0.5, 0.5}})
         end

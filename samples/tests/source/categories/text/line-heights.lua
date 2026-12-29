@@ -2,6 +2,7 @@
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -12,8 +13,8 @@ local LineHeights = haylen.class('LineHeights', TextTest)
 
 LineHeights.code = [[
 local family = graphics.newFontFamily({regular = fira, fallbacks = {myanmar, khmer, tibetan, thai, devanagari, emoji}})
-local natural = graphics2d.newRichText(lines, {family = family, size = 24, lineSpacing = 1.2})
-local uniform = graphics2d.newRichText(lines, {family = family, size = 24, lineSpacing = 1.2, lineHeight = 'uniform'})
+local natural = text.newRichText(lines, {family = family, size = 24, lineSpacing = 1.2})
+local uniform = text.newRichText(lines, {family = family, size = 24, lineSpacing = 1.2, lineHeight = 'uniform'})
 for _, line in ipairs(natural:frame().lines) do graphics2d.drawRect(line.rect, band) end
 graphics2d.drawText(family, rows, x, y, {size = 24, lineHeight = 'uniform'})]]
 
@@ -48,8 +49,8 @@ function LineHeights:init(entry)
     end
     local markup = table.concat(rows, '\n')
     self.columns = {
-        {caption = 'Natural: each line takes its own height', text = graphics2d.newRichText(markup, {family = self.family, size = LineHeights.size, lineSpacing = self.spacing, color = Test.ink})},
-        {caption = 'Uniform: every line takes the tallest height', text = graphics2d.newRichText(markup, {family = self.family, size = LineHeights.size, lineSpacing = self.spacing, lineHeight = 'uniform', color = Test.ink})},
+        {caption = 'Natural: each line takes its own height', text = text.newRichText(markup, {family = self.family, size = LineHeights.size, lineSpacing = self.spacing, color = Test.ink})},
+        {caption = 'Uniform: every line takes the tallest height', text = text.newRichText(markup, {family = self.family, size = LineHeights.size, lineSpacing = self.spacing, lineHeight = 'uniform', color = Test.ink})},
     }
     self:measure()
 end
@@ -99,7 +100,7 @@ end
 -- Draws one column: its caption, its box, a band for the box of every line with its baseline, the name of the script of each line and the text.
 function LineHeights:column(column, x, width, height)
     local padding = LineHeights.padding
-    local labelAscent = graphics2d.defaultFont():ascent(22)
+    local labelAscent = text.defaultFont():ascent(22)
     local top = LineHeights.caption + padding
     TextTest.label(column.caption, x, 0)
     TextTest.box({x, LineHeights.caption, width, height + padding * 2})
@@ -111,7 +112,7 @@ function LineHeights:column(column, x, width, height)
         end
         TextTest.label(LineHeights.lines[index][1], x + padding * 2, top + line.baseline - labelAscent, {size = 22})
     end
-    column.text:draw(x + padding * 2 + LineHeights.labelWidth, top)
+    graphics2d.drawRichText(column.text, x + padding * 2 + LineHeights.labelWidth, top)
 end
 
 function LineHeights:draw(area)

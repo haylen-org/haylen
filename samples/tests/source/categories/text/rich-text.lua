@@ -1,7 +1,8 @@
--- Rich text tags: every tag of the markup, inline ones in the first column, paragraph blocks in the second and lists, rules and tables in the third, drawn by `graphics2d.newRichText` with the Crimson Text family, two more families for `[font]` and registered icons for `[icon]`.
+-- Rich text tags: every tag of the markup, inline ones in the first column, paragraph blocks in the second and lists, rules and tables in the third, drawn by `text.newRichText` with the Crimson Text family, two more families for `[font]` and registered icons for `[icon]`.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -10,11 +11,11 @@ local fonts = require('categories.text.fonts')
 local RichText = haylen.class('RichText', TextTest)
 
 RichText.code = [[
-graphics2d.addTextIcon('south', prompts, {source = {0, 0, 64, 64}, owner = self})
+text.addIcon('south', prompts, {source = {0, 0, 64, 64}, owner = self})
 local options = {family = family, size = 30, maxWidth = 760, fonts = {pixel = pixelFamily}}
-local text = graphics2d.newRichText('[b]Bold[/b], [color=gold]gold[/color] and [icon=south]', options)
-text:draw(x, y)
-local link, hint = text:linkAt(x, y), text:hintAt(x, y)]]
+local line = text.newRichText('[b]Bold[/b], [color=gold]gold[/color] and [icon=south]', options)
+graphics2d.drawRichText(line, x, y)
+local link, hint = line:linkAt(x, y), line:hintAt(x, y)]]
 
 RichText.prompts = {'south', 'east', 'west', 'north'}
 RichText.columns = {760, 520, 480}
@@ -61,12 +62,12 @@ end
 function RichText:enter()
     local prompts = assets.texture('text/prompts.png', {filter = 'linear'})
     for index, name in ipairs(RichText.prompts) do
-        graphics2d.addTextIcon(name, prompts, {source = {(index - 1) * 64, 0, 64, 64}, owner = self})
+        text.addIcon(name, prompts, {source = {(index - 1) * 64, 0, 64, 64}, owner = self})
     end
     self.texts = {}
     for index, markup in ipairs({RichText.inline, RichText.paragraphs, RichText.lists}) do
         self.options.maxWidth = RichText.columns[index]
-        self.texts[index] = graphics2d.newRichText(markup, self.options)
+        self.texts[index] = text.newRichText(markup, self.options)
     end
     self:frame{pointer = true, code = RichText.code, page = {1880, 560}, hint = 'Move the pointer over a link or the hint: "text:linkAt" and "text:hintAt" report what lies under it in the status line. In a GUI the same links take the focus and the hint shows as a tooltip.'}
 end
@@ -98,7 +99,7 @@ end
 
 function RichText:draw(area)
     for index, text in ipairs(self.texts) do
-        text:draw(self:columnX(index), 0)
+        graphics2d.drawRichText(text, self:columnX(index), 0)
     end
 end
 

@@ -138,6 +138,11 @@ int FontBinding::fontFamily(lua_State* L) {
     return 1;
 }
 
+int FontBinding::defaultFont(lua_State* L) {
+    lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getDefaultFont());
+    return 1;
+}
+
 int FontBinding::fontFamilyNames(lua_State* L) {
     lua::Stack::push(L, lua::Runtime::getEngine(L).getService<haylen::text::FontLibrary>().getFamilyNames());
     return 1;

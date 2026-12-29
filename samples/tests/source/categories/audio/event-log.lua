@@ -2,6 +2,7 @@
 local collections = require('haylen.collections')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local AudioTest = require('categories.audio.audio-test')
 local Test = require('harness.test')
@@ -30,9 +31,9 @@ function EventLog:draw(x, y, width, height)
     Test.caption(self.title, x + 24, y + 18, {size = 24, color = Test.ink, layer = 1})
     local right = x + width - 24
     for index = #self.legend, 1, -1 do
-        local color, text = self.legend[index][1], self.legend[index][2]
-        local textWidth = graphics2d.measureText(nil, text, EventLog.legendStyle)
-        graphics2d.drawText(nil, text, right, y + 34, EventLog.legendStyle)
+        local color, content = self.legend[index][1], self.legend[index][2]
+        local textWidth = text.measure(nil, content, EventLog.legendStyle)
+        graphics2d.drawText(nil, content, right, y + 34, EventLog.legendStyle)
         graphics2d.drawCircle(right - textWidth - 16, y + 34, 7, color, {layer = 1})
         right = right - textWidth - 52
     end
@@ -40,7 +41,7 @@ function EventLog:draw(x, y, width, height)
 
     -- The hint keeps the bottom of the card, and the newest entries that fit fill the room above it.
     EventLog.hintStyle.maxWidth = width - 48
-    local _, hintHeight = graphics2d.measureText(nil, self.hint, EventLog.hintStyle)
+    local _, hintHeight = text.measure(nil, self.hint, EventLog.hintStyle)
     local footer = y + height - hintHeight - 36
     graphics2d.drawLine(x + 24, footer, x + width - 24, footer, 1, Test.line, {layer = 1})
     graphics2d.drawText(nil, self.hint, x + 24, footer + 18, EventLog.hintStyle)

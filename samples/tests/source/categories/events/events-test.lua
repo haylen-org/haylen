@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 
@@ -77,13 +78,13 @@ function EventsTest:label(text, x, y, options)
 end
 
 -- Draws a pill with a short text centered at `x`, `y`, in the `fill` color, such as the priority of a listener.
-function EventsTest:pill(text, x, y, fill, options)
+function EventsTest:pill(content, x, y, fill, options)
     options = options or {}
     local size = options.size or 18
-    local width = graphics2d.measureText(self.font, text, {size = size})
+    local width = text.measure(self.font, content, {size = size})
     local height = size * 1.5
     graphics2d.drawShape({x - width / 2 - size * 0.7, y - height / 2, width + size * 1.4, height}, {radius = height / 2, color = fill, layer = options.layer or 3})
-    graphics2d.drawText(self.font, text, x, y, {size = size, color = options.color or '#FF15172A', anchor = {0.5, 0.5}, layer = (options.layer or 3) + 1})
+    graphics2d.drawText(self.font, content, x, y, {size = size, color = options.color or '#FF15172A', anchor = {0.5, 0.5}, layer = (options.layer or 3) + 1})
 end
 
 -- Draws a journal in a card that fills `rect`, under a title, with the frame each line happened on, counted from the opening of the test, in a column of its own, or the empty state of `empty`, an icon name or `nil` and a line, while the journal has no lines. The newest lines that fit show with the newest at the bottom, and a line wider than the card wraps under its own start.
@@ -109,7 +110,7 @@ function EventsTest:logPanel(journal, rect, title, empty)
     local gap = size * 0.25
     local used, first = 0, #lines + 1
     for index = #lines, 1, -1 do
-        local _, height = graphics2d.measureText(nil, lines[index].text, style)
+        local _, height = text.measure(nil, lines[index].text, style)
         if used + height > body[4] then
             break
         end
@@ -122,25 +123,25 @@ function EventsTest:logPanel(journal, rect, title, empty)
         graphics2d.drawText(nil, tostring(line.frame - self.firstFrame), frameX, top, self.frameStyle)
         style.color = line.color
         graphics2d.drawText(nil, line.text, textX, top, style)
-        local _, height = graphics2d.measureText(nil, line.text, style)
+        local _, height = text.measure(nil, line.text, style)
         top = top + height + gap
     end
 end
 
 -- Draws an empty state centered in `rect`: a faded icon over a line that says what to do, or a smaller icon beside the line when the room is too short for both, or the line alone without an icon. Nothing draws outside `rect`.
-function EventsTest:emptyState(rect, icon, text)
+function EventsTest:emptyState(rect, icon, content)
     local x, y = rect[1] + rect[3] / 2, rect[2] + rect[4] / 2
     local style = {size = 26, color = Test.muted, maxWidth = rect[3] - 48, maxHeight = rect[4] - 16, minScale = 0.7, align = 'center', anchor = {0.5, 0.5}, layer = 2}
-    local _, height = graphics2d.measureText(nil, text, style)
+    local _, height = text.measure(nil, content, style)
     local stacked = 96
     if not icon then
-        graphics2d.drawText(nil, text, x, y, style)
+        graphics2d.drawText(nil, content, x, y, style)
         return
     end
     if stacked + 16 + height <= rect[4] - 16 then
         local top = y - (stacked + 16 + height) / 2
         self:icon(icon, x, top + stacked / 2, stacked, '#80FFFFFF')
-        graphics2d.drawText(nil, text, x, top + stacked + 16 + height / 2, style)
+        graphics2d.drawText(nil, content, x, top + stacked + 16 + height / 2, style)
         return
     end
 
@@ -148,11 +149,11 @@ function EventsTest:emptyState(rect, icon, text)
     local size = math.min(64, rect[4] - 16)
     style.maxWidth = rect[3] - 48 - size - 16
     style.align = 'left'
-    local width = graphics2d.measureText(nil, text, style)
+    local width = text.measure(nil, content, style)
     local left = x - (size + 16 + width) / 2
     self:icon(icon, left + size / 2, y, size, '#80FFFFFF')
     style.anchor = {0, 0.5}
-    graphics2d.drawText(nil, text, left + size + 16, y, style)
+    graphics2d.drawText(nil, content, left + size + 16, y, style)
 end
 
 return EventsTest

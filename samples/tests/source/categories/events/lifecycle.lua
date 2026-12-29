@@ -7,6 +7,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local net = require('haylen.net')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
@@ -262,7 +263,7 @@ function Lifecycle:draw(area)
     for _, group in ipairs(kGroups) do
         graphics2d.drawShape({x, 38, 20, 20}, {kind = 'ellipse', color = group.color, layer = 2})
         self:label(group.title, x + 30, 48, {anchor = {0, 0.5}, size = 24})
-        x = x + 50 + graphics2d.measureText(self.font, group.title, {size = 24})
+        x = x + 50 + text.measure(self.font, group.title, {size = 24})
     end
     local top = EventsTest.titleRoom
     self:logPanel(self.journal, {margin, top, area.width - margin * 2, area.height - top - margin}, 'Engine events as they happen')

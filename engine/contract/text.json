@@ -5,7 +5,7 @@
     {
       "name": "Effect",
       "documentation": "An animation that rich text runs over the glyphs inside its tag, such as `[wave]`, which `Effects` holds.",
-      "lua": {"reason": "Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers."},
+      "lua": {"reason": "Scripts add effects with `text.addEffect`, whose functions change the fields of the glyphs in float buffers."},
       "structs": [
         {
           "name": "Glyph",
@@ -36,7 +36,7 @@
     {
       "name": "EffectParameters",
       "documentation": "The attributes of the tag that an effect of rich text runs for, such as the `amp` of `[wave amp=20]`, where a value given as `[name=value]` is the attribute `value`. The engine hands them to the effect for the duration of a call.",
-      "lua": {"reason": "Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers."},
+      "lua": {"reason": "Scripts add effects with `text.addEffect`, whose functions change the fields of the glyphs in float buffers."},
       "functions": [
         {"name": "has", "documentation": "Tells whether the tag gives an attribute.", "thread": "frame", "errors": [], "parameters": [{"name": "key", "type": "string", "documentation": "The name of the attribute."}], "returns": {"type": "bool", "documentation": "Whether the tag gives it."}},
         {"name": "getText", "documentation": "Returns an attribute as the markup writes it, or an empty text when the tag leaves it out.", "thread": "frame", "errors": [], "parameters": [{"name": "key", "type": "string", "documentation": "The name of the attribute."}], "returns": {"type": "string", "documentation": "The text, which stays valid during the call of the effect."}},
@@ -243,7 +243,7 @@
       "name": "Effects",
       "kind": "registry",
       "documentation": "The effects that tags of rich text such as `[wave]` run, next to the effects of the engine, whose names no other effect takes.",
-      "lua": {"reason": "Scripts add effects with `graphics2d.addTextEffect`, whose functions change the fields of the glyphs in float buffers."},
+      "lua": {"reason": "Scripts add effects with `text.addEffect`, whose functions change the fields of the glyphs in float buffers."},
       "functions": [
         {"name": "add", "documentation": "Adds an effect under the name of its tag until its owner ends or it is removed. The effect added last under a name answers, and the one before it answers again once that one ends. Text that already shows the tag follows from its next frame, and shows plain glyphs in it while no effect answers.", "registration": "service", "thread": "frame", "errors": ["invalid", "stale"], "parameters": [{"name": "name", "type": "string", "documentation": "The name of the tag, one word that is no tag of rich text and no effect of the engine."}, {"name": "effect", "type": "object<Effect>", "documentation": "The effect, which stays valid while it is added."}, {"name": "owner", "type": "owner", "documentation": "The owner of the effect."}], "returns": {"type": "handle<Effect>", "documentation": "The handle of the effect, which `remove` takes."}},
         {"name": "remove", "documentation": "Removes an effect.", "thread": "frame", "errors": ["stale"], "parameters": [{"name": "effect", "type": "handle<Effect>", "documentation": "The handle of the effect."}]}
@@ -288,7 +288,7 @@
       "name": "Icons",
       "kind": "singleton",
       "documentation": "The icons that `[icon=name]` shows inside a rich text, such as the buttons of a gamepad.",
-      "lua": {"reason": "Scripts add icons with `graphics2d.addTextIcon`, whose icons hold textures of Lua."},
+      "lua": {"reason": "Scripts add icons with `text.addIcon`, whose icons hold textures of Lua."},
       "structs": [
         {
           "name": "Icon",

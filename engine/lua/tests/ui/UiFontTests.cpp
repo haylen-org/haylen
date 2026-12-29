@@ -27,9 +27,9 @@ TEST_F(UiFontTest, DrawsTextComponentsWithTheFacesAndFallbacksOfAFamily) {
     fixture.runLua(R"(
         assets = require('haylen.assets')
         graphics = require('haylen.graphics')
-        graphics2d = require('haylen.graphics2d')
+        text = require('haylen.text')
         ui = require('haylen.ui')
-        graphics.addFontFamily('story', graphics.newFontFamily({regular = graphics2d.defaultFont(), bold = assets.font('fonts/bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
+        graphics.addFontFamily('story', graphics.newFontFamily({regular = text.defaultFont(), bold = assets.font('fonts/bold.ttf'), fallbacks = {assets.font('fonts/cjk.ttf')}}))
         ui.setTheme(ui.addTheme({name = 'story', fonts = {body = {font = 'story'}, heading = {font = 'story', bold = true}}}))
         screen = ui.mount(ui.column{
             ui.label{id = 'plain', text = 'Harbor lights', align = 'start'},
@@ -70,9 +70,9 @@ TEST_F(UiFontTest, DrawsColorEmojiInComponentsWithoutAllocating) {
     fixture.runLua(R"(
         assets = require('haylen.assets')
         graphics = require('haylen.graphics')
-        graphics2d = require('haylen.graphics2d')
+        text = require('haylen.text')
         ui = require('haylen.ui')
-        graphics.addFontFamily('chat', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {assets.font('fonts/emoji.ttf')}}))
+        graphics.addFontFamily('chat', graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/emoji.ttf')}}))
         ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}))
     )");
     // clang-format on
@@ -110,10 +110,10 @@ TEST_F(UiFontTest, SizesFontRolesByTheirEmSquare) {
     fixture.runLua(R"(
         assets = require('haylen.assets')
         graphics = require('haylen.graphics')
-        graphics2d = require('haylen.graphics2d')
+        text = require('haylen.text')
         ui = require('haylen.ui')
         local cjk = assets.font('fonts/cjk.ttf')
-        graphics.addFontFamily('sans', graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {cjk}}))
+        graphics.addFontFamily('sans', graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {cjk}}))
         graphics.addFontFamily('serif', graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), fallbacks = {cjk}}))
         ui.setTheme(ui.addTheme({name = 'pair', fonts = {body = {font = 'sans', size = 24}, caption = {font = 'serif', size = 24}}}))
         screen = ui.mount(ui.column{

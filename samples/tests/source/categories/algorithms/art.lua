@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Art = haylen.class('Art')
 
@@ -94,15 +95,15 @@ function Art.shadow(x, y, width, layer)
 end
 
 -- Draws a short text centered on `x`, `y` on a dark pill, so it reads over lines and colors.
-function Art:label(text, x, y, size, color, layer)
+function Art:label(content, x, y, size, color, layer)
     local style = self.textStyle
     style.size, style.color, style.layer = size or 22, color or '#FFFFFFFF', (layer or 10) + 1
-    local width, height = graphics2d.measureText(nil, text, style)
+    local width, height = text.measure(nil, content, style)
     local padX, padY = style.size * 0.45, style.size * 0.18
     local shape = self.pillShape
     shape.radius, shape.layer = height / 2 + padY, layer or 10
     graphics2d.drawShape({x - width / 2 - padX, y - height / 2 - padY, width + padX * 2, height + padY * 2}, shape)
-    graphics2d.drawText(nil, text, x, y, style)
+    graphics2d.drawText(nil, content, x, y, style)
 end
 
 -- Draws the wooden frame around a garden, a pond or a room that fills `rect`.

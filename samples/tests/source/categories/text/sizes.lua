@@ -1,6 +1,7 @@
 -- TrueType and OpenType sizes: both kinds render from a signed distance field baked once, so every size stays sharp, and a zoomed word shows it from 8 to 320 units.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -31,7 +32,7 @@ function Sizes:init(entry)
     self.pulse = true
     self.serif = fonts.load('crimson')
     self.sans = fonts.load('fira')
-    self.labelFont = graphics2d.defaultFont()
+    self.labelFont = text.defaultFont()
 end
 
 function Sizes:enter()

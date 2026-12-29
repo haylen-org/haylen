@@ -5417,7 +5417,7 @@ Text in the world, which [`world:addText`](#worldaddtextoptions) adds to a rende
 | --- | --- | --- | --- |
 | `text` | string | `''` | The text. |
 | `font` | `Font`, `FontFamily` or `nil` | `nil` | What draws the text, and the default font of the engine for `nil`. It reads as a `FontFamily`. |
-| `richText` | [`RichText`](graphics2d.md#richtext) or `nil` | `nil` | A rich text that shows in place of the text, its font and its style. |
+| `richText` | [`RichText`](text.md#richtext) or `nil` | `nil` | A rich text that shows in place of the text, its font and its style. |
 | `path` | [`TextPath3D`](#textpath3d) or `nil` | `nil` | The curve that the text follows, in the space of its transform. The text takes a copy, and a read returns a copy. |
 | `anchor` | `Vec2` | `(0.5, 0.5)` | The point of the block of the text that lies at the origin of the transform, from the top left at 0 to the bottom right at 1. A text along a path has no use for it. |
 | `color` | `Color` | white | The color that multiplies every color of the text. |

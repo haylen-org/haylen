@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local hotReload = require('haylen.hotReload')
+local text = require('haylen.text')
 
 local ShaderTest = require('categories.shaders.shader-test')
 local Test = require('harness.test')
@@ -57,10 +58,10 @@ function HotReload:draw(area)
 
     local left, top = cells[1].rect[1], cells[1].rect[2] + cells[1].rect[4] + 28
     if not hotReload.active() then
-        local text = 'Hot reload is off, because the project does not run in development.'
-        local width = graphics2d.measureText(nil, text, {size = 26}) + 48
+        local content = 'Hot reload is off, because the project does not run in development.'
+        local width = text.measure(nil, content, {size = 26}) + 48
         graphics2d.drawShape({left, top, width, 52}, {radius = 26, color = '#FFC8372F', borderWidth = 3, borderColor = ShaderTest.ink, layer = 6})
-        graphics2d.drawText(nil, text, left + width / 2, top + 26, {size = 26, anchor = {0.5, 0.5}, color = '#FFFFFFFF', layer = 7})
+        graphics2d.drawText(nil, content, left + width / 2, top + 26, {size = 26, anchor = {0.5, 0.5}, color = '#FFFFFFFF', layer = 7})
         top = top + 68
     end
     for index, line in ipairs(HotReload.steps) do

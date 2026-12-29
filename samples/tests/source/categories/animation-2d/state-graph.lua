@@ -7,6 +7,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local AnimationTest = require('categories.animation-2d.animation-test')
@@ -109,7 +110,7 @@ function StateGraph:enter()
     for _, edge in ipairs(StateGraph.edges) do
         local p = edge.points
         self.curves[edge.key] = m.spline2d({{p[1], p[2]}, {p[1] + (p[3] - p[1]) * 2 / 3, p[2] + (p[4] - p[2]) * 2 / 3}, {p[5] + (p[3] - p[5]) * 2 / 3, p[6] + (p[4] - p[6]) * 2 / 3}, {p[5], p[6]}}, {kind = 'bezier'})
-        self.chips[edge.key] = graphics2d.measureText(nil, edge.text, {size = 22}) + 22
+        self.chips[edge.key] = text.measure(nil, edge.text, {size = 22}) + 22
     end
 
     self:loadActions(StateGraph.actions)

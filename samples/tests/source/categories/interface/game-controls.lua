@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -148,7 +149,7 @@ function GameControls:draw(area)
         local name = GameControls.bindingName(fired.value)
         local down = input.down(binding.action)
         local y = top + (index - 1) * rowHeight + rowHeight / 2
-        local width = math.max(110, graphics2d.measureText(nil, name, {size = 30}) + 48)
+        local width = math.max(110, text.measure(nil, name, {size = 30}) + 48)
         local x = left
         local glow = fired.at and math.max(0, 1 - (now - fired.at) / 0.5) or 0
         local sink = down and 5 or 0

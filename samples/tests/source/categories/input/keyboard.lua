@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
@@ -139,11 +140,11 @@ function Keyboard:drawModifiers(left, top)
     local font = prompts.font()
     local x = left
     for _, name in ipairs(kModifiers) do
-        local text = name:sub(1, 1):upper() .. name:sub(2)
-        local width = graphics2d.measureText(font, text, {size = 24}) + 40
+        local content = name:sub(1, 1):upper() .. name:sub(2)
+        local width = text.measure(font, content, {size = 24}) + 40
         local held = modifiers[name]
         graphics2d.drawShape({x, top, width, 44}, {radius = 22, color = held and Test.green or Test.surface, borderWidth = 2, borderColor = held and Test.green or Test.line, layer = 1})
-        graphics2d.drawText(font, text, x + width / 2, top + 22, {size = 24, color = held and prompts.ink or Test.ink, anchor = {0.5, 0.5}, layer = 2})
+        graphics2d.drawText(font, content, x + width / 2, top + 22, {size = 24, color = held and prompts.ink or Test.ink, anchor = {0.5, 0.5}, layer = 2})
         x = x + width + 12
     end
 end

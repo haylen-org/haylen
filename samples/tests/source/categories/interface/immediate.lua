@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local text = require('haylen.text')
 local utf8 = require('utf8')
 local window = require('haylen.window')
 
@@ -135,19 +136,19 @@ function Immediate:label(text, x, y, color)
     graphics2d.drawText(nil, text, x, y, {size = Immediate.size, color = color or Immediate.colors.ink, layer = 2})
 end
 
-function Immediate:button(id, rect, text)
+function Immediate:button(id, rect, content)
     local over = self:control(id, rect)
     if over then
         self.cursor = 'pointingHand'
     end
     graphics2d.drawNineSlice(self.slice, rect, self.active == id and '#FFB0B0B0' or over and '#FFFFE0C0' or '#FFFFFFFF', {borderScale = 0.6})
     self:ring(id, rect)
-    local width, height = graphics2d.measureText(nil, text, {size = Immediate.size})
-    self:label(text, rect[1] + (rect[3] - width) / 2, rect[2] + (rect[4] - height) / 2)
+    local width, height = text.measure(nil, content, {size = Immediate.size})
+    self:label(content, rect[1] + (rect[3] - width) / 2, rect[2] + (rect[4] - height) / 2)
     return (over and self.released and self.active == id) or (self.focus == id and self.accept)
 end
 
-function Immediate:checkbox(id, rect, text, checked)
+function Immediate:checkbox(id, rect, content, checked)
     local box = {rect[1], rect[2], rect[4], rect[4]}
     local over = self:control(id, rect)
     if checked then
@@ -158,8 +159,8 @@ function Immediate:checkbox(id, rect, text, checked)
     else
         self:frame(id, box, over)
     end
-    local _, height = graphics2d.measureText(nil, text, {size = Immediate.size})
-    self:label(text, rect[1] + rect[4] + 16, rect[2] + (rect[4] - height) / 2)
+    local _, height = text.measure(nil, content, {size = Immediate.size})
+    self:label(content, rect[1] + rect[4] + 16, rect[2] + (rect[4] - height) / 2)
     if (over and self.released and self.active == id) or (self.focus == id and self.accept) then
         return not checked
     end
@@ -225,19 +226,19 @@ function Immediate:textField(id, rect, state)
     end
 
     local shown = state.text == '' and self.focus ~= id and state.placeholder or state.text
-    local _, height = graphics2d.measureText(nil, 'Ag', {size = Immediate.size})
+    local _, height = text.measure(nil, 'Ag', {size = Immediate.size})
     local textY = rect[2] + (rect[4] - height) / 2
     graphics2d.pushClip(rect)
     self:label(shown, rect[1] + 16, textY, state.text == '' and Immediate.colors.muted or nil)
     if self.focus == id then
         local before = state.text:sub(1, (utf8.offset(state.text, state.caret + 1) or #state.text + 1) - 1)
-        local caretX = rect[1] + 16 + graphics2d.measureText(nil, before, {size = Immediate.size})
+        local caretX = rect[1] + 16 + text.measure(nil, before, {size = Immediate.size})
         graphics2d.drawRect({caretX, textY, 2, height}, Immediate.colors.accent, {layer = 3})
         if state.composing then
             local start = state.text:sub(1, (utf8.offset(state.text, state.composing[1] + 1) or #state.text + 1) - 1)
             local finish = state.text:sub(1, (utf8.offset(state.text, state.composing[2] + 1) or #state.text + 1) - 1)
-            local fromX = rect[1] + 16 + graphics2d.measureText(nil, start, {size = Immediate.size})
-            local toX = rect[1] + 16 + graphics2d.measureText(nil, finish, {size = Immediate.size})
+            local fromX = rect[1] + 16 + text.measure(nil, start, {size = Immediate.size})
+            local toX = rect[1] + 16 + text.measure(nil, finish, {size = Immediate.size})
             graphics2d.drawRect({fromX, textY + height, toX - fromX, 2}, Immediate.colors.focus, {layer = 3})
         end
     end

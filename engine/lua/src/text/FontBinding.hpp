@@ -36,6 +36,7 @@ class FontBinding final {
     static int addFontFamily(lua_State* L);
     static int fontFamily(lua_State* L);
     static int fontFamilyNames(lua_State* L);
+    static int defaultFont(lua_State* L);
 
     // Reads a `FontFamily`, or a `Font`, which becomes the regular face of a family of its own that draws what the font lacks with the fonts of the system.
     [[nodiscard]] static std::shared_ptr<haylen::text::FontFamily> readFamily(lua_State* L, int index);

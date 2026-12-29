@@ -2,6 +2,7 @@
 local audio = require('haylen.audio')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 
@@ -44,7 +45,7 @@ function AudioTest.lockNote(right, top)
     if not AudioTest.locked() then
         return
     end
-    local width = graphics2d.measureText(nil, AudioTest.unlockHint, AudioTest.noteStyle) + 74
+    local width = text.measure(nil, AudioTest.unlockHint, AudioTest.noteStyle) + 74
     local left = right - width
     graphics2d.drawShape({left, top, width, 44}, {radius = 22, color = '#F02A2618', borderWidth = 2, borderColor = Test.warm, layer = 30})
     AudioTest.padlock(left + 30, top + 21, 26, Test.warm, '#FF2A2618', 31)

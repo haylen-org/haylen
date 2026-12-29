@@ -1,9 +1,9 @@
 -- Billboards and text: two boxers of an animated sheet spar on the plinth under a sign, with their names over them, and a drum whose words run around it. The person picks how the boxers face the camera and how the names keep their size, lets the lights of the stage reach the boxers and shows the names through whatever stands in front of them, while the orbit of the stage shows from every side what turns and what stays.
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Results = require('harness.results')
@@ -82,7 +82,7 @@ function Billboards:buildSign()
     end
     local board = graphics3d.newMesh(graphics3d.primitives.roundedBox({size = m.vec3(3.1, 0.62, 0.1), radius = 0.04, segments = 4}))
     self.world:add({mesh = board, materials = {self:material('scenery')}, transform = m.compose({0, 2.3, -0.95})})
-    self.words = graphics2d.newRichText('[b][gradient=#FFFFE9A8,#FFFFC93C]Harbor[/gradient] boxing[/b]', {size = 40, color = '#FFFFFFFF'})
+    self.words = text.newRichText('[b][gradient=#FFFFE9A8,#FFFFC93C]Harbor[/gradient] boxing[/b]', {size = 40, color = '#FFFFFFFF'})
     self.sign = self.world:addText({richText = self.words, pixelsPerMeter = 110, transform = m.compose({0, 2.3, -0.89})})
 end
 

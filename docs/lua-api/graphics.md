@@ -302,7 +302,6 @@ Returns `true` while a capture is open.
 
 ```lua
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
 
 local target = graphics.newRenderTarget(64, 64)
@@ -1778,7 +1777,7 @@ The function `assets.font(path, options)` of [`haylen.assets`](assets.md#assetsf
 - A `.fnt` BMFont file takes the `filter` and `wrap` of its page textures.
 - A file of a [font format of a plugin](../graphics/text.md#font-formats-of-plugins) takes the options of a `.ttf` file.
 
-The functions `graphics.newGridFont` and `graphics.newBitmapFont` make bitmap fonts from textures, and `graphics2d.defaultFont()` returns the font of the engine.
+The functions `graphics.newGridFont` and `graphics.newBitmapFont` make bitmap fonts from textures, and `text.defaultFont()` returns the font of the engine.
 
 ### graphics.newBitmapFont(data, pages)
 
@@ -1835,9 +1834,9 @@ print(pixel.nativeSize, pixel.distanceField, pixel.pageCount)
 Returns the width and height of `text` shaped and laid out with `style`, stretched by its `scale`, which is the block that `graphics2d.drawText` covers. The style takes the text keys of [`graphics2d.drawText`](graphics2d.md#text-style) without its draw order keys, which raise `Unknown option "<key>".` because a font draws nothing itself. A `size`, `maxWidth`, `maxHeight`, `minScale` or `lineSpacing` that is not a finite number raises `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.`.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local width, height = graphics2d.defaultFont():measure('Hello', {size = 32})
+local width, height = text.defaultFont():measure('Hello', {size = 32})
 print(width, height)
 ```
 
@@ -1854,8 +1853,9 @@ Lays `text` out with the layout keys of `style`, like `graphics2d.drawText` does
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local font = graphics2d.defaultFont()
+local font = text.defaultFont()
 local layout = font:layout('Press start', {size = 48, anchor = {0.5, 0.5}})
 
 scene.push({
@@ -1874,9 +1874,9 @@ scene.push({
 Lays `text` out like `font:layout` and returns the shape that its ink covers as a list of outlines, each a list of `Vec2` points in the units of the layout with `y` pointing down, which never cross. The holes of the letters wind the other way around, so a [`Path2D`](graphics2d.md#path2d), [`m.polygon`](math.md#polygon-operations) and [`primitives.extrude`](graphics3d.md#primitives) keep them open. The outlines hold the synthetic bold and slant, the underlines and the strikes, and letters that overlap become one outline. Glyphs that draw in their own colors, such as emoji, inline images and backgrounds leave none. The optional table `options` takes `tolerance`, how far the curves may stray from the font, which is a two hundredth of the size of each letter when it is 0, the default. A bitmap font raises `A bitmap font has no outlines. Use a TrueType or an OpenType font.`.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local outlines = graphics2d.defaultFont():outlines('O', {size = 64})
+local outlines = text.defaultFont():outlines('O', {size = 64})
 print(#outlines .. ' outlines, the ring and its hole')
 ```
 
@@ -1885,9 +1885,9 @@ print(#outlines .. ' outlines, the ring and its hole')
 Returns whether the font has a glyph for `character`, given as a string of one character or as a code point. A longer string raises a `bad argument` error that ends with `expected one character or a code point`, and a number outside the code points of Unicode raises one that ends with `expected a code point from 0 to 0x10FFFF`.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local font = graphics2d.defaultFont()
+local font = text.defaultFont()
 print(font:hasGlyph('A'), font:hasGlyph(0x4E16))
 ```
 
@@ -1918,9 +1918,9 @@ Returns the glyph that `character` shapes to on its own, at the native size, as 
 | `image` | The `VectorImage` of the colors of a color glyph, as large as its box at the native size, and `nil` for every other glyph. It draws at any size with `graphics2d.drawVector`. |
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local glyph = graphics2d.defaultFont():glyph('g')
+local glyph = text.defaultFont():glyph('g')
 print(glyph.index, glyph.advance, glyph.offset.y, glyph.source.height, glyph.ink.y)
 ```
 
@@ -1929,9 +1929,9 @@ print(glyph.index, glyph.advance, glyph.offset.y, glyph.source.height, glyph.ink
 Returns the glyph with an index that `font:shape` gave, as the same table as `font:glyph`. This is how an app draws shaped text from the atlas itself. The index of a glyph of a bitmap font is its code point. A negative index raises a `bad argument` error that ends with `expected a glyph index`. A TrueType font raises `The font has no glyph with index <index>.` for an index it does not have. A glyph too large for any atlas the device allows raises `The glyph is larger than the largest font atlas the device can hold.` every time it is used.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local font = graphics2d.defaultFont()
+local font = text.defaultFont()
 for _, shaped in ipairs(font:shape('office', {size = 48})) do
     local glyph = font:glyphByIndex(shaped.index)
     print(shaped.cluster, glyph.source.width, glyph.page)
@@ -1974,9 +1974,9 @@ print(#assets.font('fonts/serif.ttf'):shape('office'))
 Returns the texture of a page, counted from 1, with the glyphs used so far uploaded. An index out of range raises a `bad argument` error that ends with `page out of range`. A page of a TrueType font becomes a new, larger texture when it grows. So a page read earlier keeps only the glyphs of its time, and an app that draws from the page reads it again after using new glyphs. A font of many glyphs [lets go of pages](../graphics/text.md#pages-of-an-atlas) that nothing drew for a while, and asking for one raises `The font let go of page <page>, which nothing drew for a while. Ask for its glyphs again to find the page that holds them now.`. An app that draws from the pages itself asks for its glyphs with `font:glyph` or `font:glyphByIndex` in each frame.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local atlas = graphics2d.defaultFont():page(1)
+local atlas = text.defaultFont():page(1)
 print(atlas.width, atlas.height)
 ```
 
@@ -1985,9 +1985,9 @@ print(atlas.width, atlas.height)
 Converts a length of `pixels` at a text `size` to the distance field units of the text shader, where 0.5 spans the spread of the field. This shows how far an outline or a glow can reach. Bitmap fonts return 0.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-print(graphics2d.defaultFont():toDistance(3, 32))
+print(text.defaultFont():toDistance(3, 32))
 ```
 
 ### font:lineHeight(size)
@@ -2008,8 +2008,9 @@ Returns the distance from the top of a line to its baseline at `size`, which lin
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local font = graphics2d.defaultFont()
+local font = text.defaultFont()
 
 scene.push({
     ui = function(self)
@@ -2027,8 +2028,9 @@ Returns how high the capital H of the font reaches above the baseline at `size`.
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local font = graphics2d.defaultFont()
+local font = text.defaultFont()
 
 scene.push({
     ui = function(self)
@@ -2042,7 +2044,7 @@ scene.push({
 
 ## FontFamily
 
-A `FontFamily` is the set of faces of one typeface, with fallback fonts for the characters its faces lack, as the [text guide](../graphics/text.md#font-families) explains. Rich text draws with a family, and `graphics2d.drawText` and `graphics2d.measureText` take one in place of a font. Two family values compare equal with `==` when they refer to the same family.
+A `FontFamily` is the set of faces of one typeface, with fallback fonts for the characters its faces lack, as the [text guide](../graphics/text.md#font-families) explains. Rich text draws with a family, and `graphics2d.drawText` and `text.measure` take one in place of a font. Two family values compare equal with `==` when they refer to the same family.
 
 ### graphics.newFontFamily(faces)
 
@@ -2103,9 +2105,9 @@ A file without `regular` raises `The font family "<path>" lacks the key "regular
 
 ```lua
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
+local family = graphics.newFontFamily({regular = text.defaultFont()})
 print(family.regular.nativeSize, family.bold, family.italic, family.boldItalic, family.mono, #family.fallbacks)
 ```
 
@@ -2115,9 +2117,9 @@ Returns the face that draws a style as one table: the `font`, and `syntheticBold
 
 ```lua
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
+local family = graphics.newFontFamily({regular = text.defaultFont()})
 local face = family:select({bold = true})
 print(face.font == family.regular, face.syntheticBold, face.syntheticItalic) -- true true false
 ```
@@ -2136,9 +2138,9 @@ Returns the font that draws `character` in a style, as the table `{font, synthet
 ```lua
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {assets.font('fonts/cjk.ttf')}})
+local family = graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/cjk.ttf')}})
 local face = family:resolve('世', {bold = true})
 print(face.font == family.fallbacks[1], face.syntheticBold)
 ```
@@ -2209,9 +2211,9 @@ Returns the width and height of `text` laid out in the family with `style`, like
 ```lua
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {assets.font('fonts/noto-sans-hebrew-regular.ttf')}})
+local family = graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/noto-sans-hebrew-regular.ttf')}})
 print(family:measure('Shalom שלום', {size = 32}))
 ```
 
@@ -2222,9 +2224,9 @@ Lays `text` out in the family and returns the same table as `font:layout`, where
 ```lua
 local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {assets.font('fonts/noto-sans-devanagari-regular.ttf')}})
+local family = graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {assets.font('fonts/noto-sans-devanagari-regular.ttf')}})
 local layout = family:layout('Hindi हिन्दी', {size = 32})
 for _, quad in ipairs(layout.quads) do
     print(quad.font == family.regular, quad.position.x)
@@ -2237,9 +2239,9 @@ Returns the outlines of `text` like `font:outlines`, with the faces and the fall
 
 ```lua
 local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
+local family = graphics.newFontFamily({regular = text.defaultFont()})
 local outlines = family:outlines('Sign', {size = 48, bold = true})
 ```
 

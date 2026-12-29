@@ -1,6 +1,7 @@
 -- Bitmap fonts: Haylen Pixel as a ".fnt" bitmap font in the text format with white glyphs the text color tints, the same font in the binary format with gold glyphs that keep their colors, and LCD digits cut from an image of equal cells as a grid font. Every size is a whole number of screen pixels per pixel of the font, so the strokes keep one width.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -59,7 +60,7 @@ function Bitmap:textFormat(x, width, height)
     end
     local five, story = self:pixelSize(pixel, 5), self:pixelSize(pixel, 3)
     local plateHeight = five * 1.9
-    local _, storyHeight = graphics2d.measureText(pixel, Bitmap.story, {size = story, maxWidth = width, lineSpacing = 1.3})
+    local _, storyHeight = text.measure(pixel, Bitmap.story, {size = story, maxWidth = width, lineSpacing = 1.3})
     local gap = (height - 52 - lines - plateHeight - storyHeight) / 2
 
     -- Each line names how many pixels of the screen a pixel of the font covers, and keeps a gap below it, so its descenders stay clear of the next line.
@@ -76,13 +77,13 @@ function Bitmap:textFormat(x, width, height)
     local unit = five / pixel.nativeSize
     local wordsWidth = unit * 3
     for _, word in ipairs(Bitmap.words) do
-        wordsWidth = wordsWidth + graphics2d.measureText(pixel, word[1], {size = five}) + unit * 5
+        wordsWidth = wordsWidth + text.measure(pixel, word[1], {size = five}) + unit * 5
     end
     graphics2d.drawShape({x, y, math.min(width, wordsWidth), plateHeight}, {radius = 14, color = '#FF3A4462', borderWidth = 2, borderColor = '#FF4E5878'})
     local wordX, wordY = x + unit * 4, y + (plateHeight - five) / 2
     for _, word in ipairs(Bitmap.words) do
         self:crisp(pixel, word[1], wordX, wordY, 5, {color = word[2], shadowOffset = {unit, unit}, shadowColor = '#FF141626'})
-        wordX = wordX + graphics2d.measureText(pixel, word[1], {size = five}) + unit * 5
+        wordX = wordX + text.measure(pixel, word[1], {size = five}) + unit * 5
     end
 
     y = y + plateHeight + gap
@@ -112,7 +113,7 @@ function Bitmap:binaryFormat(x, width, height)
     TextTest.label('A grid font of LCD digits in cells of 12 by 20', x, y, {size = 28, color = Test.accent})
     y = y + 48
     local time = haylen.elapsed()
-    local panelWidth = math.min(width, graphics2d.measureText(lcd, '-0000000.0', {size = large}) + padding * 3)
+    local panelWidth = math.min(width, text.measure(lcd, '-0000000.0', {size = large}) + padding * 3)
     graphics2d.drawShape({x, y, panelWidth, panelHeight}, {radius = 18, color = Bitmap.lcdFrame, borderWidth = 6, borderColor = '#FF2C3A33'})
     graphics2d.drawShape({x + 10, y + 10, panelWidth - 20, panelHeight - 20}, {radius = 10, color = '#FF071208', borderWidth = 2, borderColor = '#FF1B3022'})
     local textX, textY = x + padding * 1.5, y + padding

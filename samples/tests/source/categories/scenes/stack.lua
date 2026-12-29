@@ -3,6 +3,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -156,7 +157,7 @@ function Stack:draw(area)
     local texts, widest = {}, 0
     for index, entry in ipairs(self.history) do
         texts[index] = entry.name .. ': ' .. entry.hook .. (entry.detail and ', ' .. tostring(entry.detail) or '')
-        widest = math.max(widest, graphics2d.measureText(nil, texts[index], {size = Stack.lineSize}))
+        widest = math.max(widest, text.measure(nil, texts[index], {size = Stack.lineSize}))
     end
     local size = Stack.lineSize
     if widest > log[3] - 150 then

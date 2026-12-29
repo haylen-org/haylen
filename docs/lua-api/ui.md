@@ -586,11 +586,11 @@ ui.mount(ui.column{
 
 Rich text shows text written in the BBCode markup of the [text guide](../graphics/text.md#markup). The markup gives bold, italic, colors, outlines, shadows, glows, lists, rules, tables, inline images and icons, links, hints, animated effects and a typewriter reveal. The 2D renderer draws the text inside the clip of the UI, from the font family of its theme font role. So a family of the font library that the role names, which [`graphics.addFontFamily`](#fonts) adds, gives it real bold and italic faces and fallback fonts.
 
-The tags `[font=name]` name the families of the font library, which `graphics.addFontFamily` adds. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show the icons that `graphics2d.addTextIcon` adds. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
+The tags `[font=name]` name the families of the font library, which `graphics.addFontFamily` adds. The tags `[img=path]` load images through the UI, like `ui.image`. The tags `[icon=name]` show the icons that `text.addIcon` adds. Links are items that the pointer, the keyboard and gamepads focus and activate, and hints show as tooltips. The [transforms](#uitransform) of the node and of the nodes around it scale, fade and tint its text like the rest of the UI.
 
 | Property | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `text` | text | none | The markup. Markup that breaks its form, such as `[b]` without its end, a name that is no tag and no effect or a font that does not exist, shows as the text that it is, with its brackets, and the log says what is wrong. So a message of another player never stops the app. [`graphics2d.escapeRichText`](graphics2d.md#graphics2descaperichtexttext) keeps its valid tags from working too. |
+| `text` | text | none | The markup. Markup that breaks its form, such as `[b]` without its end, a name that is no tag and no effect or a font that does not exist, shows as the text that it is, with its brackets, and the log says what is wrong. So a message of another player never stops the app. [`text.escapeRichText`](text.md#textescaperichtexttext) keeps its valid tags from working too. |
 | `font` | string | `'body'` | The font role: `'body'`, `'caption'`, `'button'`, `'heading'`, `'title'` or `'monospace'`. |
 | `color` | theme color | `'text'` | The color of text without a `[color]` tag. |
 | `textAlign` | string | `'start'` | The alignment of paragraphs without their own: `'start'`, `'end'`, `'left'`, `'center'`, `'right'` or `'fill'`. Start and end follow the direction of the UI, while left and right name fixed sides. Every paragraph reads in the direction of its first strong letter, unless its markup sets `[p dir]`. |
@@ -605,10 +605,10 @@ The tags `[font=name]` name the families of the font library, which `graphics.ad
 
 ```lua
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
-graphics2d.addTextIcon('confirm', assets.texture('ui/confirm.png'))
+text.addIcon('confirm', assets.texture('ui/confirm.png'))
 
 ui.mount(ui.column{padding = 40, gap = 16,
     ui.richText{id = 'intro', text = '[b]Welcome![/b] Read the [url=rules]rules[/url] or [url=play]start playing[/url].\n[ul]Collect [color=gold]wood[/color]\nKeep the [wave]fire[/wave] burning[/ul]', revealSpeed = 40, onLink = function(event)

@@ -4,6 +4,7 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local text = require('haylen.text')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
@@ -199,11 +200,11 @@ end
 -- Draws the mouse seen from above: a shaded body on its shadow whose two buttons light while held and flash on a press or a release, the wheel between them, which turns with the vertical total and leans with the horizontal one, and the movement of the frame from the dot in its middle, ten times longer. The body gets shorter when the caption and the wheel totals under it would otherwise pass `bottom`.
 function Mouse:drawMouse(left, top, bottom)
     local width = kMouse[1]
-    local text = 'Move the mouse: a green line from the dot shows the movement of each frame, ten times longer.'
+    local content = 'Move the mouse: a green line from the dot shows the movement of each frame, ten times longer.'
     local caption = {size = 20, color = Test.muted, maxWidth = width + 20, layer = 2}
     local totals = {size = 22, color = Test.ink, layer = 2}
-    local _, captionHeight = graphics2d.measureText(nil, text, caption)
-    local _, totalsHeight = graphics2d.measureText(nil, 'Wheel total', totals)
+    local _, captionHeight = text.measure(nil, content, caption)
+    local _, totalsHeight = text.measure(nil, 'Wheel total', totals)
     local height = math.min(kMouse[2], bottom - top - 20 - captionHeight - 12 - totalsHeight)
     local split = height * 0.42
     local round = width / 2
@@ -234,7 +235,7 @@ function Mouse:drawMouse(left, top, bottom)
     graphics2d.drawRing(cx, cy, 16, 2, '#40FFFFFF', {layer = 2})
     graphics2d.drawCircle(cx, cy, 6, Test.green, {layer = 2})
     graphics2d.drawLine(cx, cy, cx + self.deltaX * 10, cy + self.deltaY * 10, 5, Test.green, {layer = 3})
-    graphics2d.drawText(nil, text, left, top + height + 20, caption)
+    graphics2d.drawText(nil, content, left, top + height + 20, caption)
     graphics2d.drawText(nil, string.format('Wheel total %.1f, %.1f', self.scrollX, self.scrollY), left, top + height + 32 + captionHeight, totals)
 end
 

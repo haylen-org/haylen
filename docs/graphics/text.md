@@ -1,10 +1,10 @@
 # 🔤 Text
 
-This guide explains how Haylen draws text. It is for app developers who show text in any language, from a score on the HUD to a dialogue in Arabic or a page of rich text. It covers fonts, font families and bitmap fonts, and how glyphs are made and drawn. It explains how text in every script is shaped, ordered in its direction and broken into lines. It goes on with the markup of rich text, its effects and typewriter reveal, and how 2D drawing and the UI show it, and it ends with the documents that editors work on, with their undo, highlighting and search. The [`haylen.graphics` reference](../lua-api/graphics.md#font) lists the font API, the [`haylen.graphics2d` reference](../lua-api/graphics2d.md#richtext) the rich text API, and the [`haylen.ui` reference](../lua-api/ui.md#uirichtextproperties) the `richText` component.
+This guide explains how Haylen draws text. It is for app developers who show text in any language, from a score on the HUD to a dialogue in Arabic or a page of rich text. It covers fonts, font families and bitmap fonts, and how glyphs are made and drawn. It explains how text in every script is shaped, ordered in its direction and broken into lines. It goes on with the markup of rich text, its effects and typewriter reveal, and how 2D drawing and the UI show it, and it ends with the documents that editors work on, with their undo, highlighting and search. The [`haylen.graphics` reference](../lua-api/graphics.md#font) lists the font API, the [`haylen.graphics2d` reference](../lua-api/text.md#richtext) the rich text API, and the [`haylen.ui` reference](../lua-api/ui.md#uirichtextproperties) the `richText` component.
 
 ## Fonts
 
-Haylen has two kinds of fonts, and every function that takes a font takes either kind: `graphics2d.drawText`, `graphics2d.measureText`, the families of rich text and the text objects of Tiled maps.
+Haylen has two kinds of fonts, and every function that takes a font takes either kind: `graphics2d.drawText`, `text.measure`, the families of rich text and the text objects of Tiled maps.
 
 - A TrueType or OpenType font draws through a signed distance field. That is a single-channel image that stores, for every pixel, how far it lies from the edge of a glyph. One atlas serves every text size, and the text shader draws outlines, bolder strokes, blurred shadows and glows from the same field.
 - A bitmap font draws prepared images, pixel for pixel at its own size, as [bitmap fonts](#bitmap-fonts) explains.
@@ -78,13 +78,14 @@ A page runs its tasks on its one thread. The exact fields build there in the sha
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 local timer = require('haylen.timer')
 
 local chapter = {
     paragraphs = {'第一章', '山高月小，水落石出。'},
     load = function(self, context)
         for index, paragraph in ipairs(self.paragraphs) do
-            graphics2d.measureText(nil, paragraph, {size = 28, maxWidth = 800})
+            text.measure(nil, paragraph, {size = 28, maxWidth = 800})
             context:progress(index / #self.paragraphs)
             timer.waitAsync(0):await()
         end
@@ -174,16 +175,17 @@ The text program blends the colors in the shader, so the edge of every glyph sta
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
 local gold = {stops = {{0, '#FFFFF4C2'}, {0.45, '#FFF6C26B'}, {0.55, '#FFC8861E'}, {1, '#FF7A4A10'}}}
-local frost = graphics2d.newRichText('A [gradient=#FF7FE3FF,#FF2E5BFF]Frost[/gradient] bolt', {size = 48})
+local frost = text.newRichText('A [gradient=#FF7FE3FF,#FF2E5BFF]Frost[/gradient] bolt', {size = 48})
 
 scene.push({
     ui = function(self)
         graphics2d.beginScreen()
         graphics2d.drawText(nil, 'Treasure', 960, 300, {size = 120, anchor = {0.5, 0.5}, gradient = gold, outlineWidth = 6, outlineColor = '#FF2A1600'})
         graphics2d.drawText(nil, '-128', 960, 500, {size = 72, anchor = {0.5, 0.5}, rotation = 0.2, gradient = {colors = {'#FFFFE066', '#FFFF3B30'}, angle = 0}})
-        frost:draw(760, 640)
+        graphics2d.drawRichText(frost, 760, 640)
     end,
 })
 ```
@@ -227,7 +229,7 @@ scene.push({
 
 ## Default fonts
 
-The engine embeds two fonts from `engine/fonts/`, each with its license. Roboto Medium is the default font, which `graphics2d.defaultFont()` and `text::FontLibrary::getDefaultFont()` return and which every text function uses when it gets `nil` as its font. Space Mono is the monospace font of the UI and the mono face of the default family, which draws the `[code]` of rich text.
+The engine embeds two fonts from `engine/fonts/`, each with its license. Roboto Medium is the default font, which `text.defaultFont()` and `text::FontLibrary::getDefaultFont()` return and which every text function uses when it gets `nil` as its font. Space Mono is the monospace font of the UI and the mono face of the default family, which draws the `[code]` of rich text.
 
 An app or a plugin replaces either font with a family of its own under the name `default` or `monospace`. The family takes the place of the one of the engine everywhere while its owner lives: in text without a font, in the themes of the UI that name it, in rich text, in the text components of nodes, and in the mono face of the default family when it is the monospace one. Then the font of the engine answers again.
 
@@ -243,9 +245,9 @@ The families `engine` and `engineMonospace` always mean the fonts that the engin
 The function `assets.font(path, options)` loads other fonts, TrueType or BMFont by the extension of the file. A larger `bakeSize` keeps corners sharper at large sizes, at the price of atlas space. Each font has its own atlas, so switching fonts between draws starts a new draw call. The [assets reference](../lua-api/assets.md#assetsfontpath-options) describes the options.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-local font = graphics2d.defaultFont()
+local font = text.defaultFont()
 print(font.nativeSize, font:lineHeight(32))
 ```
 
@@ -262,7 +264,7 @@ A style that the family has no face for is synthesized from the face it has:
 - A fallback font synthesizes the bold and italic its run asks for.
 - The tag `[code]` uses the mono face, or the regular faces when the family has none.
 
-The functions `graphics2d.drawText` and `graphics2d.measureText` take a family in place of a font, which draws text in every script its fonts cover.
+The functions `graphics2d.drawText` and `text.measure` take a family in place of a font, which draws text in every script its fonts cover.
 
 ```lua
 local assets = require('haylen.assets')
@@ -324,9 +326,10 @@ A face whose glyphs are bitmaps alone, such as many emoji fonts of the systems, 
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
-local fixed = graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false})
+local family = graphics.newFontFamily({regular = text.defaultFont()})
+local fixed = graphics.newFontFamily({regular = text.defaultFont(), systemFonts = false})
 
 scene.push({
     ui = function(self)
@@ -366,10 +369,11 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local emoji = assets.font('fonts/noto-color-emoji-regular.ttf')
-local chat = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {emoji}})
+local chat = graphics.newFontFamily({regular = text.defaultFont(), fallbacks = {emoji}})
 graphics.addFontFamily('chat', chat)
 ui.setTheme(ui.addTheme({name = 'chat', fonts = {body = {font = 'chat'}}}, 'dark'))
 ui.mount(ui.column{ui.label{text = 'Party time \u{1F389}'}, ui.textField{value = 'Ship it \u{1F680}'}}, {placement = 'screen'})
@@ -411,12 +415,13 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
 local family = graphics.newFontFamily({
-    regular = graphics2d.defaultFont(),
+    regular = text.defaultFont(),
     fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-hebrew-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf'), assets.font('fonts/noto-sans-thai-regular.ttf')},
 })
-local story = graphics2d.newRichText('[p dir=rightToLeft align=start][b]الرحلة[/b] بدأت في [u]الصباح[/u] الباكر.[/p]', {family = family, size = 30, maxWidth = 500, language = 'ar', revealSpeed = 20})
+local story = text.newRichText('[p dir=rightToLeft align=start][b]الرحلة[/b] بدأت في [u]الصباح[/u] الباكر.[/p]', {family = family, size = 30, maxWidth = 500, language = 'ar', revealSpeed = 20})
 
 scene.push({
     update = function(self, dt)
@@ -427,7 +432,7 @@ scene.push({
         graphics2d.drawText(family, 'السعر 42 دولارًا (USD)', 1000, 100, {size = 32, anchor = {1, 0}})
         graphics2d.drawText(family, 'Hebrew: שלום עולם', 100, 160, {size = 32})
         graphics2d.drawText(family, 'Order 7 السعر', 1000, 220, {size = 32, direction = 'rightToLeft', anchor = {1, 0}})
-        story:draw(500, 300)
+        graphics2d.drawRichText(story, 500, 300)
     end,
 })
 ```
@@ -580,20 +585,21 @@ Laying out a short text that the cache does not hold allocates nothing once the 
 
 Rich text lays each paragraph out into lines. Lines wrap where the [line breaking](#line-breaking) rules allow and around images, and inside a word only when the word alone is wider than a line. Every line stands on one baseline and is as tall as its tallest text and images, as [line heights](#line-heights) explains. Lines follow each other by their height times the line spacing, so a line with a larger size or an image makes room for it. Images are centered by default on the middle of the text of their style. The value `baseline` puts their bottom on the baseline, and `top` and `bottom` align them with the line.
 
-The layout of rich text is cached by its width and scale, and a few widths stay cached. So a UI container that measures text at one width and draws it at another lays it out once for each, and `text:size(maxWidth)` measures at another width the same way. Changing the markup or the options lays it out again, and effects and the reveal never do. An image that is still loading takes no room, and the layout is built again once it arrives.
+The layout of rich text is cached by its width and scale, and a few widths stay cached. So a UI container that measures text at one width and draws it at another lays it out once for each, and `richText:size(maxWidth)` measures at another width the same way. Changing the markup or the options lays it out again, and effects and the reveal never do. An image that is still loading takes no room, and the layout is built again once it arrives.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local hint = graphics2d.newRichText('Hold [b]Space[/b] to run.', {size = 28})
+local hint = text.newRichText('Hold [b]Space[/b] to run.', {size = 28})
 
 scene.push({
     ui = function(self)
         graphics2d.beginScreen()
         local width, height = hint:size(300)
         graphics2d.drawRect({100, 100, width, height}, '#C0000000')
-        hint:draw(100, 100)
+        graphics2d.drawRichText(hint, 100, 100)
     end,
 })
 ```
@@ -669,9 +675,9 @@ Rich text is text with tags in square brackets:
 | `[gradient=c1,c2 offsets=0,1 angle=1.57]` | Fills the glyphs with 1 to 4 colors that blend across each line, spread evenly unless `offsets` gives one offset from 0 to 1 for each color in increasing order, and from the top down unless `angle` names a direction in radians, as [gradient text](#gradient-text) explains. |
 | `[alpha=0.5]` | Multiplies the opacity of the text, images and icons inside. |
 | `[url=payload]`, `[url]text[/url]` | A link, underlined unless the host turns that off, whose payload hit tests and the UI report. Without a payload the text is the payload, its `[dropcap]` included. |
-| `[hint=text]` | A hint that the UI shows as a tooltip and `text:hintAt` reports. |
+| `[hint=text]` | A hint that the UI shows as a tooltip and `richText:hintAt` reports. |
 | `[img=path width=24 height=24 region=x,y,w,h color=c valign=center]` | An inline image of the package content, which keeps the shape of its region when only one side is given. The image is a `texture` asset that lives while the layout of the text holds it, so rich text that draws every frame, such as `graphics2d.drawRichText`, loads each image once and keeps it while frames draw it. |
-| `[icon=name width= height= color= valign=]` | An icon that `graphics2d.addTextIcon` added, as tall as its text unless sized. |
+| `[icon=name width= height= color= valign=]` | An icon that `text.addIcon` added, as tall as its text unless sized. |
 | `[pause=0.5]` | Holds the typewriter reveal for half a second before the next character. |
 | `[speed=2]` | Reveals the text inside twice as fast. |
 | `[p align=center dir=rightToLeft indent=1 hang=2]` | A paragraph block with an alignment (`start`, `end`, `left`, `center`, `right` or `fill`) and a direction (`auto`, `leftToRight` or `rightToLeft`). The indent counts levels of one and a half times the base size and stands on the side where the paragraph starts. The hanging indent, in the same levels, moves every line after the first further in, as wrapped code reads. |
@@ -681,33 +687,33 @@ Rich text is text with tags in square brackets:
 | `[table=3]` with `[cell bg=c border=c padding=4]` | A table of 1 to 64 columns whose cells read row by row. Columns take the width their content wants. When the table is too wide, they shrink in proportion to the room of their widest word. A border thinner than a pixel of the screen draws a pixel thick, as every line of rich text does. |
 | `[dropcap size=64 font=name color=c margin=4]W[/dropcap]` | A large first letter, three times the base size unless sized. Its capital lines up with the top of the capitals of the first line: the height of a capital H, or the ascent of a font without one. The lines whose capitals start above its foot flow around it, so a drop cap sized to span whole lines also stands on the baseline of the last of them. It must start its paragraph. |
 
-Markup may come from other people, such as the messages of a chat, so every number in it has a bound: lengths, sizes and times reach 1000000 at most, and the factors of tags inside each other multiply to at most 1000. The functions that read, lay out and draw the text raise the error of a message that breaks one, so an app builds the text of others and its first frame under `pcall` and shows a message that fails as plain text. A [`richText`](../lua-api/ui.md#uirichtextproperties) of the UI does this by itself. A message that should hold no tags at all goes through `graphics2d.escapeRichText`, which writes its brackets as `[lb]` and `[rb]`.
+Markup may come from other people, such as the messages of a chat, so every number in it has a bound: lengths, sizes and times reach 1000000 at most, and the factors of tags inside each other multiply to at most 1000. The functions that read, lay out and draw the text raise the error of a message that breaks one, so an app builds the text of others and its first frame under `pcall` and shows a message that fails as plain text. A [`richText`](../lua-api/ui.md#uirichtextproperties) of the UI does this by itself. A message that should hold no tags at all goes through `text.escapeRichText`, which writes its brackets as `[lb]` and `[rb]`.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
 local Chat = {}
 
 function Chat.build(markup)
-    local text = graphics2d.newRichText(markup, {size = 24, maxWidth = 480})
-    text:frame()
-    return text
+    local message = text.newRichText(markup, {size = 24, maxWidth = 480})
+    message:frame()
+    return message
 end
 
 function Chat.read(message)
-    local read, text = pcall(Chat.build, message)
+    local read, built = pcall(Chat.build, message)
     if read then
-        return text
+        return built
     end
 
-    return Chat.build(graphics2d.escapeRichText(message))
+    return Chat.build(text.escapeRichText(message))
 end
 ```
 
 Block tags end the paragraph before them. A newline right after an opening block tag, or right before a closing one, belongs to the markup, so blocks read naturally on lines of their own. Empty lines inside a list take no number.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
 local markup = [[
 [center][size=150%][b]The Old Lighthouse[/b][/size][/center]
@@ -719,7 +725,7 @@ Press [icon=confirm] to light the [glow=6 color=#FF8000]beacon[/glow]
 [table=2][cell]Wood[/cell][cell]12[/cell][cell]Stone[/cell][cell]4[/cell][/table]
 [url=map]Open the map[/url]
 ]]
-local page = graphics2d.newRichText(markup, {size = 28, maxWidth = 600})
+local page = text.newRichText(markup, {size = 28, maxWidth = 600})
 ```
 
 Any other tag name runs a text effect of that name. Malformed markup raises an error that starts with its line and column, counted from 1, such as `Rich text markup at line 2, column 6: The tag "[/b]" closes "[i]", which is still open.`. The problem after the place is one of these:
@@ -771,11 +777,11 @@ Any other tag name runs a text effect of that name. Malformed markup raises an e
 | `The "bullet" of "[ul]" is one line of at most 64 characters.` | The bullet of a list holds a line break or is longer. |
 | `Rich text nests at most 256 tags inside each other.` | Tags open inside each other deeper than that. |
 
-Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not there. Add the icon with "graphics2d.addTextIcon".` for an `[icon]` that no one added or whose owner ended, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
+Markup that parses can still name what the host does not have, which raises an error when the text lays out: `The rich text uses the font "<name>", which no family of its "fonts" option or of the font library has. Add the family with "graphics.addFontFamily" or to the "fonts" option.` for a `[font]` that neither names, `The rich text uses the icon "<name>", which is not there. Add the icon with "text.addIcon".` for an `[icon]` that no one added or whose owner ended, and `The rich text has no image source for "[img=<path>]".` for an `[img]` where the host gives no images.
 
 ### Icons of plugins
 
-The tag `[icon=name]` shows an icon by its name. A script adds one with [`graphics2d.addTextIcon`](../lua-api/graphics2d.md#graphics2daddtexticonname-texture-options), C++ with `text::RichTextRegistry::addIcon`, and a plugin of any language with the service `haylen.text.Icons` of the [plugin contract](../reference/contract.md), which takes the path of an image or a texture of the plugin. The icon added last under a name answers, so a plugin replaces an icon of the app by adding one under its name, and the icon before it answers again once the owner of the new one ends.
+The tag `[icon=name]` shows an icon by its name. A script adds one with [`text.addIcon`](../lua-api/text.md#textaddiconname-texture-options), C++ with `text::RichTextRegistry::addIcon`, and a plugin of any language with the service `haylen.text.Icons` of the [plugin contract](../reference/contract.md), which takes the path of an image or a texture of the plugin. The icon added last under a name answers, so a plugin replaces an icon of the app by adding one under its name, and the icon before it answers again once the owner of the new one ends.
 
 ```cpp
 #include "haylen/text/IconsClient.hpp"
@@ -812,14 +818,14 @@ Effects move and color the glyphs of their tag every frame: their offset, color 
 
 An attribute of the wrong kind raises an error when the effect runs, such as `The "amp" of "[wave]" must be a number, not "high".` or `The "color" of "[pulse]" must be a color such as "red" or "#RRGGBB", not "shiny".`. An `amp`, `level` or `radius` past 1000000 raises one too, such as `The "amp" of "[wave]" reaches past 1000000.`.
 
-Apps add their own effects from Lua with `graphics2d.addTextEffect(name, effect, options)`, which ends with its owner like every callback. An effect runs once for each tag and frame over every glyph of the tag, never once for each glyph, so a long text costs one call. A function effect receives a run table and the attributes of the tag. The run holds `count`, `time` and one float buffer for each field of the glyphs, such as `offsetY` and `alpha`, which the effect reads and writes in a loop. The run, its buffers and the attributes table stay the same from frame to frame, so a frame of an effect allocates nothing once the buffers fit the longest tag. A table effect is keys over time that the engine plays without Lua. Each key gives a time, an offset, a color that multiplies the glyph and the easing to the next key, and each glyph starts later than the one before it by the `stagger`, so a bounce or a fade-in along a word costs no Lua at all.
+Apps add their own effects from Lua with `text.addEffect(name, effect, options)`, which ends with its owner like every callback. An effect runs once for each tag and frame over every glyph of the tag, never once for each glyph, so a long text costs one call. A function effect receives a run table and the attributes of the tag. The run holds `count`, `time` and one float buffer for each field of the glyphs, such as `offsetY` and `alpha`, which the effect reads and writes in a loop. The run, its buffers and the attributes table stay the same from frame to frame, so a frame of an effect allocates nothing once the buffers fit the longest tag. A table effect is keys over time that the engine plays without Lua. Each key gives a time, an offset, a color that multiplies the glyph and the easing to the next key, and each glyph starts later than the one before it by the `stagger`, so a bounce or a fade-in along a word costs no Lua at all.
 
 From C++ apps use `text::RichTextRegistry::addEffect`, whose function receives a `text::Effect::Run` with the glyphs of the tag and the time, and the `text::Effect::Parameters` of the tag. The class `text::KeyframeEffect` plays keys the same way as the table effects of Lua. The connection of a registration removes the effect, and its optional `owner`, a `core::Lifetime`, ends it. A plugin of any language adds an effect with the service `haylen.text.Effects` of the plugin contract, as [effects of plugins](#effects-of-plugins) shows. The effect added last under a name answers it, and the one before it answers again once that one leaves, because its connection ends or is blocked or its owner ends. Text that already shows the tag follows from its next frame. While no effect answers the name, that text shows plain glyphs in the tag, and new markup cannot name it. An effect sees the index of each glyph inside its tag, which counts every character from the first one of the tag, spaces and images included. It also sees its character in the whole text, its pen position on the baseline and the time. Effects run while the text builds the picture of the moment, so an effect cannot change or lay out the text it runs on. Setting its markup, options, width or scale, updating it or measuring it from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`.
 
 ```lua
-local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 
-graphics2d.addTextEffect('ghost', function(run, attributes)
+text.addEffect('ghost', function(run, attributes)
     local speed = attributes.speed or 2
     for glyph = 1, run.count do
         local alpha = 0.5 + 0.5 * math.sin(run.time * speed + run.index[glyph])
@@ -828,12 +834,12 @@ graphics2d.addTextEffect('ghost', function(run, attributes)
     end
 end)
 
-graphics2d.addTextEffect('hop', {
+text.addEffect('hop', {
     stagger = 0.06,
     keys = {{time = 0, easing = 'sineOut'}, {time = 0.25, offsetY = -12, easing = 'sineIn'}, {time = 0.5}, {time = 1.5}},
 })
 
-local whisper = graphics2d.newRichText('Did you hear [ghost speed=3]that[/ghost]? [hop]Run![/hop]', {size = 32})
+local whisper = text.newRichText('Did you hear [ghost speed=3]that[/ghost]? [hop]Run![/hop]', {size = 32})
 ```
 
 ### Effects of plugins
@@ -877,8 +883,9 @@ A text that takes line after line starts each one with `visibleCharacters = 0`, 
 local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local line = graphics2d.newRichText('Hello, traveler.[pause=0.6] [speed=0.5]The sea is calm today.[/speed]', {size = 32, maxWidth = 700, revealSpeed = 30})
+local line = text.newRichText('Hello, traveler.[pause=0.6] [speed=0.5]The sea is calm today.[/speed]', {size = 32, maxWidth = 700, revealSpeed = 30})
 
 scene.push({
     update = function(self, dt)
@@ -889,14 +896,14 @@ scene.push({
     end,
     ui = function(self)
         graphics2d.beginScreen()
-        line:draw(290, 820)
+        graphics2d.drawRichText(line, 290, 820)
     end,
 })
 ```
 
 ## Drawing in 2D
 
-The function `graphics2d.newRichText(markup, options)` makes a `RichText` that an app keeps, updates and draws every frame. The function `graphics2d.drawRichText` draws markup once, which suits text that changes every frame. The options of a `RichText` are also properties, such as `text.color`, `text.bold` or `text.family`. Setting one lays the text out again and leaves its reveal where it stands. Both functions place the top-left corner of the block at the position.
+The function `text.newRichText(markup, options)` makes a `RichText` that an app keeps, updates and draws every frame. The function `graphics2d.drawRichText` draws markup once, which suits text that changes every frame. The options of a `RichText` are also properties, such as `text.color`, `text.bold` or `text.family`. Setting one lays the text out again and leaves its reveal where it stands. Both functions place the top-left corner of the block at the position.
 
 Rich text, `text::RichText`, parses BBCode markup into a document. It lays the document out with a font family into glyphs, filled boxes, images and hit areas, and caches the layout by width and scale. Every frame, its effects and its typewriter reveal work on a copy in storage that the next frame reuses. The method `Renderer2D::drawRichText` hands that frame to the text painter, which turns it into instances in layers: backgrounds, glows, shadows, images, glyphs, and then underlines and strikes. Neighboring instances of one program and texture share a draw item. So a paragraph in one font is one draw call, and each fallback font, bitmap page or image adds its own.
 
@@ -905,9 +912,10 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
 local family = graphics.newFontFamily({regular = assets.font('fonts/serif.ttf'), bold = assets.font('fonts/serif-bold.ttf')})
-local sign = graphics2d.newRichText('[center][b]Harbor[/b]\n[size=70%][wave amp=10]Ferries at noon[/wave][/size][/center]', {family = family, size = 40, maxWidth = 400})
+local sign = text.newRichText('[center][b]Harbor[/b]\n[size=70%][wave amp=10]Ferries at noon[/wave][/size][/center]', {family = family, size = 40, maxWidth = 400})
 local camera = graphics2d.newCamera()
 
 scene.push({
@@ -916,7 +924,7 @@ scene.push({
     end,
     render = function(self)
         graphics2d.beginWorld(camera)
-        sign:draw(-200, -300, {layer = 4})
+        graphics2d.drawRichText(sign, -200, -300, {layer = 4})
     end,
 })
 ```
@@ -1103,7 +1111,7 @@ The text types live in `haylen::text` under `engine/include/haylen/text/`:
 - The method `text::RichText::parse` reads markup into a `text::RichTextDocument` of paragraphs, runs, objects, links, hints and effects. A `text::RichText` made from markup, `text::RichTextOptions` and the `text::RichTextRegistry` of effects and icons, which plugins of any language add to through the services `haylen.text.Effects` and `haylen.text.Icons`, lays it out into a `text::Layout` and animates it. The method `text::RichText::escape` returns the markup that shows a text as it is.
 - The method `graphics2d::Renderer2D::drawText` draws plain text with a font or a family, or a `text::Layout` that `Font::layout` or `FontFamily::layout` made, which draws every frame without shaping it again, and `graphics2d::Renderer2D::drawRichText` draws the frame of this moment.
 - The class `text::Document` is the document that never changes, with `text::ChangeSet` for the changes of an edit, which map positions, compose and invert, `text::Selection` for the ranges of carets and selections, and `text::Transaction` for one edit. The class `text::Buffer` applies edits to a document with its selection and its `text::History` of undo, and its signal `changed` tells what each edit did. The class `text::RuleHighlighter` highlights a buffer by the `text::HighlightRules` of its language, `text::RangeSet` keeps ranges that follow edits, `text::LineHeights` keeps the heights of the lines of a view, and `text::Search` finds text in a document.
-- The font library and the registry of an engine belong to `text::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `graphics2d.measureRichText` use, while frames keep using it.
+- The font library and the registry of an engine belong to `text::TextPlugin`, which also adds the `font`, `bitmapFont`, `gridFont` and `fontFamily` asset types. The images of the `[img]` tags of rich text from Lua load as `texture` assets, which live while the layouts of the text hold them. Its `getDrawnText` keeps the rich text of every markup and options that `graphics2d.drawRichText` and `text.measureRichText` use, while frames keep using it.
 
 ```cpp
 #include "haylen/2d/graphics/Renderer2D.hpp"

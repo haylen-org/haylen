@@ -6,6 +6,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local timer = require('haylen.timer')
 local ui = require('haylen.ui')
 
@@ -171,11 +172,11 @@ end
 
 -- Draws a timer as a pill with its name and its count, at the bottom of the world box, and returns its width.
 function Pause:drawTimer(name, count, x, y, running)
-    local text = string.format('Timer "%s": %d %s', name, count, count == 1 and 'tick' or 'ticks')
-    local width = graphics2d.measureText(self.font, text, {size = 24}) + 72
+    local content = string.format('Timer "%s": %d %s', name, count, count == 1 and 'tick' or 'ticks')
+    local width = text.measure(self.font, content, {size = 24}) + 72
     graphics2d.drawShape({x, y, width, 56}, {radius = 28, color = '#E6151A2A', borderWidth = 2, borderColor = running and Test.green or Test.muted, layer = 6})
     graphics2d.drawShape({x + 16, y + 18, 20, 20}, {kind = 'ellipse', color = running and Test.green or Test.muted, layer = 7})
-    self:label(text, x + 48, y + 28, {anchor = {0, 0.5}, size = 24, layer = 7})
+    self:label(content, x + 48, y + 28, {anchor = {0, 0.5}, size = 24, layer = 7})
     return width
 end
 

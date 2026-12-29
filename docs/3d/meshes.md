@@ -310,11 +310,11 @@ The function `primitives.text` lays a text out as the [text guide](../graphics/t
 
 ```lua
 local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local title = graphics3d.newMesh(graphics3d.primitives.text(graphics2d.defaultFont(), 'Haylen', {size = 0.5, depth = 0.08, bevelSize = 0.01, bevelThickness = 0.01}))
+local title = graphics3d.newMesh(graphics3d.primitives.text(text.defaultFont(), 'Haylen', {size = 0.5, depth = 0.08, bevelSize = 0.01, bevelThickness = 0.01}))
 local data, colors = graphics3d.primitives.vectorImage(assets.vectorImage('images/logo.svg'), {scale = 0.005, depth = 0.05})
 local materials = {}
 for slot, color in ipairs(colors) do

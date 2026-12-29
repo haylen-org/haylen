@@ -1,5 +1,6 @@
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Style = {}
@@ -102,8 +103,8 @@ local readingUnit = {size = 0}
 
 function Style.drawReading(value, unit, x, y, size, unitSize, align)
     readingText.size, readingUnit.size = size, unitSize
-    local numberWidth = graphics2d.measureText(nil, value, readingText)
-    local unitWidth = graphics2d.measureText(nil, unit, readingUnit)
+    local numberWidth = text.measure(nil, value, readingText)
+    local unitWidth = text.measure(nil, unit, readingUnit)
     local gap = 5
     local start = x - (numberWidth + gap + unitWidth) * align
     Style.drawText(value, start, y, size, Style.color.text, 0, 0.5, true)

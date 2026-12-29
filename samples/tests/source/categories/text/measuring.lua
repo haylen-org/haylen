@@ -1,6 +1,7 @@
 -- Measuring text: `measureText` sizes a block, `font:layout` returns the quad of every glyph, `ascent` and `lineHeight` place baselines, `font:glyph` gives the metrics of single characters, `font:shape` the advances kerning shortens, and rich text measures its block and lays out its lines, links and images.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -9,11 +10,11 @@ local fonts = require('categories.text.fonts')
 local Measuring = haylen.class('Measuring', TextTest)
 
 Measuring.code = [[
-local width, height = graphics2d.measureText(font, 'Voyage to Haylen Island', {size = 96})
+local width, height = text.measure(font, 'Voyage to Haylen Island', {size = 96})
 local layout = font:layout('Voyage to Haylen Island', {size = 96})  -- The quad of every glyph is in `layout.quads`.
 local glyph = font:glyph('g')  -- It holds its `source`, `offset` and `advance`.
 local kerning = font:shape('AV')[1].advance - font:glyph('A').advance
-local blockWidth, blockHeight = graphics2d.measureRichText(markup, {family = family, size = 40, maxWidth = 640})]]
+local blockWidth, blockHeight = text.measureRichText(markup, {family = family, size = 40, maxWidth = 640})]]
 
 Measuring.size = 96
 Measuring.text = 'Voyage to Haylen Island'
@@ -39,9 +40,9 @@ function Measuring:init(entry)
     self.font = fonts.load('crimson')
     self.family = fonts.family('crimson')
     self.richOptions = {family = self.family, size = Measuring.richOptions.size, maxWidth = Measuring.richOptions.maxWidth, color = Test.ink}
-    self.richText = graphics2d.newRichText(Measuring.rich, self.richOptions)
+    self.richText = text.newRichText(Measuring.rich, self.richOptions)
     self.layoutOfLine = self.font:layout(Measuring.text, {size = Measuring.size})
-    self.lineWidth, self.lineHeight = graphics2d.measureText(self.font, Measuring.text, {size = Measuring.size})
+    self.lineWidth, self.lineHeight = text.measure(self.font, Measuring.text, {size = Measuring.size})
     self.kerning = {self:kerned('AV'), self:kerned('To')}
     self.lineX, self.lineY = 0, 0
 end
@@ -49,7 +50,7 @@ end
 -- The rich text keeps its block and the layout of its lines, which stay the same while the page draws it.
 function Measuring:resize(area)
     Measuring.super.resize(self, area)
-    self.richWidth, self.richHeight = graphics2d.measureRichText(Measuring.rich, self.richOptions)
+    self.richWidth, self.richHeight = text.measureRichText(Measuring.rich, self.richOptions)
     self.richFrame = self.richText:frame()
 end
 
@@ -141,7 +142,7 @@ function Measuring:richBlock(x, y)
     for _, line in ipairs(laid.lines) do
         graphics2d.drawRect({x + line.rect.x, y + line.rect.y, line.rect.width, line.rect.height}, '#283DBE7A', {layer = -1})
     end
-    self.richText:draw(x, y)
+    graphics2d.drawRichText(self.richText, x, y)
     for _, link in ipairs(laid.links) do
         graphics2d.drawRectOutline({x + link.rect.x, y + link.rect.y, link.rect.width, link.rect.height}, 2, Measuring.orange, {layer = 1})
     end

@@ -4,6 +4,7 @@ local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local signal = require('haylen.signal')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local EventsTest = require('categories.events.events-test')
@@ -170,7 +171,7 @@ function Diagnostics:draw(area)
     local height = area.height - top - margin - 64
     self:label('Live counts of the bus and the signals', margin, 48, {anchor = {0, 0.5}, size = 26})
     local key = 'Blue rows are the names this test made'
-    local keyWidth = graphics2d.measureText(nil, key, {size = 22})
+    local keyWidth = text.measure(nil, key, {size = 22})
     graphics2d.drawShape({area.width - margin - keyWidth - 34, 39, 22, 18}, {radius = 6, color = Test.accent, layer = 2})
     graphics2d.drawText(nil, key, area.width - margin, 48, {size = 22, color = Test.muted, anchor = {1, 0.5}, layer = 2})
     local topics = self:prepare(events.topics(), 'topic')

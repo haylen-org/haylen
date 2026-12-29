@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -14,7 +15,7 @@ SdfEffects.code = [[
 local font = assets.font('text/fonts/lilita-one-regular.ttf', {bakeSize = 64, spread = 16})
 graphics2d.drawText(font, 'Outline', x, y, {size = 112, outlineWidth = 8, outlineColor = '#FF8A1E1E'})
 graphics2d.drawText(font, 'Shadow', x, y, {size = 112, shadowOffset = {10, 12}, shadowBlur = 8})
-local glow = graphics2d.newRichText('[glow=14 color=#FFFF8A00]Glow[/glow]', {family = family, size = 112})
+local glow = text.newRichText('[glow=14 color=#FFFF8A00]Glow[/glow]', {family = family, size = 112})
 graphics2d.drawText(font, 'Wood 12', x, y, {size = 48, outlineWidth = 3, outlineColor = '#FF000000'})]]
 
 SdfEffects.size = 112
@@ -56,8 +57,8 @@ end
 -- The glow is a tag of rich text, so its markup follows the slider.
 function SdfEffects:refresh()
     local size = SdfEffects.size
-    self.glowText = graphics2d.newRichText(string.format('[glow=%d color=#FFFF8A00]Glow[/glow]', self.glow), {family = self.family, size = size, color = '#FFFFF3B0'})
-    self.allText = graphics2d.newRichText(string.format('[outline=%d color=#FF3B1A00][shadow=8,10 color=#C0000000 blur=%d][glow=%d color=#FF40C4FF]Island[/glow][/shadow][/outline]', math.min(self.outline, 10), self.blur, self.glow), {family = self.family, size = size})
+    self.glowText = text.newRichText(string.format('[glow=%d color=#FFFF8A00]Glow[/glow]', self.glow), {family = self.family, size = size, color = '#FFFFF3B0'})
+    self.allText = text.newRichText(string.format('[outline=%d color=#FF3B1A00][shadow=8,10 color=#C0000000 blur=%d][glow=%d color=#FF40C4FF]Island[/glow][/shadow][/outline]', math.min(self.outline, 10), self.blur, self.glow), {family = self.family, size = size})
 end
 
 function SdfEffects:update(dt)
@@ -83,9 +84,9 @@ function SdfEffects:effects(left, right, top, rowHeight)
     top = top + rowHeight
     wordTop = top + 44
     TextTest.label(string.format('Glow reaching %d units, from rich text', self.glow), left, top)
-    self.glowText:draw(left, wordTop)
+    graphics2d.drawRichText(self.glowText, left, wordTop)
     TextTest.label('All three together', right, top)
-    self.allText:draw(right, wordTop)
+    graphics2d.drawRichText(self.allText, right, wordTop)
 end
 
 -- Paints a dusk landscape from the painted strips of the package across the band, behind the small text.
@@ -104,10 +105,10 @@ function SdfEffects:landscape(band)
 end
 
 -- Draws a label on a dark plate, so it reads over the landscape.
-function SdfEffects.plate(text, x, y)
-    local width = graphics2d.measureText(nil, text, {size = 24})
+function SdfEffects.plate(content, x, y)
+    local width = text.measure(nil, content, {size = 24})
     graphics2d.drawShape({x, y, width + 36, 40}, {radius = 20, color = '#D0101622', layer = 1})
-    TextTest.label(text, x + 18, y + 6, {size = 24, color = Test.ink})
+    TextTest.label(content, x + 18, y + 6, {size = 24, color = Test.ink})
 end
 
 function SdfEffects:draw(area)

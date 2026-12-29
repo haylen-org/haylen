@@ -1,6 +1,7 @@
 -- Gradient text: the text shader fills the glyphs of a distance field font with colors that blend from stop to stop across each line, from the top down unless the gradient names an angle. The gradient turns and stretches with the text, rich text fills the run of a gradient tag, and a label of the interface takes one as a property.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local TextTest = require('categories.text.text-test')
@@ -12,7 +13,7 @@ GradientText.code = [[
 local gold = {stops = {{0, '#FFFFF4C2'}, {0.45, '#FFF6C26B'}, {0.55, '#FFC8861E'}, {1, '#FF7A4A10'}}}
 graphics2d.drawText(font, 'Treasure', x, y, {size = 120, gradient = gold, outlineWidth = 6, outlineColor = '#FF2A1600'})
 graphics2d.drawText(font, '-128', x, y, {size = 72, rotation = angle, gradient = {colors = {'#FFFFE066', '#FFFF3B30'}, angle = 0}})
-graphics2d.newRichText('[gradient=#FF7FE3FF,#FF2E5BFF]Frost[/gradient] bolt', {family = family, size = 64})
+text.newRichText('[gradient=#FF7FE3FF,#FF2E5BFF]Frost[/gradient] bolt', {family = family, size = 64})
 ui.label{text = 'Level up', font = 'title', gradient = {colors = {'#FFB8F28C', '#FF2E9E4F'}}}]]
 
 GradientText.gold = {stops = {{0, '#FFFFF4C2'}, {0.45, '#FFF6C26B'}, {0.55, '#FFC8861E'}, {1, '#FF7A4A10'}}}
@@ -25,7 +26,7 @@ function GradientText:init(entry)
     self.family = fonts.family('lilita')
     self.time = 0
     self.spin = true
-    self.rich = graphics2d.newRichText('A [gradient=#FF7FE3FF,#FF2E5BFF]Frost[/gradient] bolt and a [gradient=#FFFFE066,#FFFF6A00,#FFB3001B offsets=0,0.5,1 angle=0.6]Fire[/gradient] bolt', {family = self.family, size = 56, color = '#FFE8EAF2'})
+    self.rich = text.newRichText('A [gradient=#FF7FE3FF,#FF2E5BFF]Frost[/gradient] bolt and a [gradient=#FFFFE066,#FFFF6A00,#FFB3001B offsets=0,0.5,1 angle=0.6]Fire[/gradient] bolt', {family = self.family, size = 56, color = '#FFE8EAF2'})
 end
 
 function GradientText:enter()
@@ -67,7 +68,7 @@ function GradientText:draw(area)
 
     local bottom = layout.height * 0.58
     TextTest.label('Rich text fills the runs of its gradient tags', 24, bottom)
-    self.rich:draw(24, bottom + 44)
+    graphics2d.drawRichText(self.rich, 24, bottom + 44)
     TextTest.label('Three colors from the top down', half + 24, bottom)
     graphics2d.drawText(font, 'Dusk', half + 24, bottom + 44, {size = 96, gradient = GradientText.dusk})
 end

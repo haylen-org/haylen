@@ -2,6 +2,7 @@
 local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local OrbitView = require('harness.orbit-view')
@@ -107,13 +108,13 @@ function WipeStage:render()
 end
 
 -- Draws a line of text on a plate as wide as the text, whose top corner at the side `anchor`, 1 for the right and 0 for the left, lies at the point.
-function WipeStage:plate(text, x, y, anchor)
+function WipeStage:plate(content, x, y, anchor)
     local size = WipeStage.plateText
-    local textWidth = graphics2d.measureText(nil, text, {size = size})
+    local textWidth = text.measure(nil, content, {size = size})
     local width = textWidth + WipeStage.platePadding * 2
     local left = x - width * anchor
     graphics2d.drawRect({left, y, width, WipeStage.plateHeight}, WipeStage.plateColor, {layer = 4})
-    graphics2d.drawText(nil, text, left + width / 2, y + WipeStage.plateHeight / 2, {size = size, color = '#FFFFFFFF', anchor = {0.5, 0.5}, wrap = false, layer = 5})
+    graphics2d.drawText(nil, content, left + width / 2, y + WipeStage.plateHeight / 2, {size = size, color = '#FFFFFFFF', anchor = {0.5, 0.5}, wrap = false, layer = 5})
 end
 
 return WipeStage

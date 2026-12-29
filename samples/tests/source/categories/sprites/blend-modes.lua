@@ -2,6 +2,7 @@
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Panels = require('categories.sprites.panels')
@@ -130,7 +131,7 @@ function BlendModes:draw(area)
         end
         graphics2d.endGroup()
         local title = BlendModes.titles[mode]
-        local titleWidth = graphics2d.measureText(nil, title, {size = 24})
+        local titleWidth = text.measure(nil, title, {size = 24})
         Panels.pill(title, x + 12 + titleWidth / 2 + 14, y + 12 + 18, {size = 24, layer = 2})
     end
 end

@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -11,8 +12,8 @@ local fonts = require('categories.text.fonts')
 local Typewriter = haylen.class('Typewriter', TextTest)
 
 Typewriter.code = [[
-local wave = graphics2d.newRichText('[wave amp=8 freq=2]A gentle swell[/wave]', {family = family, size = 44})
-local spoken = graphics2d.newRichText(line, {family = family, size = 36, maxWidth = 1100, revealSpeed = 30})
+local wave = text.newRichText('[wave amp=8 freq=2]A gentle swell[/wave]', {family = family, size = 44})
+local spoken = text.newRichText(line, {family = family, size = 36, maxWidth = 1100, revealSpeed = 30})
 spoken:update(dt)  -- Reveals 30 characters per second.
 spoken.visibleCharacters = -1  -- Skips to the end.
 graphics2d.drawNineSlice(panel, box, '#FFFFFFFF', {borderScale = 0.5})]]
@@ -44,18 +45,18 @@ function Typewriter:init(entry)
     self.mono = fonts.load('mono')
     self.samples = {}
     for index, effect in ipairs(Typewriter.effects) do
-        self.samples[index] = {label = effect[1], text = graphics2d.newRichText(effect[2], {family = self.family, size = 44, color = Test.ink})}
+        self.samples[index] = {label = effect[1], text = text.newRichText(effect[2], {family = self.family, size = 44, color = Test.ink})}
     end
     local atlas = assets.texture('interface/themes/fantasy/atlas.png', {filter = 'linear'})
     self.panel = graphics2d.newNineSlice(atlas, {source = {0, 0, 320, 320}, borders = {60, 60, 60, 60}})
     self.plate = graphics2d.newNineSlice(atlas, {source = {0, 516, 480, 112}, borders = {40, 48, 40, 48}})
-    self.speakerText = graphics2d.newRichText('[b]' .. Typewriter.speaker .. '[/b]', {family = self.family, size = 34, color = '#FFFFFFFF'})
+    self.speakerText = text.newRichText('[b]' .. Typewriter.speaker .. '[/b]', {family = self.family, size = 34, color = '#FFFFFFFF'})
     self:say()
 end
 
 -- Starts the current line of the dialogue with the reveal speed of the slider.
 function Typewriter:say()
-    self.spoken = graphics2d.newRichText(Typewriter.dialogue[self.line], {family = self.family, size = 36, maxWidth = self.textWidth or 1100, revealSpeed = self.speed, color = Test.ink})
+    self.spoken = text.newRichText(Typewriter.dialogue[self.line], {family = self.family, size = 36, maxWidth = self.textWidth or 1100, revealSpeed = self.speed, color = Test.ink})
 end
 
 function Typewriter:enter()
@@ -109,7 +110,7 @@ function Typewriter:effectRows(height)
         local column, row = (index - 1) // rows, (index - 1) % rows
         local x, y = column * layout.width / 2, row * pitch
         graphics2d.drawText(self.mono, sample.label, x, y, {size = 20, color = Test.accent})
-        sample.text:draw(x, y + 30)
+        graphics2d.drawRichText(sample.text, x, y + 30)
     end
 end
 
@@ -117,12 +118,12 @@ end
 function Typewriter:dialogueBox(box)
     local padding = Typewriter.boxPadding
     graphics2d.drawNineSlice(self.panel, box, '#FFFFFFFF', {borderScale = 0.5})
-    self.spoken:draw(box[1] + padding[1], box[2] + padding[2])
+    graphics2d.drawRichText(self.spoken, box[1] + padding[1], box[2] + padding[2])
 
     local nameWidth, nameHeight = self.speakerText:size()
     local plate = {box[1] + 28, box[2] - 30, nameWidth + 64, 58}
     graphics2d.drawNineSlice(self.plate, plate, '#FFFFFFFF', {borderScale = 0.55, layer = 1})
-    self.speakerText:draw(plate[1] + 32, plate[2] + (plate[4] - nameHeight) / 2 - 2, {layer = 2})
+    graphics2d.drawRichText(self.speakerText, plate[1] + 32, plate[2] + (plate[4] - nameHeight) / 2 - 2, {layer = 2})
 
     if not self.spoken.revealing then
         local bob = math.abs(math.sin(haylen.elapsed() * 4)) * 6

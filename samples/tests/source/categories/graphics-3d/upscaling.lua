@@ -1,9 +1,9 @@
 -- Upscaling: a chart of lines of print that shrink from row to row and a wheel of thin spokes that turns, seen twice side by side, on the left at the whole size of the view, on the right with fewer pixels that the upscaling the person picks brings back to that size. The person picks the size, a fixed height for pixel art or the size that the time of the GPU allows, the upscaling, its sharpness, the budget of the GPU and the speed of the wheel. The code card shows the calls with the values on screen.
 local debugging = require('haylen.debug')
-local graphics2d = require('haylen.graphics2d')
 local graphics3d = require('haylen.graphics3d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Stage3D = require('harness.stage3d')
@@ -110,7 +110,7 @@ end
 
 -- The lines of print of the chart in one mesh around the middle of the board. Each line fills the same width, so a longer line takes smaller letters.
 function Upscaling:makePrint()
-    local font = graphics2d.defaultFont()
+    local font = text.defaultFont()
     local lines, sizes, height = {}, {}, -Upscaling.printGap
     for index, text in ipairs(Upscaling.print) do
         lines[index] = graphics3d.primitives.text(font, text, {size = 1, depth = 0.004})

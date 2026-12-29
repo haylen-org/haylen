@@ -3,6 +3,7 @@ local events = require('haylen.events')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local log = require('haylen.log')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Test = require('harness.test')
@@ -275,7 +276,7 @@ end
 function Results:measure(width, first, last)
     local height = 0
     for index = first or 1, math.min(last or #self.rows, #self.rows) do
-        local _, detail = graphics2d.measureText(nil, self.rows[index].detail, {size = Results.detailSize, maxWidth = width})
+        local _, detail = text.measure(nil, self.rows[index].detail, {size = Results.detailSize, maxWidth = width})
         height = height + Results.line + detail + Results.spacing
     end
     return height
@@ -288,7 +289,7 @@ function Results:drawRow(row, x, y, width, share)
     local style = {size = Results.detailSize, color = Test.muted, maxWidth = room, layer = 2}
     if not share then
         graphics2d.drawText(nil, row.detail, x + Results.indent - Results.margin, y + Results.line, style)
-        local _, height = graphics2d.measureText(nil, row.detail, style)
+        local _, height = text.measure(nil, row.detail, style)
         return y + Results.line + height + Results.spacing
     end
     local height = share - Results.line - Results.spacing

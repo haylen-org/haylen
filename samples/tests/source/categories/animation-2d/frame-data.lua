@@ -4,6 +4,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local AnimationTest = require('categories.animation-2d.animation-test')
@@ -199,14 +200,14 @@ function FrameData:ui()
     local x, y = self.stage.x + 16, self.stage.y + 16
     local width = 0
     for _, entry in ipairs(FrameData.legend) do
-        width = width + 28 + graphics2d.measureText(nil, entry[1], {size = 24}) + 20
+        width = width + 28 + text.measure(nil, entry[1], {size = 24}) + 20
     end
     graphics2d.drawShape({x, y, width + 4, 48}, {radius = 12, color = '#D91E2138', layer = 10})
     x = x + 16
     for _, entry in ipairs(FrameData.legend) do
         graphics2d.drawShape({x, y + 15, 18, 18}, {radius = 5, color = entry[2], borderWidth = 2, borderColor = FrameData.ink, layer = 11})
         graphics2d.drawText(nil, entry[1], x + 28, y + 24, {size = 24, color = '#FFF2F3FF', anchor = {0, 0.5}, layer = 11})
-        x = x + 28 + graphics2d.measureText(nil, entry[1], {size = 24}) + 20
+        x = x + 28 + text.measure(nil, entry[1], {size = 24}) + 20
     end
 end
 

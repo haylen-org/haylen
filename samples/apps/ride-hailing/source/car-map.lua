@@ -4,6 +4,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local text = require('haylen.text')
 
 local City = require('city')
 local Rides = require('rides')
@@ -483,9 +484,9 @@ function CarMap.nearestLine(lines, coordinate)
     return best
 end
 
-function CarMap:measure(text)
+function CarMap:measure(content)
     self.measureStyle.size = CarMap.labelPoints * self.scale
-    return graphics2d.measureText(self.font, text, self.measureStyle)
+    return text.measure(self.font, content, self.measureStyle)
 end
 
 -- Places a name where it showed in the frame before, at `anchor`, its point of the city with the side of its street, and returns whether it still fits there.

@@ -3,6 +3,7 @@ local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Backdrop = require('categories.animation-2d.backdrop')
@@ -115,7 +116,7 @@ function Steps:drawCount(title, value, rect, reference)
     graphics2d.drawShape(rect, {radius = 18, color = Test.surface, borderWidth = 2, borderColor = Test.line})
     graphics2d.drawText(nil, title, rect[1] + 24, rect[2] + 20, {size = 24, color = Test.muted, maxWidth = rect[3] - 48, layer = 2})
     graphics2d.drawText(nil, tostring(value), rect[1] + 24, rect[2] + rect[4] - 16, {size = 64, color = color, anchor = {0, 1}, layer = 2})
-    local numberWidth = graphics2d.measureText(nil, tostring(value), {size = 64})
+    local numberWidth = text.measure(nil, tostring(value), {size = 64})
     graphics2d.drawText(nil, verdict, rect[1] + 48 + numberWidth, rect[2] + rect[4] - 30, {size = 22, color = color, anchor = {0, 1}, maxWidth = rect[3] - 72 - numberWidth, layer = 2})
 end
 
@@ -138,10 +139,10 @@ function Steps:draw(area)
     Backdrop.shadow(x, ground, 90 + self.hopper.y * 0.1, 3)
     graphics2d.draw(self.walker, x, ground + self.hopper.y, {source = {frame % 8 * 256, frame // 8 * 256, 256, 256}, width = kHeroSize, height = kHeroSize, pivotY = kFeet, layer = 4})
     graphics2d.popMask()
-    local text = string.format('Jumps from the buffer of %.2f seconds: %d', kBuffer, self.hopper.jumps)
-    local plate = graphics2d.measureText(nil, text, {size = 24}) + 48
+    local content = string.format('Jumps from the buffer of %.2f seconds: %d', kBuffer, self.hopper.jumps)
+    local plate = text.measure(nil, content, {size = 24}) + 48
     graphics2d.drawShape({meadow[1] + 20, meadow[2] + 20, plate, 48}, {radius = 24, color = '#CC151A2A', layer = 5})
-    graphics2d.drawText(nil, text, meadow[1] + 44, meadow[2] + 44, {size = 24, color = Test.ink, anchor = {0, 0.5}, layer = 6})
+    graphics2d.drawText(nil, content, meadow[1] + 44, meadow[2] + 44, {size = 24, color = Test.ink, anchor = {0, 0.5}, layer = 6})
 end
 
 return Steps

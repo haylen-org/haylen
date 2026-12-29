@@ -1,6 +1,7 @@
 -- A sequence diagram of the last messages between two sides, such as a client and a server, which the network tests of the category draw beside their checks.
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 
@@ -49,7 +50,7 @@ function Exchange:draw(left, right, top, bottom)
     local rowHeight = math.max(Exchange.rowHeight[1], math.min(Exchange.rowHeight[2], (bottom - top - 72) / Exchange.limit))
     for side = 1, 2 do
         local name = self.sides[side]
-        local width = graphics2d.measureText(nil, name, {size = 20}) + 32
+        local width = text.measure(nil, name, {size = 20}) + 32
         graphics2d.drawShape({xs[side] - width / 2, top, width, 32}, {radius = 16, color = Exchange.colors[side], layer = 2})
         graphics2d.drawText(nil, name, xs[side], top + 16, {size = 20, color = '#FF101418', anchor = {0.5, 0.5}, layer = 3})
         graphics2d.drawShape({xs[side] - 1.5, top + 32, 3, bottom - top - 32}, {radius = 1.5, color = Test.line})

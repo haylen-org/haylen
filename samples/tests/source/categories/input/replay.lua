@@ -5,6 +5,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local m = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 
 local Backdrop = require('categories.animation-2d.backdrop')
@@ -174,8 +175,8 @@ end
 -- Draws the mode in the corner: a red dot that pulses while the run records, or a green triangle while it plays back, and the hash of the current step under it.
 function Replay:drawMode(x, y)
     local replaying = self.playback ~= nil
-    local text = replaying and 'Replay' or 'Recording'
-    local width = graphics2d.measureText(prompts.font(), text, {size = 30}) + 84
+    local content = replaying and 'Replay' or 'Recording'
+    local width = text.measure(prompts.font(), content, {size = 30}) + 84
     graphics2d.drawShape({x, y, width, 56}, {radius = 28, color = '#E6151A2A', borderWidth = 2, borderColor = replaying and Test.green or Test.red, layer = 5})
     if replaying then
         graphics2d.drawPolygon({{x + 24, y + 16}, {x + 46, y + 28}, {x + 24, y + 40}}, Test.green, {layer = 6})
@@ -183,9 +184,9 @@ function Replay:drawMode(x, y)
         local pulse = 0.55 + 0.45 * math.sin(self.time * 6)
         graphics2d.drawShape({x + 20, y + 16, 24, 24}, {kind = 'ellipse', color = {1, 0.3, 0.27, pulse}, layer = 6})
     end
-    graphics2d.drawText(prompts.font(), text, x + 60, y + 28, {size = 30, anchor = {0, 0.5}, outlineWidth = 3, outlineColor = prompts.ink, layer = 6})
+    graphics2d.drawText(prompts.font(), content, x + 60, y + 28, {size = 30, anchor = {0, 0.5}, outlineWidth = 3, outlineColor = prompts.ink, layer = 6})
     local hash = string.format('Step %d, hash %08X', self.step, self.stepHash)
-    local hashWidth = graphics2d.measureText(nil, hash, {size = 22}) + 40
+    local hashWidth = text.measure(nil, hash, {size = 22}) + 40
     graphics2d.drawShape({x, y + 68, hashWidth, 40}, {radius = 20, color = '#E6151A2A', layer = 5})
     graphics2d.drawText(nil, hash, x + 20, y + 88, {size = 22, color = replaying and Test.green or Test.ink, anchor = {0, 0.5}, layer = 6})
 end

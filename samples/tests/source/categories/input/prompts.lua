@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
+local text = require('haylen.text')
 
 local prompts = {}
 
@@ -72,26 +73,26 @@ end
 
 -- Draws the chip of a binding with its left edge at `x` and its middle at `y`, `size` units tall, and returns its width.
 function prompts.chip(binding, x, y, size, layer)
-    local text, kind, face = prompts.describe(binding)
+    local content, kind, face = prompts.describe(binding)
     layer = layer or 4
     local font = prompts.font()
     local textSize = size * 0.5
-    local width = math.max(size, graphics2d.measureText(font, text, {size = textSize}) + size * 0.7)
+    local width = math.max(size, text.measure(font, content, {size = textSize}) + size * 0.7)
     local top = y - size / 2
     if kind == 'key' then
         graphics2d.drawShape({x, top + size * 0.1, width, size * 0.9}, {radius = size * 0.2, color = '#FFB9C0E0', layer = layer})
         graphics2d.drawShape({x, top, width, size * 0.86}, {radius = size * 0.2, color = '#FFF2F3FF', borderWidth = 2, borderColor = prompts.ink, layer = layer})
-        graphics2d.drawText(font, text, x + width / 2, top + size * 0.43, {size = textSize, color = prompts.ink, anchor = {0.5, 0.5}, layer = layer + 1})
+        graphics2d.drawText(font, content, x + width / 2, top + size * 0.43, {size = textSize, color = prompts.ink, anchor = {0.5, 0.5}, layer = layer + 1})
     elseif kind == 'button' then
         local fill = face and prompts.faceColors[face] or '#FF3A4066'
         graphics2d.drawShape({x, top, width, size}, {radius = size / 2, color = fill, borderWidth = 2, borderColor = prompts.ink, layer = layer})
-        graphics2d.drawText(font, text, x + width / 2, y, {size = textSize, color = '#FFFFFFFF', anchor = {0.5, 0.5}, outlineWidth = 2, outlineColor = prompts.ink, layer = layer + 1})
+        graphics2d.drawText(font, content, x + width / 2, y, {size = textSize, color = '#FFFFFFFF', anchor = {0.5, 0.5}, outlineWidth = 2, outlineColor = prompts.ink, layer = layer + 1})
     elseif kind == 'mouse' then
         graphics2d.drawShape({x, top, width, size}, {radius = size / 2, color = '#FF5D6596', borderWidth = 2, borderColor = prompts.ink, layer = layer})
-        graphics2d.drawText(font, text, x + width / 2, y, {size = textSize, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = layer + 1})
+        graphics2d.drawText(font, content, x + width / 2, y, {size = textSize, color = '#FFFFFFFF', anchor = {0.5, 0.5}, layer = layer + 1})
     else
         graphics2d.drawShape({x, top, width, size}, {radius = size / 2, color = '#00000000', borderWidth = 2, borderColor = '#FF8FB0FF', layer = layer})
-        graphics2d.drawText(font, text, x + width / 2, y, {size = textSize, color = '#FF8FB0FF', anchor = {0.5, 0.5}, layer = layer + 1})
+        graphics2d.drawText(font, content, x + width / 2, y, {size = textSize, color = '#FF8FB0FF', anchor = {0.5, 0.5}, layer = layer + 1})
     end
     return width
 end
@@ -100,8 +101,8 @@ end
 function prompts.chips(bindings, x, y, size, right, layer)
     local left, gap = x, size * 0.25
     for _, binding in ipairs(bindings) do
-        local text = prompts.describe(binding)
-        local width = math.max(size, graphics2d.measureText(prompts.font(), text, {size = size * 0.5}) + size * 0.7)
+        local content = prompts.describe(binding)
+        local width = math.max(size, text.measure(prompts.font(), content, {size = size * 0.5}) + size * 0.7)
         if left > x and left + width > right then
             left, y = x, y + size + gap
         end

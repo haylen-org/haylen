@@ -6,6 +6,7 @@ local haylen = require('haylen')
 local input = require('haylen.input')
 local json = require('json')
 local preferences = require('haylen.preferences')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 local window = require('haylen.window')
 
@@ -210,10 +211,10 @@ function Engine:draw(area)
     graphics2d.drawEllipse(x, ground, 46 * shadow, 12 * shadow, '#55101418', {layer = 20})
     graphics2d.draw(self.bunny, x, ground - rise, {pivotX = 0.5, pivotY = 1, scaleX = Engine.bunnyScale, scaleY = Engine.bunnyScale, layer = 21})
     local binding = (self:binding() or ''):gsub('^key:', ''):gsub('^button:', 'the gamepad button ')
-    local text = self.hop and 'Hop!' or 'Press "' .. binding .. '" here to jump'
-    local labelWidth = graphics2d.measureText(nil, text, {size = 22}) + 36
+    local content = self.hop and 'Hop!' or 'Press "' .. binding .. '" here to jump'
+    local labelWidth = text.measure(nil, content, {size = 22}) + 36
     graphics2d.drawShape({x - labelWidth / 2, ground + 20, labelWidth, 40}, {radius = 20, color = '#D91B1E2B', layer = 22})
-    graphics2d.drawText(nil, text, x, ground + 40, {size = 22, color = Test.ink, anchor = {0.5, 0.5}, layer = 23})
+    graphics2d.drawText(nil, content, x, ground + 40, {size = 22, color = Test.ink, anchor = {0.5, 0.5}, layer = 23})
 end
 
 function Engine:report(text)

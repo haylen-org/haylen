@@ -6,7 +6,7 @@
 
 namespace haylen::lua::modules {
 
-// Installs `haylen.text`, with laid out text.
+// Installs `haylen.text`, with laid out text, rich text and the functions that measure text with the options of a 2D draw.
 class TextModule final : public Module {
   public:
     [[nodiscard]] std::string_view getName() const noexcept override {
@@ -16,6 +16,9 @@ class TextModule final : public Module {
         return "haylen.text";
     }
     void install(haylen::core::Engine& engine, lua_State* L) override;
+
+  private:
+    static int open(lua_State* L);
 };
 
 } // namespace haylen::lua::modules

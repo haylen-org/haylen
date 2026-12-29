@@ -2,6 +2,7 @@
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local input = require('haylen.input')
+local text = require('haylen.text')
 
 local playerData = {coins = 30, hats = {}, playTime = 0, inputs = 0, counterShown = false, counterCorner = nil, processMode = 'always'}
 
@@ -37,14 +38,14 @@ function playerData:ui()
     end
     self.coin = self.coin or assets.texture('physics-2d/coin.png', {filter = 'linear'})
     self.font = self.font or assets.font('text/fonts/lilita-one-regular.ttf')
-    local text = self.coins .. (self.coins == 1 and ' coin' or ' coins')
-    local width = graphics2d.measureText(self.font, text, {size = 30})
+    local content = self.coins .. (self.coins == 1 and ' coin' or ' coins')
+    local width = text.measure(self.font, content, {size = 30})
     local right, top, height = corner[1] - 20, corner[2] + 20, 56
     local left = right - width - 92
     graphics2d.beginScreen()
     graphics2d.drawShape({left, top, right - left, height}, {radius = height / 2, color = '#E6151A2A', borderWidth = 2, borderColor = '#FFFFC93C'})
     graphics2d.draw(self.coin, left + 30, top + height / 2, {width = 52, height = 52, layer = 1})
-    graphics2d.drawText(self.font, text, left + 64, top + height / 2, {size = 30, color = '#FFFFE9A8', anchor = {0, 0.5}, outlineWidth = 3, outlineColor = '#FF15172A', layer = 2})
+    graphics2d.drawText(self.font, content, left + 64, top + height / 2, {size = 30, color = '#FFFFE9A8', anchor = {0, 0.5}, outlineWidth = 3, outlineColor = '#FF15172A', layer = 2})
 end
 
 return playerData

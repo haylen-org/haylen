@@ -3,6 +3,7 @@ local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
 local input = require('haylen.input')
 local math2d = require('haylen.math')
+local text = require('haylen.text')
 local ui = require('haylen.ui')
 local viewport = require('haylen.viewport')
 
@@ -186,7 +187,7 @@ function MapView:drawLabel(x, y, label, font)
     end
     local unit = self.unit
     local size = 22 * unit
-    local width = graphics2d.measureText(font, label, {size = size}) + 28 * unit
+    local width = text.measure(font, label, {size = size}) + 28 * unit
     local left, top = x - width / 2, y - 64 * unit
     graphics2d.drawShape({left, top, width, 40 * unit}, {radius = 12 * unit, color = Style.color.ink})
     graphics2d.drawPolygon({{x - 8 * unit, top + 39 * unit}, {x + 8 * unit, top + 39 * unit}, {x, top + 48 * unit}}, Style.color.ink)

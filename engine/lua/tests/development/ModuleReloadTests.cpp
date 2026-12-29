@@ -405,9 +405,9 @@ require('hud')
 
 // A text effect and an easing curve that a module registers without an owner belong to the module, so a reload that no longer registers them leaves none behind.
 TEST_F(ModuleReloadTest, EndsTheTextEffectsAndEasingsThatAModuleNoLongerRegisters) {
-    start({{"source/stand-in.lua", "require('haylen.graphics2d').addTextEffect('shimmer', function() end)\nrequire('haylen.tween').addEasing('game.soft', function(t) return t * t end)\nreturn {}"},
+    start({{"source/stand-in.lua", "require('haylen.text').addEffect('shimmer', function() end)\nrequire('haylen.tween').addEasing('game.soft', function(t) return t * t end)\nreturn {}"},
         {"source/main.lua", "require('stand-in')"}});
-    const std::string registered = "local names = {} for _, name in ipairs(require('haylen.graphics2d').textEffectNames()) do names[name] = true end return tostring(names.shimmer) .. ' ' .. tostring(pcall(require('haylen.math').ease, 'game.soft', 0.5))";
+    const std::string registered = "local names = {} for _, name in ipairs(require('haylen.text').effectNames()) do names[name] = true end return tostring(names.shimmer) .. ' ' .. tostring(pcall(require('haylen.math').ease, 'game.soft', 0.5))";
     EXPECT_EQ(lua(registered), "true true");
 
     edit({{"source/stand-in.lua", "return {}"}});

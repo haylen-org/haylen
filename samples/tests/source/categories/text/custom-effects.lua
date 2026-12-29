@@ -1,7 +1,8 @@
--- Custom effects: `graphics2d.addTextEffect` adds a tag whose Lua function runs once a frame over float buffers of the glyphs of the tag and moves, colors and hides them from their index, their position and the time, or whose keys the engine plays without Lua, and `graphics2d.addTextIcon` adds images that `[icon]` shows inline.
+-- Custom effects: `text.addEffect` adds a tag whose Lua function runs once a frame over float buffers of the glyphs of the tag and moves, colors and hides them from their index, their position and the time, or whose keys the engine plays without Lua, and `text.addIcon` adds images that `[icon]` shows inline.
 local assets = require('haylen.assets')
 local graphics2d = require('haylen.graphics2d')
 local haylen = require('haylen')
+local text = require('haylen.text')
 
 local Test = require('harness.test')
 local TextTest = require('categories.text.text-test')
@@ -10,10 +11,10 @@ local fonts = require('categories.text.fonts')
 local CustomEffects = haylen.class('CustomEffects', TextTest)
 
 CustomEffects.code = [[
-graphics2d.addTextEffect('bounce', {stagger = 0.08, keys = {
+text.addEffect('bounce', {stagger = 0.08, keys = {
     {time = 0, easing = 'sineOut'}, {time = 0.3, offsetY = -20, easing = 'sineIn'}, {time = 0.6}, {time = 1.2}}}, {owner = self})
-graphics2d.addTextIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}), {owner = self})
-local line = graphics2d.newRichText('[bounce]Treasure found[/bounce] [icon=coin]', {family = family, size = 52})]]
+text.addIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}), {owner = self})
+local line = text.newRichText('[bounce]Treasure found[/bounce] [icon=coin]', {family = family, size = 52})]]
 
 -- The text starts this far below its tag, and the tag and the text take this much height together.
 CustomEffects.textTop = 52
@@ -107,18 +108,18 @@ end
 function CustomEffects:init(entry)
     CustomEffects.super.init(self, entry)
     for _, name in ipairs({'ghost', 'bounce', 'glitch', 'heartbeat', 'drop', 'blink', 'sparkle'}) do
-        graphics2d.addTextEffect(name, CustomEffects[name], {owner = self})
+        text.addEffect(name, CustomEffects[name], {owner = self})
     end
-    graphics2d.addTextIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}), {owner = self})
-    graphics2d.addTextIcon('heart', assets.texture('text/heart.png', {filter = 'linear'}), {owner = self})
+    text.addIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}), {owner = self})
+    text.addIcon('heart', assets.texture('text/heart.png', {filter = 'linear'}), {owner = self})
 
     local family = fonts.family('lilita')
     self.mono = fonts.load('mono')
     self.samples = {}
     for index, line in ipairs(CustomEffects.lines) do
-        self.samples[index] = {label = line[1], text = graphics2d.newRichText(line[2], {family = family, size = 52})}
+        self.samples[index] = {label = line[1], text = text.newRichText(line[2], {family = family, size = 52})}
     end
-    local names = graphics2d.textEffectNames()
+    local names = text.effectNames()
     self.names = '"' .. table.concat(names, '", "', 1, #names - 1) .. '" and "' .. names[#names] .. '"'
 end
 
@@ -143,7 +144,7 @@ function CustomEffects:draw(area)
         local column, row = (index - 1) // rows, (index - 1) % rows
         local x, y = column * layout.width / 2, row * pitch + (pitch - CustomEffects.block) / 2
         graphics2d.drawText(self.mono, sample.label, x, y, {size = 22, color = Test.accent})
-        sample.text:draw(x, y + CustomEffects.textTop)
+        graphics2d.drawRichText(sample.text, x, y + CustomEffects.textTop)
     end
 end
 

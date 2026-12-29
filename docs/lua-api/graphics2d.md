@@ -66,19 +66,11 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.newMorph(start, finish)`](#graphics2dnewmorphstart-finish) | The shape of a morph between two polygons | [PolygonShape2D](#polygonshape2d) |
 | [`graphics2d.drawText(font, text, x, y, style)`](#graphics2ddrawtextfont-text-x-y-style) | Nothing | [Text](#text) |
 | [`graphics2d.drawText(layout, x, y, style)`](#graphics2ddrawtextlayout-x-y-style) | Nothing | [Text](#text) |
-| [`graphics2d.measureText(font, text, style)`](#graphics2dmeasuretextfont-text-style) | The width and height of a text block | [Text](#text) |
-| [`graphics2d.defaultFont()`](#graphics2ddefaultfont) | The default font of the engine | [Text](#text) |
+| [`graphics2d.drawRichText(text, x, y, options)`](#graphics2ddrawrichtexttext-x-y-options) | Nothing | [Text](#text) |
 | [`graphics2d.newTextPath(source, options)`](#graphics2dnewtextpathsource-options) | A line that text follows | [TextPath2D](#textpath2d) |
 | [`graphics2d.drawTextOnPath(font, text, path, style)`](#graphics2ddrawtextonpathfont-text-path-style) | Nothing | [TextPath2D](#textpath2d) |
 | [`graphics2d.drawTextOnPath(layout, path, style)`](#graphics2ddrawtextonpathlayout-path-style) | Nothing | [TextPath2D](#textpath2d) |
-| [`graphics2d.drawRichTextOnPath(markup, path, options)`](#graphics2ddrawrichtextonpathmarkup-path-options) | Nothing | [TextPath2D](#textpath2d) |
-| [`graphics2d.escapeRichText(text)`](#graphics2descaperichtexttext) | The markup that shows a text as it is | [RichText](#richtext) |
-| [`graphics2d.newRichText(markup, options)`](#graphics2dnewrichtextmarkup-options) | A laid out rich text | [RichText](#richtext) |
-| [`graphics2d.drawRichText(markup, x, y, options)`](#graphics2ddrawrichtextmarkup-x-y-options) | Nothing | [RichText](#richtext) |
-| [`graphics2d.measureRichText(markup, options)`](#graphics2dmeasurerichtextmarkup-options) | The width and height of a rich text block | [RichText](#richtext) |
-| [`graphics2d.addTextEffect(name, effect, options)`](#graphics2daddtexteffectname-effect-options) | A connection that removes the effect | [RichText](#richtext) |
-| [`graphics2d.addTextIcon(name, texture, options)`](#graphics2daddtexticonname-texture-options) | A connection that removes the icon | [RichText](#richtext) |
-| [`graphics2d.textEffectNames()`](#graphics2dtexteffectnames) | The names of the registered text effects | [RichText](#richtext) |
+| [`graphics2d.drawRichTextOnPath(text, path, options)`](#graphics2ddrawrichtextonpathtext-path-options) | Nothing | [TextPath2D](#textpath2d) |
 | [`graphics2d.newNineSlice(texture, options)`](#graphics2dnewnineslicetexture-options) | A nine-slice | [NineSlice](#nineslice2d) |
 | [`graphics2d.pointer(component)`](#graphics2dpointercomponent) | The pointers over a node | [Pointer2D](#pointer2d) |
 | [`graphics2d.point(tree, position, kind, options)`](#graphics2dpointtree-position-kind-options) | Whether a node takes a pointer that the app aims | [Pointer2D](#pointer2d) |
@@ -1350,9 +1342,10 @@ local assets = require('haylen.assets')
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local scene = require('haylen.scene')
+local text = require('haylen.text')
 
 local family = graphics.newFontFamily({
-    regular = graphics2d.defaultFont(),
+    regular = text.defaultFont(),
     fallbacks = {assets.font('fonts/noto-sans-arabic-regular.ttf'), assets.font('fonts/noto-sans-devanagari-regular.ttf')},
 })
 
@@ -1412,7 +1405,7 @@ scene.push({
 | `underline`, `strike` | boolean | `false` | Draw a line under the text or through it, in its color, across every line it wraps into. |
 | `anchor` | Vec2 | `{0, 0}` | The point of the block placed at `x`, `y`, as a share of its size. The value `{0.5, 0.5}` centers the text. |
 | `rotation` | number | `0` | The rotation in radians. |
-| `scale` | Vec2 | `{1, 1}` | Stretches the drawn block from its anchor point on each axis, without laying the text out again. The function `graphics2d.measureText` returns the stretched size for the same style. |
+| `scale` | Vec2 | `{1, 1}` | Stretches the drawn block from its anchor point on each axis, without laying the text out again. The function `text.measure` returns the stretched size for the same style. |
 | `pixelSnap` | boolean | `false` | Moves every line so its left edge lands on a whole pixel of the destination, centered and right-aligned lines included, and puts its baseline on a whole pixel row. This keeps small text crisp and stops it from shimmering as it moves. It applies when neither the text nor the view of its canvas turns, and it never changes the layout. |
 | `ligatures` | boolean | `true` | Joins letters such as f and i into one glyph where the font has a ligature for them, which suits prose. The value `false` keeps a glyph for every letter, which code, file names and the names of functions need. |
 | `code` | boolean | `false` | Lays the text out as code, which keeps a glyph for every letter and breaks lines only between tokens, never inside a string that fits on a line or after the indentation of a line, as [code](../graphics/text.md#code) explains. |
@@ -1436,9 +1429,11 @@ A `colors` that is not a list of tables raises `The option "colors" of a text is
 
 A `size`, `maxWidth`, `maxHeight`, `minScale` or `lineSpacing` that is not a finite number raises `Text needs a finite size, maximum width, maximum height, minimum scale and line spacing.`. A `minScale` out of range raises `The "minScale" of a text style is a share of its size above 0 and at most 1.`.
 
-#### graphics2d.measureText(font, text, style)
+#### graphics2d.drawRichText(text, x, y, options)
 
-Returns the width and height of the text block that `graphics2d.drawText` would draw with the same arguments. The argument `font` can be a `Font`, a `FontFamily` or `nil` for the default font. Only the layout keys of `style` and its `scale` change the result, and its draw order keys change nothing.
+Draws rich text with the top-left corner of its block at `x`, `y`. The argument `text` is markup or a [`RichText`](text.md#richtext), which was laid out once and draws the moment it has reached. For markup, the table `options` takes the [rich text options](text.md#rich-text-options), `tint`, a `Color` that multiplies every color of the text and is white by default, and the keys of the [draw order](#draw-order). Its effects follow the time the app has run.
+
+The text plugin keeps the layout of every markup and options that a frame draws or measures, compared by their values, with families and fonts compared by identity. A font given where a family goes stands for the same family each time. So text drawn the same way every frame lays out once and its frames allocate nothing. At the end of each frame it forgets the layouts that the frame did not use. The images of `[img]` tags are `texture` assets that live while a layout holds them, so they stay loaded while frames keep drawing the text, go back to the assets with the layouts that a frame no longer uses, and show the new pixels of a file that changes in development. Text whose markup changes often, such as a number that counts every frame, lays out at each change, and a `RichText` changed with `richText.markup` costs the same.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -1447,22 +1442,27 @@ local scene = require('haylen.scene')
 scene.push({
     ui = function(self)
         graphics2d.beginScreen()
-        local width, height = graphics2d.measureText(nil, 'Paused', {size = 64})
-        graphics2d.drawRect({960 - width / 2 - 20, 500 - 10, width + 40, height + 20}, '#C0000000')
-        graphics2d.drawText(nil, 'Paused', 960 - width / 2, 500, {size = 64, layer = 1})
+        graphics2d.drawRichText('[outline=3 color=#402000][size=64]Level [color=gold]3[/color][/size][/outline]', 40, 40, {layer = 5, tint = '#FFFFE0C0'})
     end,
 })
 ```
 
-#### graphics2d.defaultFont()
-
-Returns the `Font` that the engine uses when a text function receives `nil` as its font.
+For a `RichText`, the table `options` takes `scale`, a `Vec2` that stretches the block from its corner without laying it out again, which suits pulses and pops, `tint` and the keys of the [draw order](#draw-order). A canvas sorted by y sorts the text by the bottom of its block.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+local text = require('haylen.text')
 
-local font = graphics2d.defaultFont()
-print(font:lineHeight(24))
+local sign = text.newRichText('[center][b]Village[/b]\n[size=70%]Population 42[/size][/center]', {size = 28, maxWidth = 240})
+local camera = graphics2d.newCamera()
+
+scene.push({
+    render = function(self)
+        graphics2d.beginWorld(camera)
+        graphics2d.drawRichText(sign, -120, -200, {layer = 3, scale = {1.1, 1.1}, tint = '#FFFFF0D0'})
+    end,
+})
 ```
 
 ### Vector images
@@ -1703,6 +1703,7 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 local nodes = require('haylen.nodes')
 local nodes2d = require('haylen.nodes2d')
+local text = require('haylen.text')
 
 local nodesWorld = nodes.newWorld()
 local tree = nodes2d.tree(nodesWorld)
@@ -1713,7 +1714,7 @@ local copy = graphics2d.sprite(sprite)
 copy.flash = '#80FFFFFF'
 graphics2d.setSprite(sprite, copy)
 local title = tree:add({y = -60, components = {text2d = {text = 'Ace'}}})
-graphics2d.setFont(title:component('text2d'), graphics2d.defaultFont())
+graphics2d.setFont(title:component('text2d'), text.defaultFont())
 ```
 
 ### Image blends
@@ -4622,9 +4623,9 @@ scene.push({
 })
 ```
 
-### graphics2d.drawRichTextOnPath(markup, path, options)
+### graphics2d.drawRichTextOnPath(text, path, options)
 
-Draws rich text along the path with the options of [`graphics2d.drawRichText`](#graphics2ddrawrichtextmarkup-x-y-options), its effects, images, backgrounds and lines included, whose pieces follow each line of the path they cover.
+Draws markup or a [`RichText`](text.md#richtext) along the path with the options of [`graphics2d.drawRichText`](#graphics2ddrawrichtexttext-x-y-options), its effects, images, backgrounds and lines included, whose pieces follow each line of the path they cover.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')
@@ -4694,360 +4695,6 @@ local graphics2d = require('haylen.graphics2d')
 
 local path = graphics2d.newTextPath({{0, 0}, {200, 0}}, {alignment = 'center'})
 print(path:textStart(80))
-```
-
-## RichText
-
-A `RichText` is BBCode markup laid out with a font family. It caches its layout for its width and scale, runs its effects and its typewriter reveal as `text:update(dt)` advances, and draws the moment it has reached. The [text guide](../graphics/text.md#markup) lists every tag and explains the effects and the reveal. A [text of the world](graphics3d.md#text3d) shows one in 3D too, and two values of one rich text are `==`.
-
-### graphics2d.newRichText(markup, options)
-
-Returns a new `RichText` from `markup`, laid out once and drawn every frame with `text:draw(x, y, options)`. The table `options` is optional and takes the [rich text options](#rich-text-options).
-
-Markup errors raise `Rich text markup at line <line>, column <column>: <problem>`, such as `The tag "[b]" is never closed.` or `The markup "[wiggle]" is neither a tag nor a registered text effect.`, as the [text guide](../graphics/text.md#markup) lists. Unknown option keys raise `Unknown option "<key>".`. A `maxWidth` that is not a finite number raises `Rich text needs a finite maximum width.`, a size, scale or line spacing that is not a positive number raises `Rich text needs a positive size, scale and line spacing.`, and a negative reveal speed raises `Rich text cannot reveal at a negative speed.`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics = require('haylen.graphics')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
-local story = graphics2d.newRichText('[b]Welcome[/b], traveler!\nPress [color=gold]Start[/color] to [wave]begin[/wave].', {family = family, size = 36, maxWidth = 600, revealSpeed = 25})
-local chapter = graphics2d.newRichText('Chapter [i]One[/i] in [font=title]gold[/font]', {family = family, size = 48, bold = true, fonts = {title = assets.font('fonts/title.ttf')}})
-
-scene.push({
-    update = function(self, dt)
-        story:update(dt)
-    end,
-    ui = function(self)
-        graphics2d.beginScreen()
-        chapter:draw(660, 320)
-        story:draw(660, 400)
-    end,
-})
-```
-
-### Rich text options
-
-| Key | Type | Default | Meaning |
-| --- | --- | --- | --- |
-| `family` | FontFamily or Font | the default font | The family of text without a `[font]` tag. A `Font` becomes the regular face of a family of its own. |
-| `size` | number | `32` | The size of text without a `[size]` tag, in canvas units: the height of the em square of the font. |
-| `bold` | boolean | `false` | Styles all the text bold, as if inside `[b]`. |
-| `italic` | boolean | `false` | Styles all the text italic, as if inside `[i]`. |
-| `color` | Color | `'#FFFFFFFF'` | The color of text without a `[color]` tag. |
-| `maxWidth` | number | `0` | The width the paragraphs wrap at. 0 never wraps, and the block is as wide as its widest line. |
-| `balance` | string | `'lastLine'` | How the wrapped lines of every paragraph share its words, `'lastLine'`, `'allLines'` or `'none'`, like the text style option. |
-| `align` | string | `'start'` | The alignment of paragraphs without their own: `'start'`, `'end'`, `'left'`, `'center'`, `'right'` or `'fill'`, where `'start'` and `'end'` follow the direction of each paragraph. |
-| `lineSpacing` | number | `1.2` | The distance between lines as a multiple of their height. |
-| `lineHeight` | string | `'natural'` | How tall the lines are, `'natural'` or `'uniform'`, like the text style option. |
-| `direction` | string | `'auto'` | The direction of paragraphs without a `[p dir]` of their own: `'auto'` takes the direction of the first strong letter of each paragraph, and `'leftToRight'` and `'rightToLeft'` force it. |
-| `tableDirection` | string | `'auto'` | The direction that tables lay their columns in where neither a `[p dir]` around them nor `direction` names one: `'auto'` takes the direction of the first paragraph of the table, and `'leftToRight'` and `'rightToLeft'` force it. |
-| `language` | string | `''` | The BCP 47 language tag that the text is shaped for, such as `'ar'` or `'hi'`. |
-| `scale` | number | `1` | Multiplies every size of the markup and the options. |
-| `revealSpeed` | number | `0` | The characters per second that the typewriter reveal shows as `text:update` advances. 0 shows everything at once. |
-| `underlineLinks` | boolean | `true` | Whether `[url]` text is underlined. |
-| `ligatures` | boolean | `true` | Joins letters into the ligatures of the font, like the text style option. The text of `[code]` never takes ligatures. |
-| `code` | boolean | `false` | Lays all of the text out as code, like the text of `[code]` but in the faces the markup picks, as the text style option of the same name does. |
-| `pixelSnap` | boolean | `false` | Draws every line on whole pixels of the destination, like the [text style](#text-style) option, with its underlines, strikes, backgrounds and table borders a whole number of pixels thick. A letter that an effect such as `[wave]` moves keeps moving smoothly from its line. |
-| `fonts` | table | none | The families or fonts that `[font=name]` tags name, as `{name = family}`, which come before the families of the [font library](graphics.md#graphicsaddfontfamilyname-family-options). A key that is not a string raises `The "fonts" option maps font names to families, so its keys must be strings.`. |
-
-### graphics2d.escapeRichText(text)
-
-Returns the markup that shows the string `text` as it is, with its brackets, so no tag in it works. Text of other people, such as a name or a message of a chat, goes through it before it joins markup of the app.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local line = '[b]' .. graphics2d.escapeRichText('[gg] Ana') .. '[/b] joined.'
-print(line) -- [b][lb]gg[rb] Ana[/b] joined.
-```
-
-### graphics2d.drawRichText(markup, x, y, options)
-
-Draws `markup` with the top-left corner of its block at `x`, `y`. The table `options` takes the [rich text options](#rich-text-options), `tint`, a `Color` that multiplies every color of the text and is white by default, and the keys of the [draw order](#draw-order). Its effects follow the time the app has run.
-
-The text plugin keeps the layout of every markup and options that a frame draws or measures, compared by their values, with families and fonts compared by identity. A font given where a family goes stands for the same family each time. So text drawn the same way every frame lays out once and its frames allocate nothing. At the end of each frame it forgets the layouts that the frame did not use. The images of `[img]` tags are `texture` assets that live while a layout holds them, so they stay loaded while frames keep drawing the text, go back to the assets with the layouts that a frame no longer uses, and show the new pixels of a file that changes in development. Text whose markup changes often, such as a number that counts every frame, lays out at each change, and a `RichText` changed with `text.markup` costs the same.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        graphics2d.drawRichText('[outline=3 color=#402000][size=64]Level [color=gold]3[/color][/size][/outline]', 40, 40, {layer = 5, tint = '#FFFFE0C0'})
-    end,
-})
-```
-
-### graphics2d.measureRichText(markup, options)
-
-Returns the width and height of the block that `graphics2d.drawRichText` would draw with the same markup and options. A block that wraps at a `maxWidth` is as wide as `maxWidth`, so its paragraphs align inside it, and the boxes of its lines in [`text:frame()`](#textframe) end where their text ends.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local width, height = graphics2d.measureRichText('[b]Quest complete[/b]\nYou found [color=gold]12 coins[/color].', {size = 28, maxWidth = 400})
-print(width, height)
-```
-
-### graphics2d.addTextEffect(name, effect, options)
-
-Adds a text effect that runs as `[name]...[/name]` in rich text, in `haylen.graphics2d` and in `ui.richText`, and returns a [`Connection`](signal.md#connection) that removes it. The effect is a function or a table of keys. Every frame, it runs once for each tag over every glyph of the tag. The optional `options` table takes `owner`, a table or a userdata, and the effect ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none, such as the module that registered it. Any other key raises `Unknown option "<key>".`.
-
-A function runs as `effect(run, attributes)`. The table `run` holds `count`, the number of glyphs of the tag, `time`, the seconds the text has run, and one [`FloatBuffer`](collections.md#floatbuffer) for each field of the glyphs, whose values count from 1 up to `count`:
-
-| Buffer | Meaning |
-| --- | --- |
-| `index` | The place of the glyph, counted from 1 over every character inside the tag, spaces and images included. |
-| `character` | The place of its character, counted from 1 in the whole text. |
-| `codePoint` | The code point of the character. |
-| `x`, `y` | The pen position of the glyph on the baseline. |
-| `offsetX`, `offsetY` | The offset of the glyph, which the effect changes. |
-| `red`, `green`, `blue`, `alpha` | The color of the glyph from 0 to 1, which the effect changes. |
-| `visible` | 1 when the glyph shows and 0 when it hides, which the effect changes. |
-
-The table `attributes` holds the attributes of the tag, with numbers as numbers, and `[name=value]` as `attributes.value`. The run, its buffers and the attributes table are the same tables every frame, and the buffers grow only for a tag longer than any before, so a frame of the effect allocates nothing.
-
-A table plays keys without Lua. It takes `keys`, a list of keys in order of their time, `stagger`, the seconds each glyph starts after the glyph before it, 0 by default, and `loop`, whether the keys play again from the first once the last one passed, `true` by default, or hold the last key. Each key takes `time` in seconds, 0 by default, `offsetX` and `offsetY`, 0 by default, `color`, which multiplies the color of the glyph and is white by default, and `easing`, the [easing curve](tween.md#easing) to the next key, `'linear'` by default. A glyph holds the first key until its time comes, and the attribute `speed` of the tag multiplies the time, such as `[hop speed=2]`.
-
-The effect added last under a name answers it, and the one before it answers again once that one leaves, because its connection ends or is blocked or its owner ends. Text that already shows the tag follows from its next frame. While no effect answers the name, that text shows plain glyphs in the tag, and new markup cannot name it. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These raise an error:
-
-| Error | Cause |
-| --- | --- |
-| `A text effect name must be a single word, not "<name>".` | The name is empty or has spaces, line breaks or one of `=`, `[`, `]` and `/`. |
-| `The name "<name>" belongs to a rich text tag, so no effect can take it.` | The name is a tag, such as `b` or `color`. |
-| `The name "<name>" belongs to a built-in text effect, so no other effect can take it.` | The name is `wave`, `shake`, `tornado`, `fade`, `rainbow` or `pulse`. |
-| `bad argument #2 to 'addTextEffect' (function or table expected, got <type>)` | The effect is neither a function nor a table. |
-| `A keyframe text effect needs at least one key.` | The list `keys` is empty. |
-| `The keys of a keyframe text effect need times of zero or more seconds, in order.` | A key has a negative time or an earlier time than the key before it. |
-| `The offsets of the keys of a keyframe text effect must be finite numbers.` | An `offsetX` or `offsetY` is infinite or not a number. |
-| `The stagger of a keyframe text effect must be zero or more seconds.` | The stagger is negative. |
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-graphics2d.addTextEffect('bounce', function(run, attributes)
-    local height = attributes.height or 8
-    for glyph = 1, run.count do
-        local lift = math.abs(math.sin(run.time * 6 + run.index[glyph] * 0.5)) * height
-        run.offsetY[glyph] = run.offsetY[glyph] - lift
-    end
-end)
-
-graphics2d.addTextEffect('rise', {
-    stagger = 0.05,
-    loop = false,
-    keys = {{time = 0, offsetY = 20, color = '#00FFFFFF', easing = 'cubicOut'}, {time = 0.4}},
-})
-
-local title = graphics2d.newRichText('[bounce height=12]Jump![/bounce] [rise]Level 2[/rise]', {size = 64})
-```
-
-### graphics2d.addTextIcon(name, texture, options)
-
-Adds an image that `[icon=name]` shows inline, such as an input prompt, and returns a [`Connection`](signal.md#connection) that removes it. The table `options` takes `owner`, a table or a userdata, and the icon ends with its owner, or with the [default owner](../core/lifecycle.md#subscription-scopes) when the options name none. The icon added last under a name answers, and the one before it answers again once that one ends. Text that shows an icon lays out again when an icon comes or ends, and raises the error of a missing icon once no one holds the name.
-
-The options also take `source`, a `Rect2D` of the texture that is the whole texture by default, and `width` and `height`. An icon without a size is as tall as its text and keeps the shape of its region, as one with a `width` or a `height` alone does, and the tag may set its own `width`, `height`, `color` and `valign`. An empty name raises `A text icon needs a name.`, a texture that is not valid raises `The text icon "<name>" needs a texture.`, and a number that is negative, infinite or no number raises `The text icon "<name>" needs a source and a size of finite numbers whose sides are not negative.`.
-
-```lua
-local assets = require('haylen.assets')
-local graphics2d = require('haylen.graphics2d')
-
-local prompts = assets.texture('ui/prompts.png', {filter = 'linear'})
-graphics2d.addTextIcon('confirm', prompts, {source = {0, 0, 64, 64}, owner = self})
-local hint = graphics2d.newRichText('Press [icon=confirm] to open the chest.', {size = 28})
-```
-
-### graphics2d.textEffectNames()
-
-Returns the names of every registered text effect, the built-in ones included.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-print(table.concat(graphics2d.textEffectNames(), ', '))
-```
-
-### Properties
-
-| Property | Type | Access | Meaning |
-| --- | --- | --- | --- |
-| `markup` | string | read and write | The markup. Setting another one lays the text out again and starts its effects and reveal over, and the one it has already changes nothing. |
-| `maxWidth` | number | read and write | The width the paragraphs wrap at, 0 for none. |
-| `balance` | string | read and write | How the wrapped lines of every paragraph share its words. |
-| `scale` | number | read and write | Multiplies every size of the text. A scale that is not positive raises `Rich text needs a positive scale.`. |
-| `family` | FontFamily | read and write | The family of text without a `[font]` tag. Setting a `Font` makes it the regular face of a family of its own. |
-| `bold`, `italic` | boolean | read and write | Whether all the text is bold or italic, as if inside `[b]` or `[i]`. |
-| `color` | Color | read and write | The color of text without a `[color]` tag. |
-| `align` | string | read and write | The alignment of paragraphs without their own, like the `align` option. |
-| `direction` | string | read and write | The direction of paragraphs without a `[p dir]` of their own, like the `direction` option. |
-| `tableDirection` | string | read and write | The direction that tables lay their columns in, like the `tableDirection` option. |
-| `language` | string | read and write | The BCP 47 language tag the text is shaped for. |
-| `lineSpacing` | number | read and write | The distance between lines as a multiple of their height. |
-| `lineHeight` | string | read and write | How tall the lines are, like the `lineHeight` option. |
-| `revealSpeed` | number | read and write | The characters per second that the typewriter reveal shows, 0 for everything at once. |
-| `underlineLinks` | boolean | read and write | Whether `[url]` text is underlined. |
-| `ligatures` | boolean | read and write | Whether letters outside `[code]` join into the ligatures of the font. |
-| `code` | boolean | read and write | Whether all of the text lays out as code. |
-| `pixelSnap` | boolean | read and write | Whether every line draws on whole pixels of the destination. |
-| `visibleCharacters` | integer | read and write | How many characters show. Setting it moves the reveal there, and a reveal that runs continues from there, while a negative count shows everything. |
-| `visibleRatio` | number | read and write | The share of characters that show, from 0 to 1. Values outside that range count as its ends, and NaN raises `The visible ratio of rich text must be a number.`. |
-| `characterCount` | integer | read | The characters of the text: one per cluster, which is a letter with its marks, a conjunct or a ligature, and one per image or icon. |
-| `revealing` | boolean | read | Whether the reveal still has characters to show. |
-| `time` | number | read | The seconds the text has run, which drive its effects. |
-
-The option properties take the values of the [rich text options](#rich-text-options). Setting one to another value lays the text out again, while its effects keep their time and its reveal keeps the count that shows. A text that shows whole stays whole, so a `revealSpeed` set later reveals it only once `visibleCharacters` moves back, and a `revealSpeed` of 0 shows the rest at once. The base `size` and the `fonts` of `[font]` tags stay the ones the text was made with, and `scale` resizes the whole text.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local line = graphics2d.newRichText('Hello [b]there[/b]', {revealSpeed = 20})
-line:update(0.25)
-print(line.visibleCharacters, line.characterCount, line.revealing, line.time)
-line.visibleRatio = 1
-line.markup = 'Goodbye'
-line.maxWidth = 400
-line.scale = 1.5
-line.family = graphics2d.defaultFont()
-line.bold = true
-line.italic = true
-line.color = '#FFFFD070'
-line.align = 'center'
-line.direction = 'leftToRight'
-line.language = 'en'
-line.lineSpacing = 1.3
-line.lineHeight = 'uniform'
-line.revealSpeed = 0
-line.underlineLinks = false
-```
-
-### text:update(dt)
-
-Moves the effects and the reveal `dt` seconds forward. A `dt` that is negative or not finite raises `Rich text moves forward by a number of seconds that is finite and not negative.`. A `[pause=seconds]` tag holds the reveal before the next character, and `[speed=factor]` reveals the text inside it faster or slower. An image that was still loading takes its room once it arrives, at the next update.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local dialogue = graphics2d.newRichText('Wait for it...[pause=1] [shake]Boo![/shake]', {size = 40, revealSpeed = 15})
-
-scene.push({
-    update = function(self, dt)
-        dialogue:update(dt)
-    end,
-    ui = function(self)
-        graphics2d.beginScreen()
-        dialogue:draw(100, 100)
-    end,
-})
-```
-
-### text:draw(x, y, options)
-
-Draws the text with the top-left corner of its block at `x`, `y`. The table `options` is optional and takes `scale`, a `Vec2` that stretches the block from that corner without laying it out again, which suits pulses and pops. It also takes `tint`, a `Color` that multiplies every color of the text, and the keys of the [draw order](#draw-order). A canvas sorted by y sorts the text by the bottom of its block.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local sign = graphics2d.newRichText('[center][b]Village[/b]\n[size=70%]Population 42[/size][/center]', {size = 28, maxWidth = 240})
-local camera = graphics2d.newCamera()
-
-scene.push({
-    render = function(self)
-        graphics2d.beginWorld(camera)
-        sign:draw(-120, -200, {layer = 3, scale = {1.1, 1.1}, tint = '#FFFFF0D0'})
-    end,
-})
-```
-
-### text:size(maxWidth)
-
-Returns the width and height of the text block. With `maxWidth`, it returns the size the block would take wrapped at that width, without changing the width of the text, which is how a panel measures text before it places it. The layouts of the last few widths stay cached.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local label = graphics2d.newRichText('[size=48]Score[/size] 1200 points this round')
-local width, height = label:size()
-local narrowWidth, narrowHeight = label:size(200)
-print(width, height, narrowWidth, narrowHeight)
-```
-
-### text:linkAt(x, y)
-
-Returns the payload of the `[url]` link under a point of the text block, relative to its top-left corner, or `nil`. A link without a payload, such as `[url]https://haylen.dev[/url]`, uses its text. A link that the reveal has not reached is not there yet: all of it answers once its first character shows.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-local help = graphics2d.newRichText('Read the [url=manual]manual[/url] or the [hint=Frequently asked questions]FAQ[/hint].', {size = 28})
-
-scene.push({
-    update = function(self, dt)
-        local x, y = input.mousePosition()
-        if input.mousePressed('left') then
-            print(help:linkAt(x - 100, y - 100))
-        end
-    end,
-    ui = function(self)
-        graphics2d.beginScreen()
-        help:draw(100, 100)
-    end,
-})
-```
-
-### text:hintAt(x, y)
-
-Returns the text of the `[hint]` under a point of the text block, relative to its top-left corner, or `nil`. Like a link, a hint answers once its first character shows.
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-local input = require('haylen.input')
-local scene = require('haylen.scene')
-
-local help = graphics2d.newRichText('Ask the [hint=The old keeper of the lighthouse]keeper[/hint].', {size = 28})
-
-scene.push({
-    ui = function(self)
-        graphics2d.beginScreen()
-        help:draw(100, 100)
-        local x, y = input.mousePosition()
-        local hint = help:hintAt(x - 100, y - 100)
-        if hint then
-            graphics2d.drawText(nil, hint, x + 16, y + 16, {size = 20})
-        end
-    end,
-})
-```
-
-### text:frame()
-
-Returns the text as it draws at this moment, with its effects applied and the characters that the reveal has not reached hidden. The table has `size` (`Vec2`), `lineCount` and these lists:
-
-| Field | Entries |
-| --- | --- |
-| `glyphs` | `char` (the first code point of its character), `index` (the glyph index in its font), `character` (counted from 1), `rect` (the quad), `baseline`, `color`, `visible`, `size` (the text size), `syntheticBold` and `syntheticItalic`, and for a color glyph `image`, the `VectorImage` of its colors, in the order the lines show them. |
-| `boxes` | `kind` (`'background'`, `'underline'`, `'strike'`, `'rule'`, `'cellBackground'` or `'cellBorder'`), `rect`, `color` and `visible`. |
-| `images` | `rect`, `texture` and `visible` of every image and icon. |
-| `links` | `rect`, `link` and `visible` of every piece of a link, several when it wraps. All of them are visible once the first character of the link shows. |
-| `hints` | `rect`, `hint` and `visible` of every piece of a hint, visible like the pieces of a link. |
-| `characters` | `rect`, `first` and `last`, the code points of the text without markup that it draws, counted from 1, where paragraphs end with a line break, and `rightToLeft` of every character in reading order. |
-| `lines` | `rect`, `baseline` and `rightToLeft` of every line. |
-
-```lua
-local graphics2d = require('haylen.graphics2d')
-
-local laid = graphics2d.newRichText('[b]Bold[/b] and [url=more]a link[/url]'):frame()
-for _, glyph in ipairs(laid.glyphs) do
-    print(glyph.char, glyph.rect.x, glyph.syntheticBold)
-end
-print(#laid.links, laid.links[1].link)
 ```
 
 ## NineSlice2D
@@ -5494,9 +5141,6 @@ These messages come from the functions and methods of the module, besides the er
 | `Rich text needs a positive size, scale and line spacing.` | A size, scale or line spacing of rich text is not positive. |
 | `Rich text needs a positive scale.` | The property `text.scale` got a value that is not positive. |
 | `Rich text cannot reveal at a negative speed.` | The `revealSpeed` of rich text is negative. |
-| `Rich text moves forward by a number of seconds that is finite and not negative.` | The `dt` of `text:update` is wrong. |
-| `The visible ratio of rich text must be a number.` | The property `text.visibleRatio` got NaN. |
-| `A text effect cannot change or lay out the rich text it runs on.` | An effect changed or measured its own text. |
 | `The "fonts" option maps font names to families, so its keys must be strings.` | A key of the `fonts` option is not a string. |
 | `A nine-slice border scale must be positive.` | The `borderScale` of a nine-slice is not positive. |
 | `The borders of a nine-slice cannot be negative.` | A border of `graphics2d.newNineSlice` is negative. |
