@@ -117,6 +117,7 @@ set(HAYLEN_TEST_SOURCES
   2d/spatial/OverlapWorld2DTests.cpp
   2d/spatial/Spatial2DTests.cpp
   2d/tiled/AutoMapper2DTests.cpp
+  2d/tiled/MapAssetTests.cpp
   2d/tiled/MapQuery2DTests.cpp
   2d/tiled/Maps2DServiceTests.cpp
   2d/tiled/TiledTests.cpp
