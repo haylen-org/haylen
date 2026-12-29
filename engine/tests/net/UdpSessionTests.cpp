@@ -275,7 +275,7 @@ TEST_F(UdpSessionTest, RefusesAClientOnceTheServerIsFull) {
 
     const Peer second = harness.addClient({});
     EXPECT_EQ(waitForNotices(harness.getSession(2)), (std::vector<std::string>{"failed serverFull " + describeServer() + " holds as many players as it takes."}));
-    EXPECT_TRUE(harness.settle(second).empty());
+    EXPECT_EQ(describe(harness.settle(second)), std::vector<std::string>{"left 1"});
     EXPECT_EQ(second.getLocalPlayer(), 0U);
 }
 
@@ -342,7 +342,7 @@ TEST_F(UdpSessionTest, GivesUpWhenNoServerAnswers) {
     EXPECT_EQ(notices, (std::vector<std::string>{"failed timeout No server of a session answered at \"127.0.0.1:" + std::to_string(silent.getPort()) + "\" within 0.3 seconds."}));
     std::vector<PeerHarness::Received> events;
     PeerHarness::take(client, events);
-    EXPECT_TRUE(events.empty());
+    EXPECT_EQ(describe(events), std::vector<std::string>{"left 1"});
 }
 
 // The name of this machine may give the address of IPv6 first, where the server does not listen, so the client goes on to the next one.

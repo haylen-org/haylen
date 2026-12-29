@@ -541,7 +541,7 @@ TEST_F(WebTransportSessionTest, HandsTheAppTheFailureOfTheSession) {
     ASSERT_EQ(events.size(), 2U);
     EXPECT_EQ(events[0], std::make_pair(WebTransportSession::EventKind::Failed, std::string("failed The server refused the session.")));
     EXPECT_EQ(events[1].first, WebTransportSession::EventKind::Closed);
-    EXPECT_TRUE(readPeer(peer).empty());
+    EXPECT_EQ(readPeer(peer), std::vector<Peer::EventKind>{Peer::EventKind::Left});
     EXPECT_FALSE(transports.isOpen());
 }
 

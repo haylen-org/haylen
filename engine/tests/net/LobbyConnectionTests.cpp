@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -14,16 +15,19 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/core/ContractCallback.hpp"
 #include "haylen/core/FunctionRef.hpp"
+#include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/net/Lobby.hpp"
 #include "haylen/net/LobbyConnection.hpp"
 #include "haylen/net/LobbyServer.hpp"
 #include "haylen/net/LocalNetwork.hpp"
 #include "haylen/net/PeerProvider.hpp"
+#include "haylen/net/WebSocket.hpp"
 #include "net/PairedPeerConnections.hpp"
 #include "net/PeerContractTest.hpp"
 #include "net/PeerMembersContractTest.hpp"
 #include "support/ContractFailure.hpp"
+#include "support/LoopbackServer.hpp"
 
 namespace haylen::net {
 
@@ -566,7 +570,7 @@ TEST_F(LobbyConnectionTest, NobodyHearsAnOwnerAfterTheServerNamedTheNextOne) {
     EXPECT_EQ(events.back().kind, Peer::EventKind::Left);
 }
 
-// The peer of a transport stays silent about a server that it never reached, so the connection keeps the time itself.
+// A server that takes the connection and never answers keeps the peer silent, so the connection keeps the time itself.
 TEST_F(LobbyConnectionTest, ClosesWhenNoServerAnswersInTime) {
     const std::shared_ptr<LocalNetwork> network = LocalNetwork::create({});
     const Peer silent = network->addPeer(Peer::Role::Server);
@@ -580,6 +584,39 @@ TEST_F(LobbyConnectionTest, ClosesWhenNoServerAnswersInTime) {
     EXPECT_EQ(connection->getState(), LobbyConnection::State::Closed);
     EXPECT_EQ(lobby->getState(), Lobby::State::Failed);
     EXPECT_EQ(lobby->getMessage(), "The lobby server did not answer.");
+}
+
+// The time of the connection stands still, so only the refusal of the socket closes it.
+TEST_F(LobbyConnectionTest, ClosesAsSoonAsItsTransportFails) {
+    core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
+    const auto socket = std::make_shared<WebSocket>(jobs, "ws://127.0.0.1:" + std::to_string(test::LoopbackServer::findRefusedPort()));
+    const std::shared_ptr<LobbyConnection> connection = LobbyConnection::create(socket->addPeer(), {.playerName = "Ana"});
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+    while (connection->getState() != LobbyConnection::State::Closed && std::chrono::steady_clock::now() < deadline) {
+        static_cast<void>(jobs.poll(std::chrono::milliseconds(5)));
+        static_cast<void>(socket->pump());
+        static_cast<void>(connection->update(100.0));
+    }
+
+    EXPECT_EQ(connection->getState(), LobbyConnection::State::Closed);
+    EXPECT_EQ(connection->getMessage(), "The lobby server did not answer.");
+}
+
+TEST_F(LobbyConnectionTest, TellsAClientOfALobbyThatItsServerNeverCame) {
+    Venue venue({});
+    LobbyConnection& first = *venue.connect("Ana", false);
+    LobbyConnection& second = *venue.connect("Bruno", false);
+    const std::shared_ptr<Lobby> host = venue.host(first, {});
+    const std::shared_ptr<Lobby> guest = venue.join(second, host->getId());
+    const Peer client = Venue::openPeer(second, *guest, Peer::Role::Client);
+    venue.run(20);
+
+    guest->close();
+    std::vector<PeerHarness::Received> events;
+    PeerHarness::take(client, events);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events[0].kind, Peer::EventKind::Left);
+    EXPECT_EQ(events[0].player, 0U);
 }
 
 // Whoever holds a lobby, a peer or a search of a connection hears that it ended.

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 512 of the contract.
+The engine follows version 513 of the contract.
 
 ## The context ai
 
@@ -11026,7 +11026,7 @@ What happened in the session.
 | Value | Description |
 | --- | --- |
 | `joined` | A player became reachable. |
-| `left` | A player is no longer reachable. A message to it is lost or fails until the next call of `receive`, and fails from then on. |
+| `left` | A player is no longer reachable. A message to it is lost or fails until the next call of `receive`, and fails from then on. A client whose connection ended for good before it reached its server hears this once too, so whoever holds the peer alone knows that the server did not answer. |
 | `received` | A message of a player arrived. |
 
 #### The struct `Peer.Event` of net
@@ -11036,7 +11036,7 @@ What happened in the session, with what it carries.
 | Field | Type | Description |
 | --- | --- | --- |
 | `kind` | `enum<EventKind>` | What happened. |
-| `player` | `u32` | The player that joined, left or sent the message. |
+| `player` | `u32` | The player that joined, left or sent the message. It is 0 for a server that left before the client learned its ID, as over a WebSocket or in a lobby. |
 | `channel` | `enum<Channel>` | The channel of a message that arrived. |
 | `data` | `bytes` | The bytes of a message that arrived, which stay valid while the sink runs. |
 | `address` | `string` | The numeric address of a player that joined, which a server hears where its transport knows it and which stays valid while the sink runs, or an empty text. |

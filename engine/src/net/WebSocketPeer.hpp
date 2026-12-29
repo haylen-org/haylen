@@ -56,8 +56,8 @@ class WebSocketPeer final : public PeerProvider {
     std::uint64_t receivedBytes = 0;
     bool joined = false;
 
-    // Whether the peer ended the connection itself, after which nothing that still arrives reaches it.
-    bool ended = false;
+    // Whether the peer heard its server leave, after which nothing that still arrives reaches it.
+    bool left = false;
 };
 
 } // namespace haylen::net

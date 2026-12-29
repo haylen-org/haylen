@@ -249,14 +249,12 @@ void WebTransportSession::fail(Failure::Code code, std::string_view text) {
     end({.kind = EventKind::Failed, .code = code}, text);
 }
 
-// The connection ended from inside its own call, so the session lets it go at its next call.
+// The connection ended from inside its own call, so the session lets it go at its next call. The peer hears its server leave whether or not it joined.
 void WebTransportSession::end(const Entry& notice, std::string_view text) {
     closed = true;
     notices.add(notice, std::as_bytes(std::span(text.data(), text.size())));
-    if (joined) {
-        joined = false;
-        events->add(Peer::EventKind::Left, options.serverPlayer, Peer::Channel::ReliableOrdered, {});
-    }
+    joined = false;
+    events->add(Peer::EventKind::Left, options.serverPlayer, Peer::Channel::ReliableOrdered, {});
 }
 
 void WebTransportSession::releaseClosed() {

@@ -166,6 +166,9 @@ class LobbyPeer final : public PeerProvider {
     void fallBack(Link& link);
     void addLeave(std::uint32_t other);
 
+    // The ID that names no player, for the server of a lobby that never joined.
+    static constexpr std::uint32_t kNoPlayer = 0;
+
     std::shared_ptr<LobbyConnection> connection;
     LobbyPlace* place;
     std::uint32_t placeNumber = 0;
@@ -185,6 +188,9 @@ class LobbyPeer final : public PeerProvider {
 
     // The leaves of each player that wait for the reader. A message to that player still belongs to the connection that ended, so it is lost with it.
     std::map<std::uint32_t, std::uint32_t> unreadLeaves;
+
+    // Whether any player ever joined this peer.
+    bool reached = false;
 };
 
 } // namespace haylen::net

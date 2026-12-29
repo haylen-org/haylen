@@ -661,7 +661,7 @@ Connects the player to a lobby server and returns a [`LobbyConnection`](#lobbyco
 | `direct` | boolean | `true` | Whether the peers of a lobby look for a direct connection to each player, over UDP between two native apps and over WebRTC when one of them runs in a page. With `false` the server carries every message, and no player learns the address of another one. |
 | `iceServers` | table | none | The STUN and TURN servers that help direct connections open, as in [`net.newWebRtcSession`](#netnewwebrtcsessionoptions). Native apps ask those that start with `stun:`, such as the UDP session of the lobby server itself, and without one they connect directly only through `localAddresses`. |
 | `localAddresses` | boolean | `false` | Whether the members of a lobby learn the addresses of this player inside its own network, so two players of one house reach each other directly. |
-| `timeout` | number | `10` | The seconds within which `peer` has to reach the server, above `0`, over any transport. After them the connection closes with the message `The lobby server did not answer.`. |
+| `timeout` | number | `10` | The seconds within which `peer` has to reach the server, above `0`, over any transport. After them, or as soon as the connection of `peer` fails, the connection closes with the message `The lobby server did not answer.`. |
 | `owner` | table or userdata | the [default owner](events.md#owners) | An object, such as a scene, whose end closes the connection. |
 
 The transport takes the option `lobby` with the ID of a lobby that the player entered. Any member opens a peer with the role `'member'`, which reaches every other one, or the owner opens the `'server'` and the others the `'client'`. The ID of each player is the number of its member, so `peer.localPlayer` is `tonumber(lobby.localMember)`. A message goes through the server until a direct connection to its player opens, and again if that connection ends, without being lost or reordered.
@@ -1208,7 +1208,7 @@ Returns the list of the events that arrived since the last call, in the order th
 | Kind | Meaning |
 | --- | --- |
 | `'joined'` | The player `player` became reachable. The server of WebSockets, of WebTransport or of a UDP session also names the numeric `address` that it sees the player at, such as `'203.0.113.7'`, for a limit or a ban of its own. Behind a proxy it is the address of the proxy. |
-| `'left'` | The player `player` is no longer reachable. A message to it is lost until the next call of `peer:receive`, so the code that answers the messages of this list needs no check, and raises an error from then on. |
+| `'left'` | The player `player` is no longer reachable. A message to it is lost until the next call of `peer:receive`, so the code that answers the messages of this list needs no check, and raises an error from then on. A client whose connection ended for good before it reached its server hears this once too, with the `player` `0` where it never learned the ID of the server, as over a WebSocket or in a lobby. |
 | `'received'` | A message of the player `player` arrived on `channel` with the bytes `data`. |
 
 ```lua
@@ -2548,7 +2548,7 @@ Read-only string with the reason of a connection that closed, or an empty string
 
 | Sentence | Cause |
 | --- | --- |
-| `The lobby server did not answer.` | The peer reached no server within `timeout`. |
+| `The lobby server did not answer.` | The connection of the peer failed, or it reached no server within `timeout`. |
 | `The lobby server runs another version of Haylen. Build the server and the app with the same one.` | The two speak different versions of the protocol of lobbies. |
 | `The lobby server sent a message that this version of Haylen does not understand.` | The server of the address is no lobby server. |
 

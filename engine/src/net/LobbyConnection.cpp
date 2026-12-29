@@ -96,7 +96,7 @@ bool LobbyConnection::update(double now) {
     return heard || hasEvents();
 }
 
-// The peer of a transport tells nothing of a server that it never reached, whatever its own limits are.
+// The peer tells that its connection failed, while a server that takes the connection and never answers keeps it silent.
 void LobbyConnection::endWait() {
     if (state != State::Connecting || ending) {
         return;

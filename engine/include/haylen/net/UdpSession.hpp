@@ -200,6 +200,7 @@ class UdpSession final : public std::enable_shared_from_this<UdpSession> {
     void leave(std::uint64_t id, bool resumable);
     void fail(Failure::Code code, std::string text);
     void end(Notice notice);
+    void leaveAll();
     [[nodiscard]] std::uint64_t makeId() const;
     [[nodiscard]] std::map<std::uint64_t, Remote>::iterator getPlayer(std::uint32_t player);
     [[nodiscard]] std::string describeServer() const;

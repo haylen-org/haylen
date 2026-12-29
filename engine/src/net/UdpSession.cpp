@@ -222,12 +222,7 @@ void UdpSession::recoverSocket() {
         return;
     }
 
-    for (const auto& [id, remote] : remotes) {
-        events->add(Peer::EventKind::Left, remote.player, Peer::Channel::ReliableOrdered, {});
-    }
-
-    remotes.clear();
-    stage = Stage::Ended;
+    leaveAll();
 }
 
 void UdpSession::hear(std::span<const std::uint8_t> bytes, std::string_view host, int port) {
@@ -775,13 +770,22 @@ void UdpSession::fail(Failure::Code code, std::string text) {
 // A client whose session ended hears the server leave and reaches no player after, and its socket closes once the packets it sent left.
 void UdpSession::end(Notice notice) {
     notices.push_back(std::move(notice));
+    leaveAll();
+    socket->close();
+}
+
+// A client that never joined hears its server leave too, while one that fell silent and asked for its player back heard it before.
+void UdpSession::leaveAll() {
+    if (localPlayer == 0) {
+        events->add(Peer::EventKind::Left, kServerPlayer, Peer::Channel::ReliableOrdered, {});
+    }
+
     for (const auto& [id, remote] : remotes) {
         events->add(Peer::EventKind::Left, remote.player, Peer::Channel::ReliableOrdered, {});
     }
 
     remotes.clear();
     stage = Stage::Ended;
-    socket->close();
 }
 
 std::uint64_t UdpSession::makeId() const {

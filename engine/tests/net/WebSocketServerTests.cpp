@@ -261,6 +261,12 @@ TEST_F(WebSocketServerTest, RefusesAServerThatSendsNoWelcome) {
     EXPECT_NE(seen.failure.find("is no server of a session of players"), std::string::npos) << seen.failure;
     EXPECT_TRUE(seen.messages.empty());
     EXPECT_EQ(client.getLocalPlayer(), 0U);
+
+    std::vector<PeerHarness::Received> events;
+    PeerHarness::take(client, events);
+    ASSERT_EQ(events.size(), 1U);
+    EXPECT_EQ(events[0].kind, Peer::EventKind::Left);
+    EXPECT_EQ(events[0].player, 0U);
 }
 
 TEST_F(WebSocketServerTest, RefusesAPeerOnASocketThatReconnects) {

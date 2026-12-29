@@ -162,6 +162,7 @@ void LobbyPeer::join(std::uint32_t other, std::uint32_t otherPlayer, std::uint32
 
     const auto shared = std::ranges::find_if(ways, [otherWays](const Way& way) { return way.session && (way.bit & otherWays) != 0; });
     const Link& link = links.insert_or_assign(otherPlayer, Link{.station = other, .way = shared != ways.end() ? &*shared : nullptr}).first->second;
+    reached = true;
     events.add(Peer::EventKind::Joined, otherPlayer, Peer::Channel::ReliableOrdered, {});
     if (station < other) {
         connectDirectly(link, std::nullopt);
@@ -454,12 +455,17 @@ void LobbyPeer::fallBack(Link& link) {
     link.unordered.keptBytes = 0;
 }
 
+// A client whose lobby ended before its server joined hears it leave too.
 void LobbyPeer::end() {
     place = nullptr;
     while (!links.empty()) {
         const std::uint32_t left = links.begin()->first;
         links.erase(links.begin());
         addLeave(left);
+    }
+
+    if (role == Peer::Role::Client && !reached) {
+        addLeave(kNoPlayer);
     }
 
     for (Way& way : ways) {

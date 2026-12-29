@@ -88,7 +88,7 @@
             },
             {
               "name": "left",
-              "documentation": "A player is no longer reachable. A message to it is lost or fails until the next call of `receive`, and fails from then on."
+              "documentation": "A player is no longer reachable. A message to it is lost or fails until the next call of `receive`, and fails from then on. A client whose connection ended for good before it reached its server hears this once too, so whoever holds the peer alone knows that the server did not answer."
             },
             {
               "name": "received",
@@ -110,7 +110,7 @@
             {
               "name": "player",
               "type": "u32",
-              "documentation": "The player that joined, left or sent the message."
+              "documentation": "The player that joined, left or sent the message. It is 0 for a server that left before the client learned its ID, as over a WebSocket or in a lobby."
             },
             {
               "name": "channel",
