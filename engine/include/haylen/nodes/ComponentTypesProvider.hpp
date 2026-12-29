@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `2dcf77cfa64af1e527d84e7ad8546aa4b894b1d47918f1b2e8dbca29bdb84fd2`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `9e759584d2bdb9033c9ff0db67df22ee9240095c72db3d75ba1075606abdbf4c`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,16 @@ class ComponentTypesProvider {
         return object.table == &getTable() ? static_cast<ComponentTypesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ComponentTypesClient getInner() const noexcept {
+        return ComponentTypesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class ComponentTypesProvider {
     ComponentTypesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, const HaylenNodesComponentTypesDescription* description, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentTypesClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_NODES_COMPONENT_TYPES_DESCRIPTION_TYPE, "haylen.nodes.ComponentTypes.Description"}}}, [&] {

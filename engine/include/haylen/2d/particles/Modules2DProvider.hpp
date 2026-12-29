@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `5824640331222f19e93f584243b606d20cb09115fa018245e3a322536175cd04`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `ebd4fcfaabfa0ea0488a2676e541c62458133f6ebd77b3638f33780641cba6a8`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class Modules2DProvider {
         return object.table == &getTable() ? static_cast<Modules2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Modules2DClient getInner() const noexcept {
+        return Modules2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class Modules2DProvider {
     Modules2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject module, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Modules2DClient::kName, "add", {}}, [&] {

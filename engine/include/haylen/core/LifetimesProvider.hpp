@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5cfe81a19c4a656fdbd1d0dfdaedab779c7f06343bb7860ac60a5404177e8157`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `aad6bfa16f7eb7c861dc46d7a6ab2ba08935205e09436d5dbd72c02d60c8c6d2`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class LifetimesProvider {
         return object.table == &getTable() ? static_cast<LifetimesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LifetimesClient getInner() const noexcept {
+        return LifetimesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class LifetimesProvider {
     LifetimesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, const HaylenCoreLifetimesOptions* options, HaylenOwner* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, LifetimesClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_LIFETIMES_OPTIONS_TYPE, "haylen.core.Lifetimes.Options"}}}, [&] {

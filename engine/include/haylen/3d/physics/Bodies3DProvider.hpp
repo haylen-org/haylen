@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `1db90cd74cdad9221f7fe6d3051ad83ecf1a5253d7e0fb6d22c7f341748bc504`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `0621d957bfc892d2e54b5497c114042bbe22392c4bbdc01a07b56f40832ef644`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class Bodies3DProvider {
         return object.table == &getTable() ? static_cast<Bodies3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Bodies3DClient getInner() const noexcept {
+        return Bodies3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -67,6 +77,8 @@ class Bodies3DProvider {
     Bodies3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult findOfNodeEntry(void* self, uint64_t tree, uint64_t node, HaylenPhysics3DBodies3DBodyOfNode* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Bodies3DClient::kName, "findOfNode", {}}, [&] { *result = Bodies3DClient::BodyOfNode::toC(static_cast<Bodies3DProvider*>(self)->findOfNode(tree, node)); });
     }

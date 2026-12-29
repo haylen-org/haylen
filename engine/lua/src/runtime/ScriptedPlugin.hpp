@@ -58,7 +58,6 @@ class ScriptedPlugin final : public haylen::core::Plugin {
         std::string name;
         std::unique_ptr<ScriptedProvider> provider;
         bool wraps = false;
-        HaylenObject inner{};
         bool bound = false;
     };
 

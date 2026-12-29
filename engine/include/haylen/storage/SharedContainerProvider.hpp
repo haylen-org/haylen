@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `e80b1c90d04355ffdc487f9bb39bc0da8822b31799b7fea7ecbfa62e9c568796`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `8f6c802046e3bcde9f8c2cad670d2cafd2bc0041066e4ee302a65a3578e5e3bf`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class SharedContainerProvider {
         return object.table == &getTable() ? static_cast<SharedContainerProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SharedContainerClient getInner() const noexcept {
+        return SharedContainerClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -46,6 +56,8 @@ class SharedContainerProvider {
     SharedContainerProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getFolderEntry(void* self, HaylenString group, HaylenString* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SharedContainerClient::kName, "getFolder", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<SharedContainerProvider*>(self)->getFolder(haylen::core::ContractValues::fromC(group))); });
     }

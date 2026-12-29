@@ -21,7 +21,7 @@ class ContractRules:
     RESERVED: ClassVar[frozenset[str]] = frozenset({"header", "next", "self", "error", "result"})
     CLIENT_LOCALS: ClassVar[frozenset[str]] = frozenset({"failure", "code"})
     # The names of the functions that every generated client and provider gives itself.
-    OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains", "findMissing", "findMismatch"})
+    OWN_FUNCTIONS: ClassVar[frozenset[str]] = frozenset({"getObject", "getClient", "isPresent", "getKnownChains", "getInner", "getInnerObject", "findMissing", "findMismatch"})
     CREATING: ClassVar[tuple[str, ...]] = ("create", "configure")
     # The keys whose text becomes a comment, a cell of the reference or a message, by what each one says.
     SENTENCES: ClassVar[dict[str, str]] = {"documentation": "documentation", "absent": "answer without a provider", "fails": "failure without the function"}
@@ -310,14 +310,14 @@ class ContractRules:
         return found
 
     def left_out_problems(self, file: str, document: dict[str, Any]) -> list[str]:
-        """Only a function of an interface may be left out, since a service without a provider says so in `absent`. The description gives what a call of it does then, and what an app sees when that is a value, and the lists `requiresOne` and `together` hold optional functions of the interface."""
+        """The description of a function that a provider may leave out gives what a call of it does then, and what an app sees when that is a value, and the lists `requiresOne` and `together` hold optional functions of the interface."""
         found = []
-        for category, holder in self.description.holders(document):
+        for _, holder in self.description.holders(document):
             optional = {function["name"] for function in holder.get("functions", []) if "optional" in function}
             for function in holder.get("functions", []):
                 if "optional" in function:
                     place = f'the function "{holder["name"]}.{function["name"]}"'
-                    problem = self.left_out_problem(document["context"], category, holder["name"], function)
+                    problem = self.left_out_problem(document["context"], holder["name"], function)
                     found += [f"The file `{file}` lets a provider leave out {place}, {problem}"] if problem is not None else []
             for key in ("requiresOne", "together"):
                 for group in holder.get(key, []):
@@ -346,11 +346,9 @@ class ContractRules:
                 ]
         return found
 
-    def left_out_problem(self, context: str, category: str, holder: str, function: dict[str, Any]) -> str | None:
+    def left_out_problem(self, context: str, holder: str, function: dict[str, Any]) -> str | None:
         """What is wrong with the key `optional` of a function, or nothing."""
         optional = function["optional"]
-        if category == "service":
-            return 'but it belongs to a service, whose provider gives every function. Remove "optional", or say in "absent" what calls do without a provider.'
         if function["name"] == "release":
             return 'which ends the object. Remove "optional", so every object lets go of what it holds.'
         if "fails" in optional:

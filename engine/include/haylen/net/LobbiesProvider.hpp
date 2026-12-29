@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `20cc5def43734891cbf2c220afaa68b391ffc48f5d0a02eef7d02211348261d5`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `57cb11ec4cabee8238730cf3436b71d518b369b12ce0765847d909f64b51fe4c`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class LobbiesProvider {
         return object.table == &getTable() ? static_cast<LobbiesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LobbiesClient getInner() const noexcept {
+        return LobbiesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -55,6 +65,8 @@ class LobbiesProvider {
     LobbiesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult connectEntry(void* self, HaylenString name, HaylenObject peer, const HaylenNetLobbiesConnectOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LobbiesClient::kName, "connect", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_LOBBIES_CONNECT_OPTIONS_TYPE, "haylen.net.Lobbies.ConnectOptions"}}}, [&]() noexcept {

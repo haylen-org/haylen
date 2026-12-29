@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d4f10f40548ef0785c02f17dc72a045b6abae82f2163ab57f7632d45c3d8c34b`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8f7f400fdd5a7b34d08b4b810f7b043d3a3b68426678d037e0cda1f49da3b2dd`.
 #pragma once
 
 #include <lua.hpp>
@@ -22,6 +22,10 @@ class ScriptedNavigationEffectsProvider final : public haylen::ui::NavigationEff
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

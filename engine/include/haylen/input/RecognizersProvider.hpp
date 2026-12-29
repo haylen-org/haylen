@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e52a6ea60022eba078492c3fca17cca5f06d186fd5f6fba3f3748cd7f9a631ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `6dc222f45aa7c7123354950cbbc07350d6406adfe910d247fbfe89e677caabea`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class RecognizersProvider {
         return object.table == &getTable() ? static_cast<RecognizersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] RecognizersClient getInner() const noexcept {
+        return RecognizersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -52,6 +62,8 @@ class RecognizersProvider {
     RecognizersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenObject recognizer, const HaylenString* types, size_t typesCount, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RecognizersClient::kName, "add", {}}, [&] {

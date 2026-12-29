@@ -45,6 +45,11 @@ class ScriptedProvider : public std::enable_shared_from_this<ScriptedProvider> {
     // The object of the provider, which the plugin set hands to the plugins that require the service, or which the C++ layer receives in place of the table.
     [[nodiscard]] virtual HaylenObject getProvidedObject() noexcept = 0;
 
+    // Where the host writes the object that the provider of a service stands in front of when its plugin wraps the service, or null for the provider of an interface, which wraps nothing.
+    [[nodiscard]] virtual HaylenObject* findProvidedInner() noexcept {
+        return nullptr;
+    }
+
     // What the table at the index lacks of the functions that the service or the interface needs, as a sentence names it, such as `the function "make"`, or an empty text for a table that is whole. Whoever takes a table asks before it binds it.
     [[nodiscard]] virtual std::string findMissing(lua_State* L, int index) const;
 

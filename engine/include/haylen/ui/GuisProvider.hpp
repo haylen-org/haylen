@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `8f89a1ef6afea3e2b3613f72b13c7447e193641fab2aa59a41f6982fdb7247f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `b46b6c5ffc700518acdda7a785b5ad36f9b6eacd59ba1312ea4bf61efcf8193d`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class GuisProvider {
         return object.table == &getTable() ? static_cast<GuisProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] GuisClient getInner() const noexcept {
+        return GuisClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -65,6 +75,8 @@ class GuisProvider {
     GuisProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult mountEntry(void* self, HaylenVariant tree, const HaylenUiGuisMount* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuisClient::kName, "mount", {{options == nullptr ? nullptr : &options->header, HAYLEN_UI_GUIS_MOUNT_TYPE, "haylen.ui.Guis.Mount"}}}, [&] {

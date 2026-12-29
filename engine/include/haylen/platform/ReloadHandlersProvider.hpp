@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6cc579fc91568e4cf876d1d3879a8e90bcdbe737bc6c4dd80c273597e56ae97a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e90229db0be6487b35d7b8782d2894037a6e32dd7780a7f0f38a49b4a12cd122`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class ReloadHandlersProvider {
         return object.table == &getTable() ? static_cast<ReloadHandlersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ReloadHandlersClient getInner() const noexcept {
+        return ReloadHandlersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class ReloadHandlersProvider {
     ReloadHandlersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString folder, HaylenString extension, HaylenObject handler, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ReloadHandlersClient::kName, "add", {}}, [&] {

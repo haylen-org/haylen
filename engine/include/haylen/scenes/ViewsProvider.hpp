@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `d6840f27909ba1fefbd9cd1431fbb97193250c58a6243f39f6628f22671bea50`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `0ceb3405de2db2997cf2fe67c633f2d3d6d83afd97f5597da354cc4b0d430eb6`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,16 @@ class ViewsProvider {
         return object.table == &getTable() ? static_cast<ViewsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ViewsClient getInner() const noexcept {
+        return ViewsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -46,6 +56,8 @@ class ViewsProvider {
     ViewsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static uint32_t getCountEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewsClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<ViewsProvider*>(self)->getCount(); });
     }

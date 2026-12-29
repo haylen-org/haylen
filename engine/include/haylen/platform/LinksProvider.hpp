@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5d53369e53b697618e2ee9ee42e9a6fda867047b50fdde395021df94adb993f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c6248eed6a6589bbb31d2119386a36cd69d9d032949d5a8902f0557c866af494`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class LinksProvider {
         return object.table == &getTable() ? static_cast<LinksProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LinksClient getInner() const noexcept {
+        return LinksClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class LinksProvider {
     LinksProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static bool forwardEntry(void* self, HaylenString identifier, HaylenString url) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, LinksClient::kName, "forward", {}}, [&]() noexcept { return static_cast<LinksProvider*>(self)->forward(haylen::core::ContractValues::fromC(identifier), haylen::core::ContractValues::fromC(url)); });
     }

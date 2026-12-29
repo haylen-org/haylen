@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `3246c87ed1052a3fa53a62d1efd712cc14192a3654c47d763c7b129bd30feb7f`.
+// The command "haylen engine contract" generates this file from `engine/contract/tweens.json`, and the digest of the rest of the file is `ccb39eddf14045697176bea50e4908babbbcb8cb0a5d340a65039bfc5f10a24b`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class TweensProvider {
         return object.table == &getTable() ? static_cast<TweensProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TweensClient getInner() const noexcept {
+        return TweensClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -75,6 +85,8 @@ class TweensProvider {
     TweensProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult animateEntry(void* self, HaylenInstance object, HaylenString property, HaylenCallback finished, const HaylenTweensTweensOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TweensClient::kName, "animate", {{options == nullptr ? nullptr : &options->header, HAYLEN_TWEENS_TWEENS_OPTIONS_TYPE, "haylen.tweens.Tweens.Options"}}}, [&]() noexcept {

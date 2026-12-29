@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `b85f25d13bb2dfeb01fc1f5f75100da12276336bce1df9cb7cdd0b55e713c7e8`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `5ef61b4fa4916571b6184fd237119df31d25650692bad38d3aee6b86e9fa52d4`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class TransportProvider {
         return object.table == &getTable() ? static_cast<TransportProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TransportClient getInner() const noexcept {
+        return TransportClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class TransportProvider {
     TransportProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult fetchEntry(void* self, const HaylenContentTransportRequest* request, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TransportClient::kName, "fetch", {{request == nullptr ? nullptr : &request->header, HAYLEN_CONTENT_TRANSPORT_REQUEST_TYPE, "haylen.content.Transport.Request"}}}, [&]() noexcept {

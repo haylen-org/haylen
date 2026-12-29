@@ -195,6 +195,8 @@ class CppLayerWriter:
                 uses.add('"haylen/core/ContractChecks.hpp"')
             if self.chained(context, name, function):
                 uses.add('"haylen/core/ContractChain.hpp"')
+            if self.forwards_variant(context, name, holder):
+                uses.add('"haylen/core/Variant.hpp"')
             refused = self.object_checks(context, name, function) or self.owner_checks(context, name, function)
             if refused or self.refusable(context, name, provider, function) or ("optional" in function and self.releases(context, name, function)):
                 uses.add('"haylen/core/ContractArguments.hpp"')
@@ -229,6 +231,7 @@ class CppLayerWriter:
             f"    [[nodiscard]] static {provider}* findProvider(HaylenObject object) noexcept {{",
             f"        return {'isOwn(object)' if capable else 'object.table == &getTable()'} ? static_cast<{provider}*>(object.self) : nullptr;",
             "    }",
+            *(CppLayerWriter.inner_lines(ContractNames.client(name)) if self.wrappable(context, name) else []),
             "",
             "    // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.",
             "    [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {",
@@ -255,6 +258,8 @@ class CppLayerWriter:
             else [f"    {provider}() = default;"]
         )
         lines += ["", "  protected:", *constructor, "", "  private:"]
+        if self.wrappable(context, name):
+            lines += ["    HaylenObject inner{};", *([f"    {ContractNames.scope(context, 'core')}Variant forwarded;"] if self.forwards_variant(context, name, holder) else []), ""]
         for function in functions:
             lines += self.provider_entry(context, name, provider, function)
             lines.append("")
@@ -710,17 +715,58 @@ class CppLayerWriter:
         nodiscard = CppLayerWriter.nodiscard(function)
         if "optional" not in function:
             return f"{nodiscard}virtual {result_type} {function['name']}({parameters}){qualifier} = 0;"
-        # The body names only the parameters that it releases.
+        # The body names only the parameters that it uses.
         releases = self.releases(context, owner, function)
-        text = " ".join(releases)
+        forward = self.forward(context, owner, function)
+        text = " ".join([*forward, *releases])
         named = [self.parameter(context, owner, parameter) for parameter in function["parameters"]]
         shown = [
             declared if re.search(rf"\b{parameter['name']}\b", text) else f"{declared.removesuffix(parameter['name'])}/*{parameter['name']}*/"
             for parameter, declared in zip(function["parameters"], named, strict=True)
         ]
         answer = self.left_out(context, owner, function)
-        body = " ".join([*releases, *([] if answer == "return;" else [answer])])
+        body = " ".join([*forward, *releases, *([] if answer == "return;" else [answer])])
         return f"{nodiscard}virtual {result_type} {function['name']}({', '.join(shown)}){qualifier} {{ {body} }}"
+
+    def wrappable(self, context: str, owner: str) -> bool:
+        """Whether a plugin can wrap what the provider gives, which holds for a service and not for an interface, whose objects a plugin hands over itself."""
+        entry = self.description.resolve(context, None, owner)
+        return entry is not None and entry.category == "service"
+
+    def forwards_variant(self, context: str, owner: str, holder: dict[str, Any]) -> bool:
+        """Whether the provider of a service may leave out a function that returns a variant, whose value from the inner provider it then keeps until its next call."""
+        returned = [ContractType.parse(function["returns"]["type"]) for function in holder.get("functions", []) if "optional" in function and "returns" in function]
+        return self.wrappable(context, owner) and any(parsed is not None and parsed.kind in ContractType.VARIANTS for parsed in returned)
+
+    @staticmethod
+    def inner_lines(client: str) -> list[str]:
+        """What a provider of a service has as a wrapper: where the host writes the object that it stands in front of, and the client that calls it."""
+        return [
+            "",
+            "    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.",
+            "    [[nodiscard]] HaylenObject& getInnerObject() noexcept {",
+            "        return inner;",
+            "    }",
+            "",
+            "    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.",
+            f"    [[nodiscard]] {client} getInner() const noexcept {{",
+            f"        return {client}(inner);",
+            "    }",
+        ]
+
+    def forward(self, context: str, owner: str, function: dict[str, Any]) -> list[str]:
+        """The statement with which a provider that wraps its service hands a function that it leaves out to the provider inside, so a wrapper that knows nothing of a function never hides it."""
+        if not self.wrappable(context, owner):
+            return []
+        call = f"getInner().{function['name']}({', '.join(parameter['name'] for parameter in function['parameters'])});"
+        returned = ContractType.parse(function["returns"]["type"]) if "returns" in function else None
+        if returned is None:
+            forwarding = f"{call} return;"
+        elif returned.kind in ContractType.VARIANTS:
+            forwarding = f"forwarded = {call} return forwarded;"
+        else:
+            forwarding = f"return {call}"
+        return [f"if (inner.table != nullptr) {{ {forwarding} }}"]
 
     def provider_entry(self, context: str, owner: str, provider: str, function: dict[str, Any]) -> list[str]:
         core = ContractNames.scope(context, "core")

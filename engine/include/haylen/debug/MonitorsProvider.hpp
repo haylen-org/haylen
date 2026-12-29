@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `860966baa679b34a96118b18222d37643c9f59fd2cc1be457205db01b24ededb`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `d65576fccfd9c8f37cb4e77e92bc0d546ebc4a0c4fbe49aba230ba57085b16c8`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class MonitorsProvider {
         return object.table == &getTable() ? static_cast<MonitorsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] MonitorsClient getInner() const noexcept {
+        return MonitorsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class MonitorsProvider {
     MonitorsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject monitor, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MonitorsClient::kName, "add", {}}, [&] {

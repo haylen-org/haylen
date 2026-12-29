@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1be0faa14456b38f544fe765ad11726825530a22c6417b419a08526cab401014`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d381dd23e66ca7c43702c6c81915800fe61e7540de34471273d7cf778acd8c59`.
 #pragma once
 
 #include <cstdint>
@@ -32,6 +32,16 @@ class MemoryProvider {
         return object.table == &getTable() ? static_cast<MemoryProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] MemoryClient getInner() const noexcept {
+        return MemoryClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -45,6 +55,8 @@ class MemoryProvider {
     MemoryProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void trackEntry(void* self, HaylenName category, int64_t bytes) noexcept {
         core::ContractGuard::call([&]() noexcept { static_cast<MemoryProvider*>(self)->track(category, bytes); });
     }

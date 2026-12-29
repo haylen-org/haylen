@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `f1b9b58bea732c5dba0ce8778a2ceaa216bcf2542926eda4e874cceea2ad11f8`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `0cbecf2dc0cfec8e67270f6369f21affe66ec5703d9ed2308d44c615b79f88b9`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class AnimatedBatches2DProvider {
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static AnimatedBatches2DProvider* findProvider(HaylenObject object) noexcept {
         return object.table == &getTable() ? static_cast<AnimatedBatches2DProvider*>(object.self) : nullptr;
+    }
+
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] AnimatedBatches2DClient getInner() const noexcept {
+        return AnimatedBatches2DClient(inner);
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -78,6 +88,8 @@ class AnimatedBatches2DProvider {
     AnimatedBatches2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getDefaultsEntry(void* self, HaylenGraphics2DAnimatedBatches2DSprite* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AnimatedBatches2DClient::kName, "getDefaults", {}}, [&]() noexcept { *result = AnimatedBatches2DClient::Sprite::toC(static_cast<AnimatedBatches2DProvider*>(self)->getDefaults()); });
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f58ce4273057971cb6767f45cd8b86ca0eadaba5904d44061381318e74407903`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `a48b88b971e0f75ecdc4de67599cd065cdd0325a5b9eaf2fb251bf40fd9ca8c4`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class VideosProvider {
         return object.table == &getTable() ? static_cast<VideosProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] VideosClient getInner() const noexcept {
+        return VideosClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -59,6 +69,8 @@ class VideosProvider {
     VideosProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult openEntry(void* self, HaylenString path, const HaylenGraphicsVideosOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VideosClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_VIDEOS_OPTIONS_TYPE, "haylen.graphics.Videos.Options"}}}, [&]() noexcept {

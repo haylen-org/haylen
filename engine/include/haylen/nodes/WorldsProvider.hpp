@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `e37373a7853dfda795a369dcd2f5fb12062c3290be67e9389aa939721001f019`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `3ce3cdb572978d8d208c97de25954b240ba9130fa6cf632fbcbec2454ed4d816`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class WorldsProvider {
         return object.table == &getTable() ? static_cast<WorldsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] WorldsClient getInner() const noexcept {
+        return WorldsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -52,6 +62,8 @@ class WorldsProvider {
     WorldsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenNodesWorldsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WorldsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_NODES_WORLDS_OPTIONS_TYPE, "haylen.nodes.Worlds.Options"}}}, [&] {

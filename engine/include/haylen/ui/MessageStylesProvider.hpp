@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `dee726b6a25775e8670eb1edc143f0de5ea1a1f4d358d6af0b02f17e816ae57c`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `45bd7e0a54658a1e5e2f9f41676254626f97a4c30450e1bda1a67d3a58f25cb8`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class MessageStylesProvider {
         return object.table == &getTable() ? static_cast<MessageStylesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] MessageStylesClient getInner() const noexcept {
+        return MessageStylesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class MessageStylesProvider {
     MessageStylesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject style, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MessageStylesClient::kName, "add", {}}, [&] {

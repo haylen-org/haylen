@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `7d0127a304ce7087cecde47bbfb3be019cb56dc4a24a5bde6b859e56e20120f6`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `a3cf6a75b5006c026426d151ce9f8b7c7b8babae0b13628b2099ed5efc9b4291`.
 #pragma once
 
 #include <cstddef>
@@ -37,6 +37,16 @@ class ToneMappings3DProvider {
         return object.table == &getTable() ? static_cast<ToneMappings3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ToneMappings3DClient getInner() const noexcept {
+        return ToneMappings3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class ToneMappings3DProvider {
     ToneMappings3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, HaylenBytes shader, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ToneMappings3DClient::kName, "add", {}}, [&] {

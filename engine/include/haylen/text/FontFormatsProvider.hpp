@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `2c1d3e7ab3159b1f16e5c43ec1188b908048953cc4b3c73b4d8eab5c1f05bb29`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `80314e6021c9b3f1067a2616fb4698cec71a0b0c5ebe987fb11b0428c5c3e8eb`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class FontFormatsProvider {
         return object.table == &getTable() ? static_cast<FontFormatsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] FontFormatsClient getInner() const noexcept {
+        return FontFormatsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class FontFormatsProvider {
     FontFormatsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenObject format, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FontFormatsClient::kName, "add", {}}, [&] {

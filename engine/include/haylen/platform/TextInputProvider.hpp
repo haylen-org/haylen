@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `2d5f0dfb8a503b740ce6b7b086e4e30b0ab4fa0636d146692459f374e84e2916`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7fdf5e5b65f14fcb772856a786c04c4d698551018859886ceb4101ccce5af158`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class TextInputProvider {
         return object.table == &getTable() ? static_cast<TextInputProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TextInputClient getInner() const noexcept {
+        return TextInputClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class TextInputProvider {
     TextInputProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static bool isNativeEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TextInputClient::kName, "isNative", {}}, [&]() noexcept { return static_cast<TextInputProvider*>(self)->isNative(); });
     }

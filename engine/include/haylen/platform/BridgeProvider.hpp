@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `ac407174b431e59f39b873fe1d92e33fa9e95bcc0625806342b0459becc8dd3b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `4924f0df47d3496359549f65b17c014eefe48c288b83af1db43581f728bc0931`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class BridgeProvider {
         return object.table == &getTable() ? static_cast<BridgeProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] BridgeClient getInner() const noexcept {
+        return BridgeClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -55,6 +65,8 @@ class BridgeProvider {
     BridgeProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult callEntry(void* self, const HaylenPlatformBridgeCall* call, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BridgeClient::kName, "call", {{call == nullptr ? nullptr : &call->header, HAYLEN_PLATFORM_BRIDGE_CALL_TYPE, "haylen.platform.Bridge.Call"}}}, [&]() noexcept {

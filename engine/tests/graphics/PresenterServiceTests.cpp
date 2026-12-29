@@ -24,7 +24,7 @@ class PresenterServiceTest : public ::testing::Test {
       public:
         void define(core::PluginDefinition& definition) override {
             definition.setId("test.inserter");
-            definition.wrap(PresenterClient::kName, PresenterProvider::getObject(), wrapped);
+            definition.wrap<PresenterProvider>(*this);
         }
 
         [[nodiscard]] PresenterClient::Needs getNeeds() noexcept override {
@@ -33,27 +33,27 @@ class PresenterServiceTest : public ::testing::Test {
 
         void mark(PresenterClient::FrameMarker marker, std::uint64_t frame) noexcept override {
             ++marks;
-            PresenterClient(wrapped).mark(marker, frame);
+            getInner().mark(marker, frame);
         }
 
         void beforeInputSample(std::uint64_t frame) override {
-            PresenterClient(wrapped).beforeInputSample(frame);
+            getInner().beforeInputSample(frame);
         }
 
         // A frame whose window shows nothing hands no image of the screen, so it presents nothing of its own.
         void present(const PresenterClient::Frame& frame) override {
             spares = frame.spares.size();
-            const PresenterClient inner(wrapped);
+            const PresenterClient presenter = getInner();
             if (frame.screen != 0) {
                 ++presented;
-                inner.presentImage(frame.screen, 0);
+                presenter.presentImage(frame.screen, 0);
             }
 
-            inner.present(frame);
+            presenter.present(frame);
         }
 
         void presentImage(std::uint64_t image, std::int32_t surface) override {
-            PresenterClient(wrapped).presentImage(image, surface);
+            getInner().presentImage(image, surface);
         }
 
         std::uint64_t presented = 0;
@@ -61,7 +61,6 @@ class PresenterServiceTest : public ::testing::Test {
         std::size_t spares = 0;
 
       private:
-        HaylenObject wrapped{};
     };
 };
 

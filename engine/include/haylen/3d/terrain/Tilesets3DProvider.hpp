@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `060dac3308bd96b57596712128f2fa2154a845c5f1d792393c8976d15b22aabf`.
+// The command "haylen engine contract" generates this file from `engine/contract/terrain3d.json`, and the digest of the rest of the file is `bc6b92b3755b9bd408b6a86f36aae82f60f14641efe62034480d7aa5e4997a4b`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class Tilesets3DProvider {
         return object.table == &getTable() ? static_cast<Tilesets3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Tilesets3DClient getInner() const noexcept {
+        return Tilesets3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class Tilesets3DProvider {
     Tilesets3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getDefaultsEntry(void* self, HaylenTerrain3DTilesets3DTile* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Tilesets3DClient::kName, "getDefaults", {}}, [&]() noexcept { *result = Tilesets3DClient::Tile::toC(static_cast<Tilesets3DProvider*>(self)->getDefaults()); });
     }

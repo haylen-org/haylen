@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `28805ac90c0dcad3b1ad71e51ce6cd5fc305d10f45097cb10f4caa4ff9c64041`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `e7d72ef23e1cfb031997ad3fb80c586112630dc9eab50bf7b1f4815fcdb87125`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class Shapes2DProvider {
         return object.table == &getTable() ? static_cast<Shapes2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Shapes2DClient getInner() const noexcept {
+        return Shapes2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class Shapes2DProvider {
     Shapes2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenPhysics2DShapes2DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Shapes2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS2D_SHAPES2D_OPTIONS_TYPE, "haylen.physics2d.Shapes2D.Options"}}}, [&] {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `2a32f7b0d63dd4835b93ff0a8967619d025dcc7c6023c7d1938a9bc861273f16`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `61659b855a519d4c839707c59393e4d6f9b635e6a3351028d54b5b9f2efc6175`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class ApplicationsProvider {
         return object.table == &getTable() ? static_cast<ApplicationsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ApplicationsClient getInner() const noexcept {
+        return ApplicationsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class ApplicationsProvider {
     ApplicationsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, const HaylenCoreApplicationsDescription* description, HaylenObject application, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ApplicationsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_CORE_APPLICATIONS_DESCRIPTION_TYPE, "haylen.core.Applications.Description"}}}, [&] {

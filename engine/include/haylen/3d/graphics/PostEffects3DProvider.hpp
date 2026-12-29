@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6d2970381fa4b634175251f5071c61e500c2d62483534846bfb970c879f066ae`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `804e5172f67f84edb24ae7fba6c99b9295eac86bcd284f0d645de4dc9cef8b9f`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class PostEffects3DProvider {
         return object.table == &getTable() ? static_cast<PostEffects3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PostEffects3DClient getInner() const noexcept {
+        return PostEffects3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class PostEffects3DProvider {
     PostEffects3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, const HaylenGraphics3DPostEffects3DOptions* options, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PostEffects3DClient::kName, "add", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_POST_EFFECTS3D_OPTIONS_TYPE, "haylen.graphics3d.PostEffects3D.Options"}}}, [&] {

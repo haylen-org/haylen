@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting2d.json`, and the digest of the rest of the file is `57258810e5a3a627a9a7c07575283d4182680e232e940b7510de6194c3ebbfb2`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting2d.json`, and the digest of the rest of the file is `3013f38a1f36da8329fcfba04241e772c745c3129dbc212631b2371b8a42ccbb`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class Lighting2DProvider {
         return object.table == &getTable() ? static_cast<Lighting2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Lighting2DClient getInner() const noexcept {
+        return Lighting2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class Lighting2DProvider {
     Lighting2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult illuminateEntry(void* self, uint64_t tree, HaylenVec2 point, const HaylenLighting2DLighting2DQuery* query, HaylenColor* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Lighting2DClient::kName, "illuminate", {{query == nullptr ? nullptr : &query->header, HAYLEN_LIGHTING2D_LIGHTING2D_QUERY_TYPE, "haylen.lighting2d.Lighting2D.Query"}}}, [&] {

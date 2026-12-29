@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `1fa8b7712efe91581013bf2cd215eb08f95b722a86703f52891ba9b443de8263`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `eaa53ddd89b2a159e8ae7cfa2e7505d09d8d8aa95d92ae7282e2d46dcf49fb98`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class InspectorProvider {
         return object.table == &getTable() ? static_cast<InspectorProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] InspectorClient getInner() const noexcept {
+        return InspectorClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class InspectorProvider {
     InspectorProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult setVisibleEntry(void* self, bool visible, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InspectorClient::kName, "setVisible", {}}, [&] { static_cast<InspectorProvider*>(self)->setVisible(visible); });
     }

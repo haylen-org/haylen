@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c79a62e7a4aa06b7592bc56a33a496d0263c2b7a3e0fe5f95ad35c7c8ccb4a93`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `585e11f44528a48971d49c1ad8b2f64c57225ee3338dbd231063d10ba2fafea6`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,16 @@ class PluginsProvider {
         return object.table == &getTable() ? static_cast<PluginsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PluginsClient getInner() const noexcept {
+        return PluginsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -45,6 +55,8 @@ class PluginsProvider {
     PluginsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static uint32_t getCountEntry(void* self) noexcept {
         return core::ContractGuard::call({core::ContractChecks::Thread::Frame, PluginsClient::kName, "getCount", {}}, [&]() noexcept { return static_cast<PluginsProvider*>(self)->getCount(); });
     }

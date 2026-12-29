@@ -113,6 +113,7 @@ class LuaProviderWriter:
             "    [[nodiscard]] HaylenObject getProvidedObject() noexcept override {",
             "        return getObject();",
             "    }",
+            *(["", "    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {", "        return &getInnerObject();", "    }"] if category == "service" else []),
             *LuaProviderWriter.missing_lines(holder),
             *body,
         ]

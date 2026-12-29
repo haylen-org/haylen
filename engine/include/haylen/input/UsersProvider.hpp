@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `12677d057eabfabd3d5f3df59e979e47455cc59ae570b55514e336f9f1241878`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `c722d73152cabc11784ed28a75427fbd28ede7d72aee6222ca97d1e701af3a00`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class UsersProvider {
         return object.table == &getTable() ? static_cast<UsersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] UsersClient getInner() const noexcept {
+        return UsersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class UsersProvider {
     UsersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, const HaylenInputUsersPairing* pairing, HaylenOwner owner, uint32_t* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UsersClient::kName, "add", {{pairing == nullptr ? nullptr : &pairing->header, HAYLEN_INPUT_USERS_PAIRING_TYPE, "haylen.input.Users.Pairing"}}}, [&] {

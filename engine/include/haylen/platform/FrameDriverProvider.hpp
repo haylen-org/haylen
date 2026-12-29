@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9ad9306bd81a2942980f0ad99e0b757f8e2622b8c5e174765fa1e5a1fd83be93`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a816e7e74627dff98e85da08b5a4e6cb080052165d397fef37c2388631ea5379`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,16 @@ class FrameDriverProvider {
         return object.table == &getTable() ? static_cast<FrameDriverProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] FrameDriverClient getInner() const noexcept {
+        return FrameDriverClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -46,6 +56,8 @@ class FrameDriverProvider {
     FrameDriverProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void setFrameRateEntry(void* self, int32_t framesPerSecond) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, FrameDriverClient::kName, "setFrameRate", {}}, [&]() noexcept { static_cast<FrameDriverProvider*>(self)->setFrameRate(framesPerSecond); });
     }

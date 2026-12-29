@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `b4f7e8eb2dcc1d52431ae57593610e44db4694303032c6e0c30a75c663ba64bb`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `ab19131be91b5016f277073af427567648121bbd8cf8abf8b6fce24fdce4b4d7`.
 #pragma once
 
 #include <cstddef>
@@ -37,6 +37,16 @@ class ConnectTokensProvider {
         return object.table == &getTable() ? static_cast<ConnectTokensProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ConnectTokensClient getInner() const noexcept {
+        return ConnectTokensClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class ConnectTokensProvider {
     ConnectTokensProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult makeKeysEntry(void* self, HaylenNetKeyPair* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConnectTokensClient::kName, "makeKeys", {}}, [&] { *result = KeyPair::toC(static_cast<ConnectTokensProvider*>(self)->makeKeys()); });
     }

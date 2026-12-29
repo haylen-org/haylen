@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `66f366274f5b72e54ac1d27ff81635f4a44c2a7d79dcbf673af00991309a79b3`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `88df729022bf21e6caba3a9e336a421d12b6fd6e4c2ea3f6796593c5167a2171`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class BackgroundTasksProvider {
         return object.table == &getTable() ? static_cast<BackgroundTasksProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] BackgroundTasksClient getInner() const noexcept {
+        return BackgroundTasksClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class BackgroundTasksProvider {
     BackgroundTasksProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenObject task, const HaylenCoreBackgroundTasksDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, BackgroundTasksClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_CORE_BACKGROUND_TASKS_DESCRIPTION_TYPE, "haylen.core.BackgroundTasks.Description"}}}, [&] {

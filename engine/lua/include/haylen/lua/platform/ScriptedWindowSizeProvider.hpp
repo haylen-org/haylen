@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6c29a99f0f179b4d580272697fea058c16d45bffcdf567115a943b9666ccb152`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `77a00f4a9225a7cef6ac387ee63d5be146fd098c3c040614343e32e07de1136c`.
 #pragma once
 
 #include <exception>
@@ -23,6 +23,10 @@ class ScriptedWindowSizeProvider final : public haylen::platform::WindowSizeProv
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

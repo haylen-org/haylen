@@ -9,8 +9,12 @@
 #include "haylen/contract/HaylenContract.h"
 #include "haylen/contract/c/HaylenAudio.h"
 #include "haylen/contract/c/HaylenTest.h"
+#include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/Variant.hpp"
+#include "haylen/test/CommissionsClient.hpp"
+#include "haylen/test/CommissionsProvider.hpp"
 #include "haylen/test/PainterClient.hpp"
 #include "haylen/test/PainterProvider.hpp"
 #include "haylen/test/PaintersClient.hpp"
@@ -27,6 +31,37 @@ class ContractTablesTest : public ::testing::Test {
         [[nodiscard]] std::uint32_t paint(std::uint32_t strokes) override {
             return strokes;
         }
+    };
+
+    // A provider of the service `haylen.test.Commissions` that knows none of the functions that may be left out, as one written before the service had them.
+    class Broker final : public test::CommissionsProvider {
+      public:
+        void commission(test::PainterClient, test::CanvasClient, const test::CommissionsClient::Order&, HaylenCallback) override {}
+    };
+
+    // A provider that gives every function.
+    class Studio final : public test::CommissionsProvider {
+      public:
+        void commission(test::PainterClient, test::CanvasClient, const test::CommissionsClient::Order&, HaylenCallback) override {}
+
+        [[nodiscard]] bool isOpen() noexcept override {
+            return false;
+        }
+
+        [[nodiscard]] const Variant& getPrice(std::uint32_t strokes) override {
+            price = Variant::fromInteger(strokes);
+            return price;
+        }
+
+        void cancel(HaylenCallback cancelled) override {
+            ++cancels;
+            ContractArguments::release(cancelled);
+        }
+
+        int cancels = 0;
+
+      private:
+        Variant price;
     };
 
     // The registry of painters, which counts the ones that reach it.
@@ -98,6 +133,26 @@ TEST_F(ContractTablesTest, AnswersACallOfAFunctionThatAProviderLeftOutAsTheDescr
 
     Brush brush;
     expectLeftOut(brush.getClient());
+}
+
+TEST_F(ContractTablesTest, AWrapperHandsAFunctionThatItDoesNotKnowToTheProviderInside) {
+    int released = 0;
+    const HaylenCallback cancelled{.invoke = nullptr, .user = &released, .release = [](void* user) { ++*static_cast<int*>(user); }};
+    Broker outer;
+    EXPECT_TRUE(outer.getClient().isOpen());
+    EXPECT_EQ(refusalOf(HAYLEN_RESULT_UNSUPPORTED, [&] { static_cast<void>(outer.getClient().getPrice(3)); }), "The painter names no price.");
+    outer.getClient().cancel(cancelled);
+    EXPECT_EQ(released, 1);
+
+    Studio studio;
+    Broker middle;
+    middle.getInnerObject() = studio.getObject();
+    outer.getInnerObject() = middle.getObject();
+    EXPECT_FALSE(outer.getClient().isOpen());
+    EXPECT_EQ(outer.getClient().getPrice(3).getInteger(), 3);
+    outer.getClient().cancel(cancelled);
+    EXPECT_EQ(studio.cancels, 1);
+    EXPECT_EQ(released, 2);
 }
 
 TEST_F(ContractTablesTest, RefusesATableAtItsRegistrationThatLacksWhatTheInterfaceRequires) {

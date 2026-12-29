@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `57403d85e9975a5ddf03ed9f2470752a3013babfc4514dcf676a077666f24341`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `77625c8b001f0f702c75cd86609c4aeb93b0bceb1f8747ba461c2f47bec7f2e5`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class PropertyEditorsProvider {
         return object.table == &getTable() ? static_cast<PropertyEditorsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PropertyEditorsClient getInner() const noexcept {
+        return PropertyEditorsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class PropertyEditorsProvider {
     PropertyEditorsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, const HaylenUiPropertyEditorsMatch* match, HaylenVariant cell, HaylenObject editor, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PropertyEditorsClient::kName, "add", {{match == nullptr ? nullptr : &match->header, HAYLEN_UI_PROPERTY_EDITORS_MATCH_TYPE, "haylen.ui.PropertyEditors.Match"}}}, [&] {

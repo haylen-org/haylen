@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `f84d016894ddff09846ddda12b7ac85734717f1747a672244b011ddb572dc9ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/io.json`, and the digest of the rest of the file is `08d9e25f10d3305161f049a1d609e2287c4fc75eb39a137dcaa2f8417510f983`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class FilesProvider {
         return object.table == &getTable() ? static_cast<FilesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] FilesClient getInner() const noexcept {
+        return FilesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class FilesProvider {
     FilesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult existsEntry(void* self, HaylenString path, bool* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<FilesProvider*>(self)->exists(haylen::core::ContractValues::fromC(path)); });
     }

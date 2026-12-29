@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a0747051bb13953eca7d377250b7e4006465a3a37a20dca5bdeccf698b67806f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ba3230f25b32e31f7a82e15da997cc41bea04b59fb5c4478a1d251e21bd15ce`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class TurnScreenProvider {
         return object.table == &getTable() ? static_cast<TurnScreenProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TurnScreenClient getInner() const noexcept {
+        return TurnScreenClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class TurnScreenProvider {
     TurnScreenProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static bool isWindowShapeFreeEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, TurnScreenClient::kName, "isWindowShapeFree", {}}, [&]() noexcept { return static_cast<TurnScreenProvider*>(self)->isWindowShapeFree(); });
     }

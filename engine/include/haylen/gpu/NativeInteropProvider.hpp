@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `a63e133fa2d1995f73f19b89afea862588b2a7aeb00d2ee656b17130eec97e34`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `2839a77f4051b0dbf54bda3099ca4e876a39020b811ff804b62dc75a6e523dce`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class NativeInteropProvider {
         return object.table == &getTable() ? static_cast<NativeInteropProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] NativeInteropClient getInner() const noexcept {
+        return NativeInteropClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class NativeInteropProvider {
     NativeInteropProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getHandlesEntry(void* self, HaylenGpuNativeHandles* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, NativeInteropClient::kName, "getHandles", {}}, [&]() noexcept { *result = NativeHandles::toC(static_cast<NativeInteropProvider*>(self)->getHandles()); });
     }

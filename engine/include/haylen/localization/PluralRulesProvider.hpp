@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `ed31a1a016c8c3055f0500429661024307db80bf16972ae9bde3d1bd6d4283f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `ec103145ac2ab10baac634e561ef42f238f14172aeead124de88a2d0c7db8d30`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class PluralRulesProvider {
         return object.table == &getTable() ? static_cast<PluralRulesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PluralRulesClient getInner() const noexcept {
+        return PluralRulesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class PluralRulesProvider {
     PluralRulesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString language, HaylenObject rule, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PluralRulesClient::kName, "add", {}}, [&] {

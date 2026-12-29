@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `52fae8cda2a1d2e23fd8fc2a79a69293ae866fdcae2d5037ee8147c380248ca7`.
+// The command "haylen engine contract" generates this file from `engine/contract/assets.json`, and the digest of the rest of the file is `831b6a0e80f644c054723f8137ac72b4c795e47f3733271c5cf1672453f8c214`.
 #pragma once
 
 #include <cstddef>
@@ -38,6 +38,16 @@ class AssetsProvider {
         return object.table == &getTable() ? static_cast<AssetsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] AssetsClient getInner() const noexcept {
+        return AssetsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -59,6 +69,8 @@ class AssetsProvider {
     AssetsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult loadEntry(void* self, HaylenString type, HaylenString path, HaylenVariant options, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, AssetsClient::kName, "load", {}}, [&] { *result = static_cast<AssetsProvider*>(self)->load(haylen::core::ContractValues::fromC(type), haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(options), owner); });
     }

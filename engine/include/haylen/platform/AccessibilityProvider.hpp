@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `93579ac42d29c79097ff3b4bb3841285d11b81e8a7e633aca4da7d9ae5635190`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7526043eb2ab14d45c55ee920fd68bc6a2a24cb955b9593f46a5d7d5862cab9f`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class AccessibilityProvider {
         return object.table == &getTable() ? static_cast<AccessibilityProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] AccessibilityClient getInner() const noexcept {
+        return AccessibilityClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class AccessibilityProvider {
     AccessibilityProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static bool isWantedEntry(void* self, uint32_t output) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, AccessibilityClient::kName, "isWanted", {}}, [&]() noexcept { return static_cast<AccessibilityProvider*>(self)->isWanted(output); });
     }

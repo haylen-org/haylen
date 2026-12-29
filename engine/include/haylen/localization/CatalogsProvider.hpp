@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `da9292b3c40e40fd1b2d5e5bd08b099f5836884338202cd43eabbbe1b95ef911`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `0ab86fde6816ecf184aa37453d0d4be1116d1e0dbd583ac5aa10e46ede75ed6c`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class CatalogsProvider {
         return object.table == &getTable() ? static_cast<CatalogsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] CatalogsClient getInner() const noexcept {
+        return CatalogsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -66,6 +76,8 @@ class CatalogsProvider {
     CatalogsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenString getLanguageEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, CatalogsClient::kName, "getLanguage", {}}, [&]() noexcept { return haylen::core::ContractValues::toC(static_cast<CatalogsProvider*>(self)->getLanguage()); });
     }

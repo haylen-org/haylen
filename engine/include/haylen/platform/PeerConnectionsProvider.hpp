@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `644a127c5013ce1b8117a00f67d77a9de0ec23c1138f098405a153574c24eb16`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e80d6600048243d3851921cbde946b203d5287a1fb4920baa97fc8bfd7e36e52`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class PeerConnectionsProvider {
         return object.table == &getTable() ? static_cast<PeerConnectionsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PeerConnectionsClient getInner() const noexcept {
+        return PeerConnectionsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class PeerConnectionsProvider {
     PeerConnectionsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult openEntry(void* self, HaylenString configuration, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PeerConnectionsClient::kName, "open", {}}, [&]() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `a127e3a80c50ce05550f7d4ea15b5a3ce9ba82f2fb0cb05cc24ace067ee2aa10`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `59aa0a263b041273702e287aed34936d108cac00da24ca192d97ab3b0b62bea9`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class Canvases2DProvider {
         return object.table == &getTable() ? static_cast<Canvases2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Canvases2DClient getInner() const noexcept {
+        return Canvases2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class Canvases2DProvider {
     Canvases2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult beginScreenEntry(void* self, const HaylenGraphics2DCanvases2DCanvas* canvas, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Canvases2DClient::kName, "beginScreen", {{canvas == nullptr ? nullptr : &canvas->header, HAYLEN_GRAPHICS2D_CANVASES2D_CANVAS_TYPE, "haylen.graphics2d.Canvases2D.Canvas"}}}, [&] {

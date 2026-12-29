@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `1a7cfe535bac1f64f8cc82d74167d4da4f148912af1fd393f8060a51cea6a40f`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `eb65c5b6073499c79a09a268bd796b881ba7d18a4dfe44dbd7b85db4d5b455e6`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class LanguageSegmentersProvider {
         return object.table == &getTable() ? static_cast<LanguageSegmentersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LanguageSegmentersClient getInner() const noexcept {
+        return LanguageSegmentersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class LanguageSegmentersProvider {
     LanguageSegmentersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenObject segmenter, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageSegmentersClient::kName, "add", {}}, [&] {

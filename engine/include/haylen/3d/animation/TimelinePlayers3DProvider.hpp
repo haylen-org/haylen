@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `1fe15272468a3f671e14569e73d2141e545bf606f2056fa35472184df40a4ec1`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `7a094b55649e37bc7b29792e66d472e17ff3a68817067db8e3721845f876b5e3`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class TimelinePlayers3DProvider {
         return object.table == &getTable() ? static_cast<TimelinePlayers3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TimelinePlayers3DClient getInner() const noexcept {
+        return TimelinePlayers3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -59,6 +69,8 @@ class TimelinePlayers3DProvider {
     TimelinePlayers3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenAnimation3DTimelinePlayers3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimelinePlayers3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_ANIMATION3D_TIMELINE_PLAYERS3D_OPTIONS_TYPE, "haylen.animation3d.TimelinePlayers3D.Options"}}}, [&] {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `821c35ef7cba85e778ec51c4638ba85cb4966c652b958adc6395823badb21e3b`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `d98c66c4b4448b0500402f09fe4b3734637143fc225cc3c5d6093a51bcf69ece`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class GuiPanels3DProvider {
         return object.table == &getTable() ? static_cast<GuiPanels3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] GuiPanels3DClient getInner() const noexcept {
+        return GuiPanels3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class GuiPanels3DProvider {
     GuiPanels3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getSurfaceEntry(void* self, uint64_t tree, uint64_t node, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, GuiPanels3DClient::kName, "getSurface", {}}, [&] { *result = static_cast<GuiPanels3DProvider*>(self)->getSurface(tree, node, owner); });
     }

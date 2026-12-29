@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `0e6407269302f7c979b932ebc4a8e1180e86db33435cf079591f79a1a001d711`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `ff2206859438d0fa563f6d335029b9ec85cb0930f668f085a31fe1257719cf85`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,16 @@ class TreesProvider {
         return object.table == &getTable() ? static_cast<TreesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TreesClient getInner() const noexcept {
+        return TreesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -81,6 +91,8 @@ class TreesProvider {
     TreesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, uint64_t tree, uint64_t parent, HaylenString name, uint64_t* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TreesClient::kName, "add", {}}, [&] { *result = static_cast<TreesProvider*>(self)->add(tree, parent, haylen::core::ContractValues::fromC(name)); });
     }

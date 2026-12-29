@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `c90075d5bbdfd9438df99098521831058b0d8793ed5198c84dbea79b9515ecf7`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `4c6e6f587ee5ddf8ae65804d0444bc1a2f3b2fe874a7ae129fbd3f2a5dc63bb4`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class HttpProvider {
         return object.table == &getTable() ? static_cast<HttpProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] HttpClient getInner() const noexcept {
+        return HttpClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -56,6 +66,8 @@ class HttpProvider {
     HttpProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult sendEntry(void* self, const HaylenNetHttpRequest* info, HaylenCallback done, uint64_t* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, HttpClient::kName, "send", {{info == nullptr ? nullptr : &info->header, HAYLEN_NET_HTTP_REQUEST_TYPE, "haylen.net.Http.Request"}}}, [&]() noexcept {

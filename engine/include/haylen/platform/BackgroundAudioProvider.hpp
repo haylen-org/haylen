@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `72553cba4076c7af29d1bf5f93d8826b41160228dd914296699a1538c0d01f2a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f7708636894c6d9891c10495e25702db0c5c1f2881e1235f82228656b5e2fe6f`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,16 @@ class BackgroundAudioProvider {
         return object.table == &getTable() ? static_cast<BackgroundAudioProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] BackgroundAudioClient getInner() const noexcept {
+        return BackgroundAudioClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -45,6 +55,8 @@ class BackgroundAudioProvider {
     BackgroundAudioProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static bool isDeclaredEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, BackgroundAudioClient::kName, "isDeclared", {}}, [&]() noexcept { return static_cast<BackgroundAudioProvider*>(self)->isDeclared(); });
     }

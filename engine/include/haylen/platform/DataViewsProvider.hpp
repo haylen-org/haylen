@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6da3fd026cf259a6830566b3e252bfcffeb5f8374ae4b4aa5e7eb9d271dbad18`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `32fc1d627b621644d813fbf0bb766755ba56bdfbead62e49e300792bda5367d7`.
 #pragma once
 
 #include <cstddef>
@@ -36,6 +36,16 @@ class DataViewsProvider {
         return object.table == &getTable() ? static_cast<DataViewsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DataViewsClient getInner() const noexcept {
+        return DataViewsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -52,6 +62,8 @@ class DataViewsProvider {
     DataViewsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult allocateEntry(void* self, uint64_t size, varn_dataview** result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, [&] { *result = static_cast<DataViewsProvider*>(self)->allocate(size); });
     }

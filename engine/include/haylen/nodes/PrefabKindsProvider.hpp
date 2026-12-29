@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `28c096a7fa04e8a52375aa14e03a824f430b5dd84e816d0f8b88de8a1a267249`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `dcd1b90a13c6a545fed75d2fa9b2e8034cf5962cc4e78798c66242ca3d7d9fc6`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class PrefabKindsProvider {
         return object.table == &getTable() ? static_cast<PrefabKindsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PrefabKindsClient getInner() const noexcept {
+        return PrefabKindsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class PrefabKindsProvider {
     PrefabKindsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString assetType, HaylenObject kind, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PrefabKindsClient::kName, "add", {}}, [&] {

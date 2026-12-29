@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `899dca1e1e7750e5e2d70dd681352d20bf498096a244972753c06f05af8a911c`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `d23c6a95d09b4f5a153e850198e3fd7418f83805bee19e4fc1464189546d3533`.
 #pragma once
 
 #include <cstddef>
@@ -37,6 +37,16 @@ class ImageDecodersProvider {
         return object.table == &getTable() ? static_cast<ImageDecodersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ImageDecodersClient getInner() const noexcept {
+        return ImageDecodersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class ImageDecodersProvider {
     ImageDecodersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenObject decoder, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ImageDecodersClient::kName, "add", {}}, [&] {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `eca53ef339c9a4cb84035f2663111fd4c1eb9048d379ad7a717bfefc9e0a6bd8`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `ddffa4c7e01c4fa8282c3eeacfdef76671002e4a3282910984d232d775bc5ae3`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class UtilitySelectorsProvider {
         return object.table == &getTable() ? static_cast<UtilitySelectorsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] UtilitySelectorsClient getInner() const noexcept {
+        return UtilitySelectorsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class UtilitySelectorsProvider {
     UtilitySelectorsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenAiUtilitySelectorsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, UtilitySelectorsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_AI_UTILITY_SELECTORS_OPTIONS_TYPE, "haylen.ai.UtilitySelectors.Options"}}}, [&] {

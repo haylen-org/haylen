@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `18d83d2a5e9f5b4fd163ed3b12297229bcde4be49299265bab220d665a4d640c`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `747c6df4710159d4b4e10bb9557dccca7a96274656cc8ad16a19c5fb3008d4db`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class SystemProvider {
         return object.table == &getTable() ? static_cast<SystemProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SystemClient getInner() const noexcept {
+        return SystemClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class SystemProvider {
     SystemProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenString getNameEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call([&]() noexcept { return haylen::core::ContractValues::toC(static_cast<SystemProvider*>(self)->getName()); });
     }

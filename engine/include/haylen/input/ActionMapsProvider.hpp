@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `e4728ebfbffd282d19ea4d00cb65f190e8b2b13e0510e740238a440c1e63a467`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `75836175440eb1d34e4264aaae42901fa2c21c24c89682cb1983a784572fbc75`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class ActionMapsProvider {
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static ActionMapsProvider* findProvider(HaylenObject object) noexcept {
         return object.table == &getTable() ? static_cast<ActionMapsProvider*>(object.self) : nullptr;
+    }
+
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ActionMapsClient getInner() const noexcept {
+        return ActionMapsClient(inner);
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -83,6 +93,8 @@ class ActionMapsProvider {
     ActionMapsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenInputActionMapsDevices* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ActionMapsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_INPUT_ACTION_MAPS_DEVICES_TYPE, "haylen.input.ActionMaps.Devices"}}}, [&] {

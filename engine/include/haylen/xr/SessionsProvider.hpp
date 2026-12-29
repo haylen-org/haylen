@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c831e05be0c1642ee9286e6ffcad7f84a3451d26bd9ebdca37aa9c054f4e0c02`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `2be3722a2baa70ea47a71f38979f003f2959555aab00b2d144ca3ec50dce3337`.
 #pragma once
 
 #include <cstddef>
@@ -39,6 +39,16 @@ class SessionsProvider {
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static SessionsProvider* findProvider(HaylenObject object) noexcept {
         return object.table == &getTable() ? static_cast<SessionsProvider*>(object.self) : nullptr;
+    }
+
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SessionsClient getInner() const noexcept {
+        return SessionsClient(inner);
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -86,6 +96,8 @@ class SessionsProvider {
     SessionsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getSupportEntry(void* self, uint32_t mode, HaylenOwner owner, HaylenCallback answered, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SessionsClient::kName, "getSupport", {}}, [&]() noexcept {

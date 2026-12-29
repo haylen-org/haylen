@@ -178,12 +178,10 @@ class ContractGeneratorTest:
             for index, (optional, returned, _) in enumerate(cases)
         ]
         document["interfaces"][0]["functions"].append({**function, "name": "release", "optional": {"answers": None}})
-        document["services"][0]["functions"][3]["optional"] = {"answers": None}
         assert ContractRules(ContractFixture.description(tmp_path, [document])).problems() == [
             *(f'The file `test.json` lets a provider leave out the function "Painter.case{index}", {problem}' for index, (_, _, problem) in enumerate(cases)),
             'The file `test.json` lets a provider leave out the function "Painter.release", which ends the object. Remove "optional", so every object lets go of what it holds.',
             'The file `test.json` names "paint" in "requiresOne" of the interface "Painter", which is no function that a provider may leave out. Name functions with the key "optional".',
-            'The file `test.json` lets a provider leave out the function "Shapes.fill", but it belongs to a service, whose provider gives every function. Remove "optional", or say in "absent" what calls do without a provider.',
         ]
 
     def test_a_description_that_breaks_its_schema_names_the_file(self, tmp_path):

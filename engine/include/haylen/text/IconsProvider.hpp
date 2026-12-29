@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `34af6370cc2d72a0af4aad13409742c16098e7231970d2db056d292112cb82ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/text.json`, and the digest of the rest of the file is `902480ebfd006a82367230285a32ad1165b1c8a3a2e61712a4bb875bac00dd1d`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class IconsProvider {
         return object.table == &getTable() ? static_cast<IconsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] IconsClient getInner() const noexcept {
+        return IconsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class IconsProvider {
     IconsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, const HaylenTextIconsIcon* icon, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, IconsClient::kName, "add", {{icon == nullptr ? nullptr : &icon->header, HAYLEN_TEXT_ICONS_ICON_TYPE, "haylen.text.Icons.Icon"}}}, [&] {

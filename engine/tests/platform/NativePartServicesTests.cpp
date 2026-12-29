@@ -86,15 +86,15 @@ class NativePartServicesTest : public ::testing::Test {
       public:
         void define(core::PluginDefinition& definition) override {
             definition.setId("test.studio");
-            definition.wrap(BridgeHandlersClient::kName, BridgeHandlersProvider::getObject(), wrapped);
+            definition.wrap<BridgeHandlersProvider>(*this);
         }
 
         HaylenHandle add(std::string_view method, BridgeHandlerClient handler, HaylenOwner owner) override {
-            return BridgeHandlersClient(wrapped).add(method, handler, owner);
+            return getInner().add(method, handler, owner);
         }
 
         void remove(HaylenHandle handler) override {
-            BridgeHandlersClient(wrapped).remove(handler);
+            getInner().remove(handler);
         }
 
         BridgeHandlerClient find(std::string_view method) noexcept override {
@@ -102,13 +102,12 @@ class NativePartServicesTest : public ::testing::Test {
                 return ping.getClient();
             }
 
-            return BridgeHandlersClient(wrapped).find(method);
+            return getInner().find(method);
         }
 
         Handler ping;
 
       private:
-        HaylenObject wrapped{};
     };
 
     // A callback of `pushGpuFrame` that keeps the time of every frame whose buffer the engine let go of.

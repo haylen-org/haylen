@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `911faebfe65f3d9cc18e064b725d6e20144e8231125726fafa61984e06e2b73f`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `973792179539d2bb450479e2362235f20713603d8fed6131df0bbf89cf27b674`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class PresenterProvider {
         return object.table == &getTable() ? static_cast<PresenterProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PresenterClient getInner() const noexcept {
+        return PresenterClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class PresenterProvider {
     PresenterProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getNeedsEntry(void* self, HaylenGraphicsPresenterNeeds* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, PresenterClient::kName, "getNeeds", {}}, [&]() noexcept { *result = PresenterClient::Needs::toC(static_cast<PresenterProvider*>(self)->getNeeds()); });
     }

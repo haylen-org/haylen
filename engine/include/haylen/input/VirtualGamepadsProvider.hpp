@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `0d27a79a6c314edc011e8879df1a94ed66571e42127b71413c2fb1ab0afe0a7d`.
+// The command "haylen engine contract" generates this file from `engine/contract/input.json`, and the digest of the rest of the file is `404a9a254bb2ee1a7ed216c2c41b1ad3f06ac12e031a655f42009e252af3ab44`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class VirtualGamepadsProvider {
         return object.table == &getTable() ? static_cast<VirtualGamepadsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] VirtualGamepadsClient getInner() const noexcept {
+        return VirtualGamepadsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class VirtualGamepadsProvider {
     VirtualGamepadsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenObject gamepad, const HaylenInputVirtualGamepadsDescription* description, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, VirtualGamepadsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_INPUT_VIRTUAL_GAMEPADS_DESCRIPTION_TYPE, "haylen.input.VirtualGamepads.Description"}}}, [&] {

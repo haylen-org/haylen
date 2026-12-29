@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `1c281ccee2afc01d27124fbab34f85a73de1dda23e06cd0143f2c315faca895a`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `1f8351e47dedd8d84978c92bc874743071023b3ebd7b04fb9325a6a949633096`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class RenderWorlds3DProvider {
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static RenderWorlds3DProvider* findProvider(HaylenObject object) noexcept {
         return object.table == &getTable() ? static_cast<RenderWorlds3DProvider*>(object.self) : nullptr;
+    }
+
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] RenderWorlds3DClient getInner() const noexcept {
+        return RenderWorlds3DClient(inner);
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -74,6 +84,8 @@ class RenderWorlds3DProvider {
     RenderWorlds3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphics3DRenderWorlds3DWorldOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RenderWorlds3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_RENDER_WORLDS3D_WORLD_OPTIONS_TYPE, "haylen.graphics3d.RenderWorlds3D.WorldOptions"}}}, [&] {

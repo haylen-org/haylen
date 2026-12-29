@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5c9bacf83e624b700d3473856b039027ddb91d251a581f59219dae400cdc2332`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `40dd98520fa1ce0c58e95014ef41969f8b7e0f7ac1f4c943b28621a39fe44e2f`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class EventsProvider {
         return object.table == &getTable() ? static_cast<EventsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] EventsClient getInner() const noexcept {
+        return EventsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class EventsProvider {
     EventsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult listenEntry(void* self, uint32_t type, HaylenCallback listener, const HaylenCoreEventsListenOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, EventsClient::kName, "listen", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_EVENTS_LISTEN_OPTIONS_TYPE, "haylen.core.Events.ListenOptions"}}}, [&]() noexcept {

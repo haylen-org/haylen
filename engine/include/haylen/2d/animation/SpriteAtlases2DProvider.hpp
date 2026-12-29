@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `61b983959e7a98b965ffb68329fd8abb4b16bcede46aa1e46fe0f841b087e541`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `81960d85f62bf8f91f139fcf53c83a60f23df13c44bc3da1501217af0399d981`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class SpriteAtlases2DProvider {
         return object.table == &getTable() ? static_cast<SpriteAtlases2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SpriteAtlases2DClient getInner() const noexcept {
+        return SpriteAtlases2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class SpriteAtlases2DProvider {
     SpriteAtlases2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenAnimation2DSpriteAtlases2DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAtlases2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_ANIMATION2D_SPRITE_ATLASES2D_OPTIONS_TYPE, "haylen.animation2d.SpriteAtlases2D.Options"}}}, [&] {

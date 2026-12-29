@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `8c0975ecee3bc7aefb1eed12794d3313bd48c846aecee428fcdce183ab7c7ce4`.
+// The command "haylen engine contract" generates this file from `engine/contract/debug.json`, and the digest of the rest of the file is `2df1bfc838d37dd63bb6c8673158993616ce8e67b41ad547ec3189f0b43a0067`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class DrawingsProvider {
         return object.table == &getTable() ? static_cast<DrawingsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DrawingsClient getInner() const noexcept {
+        return DrawingsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -58,6 +68,8 @@ class DrawingsProvider {
     DrawingsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString name, HaylenObject drawer, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawingsClient::kName, "add", {}}, [&] {

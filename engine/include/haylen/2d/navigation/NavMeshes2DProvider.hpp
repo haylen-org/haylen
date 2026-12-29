@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `2402c4ba6c8eb23e947eacb2d4dde76928c990e05e48804b92eba210cdca06ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `2508fde8de44d45691796e89ecbc5be8f2bed62ac1ab65cf9e20459490ab05f2`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class NavMeshes2DProvider {
         return object.table == &getTable() ? static_cast<NavMeshes2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] NavMeshes2DClient getInner() const noexcept {
+        return NavMeshes2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -58,6 +68,8 @@ class NavMeshes2DProvider {
     NavMeshes2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult findEntry(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes2DClient::kName, "find", {}}, [&] { *result = static_cast<NavMeshes2DProvider*>(self)->find(tree, haylen::core::ContractValues::fromC(name)).getObject(); });
     }

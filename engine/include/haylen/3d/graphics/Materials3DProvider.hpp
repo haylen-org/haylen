@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `62d38ddeb3e45c8178428185aeb59a6be9dab25f93e4befc5c032a75d88eaf5d`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6e8ae86337a740458850661b68d0f3efca73f9ec865f32323b8c2b8c266511a9`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class Materials3DProvider {
         return object.table == &getTable() ? static_cast<Materials3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Materials3DClient getInner() const noexcept {
+        return Materials3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -54,6 +64,8 @@ class Materials3DProvider {
     Materials3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphics3DMaterials3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Materials3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MATERIALS3D_OPTIONS_TYPE, "haylen.graphics3d.Materials3D.Options"}}}, [&] {

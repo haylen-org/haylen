@@ -90,21 +90,20 @@ class StageRunnerTest : public ::testing::Test {
 
         void define(PluginDefinition& definition) override {
             definition.setId("test.wrapper");
-            definition.wrap(StageHooksClient::kName, StageHooksProvider::getObject(), wrapped);
+            definition.wrap<StageHooksProvider>(*this);
         }
 
         HaylenHandle add(std::string_view stage, const StageHooksClient::Placement& placement, StageHookClient hook, HaylenOwner owner) override {
             log.push_back(std::format("test.wrapper adds a hook of {}", placement.plugin));
-            return StageHooksClient(wrapped).add(stage, placement, hook, owner);
+            return getInner().add(stage, placement, hook, owner);
         }
 
         void remove(HaylenHandle hook) override {
-            StageHooksClient(wrapped).remove(hook);
+            getInner().remove(hook);
         }
 
       private:
         std::vector<std::string>& log;
-        HaylenObject wrapped{};
     };
 
     // A hook that the test adds while the app runs, which writes its name into the log of the test and then runs what the test gives it.

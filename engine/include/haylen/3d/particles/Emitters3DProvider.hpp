@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `4b71fb90d938cbd64e725b488c55c36ae0072552b121767cd988ffff43122481`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `15da6f9feb9be2242a171f29efd60917bfccd86aeecaf04d148dfe56cad8b20a`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class Emitters3DProvider {
         return object.table == &getTable() ? static_cast<Emitters3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Emitters3DClient getInner() const noexcept {
+        return Emitters3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -52,6 +62,8 @@ class Emitters3DProvider {
     Emitters3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult setEffectEntry(void* self, uint64_t tree, uint64_t node, HaylenInstance effect, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Emitters3DClient::kName, "setEffect", {}}, [&] { static_cast<Emitters3DProvider*>(self)->setEffect(tree, node, effect); });
     }

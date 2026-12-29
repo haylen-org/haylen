@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `cac293c2efbfca1ce58afdaaaf3ef8bb8a157bfeac61c92d16d3a8d1079839ec`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `9939df072a65445515a34e6a039c66e6164ec502f4989f5696a20ce479ae1e0b`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,16 @@ class NavigationProvider {
         return object.table == &getTable() ? static_cast<NavigationProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] NavigationClient getInner() const noexcept {
+        return NavigationClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -74,6 +84,8 @@ class NavigationProvider {
     NavigationProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult canGoBackEntry(void* self, bool* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavigationClient::kName, "canGoBack", {}}, [&] { *result = static_cast<NavigationProvider*>(self)->canGoBack(); });
     }

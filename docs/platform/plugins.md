@@ -463,7 +463,7 @@ Lua runs only on the frame thread, so a Lua plugin gives only the services whose
 
 #### Wrapping a service in Lua
 
-A plugin stands in front of a service of the contract when `parts.lua.wraps` of its `plugin.json` names the service and the `wraps` of the file holds a function under that name. The function receives the provider that the plugin wraps, an object with the functions of the service, and returns the table that serves the service from then on, which calls the provider inside it as it needs. So a plugin counts, checks or changes what passes through a service without replacing it.
+A plugin stands in front of a service of the contract when `parts.lua.wraps` of its `plugin.json` names the service and the `wraps` of the file holds a function under that name. The function receives the provider that the plugin wraps, an object with the functions of the service, and returns the table that serves the service from then on, which calls the provider inside it as it needs. So a plugin counts, checks or changes what passes through a service without replacing it. A function that the service lets its providers leave out and that the table lacks reaches the provider inside by itself, so the plugin goes on when the service gains one.
 
 ```json
 "parts": {"lua": {"wraps": ["haylen.storage.Preferences"]}}

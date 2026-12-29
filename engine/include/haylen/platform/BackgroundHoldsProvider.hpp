@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `27120555a7bf086104d5d94fc4031ccc0d0f910aa9ed48c8b46f2ed75be3058f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c536fdbd53f853d4cc4f8656786e5b144a4c48c02c7b510fa71c2feca8719500`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class BackgroundHoldsProvider {
         return object.table == &getTable() ? static_cast<BackgroundHoldsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] BackgroundHoldsClient getInner() const noexcept {
+        return BackgroundHoldsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class BackgroundHoldsProvider {
     BackgroundHoldsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult holdEntry(void* self, HaylenCallback expired, const HaylenPlatformBackgroundHoldsOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, BackgroundHoldsClient::kName, "hold", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_BACKGROUND_HOLDS_OPTIONS_TYPE, "haylen.platform.BackgroundHolds.Options"}}}, [&]() noexcept {

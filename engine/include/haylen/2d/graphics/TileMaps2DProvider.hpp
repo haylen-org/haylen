@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `711b1690c714c52b64d99d29dd4f48e5c413fc5bdc5cfeff0216366408437fc0`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `894327e94be29e8349b44f6dc60de5f1c5766ac5459ef081c38939ebd105deb1`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class TileMaps2DProvider {
         return object.table == &getTable() ? static_cast<TileMaps2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TileMaps2DClient getInner() const noexcept {
+        return TileMaps2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class TileMaps2DProvider {
     TileMaps2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphics2DTileMaps2DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TileMaps2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS2D_TILE_MAPS2D_OPTIONS_TYPE, "haylen.graphics2d.TileMaps2D.Options"}}}, [&] {

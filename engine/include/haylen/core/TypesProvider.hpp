@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `19a4d2cb78f0006f91ac9f6e1157b69c1c676a445e438c8551b445a9adde2866`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9fb58a3a182378665bc2100e6b353d36b5c17e3ba366aa5d138f4b712746cffe`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,16 @@ class TypesProvider {
         return object.table == &getTable() ? static_cast<TypesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TypesClient getInner() const noexcept {
+        return TypesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class TypesProvider {
     TypesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, const HaylenCoreTypesDefinition* definition, HaylenObject accessors, uint32_t* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, TypesClient::kName, "add", {{definition == nullptr ? nullptr : &definition->header, HAYLEN_CORE_TYPES_DEFINITION_TYPE, "haylen.core.Types.Definition"}}}, [&] {

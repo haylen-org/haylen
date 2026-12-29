@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `e196954543039fc037e9ba2be963d38c044873c843bb85a771d19bf7100df1a6`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural2d.json`, and the digest of the rest of the file is `1eb5d05dfe04389160e752593da2388647b8bf9f0f17f099a6b1c2912c2d652a`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class Generators2DProvider {
         return object.table == &getTable() ? static_cast<Generators2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Generators2DClient getInner() const noexcept {
+        return Generators2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class Generators2DProvider {
     Generators2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult generateCaveEntry(void* self, const HaylenProcedural2DGenerators2DCaveOptions* options, HaylenProcedural2DGenerators2DGrid* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators2DClient::kName, "generateCave", {{options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL2D_GENERATORS2D_CAVE_OPTIONS_TYPE, "haylen.procedural2d.Generators2D.CaveOptions"}}}, [&] {

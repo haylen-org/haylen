@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `8fe8a424765370c2b9173ad4e4d0b42016c6e1252ffc0b53cb9b703bf3300b0e`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `743a1f60ca8c1603b8a9318bbfa86d9ca231f5b1fc66ddf57f5e6912832556b9`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class WindowSizeProvider {
         return object.table == &getTable() ? static_cast<WindowSizeProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] WindowSizeClient getInner() const noexcept {
+        return WindowSizeClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -46,6 +56,8 @@ class WindowSizeProvider {
     WindowSizeProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void requestSizeEntry(void* self, HaylenVec2 points) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, WindowSizeClient::kName, "requestSize", {}}, [&]() noexcept { static_cast<WindowSizeProvider*>(self)->requestSize(haylen::core::ContractValues::fromC(points)); });
     }

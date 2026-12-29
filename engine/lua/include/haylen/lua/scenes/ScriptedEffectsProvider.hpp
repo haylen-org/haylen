@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6c8e072e08ae89c407ac177d5a4a6c8e77f131cbb4e712896c9eda6d0998829e`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `594ad4c3098e99246d9dad0c58483f7bffe9de6f3e0b389ea8bf410b09888c93`.
 #pragma once
 
 #include <lua.hpp>
@@ -22,6 +22,10 @@ class ScriptedEffectsProvider final : public haylen::scenes::EffectsProvider, pu
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

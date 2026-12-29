@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `613e2979432e61c6bf080647927841143a4c365a8a24d3b5a337476f7b0e6265`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d7265b7da332d1c1e2b436ef5ebcce77fe60e373f784965411d5fb80bfe1d867`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class DebugChannelProvider {
         return object.table == &getTable() ? static_cast<DebugChannelProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DebugChannelClient getInner() const noexcept {
+        return DebugChannelClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class DebugChannelProvider {
     DebugChannelProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult sendEntry(void* self, HaylenString message, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DebugChannelClient::kName, "send", {}}, [&] { static_cast<DebugChannelProvider*>(self)->send(haylen::core::ContractValues::fromC(message)); });
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `eeff254661891a6bdf7045f4ad9857abd21a2792bfad3864a38e8e1e4ecae8e6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fdb7e3ccc916a7b01be1e4bb2cdbc6c0dc4e7336d14bf1ef1221886789546e47`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class WindowRequestsProvider {
         return object.table == &getTable() ? static_cast<WindowRequestsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] WindowRequestsClient getInner() const noexcept {
+        return WindowRequestsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class WindowRequestsProvider {
     WindowRequestsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addFullscreenEntry(void* self, const HaylenPlatformWindowRequestsFullscreenRequest* request, HaylenCallback answer, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowRequestsClient::kName, "addFullscreen", {{request == nullptr ? nullptr : &request->header, HAYLEN_PLATFORM_WINDOW_REQUESTS_FULLSCREEN_REQUEST_TYPE, "haylen.platform.WindowRequests.FullscreenRequest"}}}, [&]() noexcept {

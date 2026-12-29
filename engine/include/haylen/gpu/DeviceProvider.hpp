@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `17ddfe6286c2927150290166c67b285f332d885249a5375d393c3ed65bcf6031`.
+// The command "haylen engine contract" generates this file from `engine/contract/gpu.json`, and the digest of the rest of the file is `3c4928b07ec14c6d8f05751bd6e86896d7bea60fea8bcf9397a3a882d45f6b4f`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,16 @@ class DeviceProvider {
         return object.table == &getTable() ? static_cast<DeviceProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DeviceClient getInner() const noexcept {
+        return DeviceClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -56,6 +66,8 @@ class DeviceProvider {
     DeviceProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static uint32_t getApiEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceClient::kName, "getApi", {}}, [&]() noexcept { return static_cast<std::uint32_t>(static_cast<DeviceProvider*>(self)->getApi()); });
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `8e859db012ce02ca706f5353843557d7f9267d29aeabbb4eb116bba6063af9db`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `b65a178bc8712ae71d8baaf5ba1e94e038e705ab91dedc429a4b1b81663a725f`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class TexturesProvider {
         return object.table == &getTable() ? static_cast<TexturesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TexturesClient getInner() const noexcept {
+        return TexturesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -63,6 +73,8 @@ class TexturesProvider {
     TexturesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphicsTexturesOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TexturesClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_TEXTURES_OPTIONS_TYPE, "haylen.graphics.Textures.Options"}}}, [&] {

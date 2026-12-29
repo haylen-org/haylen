@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `e590a0b3879f86f338d77b0ba8ef03266074d7ae0740796a1eff70e9a11539f0`.
+// The command "haylen engine contract" generates this file from `engine/contract/net.json`, and the digest of the rest of the file is `500e730f74951436b9d14829dc6169e87a8a79f4788818ba8ce45fc2e4849395`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class SocketsProvider {
         return object.table == &getTable() ? static_cast<SocketsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SocketsClient getInner() const noexcept {
+        return SocketsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class SocketsProvider {
     SocketsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult connectWebSocketEntry(void* self, HaylenString url, const HaylenNetSocketsWebSocketOptions* options, HaylenCallback events, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SocketsClient::kName, "connectWebSocket", {{options == nullptr ? nullptr : &options->header, HAYLEN_NET_SOCKETS_WEB_SOCKET_OPTIONS_TYPE, "haylen.net.Sockets.WebSocketOptions"}}}, [&]() noexcept {

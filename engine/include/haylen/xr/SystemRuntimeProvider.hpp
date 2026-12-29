@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `c635a4d045de41713b7b9836a0b7ae6dcbffb02493f9e51914fbb165e6530b08`.
+// The command "haylen engine contract" generates this file from `engine/contract/xr.json`, and the digest of the rest of the file is `7f91690c0bdf9a6887f97e384845c02fe529406d94cdec711d48f2a1ed89fa39`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class SystemRuntimeProvider {
         return object.table == &getTable() ? static_cast<SystemRuntimeProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SystemRuntimeClient getInner() const noexcept {
+        return SystemRuntimeClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -45,6 +55,8 @@ class SystemRuntimeProvider {
     SystemRuntimeProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getRuntimeEntry(void* self, HaylenObject* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SystemRuntimeClient::kName, "getRuntime", {}}, [&] { *result = static_cast<SystemRuntimeProvider*>(self)->getRuntime().getObject(); });
     }

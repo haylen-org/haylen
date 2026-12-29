@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `ec70df28341a4dab31b8d268524aa2d4d4887059d49c5cf46e174912b7155292`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `f9702ed9c91ea9db78211a09840f58f329bbfe3d9e9de074784f7a95c5857a52`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class ResumeStoreProvider {
         return object.table == &getTable() ? static_cast<ResumeStoreProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ResumeStoreClient getInner() const noexcept {
+        return ResumeStoreClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class ResumeStoreProvider {
     ResumeStoreProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult keepEntry(void* self, HaylenString section, HaylenString value, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ResumeStoreClient::kName, "keep", {}}, [&] { static_cast<ResumeStoreProvider*>(self)->keep(haylen::core::ContractValues::fromC(section), haylen::core::ContractValues::fromC(value)); });
     }

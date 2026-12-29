@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `b9707818220d7503ce46e87cd649c1e9ca76857111d8bee768f0e874bb15745b`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `be658feaa5e7daf20b33001d2c58cbe49e8b91e7ad3bc3ac861ae2113b65c6e2`.
 #pragma once
 
 #include <cstddef>
@@ -38,6 +38,16 @@ class SaveSlotsProvider {
         return object.table == &getTable() ? static_cast<SaveSlotsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SaveSlotsClient getInner() const noexcept {
+        return SaveSlotsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class SaveSlotsProvider {
     SaveSlotsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult writeEntry(void* self, const HaylenStorageSaveSlotsSave* save, HaylenCallback answer, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SaveSlotsClient::kName, "write", {{save == nullptr ? nullptr : &save->header, HAYLEN_STORAGE_SAVE_SLOTS_SAVE_TYPE, "haylen.storage.SaveSlots.Save"}}}, [&]() noexcept {

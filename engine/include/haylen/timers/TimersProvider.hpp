@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `001a7f94e2acf843cd9184c6b62b7b4766d53b5423438c293118e50a34653318`.
+// The command "haylen engine contract" generates this file from `engine/contract/timers.json`, and the digest of the rest of the file is `990953ce162993eb909da7ae4d6969f24231627f3d7e22c8140677a515212dc5`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class TimersProvider {
         return object.table == &getTable() ? static_cast<TimersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] TimersClient getInner() const noexcept {
+        return TimersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class TimersProvider {
     TimersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult afterEntry(void* self, double seconds, HaylenCallback fired, const HaylenTimersTimersOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, TimersClient::kName, "after", {{options == nullptr ? nullptr : &options->header, HAYLEN_TIMERS_TIMERS_OPTIONS_TYPE, "haylen.timers.Timers.Options"}}}, [&]() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `e10e647769506e2888737cff1e55272e41d8d87e49d51a011cf1de2adf35f3ff`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `9261797b36b1e1b74e211bff037c7ea363c9b78b3b0bd1c030c835c1472af31b`.
 #pragma once
 
 #include <cstdint>
@@ -41,6 +41,16 @@ class NavMeshes3DProvider {
         return object.table == &getTable() ? static_cast<NavMeshes3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] NavMeshes3DClient getInner() const noexcept {
+        return NavMeshes3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -60,6 +70,8 @@ class NavMeshes3DProvider {
     NavMeshes3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult findEntry(void* self, uint64_t tree, HaylenString name, HaylenObject* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NavMeshes3DClient::kName, "find", {}}, [&] { *result = static_cast<NavMeshes3DProvider*>(self)->find(tree, haylen::core::ContractValues::fromC(name)).getObject(); });
     }

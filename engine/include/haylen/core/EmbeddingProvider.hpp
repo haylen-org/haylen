@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `825973bb676322384680071a5f9220f3c05f62a543d3df17151d96951bedd85a`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `7fe78e46ff7db07161c21f02a70f1e5e88b2099bcb89f8b7a4ff8122c00efd32`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class EmbeddingProvider {
         return object.table == &getTable() ? static_cast<EmbeddingProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] EmbeddingClient getInner() const noexcept {
+        return EmbeddingClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -58,6 +68,8 @@ class EmbeddingProvider {
     EmbeddingProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static bool launchEntry(void* self, uint32_t phase) noexcept {
         return core::ContractGuard::call({core::ContractChecks::Thread::Frame, EmbeddingClient::kName, "launch", {}}, [&]() noexcept { return static_cast<EmbeddingProvider*>(self)->launch(static_cast<EmbeddingClient::Phase>(phase)); });
     }

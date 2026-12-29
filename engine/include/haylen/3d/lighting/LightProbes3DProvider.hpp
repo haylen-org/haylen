@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `ac0b401ef00de8b1a7ba0a02896823de8e7d4b119c3d8840390ca81ae6733217`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `5b2c7d70ca1309fe65cccdb9cc210f39b94ec04226cbc3692845c02cb5557a10`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class LightProbes3DProvider {
         return object.table == &getTable() ? static_cast<LightProbes3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LightProbes3DClient getInner() const noexcept {
+        return LightProbes3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class LightProbes3DProvider {
     LightProbes3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenLighting3DLightProbes3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LightProbes3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_LIGHTING3D_LIGHT_PROBES3D_OPTIONS_TYPE, "haylen.lighting3d.LightProbes3D.Options"}}}, [&] {

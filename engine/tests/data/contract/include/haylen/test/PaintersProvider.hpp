@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `a286bef2a5f692e4b3c6a4da945b898520f4b050e4f7512b778ce2637cf22fef`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `8c5629632db31296b08e9b4702061985400343a252e096673f9b01179638f060`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class PaintersProvider {
         return object.table == &getTable() ? static_cast<PaintersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PaintersClient getInner() const noexcept {
+        return PaintersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class PaintersProvider {
     PaintersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getRecordEntry(void* self, HaylenTestPaintersRecord* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PaintersClient::kName, "getRecord", {}}, [&] { *result = PaintersClient::Record::toC(static_cast<PaintersProvider*>(self)->getRecord()); });
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `4296763832139fafde8d6ecbc7b4cfa22e4c8281d8f56a5d4d0100777c1fea3b`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `3903e18061fb717923ab12238316cb42b8c4995b86a79f12dde62798b65f5ac1`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class Vehicles2DProvider {
         return object.table == &getTable() ? static_cast<Vehicles2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Vehicles2DClient getInner() const noexcept {
+        return Vehicles2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class Vehicles2DProvider {
     Vehicles2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getDefaultOptionsEntry(void* self, HaylenPhysics2DVehicles2DOptions* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Vehicles2DClient::kName, "getDefaultOptions", {}}, [&]() noexcept { *result = Vehicles2DClient::Options::toC(static_cast<Vehicles2DProvider*>(self)->getDefaultOptions()); });
     }

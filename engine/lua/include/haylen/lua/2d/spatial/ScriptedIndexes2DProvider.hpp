@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8e382f163055349494c6a608098b75d642385530e835aa79338a74b8ec2d2972`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `19b67890a494e44dc2f1c94aa6bf2481485d270fa2e122be608094cf3a91da8f`.
 #pragma once
 
 #include <cstddef>
@@ -26,6 +26,10 @@ class ScriptedIndexes2DProvider final : public haylen::spatial2d::Indexes2DProvi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

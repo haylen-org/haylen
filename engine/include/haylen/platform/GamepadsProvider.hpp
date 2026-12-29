@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fd4fecc4c03f338b6433759d91bf7a9396491e23bcd371af2699269e066b971f`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `1bc3ee3f18a9b0d2340958e0158f2d54e21b085cfa8e293980f703fbe3f75e0c`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,16 @@ class GamepadsProvider {
         return object.table == &getTable() ? static_cast<GamepadsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] GamepadsClient getInner() const noexcept {
+        return GamepadsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -46,6 +56,8 @@ class GamepadsProvider {
     GamepadsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void pollEntry(void* self, HaylenPlatformGamepadsPads* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, GamepadsClient::kName, "poll", {}}, [&]() noexcept { *result = GamepadsClient::Pads::toC(static_cast<GamepadsProvider*>(self)->poll()); });
     }

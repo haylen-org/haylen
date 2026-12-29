@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `08ecb39808a13284ae469dd57773ac020ca3c094d99f4c9eeea5094364ec50cb`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `34c97a4a9289bae8dd6bfb9f55d320b8000343c0436491f6950cf3949abbe309`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class DesktopProvider {
         return object.table == &getTable() ? static_cast<DesktopProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DesktopClient getInner() const noexcept {
+        return DesktopClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -55,6 +65,8 @@ class DesktopProvider {
     DesktopProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult setWindowStyleEntry(void* self, const HaylenPlatformDesktopStyle* style, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DesktopClient::kName, "setWindowStyle", {{style == nullptr ? nullptr : &style->header, HAYLEN_PLATFORM_DESKTOP_STYLE_TYPE, "haylen.platform.Desktop.Style"}}}, [&] {

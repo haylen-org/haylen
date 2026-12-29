@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `669261f1f81d0d618838292a4b6556c9b357710def2f31bf1f0925a4d491b50b`.
+// The command "haylen engine contract" generates this file from `engine/contract/viewport.json`, and the digest of the rest of the file is `536b0d2ea601525b6329c8fa8c044ee4c401ebba8425e38928626d1f871280e5`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class ViewportProvider {
         return object.table == &getTable() ? static_cast<ViewportProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ViewportClient getInner() const noexcept {
+        return ViewportClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class ViewportProvider {
     ViewportProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getMappingEntry(void* self, HaylenViewportViewportMapping* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, ViewportClient::kName, "getMapping", {}}, [&]() noexcept { *result = ViewportClient::Mapping::toC(static_cast<ViewportProvider*>(self)->getMapping()); });
     }

@@ -691,11 +691,11 @@ class FixedPacing final : public haylen::core::Plugin, public haylen::platform::
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("my-studio.fixed-pacing");
         definition.setScope(haylen::core::PluginDefinition::Scope::Process);
-        definition.wrap(haylen::platform::FrameDriverClient::kName, getObject(), inner);
+        definition.wrap<haylen::platform::FrameDriverProvider>(*this);
     }
 
     void setFrameRate(std::int32_t framesPerSecond) noexcept override {
-        haylen::platform::FrameDriverClient(inner).setFrameRate(framesPerSecond);
+        getInner().setFrameRate(framesPerSecond);
     }
 
     // Plays every other refresh and advances each frame by the same step.
@@ -705,12 +705,11 @@ class FixedPacing final : public haylen::core::Plugin, public haylen::platform::
     }
 
     double getWaitSeconds(double time) noexcept override {
-        return haylen::platform::FrameDriverClient(inner).getWaitSeconds(time);
+        return getInner().getWaitSeconds(time);
     }
 
   private:
     static constexpr double kStep = 1.0 / 30.0;
-    HaylenObject inner{};
     std::uint64_t refreshes = 0;
 };
 ```

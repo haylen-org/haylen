@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `d214761d1e6c68b0f7c7227e2eea70eb7696869d4aea06b5e8638142431d4198`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `bd29b7339169f9d92140ce0eb2ce1ef39e0ec32a8655b52fc157bc8e7504cf31`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class Animators2DProvider {
         return object.table == &getTable() ? static_cast<Animators2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Animators2DClient getInner() const noexcept {
+        return Animators2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -66,6 +76,8 @@ class Animators2DProvider {
     Animators2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult setSkeletonEntry(void* self, uint64_t tree, uint64_t node, HaylenHandle skeleton, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Animators2DClient::kName, "setSkeleton", {}}, [&] { static_cast<Animators2DProvider*>(self)->setSkeleton(tree, node, skeleton); });
     }

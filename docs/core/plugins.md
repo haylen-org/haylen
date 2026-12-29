@@ -844,7 +844,7 @@ No event holds an object, since a listener may keep its value, so a node arrives
 
 ## Wrapping a service
 
-A plugin that changes a detail of a service without replacing all of it wraps the service with `wrap`. The engine writes the object that the wrapper stands in front of before the plugin starts, which is the provider or the wrapper inside it, and the wrapper forwards what it does not change. Wrappers stack in the order of the set, the latest outermost, unless their `before` and `after` name other wrappers: a wrapper that stands `before` another is inside it, and one that stands `after` another is outside it. The services of the kernel and those that each engine itself provides, such as `haylen.core.StageHooks` and `haylen.graphics.Presenter`, can be wrapped too, those of an engine by its own plugins alone.
+A plugin that changes a detail of a service without replacing all of it wraps the service with `wrap`, which takes the provider of the service that the plugin implements. The engine sets the object that the wrapper stands in front of before the plugin starts, which is the provider or the wrapper inside it, and the wrapper forwards what it does not change through `getInner`. A function that the service lets its providers leave out reaches the provider inside by itself, so a wrapper goes on, and hides nothing, when the service gains a function that it does not know. Wrappers stack in the order of the set, the latest outermost, unless their `before` and `after` name other wrappers: a wrapper that stands `before` another is inside it, and one that stands `after` another is outside it. The services of the kernel and those that each engine itself provides, such as `haylen.core.StageHooks` and `haylen.graphics.Presenter`, can be wrapped too, those of an engine by its own plugins alone.
 
 ```cpp
 // Counts the records that plugins write into the log before the log writes them.
@@ -852,20 +852,19 @@ class LogCounter final : public haylen::core::Plugin, public haylen::core::LogPr
   public:
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("app.log-counter");
-        definition.wrap(haylen::core::LogClient::kName, getObject(), inner);
+        definition.wrap<haylen::core::LogProvider>(*this);
     }
 
     void write(const haylen::core::LogClient::Record& record) override {
         ++records;
-        haylen::core::LogClient(inner).write(record);
+        getInner().write(record);
     }
 
     void addSink(HaylenCallback sink, const haylen::core::LogClient::SinkOptions& options) override {
-        haylen::core::LogClient(inner).addSink(sink, options);
+        getInner().addSink(sink, options);
     }
 
   private:
-    HaylenObject inner{};
     std::uint64_t records = 0;
 };
 ```

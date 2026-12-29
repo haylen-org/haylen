@@ -26,11 +26,11 @@ class HeadlessDeviceTest : public ::testing::Test {
         void define(core::PluginDefinition& definition) override {
             definition.setId("test.fixed-pacing");
             definition.setScope(core::PluginDefinition::Scope::Process);
-            definition.wrap(FrameDriverClient::kName, FrameDriverProvider::getObject(), wrapped);
+            definition.wrap<FrameDriverProvider>(*this);
         }
 
         void setFrameRate(std::int32_t framesPerSecond) noexcept override {
-            FrameDriverClient(wrapped).setFrameRate(framesPerSecond);
+            getInner().setFrameRate(framesPerSecond);
         }
 
         [[nodiscard]] FrameDriverClient::Start offer(double, double) noexcept override {
@@ -39,11 +39,10 @@ class HeadlessDeviceTest : public ::testing::Test {
         }
 
         [[nodiscard]] double getWaitSeconds(double time) noexcept override {
-            return FrameDriverClient(wrapped).getWaitSeconds(time);
+            return getInner().getWaitSeconds(time);
         }
 
       private:
-        HaylenObject wrapped{};
         int offers = 0;
     };
 };

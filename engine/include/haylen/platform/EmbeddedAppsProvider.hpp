@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6dd2f0493fcfa2af852f62aed258cf584660bd12dec6f16960c336c22f9eee7a`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c1880dab5ebf4c6e1db72477cc187d422306c79a86afe134f9f3b6c4a9bbd5b9`.
 #pragma once
 
 #include <cstdint>
@@ -40,6 +40,16 @@ class EmbeddedAppsProvider {
         return object.table == &getTable() ? static_cast<EmbeddedAppsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] EmbeddedAppsClient getInner() const noexcept {
+        return EmbeddedAppsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -68,6 +78,8 @@ class EmbeddedAppsProvider {
     EmbeddedAppsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult openEntry(void* self, const HaylenPlatformEmbeddedAppsOptions* options, HaylenCallback listener, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, EmbeddedAppsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_EMBEDDED_APPS_OPTIONS_TYPE, "haylen.platform.EmbeddedApps.Options"}}}, [&]() noexcept {

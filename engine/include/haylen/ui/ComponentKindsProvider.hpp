@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `6c8a35291352148116273f85448b0ea152241bf853739be671472e7bf9417d58`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `5c567ad8b965b1375a2e1d6ab2a4774b99739a79b07285066a5cddd2d55add41`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,16 @@ class ComponentKindsProvider {
         return object.table == &getTable() ? static_cast<ComponentKindsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ComponentKindsClient getInner() const noexcept {
+        return ComponentKindsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class ComponentKindsProvider {
     ComponentKindsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString kind, const HaylenUiComponentKindsDescription* description, HaylenObject component, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ComponentKindsClient::kName, "add", {{description == nullptr ? nullptr : &description->header, HAYLEN_UI_COMPONENT_KINDS_DESCRIPTION_TYPE, "haylen.ui.ComponentKinds.Description"}}}, [&] {

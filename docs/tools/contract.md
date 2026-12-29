@@ -141,7 +141,7 @@ An object that may be missing carries the key `optional` with `true` on its fiel
 }
 ```
 
-A function of an interface that a provider may leave out carries the key `optional`, which says what a call of it does then:
+A function of an interface or of a service that a provider may leave out carries the key `optional`, which says what a call of it does then:
 
 - With `answers`, the call answers that value: a boolean, a number, a name of the enum, or `null` for the empty value of any other kind and for a function that returns nothing. A function that returns something also says in `documentation` what an app sees then, since the value alone does not tell what the engine draws or keeps.
 - With `fails`, the call fails with `unsupported` and that sentence.
@@ -159,6 +159,8 @@ A function of an interface that a provider may leave out carries the key `option
 ```
 
 A provider in C leaves the pointer of its table null, one in C++ does not override the function, and one in Lua has no method of that name. The client answers without a call, and the callbacks and the objects that the call hands over are released.
+
+So a function that joins a service or an interface that plugins already give is always `optional`, and the plugins that do not know it go on. A provider of C++ or of Lua that [wraps a service](../core/plugins.md#wrapping-a-service) hands every function that it leaves out to the provider inside it, so a wrapper never hides a function that it does not know. The table of a wrapper in C says nothing of the provider inside, so it gives every function and calls the one inside itself.
 
 The key `requiresOne` of an interface lists functions of which a provider gives at least one, and `together` functions of which it gives all or none. A registration, and a call that takes an object over, refuses a table that lacks a function that is not optional or that breaks one of the lists, with `invalid` and a sentence that names what is missing. A table of Lua is refused in the same way wherever a script hands it over: the entry of a registry, the service of a plugin, an argument and what a method returns. It may leave out the `release` that ends an object, since Lua lets go of its values by itself. A method that leaves the table later fails its call with `unsupported`. In C++, the compiler asks for every function that is not optional, and no check of the lists runs, since the base class fills the whole table. An object that a call returns is checked for its required functions as it arrives. One that lacks any fails the call with `failed` and goes back through its `release`, on the thread of the call, unless it is `borrowed`.
 
@@ -239,13 +241,13 @@ The command `haylen engine contract` refuses a description that breaks a rule, w
 - Every function names its thread and its errors, an empty list when it cannot fail.
 - Every type parses as a kind and names an entry that exists.
 - No field and no parameter takes a name that the C form of a struct or a function keeps for itself: `header`, `next`, `self`, `error` and `result`, and no parameter of a function that can fail is named `failure` or `code`.
-- No function is named `getObject`, `getClient`, `isPresent`, `findMissing`, `findMismatch` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
+- No function is named `getObject`, `getClient`, `getInner`, `getInnerObject`, `isPresent`, `findMissing`, `findMismatch` or `getKnownChains`, which the clients and the providers of the C++ layer have themselves.
 - A field that may hold nothing follows a `bool` field that tells whether it holds something, such as `fence` after `hasFence`. No value such as -1 stands for nothing, so a struct whose bytes are all 0 never names a thing that the caller did not mean, such as the file descriptor 0.
 - A function returns no list, sink or callback, which it takes as a parameter instead.
 - A function without errors carries no variant, whose conversion fails for a value that a language cannot hold.
 - A function that takes a struct names the error `unsupported`, which a struct that the provider does not know and that is marked required fails it with.
 - A registration says with the key `registration` what it belongs to, `object` only where its first parameter names an object and `service` only where it names none, and names the errors `invalid` and `stale`.
-- Only a function of an interface is `optional`, and never `release`. Its answer is a value of its type, one that returns something says what an app sees then, one with `fails` names the error `unsupported`, and one that returns a variant takes only `fails`. The lists `requiresOne` and `together` name optional functions alone.
+- A function of an interface or of a service may be `optional`, and `release` never is. Its answer is a value of its type, one that returns something says what an app sees then, one with `fails` names the error `unsupported`, and one that returns a variant takes only `fails`. The lists `requiresOne` and `together` name optional functions alone.
 - A capability of a function is a field of the struct that `capabilities` of its interface names, whose type is `bool` and which gives `lacks`.
 - A service with `absent` names the error `unsupported` in every function that can fail, which its client throws where no plugin provides the service.
 - Every documentation, and the sentences of `absent` and `fails`, is a sentence that starts with a capital letter or a backtick and ends with a period.

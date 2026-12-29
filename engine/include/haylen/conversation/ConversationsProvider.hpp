@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `43a71e3d22fd25dda4f89ab0bbabc29a79f0e98f48a33d47cff11f32d5ac8977`.
+// The command "haylen engine contract" generates this file from `engine/contract/conversation.json`, and the digest of the rest of the file is `9f9217c210d21cd18ebbf6bbe0b6ca17519976200437db7ec0ebf0a9acfdd7eb`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class ConversationsProvider {
         return object.table == &getTable() ? static_cast<ConversationsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ConversationsClient getInner() const noexcept {
+        return ConversationsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -62,6 +72,8 @@ class ConversationsProvider {
     ConversationsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenString document, HaylenString node, HaylenOwner owner, const HaylenConversationConversationsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ConversationsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_CONVERSATION_CONVERSATIONS_OPTIONS_TYPE, "haylen.conversation.Conversations.Options"}}}, [&] {

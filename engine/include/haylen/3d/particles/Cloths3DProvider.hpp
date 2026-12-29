@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `c2352f78753562739618caeb92d5f11c5445db61acc2e08a3bdc89e5b706a28f`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles3d.json`, and the digest of the rest of the file is `6076ee61bd869d0560e6479b8119983cc7d1ef779caf12c3e24c26bc182c1d03`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class Cloths3DProvider {
         return object.table == &getTable() ? static_cast<Cloths3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Cloths3DClient getInner() const noexcept {
+        return Cloths3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -66,6 +76,8 @@ class Cloths3DProvider {
     Cloths3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getDefaultsEntry(void* self, HaylenParticles3DCloths3DOptions* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Cloths3DClient::kName, "getDefaults", {}}, [&]() noexcept { *result = Cloths3DClient::Options::toC(static_cast<Cloths3DProvider*>(self)->getDefaults()); });
     }

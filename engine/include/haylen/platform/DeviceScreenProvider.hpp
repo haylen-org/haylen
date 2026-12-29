@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `0f64b5afe14fcacc64fffdbb1be528e5db838a752d0a706a1bbdb5990bc77be1`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d5db725d9f8a8d36e4fa84d808b2287b5bda678cdf6c11c9bfd1784bc7643445`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class DeviceScreenProvider {
         return object.table == &getTable() ? static_cast<DeviceScreenProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DeviceScreenClient getInner() const noexcept {
+        return DeviceScreenClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -56,6 +66,8 @@ class DeviceScreenProvider {
     DeviceScreenProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getSafeAreaInsetsEntry(void* self, HaylenPlatformEdgeInsets* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, DeviceScreenClient::kName, "getSafeAreaInsets", {}}, [&]() noexcept { *result = EdgeInsets::toC(static_cast<DeviceScreenProvider*>(self)->getSafeAreaInsets()); });
     }

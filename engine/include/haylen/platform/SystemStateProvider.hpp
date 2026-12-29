@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bce511fbad7b7c76acf4c0af5f05a4d38cc1a18a71a343204add10bcffe158a4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `9c5014f1dceb9754c347656898d67d97d90442b745d5db698987bde9297c6b3c`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class SystemStateProvider {
         return object.table == &getTable() ? static_cast<SystemStateProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SystemStateClient getInner() const noexcept {
+        return SystemStateClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -68,6 +78,8 @@ class SystemStateProvider {
     SystemStateProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void setThemeEntry(void* self, uint32_t theme) noexcept {
         haylen::core::ContractGuard::call([&]() noexcept { static_cast<SystemStateProvider*>(self)->setTheme(static_cast<SystemStateClient::Theme>(theme)); });
     }

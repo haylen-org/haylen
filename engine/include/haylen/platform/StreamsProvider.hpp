@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `db3351538db7f3dbb0044241f5c292a886d819ba8549b7e8fa122e676c0ecc29`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3118628b496a1beeff4142ed550f322708597c1e1ca40f55e8ea1cf0726f6b8b`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class StreamsProvider {
         return object.table == &getTable() ? static_cast<StreamsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] StreamsClient getInner() const noexcept {
+        return StreamsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class StreamsProvider {
     StreamsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult openVideoEntry(void* self, const HaylenPlatformStreamsVideoOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, StreamsClient::kName, "openVideo", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_STREAMS_VIDEO_OPTIONS_TYPE, "haylen.platform.Streams.VideoOptions"}}}, [&] {

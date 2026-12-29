@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `37cf1b529b8d369c4a658e7a39cf84cc43bad62b45fa3a7ddf82b97dc188afb8`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ebde696fceb84f8fdf9b13c50681cbcf506a3afff520665517d4710755023d2`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class WindowProvider {
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static WindowProvider* findProvider(HaylenObject object) noexcept {
         return object.table == &getTable() ? static_cast<WindowProvider*>(object.self) : nullptr;
+    }
+
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] WindowClient getInner() const noexcept {
+        return WindowClient(inner);
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -81,6 +91,8 @@ class WindowProvider {
     WindowProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult openForEntry(void* self, uint32_t api, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, WindowClient::kName, "openFor", {}}, [&] { static_cast<WindowProvider*>(self)->openFor(static_cast<haylen::gpu::Api>(api)); });
     }

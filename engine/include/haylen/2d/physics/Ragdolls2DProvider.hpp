@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `ab75dd289838a5eb8a88bbb3fd7f85b1a7343361385ca7f133bdb96064c1dc08`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics2d.json`, and the digest of the rest of the file is `953e42398647a580d41ff9ab40ae065eb18a6d8e16b38aa0c00d5751ceee0fcd`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class Ragdolls2DProvider {
         return object.table == &getTable() ? static_cast<Ragdolls2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Ragdolls2DClient getInner() const noexcept {
+        return Ragdolls2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class Ragdolls2DProvider {
     Ragdolls2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void getDefaultOptionsEntry(void* self, HaylenPhysics2DRagdolls2DOptions* result) noexcept {
         haylen::core::ContractGuard::call({haylen::core::ContractChecks::Thread::Frame, Ragdolls2DClient::kName, "getDefaultOptions", {}}, [&]() noexcept { *result = Ragdolls2DClient::Options::toC(static_cast<Ragdolls2DProvider*>(self)->getDefaultOptions()); });
     }

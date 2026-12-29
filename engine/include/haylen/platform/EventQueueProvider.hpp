@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `3625d7dd097ed113369edc6e0fb78f22391d06ba54dc5b5ede79a2a6f527c997`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ace42cc251cf79a7f380fc7239ebecec1b7753f9e98ca892b3092afcdca3a51`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class EventQueueProvider {
         return object.table == &getTable() ? static_cast<EventQueueProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] EventQueueClient getInner() const noexcept {
+        return EventQueueClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -46,6 +56,8 @@ class EventQueueProvider {
     EventQueueProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult postEntry(void* self, const HaylenPlatformEventQueueEvent* event, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, EventQueueClient::kName, "post", {{event == nullptr ? nullptr : &event->header, HAYLEN_PLATFORM_EVENT_QUEUE_EVENT_TYPE, "haylen.platform.EventQueue.Event"}}}, [&] {

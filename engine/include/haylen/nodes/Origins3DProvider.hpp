@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `fedfa5b10e34a615ca1ad3ca606f6831d8e85f1fc2d93350335fefd31d8c2aac`.
+// The command "haylen engine contract" generates this file from `engine/contract/nodes.json`, and the digest of the rest of the file is `d99a3ef1ed66ae5d9eee1c7c55f445b14ed8237095dee63296152010f782ce6f`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class Origins3DProvider {
         return object.table == &getTable() ? static_cast<Origins3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Origins3DClient getInner() const noexcept {
+        return Origins3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class Origins3DProvider {
     Origins3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getOriginEntry(void* self, uint64_t tree, HaylenDVec3* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Origins3DClient::kName, "getOrigin", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<Origins3DProvider*>(self)->getOrigin(tree)); });
     }

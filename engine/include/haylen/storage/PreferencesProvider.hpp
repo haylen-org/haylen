@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `0dc0bbc2ef6f719d890be8aff65b39f1ed2ad88f05faea0d2a00492adcf40f30`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `85ba5c01d6e1e28796efd3c0396802d04ec4119b5149dad3da9c466867212bc7`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class PreferencesProvider {
         return object.table == &getTable() ? static_cast<PreferencesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PreferencesClient getInner() const noexcept {
+        return PreferencesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -54,6 +64,8 @@ class PreferencesProvider {
     PreferencesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getEntry(void* self, HaylenString key, HaylenString* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PreferencesClient::kName, "get", {}}, [&] { *result = haylen::core::ContractValues::toC(static_cast<PreferencesProvider*>(self)->get(haylen::core::ContractValues::fromC(key))); });
     }

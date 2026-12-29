@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `d1b7d65f11d638e55773e791dd8a62176e839d4139a2360a4046198e66cdd69f`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation3d.json`, and the digest of the rest of the file is `112a4e1a762a3ca9fb3d7618e42dfcac22240a1b6ea1b32913ccbf59418760e5`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class Timelines3DProvider {
         return object.table == &getTable() ? static_cast<Timelines3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Timelines3DClient getInner() const noexcept {
+        return Timelines3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -56,6 +66,8 @@ class Timelines3DProvider {
     Timelines3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenAnimation3DTimelines3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Timelines3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_ANIMATION3D_TIMELINES3D_OPTIONS_TYPE, "haylen.animation3d.Timelines3D.Options"}}}, [&] {

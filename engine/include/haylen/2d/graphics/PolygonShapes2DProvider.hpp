@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `d79457b7bda04cba390b5a0ed37879628819737fd42508f0e002848d022dceca`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `3a26e08b00e82acb972662aa5f2dfb7079a3b430d79f19d25bd8f0d2a0dce782`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class PolygonShapes2DProvider {
         return object.table == &getTable() ? static_cast<PolygonShapes2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PolygonShapes2DClient getInner() const noexcept {
+        return PolygonShapes2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -52,6 +62,8 @@ class PolygonShapes2DProvider {
     PolygonShapes2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphics2DPolygonShapes2DPolygon* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PolygonShapes2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS2D_POLYGON_SHAPES2D_POLYGON_TYPE, "haylen.graphics2d.PolygonShapes2D.Polygon"}}}, [&] {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `62ede6359a0d1d540e382a3a12077953be13602a30c02ddb7de04dbcb9b610ec`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `fa9d51a1d05c3630507622e66dc915bf1e1754647e764c1e1ffe4e4fe179b8cd`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class MainThreadProvider {
         return object.table == &getTable() ? static_cast<MainThreadProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] MainThreadClient getInner() const noexcept {
+        return MainThreadClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class MainThreadProvider {
     MainThreadProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult runEntry(void* self, HaylenCallback work, const HaylenPlatformMainThreadOptions* options, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MainThreadClient::kName, "run", {{options == nullptr ? nullptr : &options->header, HAYLEN_PLATFORM_MAIN_THREAD_OPTIONS_TYPE, "haylen.platform.MainThread.Options"}}}, [&]() noexcept {

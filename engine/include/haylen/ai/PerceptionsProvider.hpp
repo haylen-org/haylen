@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `3b9d860af9f82e8ca95a836fcc31c1ca80fc32335b88ffc452efddc687fc73f7`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `439ad52d9b119088ac78a039016a4c88861434ab59dfd7a29a6b3a739716d34c`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class PerceptionsProvider {
         return object.table == &getTable() ? static_cast<PerceptionsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] PerceptionsClient getInner() const noexcept {
+        return PerceptionsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class PerceptionsProvider {
     PerceptionsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenAiPerceptionsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, PerceptionsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_AI_PERCEPTIONS_OPTIONS_TYPE, "haylen.ai.Perceptions.Options"}}}, [&] {

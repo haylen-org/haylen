@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `cb3f0ccaa0ca79aaebc78861fa92b90749094e208a73eafec32b4e780575ad73`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `7c6527f03cba036ab606b748e0433b73117c4ba77dea984ed565f4f90ef7aea4`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class Cameras3DProvider {
         return object.table == &getTable() ? static_cast<Cameras3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Cameras3DClient getInner() const noexcept {
+        return Cameras3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -55,6 +65,8 @@ class Cameras3DProvider {
     Cameras3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getDefaultsEntry(void* self, HaylenGraphics3DCameras3DOptions* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Cameras3DClient::kName, "getDefaults", {}}, [&] { *result = Cameras3DClient::Options::toC(static_cast<Cameras3DProvider*>(self)->getDefaults()); });
     }

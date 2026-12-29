@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `8c7e0e188bb354813ebf541d9e347d28d1919cc0f92c814f003a9706ee95194e`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `db23df1fc64175d27da8595658104aab635597bee440b5d4cfdb2282783e776a`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class JobsProvider {
         return object.table == &getTable() ? static_cast<JobsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] JobsClient getInner() const noexcept {
+        return JobsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -55,6 +65,8 @@ class JobsProvider {
     JobsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult scheduleEntry(void* self, HaylenCallback work, const HaylenCoreJobsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, JobsClient::kName, "schedule", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_JOBS_OPTIONS_TYPE, "haylen.core.Jobs.Options"}}}, [&]() noexcept {

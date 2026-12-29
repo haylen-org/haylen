@@ -208,7 +208,7 @@ class FrameGeneration final : public haylen::core::Plugin, public haylen::graphi
   public:
     void define(haylen::core::PluginDefinition& definition) override {
         definition.setId("my-studio.frame-generation");
-        definition.wrap(haylen::graphics::PresenterClient::kName, getObject(), inner);
+        definition.wrap<haylen::graphics::PresenterProvider>(*this);
     }
 
     haylen::graphics::PresenterClient::Needs getNeeds() noexcept override {
@@ -216,16 +216,16 @@ class FrameGeneration final : public haylen::core::Plugin, public haylen::graphi
     }
 
     void mark(haylen::graphics::PresenterClient::FrameMarker marker, std::uint64_t frame) noexcept override {
-        haylen::graphics::PresenterClient(inner).mark(marker, frame);
+        getInner().mark(marker, frame);
     }
 
     void beforeInputSample(std::uint64_t frame) override {
-        haylen::graphics::PresenterClient(inner).beforeInputSample(frame);
+        getInner().beforeInputSample(frame);
     }
 
     // Presents the frame that it generates between the last frame and this one, then the frame of the app.
     void present(const haylen::graphics::PresenterClient::Frame& frame) override {
-        const haylen::graphics::PresenterClient presenter(inner);
+        const haylen::graphics::PresenterClient presenter = getInner();
         if (frame.screen != 0) {
             generate(frame.screen, frame.spares[0]);
             presenter.presentImage(frame.spares[0], 0);
@@ -235,13 +235,12 @@ class FrameGeneration final : public haylen::core::Plugin, public haylen::graphi
     }
 
     void presentImage(std::uint64_t image, std::int32_t surface) override {
-        haylen::graphics::PresenterClient(inner).presentImage(image, surface);
+        getInner().presentImage(image, surface);
     }
 
   private:
     void generate(std::uint64_t screen, std::uint64_t target);
 
-    HaylenObject inner{};
 };
 ```
 

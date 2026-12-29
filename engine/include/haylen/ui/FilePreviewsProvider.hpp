@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `2427f8d198f0499541dd86af4b7da1784674059eb862f0e9ce6271010555da6a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `f2a04f308ea436d0be55078f7353ca573b49863f54c5cd8806674601e347b727`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class FilePreviewsProvider {
         return object.table == &getTable() ? static_cast<FilePreviewsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] FilePreviewsClient getInner() const noexcept {
+        return FilePreviewsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -49,6 +59,8 @@ class FilePreviewsProvider {
     FilePreviewsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString type, const HaylenUiFilePreviewsView* view, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FilePreviewsClient::kName, "add", {{view == nullptr ? nullptr : &view->header, HAYLEN_UI_FILE_PREVIEWS_VIEW_TYPE, "haylen.ui.FilePreviews.View"}}}, [&] {

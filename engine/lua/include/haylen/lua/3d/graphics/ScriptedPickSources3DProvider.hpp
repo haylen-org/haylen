@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a4f5563377ad2b0608d657244de53926c873762a884fce7087eec78f9cb51bb3`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `75e7cc09340055bd0b16dd38e30db8e64df98e8cb6243c3a7c38d23418b7ab16`.
 #pragma once
 
 #include <lua.hpp>
@@ -22,6 +22,10 @@ class ScriptedPickSources3DProvider final : public haylen::graphics3d::PickSourc
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

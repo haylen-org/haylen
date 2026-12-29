@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c580a52ff31012fa0236e19d69b99718f4bf060dad7309f7004ec5ffea686171`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bc5dfee5530bd59ed6b3adb5189e21568fc2cef35ce47ee2007cbf5ec08fa9ad`.
 #pragma once
 
 #include <lua.hpp>
@@ -22,6 +22,10 @@ class ScriptedNativeViewMakersProvider final : public haylen::platform::NativeVi
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

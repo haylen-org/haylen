@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `2bb600f2cec36cadd1b3d8ba8decb74d4d5b8aff467c32bfb2f133f310916908`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d84818741c6924fd313f7fce393989dfc88527cb6aced7a48ff388fec34c19f1`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,16 @@ class FramesProvider {
         return object.table == &getTable() ? static_cast<FramesProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] FramesClient getInner() const noexcept {
+        return FramesClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class FramesProvider {
     FramesProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult requestFrameEntry(void* self, HaylenOwner target, HaylenError* error) noexcept {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, FramesClient::kName, "requestFrame", {}}, [&] { static_cast<FramesProvider*>(self)->requestFrame(target); });
     }

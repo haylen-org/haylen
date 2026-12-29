@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `9d857c330001823c0fe6fac78e5abb4a824ec6fc465835326ba8790e57bfb376`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `ab5ba0ef433ff61317a131f46467e3c6b064a95df283e10823356a91d989b7b5`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class InfluenceMapsProvider {
         return object.table == &getTable() ? static_cast<InfluenceMapsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] InfluenceMapsClient getInner() const noexcept {
+        return InfluenceMapsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -59,6 +69,8 @@ class InfluenceMapsProvider {
     InfluenceMapsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenAiInfluenceMapsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, InfluenceMapsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_AI_INFLUENCE_MAPS_OPTIONS_TYPE, "haylen.ai.InfluenceMaps.Options"}}}, [&] {

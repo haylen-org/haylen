@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `bdb88f1dd4af950c6eba8a64d9b32a5941ece62b3207c87671f240017ff277b5`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `31b4e0be780945e42dd8ec665a84657eab4768c748920e5a6a0b951d6bc284c3`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class LanguageProvidersProvider {
         return object.table == &getTable() ? static_cast<LanguageProvidersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LanguageProvidersClient getInner() const noexcept {
+        return LanguageProvidersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class LanguageProvidersProvider {
     LanguageProvidersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenString language, HaylenObject provider, const HaylenUiLanguageProviderCapabilities* capabilities, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LanguageProvidersClient::kName, "add", {{capabilities == nullptr ? nullptr : &capabilities->header, HAYLEN_UI_LANGUAGE_PROVIDER_CAPABILITIES_TYPE, "haylen.ui.LanguageProvider.Capabilities"}}}, [&] {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7d532c9da3ccd64fc4c7c45e65c5b6917793988737bff5121eecdb7101a37ddc`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d4b2353519aa75fe112e134e2f87d64bc64e23b140ef08911ec266ec7deaf9d1`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class NativeCallsProvider {
         return object.table == &getTable() ? static_cast<NativeCallsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] NativeCallsClient getInner() const noexcept {
+        return NativeCallsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class NativeCallsProvider {
     NativeCallsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getPluginsEntry(void* self, HaylenPlatformNativeCallsPlugins* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, NativeCallsClient::kName, "getPlugins", {}}, [&] { *result = NativeCallsClient::Plugins::toC(static_cast<NativeCallsProvider*>(self)->getPlugins()); });
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `291e8b113e5b00e1296c1b1907bb3544044e185b2706f44cd58e70ea6030a775`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `73e1f837b482a9ac294a8a74893da561bad14b07bd0699e6cc3bfc152c0e2c27`.
 #pragma once
 
 #include <exception>
@@ -26,6 +26,10 @@ class ScriptedBridgeHandlersProvider final : public haylen::platform::BridgeHand
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

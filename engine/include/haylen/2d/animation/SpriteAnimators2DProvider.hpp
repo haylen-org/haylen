@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `ce6f1be9c61bebea0a5f18d51ff86df5c6e10c69c0af30ba24e8221591555875`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `69e0d54c5fcb8fd99d97f67a3b3596365d452c9826318647099ce3f49903c353`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class SpriteAnimators2DProvider {
         return object.table == &getTable() ? static_cast<SpriteAnimators2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SpriteAnimators2DClient getInner() const noexcept {
+        return SpriteAnimators2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -71,6 +81,8 @@ class SpriteAnimators2DProvider {
     SpriteAnimators2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenAnimation2DSpriteAnimators2DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_ANIMATION2D_SPRITE_ANIMATORS2D_OPTIONS_TYPE, "haylen.animation2d.SpriteAnimators2D.Options"}}}, [&] {

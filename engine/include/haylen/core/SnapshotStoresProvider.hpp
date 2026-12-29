@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1a0d854342e473b42ae5fbcc9cdecb6f4bc50bd1a09f2fc912b66b3908d84651`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `2fe840567f9d9f2a2c1c3fb26e5657a91688c19dfa0d98cac1a83913aaea65bf`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class SnapshotStoresProvider {
         return object.table == &getTable() ? static_cast<SnapshotStoresProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SnapshotStoresClient getInner() const noexcept {
+        return SnapshotStoresClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class SnapshotStoresProvider {
     SnapshotStoresProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenCoreSnapshotStoresOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, SnapshotStoresClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_CORE_SNAPSHOT_STORES_OPTIONS_TYPE, "haylen.core.SnapshotStores.Options"}}}, [&] {

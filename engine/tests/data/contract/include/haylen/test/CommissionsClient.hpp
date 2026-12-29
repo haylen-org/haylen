@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `5a55342427fff742cef127b5d05ea3e6ce41b5915186ed1d3c66e9a50a1a015e`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `3df1f0a62da6e93b0dcfdf097b67f0e87f4cb67a52e6ce131f290e8edc6d0277`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,8 @@
 #include "haylen/core/ContractArguments.hpp"
 #include "haylen/core/ContractError.hpp"
 #include "haylen/core/ContractGuard.hpp"
+#include "haylen/core/ContractValues.hpp"
+#include "haylen/core/Variant.hpp"
 #include "haylen/test/CanvasClient.hpp"
 #include "haylen/test/PainterClient.hpp"
 
@@ -96,6 +98,48 @@ class CommissionsClient final {
         handed.pass();
         const HaylenResult code = table->commission(self, painter.getObject(), canvas.getObject(), &orderValue, finished, failure.getError());
         failure.check(code, kName, "commission");
+    }
+
+    [[nodiscard]] bool isOpen() const noexcept {
+        if (table == nullptr) {
+            return {};
+        }
+        if (table->isOpen == nullptr) {
+            return true;
+        }
+        return table->isOpen(self);
+    }
+
+    [[nodiscard]] haylen::core::Variant getPrice(std::uint32_t strokes) const {
+        if (table == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        if (table->getPrice == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, "The painter names no price.");
+        }
+        HaylenVariant result{};
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->getPrice(self, strokes, &result, failure.getError());
+        failure.check(code, kName, "getPrice");
+        return haylen::core::ContractValues::fromC(result);
+    }
+
+    void cancel(HaylenCallback cancelled) const {
+        // clang-format off
+        haylen::core::ContractArguments::Handover handed([&]() noexcept {
+            haylen::core::ContractArguments::release(cancelled);
+        });
+        // clang-format on
+        if (table == nullptr) {
+            throw haylen::core::ContractError(HAYLEN_RESULT_UNSUPPORTED, std::string(kAbsent));
+        }
+        if (table->cancel == nullptr) {
+            return;
+        }
+        haylen::core::ContractGuard::Collector failure;
+        handed.pass();
+        const HaylenResult code = table->cancel(self, cancelled, failure.getError());
+        failure.check(code, kName, "cancel");
     }
 
   private:

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6cd7c7a819f3fef80f06afd1fd312ca67e8c3d0d2379318d8e4fad49638bff28`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d7495e2c89341faea259a50a3e67667a6bd3905d9fd395c5d7c9b8e9d3564e54`.
 #pragma once
 
 #include <cstddef>
@@ -26,6 +26,10 @@ class ScriptedGamepadsProvider final : public haylen::platform::GamepadsProvider
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

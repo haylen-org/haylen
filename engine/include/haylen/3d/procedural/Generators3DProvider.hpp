@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `90a71f4f54aa5502ee4393972a92d46259bffaf0b16c379caad65d5f70020e34`.
+// The command "haylen engine contract" generates this file from `engine/contract/procedural3d.json`, and the digest of the rest of the file is `a82f1ecc09ae076de3a2cdbcc9e471cb4ca37c4e22d18293b40d3b9ad4436b72`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class Generators3DProvider {
         return object.table == &getTable() ? static_cast<Generators3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Generators3DClient getInner() const noexcept {
+        return Generators3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -59,6 +69,8 @@ class Generators3DProvider {
     Generators3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult erodeEntry(void* self, const HaylenProcedural3DGenerators3DHeights* ground, const HaylenProcedural3DGenerators3DErosionOptions* options, HaylenOwner owner, HaylenCallback eroded, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Generators3DClient::kName, "erode", {{ground == nullptr ? nullptr : &ground->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_HEIGHTS_TYPE, "haylen.procedural3d.Generators3D.Heights"}, {options == nullptr ? nullptr : &options->header, HAYLEN_PROCEDURAL3D_GENERATORS3D_EROSION_OPTIONS_TYPE, "haylen.procedural3d.Generators3D.ErosionOptions"}}}, [&]() noexcept {

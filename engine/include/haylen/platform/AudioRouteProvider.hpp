@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `c92b858b4b25ee49221c574d62596f1be80a581998af9a757a53c451e3950af0`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `725913f9579cbdc237997ae3e123f33dc780d59a85556893ce12cf41a7713b09`.
 #pragma once
 
 #include <cstdint>
@@ -33,6 +33,16 @@ class AudioRouteProvider {
         return object.table == &getTable() ? static_cast<AudioRouteProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] AudioRouteClient getInner() const noexcept {
+        return AudioRouteClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class AudioRouteProvider {
     AudioRouteProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static uint32_t getChannelsEntry(void* self) noexcept {
         return haylen::core::ContractGuard::call([&]() noexcept { return static_cast<AudioRouteProvider*>(self)->getChannels(); });
     }

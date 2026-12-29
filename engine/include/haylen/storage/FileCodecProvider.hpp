@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `a3860c282f0f661f3b649c39a9aaa5629b2a704dff00d48972c63c7e9da959ca`.
+// The command "haylen engine contract" generates this file from `engine/contract/storage.json`, and the digest of the rest of the file is `d2534019332b70b96322f1edd92a28b7652c1670fb05f2891c3ebd7f8dab0004`.
 #pragma once
 
 #include <cstddef>
@@ -35,6 +35,16 @@ class FileCodecProvider {
         return object.table == &getTable() ? static_cast<FileCodecProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] FileCodecClient getInner() const noexcept {
+        return FileCodecClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class FileCodecProvider {
     FileCodecProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult encodeEntry(void* self, HaylenString path, HaylenBytes bytes, HaylenSink output, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<FileCodecProvider*>(self)->encode(haylen::core::ContractValues::fromC(path), haylen::core::ContractValues::fromC(bytes), output); });
     }

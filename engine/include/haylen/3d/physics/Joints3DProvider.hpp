@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `5cfec150302d0ac55d42fbf4e21549856c4ca556569b3a953e9b0010ad85a9eb`.
+// The command "haylen engine contract" generates this file from `engine/contract/physics3d.json`, and the digest of the rest of the file is `28e8076b1caeba81d6a6dde1b83140862ac75a04d7772b0ac9ede1d989712821`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class Joints3DProvider {
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static Joints3DProvider* findProvider(HaylenObject object) noexcept {
         return object.table == &getTable() ? static_cast<Joints3DProvider*>(object.self) : nullptr;
+    }
+
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Joints3DClient getInner() const noexcept {
+        return Joints3DClient(inner);
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -76,6 +86,8 @@ class Joints3DProvider {
     Joints3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult addEntry(void* self, HaylenHandle world, HaylenOwner owner, const HaylenPhysics3DJoints3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Joints3DClient::kName, "add", {{options == nullptr ? nullptr : &options->header, HAYLEN_PHYSICS3D_JOINTS3D_OPTIONS_TYPE, "haylen.physics3d.Joints3D.Options"}}}, [&] {

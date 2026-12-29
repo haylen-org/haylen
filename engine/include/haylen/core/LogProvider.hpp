@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `d608c9e0b1d8b4ef5cd8fcf8deb94f953fc8d85274dd467f4efa7924d1f8d6ee`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a8491044d6ef226da9b21ae10f27bd4a33f12c68bc0dc328a2d0b89534b456d1`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class LogProvider {
         return object.table == &getTable() ? static_cast<LogProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LogClient getInner() const noexcept {
+        return LogClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -50,6 +60,8 @@ class LogProvider {
     LogProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult writeEntry(void* self, const HaylenCoreLogRecord* record, HaylenError* error) noexcept {
         // clang-format off
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Any, LogClient::kName, "write", {{record == nullptr ? nullptr : &record->header, HAYLEN_CORE_LOG_RECORD_TYPE, "haylen.core.Log.Record"}}}, [&] {

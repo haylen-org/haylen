@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `5a283fc67e84621cd4308ce4dfb6df9a84dfaf260764d230caa6f88cb9ba38be`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `5d51f232cfa6134b4bacd25c687094eff0409d1272553d495813e81e7f8c706f`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class SoundsProvider {
         return object.table == &getTable() ? static_cast<SoundsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SoundsClient getInner() const noexcept {
+        return SoundsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class SoundsProvider {
     SoundsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult openEntry(void* self, HaylenObject file, const HaylenAudioSoundsOptions* options, HaylenObject* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, SoundsClient::kName, "open", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_SOUNDS_OPTIONS_TYPE, "haylen.audio.Sounds.Options"}}}, [&]() noexcept {

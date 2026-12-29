@@ -5,6 +5,7 @@
 #include <deque>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -67,7 +68,12 @@ class PluginDefinition final {
         provide(T::kService, {nullptr, &object}, HAYLEN_PROVISION_SOURCE_ONLY);
     }
 
-    // Stands in front of the provider of a service, which the host writes into `wrapped` before the plugin starts, so the object changes a detail and forwards the rest.
+    // Stands in front of the provider of a service with a provider of the C++ layer, such as `definition.wrap<core::LogProvider>(*this)`, which changes a detail and forwards the rest through its `getInner`. A function that may be left out and that the class does not override reaches the provider inside by itself, so a function that the service gains later passes through every wrapper.
+    template <typename Provider> void wrap(Provider& provider, Order order = {}) {
+        wrap(decltype(provider.getClient())::kName, provider.getObject(), provider.getInnerObject(), std::move(order));
+    }
+
+    // Stands in front of the provider of a service with an object whose table a plugin fills by hand, and the host writes the object inside it into `wrapped` before the plugin starts.
     void wrap(std::string_view service, HaylenObject object, HaylenObject& wrapped, Order order = {});
 
     // Uses a service, whose provider the host writes into `resolved` before the plugin starts.

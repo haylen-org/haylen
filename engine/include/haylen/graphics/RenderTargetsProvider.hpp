@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `6976e4e550f6e38e024311eb7cf5bcbd5a3404c4063411e2bddcd9a9735f54a4`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `f3106755edf6035f2ea9953aba265235cb10fdae71f38b13667e55ada70299c8`.
 #pragma once
 
 #include <cstdint>
@@ -34,6 +34,16 @@ class RenderTargetsProvider {
         return object.table == &getTable() ? static_cast<RenderTargetsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] RenderTargetsClient getInner() const noexcept {
+        return RenderTargetsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -56,6 +66,8 @@ class RenderTargetsProvider {
     RenderTargetsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphicsRenderTargetsOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, RenderTargetsClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS_RENDER_TARGETS_OPTIONS_TYPE, "haylen.graphics.RenderTargets.Options"}}}, [&] {

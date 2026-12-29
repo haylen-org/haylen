@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `8f3bb64b3c7d29305448e0423a70c2b3fef1ac93158fe3659ae0c8c697f17c3a`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation.json`, and the digest of the rest of the file is `086320ff6b1a41a5b85063bf86f31e78df777a487bb39f54d49d3f453fa635aa`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class StateGraphPlayersProvider {
         return object.table == &getTable() ? static_cast<StateGraphPlayersProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] StateGraphPlayersClient getInner() const noexcept {
+        return StateGraphPlayersClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -60,6 +70,8 @@ class StateGraphPlayersProvider {
     StateGraphPlayersProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult makePlayerEntry(void* self, HaylenHandle graph, HaylenObject target, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, StateGraphPlayersClient::kName, "makePlayer", {}}, [&] {

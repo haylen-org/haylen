@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `836ea6b264c830489b25374a648d7f0f49fa0fd8c1088a1c4f36eeaafb5bdafd`.
+// The command "haylen engine contract" generates this file from `engine/contract/localization.json`, and the digest of the rest of the file is `24822824cccceb7fb41f54b0bf144bfe2303f3bd6b86ab01efd368cf234382f6`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class FormatterProvider {
         return object.table == &getTable() ? static_cast<FormatterProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] FormatterClient getInner() const noexcept {
+        return FormatterClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class FormatterProvider {
     FormatterProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult formatNumberEntry(void* self, HaylenString language, double value, const HaylenLocalizationFormatterNumberOptions* options, HaylenString* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, FormatterClient::kName, "formatNumber", {{options == nullptr ? nullptr : &options->header, HAYLEN_LOCALIZATION_FORMATTER_NUMBER_OPTIONS_TYPE, "haylen.localization.Formatter.NumberOptions"}}}, [&] {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `bc7ea76afb20fe76367b321a29c7977eba6eac58243fc8874ad381cd7d51744e`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `4aacf98cfab2591882c83b9aece6853fa2bf8cd02f37ba94e2e40807f97310e8`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class ProfilerProvider {
         return object.table == &getTable() ? static_cast<ProfilerProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ProfilerClient getInner() const noexcept {
+        return ProfilerClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -53,6 +63,8 @@ class ProfilerProvider {
     ProfilerProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult beginZoneEntry(void* self, HaylenString name, HaylenError* error) noexcept {
         return core::ContractGuard::run(error, {core::ContractChecks::Thread::Frame, ProfilerClient::kName, "beginZone", {}}, [&] { static_cast<ProfilerProvider*>(self)->beginZone(core::ContractValues::fromC(name)); });
     }

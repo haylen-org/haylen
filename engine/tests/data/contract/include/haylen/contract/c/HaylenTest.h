@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `025487256b4464050a0a40950fdb0ef3015243d576778a363adc1a59b34b4ca7`.
+// The command "haylen engine contract" generates this file from `engine/tests/data/contract/description/test.json`, and the digest of the rest of the file is `fb100aec1772cefc455279125d8f731e95076711684f2a7d164cf9fd4add3324`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -126,6 +126,15 @@ static const char HAYLEN_TEST_COMMISSIONS_SERVICE[] = "haylen.test.Commissions";
 typedef struct HaylenTestCommissionsTable {
     // Commissions a painting from a painter.
     HaylenResult (*commission)(void* self, HaylenObject painter, HaylenObject canvas, const HaylenTestCommissionsOrder* order, HaylenCallback finished, HaylenError* error);
+    // Tells whether the painter takes commissions now.
+    // The pointer may be null. The painter takes every commission.
+    bool (*isOpen)(void* self);
+    // Names the price of a painting.
+    // The pointer may be null. A call then fails with `HAYLEN_RESULT_UNSUPPORTED`: "The painter names no price."
+    HaylenResult (*getPrice)(void* self, uint32_t strokes, HaylenVariant* result, HaylenError* error);
+    // Cancels the commissions that wait.
+    // The pointer may be null. A call then does nothing.
+    HaylenResult (*cancel)(void* self, HaylenCallback cancelled, HaylenError* error);
 } HaylenTestCommissionsTable;
 
 #ifdef __cplusplus

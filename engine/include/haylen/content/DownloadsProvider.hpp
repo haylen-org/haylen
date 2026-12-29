@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `780c7185832802359482adb301142f841a3d70d3fc8d38a46a318109ca116e9a`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `a6e9be00fdd9cb7e9264e951ce67e0e3bbb96f6c4d58f0c879da0fa26b985e47`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class DownloadsProvider {
         return object.table == &getTable() ? static_cast<DownloadsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DownloadsClient getInner() const noexcept {
+        return DownloadsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -54,6 +64,8 @@ class DownloadsProvider {
     DownloadsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult getStateEntry(void* self, HaylenContentDownloadsState* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DownloadsClient::kName, "getState", {}}, [&] { *result = DownloadsClient::State::toC(static_cast<DownloadsProvider*>(self)->getState()); });
     }

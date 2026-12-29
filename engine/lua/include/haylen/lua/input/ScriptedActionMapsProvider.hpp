@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e565214683eb0c81880e0171d96cc814f205c8a625f2a99bec089e6ab6c37394`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `78d88813d2fb99307eadf923f89d400cd2afa55dceff8ffa31fba9b88ae4f138`.
 #pragma once
 
 #include <cstddef>
@@ -29,6 +29,10 @@ class ScriptedActionMapsProvider final : public haylen::input::ActionMapsProvide
 
     [[nodiscard]] HaylenObject getProvidedObject() noexcept override {
         return getObject();
+    }
+
+    [[nodiscard]] HaylenObject* findProvidedInner() noexcept override {
+        return &getInnerObject();
     }
 
     [[nodiscard]] std::string findMissing(lua_State* L, int index) const override {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `c1779b2982ac490de8b1776df04c1bc6c1896294121ca4f629941a74f11794b8`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `12298af71bf0b2bba1353530adbbf85901cb8aea2d29e1be712cb9abddc81f16`.
 #pragma once
 
 #include <cstddef>
@@ -39,6 +39,16 @@ class Meshes3DProvider {
         return object.table == &getTable() ? static_cast<Meshes3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Meshes3DClient getInner() const noexcept {
+        return Meshes3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -63,6 +73,8 @@ class Meshes3DProvider {
     Meshes3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphics3DMeshes3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Meshes3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS3D_MESHES3D_OPTIONS_TYPE, "haylen.graphics3d.Meshes3D.Options"}}}, [&] {

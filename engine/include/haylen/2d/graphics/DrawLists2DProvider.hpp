@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `146eb5f052af2591012c4be666061fe778aeae771c09b63935410b7102731633`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics2d.json`, and the digest of the rest of the file is `798684376225d4ca4b8565e9a45f437e1cf4755f08343cbfa4235b5ddb931a3e`.
 #pragma once
 
 #include <cstdint>
@@ -39,6 +39,16 @@ class DrawLists2DProvider {
         return object.table == &getTable() ? static_cast<DrawLists2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] DrawLists2DClient getInner() const noexcept {
+        return DrawLists2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -70,6 +80,8 @@ class DrawLists2DProvider {
     DrawLists2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenGraphics2DDrawLists2DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, DrawLists2DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_GRAPHICS2D_DRAW_LISTS2D_OPTIONS_TYPE, "haylen.graphics2d.DrawLists2D.Options"}}}, [&] {

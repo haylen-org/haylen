@@ -285,13 +285,13 @@ class AppPluginTest : public ::testing::Test {
         void define(haylen::core::PluginDefinition& definition) override {
             definition.setId("theater");
             definition.setName("Theater");
-            definition.wrap(haylen::scenes::ScenesClient::kName, scenes.getClient().getObject(), wrapped);
+            definition.wrap<haylen::scenes::ScenesProvider>(scenes);
         }
         void start(haylen::core::Engine&) override {
-            scenes.answers.pushScene = [this](haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) { haylen::scenes::ScenesClient(wrapped).pushScene(scene, options); };
-            scenes.answers.getDepth = [this] { return haylen::scenes::ScenesClient(wrapped).getDepth(); };
-            scenes.answers.getScene = [this](std::uint32_t index) { return haylen::scenes::ScenesClient(wrapped).getScene(index); };
-            scenes.answers.isTransitioning = [this] { return haylen::scenes::ScenesClient(wrapped).isTransitioning(); };
+            scenes.answers.pushScene = [this](haylen::scenes::SceneClient scene, const haylen::scenes::ScenesClient::Change& options) { scenes.getInner().pushScene(scene, options); };
+            scenes.answers.getDepth = [this] { return scenes.getInner().getDepth(); };
+            scenes.answers.getScene = [this](std::uint32_t index) { return scenes.getInner().getScene(index); };
+            scenes.answers.isTransitioning = [this] { return scenes.getInner().isTransitioning(); };
             // clang-format off
             scenes.answers.makeEffect = [this](std::string_view, const haylen::scenes::ScenesClient::EffectOptions&) {
                 ++held;
@@ -309,7 +309,6 @@ class AppPluginTest : public ::testing::Test {
       private:
         test::FakeScenesScenes scenes;
         test::FakeScenesTransition curtain;
-        HaylenObject wrapped{};
     };
 
     // Runs a Lua app with the plugin `theater`.

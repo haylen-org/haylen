@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `81a9b36ccca1c2737b679eba22c526816dca14b58b9fb2d37bd5a7430144a00c`.
+// The command "haylen engine contract" generates this file from `engine/contract/spatial3d.json`, and the digest of the rest of the file is `6b9cb8a4d62d3d3b33f5d18f946046f1b914ae3bf78d466a68599f89b44346e1`.
 #pragma once
 
 #include <cstdint>
@@ -38,6 +38,16 @@ class Indexes3DProvider {
         return object.table == &getTable() ? static_cast<Indexes3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Indexes3DClient getInner() const noexcept {
+        return Indexes3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -63,6 +73,8 @@ class Indexes3DProvider {
     Indexes3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenSpatial3DIndexes3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Indexes3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_SPATIAL3D_INDEXES3D_OPTIONS_TYPE, "haylen.spatial3d.Indexes3D.Options"}}}, [&] {

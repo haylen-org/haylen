@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `6e869f59dd9e3467a288f269a8788f93fdb944baf992673da3544bc8586c7635`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics3d.json`, and the digest of the rest of the file is `fdb72c3b0fc24729f543eceef7b21a122b6041ad8ddc88611f87eb4cbc62cfe6`.
 #pragma once
 
 #include <cstdint>
@@ -35,6 +35,16 @@ class Parameters3DProvider {
         return object.table == &getTable() ? static_cast<Parameters3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Parameters3DClient getInner() const noexcept {
+        return Parameters3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -47,6 +57,8 @@ class Parameters3DProvider {
     Parameters3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult setEntry(void* self, HaylenString collection, HaylenString uniform, const float* values, size_t valuesCount, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Parameters3DClient::kName, "set", {}}, [&] { static_cast<Parameters3DProvider*>(self)->set(haylen::core::ContractValues::fromC(collection), haylen::core::ContractValues::fromC(uniform), valuesCount == 0 ? std::span<const float>() : std::span<const float>(values, valuesCount)); });
     }

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `e92d4ae07366568ba3f71075a0389e1a087f6cf77c181fb02896dd8818f93725`.
+// The command "haylen engine contract" generates this file from `engine/contract/audio.json`, and the digest of the rest of the file is `29452844036085358f9d290ef52ce42a5b08544ecc257c8f4a862d3b7b5d2db5`.
 #pragma once
 
 #include <cstddef>
@@ -44,6 +44,16 @@ class MixerProvider {
     // Returns the provider of C++ behind an object, or null for an object that another implementation made, such as a plugin of another language, so a service takes its own objects back without a call through their table.
     [[nodiscard]] static MixerProvider* findProvider(HaylenObject object) noexcept {
         return object.table == &getTable() ? static_cast<MixerProvider*>(object.self) : nullptr;
+    }
+
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] MixerClient getInner() const noexcept {
+        return MixerClient(inner);
     }
 
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
@@ -149,6 +159,8 @@ class MixerProvider {
     MixerProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult playEntry(void* self, HaylenObject sound, const HaylenAudioMixerPlayOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, MixerClient::kName, "play", {{options == nullptr ? nullptr : &options->header, HAYLEN_AUDIO_MIXER_PLAY_OPTIONS_TYPE, "haylen.audio.Mixer.PlayOptions"}}}, [&] {

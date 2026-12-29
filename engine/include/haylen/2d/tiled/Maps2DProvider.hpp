@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `b0653f5d1311748a48ad10db24148e05af478fc3c3ae83d31a4ee0501d71ad86`.
+// The command "haylen engine contract" generates this file from `engine/contract/tiled.json`, and the digest of the rest of the file is `52c5a85c31bec16938db7e31db69072fee3073f2a0cc70029bf9772bf4f2fc2b`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class Maps2DProvider {
         return object.table == &getTable() ? static_cast<Maps2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Maps2DClient getInner() const noexcept {
+        return Maps2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -57,6 +67,8 @@ class Maps2DProvider {
     Maps2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult loadEntry(void* self, HaylenString path, HaylenOwner owner, HaylenHandle* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Maps2DClient::kName, "load", {}}, [&] { *result = static_cast<Maps2DProvider*>(self)->load(haylen::core::ContractValues::fromC(path), owner); });
     }

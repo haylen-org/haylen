@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `c1449c4d575bf3bc1619e99b7aafda2251e4e3d5c453643582495cc6f51ddc37`.
+// The command "haylen engine contract" generates this file from `engine/contract/lighting3d.json`, and the digest of the rest of the file is `1815ed72ab41b5c838cbe6f46464439ee2f42c4bf1a940bd297d51e0f74aa5ec`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class LightProfiles3DProvider {
         return object.table == &getTable() ? static_cast<LightProfiles3DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] LightProfiles3DClient getInner() const noexcept {
+        return LightProfiles3DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class LightProfiles3DProvider {
     LightProfiles3DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult createEntry(void* self, HaylenOwner owner, const HaylenLighting3DLightProfiles3DOptions* options, HaylenHandle* result, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, LightProfiles3DClient::kName, "create", {{options == nullptr ? nullptr : &options->header, HAYLEN_LIGHTING3D_LIGHT_PROFILES3D_OPTIONS_TYPE, "haylen.lighting3d.LightProfiles3D.Options"}}}, [&] {

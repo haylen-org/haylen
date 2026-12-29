@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `ba7ea9c4ec890b5171ae7adebd204c75990ff04e790dd6347bf953118c39b4d8`.
+// The command "haylen engine contract" generates this file from `engine/contract/graphics.json`, and the digest of the rest of the file is `212bd8694e769150ea40beb166d091d2fda8be6c22c8ed05e0fb1763e4022954`.
 #pragma once
 
 #include <cstdint>
@@ -36,6 +36,16 @@ class ReadbacksProvider {
         return object.table == &getTable() ? static_cast<ReadbacksProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] ReadbacksClient getInner() const noexcept {
+        return ReadbacksClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -51,6 +61,8 @@ class ReadbacksProvider {
     ReadbacksProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult readTextureEntry(void* self, HaylenHandle texture, const HaylenGraphicsReadbacksLayer* layer, HaylenOwner owner, HaylenCallback read, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, ReadbacksClient::kName, "readTexture", {{layer == nullptr ? nullptr : &layer->header, HAYLEN_GRAPHICS_READBACKS_LAYER_TYPE, "haylen.graphics.Readbacks.Layer"}}}, [&]() noexcept {

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `11029e3f54920998d7278fc6edb00c1d8946e0e793f8d978af13de6e21b653b6`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7bb66e8657d3c53a91c048877c894b61e071abca9acc97424ad67c208fbb2690`.
 #pragma once
 
 #include <cstddef>
@@ -36,6 +36,16 @@ class SystemFontsProvider {
         return object.table == &getTable() ? static_cast<SystemFontsProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] SystemFontsClient getInner() const noexcept {
+        return SystemFontsClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -48,6 +58,8 @@ class SystemFontsProvider {
     SystemFontsProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static void findEntry(void* self, uint32_t codePoint, HaylenPlatformSystemFontsFace* result) noexcept {
         haylen::core::ContractGuard::call([&]() noexcept { *result = SystemFontsClient::Face::toC(static_cast<SystemFontsProvider*>(self)->find(codePoint)); });
     }

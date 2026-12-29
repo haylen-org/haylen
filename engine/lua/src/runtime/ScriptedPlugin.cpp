@@ -63,7 +63,7 @@ void ScriptedPlugin::addProvided(const std::string& name, bool wraps) {
         throw std::invalid_argument(std::format("The plugin \"{}\" declares the service \"{}\" in \"parts.lua.{}\" of its \"plugin.json\". {}", pluginId, name, wraps ? "wraps" : "provides", reason));
     }
 
-    provided.push_back({.name = name, .provider = std::move(provider), .wraps = wraps, .inner = {}, .bound = false});
+    provided.push_back({.name = name, .provider = std::move(provider), .wraps = wraps, .bound = false});
 }
 
 void ScriptedPlugin::addAll(haylen::core::PluginSet& set, const haylen::io::Package& package) {
@@ -115,7 +115,7 @@ void ScriptedPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.require(ScriptPlugin::kService, scriptObject);
     for (Provided& service : provided) {
         if (service.wraps) {
-            definition.wrap(service.name, service.provider->getProvidedObject(), service.inner);
+            definition.wrap(service.name, service.provider->getProvidedObject(), *service.provider->findProvidedInner());
             continue;
         }
 
@@ -281,7 +281,7 @@ void ScriptedPlugin::wrap(lua_State* L, int index) {
             throw std::invalid_argument(std::format("The \"wraps\" of the plugin \"{}\" maps the names of the services that \"parts.lua.wraps\" of its \"plugin.json\" declares to functions that return the table of each wrapper.", pluginId));
         }
 
-        ContractValues::pushObject(L, service->inner, service->name.c_str());
+        ContractValues::pushObject(L, *service->provider->findProvidedInner(), service->name.c_str());
         clients.emplace_back(L, -1);
         lua_call(L, 1, 1);
         if (!lua_istable(L, -1)) {

@@ -353,6 +353,32 @@
               "documentation": "The callback that hears the end of the painting."
             }
           ]
+        },
+        {
+          "name": "isOpen",
+          "optional": {"answers": true, "documentation": "The painter takes every commission."},
+          "documentation": "Tells whether the painter takes commissions now.",
+          "thread": "frame",
+          "errors": [],
+          "parameters": [],
+          "returns": {"type": "bool", "documentation": "Whether the painter takes commissions."}
+        },
+        {
+          "name": "getPrice",
+          "optional": {"fails": "The painter names no price."},
+          "documentation": "Names the price of a painting.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [{"name": "strokes", "type": "u32", "documentation": "The strokes of the painting."}],
+          "returns": {"type": "variant", "documentation": "The price, a number or the name of what the painter takes for it."}
+        },
+        {
+          "name": "cancel",
+          "optional": {"answers": null},
+          "documentation": "Cancels the commissions that wait.",
+          "thread": "frame",
+          "errors": ["unsupported"],
+          "parameters": [{"name": "cancelled", "type": "callback<Finished>", "documentation": "The callback that hears each commission that ends."}]
         }
       ]
     }

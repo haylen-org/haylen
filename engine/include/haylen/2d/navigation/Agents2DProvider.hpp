@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `0f388b26449298f7493194426f95a9b118bfc57e1bb1893046c145435e75748b`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation2d.json`, and the digest of the rest of the file is `8eed0e3ae0b19dccda6eef9d0d696afe6a217836dc8694407c576559e3348db7`.
 #pragma once
 
 #include <cstdint>
@@ -37,6 +37,16 @@ class Agents2DProvider {
         return object.table == &getTable() ? static_cast<Agents2DProvider*>(object.self) : nullptr;
     }
 
+    // Where the host writes the object that the provider stands in front of, once `PluginDefinition::wrap` wraps the service with it.
+    [[nodiscard]] HaylenObject& getInnerObject() noexcept {
+        return inner;
+    }
+
+    // The client of the object that the provider stands in front of, which also answers every function that may be left out and that the class does not override.
+    [[nodiscard]] Agents2DClient getInner() const noexcept {
+        return Agents2DClient(inner);
+    }
+
     // The types of the structs that the provider reads from the chains of the structs of its calls, so a call that chains another struct that its writer marks as required fails with `unsupported`.
     [[nodiscard]] virtual std::span<const std::uint64_t> getKnownChains() const noexcept {
         return {};
@@ -54,6 +64,8 @@ class Agents2DProvider {
     Agents2DProvider() = default;
 
   private:
+    HaylenObject inner{};
+
     static HaylenResult walkToEntry(void* self, uint64_t tree, uint64_t node, HaylenVec2 point, bool* result, HaylenError* error) noexcept {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, Agents2DClient::kName, "walkTo", {}}, [&] { *result = static_cast<Agents2DProvider*>(self)->walkTo(tree, node, haylen::core::ContractValues::fromC(point)); });
     }
