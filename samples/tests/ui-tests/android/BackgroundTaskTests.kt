@@ -14,7 +14,9 @@ class BackgroundTaskTests : HaylenUiTestCase() {
     @Test
     fun theJobRunsTheBackgroundScriptAndTheSystemHearsItsFinish() {
         waitUntil("The Native Demo plugin schedules no job.") { !hasNoJob() }
-        device.pressHome()
+        // The plugin schedules the job before the first screen shows, so the test waits for that screen before it leaves the app.
+        waitForStart("Haylen Tests")
+        goHome()
         // The system stops only a process that is in the background, which the app reaches a while after the home screen shows.
         waitUntil("The process of the app does not stop.") {
             device.executeShellCommand("am kill $identifier")
