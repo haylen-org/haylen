@@ -26,6 +26,9 @@ namespace haylen::graphics3d {
 // Plans the maps of the shadows of a view and draws their cascades and tiles, with the moments and the light of transparent casters.
 class ShadowMaps3D final {
   public:
+    // The frames in which no view casts a shadow before the images of the shadows go.
+    static constexpr std::uint64_t kIdleFrames = 240;
+
     // The parts that this one reads.
     struct Parts {
         RendererState3D& shared;
@@ -111,6 +114,7 @@ class ShadowMaps3D final {
     // The slot of the block of the programs of the tiles.
     static constexpr int kTilesBlock = 0;
 
+    void releaseImages();
     void noteShadows();
     [[nodiscard]] std::size_t countCaustics(const ShadowPlanner3D::Tile& tile, const RenderWorld3D::Instances& instances) const;
     void drawCascades(const ViewState3D& leader);
@@ -159,6 +163,9 @@ class ShadowMaps3D final {
 
     // The view, plus 1, whose shadows the atlas holds, which the views of its group read without drawing them again.
     std::size_t shadowsHeld = 0;
+
+    // The last frame in which a view cast a shadow.
+    std::uint64_t castFrame = 0;
 };
 
 } // namespace haylen::graphics3d

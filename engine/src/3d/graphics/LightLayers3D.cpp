@@ -49,6 +49,14 @@ void LightLayers3D::render() {
     previous = {};
 }
 
+void LightLayers3D::releaseShadows() noexcept {
+    shadows = false;
+    if (current.pages == 0) {
+        current = {};
+        previous = {};
+    }
+}
+
 void LightLayers3D::forget() noexcept {
     previous = {};
 }

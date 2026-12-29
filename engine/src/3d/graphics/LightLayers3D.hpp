@@ -29,10 +29,13 @@ class LightLayers3D final {
         return height;
     }
 
-    // Asks for the two layers of the shadows, which stay from then on.
+    // Asks for the two layers of the shadows, which stay until `releaseShadows`.
     void requireShadows() noexcept {
         shadows = true;
     }
+
+    // Lets go of the layers of the shadows between frames. An image that holds pages too loses them once `prepare` makes the next one, which takes the pages over.
+    void releaseShadows() noexcept;
 
     // Makes the image that holds the layers of the shadows and a count of pages before the views draw. The image keeps its pages while a frame needs fewer of them, until none is left.
     void prepare(int pages);

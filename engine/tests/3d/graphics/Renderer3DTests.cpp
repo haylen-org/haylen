@@ -26,6 +26,7 @@
 
 #include "3d/graphics/DecalAtlas3D.hpp"
 #include "3d/graphics/EnvironmentBaker3D.hpp"
+#include "3d/graphics/ShadowMaps3D.hpp"
 #include "gpu/NullDevice.hpp"
 #include "haylen/3d/graphics/AmbientOcclusion3D.hpp"
 #include "haylen/3d/graphics/Anchor3D.hpp"
@@ -2831,6 +2832,40 @@ TEST_F(Renderer3DTest, DrawsTheShadowMapsOfASunOnlyWhileTheyShow) {
     EXPECT_EQ(countMaps(), 0);
     world->setCastsShadows(caster, true);
     EXPECT_EQ(countMaps(), 1);
+}
+
+// The images of the shadows go once no view casts shadows for a while, so an app that leaves a scene of 3D keeps none of them, and the next scene draws every tile again into new ones.
+TEST_F(Renderer3DTest, GivesTheImagesOfTheShadowsBackOnceNoViewCastsThem) {
+    static_cast<void>(addAt({0.0F, 0.0F, 0.0F}, Material3D::create()));
+    static_cast<void>(world->addLight({.type = lighting3d::Light3D::Type::Spot, .position = {0.0F, 3.0F, 0.0F}, .range = 10.0F, .castsShadows = true, .shadowFilter = lighting3d::Light3D::ShadowFilter::Pcss}));
+    bool shows = true;
+    // clang-format off
+    drawEachFrame([this, &shows](core::Engine& engine) {
+        if (shows) {
+            engine.getService<graphics3d::Renderer3D>().render(world, camera);
+        }
+    });
+
+    const auto countShadowImages = [this] {
+        std::vector<graphics::Texture> textures;
+        fixture.engine().getGraphics().readTextures(textures);
+        return std::ranges::count_if(textures, [](const graphics::Texture& texture) { return texture.getWidth() >= 2048; });
+    };
+    // clang-format on
+
+    for (int scene = 0; scene < 2; ++scene) {
+        shows = true;
+        fixture.frames(1);
+        EXPECT_EQ(getRenderer().getStats().shadowTiles, 1U) << "in scene " << scene;
+        EXPECT_EQ(countShadowImages(), 2) << "in scene " << scene;
+
+        shows = false;
+        fixture.frames(static_cast<int>(ShadowMaps3D::kIdleFrames));
+        EXPECT_EQ(countShadowImages(), 2) << "in scene " << scene;
+        fixture.frames(2);
+        EXPECT_EQ(countShadowImages(), 0) << "in scene " << scene;
+    }
+
     EXPECT_EQ(fixture.engine().getError(), nullptr);
 }
 

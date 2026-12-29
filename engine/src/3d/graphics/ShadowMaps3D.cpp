@@ -27,6 +27,18 @@ void ShadowMaps3D::beginShadows() {
     localDrawn = false;
     localShadowsWait = false;
     preparedShadowsWait = false;
+    if (shadowImages.shadowAtlas.isValid() && shared.frame - castFrame > kIdleFrames) {
+        releaseImages();
+    }
+}
+
+// The images of the shadows take the most memory of a scene of 3D, so they never outlive it for long, and the next view that casts shadows makes them again and draws every tile.
+void ShadowMaps3D::releaseImages() {
+    shadowImages.shadowAtlas = {};
+    momentsScratch = {};
+    shadowPyramids = {};
+    shadowCache.forgetDrawn();
+    lightLayers.releaseShadows();
 }
 
 void ShadowMaps3D::forgetShadows() {
@@ -222,6 +234,7 @@ void ShadowMaps3D::prepareShadows() {
     }
 
     if (planned) {
+        castFrame = shared.frame;
         shared.prepareScreenTexels();
     }
 
