@@ -255,6 +255,7 @@ bool Swapchain::configure(const Settings& settings) {
     };
     const VolkDeviceTable& vk = context->getFunctions();
     const VkResult result = vk.vkCreateSwapchainKHR(context->getDevice(), &info, nullptr, &handle);
+    queuedPresent = 0;
     pendingPresent = 0;
 
     if (old != VK_NULL_HANDLE) {
@@ -378,7 +379,8 @@ VkResult Swapchain::present(std::uint32_t index) {
 
     const VkResult result = context->getFunctions().vkQueuePresentKHR(context->getQueue(), &info);
     const bool queued = result == VK_SUCCESS || result == VK_SUBOPTIMAL_KHR;
-    pendingPresent = waits && queued ? presentId : 0;
+    const std::uint64_t before = std::exchange(queuedPresent, waits && queued ? presentId : 0);
+    pendingPresent = queuedPresent != 0 && presentMode == VK_PRESENT_MODE_FIFO_KHR ? before : 0;
     return result;
 }
 
@@ -518,6 +520,7 @@ void Swapchain::destroyAttachment(Attachment& attachment) const {
 }
 
 void Swapchain::destroySwapchain() {
+    queuedPresent = 0;
     pendingPresent = 0;
     if (handle != VK_NULL_HANDLE) {
         context->getFunctions().vkDestroySwapchainKHR(context->getDevice(), handle, nullptr);

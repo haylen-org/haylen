@@ -917,14 +917,15 @@ std::optional<double> Device::getInputAge() const noexcept {
     return window->swapchain->getInputAge();
 }
 
-// A device whose presents carry ids waits until the display showed the frames that presented, and any other one until the GPU finished the frame before the last, the frame whose slot the next frame takes, so one frame stays on the GPU while the next one records.
+// A device whose presents carry ids waits until the display showed the frame before the last of every surface. Every device then waits until the GPU finished the frame before the last, the frame whose slot the next frame takes. So one frame stays on the GPU while the next one records, and a frame takes the longer time of the two instead of their sum.
 void Device::waitForSurfaces() {
     if (context->hasPresentWait()) {
         waitForPresents();
-        return;
     }
 
-    waitForNextFrame();
+    if (!lost) {
+        waitForNextFrame();
+    }
 }
 
 // A window system that holds the presents of a surface, such as a compositor whose outputs sleep, shows nothing for as long as it holds them, so a wait that runs out after the time that counts as holding lets the next frame go on, and the swapchain then keeps the frames from running ahead.

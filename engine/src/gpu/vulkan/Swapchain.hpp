@@ -48,10 +48,10 @@ class Swapchain final {
 
     // Acquires the next image for the frame in flight, whose semaphore `getAcquired` gives to the submission that waits for it. It waits at most `timeout` nanoseconds and gives `VK_TIMEOUT` when the window system kept every image that long.
     [[nodiscard]] VkResult acquire(std::size_t frame, std::uint64_t timeout, std::uint32_t& index) const;
-    // Presents the image at the index, with the id of the present where the device waits for presents, which `waitForDisplay` then waits for.
+    // Presents the image at the index, with the id of the present where the device waits for presents.
     [[nodiscard]] VkResult present(std::uint32_t index);
 
-    // Waits at most `timeout` nanoseconds until the display shows the image that the swapchain presented last, where the device waits for presents, and gives `VK_TIMEOUT` when the display took longer. A swapchain that presented nothing since the last wait waits for nothing.
+    // Waits at most `timeout` nanoseconds until the display shows the image that the swapchain presented before the last one, where the device waits for presents, and gives `VK_TIMEOUT` when the display took longer. The last one stays on the GPU meanwhile, so the CPU records the next frame beside it. A swapchain that presented nothing since the last wait, and one without vsync, whose frames follow no refresh, wait for nothing.
     [[nodiscard]] VkResult waitForDisplay(std::uint64_t timeout);
 
     // Notes the moment the next frame reads its input, on the steady clock, which the device calls as the wait for the display ends.
@@ -209,8 +209,9 @@ class Swapchain final {
     // The presents that the display timing follows at once, more than the images of any swapchain.
     static constexpr std::size_t kTimedPresents = 8;
 
-    // The id of the last present, which grows with every present of the surface, and the id that the next wait waits for, or 0 when no present waits.
+    // The id of the last present, which grows with every present of the surface, the id of the last one that the swapchain took, and the id that the next wait waits for, where 0 names none.
     std::uint64_t presentId = 0;
+    std::uint64_t queuedPresent = 0;
     std::uint64_t pendingPresent = 0;
 
     // The presents that the display timing follows, the moment the next frame reads its input and the age of the input of the last present that the display showed.
