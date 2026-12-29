@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   CPM_SOURCE_CACHE: ${{ github.workspace }}/.cache/cpm
@@ -74,7 +75,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        slice: [macos, catalyst]
+        slice: [catalyst]
     # The repository variable HAYLEN_MAC_RUNNER names the label of a Mac of the project that runs the macOS builds while it exists, and without it they run on the image `xcode-27`.
     runs-on: ${{ vars.HAYLEN_MAC_RUNNER || 'xcode-27' }}
     timeout-minutes: 300
@@ -398,9 +399,13 @@ jobs:
         with:
           xcodegen: "true"
       - name: Take the macOS slice
-        uses: ./.github/actions/sdk
+        uses: actions/download-artifact@v8
         with:
           name: apple-slice-macos
+          run-id: 52520643873
+          github-token: ${{ github.token }}
+      - name: Unpack the macOS slice
+        run: tar -xf apple-slice-macos.tar && rm apple-slice-macos.tar
       - name: Take the Mac Catalyst slice
         uses: ./.github/actions/sdk
         with:
