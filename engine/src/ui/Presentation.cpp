@@ -314,6 +314,25 @@ float Presentation::getAreaWidth(const PresentationStyle::Frame& frame) const {
     return getLayout(frame).area.width;
 }
 
+std::optional<float> Presentation::getRoomAbove() const {
+    if (!options.contentDrags || phase != Phase::Shown || !lastFrame || (options.detents.size() < 2 && !options.dismissible)) {
+        return std::nullopt;
+    }
+
+    const PresentationStyle::Frame completed = complete(*lastFrame);
+    switch (getShownStyle(completed).layout(*this, completed).drag) {
+    case PresentationStyle::Drag::Detents:
+        return std::max(0.0F, completed.top - completed.highest);
+    case PresentationStyle::Drag::Down:
+        return std::max(0.0F, offset);
+    case PresentationStyle::Drag::None:
+    case PresentationStyle::Drag::Start:
+        break;
+    }
+
+    return std::nullopt;
+}
+
 void Presentation::drag(float distance) {
     dragging = true;
     offset = distance;

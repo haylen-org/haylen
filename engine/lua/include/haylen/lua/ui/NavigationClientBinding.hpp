@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `a435e6778528136127212923f4748205c132a3ac185ab328c8f9445a4f55b549`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `245de9177058c0d6ebacd73ee3a8d9cd9a25fc332f616a1a0912dc722d13fdff`.
 #pragma once
 
 #include <array>
@@ -392,6 +392,7 @@ class NavigationClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "transition", [&] { result.transition = readUiNavigationTransition(L, -1, storage); });
         haylen::lua::ContractValues::readField(L, table, "dismissible", [&] { result.dismissible = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "modal", [&] { result.modal = haylen::lua::Stack::read<bool>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "contentDrags", [&] { result.contentDrags = haylen::lua::Stack::read<bool>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "color", [&] { result.color = haylen::lua::Stack::read<haylen::math::Color>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "blur", [&] { result.blur = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "opacity", [&] { result.opacity = haylen::lua::Stack::read<float>(L, -1); });

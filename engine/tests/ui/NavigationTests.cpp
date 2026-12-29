@@ -43,6 +43,20 @@ class NavigationTest : public ::testing::Test, public test::UiFixture {
         return std::make_shared<test::RecordingScreen>(getUi(), name, log, R"({"kind": "column", "children": [{"kind": "image", "id": "picture", "image": "icons/square.svg", "width": 64, "height": 64}]})");
     }
 
+    // A screen of one column of 3000 units that scrolls, and how far it scrolled.
+    std::shared_ptr<test::RecordingScreen> makeList(const std::string& name) {
+        return std::make_shared<test::RecordingScreen>(getUi(), name, log, R"({"kind": "scroll", "id": "list", "align": "stretch", "children": [{"kind": "column", "id": "rows", "gap": 0, "children": [{"kind": "spacer", "height": 3000}]}]})");
+    }
+    [[nodiscard]] float getScrolled(const Screen& screen) const {
+        return getBounds(*screen.getGui(), "list").y - getBounds(*screen.getGui(), "rows").y;
+    }
+
+    // The middle of the display across and a share of its height down, in UI units.
+    [[nodiscard]] math::Vec2 at(float share) {
+        const math::Rect2D display = getUi().getBackend().getLiftedDisplayRect();
+        return {display.getCenter().x, display.y + display.height * share};
+    }
+
     [[nodiscard]] Navigation& getNavigation() {
         return getUi().getNavigation();
     }
@@ -615,7 +629,7 @@ TEST_F(NavigationTest, FlicksASheetAwayByItsSpeedInPoints) {
     settle();
     const float x = getUi().getBackend().getLiftedDisplayRect().getCenter().x;
     const float top = getUi().getBackend().getLiftedSafeRect().y + Presentation::kSheetTop + Presentation::kGrabberBand * 0.5F;
-    flick({x, top}, {x, top + 64.0F}, 4);
+    flick({x, top}, {x, top + 88.0F}, 4);
     settle();
     EXPECT_TRUE(sheet->isDismissed());
 }
@@ -638,6 +652,66 @@ TEST_F(NavigationTest, GlidesASheetTheSameAtEveryFrameRate) {
     sheet->setDetent(1);
     getFixture().frames(12, 1.0 / 120.0);
     EXPECT_NEAR(getBounds(*queue->getGui(), "open").y, slow, 0.5F);
+}
+
+// The content of a sheet passes the finger on: a finger that moves up raises the sheet and then scrolls, and one that moves down scrolls the content to its start and then lowers the sheet.
+TEST_F(NavigationTest, DragsASheetThroughItsContent) {
+    usePhone();
+    const auto queue = makeList("queue");
+    const std::shared_ptr<Presentation> sheet = getNavigation().present(queue, {.detents = {{.kind = Presentation::Detent::Kind::Medium}, {.kind = Presentation::Detent::Kind::Large}}});
+    settle();
+    flick(at(0.8F), at(0.5F), 10, 20);
+    settle();
+    EXPECT_EQ(sheet->getDetent(), 1U);
+    EXPECT_NEAR(getScrolled(*queue), 0.0F, 0.01F);
+
+    flick(at(0.8F), at(0.6F), 10, 20);
+    settle();
+    EXPECT_EQ(sheet->getDetent(), 1U);
+    const float scrolled = getScrolled(*queue);
+    EXPECT_GT(scrolled, 150.0F);
+
+    flick(at(0.3F), at(0.4F), 10, 20);
+    settle();
+    EXPECT_EQ(sheet->getDetent(), 1U);
+    EXPECT_LT(getScrolled(*queue), scrolled);
+    EXPECT_GT(getScrolled(*queue), 0.0F);
+
+    flick(at(0.3F), at(0.8F), 10, 20);
+    settle();
+    EXPECT_EQ(sheet->getDetent(), 0U);
+    EXPECT_NEAR(getScrolled(*queue), 0.0F, 0.01F);
+    EXPECT_FALSE(sheet->isDismissed());
+
+    flick(at(0.6F), at(0.7F), 4);
+    settle();
+    EXPECT_TRUE(sheet->isDismissed());
+}
+
+// A fling belongs to the content while it has a way to go toward its start, so it never closes the sheet, and an app keeps the finger for the content alone.
+TEST_F(NavigationTest, KeepsTheFlingOfTheContentOfASheet) {
+    usePhone();
+    const auto queue = makeList("queue");
+    const std::shared_ptr<Presentation> sheet = getNavigation().present(queue, {.detents = {{.kind = Presentation::Detent::Kind::Medium}, {.kind = Presentation::Detent::Kind::Large}}});
+    settle();
+    queue->getGui()->command(getUi().getContext(), "list", "scrollTo", core::Json{{"offset", 1000.0F}, {"animated", false}});
+    frames(2);
+    ASSERT_NEAR(getScrolled(*queue), 1000.0F, 0.5F);
+    flick(at(0.6F), at(0.7F), 4);
+    settle();
+    EXPECT_FALSE(sheet->isDismissed());
+    EXPECT_EQ(sheet->getDetent(), 0U);
+    EXPECT_LT(getScrolled(*queue), 850.0F);
+    sheet->dismiss();
+    settle();
+
+    const auto notes = makeList("notes");
+    const std::shared_ptr<Presentation> still = getNavigation().present(notes, {.detents = {{.kind = Presentation::Detent::Kind::Medium}, {.kind = Presentation::Detent::Kind::Large}}, .contentDrags = false});
+    settle();
+    flick(at(0.8F), at(0.5F), 10, 20);
+    settle();
+    EXPECT_EQ(still->getDetent(), 0U);
+    EXPECT_GT(getScrolled(*notes), 250.0F);
 }
 
 // A tap on the backdrop dismisses a sheet, while a finger that lands on the backdrop and travels, such as one that tries to scroll what lies under it, dismisses nothing.

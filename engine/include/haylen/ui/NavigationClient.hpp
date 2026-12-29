@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `60b06c618925f83c10755c540253698cc4a3a94be30c9746861d5ce839c88d2a`.
+// The command "haylen engine contract" generates this file from `engine/contract/ui.json`, and the digest of the rest of the file is `1d14071af949b87345d34638babde73d47dc88aa202cd2ff0c5c8b8b1ace30f1`.
 #pragma once
 
 #include <array>
@@ -266,6 +266,7 @@ class NavigationClient final {
         NavigationClient::Transition transition{};
         bool dismissible{};
         bool modal{};
+        bool contentDrags{};
         haylen::math::Color color{0.0F, 0.0F, 0.0F, 0.0F};
         float blur{};
         float opacity{};
@@ -288,6 +289,7 @@ class NavigationClient final {
             result.transition = NavigationClient::Transition::toC(value.transition);
             result.dismissible = value.dismissible;
             result.modal = value.modal;
+            result.contentDrags = value.contentDrags;
             result.color = haylen::core::ContractValues::toC(value.color);
             result.blur = value.blur;
             result.opacity = value.opacity;
@@ -309,6 +311,7 @@ class NavigationClient final {
             result.transition = NavigationClient::Transition::fromC(value.transition);
             result.dismissible = value.dismissible;
             result.modal = value.modal;
+            result.contentDrags = value.contentDrags;
             result.color = haylen::core::ContractValues::fromC(value.color);
             result.blur = value.blur;
             result.opacity = value.opacity;

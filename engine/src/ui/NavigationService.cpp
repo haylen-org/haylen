@@ -305,6 +305,7 @@ Presentation::Options NavigationService::toPresentation(const NavigationClient::
     }
 
     presented.detent = options.detent;
+    presented.contentDrags = options.contentDrags;
     static_cast<void>(convert<NavigationClient::Grabber>(options.grabber, "grabber"));
     if (options.grabber != NavigationClient::Grabber::Automatic) {
         presented.grabber = options.grabber == NavigationClient::Grabber::Shown;

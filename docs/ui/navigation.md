@@ -188,6 +188,8 @@ A tap on the backdrop, Escape, the system back and a drag dismiss a dismissible 
 
 A detent is a height a sheet rests at. A sheet lists its detents from the lowest to the highest: `'medium'` rests at half the screen, `'large'` near the top, `'fit'` at the height its screen measures, and a number at that height in UI units. A sheet with more than one detent shows a grabber along its top while it rests at its detents. The person drags the grabber, or any part of the sheet that no control takes, and the sheet glides to the detent nearest to where it was heading. A tap on the grabber moves it to the next detent, and screen readers read the grabber as a button that does the same. A drag well below the lowest detent dismisses the sheet, and so does a quick flick down. The sheet settles with the speed of the finger that let go of it.
 
+Content that scrolls passes the finger on, so a list that fills its sheet moves it too. A finger that moves up over the list raises the sheet to its highest detent first and then scrolls the list. A finger that moves down scrolls the list to its start first and then lowers the sheet, all in one drag. A list that pulls to refresh keeps that pull. Set `contentDrags = false` for a sheet whose content keeps the finger for itself, such as a map or a drawing.
+
 ```lua
 -- The queue rests at half the screen, and the person pulls it up to see more.
 local queue

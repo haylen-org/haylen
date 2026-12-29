@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 531 of the contract.
+The engine follows version 532 of the contract.
 
 ## The context ai
 
@@ -22833,6 +22833,7 @@ How a presentation shows its screen.
 | `transition` | `struct<Transition>` | How the presentation arrives and leaves. |
 | `dismissible` | `bool` | Whether the person dismisses it with a tap on the backdrop, a drag, Escape or the system back. |
 | `modal` | `bool` | Whether it takes the input and the focus of everything under it, which only a sheet may give up. |
+| `contentDrags` | `bool` | Whether content of the screen that scrolls down passes the finger on to a sheet, which rises before the content scrolls and goes down once the content shows its start. |
 | `color` | `color` | The color of the surface, or a transparent color for the color of the theme. |
 | `blur` | `f32` | The radius in UI units that blurs what lies behind the surface, or 0 for the blur of the theme. |
 | `opacity` | `f32` | How much of the color of the surface covers what lies behind it, up to 1, or 0 for the opacity of the theme. |

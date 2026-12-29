@@ -117,6 +117,9 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
         // Whether a sheet shows its grabber, which it does by default while it has more than one detent.
         std::optional<bool> grabber{};
 
+        // Whether content of the screen that scrolls down passes the finger on to a sheet: a finger that moves up raises the sheet to its highest detent before the content scrolls, and one that moves down lowers and dismisses it once the content shows its start.
+        bool contentDrags = true;
+
         // The width of a popover and of a drawer, in UI units.
         std::optional<float> width{};
 
@@ -245,6 +248,9 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
 
     // Moves a surface that nobody drags toward its resting place.
     void glide(float seconds);
+
+    // How far a sheet or a card lies below the place it rests highest at, in UI units, or nothing for a presentation that the content of its screen does not drag.
+    [[nodiscard]] std::optional<float> getRoomAbove() const;
 
     // Asks the screen whether the person may take it away, and dismisses the presentation when it may, returning whether it did.
     [[nodiscard]] bool dismissByPerson();

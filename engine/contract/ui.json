@@ -4291,6 +4291,11 @@
               "documentation": "Whether it takes the input and the focus of everything under it, which only a sheet may give up."
             },
             {
+              "name": "contentDrags",
+              "type": "bool",
+              "documentation": "Whether content of the screen that scrolls down passes the finger on to a sheet, which rises before the content scrolls and goes down once the content shows its start."
+            },
+            {
               "name": "color",
               "type": "color",
               "documentation": "The color of the surface, or a transparent color for the color of the theme."

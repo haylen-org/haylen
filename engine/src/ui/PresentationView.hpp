@@ -61,7 +61,10 @@ class PresentationView final {
     void paintSurface(Painter& painter, const Presentation& presentation, const PresentationStyle::Layout& layout, math::Vec2 offset);
     void paintOuterShadow(Painter& painter, const math::Rect2D& surface, const std::array<float, 4>& radii);
     static void paintArrow(Painter& painter, const PresentationStyle::Layout& layout, math::Color color, float blur, bool translucent);
-    void followDrag(Presentation& presentation, PresentationStyle::Drag drag);
+    void followDrag(Presentation& presentation, PresentationStyle::Drag drag, const math::Rect2D& surface);
+
+    // Moves a sheet by the share that the content of its screen leaves it of the finger that drags that content, and returns whether the finger that drags the two is still down.
+    [[nodiscard]] bool followContent(Presentation& presentation, const math::Rect2D& surface);
     void followBackdrop(Presentation& presentation, const math::Rect2D& surface, const Navigation::Look& look);
 
     // The distance a drag moves the surface toward where it closes, from the motion of the pointer since the press.

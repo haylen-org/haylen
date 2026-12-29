@@ -63,6 +63,10 @@ bool ScrollArbiter::trackTurn() noexcept {
 ItemStack::Id ScrollArbiter::choose(std::span<const Offer> offers) noexcept {
     const Offer* best = nullptr;
     for (const Offer& offer : offers) {
+        if (offer.surface) {
+            continue;
+        }
+
         if (best == nullptr || (offer.movable && !best->movable) || (offer.movable == best->movable && offer.size < best->size)) {
             best = &offer;
         }
@@ -233,11 +237,13 @@ void ScrollArbiter::beginFrame(float seconds, const PointerFrame& frame) {
 
     if (!press.down && !press.lifted) {
         dragArea = 0;
-    } else if (dragArea == 0 && !dragOffers.empty() && !itemDragged) {
+    } else if (dragArea == 0 && !itemDragged) {
         dragArea = choose(dragOffers);
-        dragOrigin = press.start;
-        dragSlop = dragSlopUnits;
-        linkDrag();
+        if (dragArea != 0) {
+            dragOrigin = press.start;
+            dragSlop = dragSlopUnits;
+            linkDrag();
+        }
     } else if (!links.empty()) {
         linkAreasAround();
     }
@@ -276,12 +282,13 @@ void ScrollArbiter::linkAreasAround() {
     const float smallest = links.front().size;
     for (const Offer& offer : dragOffers) {
         const bool along = offer.horizontal == dragHorizontal && offer.room;
-        if (along && offer.size >= smallest && findLink(offer.area) == nullptr) {
-            links.push_back({.area = offer.area, .size = offer.size, .place = links.size(), .room = *offer.room, .pulls = offer.room->pulls});
+        const bool around = offer.surface || offer.size >= smallest;
+        if (along && around && findLink(offer.area) == nullptr) {
+            links.push_back({.area = offer.area, .size = offer.size, .place = links.size(), .room = *offer.room, .pulls = offer.room->pulls, .surface = offer.surface});
         }
     }
 
-    std::ranges::sort(std::next(links.begin()), links.end(), [](const Link& lhs, const Link& rhs) { return std::tie(lhs.size, lhs.place) < std::tie(rhs.size, rhs.place); });
+    std::ranges::sort(std::next(links.begin()), links.end(), [](const Link& lhs, const Link& rhs) { return std::tie(lhs.surface, lhs.size, lhs.place) < std::tie(rhs.surface, rhs.size, rhs.place); });
 }
 
 // Content that lies past the end that the finger moves it away from comes back to that end first, the outer areas first. Then each area moves as far as its range lets it, the innermost first, and what remains stretches one of them past its end. Each area moves by its share at once, so its room counts the share from now on.
@@ -326,10 +333,25 @@ void ScrollArbiter::shareDrag() {
 
 ScrollArbiter::Link& ScrollArbiter::findStretchedLink(bool forward) noexcept {
     const auto pulling = forward ? std::ranges::find(links, true, &Link::pulls) : links.end();
-    return pulling == links.end() ? links.back() : *pulling;
+    return pulling == links.end() ? getOutermostArea() : *pulling;
 }
 
-// Content stretched past an end springs back with the speed of the finger, and otherwise the innermost area with room the way the finger moved flings, or the outermost one when none has room.
+bool ScrollArbiter::isDragging(ItemStack::Id area) const noexcept {
+    return dragArea != 0 && std::ranges::find(links, area, &Link::area) != links.end();
+}
+
+ScrollArbiter::Link& ScrollArbiter::getOutermostArea() noexcept {
+    const auto outermost = std::ranges::find(links.rbegin(), links.rend(), false, &Link::surface);
+    return *outermost;
+}
+
+ScrollArbiter::Link* ScrollArbiter::findAreaAround(ItemStack::Id area) noexcept {
+    const auto link = std::ranges::find(links, area, &Link::area);
+    const auto around = link != links.end() ? std::next(link) : link;
+    return around == links.end() || around->surface ? nullptr : &*around;
+}
+
+// Content stretched past an end springs back with the speed of the finger. A surface that rests lower than it can goes on up, and otherwise the innermost area with room the way the finger moved flings. When none has room, the surface goes on down or the outermost area flings.
 void ScrollArbiter::chooseFlinger() noexcept {
     if (links.empty()) {
         return;
@@ -339,18 +361,21 @@ void ScrollArbiter::chooseFlinger() noexcept {
     const double velocity = dragHorizontal ? press.velocity.x : press.velocity.y;
     const double settled = dragHorizontal ? press.settledVelocity.x : press.settledVelocity.y;
     const bool forward = (velocity != 0.0 ? velocity : settled) > 0.0;
-    Link* flinger = &links.back();
+    Link* surface = links.back().surface ? &links.back() : nullptr;
+    Link* flinger = surface != nullptr && forward ? surface : &getOutermostArea();
     for (Link& link : links) {
         link.flings = false;
     }
 
-    const auto stretched = std::ranges::find_if(links, &DragRoom::isPastEnd, &Link::room);
+    const auto stretched = std::ranges::find_if(links, [](const Link& link) { return !link.surface && link.room.isPastEnd(); });
     if (stretched != links.end()) {
         flinger = &*stretched;
+    } else if (surface != nullptr && !forward && surface->room.forward < 0.0) {
+        flinger = surface;
     } else {
         for (Link& link : links) {
             const double ahead = forward ? link.room.forward : link.room.backward;
-            if (ahead > 0.0) {
+            if (!link.surface && ahead > 0.0) {
                 flinger = &link;
                 break;
             }
@@ -372,7 +397,7 @@ ScrollArbiter::DragShare ScrollArbiter::takeDragShare(ItemStack::Id area, DragRo
     }
 
     link->room = {.forward = room.forward - link->share, .backward = room.backward + link->share};
-    return {.distance = link->share, .chained = link != &links.back()};
+    return {.distance = link->share, .chained = findAreaAround(area) != nullptr};
 }
 
 double ScrollArbiter::takeReleaseVelocity(ItemStack::Id area, ScrollPhysics physics) const noexcept {
@@ -386,9 +411,8 @@ double ScrollArbiter::takeReleaseVelocity(ItemStack::Id area, ScrollPhysics phys
 }
 
 void ScrollArbiter::handFling(ItemStack::Id area, Fling fling) noexcept {
-    const auto link = std::ranges::find(links, area, &Link::area);
-    if (link != links.end() && std::next(link) != links.end()) {
-        std::next(link)->handed = fling;
+    if (Link* around = findAreaAround(area)) {
+        around->handed = fling;
     }
 }
 
@@ -468,6 +492,20 @@ bool ScrollArbiter::takeDrag(ItemStack::Id area, const math::Rect2D& bounds, boo
     const float across = std::fabs(horizontal ? press.travel.y : press.travel.x);
     if (along >= dragSlopUnits && along > across) {
         dragOffers.push_back({.area = area, .size = size, .movable = true, .horizontal = horizontal, .room = room});
+    }
+
+    return false;
+}
+
+// The surface joins as the area inside takes the drag, or in the next frame when that area caught the finger on content that glides.
+bool ScrollArbiter::joinDrag(ItemStack::Id surface, const math::Rect2D& bounds, bool horizontal, DragRoom room) {
+    if (isDragging(surface)) {
+        return true;
+    }
+
+    const bool follows = dragArea == 0 || (caught && horizontal == dragHorizontal);
+    if (follows && !itemDragged && press.down && bounds.contains(press.start)) {
+        dragOffers.push_back({.area = surface, .size = bounds.width * bounds.height, .horizontal = horizontal, .room = room, .surface = true});
     }
 
     return false;

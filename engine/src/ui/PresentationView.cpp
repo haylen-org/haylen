@@ -22,6 +22,7 @@
 #include "haylen/ui/paint/DrawList.hpp"
 #include "haylen/ui/paint/Painter.hpp"
 #include "haylen/ui/style/StyleKey.hpp"
+#include "ui/ScrollArbiter.hpp"
 
 namespace haylen::ui {
 
@@ -131,7 +132,7 @@ void PresentationView::followRegions(Presentation& presentation, const Presentat
         }
     }
 
-    followDrag(presentation, layout.drag);
+    followDrag(presentation, layout.drag, surface);
     followBackdrop(presentation, layout.surface.isEmpty() ? layout.surface : surface, look);
 }
 
@@ -217,7 +218,7 @@ float PresentationView::getDragDistance(PresentationStyle::Drag drag, math::Vec2
 }
 
 // The gesture arena gives a press on the surface or the grabber to the drag once it travels past the slop along the axis the surface closes on, and the drag moves the surface from where it showed. The drag ends when the press lets go, which the next update settles with the speed of the pointer, and a press that the system cancelled lets the surface glide back.
-void PresentationView::followDrag(Presentation& presentation, PresentationStyle::Drag drag) {
+void PresentationView::followDrag(Presentation& presentation, PresentationStyle::Drag drag, const math::Rect2D& surface) {
     for (const std::shared_ptr<PointerRegion>& region : {presentation.surfaceRegion, presentation.grabberRegion}) {
         const std::optional<PointerState::Press>& press = region->getState().getPress();
         const bool panning = press && press->isHeld() && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
@@ -233,7 +234,7 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
         return;
     }
 
-    if (!presentation.dragging) {
+    if (followContent(presentation, surface) || !presentation.dragging) {
         return;
     }
 
@@ -242,8 +243,33 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
         return;
     }
 
+    // Content that flings on takes the speed of the finger, and the sheet around it settles without one.
+    const ItemStack::Id id = context.getId(&presentation);
+    const ScrollArbiter& arbiter = backend.getScrollArbiter();
     requests.released = presentation.weak_from_this();
-    requests.speed = getDragDistance(drag, backend.getPointer().getVelocity());
+    requests.speed = arbiter.isDragging(id) ? static_cast<float>(arbiter.takeReleaseVelocity(id, ScrollPhysics::Clamp)) : getDragDistance(drag, backend.getPointer().getVelocity());
+}
+
+bool PresentationView::followContent(Presentation& presentation, const math::Rect2D& surface) {
+    const std::optional<float> above = presentation.getRoomAbove();
+    ScrollArbiter& arbiter = backend.getScrollArbiter();
+    const ScrollArbiter::Press& press = arbiter.getPress();
+    if (!above || (!press.down && !press.lifted)) {
+        return false;
+    }
+
+    const ItemStack::Id id = context.getId(&presentation);
+    const ScrollArbiter::DragRoom room = ScrollArbiter::DragRoom::along(-static_cast<double>(*above), 0.0, false, true);
+    if (!arbiter.joinDrag(id, surface, false, room)) {
+        return false;
+    }
+
+    const auto share = static_cast<float>(arbiter.takeDragShare(id, room).distance);
+    if (share != 0.0F || presentation.dragging) {
+        presentation.drag(presentation.offset + share);
+    }
+
+    return press.down;
 }
 
 // A tap outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, while a finger that lands there and travels dismisses nothing, and a press that a control under the pointer takes never reaches the backdrop.

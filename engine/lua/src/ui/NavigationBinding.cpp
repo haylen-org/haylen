@@ -403,6 +403,7 @@ void NavigationBinding::readPresentOptions(lua_State* L, int index, haylen::ui::
     indexFields.read("style", options.style);
     indexFields.read("dismissible", options.dismissible);
     indexFields.read("modal", options.modal);
+    indexFields.read("contentDrags", options.contentDrags);
     indexFields.read("maxWidth", options.maxWidth);
     indexFields.read("maxHeight", options.maxHeight);
     indexFields.read("size", options.size);

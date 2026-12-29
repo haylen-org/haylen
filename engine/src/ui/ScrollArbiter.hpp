@@ -98,6 +98,9 @@ class ScrollArbiter final {
     // Returns whether the drag of the finger belongs to an area that can scroll along `horizontal`, as the innermost area or as an area of its chain. An area that tells its `room` joins the chain of the areas around it, and one without it follows the finger alone with `getDragTravel`.
     [[nodiscard]] bool takeDrag(ItemStack::Id area, const math::Rect2D& bounds, bool horizontal, std::optional<DragRoom> room);
 
+    // Offers a surface around the areas, such as a sheet that its content pulls, to the drag that one of them takes along `horizontal`, and returns whether the surface is in its chain, always as the last one. A surface takes no drag on its own. Its `room` counts from the place where it rests highest, so a finger that moves up raises the surface before its content scrolls, and a finger that moves down lowers it once every area shows its start. What is left past the end of the content stretches the areas alone, and no fling passes from them to the surface.
+    [[nodiscard]] bool joinDrag(ItemStack::Id surface, const math::Rect2D& bounds, bool horizontal, DragRoom room);
+
     // Returns the share of the travel of the finger that an area of the chain moves by in this frame, from its `room` before it moves, which every area of the chain tells in every frame while the finger is down.
     [[nodiscard]] DragShare takeDragShare(ItemStack::Id area, DragRoom room);
 
@@ -123,6 +126,9 @@ class ScrollArbiter final {
     [[nodiscard]] bool hasDragArea() const noexcept {
         return dragArea != 0;
     }
+
+    // Whether the drag of the press, or of the press that lifted in this frame, moves an area or a surface of its chain.
+    [[nodiscard]] bool isDragging(ItemStack::Id area) const noexcept;
 
     // The press of the frame, of the pointer of the UI or of the finger that the UI holds from it.
     [[nodiscard]] const Press& getPress() const noexcept {
@@ -204,15 +210,17 @@ class ScrollArbiter final {
         bool movable = false;
         bool horizontal = false;
         std::optional<DragRoom> room{};
+        bool surface = false;
     };
 
-    // An area of the chain of the drag, with its place among the areas that offered, which orders those of one size, its room as it will be once it moved by its share of this frame, whether it flings as the finger lifts and the fling that an inner area handed it.
+    // An area of the chain of the drag, with its place among the areas that offered, which orders those of one size, its room as it will be once it moved by its share of this frame, whether it is a surface around the areas, whether it flings as the finger lifts and the fling that an inner area handed it.
     struct Link {
         ItemStack::Id area = 0;
         float size = 0.0F;
         std::size_t place = 0;
         DragRoom room;
         bool pulls = false;
+        bool surface = false;
         double share = 0.0;
         bool flings = false;
         std::optional<Fling> handed{};
@@ -227,7 +235,7 @@ class ScrollArbiter final {
     static constexpr float kTurnRatio = 2.0F;
     static constexpr float kTurnPoints = 16.0F;
 
-    // Returns the smallest area that offered, among those that can move when any can, so an area inside another wins over it.
+    // Returns the smallest area that offered, among those that can move when any can, so an area inside another wins over it, and none when only surfaces offered.
     [[nodiscard]] static ItemStack::Id choose(std::span<const Offer> offers) noexcept;
 
     // Chooses the area of a gesture under the pointer among the areas of the frame before.
@@ -243,7 +251,7 @@ class ScrollArbiter final {
     // Forms the chain of the area that took the drag from the areas that offered along its axis, the innermost first.
     void linkDrag();
 
-    // Adds the areas around the innermost area of the chain that offered along its axis, the smaller ones first.
+    // Adds the areas around the innermost area of the chain that offered along its axis, the smaller ones first and the surface around them last.
     void linkAreasAround();
 
     // Shares the travel of the finger in this frame among the areas of the chain.
@@ -256,6 +264,10 @@ class ScrollArbiter final {
     void chooseFlinger() noexcept;
 
     [[nodiscard]] Link* findLink(ItemStack::Id area) noexcept;
+
+    // The outermost area of the chain, which a surface around it is not, and the next area out of one, or null.
+    [[nodiscard]] Link& getOutermostArea() noexcept;
+    [[nodiscard]] Link* findAreaAround(ItemStack::Id area) noexcept;
 
     // Adds the wheel of the frame to the motion across the gesture and returns whether the gesture turned to the other axis.
     [[nodiscard]] bool trackTurn() noexcept;

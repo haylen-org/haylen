@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e3e19de228e0e3d320361fcfd1667730d2b7e61a98422a7deef225d8b8087a7d`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `297feb6d696eabedd20e6c117da505cd07fecbb16a1743de3a3194da0a1b1efa`.
 #pragma once
 
 #include <cstddef>
@@ -159,7 +159,7 @@ class ScriptedRoutersProvider final : public haylen::ui::RoutersProvider, public
     }
 
     static void pushUiNavigationPresentationOptions(lua_State* L, const haylen::ui::NavigationClient::PresentationOptions& value) {
-        lua_createtable(L, 0, 16);
+        lua_createtable(L, 0, 17);
         haylen::lua::Stack::push(L, value.style);
         lua_setfield(L, -2, "style");
         pushUiNavigationTransition(L, value.transition);
@@ -168,6 +168,8 @@ class ScriptedRoutersProvider final : public haylen::ui::RoutersProvider, public
         lua_setfield(L, -2, "dismissible");
         haylen::lua::Stack::push(L, value.modal);
         lua_setfield(L, -2, "modal");
+        haylen::lua::Stack::push(L, value.contentDrags);
+        lua_setfield(L, -2, "contentDrags");
         haylen::lua::Stack::push(L, value.color);
         lua_setfield(L, -2, "color");
         haylen::lua::Stack::push(L, value.blur);
