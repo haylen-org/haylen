@@ -31,7 +31,7 @@ class Spline3DTest : public ::testing::Test {
 
     // Compares the curve with the 2D spline of the same points in the plane where z is zero, which evaluates every kind its own way.
     static void expectSameAsFlat(const std::vector<Vec2>& points, Spline2D::Kind flatKind, Spline3D::Kind kind, bool closed) {
-        const Spline2D flat(points, flatKind, closed);
+        const Spline2D flat(points, {.kind = flatKind, .closed = closed});
         const Spline3D curve(lift(points), {.kind = kind, .closed = closed});
         EXPECT_EQ(curve.getSegmentCount(), flat.getSegmentCount());
         for (int step = 0; step <= 100; ++step) {
