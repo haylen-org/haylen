@@ -90,7 +90,7 @@ TEST_F(FrameData2DTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
     animator.add("loop", makeStrip(texture, animation::Loop::Loop, false));
     animator.add("bounce", makeStrip(texture, animation::Loop::PingPong, false));
     std::vector<std::string> heard;
-    core::Connection listener = animator.eventFired.connect([&heard](std::string_view animation, std::string_view event, std::size_t frame) { heard.push_back(std::string(animation) + ":" + std::string(event) + ":" + std::to_string(frame)); });
+    core::Connection listener = animator.eventFired.connect([&heard](const SpriteAnimator2D::Moment& moment) { heard.push_back(std::string(moment.animation) + ":" + std::string(moment.event) + ":" + std::to_string(moment.frame)); });
 
     animator.play("loop");
     animator.update(0.25F);
@@ -110,10 +110,10 @@ TEST_F(FrameData2DTest, RunsTheEventsOfEveryFrameItPassesInOrder) {
     heard.clear();
     listener.disconnect();
     // clang-format off
-    animator.eventFired.connect([&](std::string_view animation, std::string_view event, std::size_t) {
-        heard.push_back(std::string(animation) + ":" + std::string(event));
+    animator.eventFired.connect([&](const SpriteAnimator2D::Moment& moment) {
+        heard.push_back(std::string(moment.animation) + ":" + std::string(moment.event));
 
-        if (event == "enter1") {
+        if (moment.event == "enter1") {
             animator.play("bounce", true);
         }
     });

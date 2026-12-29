@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `69e0d54c5fcb8fd99d97f67a3b3596365d452c9826318647099ce3f49903c353`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `7eccdd444332c34aec906f58d0452707ae734c5ed1c139317d8e607ee93464be`.
 #pragma once
 
 #include <cstdint>
@@ -59,8 +59,9 @@ class SpriteAnimators2DProvider {
     virtual void restart(HaylenHandle animator, std::string_view name) = 0;
     virtual void queue(HaylenHandle animator, std::string_view name) = 0;
     virtual void clearQueue(HaylenHandle animator) = 0;
-    virtual void stop(HaylenHandle animator) = 0;
-    virtual void seek(HaylenHandle animator, double time) = 0;
+    virtual void pause(HaylenHandle animator) = 0;
+    virtual void resume(HaylenHandle animator) = 0;
+    virtual void setTime(HaylenHandle animator, double time) = 0;
     virtual void setSpeed(HaylenHandle animator, float speed) = 0;
     virtual void setPivot(HaylenHandle animator, haylen::math::Vec2 pivot) = 0;
     virtual void update(HaylenHandle animator, float deltaSeconds) = 0;
@@ -112,12 +113,16 @@ class SpriteAnimators2DProvider {
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "clearQueue", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->clearQueue(animator); });
     }
 
-    static HaylenResult stopEntry(void* self, HaylenHandle animator, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "stop", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->stop(animator); });
+    static HaylenResult pauseEntry(void* self, HaylenHandle animator, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "pause", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->pause(animator); });
     }
 
-    static HaylenResult seekEntry(void* self, HaylenHandle animator, double time, HaylenError* error) noexcept {
-        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "seek", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->seek(animator, time); });
+    static HaylenResult resumeEntry(void* self, HaylenHandle animator, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "resume", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->resume(animator); });
+    }
+
+    static HaylenResult setTimeEntry(void* self, HaylenHandle animator, double time, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Frame, SpriteAnimators2DClient::kName, "setTime", {}}, [&] { static_cast<SpriteAnimators2DProvider*>(self)->setTime(animator, time); });
     }
 
     static HaylenResult setSpeedEntry(void* self, HaylenHandle animator, float speed, HaylenError* error) noexcept {
@@ -188,7 +193,7 @@ class SpriteAnimators2DProvider {
     }
 
     [[nodiscard]] static const HaylenAnimation2DSpriteAnimators2DTable& getTable() noexcept {
-        static constexpr HaylenAnimation2DSpriteAnimators2DTable table{.create = &SpriteAnimators2DProvider::createEntry, .add = &SpriteAnimators2DProvider::addEntry, .play = &SpriteAnimators2DProvider::playEntry, .restart = &SpriteAnimators2DProvider::restartEntry, .queue = &SpriteAnimators2DProvider::queueEntry, .clearQueue = &SpriteAnimators2DProvider::clearQueueEntry, .stop = &SpriteAnimators2DProvider::stopEntry, .seek = &SpriteAnimators2DProvider::seekEntry, .setSpeed = &SpriteAnimators2DProvider::setSpeedEntry, .setPivot = &SpriteAnimators2DProvider::setPivotEntry, .update = &SpriteAnimators2DProvider::updateEntry, .step = &SpriteAnimators2DProvider::stepEntry, .getState = &SpriteAnimators2DProvider::getStateEntry, .show = &SpriteAnimators2DProvider::showEntry, .getFrame = &SpriteAnimators2DProvider::getFrameEntry, .getTexture = &SpriteAnimators2DProvider::getTextureEntry, .getBoxes = &SpriteAnimators2DProvider::getBoxesEntry, .getPoints = &SpriteAnimators2DProvider::getPointsEntry, .makeStateGraphPlayer = &SpriteAnimators2DProvider::makeStateGraphPlayerEntry, .listen = &SpriteAnimators2DProvider::listenEntry, .getInstance = &SpriteAnimators2DProvider::getInstanceEntry, .fromInstance = &SpriteAnimators2DProvider::fromInstanceEntry, .release = &SpriteAnimators2DProvider::releaseEntry};
+        static constexpr HaylenAnimation2DSpriteAnimators2DTable table{.create = &SpriteAnimators2DProvider::createEntry, .add = &SpriteAnimators2DProvider::addEntry, .play = &SpriteAnimators2DProvider::playEntry, .restart = &SpriteAnimators2DProvider::restartEntry, .queue = &SpriteAnimators2DProvider::queueEntry, .clearQueue = &SpriteAnimators2DProvider::clearQueueEntry, .pause = &SpriteAnimators2DProvider::pauseEntry, .resume = &SpriteAnimators2DProvider::resumeEntry, .setTime = &SpriteAnimators2DProvider::setTimeEntry, .setSpeed = &SpriteAnimators2DProvider::setSpeedEntry, .setPivot = &SpriteAnimators2DProvider::setPivotEntry, .update = &SpriteAnimators2DProvider::updateEntry, .step = &SpriteAnimators2DProvider::stepEntry, .getState = &SpriteAnimators2DProvider::getStateEntry, .show = &SpriteAnimators2DProvider::showEntry, .getFrame = &SpriteAnimators2DProvider::getFrameEntry, .getTexture = &SpriteAnimators2DProvider::getTextureEntry, .getBoxes = &SpriteAnimators2DProvider::getBoxesEntry, .getPoints = &SpriteAnimators2DProvider::getPointsEntry, .makeStateGraphPlayer = &SpriteAnimators2DProvider::makeStateGraphPlayerEntry, .listen = &SpriteAnimators2DProvider::listenEntry, .getInstance = &SpriteAnimators2DProvider::getInstanceEntry, .fromInstance = &SpriteAnimators2DProvider::fromInstanceEntry, .release = &SpriteAnimators2DProvider::releaseEntry};
         return table;
     }
 };

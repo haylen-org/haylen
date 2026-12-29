@@ -35,8 +35,9 @@ class SpriteAnimators2DService final : public animation2d::SpriteAnimators2DProv
     void restart(HaylenHandle animator, std::string_view name) override;
     void queue(HaylenHandle animator, std::string_view name) override;
     void clearQueue(HaylenHandle animator) override;
-    void stop(HaylenHandle animator) override;
-    void seek(HaylenHandle animator, double time) override;
+    void pause(HaylenHandle animator) override;
+    void resume(HaylenHandle animator) override;
+    void setTime(HaylenHandle animator, double time) override;
     void setSpeed(HaylenHandle animator, float speed) override;
     void setPivot(HaylenHandle animator, math::Vec2 pivot) override;
     void update(HaylenHandle animator, float deltaSeconds) override;

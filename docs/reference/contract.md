@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 577 of the contract.
+The engine follows version 578 of the contract.
 
 ## The context ai
 
@@ -893,8 +893,9 @@ In Lua: Scripts make sprite animators with `animation2d.newSpriteAnimator` of `h
 | `restart(animator: handle<SpriteAnimator2D>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Plays an animation from its first frame, also the one that plays already, and clears the queue. Fails with `invalid` for an animation that the animator lacks. |
 | `queue(animator: handle<SpriteAnimator2D>, name: string)` | Nothing | `frame` | `invalid`, `stale` | Plays an animation once the pass that plays ends, after those that wait already, or at once when nothing plays. Fails with `invalid` for an animation that the animator lacks. |
 | `clearQueue(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Forgets the animations that wait. |
-| `stop(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Halts the animation at its frame, which `play` moves again. |
-| `seek(animator: handle<SpriteAnimator2D>, time: f64)` | Nothing | `frame` | `invalid`, `stale` | Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite. |
+| `pause(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Holds the time of the animator where it stands, whatever it plays, until `resume`. |
+| `resume(animator: handle<SpriteAnimator2D>)` | Nothing | `frame` | `stale` | Lets the time of an animator that `pause` holds go on. |
+| `setTime(animator: handle<SpriteAnimator2D>, time: f64)` | Nothing | `frame` | `invalid`, `stale` | Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite. |
 | `setSpeed(animator: handle<SpriteAnimator2D>, speed: f32)` | Nothing | `frame` | `invalid`, `stale` | Sets how fast the animations play. Fails with `invalid` for a speed that is not finite. |
 | `setPivot(animator: handle<SpriteAnimator2D>, pivot: vec2)` | Nothing | `frame` | `invalid`, `stale` | Sets the point that the frames without a pivot of their own stand on. Fails with `invalid` for one that is not finite. |
 | `update(animator: handle<SpriteAnimator2D>, deltaSeconds: f32)` | Nothing | `frame` | `invalid`, `stale`, `failed` | Moves the animation by seconds. Fails with `invalid` for an animation that counts ticks and for seconds that are not finite, and with `failed` for a listener that fails. |

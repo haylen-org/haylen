@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `996d3f802fb890a0892122f97a07cfa8d8a50505caf766ef0dc22eafd981ee1d`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `9a6fe299bb189ca0696c0ec82a3102ed8ee08298ef716e0f7a38fbefa3244a45`.
 #pragma once
 
 #include <array>
@@ -250,16 +250,22 @@ class SpriteAnimators2DClient final {
         failure.check(code, kName, "clearQueue");
     }
 
-    void stop(HaylenHandle animator) const {
+    void pause(HaylenHandle animator) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->stop(self, animator, failure.getError());
-        failure.check(code, kName, "stop");
+        const HaylenResult code = table->pause(self, animator, failure.getError());
+        failure.check(code, kName, "pause");
     }
 
-    void seek(HaylenHandle animator, double time) const {
+    void resume(HaylenHandle animator) const {
         haylen::core::ContractGuard::Collector failure;
-        const HaylenResult code = table->seek(self, animator, time, failure.getError());
-        failure.check(code, kName, "seek");
+        const HaylenResult code = table->resume(self, animator, failure.getError());
+        failure.check(code, kName, "resume");
+    }
+
+    void setTime(HaylenHandle animator, double time) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->setTime(self, animator, time, failure.getError());
+        failure.check(code, kName, "setTime");
     }
 
     void setSpeed(HaylenHandle animator, float speed) const {

@@ -106,14 +106,19 @@ int SpriteAnimator2DBinding::queuedCount(lua_State* L) {
     return 1;
 }
 
-int SpriteAnimator2DBinding::stop(lua_State* L) {
-    check(L).stop();
+int SpriteAnimator2DBinding::paused(lua_State* L) {
+    lua::Stack::push(L, check(L).isPaused());
+    return 1;
+}
+
+int SpriteAnimator2DBinding::setPaused(lua_State* L) {
+    check(L).setPaused(lua::Stack::read<bool>(L, 2));
     return 0;
 }
 
-// Moves the current animation to a time with `animator:seek(time)` and shows its frame there, without events.
-int SpriteAnimator2DBinding::seek(lua_State* L) {
-    check(L).seek(lua::Stack::read<double>(L, 2));
+// Moves the current animation to a time and shows its frame there, without events.
+int SpriteAnimator2DBinding::setTime(lua_State* L) {
+    check(L).setTime(lua::Stack::read<double>(L, 2));
     show(L);
     return 0;
 }
@@ -224,19 +229,18 @@ int SpriteAnimator2DBinding::on(lua_State* L) {
     lua_State* main = lua::Runtime::getMainThread(L);
     haylen::core::Connection connection;
 
-    // The slots belong to the signals of the animator, so the animator outlives every call of them.
     // clang-format off
     if (kind == Kind::Frame) {
-        connection = animator.frameEntered.connect([function = listener.function, main, played = &animator](std::string_view name, std::size_t shown) {
-            lua::animation::AnimationEvents::notify(*function, main, {.name = name, .time = played->getTime(), .frame = shown});
+        connection = animator.frameEntered.connect([function = listener.function, main](const haylen::animation2d::SpriteAnimator2D::Moment& moment) {
+            lua::animation::AnimationEvents::notify(*function, main, {.name = moment.animation, .time = moment.time, .frame = moment.frame});
         }, {.owner = listener.lifetime});
     } else if (kind == Kind::Event) {
-        connection = animator.eventFired.connect([function = listener.function, main, played = &animator](std::string_view, std::string_view event, std::size_t shown) {
-            lua::animation::AnimationEvents::notify(*function, main, {.name = event, .time = played->getTime(), .frame = shown});
+        connection = animator.eventFired.connect([function = listener.function, main](const haylen::animation2d::SpriteAnimator2D::Moment& moment) {
+            lua::animation::AnimationEvents::notify(*function, main, {.name = moment.event, .time = moment.time, .frame = moment.frame});
         }, {.owner = listener.lifetime});
     } else {
-        connection = animator.completed.connect([function = listener.function, main, played = &animator](std::string_view name) {
-            lua::animation::AnimationEvents::notify(*function, main, {.name = name, .time = played->getTime()});
+        connection = animator.completed.connect([function = listener.function, main](const haylen::animation2d::SpriteAnimator2D::Moment& moment) {
+            lua::animation::AnimationEvents::notify(*function, main, {.name = moment.animation, .time = moment.time});
         }, {.owner = listener.lifetime});
     }
     // clang-format on
@@ -251,7 +255,7 @@ std::shared_ptr<haylen::animation::StateGraphPlayer::Target> SpriteAnimator2DBin
 
 void SpriteAnimator2DBinding::install(lua_State* L) {
     using Animator = haylen::animation2d::SpriteAnimator2D;
-    lua::ClassBuilder<Animator>(L).function("add", &lua::Binding::native<&add>).function("play", &lua::Binding::native<&play>).function("queue", &lua::Binding::native<&queue>).function("clearQueue", &lua::Binding::native<&clearQueue>).property("queuedCount", &lua::Binding::native<&queuedCount>).function("stop", &lua::Binding::native<&stop>).function("seek", &lua::Binding::native<&seek>).function("has", &lua::Binding::native<&has>).function("animation", &lua::Binding::native<&animation>).function("update", &lua::Binding::native<&update>).function("step", &lua::Binding::native<&step>).function("box", &lua::Binding::native<&box>).function("point", &lua::Binding::native<&point>).property("sprite", &lua::Binding::native<&sprite>).property("current", &lua::Binding::native<&current>).property("frame", &lua::Binding::native<&frame>).property("time", &lua::Binding::native<&time>).property("playing", &lua::Binding::native<&playing>).property("finished", &lua::Binding::native<&finished>).field<&Animator::speed>("speed").nestedField<&Animator::pivot, &haylen::math::Vec2::x>("pivotX").nestedField<&Animator::pivot, &haylen::math::Vec2::y>("pivotY").function("on", &lua::Binding::native<&on>).install();
+    lua::ClassBuilder<Animator>(L).function("add", &lua::Binding::native<&add>).function("play", &lua::Binding::native<&play>).function("queue", &lua::Binding::native<&queue>).function("clearQueue", &lua::Binding::native<&clearQueue>).property("queuedCount", &lua::Binding::native<&queuedCount>).function("has", &lua::Binding::native<&has>).function("animation", &lua::Binding::native<&animation>).function("update", &lua::Binding::native<&update>).function("step", &lua::Binding::native<&step>).function("box", &lua::Binding::native<&box>).function("point", &lua::Binding::native<&point>).property("sprite", &lua::Binding::native<&sprite>).property("current", &lua::Binding::native<&current>).property("frame", &lua::Binding::native<&frame>).property("time", &lua::Binding::native<&time>, &lua::Binding::native<&setTime>).property("paused", &lua::Binding::native<&paused>, &lua::Binding::native<&setPaused>).property("playing", &lua::Binding::native<&playing>).property("finished", &lua::Binding::native<&finished>).field<&Animator::speed>("speed").nestedField<&Animator::pivot, &haylen::math::Vec2::x>("pivotX").nestedField<&Animator::pivot, &haylen::math::Vec2::y>("pivotY").function("on", &lua::Binding::native<&on>).install();
     lua::RegisteredObjects::add<Animator>(L);
     lua::animation::StateGraphBinding::addTarget(L, lua::Type<Animator>::kName, &makeTarget);
 }

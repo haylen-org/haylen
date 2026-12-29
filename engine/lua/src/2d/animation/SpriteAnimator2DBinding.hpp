@@ -33,8 +33,9 @@ class SpriteAnimator2DBinding final {
     static int queue(lua_State* L);
     static int clearQueue(lua_State* L);
     static int queuedCount(lua_State* L);
-    static int stop(lua_State* L);
-    static int seek(lua_State* L);
+    static int paused(lua_State* L);
+    static int setPaused(lua_State* L);
+    static int setTime(lua_State* L);
     static int has(lua_State* L);
     static int animation(lua_State* L);
     static int update(lua_State* L);

@@ -36,7 +36,7 @@ TEST(Animation2DTest, AnimatesSpritesFromLua) {
     EXPECT_EQ(fixture.lua("return animator.current .. ' ' .. animator.frame .. ' ' .. tostring(animator.playing) .. ' ' .. tostring(animator.finished) .. ' ' .. animator.time"), "run 1 true false 0.0");
     EXPECT_EQ(fixture.lua("animator.speed = 2 animator.pivotY = 1 animator:update(0.1) return animator.sprite.source.x .. ' ' .. animator.sprite.pivotY"), "32.0 1.0");
     EXPECT_EQ(fixture.lua("return tostring(frameListener.connected) .. ' ' .. tostring(animator:has('run'))"), "true true");
-    EXPECT_EQ(fixture.lua("frameListener:disconnect() animator:stop() return tostring(frameListener.connected) .. ' ' .. tostring(animator.playing)"), "false false");
+    EXPECT_EQ(fixture.lua("frameListener:disconnect() animator.paused = true return tostring(frameListener.connected) .. ' ' .. tostring(animator.playing)"), "false false");
     EXPECT_EQ(fixture.lua("return animation2d.newSpriteAnimator(graphics2d.newSprite(sheet)).current"), "nil");
     EXPECT_EQ(fixture.lua("completeListener:disconnect() animator.speed = 1 animator:play('slash') animator:queue('run') local before = animator.queuedCount animator:update(0.5) return before .. ' ' .. animator.queuedCount .. ' ' .. animator.current"), "1 0 run");
     EXPECT_EQ(fixture.lua("animator:queue('slash') animator:clearQueue() return animator.queuedCount"), "0");
@@ -86,10 +86,10 @@ TEST(Animation2DTest, SeeksTheCurrentAnimationWithoutCallbacks) {
     )");
     // clang-format on
 
-    EXPECT_EQ(fixture.lua("animator:seek(0.5) return tostring(animator.current) .. ' ' .. animator.time"), "nil 0.0");
-    EXPECT_EQ(fixture.lua("animator:play('run') animator:seek(0.35) return animator.frame .. ' ' .. string.format('%.2f', animator.time) .. ' ' .. animator.sprite.source.x .. ' ' .. reports"), "4 0.35 48.0 0");
-    EXPECT_EQ(fixture.lua("animator:seek(0.65) return animator.frame .. ' ' .. reports"), "7 0");
-    EXPECT_NE(fixture.lua("animator:seek('soon')").find("number expected"), std::string::npos);
+    EXPECT_EQ(fixture.lua("animator.time = 0.5 return tostring(animator.current) .. ' ' .. animator.time"), "nil 0.0");
+    EXPECT_EQ(fixture.lua("animator:play('run') animator.time = 0.35 return animator.frame .. ' ' .. string.format('%.2f', animator.time) .. ' ' .. animator.sprite.source.x .. ' ' .. reports"), "4 0.35 48.0 0");
+    EXPECT_EQ(fixture.lua("animator.time = 0.65 return animator.frame .. ' ' .. reports"), "7 0");
+    EXPECT_NE(fixture.lua("animator.time = 'soon'").find("number expected"), std::string::npos);
 }
 
 // A builder traces the outlines of the frames that save fill, which every sprite of the frame draws until a script gives it another source.

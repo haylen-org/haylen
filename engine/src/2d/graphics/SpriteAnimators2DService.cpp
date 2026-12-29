@@ -77,13 +77,17 @@ void SpriteAnimators2DService::clearQueue(HaylenHandle animator) {
     animators.get(animator)->clearQueue();
 }
 
-void SpriteAnimators2DService::stop(HaylenHandle animator) {
-    animators.get(animator)->stop();
+void SpriteAnimators2DService::pause(HaylenHandle animator) {
+    animators.get(animator)->setPaused(true);
 }
 
-void SpriteAnimators2DService::seek(HaylenHandle animator, double time) {
+void SpriteAnimators2DService::resume(HaylenHandle animator) {
+    animators.get(animator)->setPaused(false);
+}
+
+void SpriteAnimators2DService::setTime(HaylenHandle animator, double time) {
     const std::shared_ptr<animation2d::SpriteAnimator2D> played = animators.get(animator);
-    core::ContractError::asInvalidResult([&] { played->seek(time); });
+    core::ContractError::asInvalidResult([&] { played->setTime(time); });
 }
 
 void SpriteAnimators2DService::setSpeed(HaylenHandle animator, float speed) {
@@ -221,23 +225,21 @@ void SpriteAnimators2DService::listen(HaylenHandle animator, animation2d::Sprite
     const core::Lifetime lifetime = core::Owners(engine->getKernel()).toLifetime(owner);
     const auto held = std::make_shared<core::HeldCallback>(lifetime, std::move(callback));
 
-    // The slots belong to the signals of the animator, so the animator outlives every call of them.
-    const animation2d::SpriteAnimator2D* played = animated.get();
     // clang-format off
     switch (kind) {
     case Client::Event::Frame:
-        static_cast<void>(animated->frameEntered.connect([held, played](std::string_view name, std::size_t frame) {
-            held->invoke(Client::Moment::toC({.event = Client::Event::Frame, .name = name, .time = played->getTime(), .frame = static_cast<std::uint32_t>(frame)}).header);
+        static_cast<void>(animated->frameEntered.connect([held](const animation2d::SpriteAnimator2D::Moment& moment) {
+            held->invoke(Client::Moment::toC({.event = Client::Event::Frame, .name = moment.animation, .time = moment.time, .frame = static_cast<std::uint32_t>(moment.frame)}).header);
         }, {.owner = lifetime}));
         break;
     case Client::Event::Event:
-        static_cast<void>(animated->eventFired.connect([held, played](std::string_view, std::string_view name, std::size_t frame) {
-            held->invoke(Client::Moment::toC({.event = Client::Event::Event, .name = name, .time = played->getTime(), .frame = static_cast<std::uint32_t>(frame)}).header);
+        static_cast<void>(animated->eventFired.connect([held](const animation2d::SpriteAnimator2D::Moment& moment) {
+            held->invoke(Client::Moment::toC({.event = Client::Event::Event, .name = moment.event, .time = moment.time, .frame = static_cast<std::uint32_t>(moment.frame)}).header);
         }, {.owner = lifetime}));
         break;
     case Client::Event::Complete:
-        static_cast<void>(animated->completed.connect([held, played](std::string_view name) {
-            held->invoke(Client::Moment::toC({.event = Client::Event::Complete, .name = name, .time = played->getTime(), .frame = static_cast<std::uint32_t>(played->getFrame())}).header);
+        static_cast<void>(animated->completed.connect([held](const animation2d::SpriteAnimator2D::Moment& moment) {
+            held->invoke(Client::Moment::toC({.event = Client::Event::Complete, .name = moment.animation, .time = moment.time, .frame = static_cast<std::uint32_t>(moment.frame)}).header);
         }, {.owner = lifetime}));
         break;
     }

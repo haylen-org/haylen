@@ -85,8 +85,8 @@ TEST_F(SpriteAnimator2DTest, PlaysAnimationsAndReportsProgress) {
     EXPECT_FALSE(animator.isFinished());
 
     std::vector<std::string> events;
-    animator.frameEntered.connect([&](std::string_view name, std::size_t frame) { events.push_back(std::string(name) + ":" + std::to_string(frame)); });
-    animator.completed.connect([&](std::string_view name) { events.push_back(std::string(name) + ":done"); });
+    animator.frameEntered.connect([&](const SpriteAnimator2D::Moment& moment) { events.push_back(std::string(moment.animation) + ":" + std::to_string(moment.frame)); });
+    animator.completed.connect([&](const SpriteAnimator2D::Moment& moment) { events.push_back(std::string(moment.animation) + ":done"); });
 
     animator.update(1.0F);
     animator.play("run");
@@ -115,8 +115,14 @@ TEST_F(SpriteAnimator2DTest, PlaysAnimationsAndReportsProgress) {
     EXPECT_EQ(animator.getShownFrame()->source, (math::Rect2D{32.0F, 0.0F, 16.0F, 16.0F}));
 
     animator.play("run");
-    animator.stop();
-    EXPECT_FALSE(animator.isPlaying());
+    EXPECT_TRUE(animator.isPlaying());
+    animator.setPaused(true);
+    animator.update(0.1F);
+    animator.play("attack");
+    EXPECT_FALSE(animator.isPlaying()) << "A pause holds whatever plays until it ends.";
+    EXPECT_EQ(animator.getTime(), 0.0);
+    animator.setPaused(false);
+    EXPECT_TRUE(animator.isPlaying());
     EXPECT_THROW(animator.play("fly"), std::invalid_argument);
     EXPECT_THROW(animator.add("", makeStrip(texture, animation::Loop::Loop)), std::invalid_argument);
 
@@ -134,10 +140,10 @@ TEST_F(SpriteAnimator2DTest, StopsTheStepWhenACallbackReplacesTheAnimation) {
 
     std::vector<std::string> events;
     // clang-format off
-    animator.frameEntered.connect([&](std::string_view name, std::size_t frame) {
-        events.push_back(std::string(name) + ":" + std::to_string(frame));
+    animator.frameEntered.connect([&](const animation2d::SpriteAnimator2D::Moment& moment) {
+        events.push_back(std::string(moment.animation) + ":" + std::to_string(moment.frame));
 
-        if (frame == 3) {
+        if (moment.frame == 3) {
             animator.add("run", animation2d::SpriteAnimation2D::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {0, 1}, .framesPerSecond = 100.0F}));
         }
     });
@@ -155,9 +161,9 @@ TEST_F(SpriteAnimator2DTest, KeepsTheNameOfAnEndedAnimationWhileAListenerPlaysAn
     animator.add("a rest that breathes slowly in the cold", makeStrip(texture, animation::Loop::Loop));
     std::string ended;
     // clang-format off
-    animator.completed.connect([&](std::string_view name) {
+    animator.completed.connect([&](const SpriteAnimator2D::Moment& moment) {
         animator.play("a rest that breathes slowly in the cold");
-        ended = name;
+        ended = moment.animation;
     });
     // clang-format on
     animator.play("an attack that swings the heavy sword");
@@ -174,7 +180,7 @@ TEST_F(SpriteAnimator2DTest, RefusesTimesThatAreNotFinite) {
     animator.play("run");
 
     EXPECT_THROW(animator.update(std::numeric_limits<float>::infinity()), std::invalid_argument);
-    EXPECT_THROW(animator.seek(std::numeric_limits<float>::infinity()), std::invalid_argument);
+    EXPECT_THROW(animator.setTime(std::numeric_limits<float>::infinity()), std::invalid_argument);
     animator.speed = std::numeric_limits<float>::infinity();
     EXPECT_THROW(animator.update(0.1F), std::invalid_argument);
     EXPECT_EQ(animator.getTime(), 0.0);
@@ -188,7 +194,7 @@ TEST_F(SpriteAnimator2DTest, QueuesAnimationsAfterTheCurrentPass) {
     animator.add("attack", makeStrip(texture, animation::Loop::Once));
     animator.add("idle", makeStrip(texture, animation::Loop::PingPong));
     std::vector<std::string> finished;
-    animator.completed.connect([&finished](std::string_view name) { finished.emplace_back(name); });
+    animator.completed.connect([&finished](const SpriteAnimator2D::Moment& moment) { finished.emplace_back(moment.animation); });
 
     animator.queue("attack");
     EXPECT_EQ(animator.getCurrent(), "attack");
@@ -260,7 +266,7 @@ TEST_F(SpriteAnimator2DTest, QueuesAFinishedOneShotAnimationAgainFromItsStart) {
     animation2d::SpriteAnimator2D animator;
     animator.add("attack", makeStrip(texture, animation::Loop::Once));
     int finished = 0;
-    animator.completed.connect([&finished](std::string_view) { ++finished; });
+    animator.completed.connect([&finished](const SpriteAnimator2D::Moment&) { ++finished; });
 
     animator.play("attack");
     animator.update(1.0F);
@@ -273,7 +279,7 @@ TEST_F(SpriteAnimator2DTest, QueuesAFinishedOneShotAnimationAgainFromItsStart) {
     EXPECT_EQ(finished, 2);
 
     // An animation moved back from its end ends again.
-    animator.seek(0.0F);
+    animator.setTime(0.0F);
     animator.play("attack");
     animator.update(1.0F);
     EXPECT_EQ(finished, 3);
@@ -308,7 +314,7 @@ TEST_F(SpriteAnimator2DTest, KeepsMovingAfterDays) {
     animator.add("wave", SpriteAnimation2D::fromGrid(texture, {.frameSize = {16.0F, 16.0F}, .cells = {}, .ticksPerFrame = 1}));
     animator.play("wave");
     constexpr double kWeek = 60.0 * 60.0 * 60.0 * 24.0 * 7.0;
-    animator.seek(kWeek);
+    animator.setTime(kWeek);
     for (std::size_t frame = 1; frame <= 4; ++frame) {
         animator.step(1);
         EXPECT_EQ(animator.getFrame(), frame % 4);

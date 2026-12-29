@@ -107,7 +107,7 @@ The pivot of a frame keeps a character standing on the same spot. Frames without
 
 - `animator:play(name)` switches to an animation. Playing the current one again keeps its time, unless you ask for a restart.
 - `animator:queue(name)` plays an animation after the current one ends its pass, such as an idle after an attack.
-- `animator:stop()` pauses it, and `play` with the same name resumes it.
+- `animator.paused = true` holds the time where it stands until it is `false` again, whatever plays.
 - `animator.speed` plays faster or slower.
 
 The events `frame`, `event` and `complete` of `animator:on` report each new frame, each event of a frame and the end of a one-shot animation, each as one [event table](../lua-api/animation.md#event-tables) with the frame counted from 1. Their listeners run inside `animator:update`, in order, even for the frames that a long update skips over.

@@ -71,9 +71,10 @@ function Animation:enter()
                 ui.button{id = 'attack', text = 'Attack', grow = 1, onClick = function() self:play('attack') end},
             },
             ui.button{id = 'queue', text = 'Attack, then run, then idle', align = 'stretch', onClick = function() self:combo() end},
-            ui.button{id = 'stop', text = 'Stop', align = 'stretch', onClick = function()
-                self.hero.animator:stop()
-                self:record('Stopped')
+            ui.button{id = 'pause', text = 'Pause or go on', align = 'stretch', onClick = function()
+                local animator = self.hero.animator
+                animator.paused = not animator.paused
+                self:record(animator.paused and 'Paused' or 'Went on')
             end},
             ui.formField{label = 'Speed', ui.slider{id = 'speed', min = 0.25, max = 3, value = 1, step = 0.25, showValue = true, onChange = function(event) self.hero.animator.speed = event.value end}},
             ui.button{id = 'restart', text = 'Restart the three runners', align = 'stretch', onClick = function()
@@ -96,6 +97,7 @@ function Animation:record(text)
 end
 
 function Animation:play(name)
+    self.hero.animator.paused = false
     self.hero.animator:play(name, true)
     self:record('Play "' .. name .. '"')
 end

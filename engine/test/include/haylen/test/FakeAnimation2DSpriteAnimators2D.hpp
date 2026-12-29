@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `64f7d96422f1c14e3d9cbfd16305fa0567256b4a5face0578a10992f431409b8`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `6f4f24534c03576fdd70e4929382a89b6be508a2913592769d6aaa1e3a7f527a`.
 #pragma once
 
 #include <functional>
@@ -20,8 +20,9 @@ class FakeAnimation2DSpriteAnimators2D final : public haylen::animation2d::Sprit
         std::function<void(HaylenHandle animator, std::string_view name)> restart;
         std::function<void(HaylenHandle animator, std::string_view name)> queue;
         std::function<void(HaylenHandle animator)> clearQueue;
-        std::function<void(HaylenHandle animator)> stop;
-        std::function<void(HaylenHandle animator, double time)> seek;
+        std::function<void(HaylenHandle animator)> pause;
+        std::function<void(HaylenHandle animator)> resume;
+        std::function<void(HaylenHandle animator, double time)> setTime;
         std::function<void(HaylenHandle animator, float speed)> setSpeed;
         std::function<void(HaylenHandle animator, haylen::math::Vec2 pivot)> setPivot;
         std::function<void(HaylenHandle animator, float deltaSeconds)> update;
@@ -85,17 +86,24 @@ class FakeAnimation2DSpriteAnimators2D final : public haylen::animation2d::Sprit
         }
     }
 
-    void stop(HaylenHandle animator) override {
-        calls.emplace_back("stop");
-        if (answers.stop) {
-            answers.stop(animator);
+    void pause(HaylenHandle animator) override {
+        calls.emplace_back("pause");
+        if (answers.pause) {
+            answers.pause(animator);
         }
     }
 
-    void seek(HaylenHandle animator, double time) override {
-        calls.emplace_back("seek");
-        if (answers.seek) {
-            answers.seek(animator, time);
+    void resume(HaylenHandle animator) override {
+        calls.emplace_back("resume");
+        if (answers.resume) {
+            answers.resume(animator);
+        }
+    }
+
+    void setTime(HaylenHandle animator, double time) override {
+        calls.emplace_back("setTime");
+        if (answers.setTime) {
+            answers.setTime(animator, time);
         }
     }
 

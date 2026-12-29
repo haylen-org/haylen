@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `f0ec2277e55ab0588c060a7fc694122d578333858c8876343787991dbc1d2030`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `56865776607f2ddd1da790a9020b3fbfdfb968273f8bb236d250cfa12adb84b1`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -370,10 +370,12 @@ typedef struct HaylenAnimation2DSpriteAnimators2DTable {
     HaylenResult (*queue)(void* self, HaylenHandle animator, HaylenString name, HaylenError* error);
     // Forgets the animations that wait.
     HaylenResult (*clearQueue)(void* self, HaylenHandle animator, HaylenError* error);
-    // Halts the animation at its frame, which `play` moves again.
-    HaylenResult (*stop)(void* self, HaylenHandle animator, HaylenError* error);
+    // Holds the time of the animator where it stands, whatever it plays, until `resume`.
+    HaylenResult (*pause)(void* self, HaylenHandle animator, HaylenError* error);
+    // Lets the time of an animator that `pause` holds go on.
+    HaylenResult (*resume)(void* self, HaylenHandle animator, HaylenError* error);
     // Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite.
-    HaylenResult (*seek)(void* self, HaylenHandle animator, double time, HaylenError* error);
+    HaylenResult (*setTime)(void* self, HaylenHandle animator, double time, HaylenError* error);
     // Sets how fast the animations play. Fails with `invalid` for a speed that is not finite.
     HaylenResult (*setSpeed)(void* self, HaylenHandle animator, float speed, HaylenError* error);
     // Sets the point that the frames without a pivot of their own stand on. Fails with `invalid` for one that is not finite.

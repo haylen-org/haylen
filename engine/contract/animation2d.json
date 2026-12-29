@@ -1745,8 +1745,8 @@
           ]
         },
         {
-          "name": "stop",
-          "documentation": "Halts the animation at its frame, which `play` moves again.",
+          "name": "pause",
+          "documentation": "Holds the time of the animator where it stands, whatever it plays, until `resume`.",
           "thread": "frame",
           "errors": [
             "stale"
@@ -1760,7 +1760,22 @@
           ]
         },
         {
-          "name": "seek",
+          "name": "resume",
+          "documentation": "Lets the time of an animator that `pause` holds go on.",
+          "thread": "frame",
+          "errors": [
+            "stale"
+          ],
+          "parameters": [
+            {
+              "name": "animator",
+              "type": "handle<SpriteAnimator2D>",
+              "documentation": "The animator."
+            }
+          ]
+        },
+        {
+          "name": "setTime",
           "documentation": "Moves the animation to a time, without events. Fails with `invalid` for a time that is not finite.",
           "thread": "frame",
           "errors": [

@@ -286,8 +286,9 @@ scene.push({
 | `sprite` | Sprite, Component or nil | read | The sprite, or the `sprite2d` component, that shows the frames, or `nil` for an animator that a plugin made and shows itself. |
 | `current` | string or nil | read | The name of the current animation, or `nil` before the first `play`. |
 | `frame` | integer | read | The current frame number, counted from 1. |
-| `time` | number | read | The seconds the current animation has played, scaled by `speed`. |
-| `playing` | boolean | read | The value is `false` after `stop` and after a one-shot animation finishes. |
+| `time` | number | read and write | The time the current animation has played, scaled by `speed`, in seconds, or in ticks for an animation that counts ticks. Setting it [shows the frame there](#moving-the-time). |
+| `paused` | boolean | read and write | Whether updates leave the time where it is, whatever animation plays, `false` by default. |
+| `playing` | boolean | read | The value is `false` while the animator is paused, before the first `play` and after a one-shot animation finishes. |
 | `finished` | boolean | read | The value is `true` when the current animation plays once and has reached its end. |
 | `queuedCount` | integer | read | The number of animations waiting in the queue. |
 | `speed` | number | read and write | The playback speed multiplier, `1` by default. |
@@ -320,11 +321,7 @@ print(idle.frameCount, idle.duration)
 
 ### animator:play(name, restart)
 
-Switches to the animation `name`, clears the queue and shows its frame. Playing the current animation again keeps its time, and resumes it after `stop`, unless `restart` is `true`. An unknown name raises `The animation "<name>" does not exist in this animator.`
-
-### animator:stop()
-
-Pauses the current animation. Calling `play` with the same name resumes it.
+Switches to the animation `name`, clears the queue and shows its frame. Playing the current animation again keeps its time unless `restart` is `true`. A paused animator shows the first frame of a new animation and stays paused, as its `paused` says. An unknown name raises `The animation "<name>" does not exist in this animator.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -347,7 +344,7 @@ scene.push({
             animator:play('attack', true)
         end
         if input.pressed('freeze') then
-            animator:stop()
+            animator.paused = not animator.paused
         end
         animator:update(dt)
         print(animator.current, animator.frame, animator.time, animator.playing, animator.finished)
@@ -355,9 +352,9 @@ scene.push({
 })
 ```
 
-### animator:seek(time)
+### Moving the time
 
-Moves the current animation to `time` and shows the frame there. The time is in seconds, or in ticks for an animation that counts ticks. It reports none of the events `frame`, `event` and `complete`. Use it when a character switches to another animation and keeps its step, such as when it turns around. Before the first `play`, it does nothing. A `time` that is not a number raises an argument error, and an infinite or undefined time raises `An animator seeks only to a finite time.`
+Setting `animator.time` moves the current animation and shows the frame there. It reports none of the events `frame`, `event` and `complete`. Use it when a character switches to another animation and keeps its step, such as when it turns around. Before the first `play`, it does nothing. A `time` that is not a number raises an argument error, and an infinite or undefined time raises `The time of a sprite animator is a finite number.`
 
 ```lua
 local animation2d = require('haylen.animation2d')
@@ -374,7 +371,7 @@ animator:update(0.3)
 -- The knight turns around and keeps the step it was on.
 local step = animator.time
 animator:play('walkRight')
-animator:seek(step)
+animator.time = step
 print(animator.frame)
 ```
 
@@ -1553,7 +1550,7 @@ scene.push({
 | `A frame lasts a positive number of seconds.` | Raised by `animation2d.fromFrames`, as its section explains. |
 | `An animation needs a name, a texture and at least one frame.` | Raised by `animator:add` of a sprite animator, as its section explains. |
 | `The animation "<name>" does not exist in this animator.` | Raised by `animator:animation` of a sprite animator, as its section explains. |
-| `An animator seeks only to a finite time.` | Raised by `animator:seek` of a sprite animator, as its section explains. |
+| `The time of a sprite animator is a finite number.` | Raised by the `time` of a sprite animator, as its section explains. |
 | `The animation "<name>" counts ticks, so it advances with "step".` | Raised by `animator:update` of a sprite animator, as its section explains. |
 | `An animator advances only to a finite time, so its speed and its steps are finite numbers.` | Raised by `animator:update` of a sprite animator, as its section explains. |
 | `The animation "<name>" counts seconds, so it cannot step by ticks.` | Raised by `animator:step` of a sprite animator, as its section explains. |
