@@ -2,7 +2,7 @@
 
 <!-- KANBAN:BOARD:START -->
 
-| TODO (87 tasks) | DOING (89 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (132 tasks) | DONE (587 tasks, 30 days) |
+| TODO (87 tasks) | DOING (91 tasks) | BLOCKED (5 tasks) | REVIEW (1 task) | TESTING (132 tasks) | DONE (587 tasks, 30 days) |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **[KB-832 · Todo modelo 3D ganha níveis de detalhe sozinho quando o app é compilado](#kb-832)**<br>🔴 critical · `feature` · 6/10 | **[KB-764 · O `main` compila e passa nos testes da engine no Linux, no Windows, no macOS e na web](#kb-764)**<br>🔴 critical · `bug` · 6/10 | **[KB-340 · Máquinas de lote prontas para cada plataforma: Windows, Linux com GPU e Android](#kb-340)**<br>🟠 high · `improvement` · 5/10 | **[KB-457 · Completar a publicação do Runner no iOS, no tvOS e no Android com screenshots de marketing](#kb-457)**<br>🟠 high · `task` · 6/10 | **[KB-358 · Revisão profunda da organização da engine inteira, para crescer certo](#kb-358)**<br>🔴 critical · `epic` · 10/10 | **[KB-990 · A tela não fica esticada quando o aparelho Android vira logo antes de a janela abrir](#kb-990)**<br>🟠 high · `bug` · 2/10 |
 | **[KB-955 · O que um jogador faz chega aos outros sem esperar um quadro a mais](#kb-955)**<br>🔴 critical · `bug` · 5/10 | **[KB-768 · O programa padrão do 3D compila em minutos, e uma mudança recompila só o que ela alcança](#kb-768)**<br>🔴 critical · `performance` · 8/10 | **[KB-341 · Achar a causa da parada de 90 s do quadro na abertura de um app no simulador do iOS](#kb-341)**<br>🟠 high · `bug` · 5/10 | — | **[KB-365 · Contrato de plugins v2: serviços por interface, estágios com nome e o app que troca ou tira um plugin embutido](#kb-365)**<br>🔴 critical · `refactor` · 9/10 | **[KB-965 · Com pouca memória, o app solta os programas de desenho que ninguém usa](#kb-965)**<br>🟡 medium · `performance` · 2/10 |
@@ -91,10 +91,10 @@
 | **[KB-989 · Um app escuta o som de qualquer grupo, e não só o som final](#kb-989)**<br>🟢 low · `feature` · 3/10 | **[KB-903 · Numa multidão 3D, cada pessoa desvia de quem está mais perto](#kb-903)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-197 · Partículas na GPU no nível moderno](#kb-197)**<br>🟡 medium · `feature` · 5/10 | **[KB-544 · Sample Music Streaming no CarPlay, no Android Auto e no Android Automotive OS](#kb-544)**<br>🟡 medium · `feature` · 6/10 |
 | **[KB-991 · No OpenGL ES, o tempo de GPU do último passe não conta a espera pela tela](#kb-991)**<br>🟢 low · `bug` · 2/10 | **[KB-976 · O arco do sol da ilha de mesa fica reto e liso de qualquer lado](#kb-976)**<br>🟡 medium · `bug` · 2/10 | — | — | **[KB-199 · Água](#kb-199)**<br>🟡 medium · `feature` · 5/10 | **[KB-464 · Efeitos de antialiasing 3D escritos num shader, junto do KB-462](#kb-464)**<br>🟢 low · `feature` · 3/10 |
 | **[KB-1005 · A sombra de uma caixa em forma de polígono divide a imagem com as outras](#kb-1005)**<br>🟢 low · `improvement` · 3/10 | **[KB-999 · Um caminho desenhado sob uma câmera com zoom não é refeito em cada quadro](#kb-999)**<br>🟡 medium · `improvement` · 4/10 | — | — | **[KB-200 · Terreno em haylen::terrain3d (engine/src/3d/terrain/, Lua haylen.terrain3d)](#kb-200)**<br>🟡 medium · `feature` · 7/10 | **[KB-410 · O CI guarda as fontes de cada dependência pelo seu próprio pin, e uma falha de download do GitHub não derruba um job](#kb-410)**<br>🟠 high · `improvement` · 4/10 |
-| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-201 · Vegetação e vento](#kb-201)**<br>🟡 medium · `feature` · 3/10 | **[KB-353 · Plugin de webview, que mostra páginas web e roda JavaScript dentro da app](#kb-353)**<br>🟡 medium · `feature` · 7/10 |
-| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-202 · Geração procedural 3D em haylen::procedural3d (engine/src/3d/procedural/, Lua haylen.procedural3d)](#kb-202)**<br>🟡 medium · `feature` · 7/10 | **[KB-351 · As suites de testes de tipos têm nomes legíveis no CTest](#kb-351)**<br>🟢 low · `improvement` · 2/10 |
-| — | — | — | — | **[KB-204 · Nuvens de pontos e volumes](#kb-204)**<br>🟡 medium · `feature` · 5/10 | **[KB-292 · Montar os dados de instância do renderizador 3D em lote](#kb-292)**<br>🟡 medium · `feature` · 5/10 |
-| — | — | — | — | **[KB-229 · Modelos 3D dentro de jogos 2D](#kb-229)**<br>🟡 medium · `feature` · 3/10 | **[KB-277 · Polígonos arredondados e morph entre formas](#kb-277)**<br>🟡 medium · `feature` · 8/10 |
+| — | **[KB-1008 · Um efeito de partículas sem fim que ninguém vê descansa até aparecer](#kb-1008)**<br>🟡 medium · `performance` · 4/10/10 | — | — | **[KB-201 · Vegetação e vento](#kb-201)**<br>🟡 medium · `feature` · 3/10 | **[KB-353 · Plugin de webview, que mostra páginas web e roda JavaScript dentro da app](#kb-353)**<br>🟡 medium · `feature` · 7/10 |
+| — | **[KB-1009 · Um servidor dedicado com poucos passos por segundo não anda em câmera lenta](#kb-1009)**<br>🟡 medium · `bug` · 3/10/10 | — | — | **[KB-202 · Geração procedural 3D em haylen::procedural3d (engine/src/3d/procedural/, Lua haylen.procedural3d)](#kb-202)**<br>🟡 medium · `feature` · 7/10 | **[KB-351 · As suites de testes de tipos têm nomes legíveis no CTest](#kb-351)**<br>🟢 low · `improvement` · 2/10 |
+| — | **[KB-291 · Revisão final do AGENTS.md, do KANBAN.md, do README.md, de docs, dos comentários e de todo arquivo do…](#kb-291)**<br>🟢 low · `task` · 5/10 | — | — | **[KB-204 · Nuvens de pontos e volumes](#kb-204)**<br>🟡 medium · `feature` · 5/10 | **[KB-292 · Montar os dados de instância do renderizador 3D em lote](#kb-292)**<br>🟡 medium · `feature` · 5/10 |
+| — | **[KB-774 · Texturas virtuais esparsas nas placas que têm recursos esparsos](#kb-774)**<br>🟢 low · `feature` · 8/10 | — | — | **[KB-229 · Modelos 3D dentro de jogos 2D](#kb-229)**<br>🟡 medium · `feature` · 3/10 | **[KB-277 · Polígonos arredondados e morph entre formas](#kb-277)**<br>🟡 medium · `feature` · 8/10 |
 | — | — | — | — | **[KB-231 · As outras dependências do 3D, cada uma fixada com SHA-256 na última release, com avisos desligados, sem cópia…](#kb-231)**<br>🟡 medium · `feature` · 7/10 | **[KB-276 · Desfoque progressivo](#kb-276)**<br>🟡 medium · `feature` · 8/10 |
 | — | — | — | — | **[KB-234 · O build dos apps com 3D](#kb-234)**<br>🟡 medium · `feature` · 5/10 | **[KB-271 · Os samples de cada plugin do repositório irmão de plugins testam tudo o que a engine deixa aos plugins, de…](#kb-271)**<br>🟡 medium · `feature` · 5/10 |
 | — | — | — | — | **[KB-242 · Um jogo 3D completo em samples/games/ com nome e arte próprios no estilo da família da Tiny Island levado ao…](#kb-242)**<br>🟡 medium · `feature` · 5/10 | **[KB-263 · O AGENTS.md descreve o 3D e o XR no presente](#kb-263)**<br>🟡 medium · `feature` · 5/10 |
@@ -26914,6 +26914,46 @@ Numa interface escrita em Lua com uma condição no meio, como `signedIn and ui.
 - [ ] Um filho `nil` ou `false` é deixado de fora em qualquer posição, em `children`, na parte de lista e em `replaceChildren`, com um teste.
 - [ ] A página da interface mostra o exemplo.
 
+### KB-1008
+
+- **Title:** Um efeito de partículas sem fim que ninguém vê descansa até aparecer
+- **Status:** doing
+- **Type:** performance
+- **Priority:** medium
+- **Complexity:** 4/10
+- **Parent:** [KB-905](#kb-905)
+
+#### Description
+
+O KB-905 deixa de desenhar o que está fora da tela, mas um emissor sem fim fora da vista ainda é calculado em todo quadro. Um mapa 2D com muitas tochas e fumaças paga por todas elas, também pelas que ninguém vê.
+
+#### Acceptance criteria
+
+- [ ] Cem emissores sem fim fora da vista não custam cálculo no quadro, medido antes e depois.
+- [ ] Um emissor que volta à vista já aparece em andamento, sem começar do zero na frente da pessoa.
+- [ ] Um efeito com fim continua a contar o tempo fora da vista e termina na hora certa.
+- [ ] O app escolhe por emissor que ele seja sempre calculado, em C++ e em Lua, e a página do guia diz o padrão.
+- [ ] 2D e 3D usam a mesma palavra e o mesmo padrão.
+
+### KB-1009
+
+- **Title:** Um servidor dedicado com poucos passos por segundo não anda em câmera lenta
+- **Status:** doing
+- **Type:** bug
+- **Priority:** medium
+- **Complexity:** 3/10
+- **Parent:** [KB-934](#kb-934)
+
+#### Description
+
+O servidor dedicado iniciado com menos de 8 passos por segundo (`haylen-server --tick-rate`) corta o tempo de cada quadro, então o mundo dele anda mais devagar do que o relógio. Um servidor de turnos ou de um mundo parado, que usa poucos passos para gastar pouco, fica atrás dos jogadores.
+
+#### Acceptance criteria
+
+- [ ] Um servidor a 4 passos por segundo que roda uma hora guarda uma hora de passos, provado com o relógio de teste.
+- [ ] Um servidor que ficou parado por muito tempo continua com um limite, que a página do servidor explica.
+- [ ] A página do servidor diz quais valores de `--tick-rate` valem, e um valor fora deles para com uma frase clara.
+
 <!-- KANBAN:CARDS:END -->
 
 ## Working agreements
@@ -26938,7 +26978,7 @@ Numa interface escrita em Lua com uma condição no meio, como `signedIn and ui.
 ### Board rules
 
 - **Layout:** The title `# Project Kanban` and the board open the file. Active card records follow in numeric ID order, then these agreements, then the archive as the last section.
-- **Next ID:** KB-1008. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
+- **Next ID:** KB-1010. A new card takes the larger of the highest retained ID plus one and this value. Advance it with every new card and never reuse or renumber an ID, even after the archive is cleared.
 - **Records:** Card records are the source of truth. Update the board and records together through direct Markdown edits.
 - **Cells:** One card per cell with its linked ID and title, priority, type and complexity. Unused cells hold `—`.
 - **Column counts:** Each column header shows its number of cards on the board, such as `TODO (3 tasks)`, `TODO (1 task)` or `TODO (0 tasks)`. DONE also shows the window, such as `DONE (12 tasks, 30 days)`, or only the count with `Done window: all`. Archived cards are not counted. Every edit that changes a column updates its count in the same edit.
