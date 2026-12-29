@@ -1183,7 +1183,7 @@ void muffleMusic(haylen::core::Engine& engine) {
     auto muffle = std::make_shared<haylen::audio::FilterEffect>(haylen::audio::FilterEffect::Kind::Lowpass, haylen::audio::FilterEffect::Settings{.cutoff = 600.0F});
     haylen::audio::Mixer& mixer = engine.getService<haylen::audio::Audio>().getMixer();
     mixer.addBusEffect(haylen::audio::Mixer::kMusic, muffle);
-    const haylen::audio::Mixer::BusId footsteps = mixer.addBus("footsteps", haylen::audio::Mixer::kSfx);
+    const haylen::audio::Mixer::BusId footsteps = mixer.addBus("footsteps", {.parent = haylen::audio::Mixer::kSfx});
     mixer.setBusVolume(footsteps, 0.5F);
     mixer.setSpatialization(haylen::audio::Emitter::Space::Plane, {.model = haylen::audio::Spatialization::Model::Inverse, .minDistance = 50.0F});
 }

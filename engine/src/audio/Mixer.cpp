@@ -696,20 +696,24 @@ Sound Mixer::getMusic() const {
     return isActive(state->musicVoice) ? state->findVoice(state->musicVoice)->sound : Sound{};
 }
 
-Mixer::BusId Mixer::addBus(const std::string& name, BusId parent, const core::Lifetime& owner) {
+Mixer::BusId Mixer::addBus(const std::string& name) {
+    return addBus(name, {});
+}
+
+Mixer::BusId Mixer::addBus(const std::string& name, const BusOptions& options) {
     const MixerState::Bus* const previous = state->findBus(name);
     if (name.empty() || (previous != nullptr && !previous->owner.isRetiring())) {
         throw std::invalid_argument("An audio bus needs a non-empty name that no other bus uses, not \"" + name + "\".");
     }
 
-    if (owner.isEnded()) {
+    if (options.owner.isEnded()) {
         throw std::invalid_argument("The owner of the audio bus \"" + name + "\" already ended, so the mixer cannot add it.");
     }
 
-    MixerState::Bus& bus = state->addBus(name, &state->getBus(parent), previous);
+    MixerState::Bus& bus = state->addBus(name, &state->getBus(options.parent.value_or(kMaster)), previous);
     const BusId id = bus.id;
-    bus.owner = owner;
-    bus.ending = owner.onEnd([kept = state.get(), id] { kept->removeBus(kept->getBus(id)); });
+    bus.owner = options.owner;
+    bus.ending = options.owner.onEnd([kept = state.get(), id] { kept->removeBus(kept->getBus(id)); });
     if (previous == nullptr) {
         busAdded.emit(id);
     }

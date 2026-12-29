@@ -32,8 +32,8 @@ class ThemeSoundTest : public ::testing::Test, public test::UiFixture {
         }
 
         audio::Mixer& mixer = getEngine().getService<audio::Audio>().getMixer();
-        mixer.addBus("press", audio::Mixer::kUi);
-        mixer.addBus("other", audio::Mixer::kUi);
+        mixer.addBus("press", {.parent = audio::Mixer::kUi});
+        mixer.addBus("other", {.parent = audio::Mixer::kUi});
     }
 
     // A WAV file of a steady tone that lasts the frames.

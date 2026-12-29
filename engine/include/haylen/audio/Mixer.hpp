@@ -100,6 +100,12 @@ class Mixer final {
         friend bool operator==(BusId, BusId) = default;
     };
 
+    // How a bus joins the mixer: the bus that it plays through, or `kMaster` without one, and the owner that it ends with, or none for a bus that stays until it is removed.
+    struct BusOptions {
+        std::optional<BusId> parent{};
+        core::Lifetime owner{};
+    };
+
     // The buses that every mixer starts with.
     static constexpr BusId kMaster{0};
     static constexpr BusId kMusic{1};
@@ -338,7 +344,7 @@ class Mixer final {
     void removeBusEffect(BusId bus, const Effect& effect);
     [[nodiscard]] std::vector<std::shared_ptr<Effect>> getBusEffects(BusId bus) const;
 
-    // Plays one music track at a time from its start time, crossfading from the previous track over the fade time, and returns the voice of the track, which pauses, stops, moves its cursor and takes volume and effects like any voice. Asking for the track that is already playing keeps its voice, paused or not, and only changes its volume. A track that cannot play throws and leaves the current track playing, and a track that the limit of its sound refuses returns the id of a voice that already ended and leaves it playing too.
+    // Plays one music track at a time from its start time, crossfading from the previous track over the fade time, and returns the voice of the track, which pauses, stops, moves its time and takes volume and effects like any voice. Asking for the track that is already playing keeps its voice, paused or not, and only changes its volume. A track that cannot play throws and leaves the current track playing, and a track that the limit of its sound refuses returns the id of a voice that already ended and leaves it playing too.
     VoiceId playMusic(const Sound& sound, const MusicOptions& options = kDefaultMusicOptions);
     void stopMusic(float fadeOutSeconds = 1.0F);
 
@@ -346,7 +352,8 @@ class Mixer final {
     [[nodiscard]] Sound getMusic() const;
 
     // Adds a bus under its parent until its owner ends and returns it. Throws `std::invalid_argument` for an empty name, a name that another bus has or an owner that ended. A bus may take the name of one whose owner is retiring, as during a hot reload, with its volume and its mute. Every call that takes a bus throws `std::invalid_argument` for a bus that the mixer does not have.
-    BusId addBus(const std::string& name, BusId parent = kMaster, const core::Lifetime& owner = {});
+    BusId addBus(const std::string& name, const BusOptions& options);
+    BusId addBus(const std::string& name);
 
     // Removes a bus with its effects. Its voices and the buses under it go on in its parent, and the sends and the zones that used it lose it, or all of them go to the bus that took its name. Throws `std::invalid_argument` for the buses that every mixer starts with.
     void removeBus(BusId bus);

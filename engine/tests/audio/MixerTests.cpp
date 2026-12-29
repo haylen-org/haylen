@@ -524,7 +524,7 @@ TEST_F(MixerTest, StopsAndPausesWithoutDiscontinuities) {
 }
 
 TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
-    const Mixer::BusId footsteps = mixer.addBus("footsteps", Mixer::kSfx);
+    const Mixer::BusId footsteps = mixer.addBus("footsteps", {.parent = Mixer::kSfx});
     EXPECT_EQ(mixer.getBuses().back(), footsteps);
     EXPECT_EQ(mixer.findBus("footsteps"), footsteps);
     EXPECT_FALSE(mixer.findBus("missing"));
@@ -534,7 +534,7 @@ TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
 
     EXPECT_THROW(mixer.addBus("footsteps"), std::invalid_argument);
     EXPECT_THROW(mixer.addBus(""), std::invalid_argument);
-    EXPECT_THROW(mixer.addBus("steps", Mixer::BusId{99}), std::invalid_argument);
+    EXPECT_THROW(mixer.addBus("steps", {.parent = Mixer::BusId{99}}), std::invalid_argument);
     EXPECT_THROW(mixer.play(makeTone(10), {.bus = Mixer::BusId{99}}), std::invalid_argument);
     EXPECT_THROW(mixer.play(Sound{}), std::invalid_argument);
     EXPECT_THROW(static_cast<void>(mixer.getBusVolume(Mixer::BusId{99})), std::invalid_argument);
@@ -547,8 +547,8 @@ TEST_F(MixerTest, ManagesBusesAndRejectsInvalidUse) {
 
 TEST_F(MixerTest, ABusLeavesWithItsOwnerWhileItsVoicesAndBusesGoOnInItsParent) {
     core::LifetimeSource scene;
-    const Mixer::BusId steps = mixer.addBus("steps", Mixer::kSfx, scene.getLifetime());
-    const Mixer::BusId gravel = mixer.addBus("gravel", steps);
+    const Mixer::BusId steps = mixer.addBus("steps", {.parent = Mixer::kSfx, .owner = scene.getLifetime()});
+    const Mixer::BusId gravel = mixer.addBus("gravel", {.parent = steps});
     mixer.setBusVolume(steps, 0.0F);
     const Mixer::VoiceId walk = mixer.play(makeTone(toFrames(1.0F), 0.2F), {.bus = steps, .loop = true});
     const Mixer::VoiceId run = mixer.play(makeTone(toFrames(1.0F), 0.3F), {.bus = gravel, .loop = true});
@@ -570,14 +570,14 @@ TEST_F(MixerTest, ABusLeavesWithItsOwnerWhileItsVoicesAndBusesGoOnInItsParent) {
 
 TEST_F(MixerTest, ABusOfReloadedCodeTakesWhatPlayedOnTheOneItReplaces) {
     core::LifetimeSource before;
-    const Mixer::BusId replaced = mixer.addBus("steps", Mixer::kSfx, before.getLifetime());
-    const Mixer::BusId gravel = mixer.addBus("gravel", replaced);
+    const Mixer::BusId replaced = mixer.addBus("steps", {.parent = Mixer::kSfx, .owner = before.getLifetime()});
+    const Mixer::BusId gravel = mixer.addBus("gravel", {.parent = replaced});
     mixer.setBusVolume(replaced, 0.5F);
     const Mixer::VoiceId run = mixer.play(makeTone(toFrames(1.0F), 0.4F), {.bus = gravel, .loop = true});
     EXPECT_THROW(mixer.addBus("steps"), std::invalid_argument);
 
     before.setRetiring(true);
-    const Mixer::BusId steps = mixer.addBus("steps", Mixer::kUi);
+    const Mixer::BusId steps = mixer.addBus("steps", {.parent = Mixer::kUi});
     EXPECT_EQ(mixer.findBus("steps"), steps);
     before.end();
     EXPECT_EQ(mixer.getVoiceBus(run), gravel);

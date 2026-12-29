@@ -310,7 +310,7 @@ Mixer::BusId MixerService::requireBus(HaylenHandle bus) const {
 HaylenHandle MixerService::addBus(const MixerClient::BusOptions& options, HaylenOwner owner) {
     const Mixer::BusId parent = requireBus(options.parent);
     const core::Lifetime lifetime = owners->toLifetime(owner);
-    return MixerValues::fromBus(refuseInvalid([&] { return getMixer().addBus(std::string(options.name), parent, lifetime); }));
+    return MixerValues::fromBus(refuseInvalid([&] { return getMixer().addBus(std::string(options.name), {.parent = parent, .owner = lifetime}); }));
 }
 
 void MixerService::removeBus(HaylenHandle bus) {
