@@ -65,7 +65,8 @@ class WebBackendTest:
         assert config["splash"] == {"logo": "splash.svg", "background": "rgba(0, 0, 0, 1.000)"}
         with zipfile.ZipFile(project / "app.zip") as archive:
             assert "plugins/banner/plugin.json" in archive.namelist()
-        assert "haylen_add_app(haylen LUA CONTENT" in (project / WebProject.RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
+        # The page hands the runtime the zipped package, so the runtime preloads no second copy of it.
+        assert "haylen_add_app(haylen LUA)" in (project / WebProject.RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
 
     def test_the_page_loads_the_app_groups_of_the_storage(self, fixture: DesktopFixture):
         app = fixture.app({"storage": {"appGroups": ["group.com.example.notes"]}}, "notes")
@@ -106,7 +107,7 @@ class WebBackendTest:
         project = WebBackend(fixture.context).prepare(product, folders).project
         cmake = (project / WebProject.RUNTIME / "CMakeLists.txt").read_text(encoding="utf-8")
         assert f"set(haylen_DIR [[{product.primary.sdk.file('cmake').as_posix()}]])" in cmake
-        assert f"haylen_add_app(haylen CPP SOURCES [[{(app / 'src' / 'App.cpp').as_posix()}]] CONTENT [[{folders.package.as_posix()}]])" in cmake
+        assert f"haylen_add_app(haylen CPP SOURCES [[{(app / 'src' / 'App.cpp').as_posix()}]])" in cmake
         assert (project / "app.zip").is_file()
 
     def test_a_debug_site_links_the_runtime_of_the_app_and_records_the_sizes_of_its_downloads(self, fixture: DesktopFixture):

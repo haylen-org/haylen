@@ -161,7 +161,7 @@ The plugin adds a backend of 2D navigation through the [plugin contract](../core
 The file `engine/cmake/haylen-app.cmake` defines the function that builds the binary of an app for the platform of the build, Lua or C++, against the engine of an installed SDK or of a source tree. The generated projects of the desktop, Android and web backends build their apps with it.
 
 ```cmake
-haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] [PLUGINS <ids>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
+haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] [PLUGINS <ids>...] [CONTENT <folder>] [BOOTSTRAP <file>] [WEB_SHELL <file>])
 ```
 
 | Argument | Meaning |
@@ -174,7 +174,7 @@ haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>..
 | `SERVER` | The app builds as a [dedicated server](../network/dedicated-server.md), a console program that links `haylen::server` instead of `haylen::runtime` and plays the app at a fixed tick rate without a window, a GPU or an audio device. Only the engine of the desktops holds the server, so the configure stops with a sentence that says so on any other platform. |
 | `SOURCES` | The source files of a C++ app, such as its application and the native handlers of the platform bridge. |
 | `PLUGINS` | The ids of the [optional built-in plugins](../core/plugins.md#optional-built-in-plugins) that the app links, or none, from which the function writes the lists that the engine asks of a program, as [the plugins of an app](#the-plugins-of-an-app) explains. |
-| `CONTENT` | The folder that the app ships: the staged package of a Debug build, which holds `haylen.json`, `source/`, `content/` and the `plugin.json`, `source/` and `content/` of every plugin, or the protected release of a Release build. The tooling prepares it, and a project that builds the app itself stages it next to its build, as `samples/cpp/embedding` does. |
+| `CONTENT` | The folder that the app ships: the staged package of a Debug build, which holds `haylen.json`, `source/`, `content/` and the `plugin.json`, `source/` and `content/` of every plugin, or the protected release of a Release build. The tooling prepares it, and a project that builds the app itself stages it next to its build, as `samples/cpp/embedding` does. Every app needs it, besides a Debug build for the web whose page hands over the package, such as through `Module.haylen.packageData`. |
 | `BOOTSTRAP` | The bootstrap source that the content tool writes for a protected release, which the binary compiles in to open the release. It makes the build a release build without symbols, as [protected releases](#protected-releases) describes. |
 | `WEB_SHELL` | The HTML shell of the browser build. The default is `engine/platform/web/shell.html`, whose splash, the splash of the engine in `haylen-splash.css` and `haylen-splash.js`, shows the engine logo, a progress bar and the loading text with its percentage. A copy of it with other values of the variables of the splash in a style after the link of `haylen-splash.css` restyles the splash, as the [build guide](build.md#files-of-a-web-build) describes. |
 
@@ -189,7 +189,7 @@ Xcode builds the apps of macOS, iOS, tvOS, visionOS and Mac Catalyst from the Ap
 | Platform | What the build makes | Where the runtime opens the content |
 | --- | --- | --- |
 | Windows, Linux, macOS | An executable in `bin/<target>/` of the build tree. After every build, `bin/<target>/app` links to the staged package of a Debug build, as a junction on Windows and a symbolic link elsewhere, so files that the tooling stages again show up without a build, and holds a copy of the protected release of a Release build, which every build replaces once the release changed. Windows builds are apps of the Windows subsystem, and the debugger of Visual Studio starts in their folder. | `app/` next to the executable. |
-| Web | The page `<target>.html` with the shell. A Debug build preloads the package at `/app` with `--preload-file` into `<target>.data`, and a release build copies its release into `app/` next to the page, whose page downloads the manifests and the app domain before the app starts and streams the rest by range into the [content store of the browser](../content/content.md#the-web). | `/app` in the virtual file system, unless the page hands over another package. |
+| Web | The page `<target>.html` with the shell. A Debug build with `CONTENT` preloads the package at `/app` with `--preload-file` into `<target>.data`, one without it downloads only the package that the page hands over, and a release build copies its release into `app/` next to the page, whose page downloads the manifests and the app domain before the app starts and streams the rest by range into the [content store of the browser](../content/content.md#the-web). | `/app` in the virtual file system, unless the page hands over another package. |
 | Android | The shared library `bin/<target>/lib<target>.so`, which `HaylenActivity` loads. The Gradle project of the app takes the content into the APK assets. | The folder `app/` of the APK assets. |
 | A port | What the function that `APP_FUNCTION` of the [port](../platform/ports.md) names builds, from the sources, the libraries and the content of the app. | Where the runtime of the port opens it. |
 

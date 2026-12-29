@@ -221,13 +221,13 @@ function(haylen_harden_release target)
 endfunction()
 
 # Builds the binary of an app:
-#   haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] [PLUGINS <ids>...] CONTENT <folder> [BOOTSTRAP <file>] [WEB_SHELL <file>])
+#   haylen_add_app(<target> LUA|CPP [WITH_LUA] [CONSOLE] [SERVER] [SOURCES <files>...] [PLUGINS <ids>...] [CONTENT <folder>] [BOOTSTRAP <file>] [WEB_SHELL <file>])
 # - `LUA` links the Lua player of `haylen::player`, which defines the app, and `CPP` compiles the `SOURCES`, which define `haylen::core::Application::create` and `configureProcess`.
 # - `WITH_LUA` links the Lua layer of `haylen::lua` into a C++ app whose application runs Lua, and a C++ app without it holds nothing of Lua.
 # - `CONSOLE` builds a Windows app in the console subsystem, which opens a console with the app, and the other systems ignore it.
 # - `SERVER` builds the app as a dedicated server of the desktops, a console program that links the server of `haylen::server` instead of the runtime and plays the app without a window, a GPU or an audio device.
 # - `PLUGINS` names the optional built-in plugins that the app links by their ids, such as `haylen.physics2d`, or none, and the function writes the lists that the engine asks of the program of an app from them. An app without the option defines `AppPlugins::getEntries`, `AppPlugins::getBuiltIns`, `AppNativeLibraries::add` and, when it runs Lua, `AppModules::getEntries` itself, as one with plugins or native libraries of its own does.
-# - `CONTENT` is the folder that the app ships, the staged package of a Debug build or the protected release of a Release build.
+# - `CONTENT` is the folder that the app ships, the staged package of a Debug build or the protected release of a Release build. Every app needs it, besides a Debug build for the web whose page hands over the package.
 # - `BOOTSTRAP` is the bootstrap source that the content tool writes for a protected release, which the binary compiles in and which makes the build a release build without symbols.
 # - `WEB_SHELL` is the page of a web app, by default the shell of the engine.
 # On desktops the app is an executable with its content in the folder `app` next to it, on Android the shared library that the activity loads while Gradle takes the content into the assets, and on the web a page that preloads its package or, for a release, streams it from the folder `app` next to it. A port builds the app with the function that `APP_FUNCTION` of its `haylen_port` names.
@@ -260,11 +260,14 @@ function(haylen_add_app target)
   if(arg_CPP AND NOT arg_SOURCES)
     message(FATAL_ERROR "The C++ app \"${target}\" needs \"SOURCES\" that define \"haylen::core::Application::create\" and \"configureProcess\".")
   endif()
-  if(NOT arg_CONTENT)
-    message(FATAL_ERROR "The app \"${target}\" needs \"CONTENT\", the folder of the staged package or of the protected release that it ships.")
+  if(NOT arg_CONTENT AND (NOT EMSCRIPTEN OR arg_BOOTSTRAP))
+    message(FATAL_ERROR "The app \"${target}\" needs \"CONTENT\", the folder of the staged package or of the protected release that it ships. Only a web app whose page hands over the package leaves it out.")
   endif()
-  get_filename_component(content "${arg_CONTENT}" ABSOLUTE)
-  if(NOT IS_DIRECTORY "${content}")
+  set(content "")
+  if(arg_CONTENT)
+    get_filename_component(content "${arg_CONTENT}" ABSOLUTE)
+  endif()
+  if(content AND NOT IS_DIRECTORY "${content}")
     message(FATAL_ERROR "The \"CONTENT\" of the app \"${target}\" names \"${content}\", which is no folder. Prepare the app first, which stages its content.")
   endif()
   # The paths of the app count from the folder of its project, as its sources do.
@@ -281,7 +284,7 @@ function(haylen_add_app target)
   if(release AND NOT EXISTS "${content}/app.hmanifest")
     message(FATAL_ERROR "The app \"${target}\" has a \"BOOTSTRAP\", and its \"CONTENT\" \"${content}\" is no protected release, since it holds no \"app.hmanifest\". Name the folder of the release that the content tool wrote with the bootstrap.")
   endif()
-  if(NOT release AND EXISTS "${content}/app.hmanifest")
+  if(content AND NOT release AND EXISTS "${content}/app.hmanifest")
     message(FATAL_ERROR "The \"CONTENT\" of the app \"${target}\" names the protected release \"${content}\", which only a binary with its bootstrap opens. Name the bootstrap that the content tool wrote with the release in \"BOOTSTRAP\".")
   endif()
   set(shell "")
@@ -383,12 +386,14 @@ function(haylen_add_app target)
     # The page of a release downloads its manifests and its app domain before the app starts and streams the rest from the folder `app` next to it.
     haylen_place_content(${target} "${content}" "$<TARGET_FILE_DIR:${target}>/app" ON)
   elseif(EMSCRIPTEN)
-    # The link preloads the package into the page, so a change to a file of the package links the page again.
-    target_link_options(${target} PRIVATE "--preload-file=${content}@/app")
-    file(GLOB_RECURSE package_files CONFIGURE_DEPENDS "${content}/*")
-    set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${package_files})
-    if(shaders)
-      haylen_preload_shaders(${target} "${content}" "${shaders}")
+    # The link preloads the package into the page, so a change to a file of the package links the page again. Without content, the page hands the package over itself.
+    if(content)
+      target_link_options(${target} PRIVATE "--preload-file=${content}@/app")
+      file(GLOB_RECURSE package_files CONFIGURE_DEPENDS "${content}/*")
+      set_property(TARGET ${target} APPEND PROPERTY LINK_DEPENDS ${package_files})
+      if(shaders)
+        haylen_preload_shaders(${target} "${content}" "${shaders}")
+      endif()
     endif()
   elseif(NOT ANDROID)
     if(shaders)

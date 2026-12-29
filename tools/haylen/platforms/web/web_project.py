@@ -299,7 +299,8 @@ class WebProject:
         return placed | {relative: (content, None) for relative, content in ProductLicenses.files(self.product).items()}
 
     def cmake(self) -> str:
-        """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK with the engine parts and the libraries of the plugins."""
+        """Writes the CMake project of the runtime of the page, the target `haylen` that `haylen_add_app` builds against the web SDK with the engine parts and the libraries of the plugins. The runtime of a Debug build brings no content, since the loader of the page hands it the zipped package."""
+        content = CMakeApp.text(self.content.as_posix()) if self.content is not None else None
         sdk = self.product.primary.sdk.file("cmake")
         bootstrap = f'"${{CMAKE_CURRENT_LIST_DIR}}/{ReleaseTool.BOOTSTRAP_FILE}"' if self.bootstrap is not None else None
         lists = f'"${{CMAKE_CURRENT_LIST_DIR}}/{EnginePartList.FILE}" "${{CMAKE_CURRENT_LIST_DIR}}/{LinkedLibraryList.FILE}"'
@@ -310,7 +311,7 @@ class WebProject:
             "",
             f"set(haylen_DIR {CMakeApp.text(sdk.as_posix())})",
             "find_package(haylen CONFIG REQUIRED)",
-            *CMakeApp.lines(self.product.app, "haylen", CMakeApp.text(self.content.as_posix()), bootstrap, lists, {self.product.primary.target.architecture: self.product.primary.engine_parts}),
+            *CMakeApp.lines(self.product.app, "haylen", content, bootstrap, lists, {self.product.primary.target.architecture: self.product.primary.engine_parts}),
             *(f"target_link_libraries(haylen PRIVATE {CMakeApp.text(library.source.as_posix())})" for library in ProductContributions.libraries(self.product.primary)),
         ]
         return "\n".join([*lines, ""])

@@ -32,7 +32,7 @@ class CMakeApp:
     def lines(
         app: AppManifest,
         target: str,
-        content: str,
+        content: str | None,
         bootstrap: str | None,
         lists: str,
         parts: Mapping[str, tuple[EnginePart, ...]],
@@ -42,7 +42,7 @@ class CMakeApp:
         console: bool = False,
         server: bool = False,
     ) -> list[str]:
-        """The call of `haylen_add_app` for a target, with `content`, `bootstrap` and the generated `lists` of the engine parts and of the native libraries that the app links statically as CMake expressions, the console subsystem of Windows when `console` asks for it, the dedicated server of the desktops when `server` asks for it, the include folders and definitions of a C++ app, and the engine parts that the app links. The engine parts come by architecture: a tree that builds one architecture names one, and a tree that builds several, such as the external native build of Android, names the CMake expression of its architecture in `architecture`, which picks the prebuilt library of each one. Prebuilt parts link their library of `kind`."""
+        """The call of `haylen_add_app` for a target, with `content`, which is none for a page that hands over its package, `bootstrap` and the generated `lists` of the engine parts and of the native libraries that the app links statically as CMake expressions, the console subsystem of Windows when `console` asks for it, the dedicated server of the desktops when `server` asks for it, the include folders and definitions of a C++ app, and the engine parts that the app links. The engine parts come by architecture: a tree that builds one architecture names one, and a tree that builds several, such as the external native build of Android, names the CMake expression of its architecture in `architecture`, which picks the prebuilt library of each one. Prebuilt parts link their library of `kind`."""
         app_lines = CMakeApp.app_lines(app, target, content, bootstrap, lists, console, server)
         primary = next(iter(parts.values()))
         # The lists of the app of a language runtime are its sources, since they define its application.
@@ -88,17 +88,18 @@ class CMakeApp:
         return lines
 
     @staticmethod
-    def app_lines(app: AppManifest, target: str, content: str, bootstrap: str | None, lists: str, console: bool, server: bool) -> list[str]:
+    def app_lines(app: AppManifest, target: str, content: str | None, bootstrap: str | None, lists: str, console: bool, server: bool) -> list[str]:
         """The call of `haylen_add_app` with the kind of the app: the Lua player for a Lua app, the sources of a C++ app, and for the app of a language runtime the generated `lists`, whose plugin list defines its application, so its binary links no Lua."""
-        release = f" BOOTSTRAP {bootstrap}" if bootstrap is not None else ""
+        shipped = f" CONTENT {content}" if content is not None else ""
+        shipped += f" BOOTSTRAP {bootstrap}" if bootstrap is not None else ""
         subsystem = " CONSOLE" if console else ""
         subsystem += " SERVER" if server else ""
         # The binary names the folder of the app as `app/`, which `haylen_add_app` maps.
         folder = f"set(HAYLEN_APP_SOURCE_DIR {CMakeApp.text(app.folder.as_posix())})"
         if app.runtime is not None:
-            return [folder, f"haylen_add_app({target} CPP{subsystem} SOURCES {lists} CONTENT {content}{release})"]
+            return [folder, f"haylen_add_app({target} CPP{subsystem} SOURCES {lists}{shipped})"]
         if app.kind is AppKind.LUA:
-            return [folder, f"haylen_add_app({target} LUA{subsystem} CONTENT {content}{release})"]
+            return [folder, f"haylen_add_app({target} LUA{subsystem}{shipped})"]
 
         cpp = app.cpp
         files = cpp.files()
@@ -111,7 +112,7 @@ class CMakeApp:
             )
         sources = " ".join(CMakeApp.text(file.as_posix()) for file in files)
         lua = " WITH_LUA" if cpp.lua else ""
-        lines = [folder, f"haylen_add_app({target} CPP{lua}{subsystem} SOURCES {sources} CONTENT {content}{release})"]
+        lines = [folder, f"haylen_add_app({target} CPP{lua}{subsystem} SOURCES {sources}{shipped})"]
         if cpp.include_directories:
             lines.append(f"target_include_directories({target} PRIVATE {' '.join(CMakeApp.text(path.as_posix()) for path in cpp.include_directories)})")
         if cpp.definitions:

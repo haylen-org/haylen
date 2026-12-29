@@ -83,7 +83,7 @@ class WebBackend(PlatformBackend):
         return EnvironmentReport(tools=(BuildTools.CMAKE.status(self.context.process), BuildTools.NINJA.status(self.context.process)), problems=())
 
     def prepare(self, product: ResolvedProduct, folders: ProductFolders) -> PreparedProject:
-        """Generates the site project, after the staged package in Debug, or the protected release with its bootstrap in Release, which the content tool builds every time, since the keys of the app are no input of the preparation."""
+        """Generates the site project, with the zipped package in Debug, or after the protected release with its bootstrap in Release, which the content tool builds every time, since the keys of the app are no input of the preparation."""
         ToolchainRequirements.check(product.primary, WebContributions.toolchain())
         preparation = Preparation(self.context, product, folders, WebBackend.NAME, WebBackend.VERSION, WebProject.TEMPLATE)
         release = product.configuration is Configuration.RELEASE
@@ -93,10 +93,8 @@ class WebBackend(PlatformBackend):
             releases = ReleaseTool.of(self.context, product)
             content = releases.build(ReleasePackage.of(product), WebPlatform.RELEASE_PROFILE, product.request.previous_release).shipped
             bootstrap = releases.bootstrap_source(product.app, WebPlatform.RELEASE_PROFILE)
-        elif preparation.is_current() and folders.package.is_dir():
+        elif preparation.is_current():
             return preparation.unchanged(folders.project)
-        else:
-            content = product.package.stage(folders.package)
 
         tree = GeneratedTree(folders.project)
         WebProject(product, content, bootstrap, WebIcon.files(self.context, product)).write(tree)
