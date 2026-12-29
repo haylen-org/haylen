@@ -11,6 +11,7 @@
 #import "runtime/apple/NativeViews.hpp"
 #import "runtime/apple/Plugins.hpp"
 #include "runtime/sdl/Runtime.hpp"
+#import "runtime/apple/HaylenMetalLayerView.h"
 #import "runtime/sdl/apple/HaylenFramePacer.h"
 
 #if TARGET_OS_OSX
@@ -64,9 +65,15 @@ class Application final {
     void prepareWindow(const core::AppConfig& config);
     void finishLaunching(Runtime& runtime);
 
+    // Lays a new Metal layer under everything else that covers the app, over the one of the view of SDL, which shows nothing from then on, or returns null while the layer of the window still offers drawables.
+    [[nodiscard]] void* renewMetalLayer(SDL_MetalView view);
+
     std::shared_ptr<platform::apple::Accessibility> accessibility;
     std::shared_ptr<platform::apple::NativeViews> nativeViews;
     std::shared_ptr<platform::apple::Plugins> plugins;
+
+    // The view of the layer that took the place of the one of SDL.
+    HaylenMetalLayerView* renewed = nil;
 
     // The source of the frames, which lives as long as the process, since the scenes of UIKit follow it before and after the runtime plays.
     HaylenFramePacer* pacer = [HaylenFramePacer new];

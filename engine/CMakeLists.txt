@@ -2957,7 +2957,7 @@ elseif(APPLE)
     src/runtime/apple/HaylenFieldEditor.mm
     src/runtime/apple/HaylenFileDrop.mm
     src/runtime/apple/HaylenFormFields.mm
-    src/runtime/apple/HaylenNativeOverlayView.mm
+    src/runtime/apple/HaylenMetalLayerView.mm
     src/runtime/apple/HaylenNativeViewDrag.mm
     src/runtime/apple/HaylenNativeViewHost.mm
     src/runtime/apple/HaylenNativeViewSentinel.mm

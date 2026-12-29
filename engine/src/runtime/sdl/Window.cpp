@@ -92,6 +92,7 @@ void Window::close() noexcept {
     if (metalView != nullptr) {
         SDL_Metal_DestroyView(metalView);
         metalView = nullptr;
+        metalLayer = nullptr;
     }
 
     SDL_DestroyWindow(window);
@@ -135,6 +136,12 @@ void Window::renewGlContext() {
     gl.reset();
     gl = std::make_unique<GlContext>(window);
 #endif
+}
+
+void Window::renewMetalLayer(const std::function<void*(SDL_MetalView view)>& renew) {
+    if (void* const layer = renew(metalView)) {
+        metalLayer = layer;
+    }
 }
 
 // The window always takes every pixel of its display, so its pixels per point are the scale of the display, and the drawable shrinks from there to the cap, with the scales after it. SDL measures the scales from the size of the window, so a window without pixels, such as a canvas that its page hides, keeps the scales it last had until it has pixels again.
@@ -368,6 +375,10 @@ NativeHandlesClient::Handles Window::describeHandles() const {
 gpu::Surface Window::getNativeSurface() const {
     if (gl != nullptr) {
         return {.kind = gpu::SurfaceKind::Gl, .gl = gl.get()};
+    }
+
+    if (metalLayer != nullptr) {
+        return {.kind = gpu::SurfaceKind::MetalLayer, .layer = metalLayer};
     }
 
     return describe(window, metalView);

@@ -33,8 +33,10 @@ using haylen::platform::NativeWindow;
     int hiddenRate;
     BOOL hidden;
     BOOL running;
-    // Whether the device paces the window now, which then stops when the pacer changes how it paces.
+    // Whether the device paces the window now, which then stops when the pacer changes how it paces, and the seconds that the display went on for since its last frame.
     BOOL devicePaces;
+    double quietSeconds;
+    BOOL layerQuiet;
     // Whether a frame came that the runtime has not taken yet, and whether the event that wakes the main callbacks waits in the queue of SDL, so a frame that comes before the runtime received it adds no other.
     BOOL frameDue;
     BOOL wakePending;
@@ -86,6 +88,12 @@ using haylen::platform::NativeWindow;
     const BOOL due = frameDue;
     frameDue = NO;
     return due;
+}
+
+- (BOOL)takeQuietLayer {
+    const BOOL quiet = layerQuiet;
+    layerQuiet = NO;
+    return quiet;
 }
 
 - (void)stop {
@@ -140,22 +148,47 @@ using haylen::platform::NativeWindow;
     }
 #endif
 
-    const int maximum = [self maximumRate];
-    const int preferred = rate > 0 && maximum > 0 ? std::min(rate, maximum) : std::max(rate, maximum);
     __weak HaylenFramePacer* weakSelf = self;
-    devicePaces = device != nullptr && device->paceWindow(preferred, [weakSelf] { [weakSelf arrive]; }) ? YES : NO;
+    devicePaces = device != nullptr && device->paceWindow([self preferredRate], [weakSelf] { [weakSelf arrive]; }) ? YES : NO;
     if (devicePaces) {
+        constexpr int kWatchRate = 10;
+        quietSeconds = 0.0;
+        [self openDisplayLink:@selector(watch:) atRate:kWatchRate];
         return;
     }
 
+    [self openDisplayLink:@selector(refresh:) atRate:[self preferredRate]];
+}
+
+- (int)preferredRate {
+    const int maximum = [self maximumRate];
+    return rate > 0 && maximum > 0 ? std::min(rate, maximum) : std::max(rate, maximum);
+}
+
+- (void)openDisplayLink:(SEL)selector atRate:(int)asked {
 #if TARGET_OS_OSX
-    displayLink = [screen displayLinkWithTarget:self selector:@selector(refresh:)];
+    displayLink = [screen displayLinkWithTarget:self selector:selector];
 #else
-    displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(refresh:)];
+    displayLink = [CADisplayLink displayLinkWithTarget:self selector:selector];
 #endif
-    const auto range = static_cast<float>(preferred);
-    displayLink.preferredFrameRateRange = preferred > 0 ? CAFrameRateRangeMake(range, range, range) : CAFrameRateRangeDefault;
+    const auto range = static_cast<float>(asked);
+    displayLink.preferredFrameRateRange = asked > 0 ? CAFrameRateRangeMake(range, range, range) : CAFrameRateRangeDefault;
     [displayLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+}
+
+// A layer whose drawables the system keeps offers no frame, so an app that only waited for them would stand still without a word. The frames then come from a display link of the pacer, and the device finds in them that the layer gives nothing. This display link stops with the display and with an app in the background, as the one of the device does, so only a layer that stays quiet while the display goes on counts, by the refreshes that the display made and not by the time that passed.
+- (void)watch:(CADisplayLink*)sender {
+    constexpr double kQuietLimit = 2.0;
+    quietSeconds += sender.targetTimestamp - sender.timestamp;
+    if (quietSeconds < kQuietLimit) {
+        return;
+    }
+
+    static_cast<void>(device->paceWindow(0, {}));
+    devicePaces = NO;
+    layerQuiet = YES;
+    [displayLink invalidate];
+    [self openDisplayLink:@selector(refresh:) atRate:[self preferredRate]];
 }
 
 - (void)invalidate {
@@ -191,6 +224,7 @@ using haylen::platform::NativeWindow;
 
 // An event that SDL cannot queue leaves the wake to the next frame. During a live resize SDL runs the main callbacks from a timer of its own, which hands out the next size of the window before the frame, and the drawable that came with the frame has the size before it and draws nothing. So the frame plays right as it comes, while its drawable fits the window that the app knows, and the timer goes on handing out the events.
 - (void)arrive {
+    quietSeconds = 0.0;
     frameDue = YES;
     if ([self isInLiveResize]) {
         playFrame();

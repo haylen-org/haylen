@@ -3,11 +3,13 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <type_traits>
 
 #include "gpu/RetireQueue.hpp"
+#include "haylen/gpu/Device.hpp"
 #include "haylen/gpu/Surface.hpp"
 
 namespace haylen::gpu::metal {
@@ -79,6 +81,11 @@ class Swapchain final {
     // Takes the drawable that the swapchain pass of the frame draws into, which the commit of the frame presents. It fails where `prepare` takes none.
     [[nodiscard]] bool acquire();
 
+    // Whether the layer gave no drawable for the limit of a silent GPU, as one does whose drawables the system never gives back.
+    [[nodiscard]] bool isWithheld() const noexcept {
+        return withheld >= gpu::Device::kSilenceLimit;
+    }
+
     [[nodiscard]] id<CAMetalDrawable> getDrawable() const noexcept {
         return drawable;
     }
@@ -123,6 +130,9 @@ class Swapchain final {
 
     // Whether a pass of the frame that records drew the drawable.
     bool drawn = false;
+
+    // How long the waits for a drawable took since the layer gave the last one.
+    std::chrono::steady_clock::duration withheld{};
 
     // The display link that paces the window, its delegate, which the display link holds weakly, and what the pacing asked for. A call of the function holds it too, since the frame that it plays may pace the window anew or end the device.
     id link = nil;

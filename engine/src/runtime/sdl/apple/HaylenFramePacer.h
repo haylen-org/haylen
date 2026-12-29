@@ -18,6 +18,9 @@ class Device;
 - (void)followScreen;
 - (void)receiveWake;
 - (BOOL)takeFrame;
+
+// Whether the layer of the window stopped offering drawables since the last call, although the display went on.
+- (BOOL)takeQuietLayer;
 - (void)stop;
 
 @end

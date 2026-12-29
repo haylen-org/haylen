@@ -15,7 +15,7 @@
 #include "haylen/platform/NativeViewsClient.hpp"
 #include "haylen/platform/NativeViewsProvider.hpp"
 #import "haylen/platform/apple/HaylenViews.h"
-#import "runtime/apple/HaylenNativeOverlayView.h"
+#import "runtime/apple/HaylenMetalLayerView.h"
 #import "runtime/apple/HaylenNativeViewHost.h"
 #import "runtime/apple/HaylenNativeViewsLayer.h"
 
@@ -105,7 +105,7 @@ class NativeViews final : public NativeViewsProvider {
     // One overlay, a Metal layer right over the view of its layer.
     class HostOverlay final : public NativeOverlayProvider {
       public:
-        HostOverlay(NativeViews& owner, HaylenNativeViewsLayer* holder, HaylenNativeOverlayView* value);
+        HostOverlay(NativeViews& owner, HaylenNativeViewsLayer* holder, HaylenMetalLayerView* value);
         ~HostOverlay() override;
 
         HostOverlay(const HostOverlay&) = delete;
@@ -118,7 +118,7 @@ class NativeViews final : public NativeViewsProvider {
       private:
         NativeViews& views;
         HaylenNativeViewsLayer* layer;
-        HaylenNativeOverlayView* view;
+        HaylenMetalLayerView* view;
         std::int32_t width = 1;
         std::int32_t height = 1;
     };

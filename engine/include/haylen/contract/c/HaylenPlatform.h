@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f98ea3026e56b2b1a98408ad5ebd4f793cfdb5f22da99bb0ba5b9e11f797dfc9`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `e205042a5de8915bdd6dc5124979bd5ec914593d317cfd01893da4f26ad8e328`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -2429,7 +2429,7 @@ typedef struct HaylenPlatformWindowTable {
     HaylenResult (*getSurface)(void* self, HaylenPlatformGpuSurface* result, HaylenError* error);
     // Returns whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost.
     bool (*isContextLost)(void* self);
-    // Readies a new context of OpenGL, OpenGL ES or WebGL2 for the device that replaces a lost one, since a lost context takes no more commands: a new context on a desktop and on Android, and on a page the one context of the canvas, which the browser restored. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context.
+    // Readies what the device that replaces a lost one draws through: a new context of OpenGL or OpenGL ES on a desktop and on Android, since a lost context takes no more commands, on a page the one context of the canvas, which the browser restored, and a new layer for Metal once the one before offers no images any more, since the system may never give them back. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context.
     HaylenResult (*renewContext)(void* self, HaylenError* error);
     // Closes what the window opened for its graphics API, after a device of that API failed to start, so the engine opens it for the next API.
     void (*closeSurface)(void* self);

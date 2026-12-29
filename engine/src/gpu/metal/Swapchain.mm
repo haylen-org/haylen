@@ -2,6 +2,8 @@
 
 #import <QuartzCore/CAMetalDisplayLink.h>
 
+#include <algorithm>
+#include <chrono>
 #include <format>
 #include <stdexcept>
 #include <utility>
@@ -180,9 +182,14 @@ void Swapchain::prepare() {
         layer.drawableSize = size;
     }
 
+    // A layer gives up on a drawable after a second, so the time in which something stops the process counts as one second at most.
+    constexpr std::chrono::seconds kLongestWait{1};
+    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     @autoreleasepool {
         drawable = [layer nextDrawable];
     }
+
+    withheld = drawable != nil ? std::chrono::steady_clock::duration::zero() : withheld + std::min<std::chrono::steady_clock::duration>(std::chrono::steady_clock::now() - start, kLongestWait);
 }
 
 // The attachments follow the drawable of the frame, also one that the display link offered.

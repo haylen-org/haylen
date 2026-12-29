@@ -53,6 +53,9 @@ class Window final : public platform::NativeWindow {
     // Readies the context of OpenGL, OpenGL ES or WebGL2 that the GPU lost for the device that replaces the lost one: a new context on a desktop, and on a page the one context of the canvas, which the browser restored. Windows of the other graphics APIs keep what they have.
     void renewGlContext();
 
+    // Draws into the Metal layer that the platform puts in the place of the one before, or goes on with that one where it puts none.
+    void renewMetalLayer(const std::function<void*(SDL_MetalView view)>& renew);
+
     // Reads the size of the window and the scale again once SDL reported that they changed, and sizes the drawable after them and the pixel density cap, for the services that read them on other threads.
     void refresh() noexcept;
 
@@ -116,6 +119,9 @@ class Window final : public platform::NativeWindow {
     SDL_Window* window = nullptr;
     gpu::Api api = gpu::Api::None;
     SDL_MetalView metalView = nullptr;
+
+    // The Metal layer that took the place of the one of the view, or null while the window draws into that one.
+    void* metalLayer = nullptr;
     std::unique_ptr<GlContext> gl;
     int sampleCount = 1;
     bool vsync = true;

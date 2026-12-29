@@ -60,7 +60,7 @@ bool WindowService::isContextLost() noexcept {
 }
 
 void WindowService::renewContext() {
-    Runtime::find()->renewGlContext();
+    Runtime::find()->renewContext();
 }
 
 void WindowService::closeSurface() noexcept {

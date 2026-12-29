@@ -261,6 +261,9 @@ struct Device::Native {
     // Waits until the GPU finished the frame that used the slot of the next one before, unless the device is lost. A GPU that finishes nothing within the limit loses the device.
     void waitForSlot();
 
+    // Loses the device for a reason that the log tells, unless it is lost already.
+    void lose(std::string reason);
+
     // Lets go of the objects of a device that went away once the GPU finished its last frame, on the main thread, where the device lived.
     static void releaseAbandoned(const std::shared_ptr<Signals>& state);
     static void complete(Signals& state, id<MTLCommandBuffer> commands, std::uint64_t frame);
@@ -579,12 +582,18 @@ void Device::Native::complete(Signals& state, id<MTLCommandBuffer> commands, std
 
 void Device::Native::waitForSlot() {
     const bool waits = frameNumber > kFramesInFlight && !signals->lost;
-    if (!waits || signals->frames.wait(frameNumber - kFramesInFlight) || signals->lost.exchange(true)) {
+    if (waits && !signals->frames.wait(frameNumber - kFramesInFlight)) {
+        lose(GpuWait::describeSilence());
+    }
+}
+
+void Device::Native::lose(std::string reason) {
+    if (signals->lost.exchange(true)) {
         return;
     }
 
     const std::scoped_lock lock(signals->mutex);
-    signals->errors.push_back(GpuWait::describeSilence());
+    signals->errors.push_back(std::move(reason));
 }
 
 void Device::Native::releaseAbandoned(const std::shared_ptr<Signals>& state) {
@@ -2060,6 +2069,10 @@ void Device::beginSwapchainPass(const PassDesc& desc) {
     native->pendingSurface = desc.surface;
 
     if (!chain.acquire()) {
+        if (chain.isWithheld()) {
+            native->lose(std::format("The system gave the app no image of the screen to draw into for {} seconds, so the app goes on with a new device.", kSilenceLimit.count()));
+        }
+
         return;
     }
 

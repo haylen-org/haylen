@@ -21,7 +21,7 @@ NativeViewsClient::Stacking NativeViews::getStacking() noexcept {
 
 NativeOverlayClient NativeViews::openOverlay(std::uint32_t output) {
     HaylenNativeViewsLayer* holder = getLayer(output);
-    HaylenNativeOverlayView* view = [[HaylenNativeOverlayView alloc] initWithFrame:CGRectZero];
+    HaylenMetalLayerView* view = [[HaylenMetalLayerView alloc] initWithFrame:CGRectZero];
     auto* const overlay = std::make_unique<HostOverlay>(*this, holder, view).release();
     return overlay->getClient();
 }
@@ -196,7 +196,7 @@ NSMutableDictionary<NSString*, id>* NativeViews::HostView::describe(const Native
     return [NSMutableDictionary dictionaryWithDictionary:@{@"shift" : @(held.shift), @"control" : @(held.control), @"alt" : @(held.alt), @"super" : @(held.super)}];
 }
 
-NativeViews::HostOverlay::HostOverlay(NativeViews& owner, HaylenNativeViewsLayer* holder, HaylenNativeOverlayView* value) : views(owner), layer(holder), view(value) {}
+NativeViews::HostOverlay::HostOverlay(NativeViews& owner, HaylenNativeViewsLayer* holder, HaylenMetalLayerView* value) : views(owner), layer(holder), view(value) {}
 
 NativeViews::HostOverlay::~HostOverlay() {
     [layer removeChild:view];

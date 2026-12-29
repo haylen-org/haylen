@@ -48,6 +48,7 @@ Runtime::Parts Application::getRuntimeParts() {
         .initialize = [this](Runtime& runtime) { startPacing(runtime); },
         .prepareWindow = [this](const core::AppConfig& config) { prepareWindow(config); },
         .start = [this](Runtime& runtime) { finishLaunching(runtime); },
+        .renewMetalLayer = [this](SDL_MetalView view) { return renewMetalLayer(view); },
     };
 #if TARGET_OS_OSX
     parts.isTextFieldFocused = &Application::isTextFieldFocused;
@@ -82,6 +83,40 @@ void Application::coverContent(UIView* content) {
     accessibility->attach(content, nativeViews->getLayer());
     [plugins->getOverlay() attachToView:content];
 }
+
+// The view of SDL keeps its place, since the native views, the overlay, the gestures and the elements of screen readers hang on it on UIKit.
+#if TARGET_OS_OSX
+void* Application::renewMetalLayer(SDL_MetalView view) {
+    if (![pacer takeQuietLayer]) {
+        return nullptr;
+    }
+
+    NSView* former = (__bridge NSView*)view;
+    NSView* content = former.superview;
+    former.hidden = YES;
+    [renewed removeFromSuperview];
+    renewed = [[HaylenMetalLayerView alloc] initWithFrame:content.bounds];
+    renewed.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    renewed.layer.contentsScale = former.layer.contentsScale;
+    [content addSubview:renewed positioned:NSWindowBelow relativeTo:nil];
+    return (__bridge void*)renewed.layer;
+}
+#else
+void* Application::renewMetalLayer(SDL_MetalView view) {
+    if (![pacer takeQuietLayer]) {
+        return nullptr;
+    }
+
+    UIView* content = (__bridge UIView*)view;
+    content.layer.contents = nil;
+    [renewed removeFromSuperview];
+    renewed = [[HaylenMetalLayerView alloc] initWithFrame:content.bounds];
+    renewed.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    renewed.layer.contentsScale = content.layer.contentsScale;
+    [content insertSubview:renewed atIndex:0];
+    return (__bridge void*)renewed.layer;
+}
+#endif
 
 void Application::followScreen() {
     [pacer followScreen];

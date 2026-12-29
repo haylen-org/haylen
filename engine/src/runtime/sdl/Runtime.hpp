@@ -96,6 +96,8 @@ class Runtime final {
         std::function<bool()> showsWindowAtOnce{};
         // Brings the window forward for a link that opens the app, restored when it is minimized, on a desktop whose system leaves that to the app. The system may refuse, such as Windows, whose taskbar then blinks.
         std::function<void()> raiseWindow{};
+        // Puts a new Metal layer in the place of the one that the window draws into and returns it, for the device that replaces a lost one, on Apple platforms, or returns null while that layer still offers drawables.
+        std::function<void*(SDL_MetalView view)> renewMetalLayer{};
     };
 
     // Plays the command line with the parts of the platform that the layer of the process holds until the window closes, once the entry of the platform started the process with the layer among the capabilities of its runtime, and returns the status the process exits with. UIKit and the browser keep running the frames once it returns.
@@ -196,7 +198,7 @@ class Runtime final {
     void closeWindow() noexcept;
 
     // Readies the contexts of OpenGL of the window and of the windows of the outputs, which share it, for the device that replaces a lost one.
-    void renewGlContext();
+    void renewContext();
 
     // Follows whether the window shows anything, which changes the pace of its frames.
     void followVisibility();

@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 517 of the contract.
+The engine follows version 518 of the contract.
 
 ## The context ai
 
@@ -18871,7 +18871,7 @@ In Lua: the module `haylen.window` reaches it.
 | `hasArea()` | `bool` | `frame` | None | Reads the size of the window again and returns whether its drawable has pixels to draw into, which a window that its system hides or minimizes may lack. The engine starts no device until it has. |
 | `getSurface()` | `struct<GpuSurface>` | `frame` | `failed`, `unsupported` | Returns the surface that the device of the graphics API of the window draws into. Fails with `failed` and a sentence when the window system hands over no surface that the API draws into. |
 | `isContextLost()` | `bool` | `frame` | None | Returns whether the window waits for its context to come back before a device can replace a lost one, which only a page does while the browser holds the WebGL2 context of its canvas lost. |
-| `renewContext()` | Nothing | `frame` | `failed`, `unsupported` | Readies a new context of OpenGL, OpenGL ES or WebGL2 for the device that replaces a lost one, since a lost context takes no more commands: a new context on a desktop and on Android, and on a page the one context of the canvas, which the browser restored. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context. |
+| `renewContext()` | Nothing | `frame` | `failed`, `unsupported` | Readies what the device that replaces a lost one draws through: a new context of OpenGL or OpenGL ES on a desktop and on Android, since a lost context takes no more commands, on a page the one context of the canvas, which the browser restored, and a new layer for Metal once the one before offers no images any more, since the system may never give them back. A window of another graphics API keeps what it has. Fails with `failed` and a sentence when the system cannot make the context. |
 | `closeSurface()` | Nothing | `frame` | None | Closes what the window opened for its graphics API, after a device of that API failed to start, so the engine opens it for the next API. |
 | `getFramebufferSize()` | `vec2` | `frame` | None | Returns the size of the framebuffer of the window in pixels. |
 | `getDpiScale()` | `f32` | `frame` | None | Returns the framebuffer pixels in each point of the window. |
