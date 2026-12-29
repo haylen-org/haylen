@@ -2,6 +2,7 @@
 
 #include <concepts>
 #include <memory>
+#include <type_traits>
 
 namespace haylen::lua {
 
@@ -22,5 +23,9 @@ concept WeakBound = Bound<T> && std::same_as<typename Type<T>::Storage, std::wea
 
 template <typename T>
 concept ValueBound = Bound<T> && std::same_as<typename Type<T>::Storage, T>;
+
+// A type whose storage holds something to free, such as a shared pointer or a string. Only its userdata get a finalizer, since every finalizer costs the collector a call, which a plain value, such as a vector, has no use for.
+template <typename T>
+concept FinalizedBound = Bound<T> && !std::is_trivially_destructible_v<typename Type<T>::Storage>;
 
 } // namespace haylen::lua

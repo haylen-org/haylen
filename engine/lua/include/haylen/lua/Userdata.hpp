@@ -68,7 +68,10 @@ class Userdata final {
         void* memory = lua_newuserdatauv(L, sizeof(Storage), 1);
         auto* storage = std::construct_at(static_cast<Storage*>(memory), std::forward<Args>(args)...);
         TypeTable::apply<T>(L);
-        getCounter<T>().add();
+        if constexpr (FinalizedBound<T>) {
+            getCounter<T>().add();
+        }
+
         return *storage;
     }
 
@@ -80,8 +83,8 @@ class Userdata final {
         return 1;
     }
 
-    // Counts the userdata of the type that Lua created and collected, which the debug statistics list by the type name.
-    template <Bound T> [[nodiscard]] static haylen::debug::ObjectCounter& getCounter() {
+    // Counts the userdata of the type that Lua created and collected, which the debug statistics list by the type name. A plain value has no finalizer that would count it down, so nothing counts it.
+    template <FinalizedBound T> [[nodiscard]] static haylen::debug::ObjectCounter& getCounter() {
         static haylen::debug::ObjectCounter& counter = *new haylen::debug::ObjectCounter(Type<T>::kName, haylen::debug::ObjectCounter::Kind::Userdata);
         return counter;
     }

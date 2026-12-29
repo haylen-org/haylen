@@ -991,6 +991,8 @@ A C++ type becomes a Lua type with two things. A specialization of `Type<T>` nam
 
 The metatable is protected like the ones of the engine, so `getmetatable` returns the type name and Lua code never reaches the finalizer. It also keeps the getters and setters of the properties, so the [inspector](../lua-api/debug.md#inspector) lists and edits the properties of every bound type, those of plugins too. A binding that creates a userdata metatable of its own does it with `Userdata::newMetatable`, which protects it the same way.
 
+A type whose storage frees nothing as it goes, such as a struct of numbers held by value, gets no finalizer. The collector then drops its userdata as cheaply as a table, so a small type that scripts make many times in each frame is best kept that way. A type that holds a `std::shared_ptr`, a string or a list gets one, which frees what it holds.
+
 ```cpp
 namespace app {
 

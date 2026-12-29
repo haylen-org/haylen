@@ -124,8 +124,11 @@ template <Bound T> class ClassBuilder final {
     }
 
     void install() {
-        lua_pushcfunction(state, &collect);
-        lua_setfield(state, metatable, "__gc");
+        if constexpr (FinalizedBound<T>) {
+            lua_pushcfunction(state, &collect);
+            lua_setfield(state, metatable, "__gc");
+        }
+
         lua_pushvalue(state, getters);
         lua_setfield(state, metatable, "__properties");
         lua_pushvalue(state, setters);
@@ -304,7 +307,9 @@ template <Bound T> class ClassBuilder final {
     template <auto Getter, auto Setter> static inline NativeProperty accessorProperty{NativeProperty::kindOf<std::remove_cvref_t<typename haylen::core::FunctionTraits<decltype(Getter)>::Result>>().value_or(NativeProperty::Kind::Number), &readAccessor<Getter>, &writeAccessor<Getter, Setter>};
 
     // Only the collector calls it, because Lua cannot reach the protected metatable. Dropping the metatable keeps a userdata that another finalizer brings back away from the destroyed object.
-    static int collect(lua_State* L) {
+    static int collect(lua_State* L)
+        requires FinalizedBound<T>
+    {
         using Storage = typename Type<T>::Storage;
         static_cast<Storage*>(lua_touserdata(L, 1))->~Storage();
         lua_pushnil(L);

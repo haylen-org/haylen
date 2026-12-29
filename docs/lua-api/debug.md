@@ -312,7 +312,7 @@ scene.push(level)
 
 The statistics count the objects of every type that were created, are alive and were destroyed:
 
-- Every userdata type that is exported to Lua counts under its type name, such as `haylen.Sprite2D` or `haylen.Tween`, from the moment Lua creates the value until the garbage collector frees it.
+- Every userdata type that holds something to free counts under its type name, such as `haylen.Sprite2D` or `haylen.Tween`, from the moment Lua creates the value until the garbage collector frees it. Plain values, such as vectors, rotations, matrices and colors, hold nothing to free, so the collector drops them without a call and nothing counts them.
 - Engine resources count under their own names: `Texture` and `RenderTarget` with the bytes of their pixels, `Font`, `FontFamily`, `RichText`, `Sound` with the bytes of its samples or its encoded file, `PhysicsBody2D`, `PhysicsContact2D`, `PhysicsBody3D`, `ParticleEmitter2D`, `Particle`, `Gui`, `UiCell`, `VectorImage`, `Tween` and `Owner`, an owner of the plugin contract.
 - A C++ project counts its own types with `haylen::debug::ObjectCounter` and `TrackedObject`.
 

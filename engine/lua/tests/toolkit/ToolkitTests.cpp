@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -1104,6 +1105,26 @@ TEST(OwnersTest, AReleaseEndsTheLifetimeOfTheOwnerAndACollectionEndsTheNextOne) 
     lua_pop(L, 1);
     lua_gc(L, LUA_GCCOLLECT, 0);
     EXPECT_TRUE(collected.isEnded());
+}
+
+// The collector calls a finalizer for each dead value of a type that has one, so a vector, which a frame makes by the thousand and which holds nothing to free, has none, while a type that shares its object frees it.
+TEST(FinalizerTest, OnlyTypesWithSomethingToFreeHaveOne) {
+    test::LuaFixture fixture;
+    lua_State* L = fixture.lua();
+    // clang-format off
+    const auto hasFinalizer = [L] {
+        const bool found = luaL_getmetafield(L, -1, "__gc") != LUA_TNIL;
+        lua_pop(L, found ? 2 : 1);
+        return found;
+    };
+    // clang-format on
+    for (const char* value : {"require('haylen.math').vec3(1, 2, 3)", "require('haylen.math').quat(0, 0, 0, 1)", "require('haylen.math').color('#FFFF0000')"}) {
+        ASSERT_EQ(luaL_dostring(L, std::format("return {}", value).c_str()), LUA_OK) << value;
+        EXPECT_FALSE(hasFinalizer()) << value;
+    }
+
+    ASSERT_EQ(luaL_dostring(L, "return require('haylen.signal').newSignal()"), LUA_OK);
+    EXPECT_TRUE(hasFinalizer());
 }
 
 // A table of plain data becomes a list or a map and comes back as the same table, so values that Lua, C++ and plugins share hold what scripts pass.
