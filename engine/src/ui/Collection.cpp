@@ -1873,13 +1873,15 @@ void Collection::paintCarryMarks(Painter& painter, Context& context, const Colle
     }
 }
 
-// A pull past the refresh distance at the start of a refreshable list asks the app to refresh it.
+// A pull past the refresh distance at the start of a refreshable list asks the app to refresh it. The motion of the frame ran before the finger let go, so the content flings through this frame here and never stands still as the finger lifts.
 void Collection::finishDrag(Context& context) {
     const bool pulled = pullToRefresh->getPull() > 0.0;
-    const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
+    ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const bool reached = pullToRefresh->release() && arbiter.getPress().lifted;
     const double velocity = arbiter.takeReleaseVelocity(context.getId(this), scroller->getPhysics());
     scroller->release(pulled ? 0.0 : toOffset(velocity), 0.0F);
+    ScrollFinger::passFlings(arbiter, *scroller, scrollId, isMirrored(), context.getDeltaSeconds());
+    scroller->update(context.getDeltaSeconds());
     dragging = false;
 
     if (pullsToRefresh() && !refreshing && reached) {

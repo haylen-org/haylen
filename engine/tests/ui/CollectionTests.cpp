@@ -1244,6 +1244,30 @@ TEST_F(CollectionTest, FlingsWithAFlickThatLiftsBeforeTheListTookIt) {
     EXPECT_EQ(countEvents("select"), 0U);
 }
 
+// The list goes on in the frame in which the finger lifts, so the content never stands still between the drag and its fling.
+TEST_F(CollectionTest, MovesOnInTheFrameOfTheRelease) {
+    auto gui = mountCollection(kRows);
+    Collection& list = gui->getCollection("list");
+    show(list, makeItems(1000));
+    const math::Vec2 start = list.getBounds().getCenter() + math::Vec2{0.0F, 250.0F};
+    touch(platform::Event::Type::TouchBegan, 1, start);
+    frames();
+    math::Vec2 place = start;
+    for (int step = 0; step < 10; ++step) {
+        place.y -= 30.0F;
+        touch(platform::Event::Type::TouchMoved, 1, place);
+        frames();
+    }
+
+    touch(platform::Event::Type::TouchEnded, 1, place);
+    double last = list.getScrollOffset();
+    for (int frame = 0; frame < 5; ++frame) {
+        frames();
+        EXPECT_GT(list.getScrollOffset() - last, 15.0) << "Frame " << frame << " after the finger lifted.";
+        last = list.getScrollOffset();
+    }
+}
+
 // A finger that lands on a list that glides stops it where it is, selects nothing when it lifts and drags the list back from where it landed.
 TEST_F(CollectionTest, StopsItsGlideUnderAFingerThatLandsAndFollowsItBack) {
     auto gui = mountCollection(kRows);
