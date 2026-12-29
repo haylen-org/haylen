@@ -144,13 +144,12 @@ void Presentation::advance(float deltaSeconds) {
         return;
     }
 
-    if (!dragging && offset != 0.0F && phase != Phase::Leaving) {
-        offset -= offset * std::min(1.0F, deltaSeconds * kGlideSpeed);
-        offset = std::fabs(offset) < 0.5F ? 0.0F : offset;
+    if (!dragging && phase != Phase::Leaving) {
+        glide(deltaSeconds);
     }
 
     // A sheet tells of its new detent once its glide rests there.
-    if (!dragging && offset == 0.0F && detent != restedDetent && phase != Phase::Leaving) {
+    if (!dragging && offset == 0.0F && speed == 0.0F && detent != restedDetent && phase != Phase::Leaving) {
         restedDetent = detent;
         detentChanged.emit(*this);
     }
@@ -184,8 +183,24 @@ void Presentation::advance(float deltaSeconds) {
     finishLeaving();
 }
 
+// A spring at its critical damping in closed form, so the glide goes the same way at any frame rate.
+void Presentation::glide(float seconds) {
+    if (offset == 0.0F && speed == 0.0F) {
+        return;
+    }
+
+    const float pull = speed + kGlideRate * offset;
+    const float kept = std::exp(-kGlideRate * seconds);
+    offset = (offset + pull * seconds) * kept;
+    speed = (speed - kGlideRate * pull * seconds) * kept;
+    if (std::fabs(offset) < kRestDistance && std::fabs(speed) < kRestDistance * kGlideRate) {
+        offset = 0.0F;
+        speed = 0.0F;
+    }
+}
+
 bool Presentation::isMoving() const noexcept {
-    return phase == Phase::Arriving || phase == Phase::Leaving || (!dragging && (offset != 0.0F || detent != restedDetent));
+    return phase == Phase::Arriving || phase == Phase::Leaving || (!dragging && (offset != 0.0F || speed != 0.0F || detent != restedDetent));
 }
 
 void Presentation::finishArriving() {
@@ -299,28 +314,30 @@ float Presentation::getAreaWidth(const PresentationStyle::Frame& frame) const {
     return getLayout(frame).area.width;
 }
 
-void Presentation::drag(float distance, float value) {
+void Presentation::drag(float distance) {
     dragging = true;
     offset = distance;
-    speed = value;
+    speed = 0.0F;
 }
 
-// A sheet heads to the detent nearest to where its speed would carry it, and past half the room under its lowest detent it leaves. A card and a drawer leave once dragged a third of their length or flung, and glide back otherwise.
-void Presentation::release() {
+// A sheet heads to the detent nearest to where its speed would carry it, and past half the room under its lowest detent it leaves. A card and a drawer leave once dragged a third of their length or flung, and glide back otherwise. The glide goes on with the speed of the finger.
+void Presentation::release(float velocity) {
     dragging = false;
+    speed = velocity;
     if (!lastFrame) {
         return;
     }
 
     const PresentationStyle::Frame& frame = *lastFrame;
     const PresentationStyle::Layout layout = getLayout(frame);
+    const bool flung = velocity * frame.pointsPerUnit > kFlingSpeed;
     if (layout.drag == PresentationStyle::Drag::None) {
         return;
     }
 
     if (layout.drag != PresentationStyle::Drag::Detents) {
         const float length = layout.drag == PresentationStyle::Drag::Start ? layout.surface.width : layout.surface.height;
-        if (offset > length / 3.0F || (speed > kFlingSpeed && offset > 0.0F)) {
+        if (offset > length / 3.0F || (flung && offset > 0.0F)) {
             static_cast<void>(dismissByPerson());
         }
 
@@ -347,7 +364,7 @@ void Presentation::release() {
 
     // Past half the room under the lowest detent, or flung down below it, the sheet leaves, unless its screen keeps it, and then it rests at its lowest detent.
     const float lowestTop = getDetentTop(frame, lowest);
-    const bool leaving = heading > lowestTop + (frame.display.getBottom() - lowestTop) * 0.5F || (speed > kFlingSpeed && top > lowestTop);
+    const bool leaving = heading > lowestTop + (frame.display.getBottom() - lowestTop) * 0.5F || (flung && top > lowestTop);
     if (leaving && (dismissByPerson() || isDismissed())) {
         return;
     }

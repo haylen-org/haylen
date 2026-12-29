@@ -619,7 +619,7 @@ void Ui::update(core::Engine& engine, const core::Plugin::StageContext&) {
     }
 
     if (const std::shared_ptr<ui::Presentation> released = requests.released.lock()) {
-        released->release();
+        released->release(requests.speed);
     }
 
     if (const std::shared_ptr<ui::Presentation> cycled = requests.cycled.lock(); cycled && !cycled->isDismissed()) {

@@ -75,6 +75,22 @@ class NavigationTest : public ::testing::Test, public test::UiFixture {
         drag(from * getUi().getBackend().getScale(), to * getUi().getBackend().getScale(), 8);
     }
 
+    // Moves a finger over some frames and lifts it, at once with the speed it moves at, or once it rested, both in UI units.
+    void flick(math::Vec2 from, math::Vec2 to, int steps, int rest = 0) {
+        using Type = platform::Event::Type;
+        const float scale = getUi().getBackend().getScale();
+        touch(Type::TouchBegan, 1, from * scale);
+        frames(1);
+        for (int step = 1; step <= steps; ++step) {
+            touch(Type::TouchMoved, 1, (from + (to - from) * (static_cast<float>(step) / static_cast<float>(steps))) * scale);
+            frames(1);
+        }
+
+        frames(rest);
+        touch(Type::TouchEnded, 1, to * scale);
+        frames(1);
+    }
+
     std::shared_ptr<Gui> frame;
     std::vector<std::string> log;
 };
@@ -572,6 +588,56 @@ TEST_F(NavigationTest, DragsASheetBetweenItsDetentsAndAwayBelowTheLowest) {
     EXPECT_TRUE(hasEntry("queue:back"));
     EXPECT_TRUE(sheet->isDismissed());
     EXPECT_EQ(queue->getState(), Screen::State::Removed);
+}
+
+// The speed that settles a sheet is the one of the finger that lets go of it, whatever a drag before it did.
+TEST_F(NavigationTest, SettlesASheetWithTheSpeedOfTheLastDragAlone) {
+    usePhone();
+    const std::shared_ptr<Presentation> sheet = getNavigation().present(make("queue"), {.detents = {{.kind = Presentation::Detent::Kind::Medium}, {.kind = Presentation::Detent::Kind::Large}}});
+    settle();
+    const math::Rect2D display = getUi().getBackend().getLiftedDisplayRect();
+    const float x = display.getCenter().x;
+    const float medium = display.getBottom() - display.height * 0.5F + Presentation::kGrabberBand * 0.5F;
+    const float large = getUi().getBackend().getLiftedSafeRect().y + Presentation::kSheetTop + Presentation::kGrabberBand * 0.5F;
+    flick({x, medium}, {x, medium - 300.0F}, 5);
+    settle();
+    ASSERT_EQ(sheet->getDetent(), 1U);
+
+    flick({x, large}, {x, large + 120.0F}, 5);
+    settle();
+    EXPECT_EQ(sheet->getDetent(), 0U);
+}
+
+// A flick of a thousand points a second down closes a sheet that it barely moved, as the sheets of the system close.
+TEST_F(NavigationTest, FlicksASheetAwayByItsSpeedInPoints) {
+    usePhone();
+    const std::shared_ptr<Presentation> sheet = getNavigation().present(make("queue"), {.grabber = true});
+    settle();
+    const float x = getUi().getBackend().getLiftedDisplayRect().getCenter().x;
+    const float top = getUi().getBackend().getLiftedSafeRect().y + Presentation::kSheetTop + Presentation::kGrabberBand * 0.5F;
+    flick({x, top}, {x, top + 64.0F}, 4);
+    settle();
+    EXPECT_TRUE(sheet->isDismissed());
+}
+
+TEST_F(NavigationTest, GlidesASheetTheSameAtEveryFrameRate) {
+    usePhone();
+    const auto queue = make("queue");
+    const std::shared_ptr<Presentation> sheet = getNavigation().present(queue, {.detents = {{.kind = Presentation::Detent::Kind::Medium}, {.kind = Presentation::Detent::Kind::Large}}});
+    settle();
+    const float rest = getBounds(*queue->getGui(), "open").y;
+    sheet->setDetent(1);
+    getFixture().frames(3, 1.0 / 30.0);
+    const float slow = getBounds(*queue->getGui(), "open").y;
+    EXPECT_LT(slow, rest);
+    settle();
+    sheet->setDetent(0);
+    settle();
+    ASSERT_FLOAT_EQ(getBounds(*queue->getGui(), "open").y, rest);
+
+    sheet->setDetent(1);
+    getFixture().frames(12, 1.0 / 120.0);
+    EXPECT_NEAR(getBounds(*queue->getGui(), "open").y, slow, 0.5F);
 }
 
 // A tap on the backdrop dismisses a sheet, while a finger that lands on the backdrop and travels, such as one that tries to scroll what lies under it, dismisses nothing.

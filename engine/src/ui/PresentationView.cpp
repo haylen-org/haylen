@@ -216,12 +216,10 @@ float PresentationView::getDragDistance(PresentationStyle::Drag drag, math::Vec2
     return context.isRightToLeft() ? dragged.x : -dragged.x;
 }
 
-// The gesture arena gives a press on the surface or the grabber to the drag once it travels past the slop along the axis the surface closes on, and the drag moves the surface from where it showed, with a speed that follows the last moments of the motion. The drag ends when the press lets go, which the next update settles, and a press that the system cancelled lets the surface glide back.
+// The gesture arena gives a press on the surface or the grabber to the drag once it travels past the slop along the axis the surface closes on, and the drag moves the surface from where it showed. The drag ends when the press lets go, which the next update settles with the speed of the pointer, and a press that the system cancelled lets the surface glide back.
 void PresentationView::followDrag(Presentation& presentation, PresentationStyle::Drag drag) {
-    bool cancelled = false;
     for (const std::shared_ptr<PointerRegion>& region : {presentation.surfaceRegion, presentation.grabberRegion}) {
         const std::optional<PointerState::Press>& press = region->getState().getPress();
-        cancelled = cancelled || (press && press->cancelled);
         const bool panning = press && press->isHeld() && (press->won == GestureArena::Gesture::PanVertical || press->won == GestureArena::Gesture::PanHorizontal);
         if (!panning) {
             continue;
@@ -231,19 +229,21 @@ void PresentationView::followDrag(Presentation& presentation, PresentationStyle:
             presentation.dragStart = presentation.offset;
         }
 
-        const float distance = presentation.dragStart + getDragDistance(drag, press->position - press->start);
-        const float seconds = std::max(context.getDeltaSeconds(), 1.0e-4F);
-        const float motion = (distance - presentation.offset) / seconds;
-        const float weight = std::min(1.0F, seconds / kSpeedWindow);
-        presentation.drag(distance, presentation.speed + (motion - presentation.speed) * weight);
+        presentation.drag(presentation.dragStart + getDragDistance(drag, press->position - press->start));
         return;
     }
 
-    if (cancelled) {
-        presentation.dragging = false;
-    } else if (presentation.dragging) {
-        requests.released = presentation.weak_from_this();
+    if (!presentation.dragging) {
+        return;
     }
+
+    if (!backend.getPointer().hasLifted()) {
+        presentation.dragging = false;
+        return;
+    }
+
+    requests.released = presentation.weak_from_this();
+    requests.speed = getDragDistance(drag, backend.getPointer().getVelocity());
 }
 
 // A tap outside the surface, or outside the root of a screen that draws its own card, dismisses a modal presentation in the next update, while a finger that lands there and travels dismisses nothing, and a press that a control under the pointer takes never reaches the backdrop.

@@ -204,11 +204,12 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
         Gone,
     };
 
-    // How fast the offset of a sheet or a drawer glides back to its resting place, per second.
-    static constexpr float kGlideSpeed = 14.0F;
+    // The rate of the spring that glides a surface to its resting place, per second, which goes on with the speed of the drag and stops without swinging, and the distance under which it rests, in UI units.
+    static constexpr float kGlideRate = 20.0F;
+    static constexpr float kRestDistance = 0.1F;
 
-    // The speed of a drag that flings the surface away whatever its distance, in UI units per second, and how far ahead of where a sheet is its speed carries it, in seconds.
-    static constexpr float kFlingSpeed = 1800.0F;
+    // The speed of a drag that flings the surface away whatever its distance, in points of the screen per second, and how far ahead of where a sheet is its speed carries it, in seconds.
+    static constexpr float kFlingSpeed = 700.0F;
     static constexpr float kCarrySeconds = 0.2F;
 
     // Whether a width or a height is a finite size above 0.
@@ -239,8 +240,11 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     [[nodiscard]] const PresentationStyle& getShownStyle(const PresentationStyle::Frame& frame) const;
 
     // The person drags the surface by a distance toward where it closes, and lets go of it at a speed in UI units per second, which rests a sheet at the detent nearest to where it is heading or dismisses the presentation past its lowest detent.
-    void drag(float distance, float speed);
-    void release();
+    void drag(float distance);
+    void release(float velocity);
+
+    // Moves a surface that nobody drags toward its resting place.
+    void glide(float seconds);
 
     // Asks the screen whether the person may take it away, and dismisses the presentation when it may, returning whether it did.
     [[nodiscard]] bool dismissByPerson();
@@ -266,7 +270,7 @@ class Presentation final : public std::enable_shared_from_this<Presentation> {
     // The detent that the sheet last told it rests at.
     std::size_t restedDetent = 0;
 
-    // How far the surface lies from its resting place toward where it closes, which a drag sets and a glide brings back to zero, and the speed of the drag.
+    // How far the surface lies from its resting place toward where it closes, which a drag sets and a glide brings back to zero, and the speed of the glide.
     float offset = 0.0F;
     float speed = 0.0F;
     float dragStart = 0.0F;

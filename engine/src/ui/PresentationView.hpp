@@ -28,6 +28,9 @@ class PresentationView final {
     struct Requests {
         std::weak_ptr<Presentation> tapped;
         std::weak_ptr<Presentation> released;
+
+        // The speed that the released surface moved at toward where it closes, in UI units per second.
+        float speed = 0.0F;
         std::weak_ptr<Presentation> cycled;
     };
 
@@ -54,9 +57,6 @@ class PresentationView final {
     }
 
   private:
-    // How long a motion of the pointer counts toward the speed of a drag, in seconds.
-    static constexpr float kSpeedWindow = 0.08F;
-
     void paintBackdrop(Painter& painter, float shown);
     void paintSurface(Painter& painter, const Presentation& presentation, const PresentationStyle::Layout& layout, math::Vec2 offset);
     void paintOuterShadow(Painter& painter, const math::Rect2D& surface, const std::array<float, 4>& radii);
