@@ -60,8 +60,20 @@ class TileLayerCollision2D final {
         std::vector<std::uint64_t> children{};
     };
 
-    // A side of a full cell that no other full cell shares, running clockwise on screen around the solid cells from the corner that lists it, with the next side of that corner and whether a trace took it.
+    // Whether each cell of an area is full, with an empty cell around them on every side.
+    struct Window {
+        tiled::Map2D::CellArea area{};
+        int width = 0;
+        std::vector<std::uint8_t> full{};
+
+        [[nodiscard]] std::size_t find(int column, int row) const noexcept {
+            return static_cast<std::size_t>((row - area.top + 1) * width + column - area.left + 1);
+        }
+    };
+
+    // A side of a full cell that no other full cell shares, running clockwise on screen around the solid cells, with the next side that starts at the same corner and whether a trace took it.
     struct Side {
+        TileLattice2D::Corner start{};
         TileLattice2D::Corner end{};
         int next = -1;
         bool taken = false;
@@ -141,12 +153,12 @@ class TileLayerCollision2D final {
     [[nodiscard]] static std::uint64_t hash(const CollisionShape2D::Geometry& geometry) noexcept;
     [[nodiscard]] static bool isSame(const CollisionShape2D::Geometry& first, const CollisionShape2D::Geometry& second) noexcept;
     [[nodiscard]] static std::span<const math::Vec2> getPoints(const CollisionShape2D::Geometry& geometry);
-    // Lists the sides of the full cells that no other one of them shares, and traces them into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
-    [[nodiscard]] static Sides collectSides(std::span<const TileLattice2D::Outline> full);
-    static void addSide(Sides& sides, TileLattice2D::Corner from, TileLattice2D::Corner to);
+    // Lists the sides of the full cells of a window that no other one of them shares, and traces them into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
+    [[nodiscard]] std::vector<Side> collectSides(const Window& window) const;
+    [[nodiscard]] static Sides linkSides(std::vector<Side> found);
     [[nodiscard]] std::vector<math::Polygon2D::Outline> traceSides(Sides& sides) const;
 
-    // The side that an outline goes on with at a corner, or -1 at one that has none left.
+    // The side that an outline goes on with at a corner, which has as many sides that start there as sides that end there.
     [[nodiscard]] int pickSide(const Sides& sides, TileLattice2D::Corner before, TileLattice2D::Corner corner) const noexcept;
 
     Body2D body;

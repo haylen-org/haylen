@@ -61,6 +61,8 @@ class TileCollision2D final {
     // Reads the `category` and `mask` properties of a layer, which hold collision bits as whole numbers of 32 bits.
     [[nodiscard]] static CollisionFilter2D layerFilter(const tiled::Layer2D& layer);
     [[nodiscard]] static std::uint32_t readCollisionBits(const tiled::Layer2D& layer, std::string_view name, std::uint32_t fallback);
+    // Whether the shape of a tile is the rectangle of its whole image.
+    [[nodiscard]] static bool isFullCell(const tiled::Object2D& object, math::Vec2 imageSize) noexcept;
 
     // Calls `visit(layer, origin)` for every layer of the map in map order, with the offsets of its groups and its own in the origin.
     template <typename Visit> void forEachLayer(Visit&& visit) const;

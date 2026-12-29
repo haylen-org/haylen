@@ -34,6 +34,12 @@ class TileLattice2D final {
         std::span<const Corner> get() const&& = delete;
     };
 
+    // A cell of the map by its column and its row, or the way from one cell to another.
+    struct Cell {
+        int column = 0;
+        int row = 0;
+    };
+
     // The cells of a map, whose grid starts at the origin.
     TileLattice2D(const tiled::Map2D& map, math::Vec2 origin);
 
@@ -50,11 +56,19 @@ class TileLattice2D final {
     }
 
     [[nodiscard]] Outline getOutline(int column, int row) const noexcept;
+    // The cells that share the sides of a cell, each at the place of the corner where its side starts in the outline of the cell.
+    [[nodiscard]] std::span<const Cell> getBeside(int column, int row) const noexcept {
+        return {beside[isShifted(staggerX ? column : row) ? 1U : 0U].data(), sides};
+    }
+
     [[nodiscard]] math::Vec2 place(Corner corner) const noexcept;
     [[nodiscard]] math::Rect2D getBounds(int column, int row) const noexcept;
 
-    // The cells that may reach into the area, with some around them.
+    // The cells that may reach into the area, with some around them in every orientation but the orthogonal one, and whether one of them does.
     [[nodiscard]] tiled::Map2D::CellArea findCells(const math::Rect2D& area) const noexcept;
+    [[nodiscard]] bool isReached(int column, int row, const math::Rect2D& area) const noexcept {
+        return orientation == tiled::Map2D::Orientation::Orthogonal || getBounds(column, row).intersects(area);
+    }
 
     // Whether the points outline the whole cell, from any corner on and in either winding, up to a hundredth of a tile.
     [[nodiscard]] bool isWhole(int column, int row, std::span<const math::Vec2> points) const noexcept;
@@ -70,6 +84,10 @@ class TileLattice2D final {
     // Whether a staggered or hexagonal map shifts the row, or the column for one that staggers those, by half a tile.
     [[nodiscard]] bool isShifted(int line) const noexcept;
 
+    // The corner that every other corner of a cell is counted from.
+    [[nodiscard]] Corner getCorner(int column, int row) const noexcept;
+    void findBeside() noexcept;
+
     tiled::Map2D::Orientation orientation;
     math::Vec2 start{};
     math::Vec2 tile{};
@@ -81,6 +99,11 @@ class TileLattice2D final {
     math::Vec2 base{};
     math::Vec2 across{};
     math::Vec2 down{};
+
+    // The bounds of a cell from the place of its corner, and the ways to the cells across its sides, first those of the cells that no stagger shifts.
+    math::Rect2D bounds{};
+    std::array<std::array<Cell, 6>, 2> beside{};
+    std::size_t sides = 4;
 
     // The way between two lines of hexagons and that from the tip of one to its side.
     float line = 0.0F;

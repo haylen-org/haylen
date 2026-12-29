@@ -93,6 +93,10 @@ std::uint32_t TileCollision2D::readCollisionBits(const tiled::Layer2D& layer, st
     return property->value.get<std::uint32_t>();
 }
 
+bool TileCollision2D::isFullCell(const tiled::Object2D& object, math::Vec2 imageSize) noexcept {
+    return object.shape == tiled::Object2D::Shape::Rectangle && object.rotation == 0.0F && object.position == math::Vec2{} && object.size == imageSize;
+}
+
 template <typename Visit> void TileCollision2D::forEachLayer(Visit&& visit) const {
     // clang-format off
     const auto walk = [&](const auto& self, const std::vector<tiled::Layer2D>& layers, math::Vec2 offset) -> void {
@@ -271,11 +275,18 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
 
     // Collision shapes are drawn in the pixels of the tile image and scale with it when the tileset draws its tiles at the size of the grid.
     const tiled::Map2D::PlacedTile placed = map->placeTile(*tileset, localId, gid, map->getCellAnchor(column, row) + tiles.getLattice().getOrigin());
+    // Most solid tiles are rectangles that fill the cells of an orthogonal map, which need no outline to tell.
+    const bool straight = map->orientation == tiled::Map2D::Orientation::Orthogonal && placed.size == map->tileSize && tileset->tileOffset.isZero();
     const tiled::MapQuery2D query(*map);
     std::vector<math::Vec2> points;
     for (const tiled::Object2D& object : tile->collision) {
         const CollisionShape2D::Child settings = readChild(object);
         const bool solid = object.shape != tiled::Object2D::Shape::Polyline && !settings.sensor && !settings.material;
+        if (solid && straight && isFullCell(object, placed.source.getSize())) {
+            cell.full = true;
+            continue;
+        }
+
         query.traceOutline(object, points);
         for (math::Vec2& point : points) {
             point = placed.toMap(point);
