@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -10,6 +9,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "2d/physics/TileLattice2D.hpp"
 #include "haylen/2d/physics/Body2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/math/Polygon2D.hpp"
@@ -18,18 +18,17 @@
 
 namespace haylen::physics2d {
 
-// The collision of one tile layer on the compound of one static body, whose filter every part takes. The solid shapes of touching cells merge into outlines that become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles. The layer traces its outlines in blocks of `kBlock` by `kBlock` cells, so a change of cells costs the blocks that they touch, each once, however large the ground is. An outline that comes out as it was keeps its shape on the body with its contacts.
+// The collision of one tile layer on the compound of one static body, whose filter every part takes. The solid shapes of touching cells merge into outlines that become chain loops, solid from the outside, so bodies slide along floors, walls and slopes without catching on the joints between tiles, in every orientation of a map. The layer traces its outlines in blocks of the world, so a change of cells costs the blocks that they touch, each once, however large the ground is. An outline that comes out as it was keeps its shape on the body with its contacts.
 class TileLayerCollision2D final {
   public:
-    // What a cell holds: whether its collision covers the whole cell, the closed outlines of its other solid shapes in world units, which merge with the cells they touch, and the children that stay apart on the body, such as sensors, lines and one-way platforms.
+    // What a cell holds: whether its collision covers the whole cell of the lattice, the closed outlines of its other solid shapes in world units, which merge with the cells they touch, and the children that stay apart on the body, such as sensors, lines and one-way platforms.
     struct Cell {
         bool full = false;
         std::vector<math::Polygon2D::Outline> outlines{};
         std::vector<CollisionShape2D::Child> parts{};
     };
 
-    // Cell `(column, row)` covers the rectangle from `corner + (column, row) * size`.
-    TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size);
+    TileLayerCollision2D(Body2D owner, std::uint32_t layerId, TileLattice2D cellLattice);
 
     [[nodiscard]] std::uint32_t getLayerId() const noexcept {
         return layer;
@@ -37,8 +36,8 @@ class TileLayerCollision2D final {
     [[nodiscard]] const Body2D& getBody() const noexcept {
         return body;
     }
-    [[nodiscard]] math::Vec2 getOrigin() const noexcept {
-        return origin;
+    [[nodiscard]] const TileLattice2D& getLattice() const noexcept {
+        return lattice;
     }
 
     // Replaces what a cell holds, and leaves the body and the outlines around the cell for `update`.
@@ -61,24 +60,24 @@ class TileLayerCollision2D final {
         std::vector<std::uint64_t> children{};
     };
 
-    // The full cells of a square of the grid, by rows from its first cell.
-    struct Window {
-        int column = 0;
-        int row = 0;
-        int side = 0;
-        std::vector<std::uint8_t> full{};
-
-        [[nodiscard]] bool isFull(int atColumn, int atRow) const noexcept {
-            return atColumn >= 0 && atRow >= 0 && atColumn < side && atRow < side && full[static_cast<std::size_t>(atRow) * static_cast<std::size_t>(side) + static_cast<std::size_t>(atColumn)] != 0;
-        }
+    // A side of a full cell that no other full cell shares, running clockwise on screen around the solid cells from the corner that lists it, with the next side of that corner and whether a trace took it.
+    struct Side {
+        TileLattice2D::Corner end{};
+        int next = -1;
+        bool taken = false;
     };
 
-    // A side of a full cell that borders no other full cell, running clockwise on screen around the solid cells between two corners of a window, by their places in the rows of its corners.
-    struct Edge {
-        std::size_t start = 0;
-        std::size_t end = 0;
-        int direction = 0;
-        bool traced = false;
+    // The sides of the full cells around a block, listed by the corners where they start, whose places in the list go by rows.
+    struct Sides {
+        int left = 0;
+        int top = 0;
+        int width = 0;
+        std::vector<int> first{};
+        std::vector<Side> sides{};
+
+        [[nodiscard]] std::size_t find(TileLattice2D::Corner corner) const noexcept {
+            return static_cast<std::size_t>(corner.y - top) * static_cast<std::size_t>(width) + static_cast<std::size_t>(corner.x - left);
+        }
     };
 
     // A part of an outline between two of its cuts, with the block that holds it.
@@ -87,14 +86,14 @@ class TileLayerCollision2D final {
         CollisionShape2D::Chain chain{};
     };
 
-    // A shape stands out of its cell once it passes the side of the cell by more than this share of a cell.
+    // A shape stands out of its cell once it passes the side of the cell by more than this many world units.
     static constexpr float kTouch = 0.01F;
     // Points of a traced outline that stray less than this many world units from a straight line are dropped.
     static constexpr float kStraightness = 0.001F;
 
-    // The cells across a block, at whose lines long outlines are cut, and the share of a cell within which a point counts as on such a line.
-    static constexpr int kBlock = 32;
+    // The share of a cell within which a point counts as on a line between two blocks, where long outlines are cut, and the share of a tile that a cell beside a block lies away from it at most.
     static constexpr float kCutMargin = 0.0625F;
+    static constexpr float kBeside = 0.99F;
 
     // The places on a unit of the world where an outline may cross a line between two blocks, so both blocks cut it at the same point.
     static constexpr float kCrossingSteps = 1024.0F;
@@ -102,17 +101,14 @@ class TileLayerCollision2D final {
     // The shortest piece of an outline in meters, just over the 5 millimeters within which the physics merges two points of a chain.
     static constexpr float kShortestPiece = 0.006F;
 
-    // The steps along the grid of the sides of a cell in clockwise order on screen: east along the top, south along the right, west along the bottom and north along the left.
-    static constexpr std::array<std::array<int, 2>, 4> kSteps{{{1, 0}, {0, 1}, {-1, 0}, {0, -1}}};
-
     [[nodiscard]] static std::int64_t key(int column, int row) noexcept;
     [[nodiscard]] static int columnOf(std::int64_t cell) noexcept;
     [[nodiscard]] static int rowOf(std::int64_t cell) noexcept;
     [[nodiscard]] static bool isSolid(const Cell& cell) noexcept;
 
-    [[nodiscard]] math::Rect2D cellBounds(int column, int row) const noexcept;
-    // The cells around a block whose solid shapes may reach into it or touch its lines.
-    [[nodiscard]] int getReach() const noexcept;
+    // The area around another one whose cells may reach into it or touch its lines, and the area of a block.
+    [[nodiscard]] math::Rect2D getReach(const math::Rect2D& area) const noexcept;
+    [[nodiscard]] math::Rect2D getArea(std::int64_t block) const noexcept;
     void markBlocks(int column, int row);
     void release(std::int64_t block);
     // Lists children that join the body or leave it with the next `changeBody`.
@@ -141,17 +137,22 @@ class TileLayerCollision2D final {
     [[nodiscard]] static std::uint64_t hash(const CollisionShape2D::Geometry& geometry) noexcept;
     [[nodiscard]] static bool isSame(const CollisionShape2D::Geometry& first, const CollisionShape2D::Geometry& second) noexcept;
     [[nodiscard]] static std::span<const math::Vec2> getPoints(const CollisionShape2D::Geometry& geometry);
-    // Traces the full cells of a window into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
-    [[nodiscard]] std::vector<math::Polygon2D::Outline> traceFullCells(const Window& window) const;
+    // Lists the sides of the full cells that no other one of them shares, and traces them into outlines that run clockwise on screen around solid ground and counterclockwise around holes.
+    [[nodiscard]] static Sides collectSides(std::span<const TileLattice2D::Outline> full);
+    static void addSide(Sides& sides, TileLattice2D::Corner from, TileLattice2D::Corner to);
+    [[nodiscard]] std::vector<math::Polygon2D::Outline> traceSides(Sides& sides) const;
+
+    // The side that an outline goes on with at a corner, or -1 at one that has none left.
+    [[nodiscard]] int pickSide(const Sides& sides, TileLattice2D::Corner before, TileLattice2D::Corner corner) const noexcept;
 
     Body2D body;
     std::uint32_t layer = 0;
-    math::Vec2 origin{};
-    math::Vec2 cellSize{};
+    TileLattice2D lattice;
     // The shortest piece of an outline in world units.
     float shortest = 0.0F;
-    // The most whole cells any solid shape stands out of its own cell.
-    int extent = 0;
+
+    // The most world units that any solid shape stands out of its own cell.
+    float extent = 0.0F;
     std::unordered_map<std::int64_t, Stored> cells;
 
     // The children of the body that each block added, by their ids, and the blocks that the next update traces.

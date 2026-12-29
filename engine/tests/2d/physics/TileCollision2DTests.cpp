@@ -184,8 +184,8 @@ TEST_F(TileCollision2DTest, BuildsObliqueAndCapsuleCollision) {
     ASSERT_EQ(collision.getBodies().size(), 5U);
 
     // The solid tile in the second column of the first row hangs from the skewed corner of the cell below it.
-    EXPECT_TRUE(holdsBody(world, {26.0F, 18.0F}));
-    EXPECT_FALSE(holdsBody(world, {18.0F, 2.0F}));
+    EXPECT_TRUE(world.raycast(math::Ray2D::between({26.0F, -20.0F}, {26.0F, 18.0F})).has_value());
+    EXPECT_FALSE(world.raycast(math::Ray2D::between({18.0F, -20.0F}, {18.0F, 2.0F})).has_value());
 
     // The capsule keeps its round caps under the shear.
     EXPECT_TRUE(holdsBody(world, map->objectToWorld({120.0F, 5.0F})));

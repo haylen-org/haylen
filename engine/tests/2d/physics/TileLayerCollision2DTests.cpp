@@ -12,10 +12,12 @@
 #include <variant>
 #include <vector>
 
+#include "2d/physics/TileLattice2D.hpp"
 #include "2d/physics/TileLayerCollision2D.hpp"
 #include "2d/physics/box2d/Backend2D.hpp"
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Random.hpp"
@@ -70,6 +72,13 @@ class TileLayerCollision2DTest : public ::testing::Test {
         return area;
     }
 
+    // The cells of an orthogonal map, whose corner lies at the origin.
+    [[nodiscard]] static TileLattice2D makeCells(math::Vec2 size) {
+        tiled::Map2D map;
+        map.tileSize = size;
+        return {map, {}};
+    }
+
     void fillRow(int row, int first, int last) {
         for (int column = first; column <= last; ++column) {
             collision.setCell(column, row, {.full = true});
@@ -79,7 +88,7 @@ class TileLayerCollision2DTest : public ::testing::Test {
     box2d::Backend2D backend;
     PhysicsWorld2D world{{}, backend};
     Body2D floor = world.addBody({.type = Body2D::Type::Static});
-    TileLayerCollision2D collision{floor, 1, {}, {kCell, kCell}};
+    TileLayerCollision2D collision{floor, 1, makeCells({kCell, kCell})};
 };
 
 TEST_F(TileLayerCollision2DTest, BodiesSlideAcrossTheJointsOfMergedTiles) {
@@ -130,7 +139,7 @@ TEST_F(TileLayerCollision2DTest, MergesTouchingCellsAndTracesHoles) {
     // The loop around the hole holds a ball thrown inside it.
     PhysicsWorld2D space({.gravity = {}}, backend);
     Body2D ground = space.addBody({.type = Body2D::Type::Static});
-    TileLayerCollision2D ring(ground, 1, {}, {kCell, kCell});
+    TileLayerCollision2D ring(ground, 1, makeCells({kCell, kCell}));
     for (int row = 0; row < 3; ++row) {
         for (int column = 0; column < 3; ++column) {
             ring.setCell(column, row, {.full = row != 1 || column != 1});
@@ -358,7 +367,7 @@ TEST_F(TileLayerCollision2DTest, KeepsTheWholeOutlineOfACornerBesideALineBetween
     };
     for (const Ground& ground : grounds) {
         floor = world.addBody({.type = Body2D::Type::Static});
-        TileLayerCollision2D tiles(floor, 1, {}, ground.size);
+        TileLayerCollision2D tiles(floor, 1, makeCells(ground.size));
         const float cell = ground.size.x * ground.size.y;
         float area = static_cast<float>(ground.last - ground.first + 1) * cell;
         for (int column = ground.first; column <= ground.last; ++column) {
@@ -394,7 +403,7 @@ TEST_F(TileLayerCollision2DTest, FillsWhatTheShapesOfRandomGroundsFill) {
         math::Random random(static_cast<std::uint64_t>(seed) + 1);
         floor.remove();
         floor = world.addBody({.type = Body2D::Type::Static});
-        TileLayerCollision2D tiles(floor, 1, {}, size);
+        TileLayerCollision2D tiles(floor, 1, makeCells(size));
         std::vector<math::Polygon2D::Outline> all;
         for (int row = kFirst; row < kFirst + 26; ++row) {
             for (int column = kFirst; column < kFirst + 6; ++column) {
@@ -462,6 +471,74 @@ TEST_F(TileLayerCollision2DTest, KeepsTheRoomBesideTilesWhoseCornersLeanOver) {
     const std::optional<RaycastHit2D> slope = world.raycast({.origin = inside, .direction = {0.0F, 1.0F}, .length = kCell});
     ASSERT_TRUE(slope);
     EXPECT_NEAR(slope->hit.distance, 0.4F * kCell, 0.02F * kCell);
+}
+
+// The cells of every orientation, and shapes that fill half of one, merge into closed outlines of their whole area, with their holes, whatever lines between the blocks they pass, and stay so while tiles come and go.
+TEST_F(TileLayerCollision2DTest, MergesTheCellsOfEveryOrientation) {
+    using Orientation = tiled::Map2D::Orientation;
+    constexpr int kSide = 60;
+    for (const Orientation orientation : {Orientation::Orthogonal, Orientation::Isometric, Orientation::Staggered, Orientation::Hexagonal, Orientation::Oblique}) {
+        for (const int stagger : {0, 1, 2, 3}) {
+            tiled::Map2D map;
+            map.orientation = orientation;
+            map.width = kSide;
+            map.height = kSide;
+            map.tileSize = {64.0F, 32.0F};
+            map.hexSideLength = 14;
+            map.staggerAxis = stagger % 2 != 0 ? spatial2d::Stagger2D::Axis::X : spatial2d::Stagger2D::Axis::Y;
+            map.staggerIndex = stagger > 1 ? spatial2d::Stagger2D::Index::Even : spatial2d::Stagger2D::Index::Odd;
+            map.skew = {stagger > 1 ? -20.0F : 20.0F, 6.0F};
+            const TileLattice2D lattice(map, {5.0F, -3.0F});
+            const Body2D ground = world.addBody({.type = Body2D::Type::Static});
+            TileLayerCollision2D tiles(ground, 1, lattice);
+            math::Random random(11);
+            std::vector<float> areas(static_cast<std::size_t>(kSide) * kSide, 0.0F);
+            // clang-format off
+            const auto change = [&](int column, int row) {
+                math::Polygon2D::Outline points;
+                const TileLattice2D::Outline outline = lattice.getOutline(column, row);
+                for (const TileLattice2D::Corner corner : outline.get()) {
+                    points.push_back(lattice.place(corner));
+                }
+
+                EXPECT_TRUE(lattice.isWhole(column, row, points));
+                EXPECT_GT(math::Geometry2D::signedArea(points), 0.0F);
+                const math::Vec2 middle = math::Geometry2D::centroid(points);
+                const std::array<int, 2> cell = map.worldToCell(middle - lattice.getOrigin());
+                EXPECT_EQ(cell, (std::array{column, row}));
+                const int kind = random.range(0, 9);
+                TileLayerCollision2D::Cell value{.full = kind < 6};
+                float area = value.full ? math::Geometry2D::signedArea(points) : 0.0F;
+                if (kind == 6) {
+                    const math::Polygon2D::Outline half(points.begin(), points.begin() + static_cast<std::ptrdiff_t>(points.size() / 2 + 1));
+                    area = math::Geometry2D::signedArea(half);
+                    value.outlines.push_back(half);
+                }
+
+                tiles.setCell(column, row, std::move(value));
+                areas[static_cast<std::size_t>(row) * kSide + static_cast<std::size_t>(column)] = area;
+            };
+            // clang-format on
+            for (int cell = 0; cell < kSide * kSide; ++cell) {
+                change(cell % kSide, cell / kSide);
+            }
+
+            for (int round = 0; round < 4; ++round) {
+                tiles.update();
+                float filled = 0.0F;
+                for (const Body2D::Outline& outline : ground.getOutlines()) {
+                    EXPECT_TRUE(outline.closed);
+                    filled += math::Geometry2D::signedArea(outline.points);
+                }
+
+                const float wanted = std::accumulate(areas.begin(), areas.end(), 0.0F);
+                EXPECT_NEAR(filled / wanted, 1.0F, 1e-4F) << static_cast<int>(orientation) << " " << stagger << " " << round;
+                for (int count = 0; count < 20; ++count) {
+                    change(random.range(0, kSide - 1), random.range(0, kSide - 1));
+                }
+            }
+        }
+    }
 }
 
 // The crates that sleep on a long ground sleep on without a word while the player digs far from them, and only what stands near the hole hears it.

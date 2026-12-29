@@ -10,10 +10,11 @@
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Math.hpp"
 
 namespace haylen::physics2d {
 
-TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, math::Vec2 corner, math::Vec2 size) : body(owner), layer(layerId), origin(corner), cellSize(size), shortest(owner.getWorld()->getPixelsPerMeter() * kShortestPiece) {}
+TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, TileLattice2D cellLattice) : body(owner), layer(layerId), lattice(cellLattice), shortest(owner.getWorld()->getPixelsPerMeter() * kShortestPiece) {}
 
 std::int64_t TileLayerCollision2D::key(int column, int row) noexcept {
     return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(row)) << 32U | static_cast<std::uint32_t>(column));
@@ -31,23 +32,23 @@ bool TileLayerCollision2D::isSolid(const Cell& cell) noexcept {
     return cell.full || !cell.outlines.empty();
 }
 
-math::Rect2D TileLayerCollision2D::cellBounds(int column, int row) const noexcept {
-    return {origin.x + static_cast<float>(column) * cellSize.x, origin.y + static_cast<float>(row) * cellSize.y, cellSize.x, cellSize.y};
+math::Rect2D TileLayerCollision2D::getReach(const math::Rect2D& area) const noexcept {
+    const math::Vec2 reach = lattice.getTileSize() * kBeside + math::Vec2{extent, extent};
+    return math::Rect2D::fromMinMax(area.getMin() - reach, area.getMax() + reach);
 }
 
-int TileLayerCollision2D::getReach() const noexcept {
-    return 1 + extent;
+math::Rect2D TileLayerCollision2D::getArea(std::int64_t block) const noexcept {
+    const math::Vec2 size = lattice.getBlockSize();
+    const math::Vec2 corner = lattice.getOrigin() + size * math::Vec2{static_cast<float>(columnOf(block)), static_cast<float>(rowOf(block))};
+    return {corner.x, corner.y, size.x, size.y};
 }
 
 void TileLayerCollision2D::markBlocks(int column, int row) {
-    const int reach = getReach();
-    // clang-format off
-    const auto blockOf = [](int cell) {
-        return cell >= 0 ? cell / kBlock : (cell + 1) / kBlock - 1;
-    };
-    // clang-format on
-    for (int blockRow = blockOf(row - reach); blockRow <= blockOf(row + reach); ++blockRow) {
-        for (int blockColumn = blockOf(column - reach); blockColumn <= blockOf(column + reach); ++blockColumn) {
+    const math::Rect2D reached = getReach(lattice.getBounds(column, row));
+    const math::Vec2 first = (reached.getMin() - lattice.getOrigin()) / lattice.getBlockSize();
+    const math::Vec2 last = (reached.getMax() - lattice.getOrigin()) / lattice.getBlockSize();
+    for (auto blockRow = static_cast<int>(std::floor(first.y)); blockRow <= static_cast<int>(std::floor(last.y)); ++blockRow) {
+        for (auto blockColumn = static_cast<int>(std::floor(first.x)); blockColumn <= static_cast<int>(std::floor(last.x)); ++blockColumn) {
             changed.insert(key(blockColumn, blockRow));
         }
     }
@@ -72,12 +73,12 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
         }
     }
 
-    // Shapes that stand out of their cell widen the cells that a block looks at around it.
-    const math::Rect2D own = cellBounds(column, row);
+    // Shapes that stand out of their cell widen the area that a block looks at around it.
+    const math::Rect2D own = lattice.getBounds(column, row);
     for (const math::Polygon2D::Outline& outline : value.outlines) {
         const math::Rect2D bounds = math::Geometry2D::bounds(outline);
-        const float over = std::max({(own.getLeft() - bounds.getLeft()) / cellSize.x, (bounds.getRight() - own.getRight()) / cellSize.x, (own.getTop() - bounds.getTop()) / cellSize.y, (bounds.getBottom() - own.getBottom()) / cellSize.y});
-        extent = std::max(extent, static_cast<int>(std::ceil(over - kTouch)));
+        const float over = std::max({own.getLeft() - bounds.getLeft(), bounds.getRight() - own.getRight(), own.getTop() - bounds.getTop(), bounds.getBottom() - own.getBottom()});
+        extent = std::max(extent, over > kTouch ? over : 0.0F);
     }
 
     markBlocks(column, row);
@@ -178,22 +179,31 @@ void TileLayerCollision2D::release(std::int64_t block) {
 
 // The block traces its cells with those around it that touch it, so an outline goes on past its lines the way the block beside it traces it, and keeps only its own part.
 void TileLayerCollision2D::trace(std::int64_t block) {
-    const int reach = getReach();
-    Window window{.column = columnOf(block) * kBlock - reach, .row = rowOf(block) * kBlock - reach, .side = kBlock + reach * 2};
-    window.full.resize(static_cast<std::size_t>(window.side) * static_cast<std::size_t>(window.side));
+    const math::Rect2D reached = getReach(getArea(block));
+    const tiled::Map2D::CellArea around = lattice.findCells(reached);
+    std::vector<TileLattice2D::Outline> full;
     std::vector<math::Polygon2D::Outline> partial;
-    std::size_t index = 0;
-    for (int row = window.row; row < window.row + window.side; ++row) {
-        for (int column = window.column; column < window.column + window.side; ++column, ++index) {
+    for (int row = around.top; row < around.bottom; ++row) {
+        for (int column = around.left; column < around.right; ++column) {
             const auto found = cells.find(key(column, row));
-            if (found != cells.end()) {
-                window.full[index] = found->second.cell.full ? 1 : 0;
-                partial.insert(partial.end(), found->second.cell.outlines.begin(), found->second.cell.outlines.end());
+            if (found == cells.end() || !lattice.getBounds(column, row).intersects(reached)) {
+                continue;
             }
+
+            if (found->second.cell.full) {
+                full.push_back(lattice.getOutline(column, row));
+            }
+
+            partial.insert(partial.end(), found->second.cell.outlines.begin(), found->second.cell.outlines.end());
         }
     }
 
-    std::vector<math::Polygon2D::Outline> outlines = traceFullCells(window);
+    std::vector<math::Polygon2D::Outline> outlines;
+    if (!full.empty()) {
+        Sides sides = collectSides(full);
+        outlines = traceSides(sides);
+    }
+
     if (!partial.empty()) {
         outlines = math::Polygon2D::unite(outlines, partial);
     }
@@ -203,72 +213,113 @@ void TileLayerCollision2D::trace(std::int64_t block) {
     }
 }
 
-std::vector<math::Polygon2D::Outline> TileLayerCollision2D::traceFullCells(const Window& window) const {
-    std::vector<Edge> edges;
-    const std::size_t corners = static_cast<std::size_t>(window.side) + 1;
-    std::vector<std::array<int, 2>> starts(corners * corners, {-1, -1});
-    for (int row = 0; row < window.side; ++row) {
-        for (int column = 0; column < window.side; ++column) {
-            if (!window.isFull(column, row)) {
-                continue;
-            }
-
-            const std::size_t corner = static_cast<std::size_t>(row) * corners + static_cast<std::size_t>(column);
-            const std::array<std::size_t, 4> around{corner, corner + 1, corner + corners + 1, corner + corners};
-            for (int direction = 0; direction < 4; ++direction) {
-                const std::array<int, 2>& outside = kSteps[static_cast<std::size_t>((direction + 3) % 4)];
-                if (window.isFull(column + outside[0], row + outside[1])) {
-                    continue;
-                }
-
-                const std::size_t first = around[static_cast<std::size_t>(direction)];
-                std::array<int, 2>& slots = starts[first];
-                slots[slots[0] < 0 ? 0 : 1] = static_cast<int>(edges.size());
-                edges.push_back({.start = first, .end = around[static_cast<std::size_t>((direction + 1) % 4)], .direction = direction});
-            }
+TileLayerCollision2D::Sides TileLayerCollision2D::collectSides(std::span<const TileLattice2D::Outline> full) {
+    TileLattice2D::Corner low = full.front().corners.front();
+    TileLattice2D::Corner high = low;
+    for (const TileLattice2D::Outline& cell : full) {
+        for (const TileLattice2D::Corner corner : cell.get()) {
+            low = {std::min(low.x, corner.x), std::min(low.y, corner.y)};
+            high = {std::max(high.x, corner.x), std::max(high.y, corner.y)};
         }
     }
 
-    std::vector<math::Polygon2D::Outline> outlines;
-    for (std::size_t first = 0; first < edges.size(); ++first) {
-        if (edges[first].traced) {
+    Sides sides{.left = low.x, .top = low.y, .width = high.x - low.x + 1};
+    sides.first.assign(static_cast<std::size_t>(sides.width) * static_cast<std::size_t>(high.y - low.y + 1), -1);
+    for (const TileLattice2D::Outline& cell : full) {
+        for (std::size_t index = 0; index < cell.count; ++index) {
+            addSide(sides, cell.corners[index], cell.corners[(index + 1) % cell.count]);
+        }
+    }
+
+    return sides;
+}
+
+// Two solid cells share a side when one of them runs it the way back of the other, and neither shows there.
+void TileLayerCollision2D::addSide(Sides& sides, TileLattice2D::Corner from, TileLattice2D::Corner to) {
+    for (int* link = &sides.first[sides.find(to)]; *link >= 0; link = &sides.sides[static_cast<std::size_t>(*link)].next) {
+        Side& other = sides.sides[static_cast<std::size_t>(*link)];
+        if (other.end == from) {
+            other.taken = true;
+            *link = other.next;
+            return;
+        }
+    }
+
+    int& first = sides.first[sides.find(from)];
+    sides.sides.push_back({.end = to, .next = first});
+    first = static_cast<int>(sides.sides.size()) - 1;
+}
+
+// Where cells touch only at a corner, the turn to the right keeps each outline around its own cells, so outlines never cross themselves.
+int TileLayerCollision2D::pickSide(const Sides& sides, TileLattice2D::Corner before, TileLattice2D::Corner corner) const noexcept {
+    int best = -1;
+    float most = 0.0F;
+    const math::Vec2 way = lattice.place(corner) - lattice.place(before);
+    for (int side = sides.first[sides.find(corner)]; side >= 0; side = sides.sides[static_cast<std::size_t>(side)].next) {
+        const Side& next = sides.sides[static_cast<std::size_t>(side)];
+        if (next.taken) {
             continue;
         }
 
-        math::Polygon2D::Outline outline;
-        int incoming = edges[first].direction;
-        std::size_t current = first;
-        do {
-            Edge& edge = edges[current];
-            edge.traced = true;
-            if (edge.direction != incoming || current == first) {
-                outline.push_back(cellBounds(window.column + static_cast<int>(edge.start % corners), window.row + static_cast<int>(edge.start / corners)).getPosition());
+        const math::Vec2 onward = lattice.place(next.end) - lattice.place(corner);
+        const float turn = math::Math::atan2(math::Vec2::cross(way, onward), math::Vec2::dot(way, onward));
+        if (best < 0 || turn > most) {
+            best = side;
+            most = turn;
+        }
+    }
+
+    return best;
+}
+
+std::vector<math::Polygon2D::Outline> TileLayerCollision2D::traceSides(Sides& sides) const {
+    std::vector<math::Polygon2D::Outline> outlines;
+    for (std::size_t start = 0; start < sides.first.size(); ++start) {
+        for (int first = sides.first[start]; first >= 0; first = sides.sides[static_cast<std::size_t>(first)].next) {
+            if (sides.sides[static_cast<std::size_t>(first)].taken) {
+                continue;
             }
 
-            incoming = edge.direction;
+            const TileLattice2D::Corner begin{sides.left + static_cast<int>(start % static_cast<std::size_t>(sides.width)), sides.top + static_cast<int>(start / static_cast<std::size_t>(sides.width))};
+            TileLattice2D::Corner before = begin;
+            std::vector<TileLattice2D::Corner> corners{begin};
+            for (int side = first; side >= 0;) {
+                Side& walked = sides.sides[static_cast<std::size_t>(side)];
+                walked.taken = true;
+                const TileLattice2D::Corner corner = walked.end;
+                side = corner == begin ? -1 : pickSide(sides, before, corner);
+                before = corner;
+                if (corner != begin) {
+                    corners.push_back(corner);
+                }
+            }
 
-            // Where two cells touch only at a corner, the right turn keeps each outline around its own cells, so outlines never cross themselves.
-            const std::array<int, 2>& next = starts[edge.end];
-            current = static_cast<std::size_t>(next[1] >= 0 && edges[static_cast<std::size_t>(next[0])].direction != (edge.direction + 1) % 4 ? next[1] : next[0]);
-        } while (current != first);
+            math::Polygon2D::Outline outline;
+            outline.reserve(corners.size());
+            for (std::size_t index = 0; index < corners.size(); ++index) {
+                const TileLattice2D::Corner last = corners[(index + corners.size() - 1) % corners.size()];
+                const TileLattice2D::Corner corner = corners[index];
+                const TileLattice2D::Corner next = corners[(index + 1) % corners.size()];
 
-        // The first corner lies on a straight side when the outline ends with the direction it started with.
-        if (incoming == edges[first].direction) {
-            outline.erase(outline.begin());
+                // A corner between two sides of one direction lies on a straight line.
+                if (corner.x - last.x != next.x - corner.x || corner.y - last.y != next.y - corner.y) {
+                    outline.push_back(lattice.place(corner));
+                }
+            }
+
+            outlines.push_back(std::move(outline));
         }
-
-        outlines.push_back(std::move(outline));
     }
 
     return outlines;
 }
 
 std::optional<std::int64_t> TileLayerCollision2D::findBlock(const math::Rect2D& bounds, math::Vec2 inside) const noexcept {
-    const math::Vec2 size = cellSize * static_cast<float>(kBlock);
-    const math::Vec2 margin = cellSize * kCutMargin;
-    const math::Vec2 first = (bounds.getMin() - origin + margin) / size;
-    const math::Vec2 last = (bounds.getMax() - origin - margin) / size;
-    const math::Vec2 middle = (inside - origin) / size;
+    const math::Vec2 size = lattice.getBlockSize();
+    const math::Vec2 margin = lattice.getTileSize() * kCutMargin;
+    const math::Vec2 first = (bounds.getMin() - lattice.getOrigin() + margin) / size;
+    const math::Vec2 last = (bounds.getMax() - lattice.getOrigin() - margin) / size;
+    const math::Vec2 middle = (inside - lattice.getOrigin()) / size;
     std::array<int, 2> found{};
     // clang-format off
     const auto find = [](float low, float high, float point, int& at) {
@@ -287,7 +338,7 @@ std::optional<std::int64_t> TileLayerCollision2D::findBlock(const math::Rect2D& 
 
 std::int64_t TileLayerCollision2D::findPieceBlock(std::span<const math::Vec2> piece) const noexcept {
     const math::Vec2 way = piece[1] - piece[0];
-    const math::Vec2 solid = math::Vec2{-way.y, way.x} * (std::min(cellSize.x, cellSize.y) * 0.25F / way.getLength());
+    const math::Vec2 solid = math::Vec2{-way.y, way.x} * (std::min(lattice.getTileSize().x, lattice.getTileSize().y) * 0.25F / way.getLength());
     const math::Vec2 inside = math::Vec2::lerp(piece[0], piece[1], 0.5F) + solid;
     if (const std::optional<std::int64_t> block = findBlock(math::Geometry2D::bounds(piece), inside)) {
         return *block;
@@ -370,7 +421,7 @@ std::vector<TileLayerCollision2D::Piece> TileLayerCollision2D::cut(std::span<con
     dropShortPieces(points, cuts);
 
     // Only the way that the outline takes past an end smooths the joint there, so the ghosts stand a cell away and stay when the outline changes farther off.
-    const float reach = std::min(cellSize.x, cellSize.y);
+    const float reach = std::min(lattice.getTileSize().x, lattice.getTileSize().y);
     const std::size_t count = points.size();
     // clang-format off
     const auto ghostOf = [&](std::size_t end, std::size_t next) {
@@ -439,14 +490,14 @@ void TileLayerCollision2D::dropShortPieces(std::span<const math::Vec2> points, s
 }
 
 bool TileLayerCollision2D::isOnBlockLine(math::Vec2 point) const noexcept {
-    const math::Vec2 place = (point - origin) / (cellSize * static_cast<float>(kBlock));
-    const float margin = kCutMargin / static_cast<float>(kBlock);
-    return std::fabs(place.x - std::round(place.x)) <= margin || std::fabs(place.y - std::round(place.y)) <= margin;
+    const math::Vec2 place = (point - lattice.getOrigin()) / lattice.getBlockSize();
+    const math::Vec2 margin = lattice.getTileSize() * kCutMargin / lattice.getBlockSize();
+    return std::fabs(place.x - std::round(place.x)) <= margin.x || std::fabs(place.y - std::round(place.y)) <= margin.y;
 }
 
 // A crossing next to a corner or to another crossing is left out only where the physics would merge the two. Farther off it stays, since the block across the line may see a corner there and cut the outline at it.
 std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, math::Vec2 to) const {
-    const math::Vec2 block = cellSize * static_cast<float>(kBlock);
+    const math::Vec2 block = lattice.getBlockSize();
     const math::Vec2 way = to - from;
     std::vector<std::pair<float, math::Vec2>> found;
     // clang-format off
@@ -465,8 +516,8 @@ std::vector<math::Vec2> TileLayerCollision2D::crossBlockLines(math::Vec2 from, m
         }
     };
     // clang-format on
-    cross(from.x, way.x, origin.x, block.x, [&](float at, float share) { return math::Vec2{at, snap(from.y + way.y * share)}; });
-    cross(from.y, way.y, origin.y, block.y, [&](float at, float share) { return math::Vec2{snap(from.x + way.x * share), at}; });
+    cross(from.x, way.x, lattice.getOrigin().x, block.x, [&](float at, float share) { return math::Vec2{at, snap(from.y + way.y * share)}; });
+    cross(from.y, way.y, lattice.getOrigin().y, block.y, [&](float at, float share) { return math::Vec2{snap(from.x + way.x * share), at}; });
     std::ranges::sort(found, {}, &std::pair<float, math::Vec2>::first);
 
     std::vector<math::Vec2> crossings;

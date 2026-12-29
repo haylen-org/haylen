@@ -93,10 +93,6 @@ std::uint32_t TileCollision2D::readCollisionBits(const tiled::Layer2D& layer, st
     return property->value.get<std::uint32_t>();
 }
 
-bool TileCollision2D::isFullCell(const tiled::Object2D& object, math::Vec2 imageSize) noexcept {
-    return object.shape == tiled::Object2D::Shape::Rectangle && object.rotation == 0.0F && object.position == math::Vec2{} && object.size == imageSize;
-}
-
 template <typename Visit> void TileCollision2D::forEachLayer(Visit&& visit) const {
     // clang-format off
     const auto walk = [&](const auto& self, const std::vector<tiled::Layer2D>& layers, math::Vec2 offset) -> void {
@@ -150,7 +146,7 @@ void TileCollision2D::build(const tiled::Layer2D& layer, math::Vec2 origin) {
     }
 
     const CollisionFilter2D filter = layerFilter(layer);
-    auto tiles = std::make_unique<TileLayerCollision2D>(world.addBody({.type = Body2D::Type::Static, .filter = filter}), layer.id, origin, map->tileSize);
+    auto tiles = std::make_unique<TileLayerCollision2D>(world.addBody({.type = Body2D::Type::Static, .filter = filter}), layer.id, TileLattice2D(*map, origin));
     map->forEachCell(layer, [&](int column, int row, std::uint32_t gid) { fillCell(*tiles, column, row, gid); });
     tiles->update();
     const Body2D body = tiles->getBody();
@@ -274,21 +270,20 @@ void TileCollision2D::fillCell(TileLayerCollision2D& tiles, int column, int row,
     }
 
     // Collision shapes are drawn in the pixels of the tile image and scale with it when the tileset draws its tiles at the size of the grid.
-    const tiled::Map2D::PlacedTile placed = map->placeTile(*tileset, localId, gid, map->getCellAnchor(column, row) + tiles.getOrigin());
-    const bool merging = map->orientation == tiled::Map2D::Orientation::Orthogonal;
+    const tiled::Map2D::PlacedTile placed = map->placeTile(*tileset, localId, gid, map->getCellAnchor(column, row) + tiles.getLattice().getOrigin());
     const tiled::MapQuery2D query(*map);
     std::vector<math::Vec2> points;
     for (const tiled::Object2D& object : tile->collision) {
         const CollisionShape2D::Child settings = readChild(object);
-        const bool solid = merging && object.shape != tiled::Object2D::Shape::Polyline && !settings.sensor && !settings.material;
-        if (solid && placed.size == map->tileSize && tileset->tileOffset.isZero() && isFullCell(object, placed.source.getSize())) {
-            cell.full = true;
-            continue;
-        }
-
+        const bool solid = object.shape != tiled::Object2D::Shape::Polyline && !settings.sensor && !settings.material;
         query.traceOutline(object, points);
         for (math::Vec2& point : points) {
             point = placed.toMap(point);
+        }
+
+        if (solid && tiles.getLattice().isWhole(column, row, points)) {
+            cell.full = true;
+            continue;
         }
 
         if (solid && points.size() >= 3) {
