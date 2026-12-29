@@ -30,6 +30,10 @@ math::Vec2 PointerFrame::getVelocity() const noexcept {
     return tracker.getVelocity(inputTime);
 }
 
+math::Vec2 PointerFrame::getSettledVelocity() const noexcept {
+    return tracker.getSettledVelocity(inputTime);
+}
+
 // The places of a press of the left button that the system timed are the samples of its speed, from the place where it went down on.
 void PointerFrame::apply(const Input& input) noexcept {
     device = input.device;

@@ -119,6 +119,9 @@ class PointerFrame final {
     // How fast the pointer moved while the left button was down, in UI units per second at the moment of its latest input, from the times that the system gave its samples, so the frame rate never changes it. It is zero once the pointer rested for a pause before that moment, as a finger that stops before it lifts does, and it stays after the button lets go until the next press.
     [[nodiscard]] math::Vec2 getVelocity() const noexcept;
 
+    // The same speed as the scroll views of Apple platforms measure it, which leaves out how a finger brakes as it lifts, as `VelocityTracker::getSettledVelocity` does.
+    [[nodiscard]] math::Vec2 getSettledVelocity() const noexcept;
+
     // Takes how close two presses follow each other to count as one series, with distances in UI units.
     void setPressSeries(const input::PressSeries& value) noexcept {
         pressSeries = value;

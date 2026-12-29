@@ -141,6 +141,7 @@ bool ScrollArbiter::releaseFinger(double seconds, bool fingerLifted) noexcept {
     const std::optional<HeldFinger> finger = std::exchange(held, std::nullopt);
     if (finger && fingerLifted) {
         liftVelocity = heldTracker.getVelocity(seconds);
+        liftSettledVelocity = heldTracker.getSettledVelocity(seconds);
     }
 
     pendingHeldLift = finger && fingerLifted;
@@ -320,10 +321,13 @@ void ScrollArbiter::chooseFlinger() noexcept {
         return;
     }
 
+    // The curve through a hard brake ends at no speed, and the settled speed then still tells which way the finger went.
     const double velocity = dragHorizontal ? press.velocity.x : press.velocity.y;
+    const double settled = dragHorizontal ? press.settledVelocity.x : press.settledVelocity.y;
+    const bool forward = (velocity != 0.0 ? velocity : settled) > 0.0;
     Link* flinger = &links.back();
     for (Link& link : links) {
-        link.velocity = 0.0;
+        link.flings = false;
     }
 
     const auto stretched = std::ranges::find_if(links, &DragRoom::isPastEnd, &Link::room);
@@ -331,7 +335,7 @@ void ScrollArbiter::chooseFlinger() noexcept {
         flinger = &*stretched;
     } else {
         for (Link& link : links) {
-            const double ahead = velocity > 0.0 ? link.room.forward : link.room.backward;
+            const double ahead = forward ? link.room.forward : link.room.backward;
             if (ahead > 0.0) {
                 flinger = &link;
                 break;
@@ -339,7 +343,7 @@ void ScrollArbiter::chooseFlinger() noexcept {
         }
     }
 
-    flinger->velocity = velocity;
+    flinger->flings = true;
 }
 
 ScrollArbiter::Link* ScrollArbiter::findLink(ItemStack::Id area) noexcept {
@@ -357,9 +361,14 @@ ScrollArbiter::DragShare ScrollArbiter::takeDragShare(ItemStack::Id area, DragRo
     return {.distance = link->share, .chained = link != &links.back()};
 }
 
-double ScrollArbiter::takeReleaseVelocity(ItemStack::Id area) const noexcept {
+double ScrollArbiter::takeReleaseVelocity(ItemStack::Id area, ScrollPhysics physics) const noexcept {
     const auto link = std::ranges::find(links, area, &Link::area);
-    return link == links.end() ? 0.0 : link->velocity;
+    if (link == links.end() || !link->flings) {
+        return 0.0;
+    }
+
+    const math::Vec2 velocity = physics == ScrollPhysics::Bounce ? press.settledVelocity : press.velocity;
+    return dragHorizontal ? velocity.x : velocity.y;
 }
 
 void ScrollArbiter::handFling(ItemStack::Id area, Fling fling) noexcept {
@@ -389,10 +398,12 @@ void ScrollArbiter::readPress(const PointerFrame& frame) {
     if (!down && previous.down && let) {
         press = previous;
         press.velocity = liftVelocity.value_or(frame.getVelocity());
+        press.settledVelocity = liftSettledVelocity.value_or(frame.getSettledVelocity());
         press.began = false;
         press.down = false;
         press.lifted = true;
         liftVelocity.reset();
+        liftSettledVelocity.reset();
         return;
     }
 

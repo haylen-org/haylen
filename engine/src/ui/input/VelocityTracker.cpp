@@ -1,5 +1,6 @@
 #include "haylen/ui/input/VelocityTracker.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace haylen::ui {
@@ -15,10 +16,9 @@ void VelocityTracker::clear() noexcept {
     stored = 0;
 }
 
-// The motion runs back from the newest sample until a sample leaves the horizon or a pause lies between two samples.
-math::Vec2 VelocityTracker::getVelocity() const noexcept {
-    if (stored < 2) {
-        return {};
+std::size_t VelocityTracker::countMotion() const noexcept {
+    if (stored == 0) {
+        return 0;
     }
 
     const double newest = getRecent(0).seconds;
@@ -33,6 +33,11 @@ math::Vec2 VelocityTracker::getVelocity() const noexcept {
         ++count;
     }
 
+    return count;
+}
+
+math::Vec2 VelocityTracker::getVelocity() const noexcept {
+    const std::size_t count = countMotion();
     if (count < 2) {
         return {};
     }
@@ -41,11 +46,39 @@ math::Vec2 VelocityTracker::getVelocity() const noexcept {
 }
 
 math::Vec2 VelocityTracker::getVelocity(double seconds) const noexcept {
-    if (stored == 0 || seconds - getRecent(0).seconds > kPause) {
+    return hasRested(seconds) ? math::Vec2{} : getVelocity();
+}
+
+math::Vec2 VelocityTracker::getSettledVelocity(double seconds) const noexcept {
+    if (hasRested(seconds)) {
         return {};
     }
 
-    return getVelocity();
+    const std::size_t count = countMotion();
+    const double end = getRecent(0).seconds - kSettledTail;
+    const double start = std::max(end - kSettledSpan, getRecent(count - 1).seconds);
+    if (end - start < kSettledTail) {
+        return getVelocity();
+    }
+
+    return (getPosition(end, count) - getPosition(start, count)) / static_cast<float>(end - start);
+}
+
+bool VelocityTracker::hasRested(double seconds) const noexcept {
+    return stored == 0 || seconds - getRecent(0).seconds > kPause;
+}
+
+math::Vec2 VelocityTracker::getPosition(double seconds, std::size_t count) const noexcept {
+    std::size_t age = 1;
+    while (age + 1 < count && getRecent(age).seconds > seconds) {
+        ++age;
+    }
+
+    const Sample& older = getRecent(age);
+    const Sample& newer = getRecent(age - 1);
+    const double gap = newer.seconds - older.seconds;
+    const double share = gap > 0.0 ? (seconds - older.seconds) / gap : 1.0;
+    return older.position + (newer.position - older.position) * static_cast<float>(share);
 }
 
 float VelocityTracker::getSpeed(std::size_t count, bool horizontal) const noexcept {

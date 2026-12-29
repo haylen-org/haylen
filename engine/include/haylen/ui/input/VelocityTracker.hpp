@@ -16,6 +16,10 @@ class VelocityTracker final {
     static constexpr double kHorizon = 0.1;
     static constexpr double kPause = 0.04;
 
+    // The end of the motion that the settled speed leaves out, and the part of the motion before it that the speed is the mean of, in seconds.
+    static constexpr double kSettledTail = 1.0 / 60.0;
+    static constexpr double kSettledSpan = 1.0 / 30.0;
+
     void add(double seconds, math::Vec2 position) noexcept;
     void clear() noexcept;
 
@@ -25,11 +29,23 @@ class VelocityTracker final {
     // The speed at a moment after the newest sample, which is zero once the finger rested there for a pause, as a finger that stops before it lifts does.
     [[nodiscard]] math::Vec2 getVelocity(double seconds) const noexcept;
 
+    // The speed at the same moment as the scroll views of Apple platforms measure it, the mean over a thirtieth of a second that ends a sixtieth before the newest sample, so the touches of a finger that brakes as it lifts take no part. UIKit counts touches, the two steps before the last one, and the times here are those of a screen that reports 60 touches a second, so one flick has one speed at every rate. A motion too short for it takes the slope of the curve.
+    [[nodiscard]] math::Vec2 getSettledVelocity(double seconds) const noexcept;
+
   private:
     struct Sample {
         double seconds = 0.0;
         math::Vec2 position;
     };
+
+    // The samples of the motion that ends with the newest one, which begins after the last pause and within the horizon.
+    [[nodiscard]] std::size_t countMotion() const noexcept;
+
+    // Whether the finger rested for a pause between its newest sample and the moment.
+    [[nodiscard]] bool hasRested(double seconds) const noexcept;
+
+    // The position of the finger at a moment of a motion of so many samples, on the line between the samples around it.
+    [[nodiscard]] math::Vec2 getPosition(double seconds, std::size_t count) const noexcept;
 
     // The slope at the newest sample of one coordinate of the samples, which a line fits when the samples cannot hold a curve.
     [[nodiscard]] double fit(std::size_t count, bool horizontal) const noexcept;

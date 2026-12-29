@@ -1864,7 +1864,7 @@ void Collection::finishDrag(Context& context) {
     const bool pulled = pullToRefresh->getPull() > 0.0;
     const ScrollArbiter& arbiter = context.getBackend().getScrollArbiter();
     const bool reached = pullToRefresh->release() && arbiter.getPress().lifted;
-    const double velocity = arbiter.takeReleaseVelocity(context.getId(this));
+    const double velocity = arbiter.takeReleaseVelocity(context.getId(this), scroller->getPhysics());
     scroller->release(pulled ? 0.0 : toOffset(velocity), 0.0F);
     dragging = false;
 

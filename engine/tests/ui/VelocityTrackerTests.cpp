@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <random>
+#include <vector>
 
 #include "haylen/ui/input/VelocityTracker.hpp"
 
@@ -20,6 +23,12 @@ class VelocityTrackerTest : public ::testing::Test {
         }
 
         return seconds - 0.0001;
+    }
+
+    // Where a finger stands that moves up at 1000 units a second and brakes from 0.15 seconds on.
+    static float getBrakingPlace(double seconds) {
+        const double braked = std::max(0.0, seconds - 0.15);
+        return static_cast<float>(-(1000.0 * seconds - 3000.0 * braked * braked));
     }
 
     math::Vec2 origin{100.0F, 200.0F};
@@ -46,6 +55,42 @@ TEST_F(VelocityTrackerTest, FollowsAFingerThatSpeedsUp) {
     }
 
     EXPECT_NEAR(tracker.getVelocity().x, 8000.0 * last, 8000.0 * last * 0.02);
+}
+
+// The samples are the touches of a flick of XCUITest on an iPhone, which UIKit handed a scroll view, and UIKit flung the view at 778 points per second.
+TEST_F(VelocityTrackerTest, SettlesAtTheSpeedThatAScrollViewOfAppleFlingsWith) {
+    double seconds = 5.0;
+    for (const float position : {330.0F, 319.67F, 307.33F, 293.67F, 279.33F, 264.67F, 249.33F, 234.0F, 219.0F, 203.67F, 189.0F, 174.67F, 161.33F, 148.67F, 138.0F}) {
+        tracker.add(seconds, {0.0F, position});
+        seconds += 1.0 / 60.0;
+    }
+
+    EXPECT_NEAR(tracker.getSettledVelocity(seconds).y, -778.0F, 778.0F * 0.01F);
+    EXPECT_GT(tracker.getVelocity(seconds).y, -700.0F);
+    EXPECT_EQ(tracker.getSettledVelocity(seconds + 0.1).y, 0.0F);
+
+    tracker.clear();
+    tracker.add(9.0, {0.0F, 20.0F});
+    tracker.add(9.01, {0.0F, 10.0F});
+    EXPECT_NEAR(tracker.getSettledVelocity(9.01).y, -1000.0F, 1.0F);
+}
+
+// A finger that keeps its speed and then brakes until it lifts, whose touches a screen reports 60, 120 or 240 times a second, or unevenly while the app is loaded.
+TEST_F(VelocityTrackerTest, SettlesAtTheSameSpeedAtEveryRateOfTheTouches) {
+    for (const std::vector<double>& gaps : {std::vector{1.0 / 60.0}, std::vector{1.0 / 120.0}, std::vector{1.0 / 240.0}, std::vector{1.0 / 60.0, 1.0 / 120.0, 1.0 / 40.0}}) {
+        tracker.clear();
+        std::vector<double> ages{0.0};
+        while (ages.back() < 0.2) {
+            ages.push_back(ages.back() + gaps[(ages.size() - 1) % gaps.size()]);
+        }
+
+        for (std::size_t index = ages.size(); index-- > 0;) {
+            const double seconds = 0.25 - ages[index];
+            tracker.add(seconds, {0.0F, getBrakingPlace(seconds)});
+        }
+
+        EXPECT_NEAR(tracker.getSettledVelocity(0.25).y, -600.0F, 600.0F * 0.02F) << "The touches come " << 1.0 / gaps.front() << " times a second.";
+    }
 }
 
 // The curve through a hard brake turns back at its end, which the finger never did, while a finger that really turns back flings the other way.

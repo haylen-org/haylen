@@ -8,6 +8,7 @@
 #include "haylen/math/Vec2.hpp"
 #include "haylen/platform/Event.hpp"
 #include "haylen/ui/ItemStack.hpp"
+#include "haylen/ui/ScrollPhysics.hpp"
 #include "haylen/ui/input/GestureArena.hpp"
 #include "haylen/ui/input/PointerFrame.hpp"
 #include "haylen/ui/input/VelocityTracker.hpp"
@@ -35,12 +36,13 @@ class ScrollArbiter final {
         bool lifted = false;
     };
 
-    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, how fast it moves in UI units per second from the times of its samples, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame and its speed as it lifted, and whether a finger makes it. A press that the system cancelled or that the lost focus ended is no longer down and never lifted.
+    // The press that the areas follow, in UI units: where it started, how far it travelled since then and in this frame, how fast it moves in UI units per second from the times of its samples, as `VelocityTracker::getVelocity` and `VelocityTracker::getSettledVelocity` measure it, whether it started in this frame, whether it is down, whether it lifted in this frame, when it keeps the travel and the motion of its last frame and its speeds as it lifted, and whether a finger makes it. The settled speed is known only as the press lifts, since only a fling takes it. A press that the system cancelled or that the lost focus ended is no longer down and never lifted.
     struct Press {
         math::Vec2 start;
         math::Vec2 travel;
         math::Vec2 motion;
         math::Vec2 velocity;
+        math::Vec2 settledVelocity{};
         bool began = false;
         bool down = false;
         bool lifted = false;
@@ -99,8 +101,8 @@ class ScrollArbiter final {
     // Returns the share of the travel of the finger that an area of the chain moves by in this frame, from its `room` before it moves, which every area of the chain tells in every frame while the finger is down.
     [[nodiscard]] DragShare takeDragShare(ItemStack::Id area, DragRoom room);
 
-    // The speed along the axis, in UI units per second, that an area of the chain flings with as the finger lifts, which is zero for every area but one.
-    [[nodiscard]] double takeReleaseVelocity(ItemStack::Id area) const noexcept;
+    // The speed along the axis, in UI units per second, that an area of the chain flings with as the finger lifts, which is zero for every area but one. `ScrollPhysics::Bounce` takes the settled speed, as the scroll views that it moves like do, and every other physics the speed at which the finger left the screen.
+    [[nodiscard]] double takeReleaseVelocity(ItemStack::Id area, ScrollPhysics physics) const noexcept;
 
     // Hands the speed that the fling of an area of the chain has left at its end to the next area out, which takes it with `takeFling` in the next frame.
     void handFling(ItemStack::Id area, Fling fling) noexcept;
@@ -196,7 +198,7 @@ class ScrollArbiter final {
         std::optional<DragRoom> room{};
     };
 
-    // An area of the chain of the drag, with its place among the areas that offered, which orders those of one size, its room as it will be once it moved by its share of this frame, the speed it flings with as the finger lifts and the fling that an inner area handed it.
+    // An area of the chain of the drag, with its place among the areas that offered, which orders those of one size, its room as it will be once it moved by its share of this frame, whether it flings as the finger lifts and the fling that an inner area handed it.
     struct Link {
         ItemStack::Id area = 0;
         float size = 0.0F;
@@ -204,7 +206,7 @@ class ScrollArbiter final {
         DragRoom room;
         bool pulls = false;
         double share = 0.0;
-        double velocity = 0.0;
+        bool flings = false;
         std::optional<Fling> handed{};
     };
 
@@ -280,6 +282,7 @@ class ScrollArbiter final {
     bool heldTap = false;
     VelocityTracker heldTracker;
     std::optional<math::Vec2> liftVelocity;
+    std::optional<math::Vec2> liftSettledVelocity;
     VelocityTracker trackpad;
     math::Vec2 trackpadTravel;
     double trackpadTime = 0.0;
