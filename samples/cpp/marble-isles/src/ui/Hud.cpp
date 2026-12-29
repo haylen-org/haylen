@@ -33,7 +33,7 @@ Hud::Hud(haylen::core::Engine& engine, const std::shared_ptr<haylen::core::Scene
 
 Json Hud::makeTree() {
     const Json world{{"kind", "playArea"}, {"id", "world"}, {"align", "stretch"}, {"autofocus", true}, {"focusRing", false}, {"accessibilityLabel", Nodes::text("play.world")}};
-    const Json shade{{"kind", "panel"}, {"id", "shade"}, {"anchor", "stretch"}, {"anchorTo", "screen"}, {"pointer", "none"}, {"visible", false}, {"style", {{"background", "#FFFFFFFF"}}}};
+    const Json shade{{"kind", "panel"}, {"id", "shade"}, {"anchor", "stretch"}, {"anchorTo", "screen"}, {"pointer", "none"}, {"visible", false}, {"style", makeShade(0.0F)}};
 
     const Json spacer{{"kind", "spacer"}, {"grow", 1}};
     const Json pause = Nodes::with(Nodes::iconButton("pause", "pause", "pause.title"), {{"focusable", false}});
@@ -51,6 +51,11 @@ Json Hud::makeTree() {
 Json Hud::makeCount(std::string_view id, std::string_view icon, float width) {
     const Json number = Nodes::with(Nodes::label("", "button"), {{"id", id}, {"grow", 1}, {"wrap", false}});
     return {{"kind", "card"}, {"width", width}, {"pointer", "none"}, {"children", {Nodes::row(8, {Nodes::icon(icon, 40), number})}}};
+}
+
+// The white of the clouds, which reaches into the corners of the screen.
+Json Hud::makeShade(float opacity) {
+    return {{"background", "#FFFFFFFF"}, {"radius", 0}, {"opacity", opacity}};
 }
 
 void Hud::show(const Run& run) {
@@ -87,7 +92,7 @@ void Hud::cover(float share) {
     const float next = std::clamp(share, 0.0F, 1.0F);
     if (next != covered) {
         covered = next;
-        gui->set("shade", {{"visible", covered > 0.0F}, {"style", {{"background", "#FFFFFFFF"}, {"opacity", covered}}}});
+        gui->set("shade", {{"visible", covered > 0.0F}, {"style", makeShade(covered)}});
     }
 }
 

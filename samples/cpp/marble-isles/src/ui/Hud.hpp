@@ -32,6 +32,7 @@ class Hud final {
   private:
     [[nodiscard]] static haylen::core::Json makeTree();
     [[nodiscard]] static haylen::core::Json makeCount(std::string_view id, std::string_view icon, float width);
+    [[nodiscard]] static haylen::core::Json makeShade(float opacity);
 
     std::shared_ptr<haylen::ui::Gui> gui;
     haylen::core::ScopedConnection listening;
