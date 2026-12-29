@@ -205,7 +205,7 @@ void NodeTree3D::writeTransforms(std::span<const Node3D> nodes, std::span<const 
         Slot& slot = slots[index];
         slot.position = {node[0], node[1], node[2]};
         slot.rotation = math::Quat{node[3], node[4], node[5], node[6]}.getNormalized();
-        markChanged(index);
+        markPlaced({.slot = index, .position = true, .rotation = true});
     }
 }
 
@@ -457,7 +457,7 @@ void NodeTree3D::setWorldPosition(std::uint32_t index, math::Vec3 value) {
     const std::int32_t parent = parents[index];
     if (parent == kNone || !slot.inheritance.position) {
         slot.position = value;
-        markChanged(index);
+        markPlaced({.slot = index, .position = true});
         return;
     }
 
@@ -469,7 +469,7 @@ void NodeTree3D::setWorldPosition(std::uint32_t index, math::Vec3 value) {
     const math::Vec3 position = parentWorld.getAffineInverse().apply(value);
     requireFinite(subject, "position", position);
     slot.position = position;
-    markChanged(index);
+    markPlaced({.slot = index, .position = true});
 }
 
 // The world rotation holds the half turn that the mirrors of the node itself fold into, which leaves it again here, so the node keeps its own scale.
@@ -484,12 +484,12 @@ void NodeTree3D::setWorldRotation(std::uint32_t index, math::Quat value) {
     const std::int32_t parent = parents[index];
     if (parent == kNone || !slot.inheritance.rotation) {
         slot.rotation = rotation;
-        markChanged(index);
+        markPlaced({.slot = index, .rotation = true});
         return;
     }
 
     slot.rotation = mirrorUnder(index, slots[static_cast<std::size_t>(parent)].worldRotation.getInverse() * rotation).getNormalized();
-    markChanged(index);
+    markPlaced({.slot = index, .rotation = true});
 }
 
 // The world scale holds its mirror on x alone, so the node keeps the mirrors of its own y and z, and x takes the one that is left.

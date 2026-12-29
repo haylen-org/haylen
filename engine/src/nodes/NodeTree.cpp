@@ -850,6 +850,14 @@ void NodeTree::splitRanges() {
     }
 }
 
+void NodeTree::markPlaced(const Placed& node) {
+    if (trackingPlaces) {
+        placed.push_back(node);
+    }
+
+    markChanged(node.slot);
+}
+
 void NodeTree::markChanged(std::uint32_t index) {
     if (changed[index] != 0) {
         return;
@@ -903,6 +911,7 @@ void NodeTree::save(State& state) const {
 void NodeTree::restore(const State& state) {
     checkThread();
     prepareRestore(state);
+    placed.clear();
     core::FailureList failures;
     restoreNodes(state, failures);
 
@@ -950,10 +959,10 @@ void NodeTree::prepareRestore(const State& state) {
     restoring.assign(links.size(), kAbsent);
     for (std::size_t place = 0; fits && place < state.nodes.size(); ++place) {
         const State::Entry& entry = state.nodes[place];
-        const bool placed = entry.index < state.slots && restoring[entry.index] == kAbsent && entry.generation == state.generations[entry.index];
+        const bool fresh = entry.index < state.slots && restoring[entry.index] == kAbsent && entry.generation == state.generations[entry.index];
         const bool parented = entry.parent == kNone || (entry.parent >= 0 && static_cast<std::size_t>(entry.parent) < state.slots && restoring[static_cast<std::size_t>(entry.parent)] != kAbsent);
         const bool tagged = std::ranges::all_of(entry.tags, [this](std::uint32_t tag) { return tag < tagNames.size(); });
-        fits = placed && parented && tagged;
+        fits = fresh && parented && tagged;
         if (fits) {
             restoring[entry.index] = static_cast<std::uint32_t>(place);
         }
@@ -1159,6 +1168,18 @@ void NodeTree::setTrackingMoves(bool value) {
 void NodeTree::takeMoved(std::vector<std::uint32_t>& value) {
     value.insert(value.end(), moved.begin(), moved.end());
     moved.clear();
+}
+
+void NodeTree::setTrackingPlaces(bool value) {
+    trackingPlaces = value;
+    if (!value) {
+        placed.clear();
+    }
+}
+
+void NodeTree::takePlaced(std::vector<Placed>& value) {
+    value.insert(value.end(), placed.begin(), placed.end());
+    placed.clear();
 }
 
 } // namespace haylen::nodes

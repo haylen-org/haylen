@@ -30,6 +30,7 @@
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentEvents.hpp"
 #include "haylen/nodes/ComponentType.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 
 namespace haylen::physics2d {
 
@@ -146,6 +147,9 @@ class BodyComponent2D final : public nodes::ComponentType {
         void readGoals(const Batch& batch);
         // Moves the bodies that follow their nodes, which arrive with the last fixed step of the frame.
         void follow(float stepSeconds) const;
+        void prepareStep(float stepSeconds);
+        // Teleports the bodies whose nodes the app placed since the last step or run, besides those that follow their nodes, which move there.
+        void followPlaced();
         // Places the nodes of the awake bodies that move their nodes, and once more the nodes placed in the run before whose bodies fell asleep since, at the place they rest. A node under a parent scaled to nothing takes its place once the parent grows again.
         void placeAwake(PhysicsWorld2D& world, const Batch& batch);
         [[nodiscard]] bool place(const Entry& entry, bool blend) const;
@@ -170,8 +174,13 @@ class BodyComponent2D final : public nodes::ComponentType {
         core::Connection reportHook;
         std::size_t listenedCount = 0;
         std::unordered_map<std::uint64_t, std::size_t> byBody;
+
         // The bodies under the last point that a pointer asked for, whose storage the next one reuses.
         mutable std::vector<Body2D> held;
+
+        // The place of each entry by the slot of its node, and the nodes that somebody placed, which every step and run reuses.
+        std::unordered_map<std::uint32_t, std::size_t> bySlot;
+        std::vector<nodes::NodeTree::Placed> written;
         std::vector<std::size_t> pending;
         std::vector<std::size_t> building;
         std::vector<std::uint64_t> following;

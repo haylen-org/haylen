@@ -190,6 +190,19 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     // Moves the slots of the nodes whose world state changed since the last call into the list after what it holds, as `Node::getIndex` names them. A slot may repeat and may name a node that went since.
     void takeMoved(std::vector<std::uint32_t>& value);
 
+    // A node whose position, whose rotation or both a call set, by its slot as `Node::getIndex` names it.
+    struct Placed {
+        std::uint32_t slot = 0;
+        bool position = false;
+        bool rotation = false;
+    };
+
+    // Starts or stops keeping the nodes whose place or turn a call set, which `takePlaced` hands out, for the one part that moves nodes by itself, such as the bodies of the nodes, and has to know when somebody else does. A move of a parent, of the origin or back to a saved state sets no place, and such a state also forgets the places set before it.
+    void setTrackingPlaces(bool value);
+
+    // Moves the nodes that a call placed since the last one into the list after what it holds. A slot may repeat and may name a node that went since.
+    void takePlaced(std::vector<Placed>& value);
+
     // The components of the nodes of the tree.
     [[nodiscard]] ComponentStore& getComponents() noexcept {
         return components;
@@ -336,6 +349,9 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
 
     // Marks that the local state of the node changed, so its subtree computes its world state again.
     void markChanged(std::uint32_t index);
+
+    // Marks a node whose place or turn a call set.
+    void markPlaced(const Placed& node);
 
     // Brings the world state of the changed subtrees up to date, on the job system when there is one and the subtrees are large.
     void refresh(core::JobSystem* jobs);
@@ -599,6 +615,8 @@ class NodeTree : public std::enable_shared_from_this<NodeTree> {
     std::size_t chained = 0;
     std::vector<std::uint32_t> moved;
     bool trackingMoves = false;
+    std::vector<Placed> placed;
+    bool trackingPlaces = false;
     std::int32_t firstRoot = kNone;
     std::int32_t lastRoot = kNone;
     std::size_t count = 0;

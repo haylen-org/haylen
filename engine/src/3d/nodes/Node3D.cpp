@@ -60,7 +60,7 @@ void Node3D::setPosition(math::Vec3 value) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "position", value);
     owner->slots[index].position = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .position = true});
 }
 
 float Node3D::getX() const {
@@ -71,7 +71,7 @@ void Node3D::setX(float value) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "x", value);
     owner->slots[index].position.x = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .position = true});
 }
 
 float Node3D::getY() const {
@@ -82,7 +82,7 @@ void Node3D::setY(float value) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "y", value);
     owner->slots[index].position.y = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .position = true});
 }
 
 float Node3D::getZ() const {
@@ -93,7 +93,7 @@ void Node3D::setZ(float value) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "z", value);
     owner->slots[index].position.z = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .position = true});
 }
 
 math::Quat Node3D::getRotation() const {
@@ -104,7 +104,7 @@ void Node3D::setRotation(math::Quat value) {
     const std::shared_ptr<NodeTree3D> owner = changeTree();
     owner->requireRotation({.node = static_cast<std::int32_t>(index)}, "rotation", value);
     owner->slots[index].rotation = value.getNormalized();
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .rotation = true});
 }
 
 math::Vec3 Node3D::getScale() const {

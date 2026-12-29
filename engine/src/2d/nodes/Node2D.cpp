@@ -64,7 +64,7 @@ void Node2D::setPosition(math::Vec2 value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "position", value);
     owner->slots[index].position = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .position = true});
 }
 
 float Node2D::getX() const {
@@ -75,7 +75,7 @@ void Node2D::setX(float value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "x", value);
     owner->slots[index].position.x = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .position = true});
 }
 
 float Node2D::getY() const {
@@ -86,7 +86,7 @@ void Node2D::setY(float value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "y", value);
     owner->slots[index].position.y = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .position = true});
 }
 
 float Node2D::getRotation() const {
@@ -97,7 +97,7 @@ void Node2D::setRotation(float value) {
     const std::shared_ptr<NodeTree2D> owner = changeTree();
     owner->requireFinite({.node = static_cast<std::int32_t>(index)}, "rotation", value);
     owner->slots[index].rotation = value;
-    owner->markChanged(index);
+    owner->markPlaced({.slot = index, .rotation = true});
 }
 
 math::Vec2 Node2D::getScale() const {

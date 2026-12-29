@@ -96,13 +96,16 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     world->collectAwakeBodies(awake);
     ASSERT_TRUE(awake.empty());
 
-    nodes3d::Node3D first = nodes3d::Node3D::from(crates.front().getNode());
-    first.setPosition({0.0F, 3.0F, 0.0F});
     {
         const test::AllocationTracker tracker;
         tree->getComponents().run(nodes::Phase::LateUpdate, static_cast<float>(kStep));
         EXPECT_EQ(tracker.getTotal(), 0U);
     }
+
+    // A place that the app gives a node stays, since its body goes there.
+    nodes3d::Node3D first = nodes3d::Node3D::from(crates.front().getNode());
+    first.setPosition({0.0F, 3.0F, 0.0F});
+    tree->getComponents().run(nodes::Phase::LateUpdate, static_cast<float>(kStep));
     EXPECT_EQ(first.getWorldPosition().y, 3.0F);
 
     nodes::Component moved = crates.front();
@@ -112,6 +115,31 @@ TEST_F(BodyComponent3DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     ASSERT_TRUE(rebuilt.has_value());
     EXPECT_NEAR(rebuilt->getTransform().position.y, 3.0F, 0.1F);
     EXPECT_THROW(moved.set("friction", core::Variant::fromNumber(std::nan(""))), std::invalid_argument);
+}
+
+// A place that the app gives the node of a dynamic body, asleep or in flight, takes the body there, which goes on from it.
+TEST_F(BodyComponent3DTest, TeleportsTheBodyWhoseNodeTheAppPlaces) {
+    const nodes::Component crate = addBody({0.0F, 0.5F, 0.0F});
+    nodes3d::Node3D node = nodes3d::Node3D::from(crate.getNode());
+    run(240);
+    std::optional<Body3D> body = physics().findBody(crate);
+    ASSERT_TRUE(body.has_value());
+    ASSERT_FALSE(body->isAwake());
+
+    node.setPosition({4.0F, 8.0F, 0.0F});
+    app.frames(1, kStep);
+    EXPECT_NEAR(body->getPosition().x, 4.0F, 1e-3F);
+    EXPECT_NEAR(body->getPosition().y, 8.0F, 1e-3F);
+    run(20);
+    EXPECT_LT(node.getWorldPosition().y, 7.9F);
+    EXPECT_NEAR(node.getWorldPosition().y, body->getPosition().y, 1e-3F);
+
+    const float speed = body->getLinearVelocity().y;
+    ASSERT_LT(speed, -1.0F);
+    node.setWorldPosition({-4.0F, 6.0F, 2.0F});
+    app.frames(1, kStep);
+    EXPECT_NEAR(body->getPosition().z, 2.0F, 1e-3F);
+    EXPECT_NEAR(body->getLinearVelocity().y, speed, 1e-3F);
 }
 
 // A display four times as fast as the steps moves the node four times before each of them, and the body arrives where the node stood last instead of running past it.

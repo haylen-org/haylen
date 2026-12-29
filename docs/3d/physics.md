@@ -439,6 +439,8 @@ A scene of 3D nodes gives a node a body with the `body3d` component instead of c
 
 The body of a node that is off leaves the simulation, so it neither moves nor is hit. Once the node turns on again, the body stands where its node stands and starts at rest. Its joints hold nothing in the meantime, and what lay on it falls. A node under a parent that is scaled to nothing has no place to take, so it waits and goes to its body once the parent grows.
 
+A game respawns a dynamic body by the place of its node: a place or a turn that the app gives the node teleports the body there and wakes it. The body keeps its velocities, so a respawn that starts at rest also sets them to zero. A move of the parent of the node leaves the body where it is. What the app does not write stays with the body, and the place counts before the next step of the world, so a match that rolls back writes the whole `position` of the node before it steps the world.
+
 A change of a property builds the body again at the place of its node, and `physics3d.body(component)` hands out the body that the component built, or `nil` while it waits for a world:
 
 ```lua

@@ -189,7 +189,7 @@ void NodeTree2D::writeTransforms(std::span<const Node2D> nodes, std::span<const 
         Slot& slot = slots[index];
         slot.position = {node[0], node[1]};
         slot.rotation = node[2];
-        markChanged(index);
+        markPlaced({.slot = index, .position = true, .rotation = true});
     }
 }
 
@@ -318,7 +318,7 @@ void NodeTree2D::setWorldPosition(std::uint32_t index, math::Vec2 value) {
     const math::Vec2 position = getInverseOf(parents[index]).apply(value);
     requireFinite(subject, "position", position);
     slots[index].position = position;
-    markChanged(index);
+    markPlaced({.slot = index, .position = true});
 }
 
 // The rotation of a node is the direction of its right side, which a scale mirrored along `x` turns around.
@@ -333,7 +333,7 @@ void NodeTree2D::setWorldRotation(std::uint32_t index, float value) {
         slot.rotation = math::Math::wrapAngle(slot.rotation + math::Math::kPi);
     }
 
-    markChanged(index);
+    markPlaced({.slot = index, .rotation = true});
 }
 
 // The local transform drops the shear that the parent would give the world transform. A turn of half a circle with both scales negated is the same transform, so the node keeps the sign of its scale along `y`, and a node mirrored along `x` stays upright.

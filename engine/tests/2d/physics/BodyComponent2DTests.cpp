@@ -16,13 +16,20 @@
 #include "haylen/2d/physics/CollisionShape2D.hpp"
 #include "haylen/2d/physics/Physics2DPlugin.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
+#include "haylen/core/EventBus.hpp"
+#include "haylen/core/FrameQueue.hpp"
 #include "haylen/core/Json.hpp"
+#include "haylen/core/Snapshots.hpp"
+#include "haylen/core/StatePart.hpp"
+#include "haylen/core/TypeRegistry.hpp"
 #include "haylen/core/Variant.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/nodes/Component.hpp"
 #include "haylen/nodes/ComponentType.hpp"
 #include "haylen/nodes/ComponentTypes.hpp"
+#include "haylen/nodes/NodeTree.hpp"
 #include "haylen/nodes/NodesPlugin.hpp"
+#include "haylen/nodes/World.hpp"
 #include "haylen/ui/input/PointerEvent.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/EngineFixture.hpp"
@@ -221,6 +228,146 @@ TEST_F(BodyComponent2DTest, LeavesTheNodesOfSleepingBodiesAlone) {
     EXPECT_THROW(moved.set("friction", core::Variant::fromNumber(std::nan(""))), std::invalid_argument);
     EXPECT_THROW(moved.set("shape", core::Variant::fromString("compound")), std::invalid_argument);
     EXPECT_THROW(moved.set("shape", core::Variant::fromString("segment")), std::invalid_argument);
+}
+
+// A place that the app gives the node of a dynamic body, asleep or in flight, takes the body there, which goes on from it, while a move of its parent leaves the body where it is.
+TEST_F(BodyComponent2DTest, TeleportsTheBodyWhoseNodeTheAppPlaces) {
+    nodes2d::Node2D room = tree->add({});
+    const nodes::Component crate = room.add({.position = {0.0F, 280.0F}}).addComponent(physics().getBodyType(), {{"shape", "box"}, {"size", {32.0F, 32.0F}}});
+    nodes2d::Node2D node = nodes2d::Node2D::from(crate.getNode());
+    run(240);
+    std::optional<Body2D> body = physics().findBody(crate);
+    ASSERT_TRUE(body.has_value());
+    ASSERT_FALSE(body->isAwake());
+
+    node.setPosition({500.0F, 0.0F});
+    app.frames(1, kStep);
+    EXPECT_NEAR(body->getPosition().x, 500.0F, 0.01F);
+    EXPECT_NEAR(body->getPosition().y, 0.0F, 0.01F);
+    run(10);
+    EXPECT_GT(node.getWorldPosition().y, 5.0F);
+    EXPECT_NEAR(node.getWorldPosition().y, body->getPosition().y, 1e-3F);
+
+    node.setX(400.0F);
+    app.frames(1, kStep);
+    EXPECT_NEAR(body->getPosition().x, 400.0F, 0.01F);
+    node.setY(20.0F);
+    app.frames(1, kStep);
+    EXPECT_NEAR(body->getPosition().y, 20.0F, 0.01F);
+
+    const float speed = body->getLinearVelocity().y;
+    ASSERT_GT(speed, 50.0F);
+    node.setWorldPosition({-300.0F, -100.0F});
+    app.frames(1, kStep);
+    EXPECT_NEAR(body->getPosition().x, -300.0F, 0.01F);
+    EXPECT_NEAR(body->getLinearVelocity().y, speed, 0.01F);
+
+    run(240);
+    ASSERT_FALSE(body->isAwake());
+    const float rest = body->getPosition().x;
+    room.setPosition({50.0F, 0.0F});
+    app.frames(2, kStep);
+    EXPECT_NEAR(body->getPosition().x, rest, 0.01F);
+}
+
+// The place that a body gives its node never comes back to the body, however the parent turns and scales it and wherever between two steps the node shows it, so a world whose nodes are drawn steps to the same state as one whose nodes nobody reads.
+TEST_F(BodyComponent2DTest, NeverMovesABodyByThePlaceThatItGaveItsNode) {
+    // clang-format off
+    const auto fall = [this](bool drawn) {
+        const std::shared_ptr<nodes::World> scene = nodes().createWorld();
+        const std::shared_ptr<PhysicsWorld2D> falling = physics().createWorld(*scene, {.interpolate = true});
+        falling->addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{.size = {4000.0F, 40.0F}}), .position = {0.0F, 320.0F}});
+        nodes2d::Node2D room = scene->getTree<nodes2d::NodeTree2D>()->add({.position = {13.0F, -7.0F}, .rotation = 0.7F, .scale = {3.0F, 3.0F}});
+        const nodes::Component crate = room.add({.position = {5.0F, 11.0F}, .rotation = 0.3F}).addComponent(physics().getBodyType(), {{"shape", "box"}, {"size", {32.0F, 32.0F}}});
+        app.frames(1, kStep);
+        Body2D body = physics().findBody(crate).value();
+        body.setAngularVelocity(5.0F);
+
+        std::vector<std::uint64_t> hashes;
+        for (int step = 0; step < 180; ++step) {
+            falling->step(static_cast<float>(kStep));
+            hashes.push_back(falling->computeStateHash());
+            if (drawn) {
+                app.frames(3, kStep * 0.3);
+            }
+        }
+
+        return hashes;
+    };
+    // clang-format on
+
+    EXPECT_EQ(fall(true), fall(false));
+}
+
+// A match that rolls back plays the steps of a respawn again, which places the node of the body in its step, and reaches the state of a match that heard of it in time.
+TEST_F(BodyComponent2DTest, PlaysARespawnByItsNodeAgainToTheSameSteps) {
+    struct Match {
+        std::shared_ptr<nodes::World> scene{};
+        std::shared_ptr<PhysicsWorld2D> physics{};
+        std::shared_ptr<nodes2d::NodeTree2D> tree{};
+        nodes2d::Node2D hero{};
+    };
+
+    // clang-format off
+    const auto start = [this] {
+        Match match{.scene = nodes().createWorld()};
+        match.physics = physics().createWorld(*match.scene, {.interpolate = true});
+        match.physics->addBody({.type = Body2D::Type::Static, .shape = CollisionShape2D::make(CollisionShape2D::Box{.size = {4000.0F, 40.0F}}), .position = {0.0F, 320.0F}});
+        match.tree = match.scene->getTree<nodes2d::NodeTree2D>();
+        match.hero = match.tree->add({});
+        const nodes::Component component = match.hero.addComponent(physics().getBodyType(), {{"shape", "box"}, {"size", {32.0F, 32.0F}}});
+        app.frames(1, kStep);
+        physics().findBody(component).value().setAngularVelocity(5.0F);
+        return match;
+    };
+    // clang-format on
+
+    constexpr std::uint64_t kRespawnStep = 20;
+    constexpr std::uint64_t kArrivalStep = 23;
+    constexpr std::uint64_t kLastStep = 60;
+    // clang-format off
+    const auto play = [](const Match& match, std::uint64_t step, bool knows) {
+        if (knows && step == kRespawnStep) {
+            nodes2d::Node2D hero = match.hero;
+            hero.setPosition({200.0F, -100.0F});
+        }
+
+        match.physics->step(static_cast<float>(kStep));
+        return match.physics->computeStateHash();
+    };
+    // clang-format on
+
+    const Match timely = start();
+    std::vector<std::uint64_t> expected;
+    for (std::uint64_t step = 0; step < kLastStep; ++step) {
+        expected.push_back(play(timely, step, true));
+        app.frames(1, kStep * 0.7);
+    }
+
+    const Match late = start();
+    core::TypeRegistry types;
+    types.add<core::Snapshots::ResimulationChanged>();
+    core::FrameQueue queue;
+    core::EventBus events(types, queue);
+    core::Snapshots snapshots(events);
+    core::StatePart<PhysicsWorld2D> bodies(*late.physics);
+    core::StatePart<nodes::NodeTree> nodesOfMatch(*late.tree);
+    snapshots.add("physics2d", bodies.getClient());
+    snapshots.add("nodes2d", nodesOfMatch.getClient());
+    for (std::uint64_t step = 0; step < kArrivalStep; ++step) {
+        snapshots.save(step);
+        static_cast<void>(play(late, step, false));
+        app.frames(1, kStep * 0.7);
+    }
+
+    snapshots.restore(kRespawnStep);
+    for (std::uint64_t step = kRespawnStep; step < kLastStep; ++step) {
+        snapshots.save(step);
+        EXPECT_EQ(play(late, step, true), expected[step]) << "Step " << step << ".";
+        if (step >= kArrivalStep) {
+            app.frames(1, kStep * 0.7);
+        }
+    }
 }
 
 // A kinematic body that syncs its node carries the node as its velocity moves it, a dynamic body that syncs to its node follows the node through its velocities, and a static body keeps the sync of its type.

@@ -143,6 +143,10 @@ A platform that carries things moves its node once per fixed step, in the `fixed
 
 The body of a node that is off leaves the simulation, so it neither moves nor is hit. Once the node turns on again, the body stands where its node stands and starts at rest.
 
+A game respawns such a body by the place of its node: a place or a turn that the app gives the node of a dynamic body teleports the body there and wakes it. The body keeps its velocities, so a respawn that starts at rest also sets them to zero. A move of the parent of the node leaves the body where it is. What the app does not write stays with the body, so a new `position` keeps its turn. The place that a body gives its node never comes back to the body, so a node that nobody writes never moves one.
+
+The place counts before the next step of the world. So a match that rolls back writes the whole `position` of the node before it steps the world, and the steps that it plays again move the body as they did the first time. The properties `x` and `y` alone keep the other coordinate where the node shows it, which lies between two steps in a world that interpolates and differs from player to player.
+
 Only the nodes of the bodies that the last step moved are placed, once more when a body falls asleep, so a level of resting crates costs nothing to keep in place and allocates nothing. In a world that interpolates, the node of a dynamic body takes the blended place between the last two steps. A change of a property builds the body again where its node stands, and [`physics2d.body(component)`](../lua-api/physics2d.md#physics2dbodycomponent) returns the body that a component built, or `nil` while it waits:
 
 ```lua

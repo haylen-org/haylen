@@ -104,9 +104,12 @@ std::unique_ptr<nodes::ComponentPool> BodyComponent2D::createPool(nodes::NodeTre
     return std::make_unique<Pool>(*this, static_cast<nodes2d::NodeTree2D&>(tree));
 }
 
-BodyComponent2D::Pool::Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept : ShapePool2D(bodyType), worlds(bodyType.worlds), categories(bodyType.categories), clock(bodyType.clock), tree(owner) {}
+BodyComponent2D::Pool::Pool(const BodyComponent2D& bodyType, nodes2d::NodeTree2D& owner) noexcept : ShapePool2D(bodyType), worlds(bodyType.worlds), categories(bodyType.categories), clock(bodyType.clock), tree(owner) {
+    tree.setTrackingPlaces(true);
+}
 
 BodyComponent2D::Pool::~Pool() {
+    tree.setTrackingPlaces(false);
     attach(nullptr);
     for (Entry& entry : entries) {
         release(entry);
@@ -117,6 +120,7 @@ void BodyComponent2D::Pool::add(const nodes::Node& node) {
     entries.push_back({.node = nodes2d::Node2D::from(node)});
     active.push_back(1);
     pending.push_back(entries.size() - 1);
+    bySlot[node.getIndex()] = entries.size() - 1;
 }
 
 // The last entry moves into the place that frees, so every list that names it by its place follows it there.
@@ -126,9 +130,11 @@ void BodyComponent2D::Pool::remove(std::size_t index) {
     listenedCount -= entries[index].signals ? 1U : 0U;
     const std::size_t last = entries.size() - 1;
     std::erase(pending, index);
+    bySlot.erase(entries[index].node.getIndex());
     if (index != last) {
         entries[index] = std::move(entries[last]);
         active[index] = active[last];
+        bySlot[entries[index].node.getIndex()] = index;
         std::ranges::replace(pending, last, index);
         if (entries[index].body) {
             byBody[entries[index].body->getId()] = index;
@@ -191,7 +197,12 @@ void BodyComponent2D::Pool::run(nodes::Phase, const Batch& batch) {
     followActive(batch);
     buildPending(world, batch);
     readGoals(batch);
+    followPlaced();
     placeAwake(*world, batch);
+
+    // The places that the bodies gave their nodes in this run are no places that somebody else set.
+    written.clear();
+    tree.takePlaced(written);
 }
 
 BodyEvents2D::Signals& BodyComponent2D::Pool::getSignals(std::size_t index) {
@@ -212,7 +223,7 @@ void BodyComponent2D::Pool::attach(const std::shared_ptr<PhysicsWorld2D>& world)
 
     attached = world;
     if (attached) {
-        followHook = attached->addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float stepSeconds) { follow(stepSeconds); });
+        followHook = attached->addStepHook(PhysicsWorld2D::StepPhase::Before, [this](float stepSeconds) { prepareStep(stepSeconds); });
         reportHook = attached->addStepHook(PhysicsWorld2D::StepPhase::After, [this](float) { report(); });
     }
 }
@@ -402,6 +413,12 @@ void BodyComponent2D::Pool::readGoals(const Batch& batch) {
     }
 }
 
+// A place that a script gives a node in a fixed step counts in that step, so the steps that a match plays again after a rollback move the body as they did the first time.
+void BodyComponent2D::Pool::prepareStep(float stepSeconds) {
+    followPlaced();
+    follow(stepSeconds);
+}
+
 // A body moves through its velocities, so it pushes and carries what it meets. The steps that the frame still owes share the way, so the body moves evenly on a display slower than the steps and never passes its node on a faster one.
 void BodyComponent2D::Pool::follow(float stepSeconds) const {
     if (stepSeconds <= 0.0F) {
@@ -415,6 +432,25 @@ void BodyComponent2D::Pool::follow(float stepSeconds) const {
         if (entry.goal && entry.body->isValid()) {
             Body2D body = *entry.body;
             body.moveTo(entry.goal->position, entry.goal->rotation, seconds);
+        }
+    }
+}
+
+// A place that the app gives the node of a body that moves its node, such as a respawn, teleports the body there with its velocities, so the picture and the collision never part. What the app did not set stays as the body has it, since the node of a body in a world that interpolates shows it between two steps.
+void BodyComponent2D::Pool::followPlaced() {
+    written.clear();
+    tree.takePlaced(written);
+    for (const nodes::NodeTree::Placed& node : written) {
+        const auto found = bySlot.find(node.slot);
+        if (found == bySlot.end() || active[found->second] == 0) {
+            continue;
+        }
+
+        const Entry& entry = entries[found->second];
+        if (movesNode(entry.settings) && entry.body && entry.body->isValid()) {
+            Body2D body = *entry.body;
+            body.setTransform(node.position ? entry.node.getWorldPosition() : body.getPosition(), node.rotation ? entry.node.getWorldRotation() : body.getRotation());
+            body.setAwake(true);
         }
     }
 }
