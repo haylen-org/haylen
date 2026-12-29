@@ -108,4 +108,17 @@ TEST_F(VoiceSmoothnessTest, FadesAVoiceThatStopsWhileABlockIsMixed) {
     EXPECT_LT(largest, getSineStep(200.0F, 0.5F) + 0.003F);
 }
 
+// A person drags the bar of a track, and the voice leaves the old place and enters the new one without a step.
+TEST_F(VoiceSmoothnessTest, MovesTheCursorWithoutAClick) {
+    const Mixer::VoiceId voice = mixer.play(makeSine(200.0F), {.loop = true});
+    float largest = 0.0F;
+    for (int seek = 0; seek < 20; ++seek) {
+        peak(kBlock + static_cast<std::size_t>(seek) * 13);
+        mixer.setCursor(voice, static_cast<float>(seek % 7) * 0.0123F);
+        largest = std::max(largest, findLargestStep(renderLeft(kBlock * 5)));
+    }
+
+    EXPECT_LT(largest, getSineStep(200.0F, 0.5F) + 0.006F);
+}
+
 } // namespace haylen::audio

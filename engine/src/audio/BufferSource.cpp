@@ -34,6 +34,7 @@ ma_result BufferSource::read(ma_data_source* source, void* frames, ma_uint64 fra
         const auto first = data.samples.begin() + static_cast<std::ptrdiff_t>(start * data.channels);
         std::copy_n(first, static_cast<std::size_t>(count * data.channels), static_cast<float*>(frames));
         self.cursor.store(start + count, std::memory_order_relaxed);
+        self.leave(static_cast<float*>(frames), count);
 
         ma_uint64 delivered = count;
         if (count < frameCount && !self.flushed && ma_data_source_is_looping(source) == MA_FALSE) {
@@ -51,10 +52,37 @@ ma_result BufferSource::read(ma_data_source* source, void* frames, ma_uint64 fra
     // clang-format on
 }
 
+// A voice that loops moves from the end of its loop to the start, where the sound goes on as its file asks.
+bool BufferSource::isAtTurn(ma_uint64 place) {
+    ma_uint64 loopEnd = 0;
+    ma_data_source_get_loop_point_in_pcm_frames(get(), nullptr, &loopEnd);
+    return place == sound->frames || place == loopEnd;
+}
+
+// The frames of the new place grow while those of the old one, which play on under them, fall by the same share.
+void BufferSource::leave(float* frames, ma_uint64 count) noexcept {
+    played = played || count > 0;
+    const std::uint32_t channels = sound->channels;
+    for (ma_uint64 index = 0; index < count && leaving > 0; ++index, ++left, --leaving) {
+        const float share = static_cast<float>(leaving) / static_cast<float>(kLeaveFrames);
+        for (std::uint32_t channel = 0; channel < channels; ++channel) {
+            float& sample = frames[index * channels + channel];
+            const float old = left < sound->frames ? sound->samples[static_cast<std::size_t>(left * channels + channel)] : 0.0F;
+            sample += (old - sample) * share;
+        }
+    }
+}
+
 ma_result BufferSource::seek(ma_data_source* source, ma_uint64 frame) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
         auto& self = *static_cast<BufferSource*>(source);
+        const ma_uint64 place = self.cursor.load(std::memory_order_relaxed);
+        if (self.played && !self.isAtTurn(place)) {
+            self.left = place;
+            self.leaving = kLeaveFrames;
+        }
+
         self.cursor.store(std::min<ma_uint64>(frame, self.sound->frames), std::memory_order_relaxed);
         self.flushed = false;
         return MA_SUCCESS;

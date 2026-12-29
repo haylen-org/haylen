@@ -4,6 +4,7 @@
 
 #include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 
 #include "audio/SoundData.hpp"
@@ -13,6 +14,9 @@ namespace haylen::audio {
 // The miniaudio data source through which a voice reads the samples of a decoded sound, which every voice of the sound shares. The mixing thread moves the cursor of the voice while the frame thread reads it, so the cursor is atomic.
 class BufferSource final {
   public:
+    // The frames over which a voice whose cursor moves goes from the old place to the new one, so the move leaves no step between two samples.
+    static constexpr std::uint32_t kLeaveFrames = 256;
+
     explicit BufferSource(std::shared_ptr<const SoundData::Content> value);
     ~BufferSource();
 
@@ -32,6 +36,9 @@ class BufferSource final {
     static ma_result getCursor(ma_data_source* source, ma_uint64* cursor);
     static ma_result getLength(ma_data_source* source, ma_uint64* length);
 
+    [[nodiscard]] bool isAtTurn(ma_uint64 place);
+    void leave(float* frames, ma_uint64 count) noexcept;
+
     // The base stays the first member of this standard-layout class, because miniaudio reaches the source through it.
     ma_data_source_base base{};
     std::shared_ptr<const SoundData::Content> sound;
@@ -39,6 +46,11 @@ class BufferSource final {
 
     // Whether the mixing thread took the frame of silence that follows the last frame of the sound.
     bool flushed = false;
+
+    // Whether the voice played any frame, and after a move of its cursor the next frame of the place it left with the frames until that place falls silent.
+    bool played = false;
+    ma_uint64 left = 0;
+    std::uint32_t leaving = 0;
 };
 
 } // namespace haylen::audio

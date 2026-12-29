@@ -101,7 +101,7 @@ A streamed sound never holds its whole file. It keeps a reader of the package, w
 3. Once per frame, the mixer asks the I/O pool to fill every ring that has room.
 4. The audio thread only takes sound from the ring. It never reads the package, decrypts or waits.
 
-When a ring runs dry, the voice plays silence until the sound arrives. That happens only when the frame thread stalls for longer than the ring lasts. A voice that seeks plays silence until the I/O pool decoded the sound at the new cursor. A looping voice goes from the end of the file to its start without a gap, because the ring already holds the start when the end plays.
+When a ring runs dry, the voice plays silence until the sound arrives. That happens only when the frame thread stalls for longer than the ring lasts. A voice that seeks fades the old place out over about 5 milliseconds, plays silence until the I/O pool decoded the sound at the new cursor, and fades the new place in as briefly. A voice of a sound in memory crosses from the old place to the new one at once. A looping voice goes from the end of the file to its start without a gap, because the ring already holds the start when the end plays.
 
 Folders, zip archives and protected releases all stream. A protected release decrypts and decompresses only the chunks around the cursor of a voice, one at a time. So a streamed track never exists decrypted as a whole, in memory or on disk. A read that fails, such as a damaged chunk of a release, ends the voice, which the event [`audioPlaybackFailed`](../lua-api/audio.md#events) tells.
 

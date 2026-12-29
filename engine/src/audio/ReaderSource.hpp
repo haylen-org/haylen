@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "audio/SoundData.hpp"
 
@@ -36,6 +37,9 @@ class ReaderSource final {
 
     // The share of the frames of the ring that must be free before the next fill starts. The ring holds the seconds of frames that the content of the sound reads ahead.
     static constexpr std::uint64_t kFillDivisor = 4;
+
+    // The frames over which a voice whose cursor moves fades the old place out, and the new one in once it arrives, so the move leaves no step between two samples.
+    static constexpr std::uint32_t kLeaveFrames = 256;
 
     explicit ReaderSource(const SoundData::Content& sound);
     ~ReaderSource();
@@ -69,6 +73,9 @@ class ReaderSource final {
     static ma_result getLength(ma_data_source* source, ma_uint64* length);
     static ma_result setLooping(ma_data_source* source, ma_bool32 looping);
 
+    void enter(float* frames, std::size_t count) noexcept;
+    void leave(float* frames, std::size_t count) noexcept;
+
     // The base stays the first member of this standard-layout class, because miniaudio reaches the source through it.
     ma_data_source_base base{};
     std::shared_ptr<Feed> feed;
@@ -78,6 +85,13 @@ class ReaderSource final {
 
     // Whether the audio thread took the frame of silence that follows the last frame of the sound.
     bool flushed = false;
+
+    // Whether the voice played any frame, and after a move of its cursor the frames of the place it left, how many of them it played, and the frames until the new place plays in full.
+    bool played = false;
+    std::vector<float> left;
+    std::size_t leftCount = 0;
+    std::size_t leftTaken = 0;
+    std::uint32_t entering = 0;
 };
 
 } // namespace haylen::audio

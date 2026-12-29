@@ -199,7 +199,7 @@ struct ReaderSource::Feed {
 
 const ma_data_source_vtable ReaderSource::kVtable{&ReaderSource::read, &ReaderSource::seek, &ReaderSource::getFormat, &ReaderSource::getCursor, &ReaderSource::getLength, &ReaderSource::setLooping, MA_DATA_SOURCE_SELF_MANAGED_RANGE_AND_LOOP_POINT};
 
-ReaderSource::ReaderSource(const SoundData::Content& sound) : feed(std::make_shared<Feed>(sound)) {
+ReaderSource::ReaderSource(const SoundData::Content& sound) : feed(std::make_shared<Feed>(sound)), left(std::size_t{kLeaveFrames} * sound.channels) {
     ma_data_source_config config = ma_data_source_config_init();
     config.vtable = &kVtable;
     if (ma_data_source_init(&config, get()) != MA_SUCCESS) {
@@ -269,6 +269,7 @@ ma_result ReaderSource::read(ma_data_source* source, void* frames, ma_uint64 fra
             }
 
             self.cursor.store(moved, std::memory_order_relaxed);
+            self.enter(output, delivered);
 
             if (delivered < count && state.finished.load(std::memory_order_acquire) && state.written.load(std::memory_order_acquire) == state.taken.load(std::memory_order_relaxed)) {
                 if (!self.flushed) {
@@ -278,25 +279,56 @@ ma_result ReaderSource::read(ma_data_source* source, void* frames, ma_uint64 fra
                 }
 
                 *framesRead = delivered;
+                self.leave(output, delivered);
                 return delivered == 0 ? MA_AT_END : MA_SUCCESS;
             }
         }
 
         std::fill(output + delivered * state.channels, output + count * state.channels, 0.0F);
+        self.leave(output, count);
         *framesRead = frameCount;
         return MA_SUCCESS;
     });
     // clang-format on
 }
 
+// The frames of the new place grow from silence once they arrive.
+void ReaderSource::enter(float* frames, std::size_t count) noexcept {
+    played = played || count > 0;
+    const std::uint32_t channels = feed->channels;
+    for (std::size_t index = 0; index < count && entering > 0; ++index, --entering) {
+        const float share = 1.0F - static_cast<float>(entering) / static_cast<float>(kLeaveFrames);
+        float* const frame = frames + index * channels;
+        std::transform(frame, frame + channels, frame, [share](float sample) { return sample * share; });
+    }
+}
+
+// The frames that the voice still held of the old place fall silent, also while those of the new one have not arrived.
+void ReaderSource::leave(float* frames, std::size_t count) noexcept {
+    const std::uint32_t channels = feed->channels;
+    for (std::size_t index = 0; index < count && leftTaken < leftCount; ++index, ++leftTaken) {
+        const float share = 1.0F - static_cast<float>(leftTaken + 1) / static_cast<float>(leftCount);
+        const float* const old = left.data() + leftTaken * channels;
+        float* const frame = frames + index * channels;
+        std::transform(old, old + channels, frame, frame, [share](float leaving, float sample) { return sample + leaving * share; });
+    }
+}
+
 ma_result ReaderSource::seek(ma_data_source* source, ma_uint64 frame) {
     // clang-format off
     return platform::BoundaryGuard::runRealtime(__func__, MA_ERROR, [&]() -> ma_result {
         auto& self = *static_cast<ReaderSource*>(source);
+        Feed& state = *self.feed;
+        if (self.played && state.ready.load(std::memory_order_acquire) == state.generation.load(std::memory_order_relaxed)) {
+            self.leftCount = state.take(self.left.data(), kLeaveFrames);
+            self.leftTaken = 0;
+            self.entering = kLeaveFrames;
+        }
+
         self.cursor.store(frame, std::memory_order_relaxed);
         self.flushed = false;
-        self.feed->target.store(frame, std::memory_order_relaxed);
-        self.feed->generation.fetch_add(1, std::memory_order_release);
+        state.target.store(frame, std::memory_order_relaxed);
+        state.generation.fetch_add(1, std::memory_order_release);
         return MA_SUCCESS;
     });
     // clang-format on

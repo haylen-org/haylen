@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "audio/ReaderSource.hpp"
 #include "audio/SoundData.hpp"
 #include "haylen/audio/Decoder.hpp"
 #include "haylen/audio/Mixer.hpp"
@@ -159,13 +160,13 @@ TEST_F(RemoteSoundTest, SeeksInsideAndOutsideTheCache) {
 
     mixer.setCursor(voice, 3.0F);
     const std::vector<std::uint64_t> later = listen(voice, kRate / 4 + 2048);
-    const auto first = std::ranges::find(later, std::uint64_t{3} * kRate);
+    const auto first = std::ranges::find(later, std::uint64_t{3} * kRate + ReaderSource::kLeaveFrames);
     ASSERT_NE(first, later.end());
     EXPECT_TRUE(isContinuous({first, later.end()}));
 
     mixer.setCursor(voice, 0.1F);
     const std::vector<std::uint64_t> back = listen(voice, kRate / 4 + 2048);
-    const auto start = std::ranges::find(back, std::uint64_t{kRate} / 10);
+    const auto start = std::ranges::find(back, std::uint64_t{kRate} / 10 + ReaderSource::kLeaveFrames);
     ASSERT_NE(start, back.end());
     EXPECT_TRUE(isContinuous({start, back.end()}));
 }
@@ -183,7 +184,7 @@ TEST_F(RemoteSoundTest, PlaysAndSeeksWhereReadsCannotWait) {
 
     mixer.setCursor(voice, 3.0F);
     const std::vector<std::uint64_t> later = listen(voice, kRate / 4 + 2048);
-    const auto first = std::ranges::find(later, std::uint64_t{3} * kRate);
+    const auto first = std::ranges::find(later, std::uint64_t{3} * kRate + ReaderSource::kLeaveFrames);
     ASSERT_NE(first, later.end());
     EXPECT_TRUE(isContinuous({first, later.end()}));
     EXPECT_TRUE(jobErrors.empty());
