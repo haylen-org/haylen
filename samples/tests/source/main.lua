@@ -29,7 +29,7 @@ if haylen.launchReason() ~= 'window' then
     haylen.autoload('harness.windowless')
 end
 
-if require('native-demo').available() then
+if require('native-demo').supported() then
     haylen.autoload('harness.background-task')
 end
 

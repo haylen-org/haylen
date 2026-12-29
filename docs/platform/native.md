@@ -378,13 +378,13 @@ Accepting a connection, sending packets and reading them after each tick follow 
 
 ## The web
 
-The browser runs no native code, so `native.available()` is `false` there, and the app reaches the page through the bridge instead. JavaScript handlers answer the same methods that native code answers elsewhere, with typed errors, cancellation through an `AbortSignal` and events. Register them with `context.addHandler` of the web module of a plugin, such as `plugins/app/web/app.js` of the local plugin `app`, as the [platform bridge guide](platform-bridge.md#web) shows.
+The browser runs no native code, so `native.supported()` is `false` there, and the app reaches the page through the bridge instead. JavaScript handlers answer the same methods that native code answers elsewhere, with typed errors, cancellation through an `AbortSignal` and events. Register them with `context.addHandler` of the web module of a plugin, such as `plugins/app/web/app.js` of the local plugin `app`, as the [platform bridge guide](platform-bridge.md#web) shows.
 
 ```lua
 local native = require('haylen.native')
 local bridge = require('haylen.bridge')
 
 -- The same method works everywhere: the engine part of the plugin answers it on the desktops and the page answers it on the web.
-print('Native libraries load here: ' .. tostring(native.available()) .. '.')
+print('Native libraries load here: ' .. tostring(native.supported()) .. '.')
 local download = bridge.callAsync('my-plugin.download', {url = 'https://example.com/level.bin'}, {timeout = 30})
 ```

@@ -16,7 +16,7 @@
 namespace haylen::platform {
 
 std::vector<core::AppPlugins::Entry> PluginLibraries::load(const std::filesystem::path& list) {
-    if (!LibraryLoader::isAvailable()) {
+    if (!LibraryLoader::isSupported()) {
         throw std::runtime_error(std::format("The player cannot load the plugins of \"{}\", since this platform loads no libraries while an app runs.", list.generic_string()));
     }
 

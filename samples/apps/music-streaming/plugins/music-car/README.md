@@ -12,7 +12,7 @@ local graphics = require('haylen.graphics')
 local cover = graphics.newVectorImage(svg):rasterizeImageAsync(1):await()
 local png = cover:encodePngAsync():await()
 
-if car.available() then
+if car.supported() then
     -- The car asks for one folder at a time, and the app hands over its items, each with the bytes of a PNG picture.
     car.onBrowse(function(request)
         car.setItemsAsync(request.parent, {
@@ -32,7 +32,7 @@ end
 | Function | What it does |
 | --- | --- |
 | `car.root` | The id of the folder at the root of the library, `'root'`, whose folders become the tabs of the car. |
-| `car.available()` | Whether the native part of the plugin runs on this platform, `true` on iOS and Android. |
+| `car.supported()` | Whether the native part of the plugin runs on this platform, `true` on iOS and Android. |
 | `car.setItemsAsync(parent, items)` | Hands over the items of the folder `parent`, each `{id, title, subtitle, folder, artwork}`, where `folder` is `true` for a folder that opens a list and `artwork` holds the bytes of a PNG picture. Items that the app hands over again replace those that the car shows. Returns a promise. |
 | `car.setNowPlayingAsync(track)` | Shows what plays, `{item, title, artist, album, duration, position, playing, waiting, artwork}`, with the duration and the position in seconds, the id of the song in the library in `item`, which the car marks in its lists, `waiting` for a paused song that goes on once a call or another app gives the sound back, and the bytes of a PNG picture in `artwork`. Returns a promise. |
 | `car.onBrowse(listener, options)` | Calls `listener` with `{parent}` when the car asks for the items of a folder. |
@@ -44,7 +44,7 @@ end
 | --- | --- |
 | iOS | The scene of the role `CPTemplateApplicationSceneSessionRoleApplication` shows the tabs of the library in a `CPTabBarTemplate`, the folders and the songs in `CPListTemplate` lists and what plays in `CPNowPlayingTemplate`. `MPNowPlayingInfoCenter` and `MPRemoteCommandCenter` show what plays on the lock screen, in the Control Center and in the car, and send their buttons. The plugin declares the entitlement `com.apple.developer.carplay-audio`, the frameworks and the background mode `audio`, so the sound keeps playing while the app is in the background or the screen is off. The scene of the car holds the engine, so the app runs its frames while only the car shows it. |
 | Android | The module in `android/` declares `MusicCarService`, a `MediaBrowserService` with a `MediaSession` that Android Auto, Android Automotive OS and the media controls of the system bind to, and the content provider `MusicCarArtwork`, which hands the car the pictures by content URIs. Its contribution `android.automotiveUses` with `media` declares the app as a media app of Android Auto in the descriptor that the Android backend writes for the app. The service runs in the foreground with the type `mediaPlayback` while a song plays, with the notification of its media style, so the sound keeps playing in the background and the engine keeps the audio output on. |
-| Catalyst, tvOS, visionOS, macOS, web, Windows, Linux | None. The plugin is a `lua` implementation without a native part there, and `car.available()` is `false`. |
+| Catalyst, tvOS, visionOS, macOS, web, Windows, Linux | None. The plugin is a `lua` implementation without a native part there, and `car.supported()` is `false`. |
 
 ## Setup
 

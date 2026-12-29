@@ -19,7 +19,7 @@ end, {owner = self})
 
 | Function | Meaning |
 | --- | --- |
-| `watch.available()` | Whether the native part of the plugin runs on this platform, which only iPhones load. |
+| `watch.supported()` | Whether the native part of the plugin runs on this platform, which only iPhones load. |
 | `watch.onMessage(answer, options)` | Calls `answer(text)` for every question of the watch app until `options.owner` ends, and sends the text it returns back to the watch. A question that woke the app waits for the first listener. |
 | `watch.onAnswerFailed(listener, options)` | Calls `listener(failure)` with `{id, message}` when the watch did not take the sentence that the native part sends for a question that Lua left unanswered. |
 

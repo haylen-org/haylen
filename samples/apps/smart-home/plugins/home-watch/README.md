@@ -20,7 +20,7 @@ local function state()
     }
 end
 
-if watch.available() then
+if watch.supported() then
     watch.onRequest(function(request)
         if request.device == 'living.lights' then
             lights.on = request.on
@@ -34,7 +34,7 @@ end
 
 | Function | Meaning |
 | --- | --- |
-| `watch.available()` | Whether the native part of the plugin runs on this platform, `true` on iPhones, iPads and Android. |
+| `watch.supported()` | Whether the native part of the plugin runs on this platform, `true` on iPhones, iPads and Android. |
 | `watch.onRequest(answer, options)` | Calls `answer(request)` for every request of the watch until `options.owner` ends, and sends the state that it returns back to the watch. The request is `{id, device, on}`. The field `device` is the id of the device to turn on or off, or `nil` when the watch only asks for the state. A request that woke the app waits for the first listener. |
 | `watch.share(state)` | Shares the state with the watch after a change on the phone. The watch keeps the last one, also while its app does not run. |
 | `watch.onFailed(listener, options)` | Calls `listener(failure)` with `{message}` when the watch did not take an answer or the state. |
@@ -94,4 +94,4 @@ Each module lists the hashes of what its own dependencies download in the `verif
 | --- | --- |
 | iOS | Brings the watch app and answers it. An iPad pairs with no watch, so its app gets no request. |
 | Android | Brings the watch app to the build of phones and answers it. A build for watches or cars takes no companion, so the watch profile of an app leaves the plugin out. |
-| Catalyst, tvOS, visionOS, macOS, web, Windows, Linux | None. The Lua API loads there, and `watch.available()` is `false`. |
+| Catalyst, tvOS, visionOS, macOS, web, Windows, Linux | None. The Lua API loads there, and `watch.supported()` is `false`. |

@@ -9,7 +9,7 @@
 
 namespace haylen::platform {
 
-bool LibraryLoader::isAvailable() noexcept {
+bool LibraryLoader::isSupported() noexcept {
     return true;
 }
 

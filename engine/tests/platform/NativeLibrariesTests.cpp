@@ -52,7 +52,7 @@ TEST_F(NativeLibrariesTest, NamesTheFilesOfALibraryOnThePlatform) {
 #else
     EXPECT_EQ(NativeLibraries::getFileNames("native-test"), (std::vector<std::string>{"libnative-test.so"}));
 #endif
-    EXPECT_TRUE(NativeLibraries::isAvailable());
+    EXPECT_TRUE(NativeLibraries::isSupported());
 }
 
 TEST_F(NativeLibrariesTest, LoadsByPathAndByNameNextToTheExecutable) {

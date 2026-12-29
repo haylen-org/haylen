@@ -508,7 +508,7 @@ void Editor::dropChanges() {
 }
 
 bool Editor::loadsPlugins() noexcept {
-    return LibraryLoader::isAvailable();
+    return LibraryLoader::isSupported();
 }
 
 int Editor::usePlugins(const char* list) {

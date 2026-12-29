@@ -20,7 +20,7 @@ end
 
 -- Mounts the frame with the checks as its content, or beside the nodes of `showcase`, which show what the test does, such as a video, a store or an account, in a column as wide as the `checksWidth` of the test. The options `checksTitle` and `checksEmpty` name the panel of the checks and tell what to do while it is empty.
 function DemoTest:frame(options)
-    self.native = demo.available()
+    self.native = demo.supported()
     if not self.native then
         self.results:set('native', 'skip', 'Native part', DemoTest.missing)
         options.focus = 'back'
@@ -36,7 +36,7 @@ end
 
 function DemoTest:update(dt)
     DemoTest.super.update(self, dt)
-    self:status(demo.available() and 'The native part of "native-demo" runs here.' or 'The native part of "native-demo" does not run here.')
+    self:status(demo.supported() and 'The native part of "native-demo" runs here.' or 'The native part of "native-demo" does not run here.')
 end
 
 -- A frame that waits for what a test will show in it, such as a video or a map, with an icon and a line that says what comes there.

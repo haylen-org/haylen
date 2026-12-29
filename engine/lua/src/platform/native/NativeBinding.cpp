@@ -22,8 +22,8 @@
 
 namespace haylen::lua::platform {
 
-int NativeBinding::available(lua_State* L) {
-    lua_pushboolean(L, haylen::platform::NativeLibraries::isAvailable() ? 1 : 0);
+int NativeBinding::supported(lua_State* L) {
+    lua_pushboolean(L, haylen::platform::NativeLibraries::isSupported() ? 1 : 0);
     return 1;
 }
 
@@ -130,7 +130,7 @@ int NativeBinding::open(lua_State* L) {
     lua::ClassBuilder<haylen::platform::NativeCallback>(L).property("pointer", &lua::Binding::native<&getPointer>).property("released", &lua::Binding::native<&isReleased>).function("release", &lua::Binding::native<&releaseCallback>).install();
 
     const auto functions = std::to_array<luaL_Reg>({
-        {"available", &lua::Binding::native<&available>},
+        {"supported", &lua::Binding::native<&supported>},
         {"load", &lua::Binding::native<&load>},
         {"findSymbol", &lua::Binding::native<&findSymbol>},
         {"callback", &lua::Binding::native<&callback>},

@@ -70,7 +70,7 @@ end
 
 -- Connects the virtual controller where the platform has one, and tells why it does not elsewhere.
 function StickFocus:showController()
-    if not demo.available() then
+    if not demo.supported() then
         self:set('controller', {text = 'The native part of "native-demo" does not run here, so only the gamepads that connect move the focus.'})
         return
     end

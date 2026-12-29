@@ -7,18 +7,18 @@ local ffi = require('ffi')
 local native = require('haylen.native')
 ```
 
-The browser loads no native libraries. There `native.available()` returns `false`, and `native.findSymbol` returns `nil`. The function `native.load` raises the error of a library that the app does not link, and `native.callback` raises the error of a platform that makes no native callback, as the table of [errors](#errors) lists.
+The browser loads no native libraries. There `native.supported()` returns `false`, and `native.findSymbol` returns `nil`. The function `native.load` raises the error of a library that the app does not link, and `native.callback` raises the error of a platform that makes no native callback, as the table of [errors](#errors) lists.
 
 ## Functions
 
-### native.available()
+### native.supported()
 
 Returns `true` where the platform loads native libraries, which is every platform but the browser.
 
 ```lua
 local native = require('haylen.native')
 
-if not native.available() then
+if not native.supported() then
     print('This build calls JavaScript through haylen.bridge instead.')
 end
 ```

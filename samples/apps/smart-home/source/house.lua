@@ -21,7 +21,7 @@ function House:start()
         self.home:restore(choices)
     end
     events.on('appBackground', function() self:keep() end, {owner = self})
-    if watch.available() then
+    if watch.supported() then
         watch.onRequest(function(request) return self:answer(request) end, {owner = self})
         watch.onFailed(function(failure) log.warning(failure.message) end, {owner = self})
     end
@@ -64,7 +64,7 @@ end
 
 function House:share()
     self.shared, self.waited = self.home.revision, 0
-    if watch.available() then
+    if watch.supported() then
         watch.share(self:state())
     end
 end

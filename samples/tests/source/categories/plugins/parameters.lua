@@ -31,7 +31,7 @@ function Parameters:enter()
                 },
                 ui.column{gap = 8, alignItems = 'end',
                     ui.badge{text = given[name] ~= nil and 'From "haylen.json"' or 'Default of "plugin.json"', tone = given[name] ~= nil and 'accent' or 'information'},
-                    ui.badge{id = 'native-' .. name, text = demo.available() and 'Asking the native part' or 'No native part here', tone = 'neutral'},
+                    ui.badge{id = 'native-' .. name, text = demo.supported() and 'Asking the native part' or 'No native part here', tone = 'neutral'},
                 },
             },
         }
@@ -40,7 +40,7 @@ function Parameters:enter()
         hint = 'Compare the values with "haylen.json" and "plugins/native-demo/plugin.json", and ask the native part for them again.',
         focus = 'ask',
         controls = {
-            ui.button{id = 'ask', text = 'Ask the native part again', variant = 'primary', enabled = demo.available(), onClick = function()
+            ui.button{id = 'ask', text = 'Ask the native part again', variant = 'primary', enabled = demo.supported(), onClick = function()
                 self:act(function() self:compareNative(parameters) end)
             end},
             ui.label{text = 'The file "haylen.json" gives "greeting", "bannerColor" and "urlScheme" and leaves "tickInterval" out, which then takes the default of "plugin.json". The tooling checks the values against the types of "plugin.json" before it builds, and the platforms hand the same values to the native part.', color = 'textMuted', font = 'caption'},

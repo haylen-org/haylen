@@ -105,14 +105,14 @@ local demo = require('native-demo')
 
 Every function that talks to the native part returns a promise of a call of [haylen.bridge](../../../../docs/lua-api/bridge.md#bridgecallasyncmethod-payload-options), whose `await` inside a coroutine gives the answer, or `nil`, the message and the failure, a table with `code`, `message` and `data`. Every `on` function returns the connection of the listener, whose `disconnect()` stops it. Without the native part, as in the headless platform of the engine tests, calls fail with the code `noHandler`.
 
-### demo.available()
+### demo.supported()
 
 Returns whether the native part of the plugin runs on this platform, `bridge.plugin('native-demo').native`.
 
 ```lua
 local demo = require('native-demo')
 
-if not demo.available() then
+if not demo.supported() then
     print('The native part is not available on this platform.')
 end
 ```

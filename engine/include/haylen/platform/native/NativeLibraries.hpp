@@ -35,7 +35,7 @@ class NativeLibraries final {
     };
 
     // Whether the platform loads native libraries at run time, which a page and a port without the capability `dynamicLibraries` do not. Where it does not, only the libraries linked into the app load, by their names.
-    [[nodiscard]] static bool isAvailable() noexcept;
+    [[nodiscard]] static bool isSupported() noexcept;
 
     // Adds a folder that `open` searches before the folders of the platform, such as the one where the backend of the target `player` places the libraries of an app during development.
     void addSearchFolder(std::filesystem::path folder);

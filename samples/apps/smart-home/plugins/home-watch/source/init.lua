@@ -11,7 +11,7 @@ function watch.encode(state)
 end
 
 -- Whether the native part of the plugin runs on this platform, which talks to the watch that the phone pairs with.
-function watch.available()
+function watch.supported()
     return handle.native
 end
 

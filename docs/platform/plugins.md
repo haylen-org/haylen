@@ -542,7 +542,10 @@ function gameCenter.onPlayerChanged(listener)
     return handle:on('playerChanged', listener)
 end
 
-gameCenter.available = handle.native
+-- Whether the native part runs on this platform. Without it every call fails with a code and a sentence.
+function gameCenter.supported()
+    return handle.native
+end
 
 return gameCenter
 ```

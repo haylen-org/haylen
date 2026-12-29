@@ -5,7 +5,7 @@ local handle = bridge.plugin('native-watch')
 local watch = {}
 
 -- Whether the native part of the plugin runs on this platform, which only iPhones load.
-function watch.available()
+function watch.supported()
     return handle.native
 end
 

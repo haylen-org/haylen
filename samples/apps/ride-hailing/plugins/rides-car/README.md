@@ -1,13 +1,13 @@
 # 🚘 Rides Car
 
-A local plugin of [Haylen Rides](../../README.md) that shows the app on CarPlay, Android Auto and Android Automotive OS like the leading navigation apps. On CarPlay the app draws its own city map on the whole car display, in the Dashboard of CarPlay and in the instrument cluster of a car that has one, under a map template on the car display whose buttons carry images that the app renders, with the previews of the trips with their routes and travel times, and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route as the car drives. On Android Auto and Android Automotive OS the app draws the same map on the whole car display under a navigation template, with the previews of the trips and the guidance of the trip that drives, as [the section of Android](#android-auto-and-android-automotive-os) describes. The plugin uses the CarPlay and MapKit frameworks of iOS and the Car App Library of AndroidX, the library of Google for the apps of the car. Its native part runs on iOS and Android, and on every other platform `car.available()` is false, so the app leaves the car display alone.
+A local plugin of [Haylen Rides](../../README.md) that shows the app on CarPlay, Android Auto and Android Automotive OS like the leading navigation apps. On CarPlay the app draws its own city map on the whole car display, in the Dashboard of CarPlay and in the instrument cluster of a car that has one, under a map template on the car display whose buttons carry images that the app renders, with the previews of the trips with their routes and travel times, and the guidance of the trip that drives, whose maneuvers and travel estimates come from the Lua route as the car drives. On Android Auto and Android Automotive OS the app draws the same map on the whole car display under a navigation template, with the previews of the trips and the guidance of the trip that drives, as [the section of Android](#android-auto-and-android-automotive-os) describes. The plugin uses the CarPlay and MapKit frameworks of iOS and the Car App Library of AndroidX, the library of Google for the apps of the car. Its native part runs on iOS and Android, and on every other platform `car.supported()` is false, so the app leaves the car display alone.
 
 ## Lua API
 
 ```lua
 local car = require('rides-car')
 
-if car.available() then
+if car.supported() then
     car.setTripsAsync({
         {id = 1, name = 'Home', summary = 'Via Cedar Street and Linden Street', details = '2 turns', distance = 1900, seconds = 140, latitude = -0.012, longitude = 0.006},
     })
@@ -23,7 +23,7 @@ end
 
 | Function | Meaning |
 | --- | --- |
-| `car.available()` | Whether the native part of the plugin runs on this platform, which iOS and Android load. |
+| `car.supported()` | Whether the native part of the plugin runs on this platform, which iOS and Android load. |
 | `car.displays` | The ids of the displays of the car that show the map, which the engine lists among its displays while the car shows them, so the app opens an output on each and draws its map there: `carplay`, the car display, `rides-car.carplay`, `dashboard`, the Dashboard of CarPlay, `rides-car.dashboard`, `cluster`, the instrument cluster, `rides-car.cluster`, and `androidAuto`, the car display of Android Auto and Android Automotive OS, `rides-car.androidAuto`. |
 | `car.setTripsAsync(trips)` | Hands over the trips that the button `Routes` of the car display previews. Each trip is `{id, name, summary, details, distance, seconds, latitude, longitude}`, with the distance in meters and the time in seconds. Answers `{connected}`, whether a car display shows now. |
 | `car.startGuidanceAsync(guidance)` | Starts the guidance of the trip `guidance.trip` with the list `guidance.maneuvers`. Each maneuver is `{kind, instruction, shortInstruction, road, distance, seconds, lanes, laneInstruction}`, where `kind` is `left`, `right` or `arrive`, and each lane is `{angles, highlighted, preferred}` in degrees, `0` straight on and `90` to the right. Answers `{connected}`, and fails with the code `invalidParams` for a trip that `setTripsAsync` did not hand over or a list without maneuvers. |

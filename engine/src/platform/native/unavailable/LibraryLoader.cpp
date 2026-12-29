@@ -3,7 +3,7 @@
 namespace haylen::platform {
 
 // A platform that does not allow `dynamicLibraries`, such as a page, loads nothing at run time, so the app reaches only the libraries that it links and registers.
-bool LibraryLoader::isAvailable() noexcept {
+bool LibraryLoader::isSupported() noexcept {
     return false;
 }
 

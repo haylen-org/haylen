@@ -152,7 +152,7 @@ void GraphicsStartup::answer(const std::optional<std::string_view>& failure) {
 }
 
 std::optional<std::string> GraphicsStartup::loadLibrary(const std::string& name) {
-    if (!LibraryLoader::isAvailable()) {
+    if (!LibraryLoader::isSupported()) {
         return "This platform loads no library while an app runs.";
     }
 

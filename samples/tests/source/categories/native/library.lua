@@ -4,7 +4,7 @@ local native = require('haylen.native')
 
 local library = {}
 
-if native.available() then
+if native.supported() then
     ffi.cdef[[
         typedef struct NativeTestPoint { int32_t x; int32_t y; } NativeTestPoint;
         typedef struct NativeTestRect { NativeTestPoint origin; float width; float height; } NativeTestRect;

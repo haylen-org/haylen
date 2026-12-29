@@ -36,7 +36,7 @@ end
 -- Makes the guidance of the drive `drive` through the plugin `car`, whose listeners live as long as `owner`. A platform without the native part of the plugin keeps the trips and their routes for the map alone.
 function CarGuidance:init(owner, drive, car)
     self.drive, self.car = drive, car
-    self.native = car.available()
+    self.native = car.supported()
     self.places = CarGuidance.destinations()
     self.routes = {}
     self.starts, self.elapsed = drive.starts, 0

@@ -11,7 +11,7 @@ namespace haylen::platform {
 class LibraryLoader final {
   public:
     // Whether the platform loads libraries at run time.
-    [[nodiscard]] static bool isAvailable() noexcept;
+    [[nodiscard]] static bool isSupported() noexcept;
 
     // The file names a library of a name without an extension has on the platform, such as `libname.so` on Linux.
     [[nodiscard]] static std::vector<std::string> getFileNames(std::string_view name);

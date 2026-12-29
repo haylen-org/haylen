@@ -26,7 +26,7 @@ function demo.callWithAccess(capability, method, params)
 end
 
 -- Whether the native part of the plugin runs on this platform. Every other function needs it, and calls without it fail with the code `noHandler`.
-function demo.available()
+function demo.supported()
     return handle.native
 end
 

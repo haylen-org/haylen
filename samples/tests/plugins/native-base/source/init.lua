@@ -5,7 +5,7 @@ local handle = bridge.plugin('native-base')
 local base = {}
 
 -- Whether the native part of the plugin runs on this platform, which Apple platforms, Android and the web load.
-function base.available()
+function base.supported()
     return handle.native
 end
 

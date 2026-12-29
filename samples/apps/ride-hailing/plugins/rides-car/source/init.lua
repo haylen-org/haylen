@@ -8,7 +8,7 @@ local car = {}
 car.displays = {carplay = 'rides-car.carplay', dashboard = 'rides-car.dashboard', cluster = 'rides-car.cluster', androidAuto = 'rides-car.androidAuto'}
 
 -- Whether the native part of the plugin runs on this platform, which iOS and Android load.
-function car.available()
+function car.supported()
     return handle.native
 end
 

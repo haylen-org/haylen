@@ -37,7 +37,7 @@ function Callbacks:run()
     self:releaseCallbacks()
     self.checks:clear()
     haylen.spawn(function()
-        if native.available() then
+        if native.supported() then
             self:runLibrary()
         else
             self:runPage()

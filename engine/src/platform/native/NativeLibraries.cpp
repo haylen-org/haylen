@@ -8,8 +8,8 @@
 
 namespace haylen::platform {
 
-bool NativeLibraries::isAvailable() noexcept {
-    return LibraryLoader::isAvailable();
+bool NativeLibraries::isSupported() noexcept {
+    return LibraryLoader::isSupported();
 }
 
 void NativeLibraries::addSearchFolder(std::filesystem::path folder) {
@@ -43,7 +43,7 @@ NativeLibraries::Library NativeLibraries::open(std::string_view name) {
         throw std::invalid_argument("A native library needs a name or a path.");
     }
 
-    if (!LibraryLoader::isAvailable()) {
+    if (!LibraryLoader::isSupported()) {
         return openLinked(name);
     }
 

@@ -34,7 +34,7 @@ Car.parent = nil
 Car.queue = nil
 
 function Car.start()
-    if not musicCar.available() then
+    if not musicCar.supported() then
         return
     end
 

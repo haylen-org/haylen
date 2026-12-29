@@ -24,7 +24,7 @@ CarChecks.frame = 1 / 60
 -- A plugin `rides-car` that records the calls of the app and keeps the listeners, so a check plays the driver.
 function CarChecks.recordingCar()
     local car = {calls = {}, listeners = {}}
-    function car.available() return true end
+    function car.supported() return true end
     function car.setTripsAsync(trips) car.calls[#car.calls + 1] = {name = 'setTrips', trips = trips} end
     function car.startGuidanceAsync(guidance) car.calls[#car.calls + 1] = {name = 'startGuidance', guidance = guidance} end
     function car.updateGuidance(progress) car.calls[#car.calls + 1] = {name = 'updateGuidance', progress = progress} end

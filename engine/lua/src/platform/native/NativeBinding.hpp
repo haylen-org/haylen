@@ -29,7 +29,7 @@ class NativeBinding final {
     static constexpr std::array<std::string_view, 1> kLoadOptions{"global"};
     static constexpr std::array<std::string_view, 1> kCallbackOptions{"thread"};
 
-    static int available(lua_State* L);
+    static int supported(lua_State* L);
     static int load(lua_State* L);
     static int findSymbol(lua_State* L);
     static int callback(lua_State* L);

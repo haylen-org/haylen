@@ -73,7 +73,7 @@ end
 
 function Dependencies:callBase()
     local name = Dependencies.baseName
-    if not base.available() then
+    if not base.supported() then
         self:set('baseText', {text = Dependencies.desktop})
         self.results:set('base', 'skip', name, Dependencies.desktop)
         return
