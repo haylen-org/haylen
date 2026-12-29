@@ -13,7 +13,7 @@ A text size is the height of the em square of the font, the square its designer 
 
 The field reaches `spread` pixels past a glyph at the bake size, 8 by default, and that reach bounds every effect. Take a text size of 24 and the default bake size of 48. There an outline, a glow and a blur together reach at most 4 pixels, and a little less when small text smooths its edges over more of the field. Effects that would reach further shrink together, so the box of a glyph never shows. Load a font with a larger `spread` to reach further. Outlined text draws every outline first and every fill over them, so a wide outline never covers the letters beside it.
 
-The bake size, the spread and the first `atlasSize` must be positive and at most the maximum texture size of the device, since no atlas could hold a larger glyph. The atlas grows by doubling as new glyphs are used. A grown atlas is a new texture, so text drawn earlier in the same frame keeps the image it was measured on.
+The bake size, the spread and the first `atlasSize` must be positive and at most the maximum texture size of the device, since no atlas could hold a larger glyph. The atlas grows as new glyphs are used, by doubling its page and then by starting [more pages](#pages-of-an-atlas). A page that grew is a new texture, so text drawn earlier in the same frame keeps the image it was measured on.
 
 ```lua
 local assets = require('haylen.assets')
@@ -39,8 +39,20 @@ The class `text::TrueTypeFont` shapes text with HarfBuzz and draws through the d
 - A glyph is made by its index in the font the first time a string uses it. HarfBuzz reads its outline: lines, quadratic curves and the cubic curves of CFF fonts.
 - The engine turns the outline into its exact distance field: every pixel holds its distance to the nearest edge, which msdfgen measures. A pixel measures only the edges that can lie nearest to it, so a glyph of many strokes costs little more than a simple one. The field works at the `bakeSize` of the font, 48 by default, which is the size of the em square, with a distance `spread` of 8 pixels.
 - The field comes from the whole outline. The quadratic curves of TrueType fonts and the cubic curves of the `CFF` outlines of many `.otf` files work alike, so both kinds draw cleanly at every size. Contours that overlap, as in the glyphs of many variable fonts, keep their shared inside whole.
-- The fields are packed in shelves into a single-channel atlas of half floats that starts at `atlasSize` pixels square, 512 by default. Half floats keep the distances finer than a byte, which would put steps into the blended distance that the sharp edge of the text shader turns into visible differences between GPUs. The text shader blends the four texels around each point of a glyph itself, from the point in texels of the glyph, instead of the filtering of the GPU, which rounds the weights of the texels by where the point lies in the whole atlas. So one text draws the same pixels wherever its glyphs sit in the atlas, whichever text the font drew before it, and on every GPU. A full atlas doubles its shorter side and keeps every glyph where it was, up to the maximum texture size of the device. Past that, layout raises `The font atlas exceeded the maximum texture size.`. A single glyph whose field could not fit even the largest atlas raises `The glyph is larger than the largest font atlas the device can hold.` before its field is computed.
-- The atlas is a dynamic texture. The glyphs that the draws of a frame added reach `Device::updateTexture` together, and the renderer sends once per frame before its passes only the smallest region that holds them. An atlas that grew becomes a new texture, so text drawn earlier in the frame keeps the image its coordinates were made for.
+- The fields are packed in shelves into a single-channel atlas of half floats that starts at `atlasSize` pixels square, 512 by default. Half floats keep the distances finer than a byte, which would put steps into the blended distance that the sharp edge of the text shader turns into visible differences between GPUs. The text shader blends the four texels around each point of a glyph itself, from the point in texels of the glyph, instead of the filtering of the GPU, which rounds the weights of the texels by where the point lies in the whole atlas. So one text draws the same pixels wherever its glyphs sit in the atlas, whichever text the font drew before it, and on every GPU. A full page doubles its shorter side and keeps every glyph where it was, up to 2048 pixels on a side, and then the next page starts. A single glyph whose field could not fit even the largest atlas raises `The glyph is larger than the largest font atlas the device can hold.` before its field is computed.
+- The atlas is a dynamic texture. The glyphs that the draws of a frame added reach `Device::updateTexture` together, and the renderer sends once per frame before its passes only the smallest region that holds them. A page that grew becomes a new texture, so text drawn earlier in the frame keeps the image its coordinates were made for.
+
+### Pages of an atlas
+
+A text in English needs one page. A page of 2048 pixels holds about 960 Chinese, Japanese or Korean characters at the default bake size, so a font of a reader or a chat takes several. A page of that size takes 8 MB on the GPU and as much in the copy that the engine keeps, and one growth never copies or sends more than that.
+
+All fonts share one bound of memory, which counts both copies and follows the device: a 64th of its memory, from 32 to 256 MB, or 64 MB where the device does not tell its memory. Past the bound, the page that drew longest ago goes, as another page starts or a few frames after the screen changed:
+
+- A page that this frame or the one before it drew always stays. A screen that shows more characters than the bound holds takes the memory it needs and shows whole.
+- A text whose page went is not laid out again. Its glyphs take new places as it draws, in the same frame, so a text that scrolls back shows at once.
+- A page keeps its number for good, and no other page takes it later.
+
+The glyphs of a text that lie on several pages, or in several fonts of a family, draw page by page. So a paragraph that mixes Chinese and Latin letters costs one draw call for each page, and not one each time the script changes.
 
 The class `text::BitmapFont` draws BMFont files and grids of equal cells from their own RGBA pages, pixel for pixel at their native size, through the sprite program.
 
@@ -228,7 +240,7 @@ graphics.addFontFamily('default', assets.font('fonts/body.ttf'), {owner = self})
 
 The families `engine` and `engineMonospace` always mean the fonts that the engine embeds, laid out by the engine alone without the shapers and the segmenters of plugins. The error screen, the statistics and the windows of the developer tools draw with them, so they show whatever an app adds. No family can be added under these two names.
 
-The function `assets.font(path, options)` loads other fonts, TrueType or BMFont by the extension of the file. A larger `bakeSize` keeps corners sharper at large sizes, at the price of atlas space. Each font has its own atlas texture, so switching fonts between draws starts a new draw call. The [assets reference](../lua-api/assets.md#assetsfontpath-options) describes the options.
+The function `assets.font(path, options)` loads other fonts, TrueType or BMFont by the extension of the file. A larger `bakeSize` keeps corners sharper at large sizes, at the price of atlas space. Each font has its own atlas, so switching fonts between draws starts a new draw call. The [assets reference](../lua-api/assets.md#assetsfontpath-options) describes the options.
 
 ```lua
 local graphics2d = require('haylen.graphics2d')

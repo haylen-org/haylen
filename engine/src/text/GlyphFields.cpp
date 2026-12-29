@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <utility>
 
 #include "haylen/core/JobSystem.hpp"
@@ -10,9 +11,41 @@
 
 namespace haylen::text {
 
-GlyphFields::GlyphFields(core::JobSystem& jobSystem) : jobs(jobSystem), lanes(std::max<std::size_t>(jobSystem.getWorkerCount() / 2, 1)) {}
+GlyphFields::GlyphFields(core::JobSystem& jobSystem, std::size_t pageBudget) : jobs(jobSystem), budget(pageBudget), lanes(std::max<std::size_t>(jobSystem.getWorkerCount() / 2, 1)) {}
 
 GlyphFields::~GlyphFields() = default;
+
+std::size_t GlyphFields::chooseBudget(std::uint64_t memory) noexcept {
+    constexpr std::uint64_t kShare = 64;
+    return memory == 0 ? kUsualBudget : static_cast<std::size_t>(std::clamp<std::uint64_t>(memory / kShare, kLeastBudget, kMostBudget));
+}
+
+void GlyphFields::makeRoom(std::size_t bytes) noexcept {
+    std::size_t held = 0;
+    for (const GlyphAtlas* atlas : atlases) {
+        held += atlas->getBytes();
+    }
+
+    while (held + bytes > budget) {
+        GlyphAtlas* oldest = nullptr;
+        std::uint64_t last = 0;
+        for (GlyphAtlas* atlas : atlases) {
+            const std::optional<std::uint64_t> drew = atlas->findOldest(frame);
+            if (drew && (oldest == nullptr || *drew < last)) {
+                oldest = atlas;
+                last = *drew;
+            }
+        }
+
+        if (oldest == nullptr) {
+            return;
+        }
+
+        const std::size_t before = oldest->getBytes();
+        oldest->dropOldest(frame);
+        held -= before - oldest->getBytes();
+    }
+}
 
 void GlyphFields::add(GlyphAtlas& atlas) {
     atlases.push_back(&atlas);
@@ -22,8 +55,11 @@ void GlyphFields::remove(const GlyphAtlas& atlas) noexcept {
     std::erase(atlases, &atlas);
 }
 
+// The pages that a change of the screen took beyond the budget go here, once the pages of the screen before it rested.
 void GlyphFields::beginFrame(graphics::FrameComposer&) {
     spent = 0;
+    ++frame;
+    makeRoom(0);
 }
 
 void GlyphFields::prepare(graphics::FrameComposer&) {
@@ -73,7 +109,7 @@ void GlyphFields::make(std::span<GlyphAtlas* const> from, bool urgentOnly) {
 
     jobs.parallelFor(0, pending.size(), 1, [this](std::size_t begin, std::size_t end) { draw(std::span<const Work>(pending).subspan(begin, end - begin)); });
     for (const Work& work : pending) {
-        work.atlas->markChanged(work.glyph->region);
+        work.atlas->markChanged(*work.glyph);
         if (work.exact) {
             work.glyph->image = GlyphAtlas::Image::Exact;
         } else {
@@ -107,9 +143,9 @@ void GlyphFields::draw(std::span<const Work> works) {
         const GlyphAtlas::Waiting& glyph = *work.glyph;
         const std::span<std::uint16_t> pixels = atlas.getPixels(glyph);
         if (work.exact) {
-            DistanceField::write(*atlas.getFile(), glyph.glyph, atlas.getScale(), atlas.getSpread(), glyph.box, pixels, atlas.getWidth());
+            DistanceField::write(*atlas.getFile(), glyph.glyph, atlas.getScale(), atlas.getSpread(), glyph.box, pixels, atlas.getStride(glyph));
         } else {
-            painter->write(*atlas.getFile(), glyph.glyph, atlas.getScale(), atlas.getSpread(), glyph.box, pixels, atlas.getWidth());
+            painter->write(*atlas.getFile(), glyph.glyph, atlas.getScale(), atlas.getSpread(), glyph.box, pixels, atlas.getStride(glyph));
         }
     }
 

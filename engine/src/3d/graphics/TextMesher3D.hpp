@@ -156,7 +156,7 @@ class TextMesher3D final {
     void addRect(const math::Rect2D& rect, const math::Rect2D& uv, math::Color color);
 
     // Adds a glyph at the offset, with the color, or with its gradient times the color.
-    void addGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp);
+    void addGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, const math::Rect2D& source, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp);
     void addGlyphPiece(std::span<const Corner> corners, const GlyphPlace& placed);
     void addGradientPieces(std::span<const Corner> corners, const GlyphPlace& placed, const Ramp& ramp, math::Color color);
 
@@ -180,9 +180,25 @@ class TextMesher3D final {
     // Cuts the polygon to the side of the line where the position along the ramp lies at or past the limit, or at or before it.
     static std::size_t cut(std::span<const Corner> corners, const Ramp& ramp, float limit, bool past, std::array<Corner, kMaxCorners>& kept) noexcept;
 
+    // The triangles that came one after another for a batch.
+    struct Piece {
+        std::size_t batch = 0;
+        std::uint32_t firstIndex = 0;
+        std::uint32_t indexCount = 0;
+    };
+
+    // Puts the triangles of each batch together and counts them.
+    void gatherPieces();
+
     ImageSource images;
     MeshData3D data;
     std::vector<Batch> batches;
+    std::vector<Piece> pieces;
+    std::vector<std::uint32_t> gathered;
+
+    // The batch that takes the triangles now, and the first one of the layer that builds, among whose batches a look may come back.
+    std::size_t openBatch = 0;
+    std::size_t layerStart = 0;
     Placement placement;
     math::Vec2 origin{};
     math::Color multiplier = math::Color::white();

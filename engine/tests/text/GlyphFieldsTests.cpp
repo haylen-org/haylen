@@ -8,6 +8,8 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -16,6 +18,8 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/text/FontFace.hpp"
+#include "haylen/text/FontFormat.hpp"
+#include "haylen/text/Layout.hpp"
 #include "haylen/text/TrueTypeFont.hpp"
 #include "haylen/text/Typesetter.hpp"
 #include "math/HalfFloat.hpp"
@@ -33,14 +37,16 @@ class GlyphFieldsTest : public ::testing::Test {
   protected:
     static constexpr int kSpread = 8;
 
-    // A face in an em square of 100 units whose letters from A to Z are one square each.
+    // A face in an em square of 100 units whose characters, so many from the first one on, are one square each.
     class SquareFace final : public FontFace {
       public:
+        SquareFace(char32_t firstCharacter, std::uint32_t characterCount) noexcept : first(firstCharacter), count(characterCount) {}
+
         [[nodiscard]] Metrics getMetrics() const override {
-            return {.unitsPerEm = 100, .glyphCount = 27, .ascender = 80, .descender = -20, .lineGap = 0};
+            return {.unitsPerEm = 100, .glyphCount = count + 1, .ascender = 80, .descender = -20, .lineGap = 0};
         }
         [[nodiscard]] std::uint32_t findGlyph(char32_t codePoint) const override {
-            return codePoint >= U'A' && codePoint <= U'Z' ? static_cast<std::uint32_t>(codePoint - U'A') + 1U : 0U;
+            return codePoint >= first && codePoint < first + count ? static_cast<std::uint32_t>(codePoint - first) + 1U : 0U;
         }
         [[nodiscard]] Glyph measure(std::uint32_t) const override {
             return {.advance = 100, .left = 0, .bottom = 0, .right = 100, .top = 100, .colored = false};
@@ -52,13 +58,17 @@ class GlyphFieldsTest : public ::testing::Test {
             pen.lineTo({100.0F, 0.0F});
         }
         void paint(std::uint32_t, int, int, std::span<std::uint8_t>) const override {}
+
+      private:
+        char32_t first;
+        std::uint32_t count;
     };
 
     [[nodiscard]] static std::vector<std::uint16_t> read(GlyphAtlas& atlas, const GlyphAtlas::Waiting& glyph) {
         const std::span<const std::uint16_t> pixels = atlas.getPixels(glyph);
         std::vector<std::uint16_t> rows;
         for (int row = 0; row < glyph.region.height; ++row) {
-            const std::span<const std::uint16_t> line = pixels.subspan(static_cast<std::size_t>(row) * static_cast<std::size_t>(atlas.getWidth()), static_cast<std::size_t>(glyph.region.width));
+            const std::span<const std::uint16_t> line = pixels.subspan(static_cast<std::size_t>(row) * static_cast<std::size_t>(atlas.getStride(glyph)), static_cast<std::size_t>(glyph.region.width));
             rows.insert(rows.end(), line.begin(), line.end());
         }
 
@@ -68,6 +78,60 @@ class GlyphFieldsTest : public ::testing::Test {
     // The distance of a pixel of a field to the edge, in pixels.
     [[nodiscard]] static float toPixels(std::uint16_t bits) {
         return (math::HalfFloat::toFloat(bits) - 0.5F) * 2.0F * static_cast<float>(kSpread);
+    }
+
+    static constexpr char32_t kFirstIdeograph = 0x4E00;
+    static constexpr std::uint32_t kIdeographs = 400;
+
+    // The frames of a screen after which the pages of the one before it may go.
+    static constexpr int kRestingFrames = 3;
+
+    // A font whose glyphs are so large that a page holds 49 of them, drawn by the fields of the test.
+    [[nodiscard]] std::unique_ptr<TrueTypeFont> makeLargeFont() {
+        const auto typesetter = std::make_shared<Typesetter>();
+        typesetter->setGlyphFields(fields);
+        return std::make_unique<TrueTypeFont>(fixture.engine().getGraphics(), FontFormat::Decoded{.bytes = {}, .face = std::make_shared<SquareFace>(kFirstIdeograph, kIdeographs)}, TrueTypeFont::Options{.bakeSize = 256.0F}, typesetter);
+    }
+
+    // The characters from the first one on as UTF-8, three bytes each.
+    [[nodiscard]] static std::string write(std::uint32_t first, std::uint32_t count) {
+        std::string text;
+        for (char32_t character = kFirstIdeograph + first; character < kFirstIdeograph + first + count; ++character) {
+            text += static_cast<char>(0xE0U | (character >> 12U));
+            text += static_cast<char>(0x80U | ((character >> 6U) & 0x3FU));
+            text += static_cast<char>(0x80U | (character & 0x3FU));
+        }
+
+        return text;
+    }
+
+    // Draws a layout in a frame of its own, and tells whether every glyph had a place inside a page that holds its field.
+    [[nodiscard]] bool draw(TrueTypeFont& font, const Layout& layout) {
+        fields->beginFrame(fixture.engine().getFrameComposer());
+        font.sync();
+        bool whole = !layout.glyphs.empty();
+        for (const Layout::Glyph& glyph : layout.glyphs) {
+            const Font::Place place = font.place(glyph);
+            whole = whole && place.page != nullptr && place.source.width > 256.0F && place.source.getRight() <= static_cast<float>(place.page->getWidth()) && place.source.getBottom() <= static_cast<float>(place.page->getHeight());
+        }
+
+        fields->prepare(fixture.engine().getFrameComposer());
+        return whole && fixture.frameUntil([this] { return !fields->isWaiting(); });
+    }
+
+    // The memory of the pages that the font still has, with the copies that it keeps.
+    [[nodiscard]] static std::size_t countBytes(const TrueTypeFont& font) {
+        std::size_t bytes = 0;
+        for (std::size_t index = 0; index < font.getPageCount(); ++index) {
+            try {
+                const graphics::Texture& page = font.getPage(index);
+                bytes += static_cast<std::size_t>(page.getWidth()) * static_cast<std::size_t>(page.getHeight()) * sizeof(std::uint16_t) * 2U;
+            } catch (const std::out_of_range&) {
+                continue;
+            }
+        }
+
+        return bytes;
     }
 
     [[nodiscard]] core::JobSystem& getJobs() {
@@ -131,7 +195,7 @@ TEST_F(GlyphFieldsTest, DropsTheFieldsOfAFileThatTheFontLeft) {
 
     const auto typesetter = std::make_shared<Typesetter>();
     typesetter->setGlyphFields(fields);
-    auto face = std::make_shared<SquareFace>();
+    auto face = std::make_shared<SquareFace>(U'A', 26);
     const std::weak_ptr<const FontFace> earlier = face;
     TrueTypeFont font(fixture.engine().getGraphics(), {.bytes = {}, .face = std::move(face)}, {}, typesetter);
     static_cast<void>(font.layout("ABCDEFGHIJKLMNOPQRSTUVWXYZ", {.size = 48.0F}));
@@ -150,6 +214,56 @@ TEST_F(GlyphFieldsTest, DropsTheFieldsOfAFileThatTheFontLeft) {
     EXPECT_TRUE(kept);
     EXPECT_TRUE(fixture.frameUntil([this, &earlier] { return earlier.expired() && !fields->isWaiting(); }));
     fixture.frames(1);
+}
+
+// A reader who goes through hundreds of characters keeps the memory within its bound, since the pages that drew longest ago go. A text that comes back draws whole again without a new layout, its glyphs in new places.
+TEST_F(GlyphFieldsTest, LetsGoOfThePagesThatDrewLongestAgo) {
+    fields = std::make_shared<GlyphFields>(getJobs(), GlyphFields::kLeastBudget);
+    const std::unique_ptr<TrueTypeFont> font = makeLargeFont();
+    const std::shared_ptr<const Layout> first = font->layout(write(0, 40), {.size = 24.0F});
+    ASSERT_TRUE(draw(*font, *first));
+
+    for (std::uint32_t screen = 1; screen < 10; ++screen) {
+        const std::shared_ptr<const Layout> shown = font->layout(write(screen * 40, 40), {.size = 24.0F});
+        for (int frame = 0; frame < kRestingFrames; ++frame) {
+            ASSERT_TRUE(draw(*font, *shown)) << screen;
+        }
+
+        EXPECT_LE(countBytes(*font), GlyphFields::kLeastBudget) << screen;
+    }
+
+    EXPECT_THROW(static_cast<void>(font->getPage(0)), std::out_of_range);
+    EXPECT_EQ(font->layout(write(0, 40), {.size = 24.0F}), first);
+    for (int frame = 0; frame < kRestingFrames; ++frame) {
+        EXPECT_TRUE(draw(*font, *first));
+    }
+
+    EXPECT_LE(countBytes(*font), GlyphFields::kLeastBudget);
+}
+
+// A screen that shows more characters than the bound holds keeps every one of them, frame after frame, on the same pages.
+TEST_F(GlyphFieldsTest, KeepsEveryPageThatTheScreenShows) {
+    fields = std::make_shared<GlyphFields>(getJobs(), GlyphFields::kLeastBudget);
+    const std::unique_ptr<TrueTypeFont> font = makeLargeFont();
+    const std::shared_ptr<const Layout> screen = font->layout(write(0, 200), {.size = 24.0F});
+    ASSERT_TRUE(draw(*font, *screen));
+    const std::size_t pages = font->getPageCount();
+    EXPECT_GT(countBytes(*font), GlyphFields::kLeastBudget);
+
+    for (int frame = 0; frame < 5; ++frame) {
+        EXPECT_TRUE(draw(*font, *screen));
+    }
+
+    EXPECT_EQ(font->getPageCount(), pages);
+}
+
+// The bound follows the memory of the device within its limits, and a device that does not tell its memory takes the usual one.
+TEST_F(GlyphFieldsTest, BoundsThePagesByTheMemoryOfTheDevice) {
+    constexpr std::uint64_t kGigabyte = std::uint64_t{1024} * 1024U * 1024U;
+    EXPECT_EQ(GlyphFields::chooseBudget(0), GlyphFields::kUsualBudget);
+    EXPECT_EQ(GlyphFields::chooseBudget(kGigabyte), GlyphFields::kLeastBudget);
+    EXPECT_EQ(GlyphFields::chooseBudget(8U * kGigabyte), std::size_t{128} * 1024U * 1024U);
+    EXPECT_EQ(GlyphFields::chooseBudget(64U * kGigabyte), GlyphFields::kMostBudget);
 }
 
 } // namespace haylen::text

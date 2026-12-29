@@ -28,10 +28,16 @@ class Font {
         math::Rect2D source{};
         math::Vec2 offset{};
         float advance = 0.0F;
-        std::uint16_t page = 0;
+        std::uint32_t page = 0;
         bool visible = false;
         graphics::VectorImage image{};
         math::Rect2D ink{};
+    };
+
+    // Where the image of a glyph lies as it draws: the texture of its page and its region there, or no texture for a glyph without an image. The texture lasts until the font adds another glyph.
+    struct Place {
+        const graphics::Texture* page = nullptr;
+        math::Rect2D source{};
     };
 
     // A glyph of shaped text at the native size: its index in the font, the code point where its cluster starts, how far the pen moves after it, and where it sits from the pen with y pointing down.
@@ -74,8 +80,12 @@ class Font {
 
     // Returns a glyph by the index shaping gave it. A TrueType font draws its missing glyph box for a code point it lacks, and a bitmap font draws nothing.
     [[nodiscard]] virtual const Glyph& getGlyph(std::uint32_t index) = 0;
+    // The pages that the font made so far, and the texture of one of them, which throws `std::out_of_range` for a page that the font never made or let go of.
     [[nodiscard]] virtual std::size_t getPageCount() const noexcept = 0;
     [[nodiscard]] virtual const graphics::Texture& getPage(std::size_t index) const = 0;
+
+    // Returns where a glyph of a layout lies now, for a draw. A TrueType font of many glyphs lets go of the pages that drew longest ago, and a glyph whose page went takes a new place here, so a layout stays right for as long as it is kept.
+    [[nodiscard]] virtual Place place(const Layout::Glyph& glyph);
 
     // Makes the pages hold the glyphs added since the last call. The renderer calls it before drawing.
     virtual void sync() = 0;

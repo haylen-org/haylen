@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
-#include <ranges>
 #include <utility>
 
 #include "haylen/text/Font.hpp"
@@ -21,6 +20,8 @@ void TextMesher3D::begin(const text::Layout& layout, const Placement& value) {
     data.indices.clear();
     data.submeshes.clear();
     batches.clear();
+    pieces.clear();
+    layerStart = 0;
     placement = value;
     multiplier = value.tint.getLinear();
     origin = layout.size * value.anchor;
@@ -30,12 +31,13 @@ void TextMesher3D::begin(const text::Layout& layout, const Placement& value) {
     }
 }
 
-// Each batch ends where the next one starts, and the ones that hold no triangle leave.
+// The triangles of the batches follow one another, and the batches that hold no triangle leave.
 void TextMesher3D::finish() {
-    std::uint32_t end = static_cast<std::uint32_t>(data.indices.size());
-    for (Batch& batch : batches | std::views::reverse) {
-        batch.indexCount = end - batch.firstIndex;
-        end = batch.firstIndex;
+    gatherPieces();
+    std::uint32_t first = 0;
+    for (Batch& batch : batches) {
+        batch.firstIndex = first;
+        first += batch.indexCount;
     }
 
     std::erase_if(batches, [](const Batch& batch) { return batch.indexCount == 0; });
@@ -44,10 +46,45 @@ void TextMesher3D::finish() {
     }
 }
 
-void TextMesher3D::useLook(const Look& look) {
-    if (batches.empty() || batches.back().look != look) {
-        batches.push_back({.look = look, .firstIndex = static_cast<std::uint32_t>(data.indices.size())});
+// The glyphs of a layer that change between several pages or fonts come in many pieces of a few batches, whose triangles move together, so each page costs one draw. A text on one page has its triangles in order already.
+void TextMesher3D::gatherPieces() {
+    for (std::size_t index = 0; index < pieces.size(); ++index) {
+        const std::size_t end = index + 1 < pieces.size() ? pieces[index + 1].firstIndex : data.indices.size();
+        pieces[index].indexCount = static_cast<std::uint32_t>(end) - pieces[index].firstIndex;
+        batches[pieces[index].batch].indexCount += pieces[index].indexCount;
     }
+
+    if (std::ranges::is_sorted(pieces, {}, &Piece::batch)) {
+        return;
+    }
+
+    std::ranges::sort(pieces, {}, [](const Piece& piece) { return std::pair(piece.batch, piece.firstIndex); });
+    gathered.clear();
+    for (const Piece& piece : pieces) {
+        const auto from = data.indices.begin() + static_cast<std::ptrdiff_t>(piece.firstIndex);
+        gathered.insert(gathered.end(), from, from + static_cast<std::ptrdiff_t>(piece.indexCount));
+    }
+
+    data.indices.swap(gathered);
+}
+
+void TextMesher3D::useLook(const Look& look) {
+    if (layerStart == batches.size() && !batches.empty()) {
+        --layerStart;
+    }
+
+    if (!pieces.empty() && batches[pieces.back().batch].look == look) {
+        return;
+    }
+
+    const auto layer = batches.begin() + static_cast<std::ptrdiff_t>(layerStart);
+    const auto known = std::ranges::find(layer, batches.end(), look, &Batch::look);
+    openBatch = static_cast<std::size_t>(known - batches.begin());
+    if (known == batches.end()) {
+        batches.push_back({.look = look});
+    }
+
+    pieces.push_back({.batch = openBatch, .firstIndex = static_cast<std::uint32_t>(data.indices.size())});
 }
 
 math::Box3D TextMesher3D::getBox() const {
@@ -124,17 +161,17 @@ void TextMesher3D::addRect(const math::Rect2D& rect, const math::Rect2D& uv, mat
 }
 
 // The glyph of a distance field reads its texels by their place in its region, whose corner and size the second coordinates hold, one side in each, the corner in 14 bits and the size in 10, and a glyph of an image reads the texture itself. A skewed glyph leans around its baseline.
-void TextMesher3D::addGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp) {
-    const Look& drawn = batches.back().look;
-    math::Rect2D uv{0.0F, 0.0F, glyph.source.width, glyph.source.height};
+void TextMesher3D::addGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, const math::Rect2D& source, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp) {
+    const Look& shown = batches[openBatch].look;
+    math::Rect2D uv{0.0F, 0.0F, source.width, source.height};
     math::Vec2 region{};
     if (glyph.image.isValid()) {
         uv = {0.0F, 0.0F, 1.0F, 1.0F};
-    } else if (drawn.image) {
-        const math::Vec2 size = drawn.texture.getSize();
-        uv = {glyph.source.x / size.x, glyph.source.y / size.y, glyph.source.width / size.x, glyph.source.height / size.y};
+    } else if (shown.image) {
+        const math::Vec2 size = shown.texture.getSize();
+        uv = {source.x / size.x, source.y / size.y, source.width / size.x, source.height / size.y};
     } else {
-        region = {std::round(glyph.source.x) * 1024.0F + std::round(glyph.source.width), std::round(glyph.source.y) * 1024.0F + std::round(glyph.source.height)};
+        region = {std::round(source.x) * 1024.0F + std::round(source.width), std::round(source.y) * 1024.0F + std::round(source.height)};
     }
 
     const math::Rect2D box{glyph.position.x, glyph.position.y, glyph.size.x, glyph.size.y};
@@ -249,20 +286,24 @@ TextMesher3D::Edge TextMesher3D::getEdge(const text::Layout::Look& look, const E
 
 // A synthetic bold bitmap glyph draws a second copy a native pixel to the right, and only the glyphs of a distance field have outlines, soft edges and weights.
 void TextMesher3D::addTextGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, float outline, float softness, math::Vec2 offset, math::Color color, const std::optional<Ramp>& ramp, bool silhouette) {
-    const graphics::Texture& page = look.font->getPage(glyph.page);
+    const text::Font::Place at = look.font->place(glyph);
+    if (at.page == nullptr) {
+        return;
+    }
+
     if (!look.font->isDistanceField()) {
-        useLook({.texture = page, .image = true, .silhouette = silhouette});
-        addGlyph(glyph, look, offset, color, std::nullopt);
+        useLook({.texture = *at.page, .image = true, .silhouette = silhouette});
+        addGlyph(glyph, look, at.source, offset, color, std::nullopt);
         if (look.emboldenOffset > 0.0F) {
-            addGlyph(glyph, look, offset + math::Vec2{look.emboldenOffset, 0.0F}, color, std::nullopt);
+            addGlyph(glyph, look, at.source, offset + math::Vec2{look.emboldenOffset, 0.0F}, color, std::nullopt);
         }
 
         return;
     }
 
     const float native = look.font->getNativeSize();
-    useLook({.texture = page, .outline = look.font->toDistance(outline, look.size), .softness = look.font->toDistance(softness, look.size), .weight = look.weight * native / look.size, .step = look.font->toDistance(1.0F, native)});
-    addGlyph(glyph, look, offset, color, ramp);
+    useLook({.texture = *at.page, .outline = look.font->toDistance(outline, look.size), .softness = look.font->toDistance(softness, look.size), .weight = look.weight * native / look.size, .step = look.font->toDistance(1.0F, native)});
+    addGlyph(glyph, look, at.source, offset, color, ramp);
 }
 
 void TextMesher3D::addEdge(const text::Layout::Glyph& glyph, const text::Layout::Look& look, const Edge& edge) {
@@ -278,7 +319,7 @@ void TextMesher3D::addEdge(const text::Layout::Glyph& glyph, const text::Layout:
 // A color glyph shows the picture of its colors with the alpha of the text, and its silhouette in the color of a shadow.
 void TextMesher3D::addColorGlyph(const text::Layout::Glyph& glyph, const text::Layout::Look& look, math::Vec2 offset, math::Color color, bool silhouette) {
     useLook({.texture = images(glyph.image), .image = true, .silhouette = silhouette});
-    addGlyph(glyph, look, offset, silhouette ? color : math::Color::white().withAlpha(color.a), std::nullopt);
+    addGlyph(glyph, look, glyph.source, offset, silhouette ? color : math::Color::white().withAlpha(color.a), std::nullopt);
 }
 
 void TextMesher3D::buildText(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, const Placement& value) {
@@ -297,6 +338,7 @@ void TextMesher3D::buildText(const text::Layout& layout, const text::Style& styl
 }
 
 void TextMesher3D::addPlainGlyphs(const text::Layout& layout, const text::Style& style, std::span<const text::ColorRun> colors, Layer layer) {
+    layerStart = batches.size();
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         if (!isOnPath(getMiddle(glyph))) {
             continue;
@@ -352,6 +394,7 @@ void TextMesher3D::buildRichText(const text::Layout& layout, const Placement& va
 }
 
 void TextMesher3D::addBoxes(const text::Layout& layout, bool underText, math::Color tint) {
+    layerStart = batches.size();
     using Kind = text::Layout::Box::Kind;
     for (const text::Layout::Box& box : layout.boxes) {
         const bool under = box.kind == Kind::Background || box.kind == Kind::CellBackground;
@@ -381,11 +424,11 @@ void TextMesher3D::addBox(const math::Rect2D& rect, math::Color color) {
         return;
     }
 
-    const auto pieces = static_cast<std::uint32_t>(std::clamp(std::ceil((to - from) * placement.pixelSize / path.getStep()), 1.0F, kMostPieces));
+    const auto strips = static_cast<std::uint32_t>(std::clamp(std::ceil((to - from) * placement.pixelSize / path.getStep()), 1.0F, kMostPieces));
     const math::Color light = color.getLinear();
     const auto first = static_cast<std::uint32_t>(data.positions.size());
-    for (std::uint32_t index = 0; index <= pieces; ++index) {
-        const float x = std::lerp(from, to, static_cast<float>(index) / static_cast<float>(pieces));
+    for (std::uint32_t index = 0; index <= strips; ++index) {
+        const float x = std::lerp(from, to, static_cast<float>(index) / static_cast<float>(strips));
         const Frame frame = getFrame(x);
         const math::Vec3 normal = math::Vec3::cross(frame.right, frame.up);
         addVertex(place({x, rect.y}, frame), normal, {.color = light}, {});
@@ -399,6 +442,7 @@ void TextMesher3D::addBox(const math::Rect2D& rect, math::Color color) {
 
 // A glow is the outline of the glyph grown by half the glow width and softened over the other half, so it fades out a glow width away from the edge of the outline. Only the glyphs of distance fields glow.
 void TextMesher3D::addGlows(const text::Layout& layout) {
+    layerStart = batches.size();
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         const text::Layout::Look& look = layout.looks[glyph.look];
         if (!isOnPath(getMiddle(glyph)) || !look.glow || !look.font->isDistanceField() || glyph.image.isValid()) {
@@ -411,6 +455,7 @@ void TextMesher3D::addGlows(const text::Layout& layout) {
 }
 
 void TextMesher3D::addShadows(const text::Layout& layout) {
+    layerStart = batches.size();
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         const text::Layout::Look& look = layout.looks[glyph.look];
         if (!isOnPath(getMiddle(glyph)) || !look.shadow) {
@@ -427,6 +472,7 @@ void TextMesher3D::addShadows(const text::Layout& layout) {
 }
 
 void TextMesher3D::addImages(const text::Layout& layout) {
+    layerStart = batches.size();
     for (const text::Layout::Image& image : layout.images) {
         if (!image.texture.isValid() || !isOnPath(image.rect.getCenter().x)) {
             continue;
@@ -440,6 +486,7 @@ void TextMesher3D::addImages(const text::Layout& layout) {
 
 // Every outline lies under every fill, so the outline of a letter never covers the letters next to it.
 void TextMesher3D::addOutlines(const text::Layout& layout) {
+    layerStart = batches.size();
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         const text::Layout::Look& look = layout.looks[glyph.look];
         if (!isOnPath(getMiddle(glyph)) || !look.font->isDistanceField() || glyph.image.isValid()) {
@@ -454,6 +501,7 @@ void TextMesher3D::addOutlines(const text::Layout& layout) {
 }
 
 void TextMesher3D::addFills(const text::Layout& layout) {
+    layerStart = batches.size();
     for (const text::Layout::Glyph& glyph : layout.glyphs) {
         if (!isOnPath(getMiddle(glyph))) {
             continue;

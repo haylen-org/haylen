@@ -101,15 +101,15 @@ TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::vector<std::ui
 TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, FontFormat::Decoded decoded, const Options& fontOptions, std::shared_ptr<Typesetter> shared) : TrueTypeFont(graphicsDevice, open(std::move(decoded), validate(fontOptions, graphicsDevice)), fontOptions, std::move(shared)) {}
 
 TrueTypeFont::TrueTypeFont(graphics::Device& graphicsDevice, std::unique_ptr<Face> opened, const Options& fontOptions, std::shared_ptr<Typesetter> shared) : Font(readMetrics(*opened, fontOptions), std::move(shared)), face(std::move(opened)), shapingId(getTypesetter()->getShapers().addFont()), device(graphicsDevice), options(fontOptions) {
-    atlas = makeAtlas();
+    atlas = makeAtlas(0);
 }
 
 TrueTypeFont::~TrueTypeFont() {
     getTypesetter()->getShapers().releaseFont(shapingId);
 }
 
-std::unique_ptr<GlyphAtlas> TrueTypeFont::makeAtlas() const {
-    return std::make_unique<GlyphAtlas>(device, face->file, face->scale, options.spread, options.atlasSize, getTypesetter()->getGlyphFields());
+std::unique_ptr<GlyphAtlas> TrueTypeFont::makeAtlas(std::uint32_t firstPage) const {
+    return std::make_unique<GlyphAtlas>(device, face->file, face->scale, options.spread, options.atlasSize, getTypesetter()->getGlyphFields(), firstPage);
 }
 
 // The glyphs of the earlier file go with a new atlas, so text queued for drawing before keeps the image it was measured on, and the fields that tasks still build for them reach nothing.
@@ -122,16 +122,40 @@ void TrueTypeFont::replace(FontFormat::Decoded decoded) {
     face = std::move(opened);
     glyphs.clear();
     coverage.clear();
-    atlas = makeAtlas();
+    atlas = makeAtlas(atlas->getNextPage());
     change(fresh);
 }
 
 const graphics::Texture& TrueTypeFont::getPage(std::size_t index) const {
-    if (index != 0) {
-        throw std::out_of_range("A TrueType font has a single page.");
+    if (index >= getPageCount()) {
+        throw std::out_of_range("The font has no page " + std::to_string(index + 1) + ".");
     }
 
-    return atlas->getTexture();
+    const graphics::Texture* const page = atlas->findTexture(static_cast<std::uint32_t>(index));
+    if (page == nullptr) {
+        throw std::out_of_range("The font let go of page " + std::to_string(index + 1) + ", which nothing drew for a while. Ask for its glyphs again to find the page that holds them now.");
+    }
+
+    return *page;
+}
+
+std::size_t TrueTypeFont::getPageCount() const noexcept {
+    return atlas->getNextPage();
+}
+
+// A glyph of a layout keeps the place it was laid out with while that page lasts, which is the usual case and costs no lookup of the glyph.
+Font::Place TrueTypeFont::place(const Layout::Glyph& glyph) {
+    if (const graphics::Texture* const page = atlas->draw(glyph.page)) {
+        return {.page = page, .source = glyph.source};
+    }
+
+    const Glyph& placed = getGlyph(face->file->getHeldGlyph(glyph.index));
+    if (!placed.visible || placed.image.isValid()) {
+        return {};
+    }
+
+    atlas->sync();
+    return {.page = atlas->draw(placed.page), .source = placed.source};
 }
 
 TrueTypeFont::Coverage TrueTypeFont::cover(char32_t codePoint) {
@@ -215,10 +239,15 @@ void TrueTypeFont::shape(const Run& run, std::vector<ShapedGlyph>& shaped) {
     }
 }
 
-// A glyph joins the cache only once it is in the atlas, so a glyph that did not fit fails again rather than drawing nothing.
+// A glyph joins the cache only once it is in the atlas, so a glyph that did not fit fails again rather than drawing nothing. One whose page went keeps its measures and takes a new place.
 const Font::Glyph& TrueTypeFont::getGlyph(std::uint32_t index) {
     if (const auto found = glyphs.find(index); found != glyphs.end()) {
-        return found->second;
+        Glyph& known = found->second;
+        if (known.visible && !known.image.isValid() && !atlas->holds(known.page)) {
+            pack(known, index);
+        }
+
+        return known;
     }
 
     checkIndex(index);
@@ -248,16 +277,22 @@ Font::Glyph TrueTypeFont::rasterize(std::uint32_t index) {
         return paintColors(glyph, index);
     }
 
+    pack(glyph, index);
+    return glyph;
+}
+
+// A glyph without ink, such as a space, takes no place.
+void TrueTypeFont::pack(Glyph& glyph, std::uint32_t index) {
     const std::optional<DistanceField> box = DistanceField::measure(*face->file, index, face->scale, options.spread);
     if (!box) {
-        return glyph;
+        return;
     }
 
-    const graphics::Device::Region placed = atlas->add(index, *box);
-    glyph.source = {static_cast<float>(placed.x), static_cast<float>(placed.y), static_cast<float>(placed.width), static_cast<float>(placed.height)};
+    const GlyphAtlas::Place placed = atlas->add(index, *box);
+    glyph.page = placed.page;
+    glyph.source = {static_cast<float>(placed.region.x), static_cast<float>(placed.region.y), static_cast<float>(placed.region.width), static_cast<float>(placed.region.height)};
     glyph.offset = {static_cast<float>(box->offsetX), static_cast<float>(box->offsetY)};
     glyph.visible = true;
-    return glyph;
 }
 
 // A color glyph draws its own image instead of a distance field, so it takes no room in the atlas. Its box is the extent of what its layers paint, which the bounds of every glyph box apply to.
@@ -285,15 +320,18 @@ void TrueTypeFont::sync() {
     atlas->sync();
 }
 
+// A glyph whose page went takes its new place first, so it has its field before the draw asks for it.
 void TrueTypeFont::finish(const Layout& layout) {
-    if (atlas->getWaiting().empty()) {
-        return;
-    }
-
     for (const Layout::Glyph& glyph : layout.glyphs) {
-        if (layout.looks[glyph.look].font == this) {
-            atlas->hurry(glyph.index);
+        if (layout.looks[glyph.look].font != this || glyph.image.isValid()) {
+            continue;
         }
+
+        if (!atlas->holds(glyph.page)) {
+            static_cast<void>(getGlyph(face->file->getHeldGlyph(glyph.index)));
+        }
+
+        atlas->hurry(glyph.index);
     }
 
     atlas->finish();

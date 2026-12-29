@@ -16,7 +16,7 @@ namespace haylen::text {
 
 class GlyphAtlas;
 
-// A font of outlines, a TrueType or OpenType font or a face of a font format, shaped by the shapers of its typesetter or by HarfBuzz and rendered through a signed distance field atlas that grows as new glyphs are used, so text stays sharp at any size and takes outlines, weights and soft edges. The glyphs with colors of their own, such as color emoji of the `COLR` table, draw in their own colors as vector images instead.
+// A font of outlines, a TrueType or OpenType font or a face of a font format, shaped by the shapers of its typesetter or by HarfBuzz and rendered through the pages of a signed distance field atlas, which grow in number as new glyphs are used and go again once nothing draws them and the memory of the device asks for it, so text stays sharp at any size and takes outlines, weights and soft edges. The glyphs with colors of their own, such as color emoji of the `COLR` table, draw in their own colors as vector images instead.
 class TrueTypeFont final : public Font {
   public:
     // The spread is how far in pixels at the bake size the distance field reaches past the edge of a glyph, which bounds outlines, weights, glows and blurred shadows. The bake size, the spread and the atlas size must be positive and at most the maximum texture size of the device. The face picks a font of a collection, a `.ttc` file, by its index from 0, and a file of one font has only the face 0.
@@ -42,12 +42,11 @@ class TrueTypeFont final : public Font {
 
     // Returns a glyph, which adds it to the atlas the first time, or makes the vector image of a color glyph. An index the font does not have throws `std::out_of_range`, and a glyph that no atlas the device allows can hold throws `std::runtime_error`.
     [[nodiscard]] const Glyph& getGlyph(std::uint32_t index) override;
-    [[nodiscard]] std::size_t getPageCount() const noexcept override {
-        return 1;
-    }
+    [[nodiscard]] std::size_t getPageCount() const noexcept override;
     [[nodiscard]] const graphics::Texture& getPage(std::size_t index) const override;
+    [[nodiscard]] Place place(const Layout::Glyph& glyph) override;
 
-    // Makes the page hold the glyphs added since the last call. The fonts of the font library fill the places of new glyphs before the frame reaches the GPU, the first ones with their exact fields and the others with a picture made from the pixels they cover until a task built their fields, while a font without the typesetter of the library builds every field in the call. An atlas that grew becomes a new texture, so text queued for drawing before keeps the image its coordinates were measured on.
+    // Makes the pages hold the glyphs added since the last call. The fonts of the font library fill the places of new glyphs before the frame reaches the GPU, the first ones with their exact fields and the others with a picture made from the pixels they cover until a task built their fields, while a font without the typesetter of the library builds every field in the call. A page that grew becomes a new texture, so text queued for drawing before keeps the image its coordinates were measured on.
     void sync() override;
     void finish(const Layout& layout) override;
     [[nodiscard]] std::vector<std::vector<math::Vec2>> getOutlines(std::uint32_t index, float tolerance) override;
@@ -79,7 +78,9 @@ class TrueTypeFont final : public Font {
     [[nodiscard]] bool shapeByPlugins(const Run& run, std::vector<ShapedGlyph>& shaped);
     [[nodiscard]] Glyph rasterize(std::uint32_t index);
     [[nodiscard]] Glyph paintColors(Glyph glyph, std::uint32_t index) const;
-    [[nodiscard]] std::unique_ptr<GlyphAtlas> makeAtlas() const;
+    // Gives a glyph of the atlas a place, or a new one once the page of its place went.
+    void pack(Glyph& glyph, std::uint32_t index);
+    [[nodiscard]] std::unique_ptr<GlyphAtlas> makeAtlas(std::uint32_t firstPage) const;
 
     std::unique_ptr<Face> face;
 
