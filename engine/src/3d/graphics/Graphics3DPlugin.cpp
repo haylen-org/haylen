@@ -105,6 +105,7 @@
 #include "haylen/core/StartHolds.hpp"
 #include "haylen/core/TypeRegistry.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
+#include "haylen/debug/Profiler.hpp"
 #include "haylen/graphics/Device.hpp"
 #include "haylen/graphics/FrameComposer.hpp"
 #include "haylen/graphics/ImageDecoders.hpp"

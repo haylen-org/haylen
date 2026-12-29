@@ -429,8 +429,8 @@ bool QualityController3D::hasRoom(std::size_t next, double load, const Uses& use
         return true;
     }
 
-    const double growth = static_cast<double>(getScale(next)) / static_cast<double>(getScale(level));
-    return growth > 1.0 ? load * growth * growth < kAim : load < kRoomyLoad;
+    const double enlargement = static_cast<double>(getScale(next)) / static_cast<double>(getScale(level));
+    return enlargement > 1.0 ? load * enlargement * enlargement < kAim : load < kRoomyLoad;
 }
 
 bool QualityController3D::isUsed(const Rung& rung, const Uses& uses) noexcept {
