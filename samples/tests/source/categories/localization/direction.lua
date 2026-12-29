@@ -16,6 +16,15 @@ ui.column{direction = 'leftToRight', language = 'hi', gap = 12, children = nodes
 
 Direction.hint = 'The test opens in Arabic, which mirrors the settings card and the frame of the test. Pick another language to turn it back, and type into the fields of the other panel, which keep their own direction in every language.'
 
+-- A shelf starts at the side where its column starts to read and goes on toward the other one.
+function Direction.shelf(label, room)
+    local rooms = {}
+    for number = 1, 12 do
+        rooms[number] = ui.button{text = room .. ' ' .. number}
+    end
+    return ui.scroll{axis = 'horizontal', align = 'stretch', accessibilityLabel = label, ui.row{gap = 12, children = rooms}}
+end
+
 function Direction:content()
     return {
         ui.card{width = 760, align = 'stretch',
@@ -55,11 +64,13 @@ function Direction:content()
                         ui.checkbox{text = 'تذكرني', checked = true},
                         ui.button{text = 'دخول', variant = 'primary'},
                     },
+                    Direction.shelf('الغرف', 'غرفة'),
                 },
                 ui.label{text = "A column with \"direction = 'leftToRight'\" and \"language = 'hi'\"", font = 'caption', color = 'textMuted'},
                 ui.column{direction = 'leftToRight', language = 'hi', gap = 12,
                     ui.label{text = 'नमस्ते! क्षत्रिय, कृष्ण और हिन्दी के संयुक्ताक्षर।'},
                     ui.textField{id = 'hindi', accessibilityLabel = 'नाम', value = 'नमस्ते दुनिया'},
+                    Direction.shelf('कमरे', 'कमरा'),
                 },
             }},
         },

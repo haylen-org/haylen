@@ -3,9 +3,12 @@
 #if TARGET_OS_OSX
 #import "runtime/apple/HaylenAccessibilityElement.h"
 
+using haylen::platform::AccessibilityElement;
+
 @implementation HaylenAccessibilityScrollBar {
     __weak HaylenAccessibilityElement* scrolled;
     float place;
+    BOOL mirrored;
 }
 
 - (instancetype)initWithArea:(HaylenAccessibilityElement*)area {
@@ -19,10 +22,12 @@
     return self;
 }
 
-- (void)updatePosition:(float)position sideways:(BOOL)sideways {
+- (void)updateFrom:(const AccessibilityElement&)element {
+    mirrored = element.has(AccessibilityElement::Mirrored);
+    const float position = mirrored ? 1.0F - element.scrollPosition : element.scrollPosition;
     const bool moved = place != position;
     place = position;
-    self.accessibilityOrientation = sideways ? NSAccessibilityOrientationHorizontal : NSAccessibilityOrientationVertical;
+    self.accessibilityOrientation = element.has(AccessibilityElement::Sideways) ? NSAccessibilityOrientationHorizontal : NSAccessibilityOrientationVertical;
     [super setAccessibilityValue:@(position)];
     if (moved) {
         NSAccessibilityPostNotification(self, NSAccessibilityValueChangedNotification);
@@ -36,11 +41,11 @@
 }
 
 - (BOOL)accessibilityPerformIncrement {
-    return [scrolled scrollPage:YES];
+    return [scrolled scrollPage:!mirrored];
 }
 
 - (BOOL)accessibilityPerformDecrement {
-    return [scrolled scrollPage:NO];
+    return [scrolled scrollPage:mirrored];
 }
 
 // A place that a reader asks for moves the content a page toward it.
@@ -49,7 +54,7 @@
         return;
     }
 
-    [scrolled scrollPage:[value floatValue] > place];
+    [scrolled scrollPage:([value floatValue] > place) != mirrored];
 }
 
 - (BOOL)isAccessibilitySelectorAllowed:(SEL)selector {

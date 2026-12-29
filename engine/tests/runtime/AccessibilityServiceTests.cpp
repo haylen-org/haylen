@@ -8,6 +8,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
@@ -335,22 +336,31 @@ TEST_F(AccessibilityServiceTest, AnUpdateThatOnlyMovesElementsAllocatesNothing) 
     EXPECT_FALSE(changes.structureChanged);
 }
 
-// A screen reader that asks the element it reads to scroll reaches the nearest area around it whose content goes on that way, so a row of a shelf at its end pages the list around the shelf, and a page along one axis passes the areas of the other.
+// A screen reader that asks the element it reads to scroll reaches the nearest area around it whose content goes on that way, so a row of a shelf at its end pages the list around the shelf, and a page toward a side of the screen passes the areas of the other axis. The end of a mirrored shelf lies on its left.
 TEST_F(AccessibilityServiceTest, FindsTheAreaAroundAnElementThatTakesAPage) {
+    using Toward = AccessibilityElements::Toward;
+    using Page = std::optional<std::pair<std::uint64_t, AccessibilityElement::Action>>;
     constexpr std::uint32_t kForward = AccessibilityElement::ScrollForward;
     constexpr std::uint32_t kSideways = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::Sideways);
-    const std::vector<AccessibilityClient::Element> tree{
-        {.id = 1, .role = AccessibilityClient::Role::ScrollArea, .actions = kForward | AccessibilityElement::ScrollBackward},
-        {.id = 2, .parent = 1, .role = AccessibilityClient::Role::ScrollArea, .states = kSideways, .actions = kForward},
-        {.id = 3, .parent = 2, .role = AccessibilityClient::Role::Text, .label = "Song"},
-    };
-    update(tree, {}, true);
-    ASSERT_NE(shownElements, nullptr);
+    constexpr std::uint32_t kMirrored = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::Mirrored);
+    for (const bool mirrored : {false, true}) {
+        SCOPED_TRACE(mirrored);
+        const std::vector<AccessibilityClient::Element> tree{
+            {.id = 1, .role = AccessibilityClient::Role::ScrollArea, .actions = kForward | AccessibilityElement::ScrollBackward},
+            {.id = 2, .parent = 1, .role = AccessibilityClient::Role::ScrollArea, .states = kSideways | (mirrored ? kMirrored : 0U), .actions = kForward},
+            {.id = 3, .parent = 2, .role = AccessibilityClient::Role::Text, .label = "Song"},
+        };
+        update(tree, {}, true);
+        ASSERT_NE(shownElements, nullptr);
 
-    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollForward), 2U);
-    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollBackward), 1U);
-    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollForward, false), 1U);
-    EXPECT_EQ(shownElements->findScrolling(3, AccessibilityElement::ScrollBackward, true), 0U);
+        const Page shelf = std::pair{std::uint64_t{2}, AccessibilityElement::ScrollForward};
+        EXPECT_EQ(shownElements->findScrolling(3, Toward::End), shelf);
+        EXPECT_EQ(shownElements->findScrolling(3, Toward::Start), Page(std::pair{std::uint64_t{1}, AccessibilityElement::ScrollBackward}));
+        EXPECT_EQ(shownElements->findScrolling(3, mirrored ? Toward::Left : Toward::Right), shelf);
+        EXPECT_EQ(shownElements->findScrolling(3, mirrored ? Toward::Right : Toward::Left), std::nullopt);
+        EXPECT_EQ(shownElements->findScrolling(3, Toward::Bottom), Page(std::pair{std::uint64_t{1}, AccessibilityElement::ScrollForward}));
+        EXPECT_EQ(shownElements->findScrolling(3, Toward::Top), Page(std::pair{std::uint64_t{1}, AccessibilityElement::ScrollBackward}));
+    }
 }
 
 // The place of an item goes with the count of the nearest list around it, whatever groups lie between them, and an element that is no item has none.

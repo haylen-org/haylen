@@ -5,6 +5,8 @@
 #if TARGET_OS_OSX
 #import <AppKit/AppKit.h>
 
+#include "haylen/platform/AccessibilityElement.hpp"
+
 NS_ASSUME_NONNULL_BEGIN
 
 @class HaylenAccessibilityElement;
@@ -14,8 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (instancetype)initWithArea:(HaylenAccessibilityElement*)area;
 
-// Takes where the content stands, from 0 at its start to 1 at its end, and whether it scrolls from side to side.
-- (void)updatePosition:(float)position sideways:(BOOL)sideways;
+// Takes where the content stands and along which axis it scrolls. The bar counts from the left as the bars of AppKit do in every language, so a mirrored area, whose content starts at its right end, stands at 1 there and an increment brings it back toward its start.
+- (void)updateFrom:(const haylen::platform::AccessibilityElement&)element;
 
 @end
 

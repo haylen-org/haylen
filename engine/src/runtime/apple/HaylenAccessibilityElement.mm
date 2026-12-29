@@ -187,7 +187,7 @@ using haylen::platform::BoundaryGuard;
         bar = [[HaylenAccessibilityScrollBar alloc] initWithArea:self];
     }
 
-    [bar updatePosition:element.scrollPosition sideways:sideways];
+    [bar updateFrom:element];
     self.accessibilityVerticalScrollBar = sideways ? nil : bar;
     self.accessibilityHorizontalScrollBar = sideways ? bar : nil;
 }

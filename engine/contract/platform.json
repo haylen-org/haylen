@@ -1043,7 +1043,8 @@
             {"name": "busy", "documentation": "The element is still changing, so the reader waits before it reads it."},
             {"name": "modal", "documentation": "The element is a presentation that hides what lies under it from the reader, such as a dialog or a sheet."},
             {"name": "clipsChildren", "documentation": "The element shows only the part of each element under it that lies inside its bounds, such as a scroll area, the body of a dialog or a popup."},
-            {"name": "sideways", "documentation": "The content of the area scrolls from side to side, and not up and down."}
+            {"name": "sideways", "documentation": "The content of the area scrolls from side to side, and not up and down."},
+            {"name": "mirrored", "documentation": "The content of an area that scrolls from side to side starts at its right end and goes on toward the left, as in an interface that reads from right to left."}
           ]
         },
         {

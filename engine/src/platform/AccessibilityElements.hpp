@@ -22,6 +22,16 @@ namespace haylen::platform {
 // The accessible elements that the provider of `haylen.platform.Accessibility` of a platform keeps from the updates of the contract, each with its bounds in the content of its parent. An update changes only the elements that it names, so the screen reader of the platform takes only what changed, and an element finds its place on the screen through its ancestors when the screen reader asks, so a window that moves moves its children with it. Every call takes the lock, so a screen reader that reads from threads of its own reads while the frame thread applies an update.
 class AccessibilityElements final {
   public:
+    // Which part of the content of an area a page of it shows next: what lies toward the start or the end of the content, or toward a side of the screen, which names an end only in an area that scrolls along that axis.
+    enum class Toward : std::uint8_t {
+        Start,
+        End,
+        Left,
+        Right,
+        Top,
+        Bottom,
+    };
+
     // What the last update changed, which lasts until the next update.
     struct Changes {
         std::span<const std::uint64_t> changed;
@@ -62,8 +72,8 @@ class AccessibilityElements final {
     // The deepest element whose part on the screen holds the point, where later siblings lie above earlier ones, or 0 for none.
     [[nodiscard]] std::uint64_t findAt(math::Vec2 point) const;
 
-    // The nearest area that offers to scroll by the page, `ScrollForward` or `ScrollBackward`, from the element up through its ancestors, along the axis when one is given, or 0 for none, for a platform whose screen reader asks the element that it reads to scroll.
-    [[nodiscard]] std::uint64_t findScrolling(std::uint64_t id, AccessibilityElement::Action page, std::optional<bool> sideways = std::nullopt) const;
+    // The nearest area that offers a page of its content that way, from the element up through its ancestors, with `ScrollForward` or `ScrollBackward` as the action that shows it, or nothing, for a platform whose screen reader asks the element that it reads to scroll.
+    [[nodiscard]] std::optional<std::pair<std::uint64_t, AccessibilityElement::Action>> findScrolling(std::uint64_t id, Toward toward) const;
 
     // The place of an item among the items of the nearest list around it with how many the list has, or nothing for an element that is no item of a list.
     [[nodiscard]] std::optional<std::pair<std::uint32_t, std::uint32_t>> findItemPlace(std::uint64_t id) const;
@@ -88,9 +98,12 @@ class AccessibilityElements final {
         std::optional<math::Rect2D> clip;
     };
 
-    static constexpr std::uint32_t kStates = AccessibilityElement::Disabled | AccessibilityElement::Checked | AccessibilityElement::Selected | AccessibilityElement::Focused | AccessibilityElement::Expanded | AccessibilityElement::Busy | AccessibilityElement::Sideways;
+    static constexpr std::uint32_t kStates = AccessibilityElement::Disabled | AccessibilityElement::Checked | AccessibilityElement::Selected | AccessibilityElement::Focused | AccessibilityElement::Expanded | AccessibilityElement::Busy | AccessibilityElement::Sideways | AccessibilityElement::Mirrored;
     static constexpr std::uint32_t kClipsChildren = 1U << static_cast<std::uint32_t>(AccessibilityClient::State::ClipsChildren);
     static constexpr std::uint32_t kActions = AccessibilityElement::Focus | AccessibilityElement::Activate | AccessibilityElement::Increment | AccessibilityElement::Decrement | AccessibilityElement::SetSelection | AccessibilityElement::ReplaceText | AccessibilityElement::LongPress | AccessibilityElement::ScrollIntoView | AccessibilityElement::ScrollForward | AccessibilityElement::ScrollBackward;
+
+    // The action that shows the part of the content of the element that lies that way, or nothing for a side that the element never scrolls toward.
+    [[nodiscard]] static std::optional<AccessibilityElement::Action> getPage(const AccessibilityElement& element, Toward toward) noexcept;
 
     static void check(const AccessibilityClient::Element& element);
     static void checkText(const AccessibilityClient::Element& element);

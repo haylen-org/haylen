@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 543 of the contract.
+The engine follows version 544 of the contract.
 
 ## The context ai
 
@@ -16715,6 +16715,7 @@ A state of an element, which is the bit `1 << value` of the field `states` of th
 | `modal` | The element is a presentation that hides what lies under it from the reader, such as a dialog or a sheet. |
 | `clipsChildren` | The element shows only the part of each element under it that lies inside its bounds, such as a scroll area, the body of a dialog or a popup. |
 | `sideways` | The content of the area scrolls from side to side, and not up and down. |
+| `mirrored` | The content of an area that scrolls from side to side starts at its right end and goes on toward the left, as in an interface that reads from right to left. |
 
 #### The enum `Accessibility.Action` of platform
 

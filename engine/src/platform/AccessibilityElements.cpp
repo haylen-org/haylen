@@ -93,16 +93,38 @@ std::uint64_t AccessibilityElements::findAt(math::Vec2 point) const {
     return findAtLocked(0, point);
 }
 
-std::uint64_t AccessibilityElements::findScrolling(std::uint64_t id, AccessibilityElement::Action page, std::optional<bool> sideways) const {
+std::optional<std::pair<std::uint64_t, AccessibilityElement::Action>> AccessibilityElements::findScrolling(std::uint64_t id, Toward toward) const {
     const std::scoped_lock lock(mutex);
     for (auto node = nodes.find(id); node != nodes.end(); node = nodes.find(node->second.entry.element.parent)) {
         const AccessibilityElement& element = node->second.entry.element;
-        if (element.can(page) && (!sideways || element.has(AccessibilityElement::Sideways) == *sideways)) {
-            return element.id;
+        const std::optional<AccessibilityElement::Action> page = getPage(element, toward);
+        if (page && element.can(*page)) {
+            return std::pair{element.id, *page};
         }
     }
 
-    return 0;
+    return std::nullopt;
+}
+
+std::optional<AccessibilityElement::Action> AccessibilityElements::getPage(const AccessibilityElement& element, Toward toward) noexcept {
+    const bool sideways = element.has(AccessibilityElement::Sideways);
+    const bool mirrored = element.has(AccessibilityElement::Mirrored);
+    switch (toward) {
+    case Toward::Start:
+        return AccessibilityElement::ScrollBackward;
+    case Toward::End:
+        return AccessibilityElement::ScrollForward;
+    case Toward::Top:
+        return sideways ? std::nullopt : std::optional(AccessibilityElement::ScrollBackward);
+    case Toward::Bottom:
+        return sideways ? std::nullopt : std::optional(AccessibilityElement::ScrollForward);
+    case Toward::Left:
+        return sideways ? std::optional(mirrored ? AccessibilityElement::ScrollForward : AccessibilityElement::ScrollBackward) : std::nullopt;
+    case Toward::Right:
+        return sideways ? std::optional(mirrored ? AccessibilityElement::ScrollBackward : AccessibilityElement::ScrollForward) : std::nullopt;
+    }
+
+    return std::nullopt;
 }
 
 std::optional<std::pair<std::uint32_t, std::uint32_t>> AccessibilityElements::findItemPlace(std::uint64_t id) const {

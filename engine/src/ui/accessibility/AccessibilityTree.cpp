@@ -413,13 +413,13 @@ void AccessibilityTree::placeItem(std::size_t place) noexcept {
     }
 }
 
-void AccessibilityTree::offerScroll(ItemStack::Id area, bool horizontal, double offset, double maximum, double view) noexcept {
+void AccessibilityTree::offerScroll(ItemStack::Id area, bool horizontal, bool mirrored, double offset, double maximum, double view) noexcept {
     Element* element = findDrawnElement();
     if (element == nullptr || maximum <= 0.0) {
         return;
     }
 
-    element->states |= horizontal ? Element::Sideways : 0;
+    element->states |= (horizontal ? Element::Sideways : 0) | (horizontal && mirrored ? Element::Mirrored : 0);
     element->actions |= (offset > 0.0 ? Element::ScrollBackward : 0) | (offset < maximum ? Element::ScrollForward : 0);
     element->scrollPosition = static_cast<float>(std::clamp(offset / maximum, 0.0, 1.0));
     element->scrollShown = static_cast<float>(view / (view + maximum));

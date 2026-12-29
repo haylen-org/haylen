@@ -53,6 +53,7 @@ struct AccessibilityElement {
         Busy = 1U << 5U,
         ClipsChildren = 1U << 7U,
         Sideways = 1U << 8U,
+        Mirrored = 1U << 9U,
     };
 
     // Selecting a part of the text of a field, or moving its caret, and replacing its text take the selection and the text of `Accessibility::Request`. An area scrolls by a page, and scrolling into view moves every area around the element until the element shows.
@@ -139,7 +140,7 @@ struct AccessibilityElement {
 namespace haylen::core {
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::State> : EnumTable<haylen::platform::AccessibilityElement::State> {
-    static constexpr std::array<Entry, 8> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"clipsChildren", Value::ClipsChildren}, {"sideways", Value::Sideways}}};
+    static constexpr std::array<Entry, 9> kNames{{{"disabled", Value::Disabled}, {"checked", Value::Checked}, {"selected", Value::Selected}, {"focused", Value::Focused}, {"expanded", Value::Expanded}, {"busy", Value::Busy}, {"clipsChildren", Value::ClipsChildren}, {"sideways", Value::Sideways}, {"mirrored", Value::Mirrored}}};
 };
 
 template <> struct EnumNames<haylen::platform::AccessibilityElement::Action> : EnumTable<haylen::platform::AccessibilityElement::Action> {

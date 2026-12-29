@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "haylen/math/Rect2D.hpp"
@@ -368,40 +369,35 @@ using haylen::platform::BoundaryGuard;
         return NO;
     }
 
-    // The content of an area starts at the side where the language starts, so a page to the right goes on in a language that reads from left to right and back in one that reads from right to left.
-    const bool rightToLeft = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-    std::optional<bool> sideways;
-    bool forward = false;
+    // UIKit names the vertical directions by the way of the scroll bar and the horizontal ones by the way of the finger, whatever the language, as its own scroll views move: `Right` shows the content that lies to the left.
+    AccessibilityElements::Toward toward = AccessibilityElements::Toward::Start;
     switch (direction) {
     case UIAccessibilityScrollDirectionRight:
-        sideways = true;
-        forward = !rightToLeft;
+        toward = AccessibilityElements::Toward::Left;
         break;
     case UIAccessibilityScrollDirectionLeft:
-        sideways = true;
-        forward = rightToLeft;
-        break;
-    case UIAccessibilityScrollDirectionDown:
-        sideways = false;
-        forward = true;
+        toward = AccessibilityElements::Toward::Right;
         break;
     case UIAccessibilityScrollDirectionUp:
-        sideways = false;
+        toward = AccessibilityElements::Toward::Top;
+        break;
+    case UIAccessibilityScrollDirectionDown:
+        toward = AccessibilityElements::Toward::Bottom;
         break;
     case UIAccessibilityScrollDirectionNext:
-        forward = true;
+        toward = AccessibilityElements::Toward::End;
         break;
     case UIAccessibilityScrollDirectionPrevious:
         break;
     }
 
-    const AccessibilityElement::Action page = forward ? AccessibilityElement::ScrollForward : AccessibilityElement::ScrollBackward;
-    paging = elements->findScrolling(identifier, page, sideways);
-    if (paging == 0) {
+    const std::optional<std::pair<std::uint64_t, AccessibilityElement::Action>> page = elements->findScrolling(identifier, toward);
+    if (!page) {
         return NO;
     }
 
-    haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = paging, .action = page});
+    paging = page->first;
+    haylen::platform::Process::getCurrent().getSystemState().reportAccessibilityAction({.element = paging, .action = page->second});
     return YES;
 }
 

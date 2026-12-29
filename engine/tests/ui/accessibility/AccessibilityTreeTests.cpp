@@ -231,6 +231,28 @@ TEST_F(AccessibilityTreeTest, WalksAListOfRowsThatItDoesNotHoldYet) {
     EXPECT_FALSE(get("Rows").can(Element::ScrollForward));
 }
 
+// A shelf that scrolls from side to side tells which end its content starts at, by the direction of its own column and not of the system, and a list that scrolls down starts at its top in every language.
+TEST_F(AccessibilityTreeTest, TellsWhichSideAShelfStartsAt) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "row", "children": [
+        {"kind": "column", "direction": "leftToRight", "children": [{"kind": "scroll", "axis": "horizontal", "width": 200, "height": 60, "accessibilityLabel": "Songs", "children": [{"kind": "spacer", "width": 900, "height": 40}]}]},
+        {"kind": "column", "direction": "rightToLeft", "children": [
+            {"kind": "scroll", "axis": "horizontal", "width": 200, "height": 60, "accessibilityLabel": "Rooms", "children": [{"kind": "spacer", "width": 900, "height": 40}]},
+            {"kind": "scroll", "width": 200, "height": 60, "accessibilityLabel": "Notes", "children": [{"kind": "spacer", "width": 100, "height": 900}]}
+        ]}
+    ]})");
+    // clang-format on
+    frames(2);
+    EXPECT_TRUE(get("Songs").has(Element::Sideways));
+    EXPECT_FALSE(get("Songs").has(Element::Mirrored));
+    EXPECT_TRUE(get("Rooms").has(Element::Mirrored));
+    EXPECT_FALSE(get("Notes").has(Element::Mirrored));
+    for (const char* shelf : {"Songs", "Rooms"}) {
+        EXPECT_TRUE(get(shelf).can(Element::ScrollForward)) << shelf;
+        EXPECT_FALSE(get(shelf).can(Element::ScrollBackward)) << shelf;
+    }
+}
+
 // A list tells how many items it has, also those that it does not hold, and which of them show, and each row tells its place among them wherever the list stands.
 TEST_F(AccessibilityTreeTest, CountsTheItemsOfAListAndPlacesItsRows) {
     mountRows();

@@ -168,6 +168,10 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
     // The background task that the launch argument "--background-task" starts as the app finishes launching, as the system wakes an app for a task of BGTaskScheduler.
     private var backgroundTask: HaylenBackgroundTask?
     #endif
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    // The bar that the launch argument "--reader-bar=" shows, whose buttons ask the elements of the GUI to scroll as VoiceOver does.
+    private var readerBar: NativeDemoReaderBar?
+    #endif
 
     func start(with context: HaylenPluginContext) {
         self.context = context
@@ -628,6 +632,12 @@ final class NativeDemoPlugin: NSObject, HaylenPlugin, UNUserNotificationCenterDe
         }
     }
     #else
+    #if os(iOS) && !targetEnvironment(macCatalyst)
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        readerBar = (scene as? UIWindowScene).flatMap(NativeDemoReaderBar.init(scene:))
+    }
+    #endif
+
     // The runtime hands the links that launch the app here too, right after the scene connects, and the retained event waits for the first listener.
     func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
         for opened in URLContexts {
