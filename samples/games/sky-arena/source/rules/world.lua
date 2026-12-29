@@ -28,10 +28,11 @@ function World.rules(state)
     return Modes[state.mode]
 end
 
--- Adds a pilot with its plane. The roster keeps what lasts beyond one life, and every player sees the whole of it.
-function World.addPilot(state, slot, name, livery)
+-- Adds a pilot with its plane, which is `flown` when its own player flies it. The roster keeps what lasts beyond one life, and every player sees the whole of it.
+function World.addPilot(state, slot, name, livery, flown)
     state.roster[slot] = {slot = slot, name = name, livery = livery, score = 0, downs = 0, falls = 0, by = 0}
     state.planes[slot] = Plane.new(slot)
+    state.planes[slot].flown = flown
     World.launch(state, slot)
 end
 
@@ -39,15 +40,19 @@ function World.removePilot(state, slot)
     state.roster[slot], state.planes[slot] = nil, nil
 end
 
--- Starts the next life of a plane. One that its own player flies stays down until the host hears that the player started it.
+-- Starts the next life of a plane. One that its own player flies stays down until the host hears that the player started it, and only that player writes where it flies.
 function World.launch(state, slot)
     local plane = state.planes[slot]
     plane.lives = (plane.lives + 1) % 256
-    local x, y, angle = Sky.start(World.rules(state), slot, plane.lives)
-    Plane.launch(plane, x, y, angle, Ranks[Ranks.of(state.roster[slot].score)].health)
+    local health = Ranks[Ranks.of(state.roster[slot].score)].health
     if plane.flown then
+        Plane.renew(plane, health)
         plane.fallen, plane.late = 1, true
+        return
     end
+
+    local x, y, angle = Sky.start(World.rules(state), slot, plane.lives)
+    Plane.launch(plane, x, y, angle, health)
 end
 
 -- Returns a number from 0 up to 1, the same on every machine for the same seed.

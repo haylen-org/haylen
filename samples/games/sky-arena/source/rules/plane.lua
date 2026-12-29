@@ -33,8 +33,14 @@ end
 -- Puts the plane at a place in the air, looking along an angle, whole and safe for a moment.
 function Plane.launch(plane, x, y, angle, health)
     plane.x, plane.y, plane.angle, plane.turn, plane.speed = x, y, angle, 0, Plane.cruise
-    plane.fuel, plane.dry, plane.boost, plane.pause, plane.fallen, plane.safe = Plane.fuel, false, false, 0, 0, Plane.safeTime
-    plane.health, plane.shield, plane.power, plane.powerTime, plane.calm = health, 0, 0, 0, 0
+    plane.fuel, plane.dry, plane.boost, plane.pause = Plane.fuel, false, false, 0
+    Plane.renew(plane, health)
+end
+
+-- Makes the plane whole and safe for a moment, wherever it flies.
+function Plane.renew(plane, health)
+    plane.fallen, plane.safe, plane.health = 0, Plane.safeTime, health
+    plane.shield, plane.power, plane.powerTime, plane.calm = 0, 0, 0, 0
 end
 
 -- Returns the angle between minus and plus half a turn.

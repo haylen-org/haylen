@@ -169,10 +169,9 @@ function Authority:freeSlot()
 end
 
 function Authority:addPilot(slot, name, livery, player)
-    World.addPilot(self.world, slot, name, livery)
+    World.addPilot(self.world, slot, name, livery, self.mode ~= 'arena' and player ~= nil and player ~= self.peer.localPlayer)
     local plane = self.world.planes[slot]
     plane.place, plane.life, plane.seen = m.vec2(plane.x, plane.y), 0, 0
-    plane.flown = self.mode ~= 'arena' and player ~= nil and player ~= self.peer.localPlayer
     self.planes[slot], self.pilots[slot] = self.state:addObject('plane', {owner = player}), self.state:addObject('pilot', {})
     self.state:bind(self.planes[slot], plane)
     self.state:bind(self.pilots[slot], self.world.roster[slot])
