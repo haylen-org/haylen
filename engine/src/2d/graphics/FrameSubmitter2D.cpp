@@ -1801,8 +1801,9 @@ void FrameSubmitter2D::drawCommands(const Canvas2D& canvas, const Draws& draws) 
         } else if (command.program == Program2D::Mesh) {
             state.getGpu().draw(static_cast<int>(command.first), static_cast<int>(command.count), 1);
         } else {
-            const int corners = command.cornerCount > 0 ? static_cast<int>(command.cornerCount) : 4;
-            state.getGpu().draw(0, corners, static_cast<int>(command.count / getStride(command)));
+            const bool ring = command.program == Program2D::BoxShadow;
+            const int corners = command.cornerCount > 0 ? static_cast<int>(command.cornerCount) : RendererState2D::kQuadCorners;
+            state.getGpu().draw(ring ? RendererState2D::kQuadCorners : 0, ring ? RendererState2D::kRingCorners : corners, static_cast<int>(command.count / getStride(command)));
         }
 
         ++state.stats.drawCalls;

@@ -104,7 +104,20 @@ void main() {
     vec2 caster = max(half_size + shadow_shape.w, vec2(0.0));
     vec2 middle = inset ? vec2(0.0) : shadow_shape.xy;
     vec2 reach = inset ? half_size + box_form.x : caster + 3.0 * sigma + box_form.x;
-    vec2 local = middle + (corner * 2.0 - 1.0) * reach;
+
+    // A box hides the outer shadow under it, so the shadow draws as a ring around the largest rectangle that lies whole inside the box, a pixel in from its edge. The inner corners of the ring lie halfway to the middle, a round corner cuts 0.293 of its radius off the rectangle and a corner of another shape at most all of it, and an inset shadow has no hole.
+#ifdef HAYLEN_BOX_SHAPE
+    const float cut = 1.0;
+#else
+    const float cut = 0.29289322;
+#endif
+    vec2 side = corner * 2.0 - 1.0;
+    vec2 local = middle + side * reach;
+    if (abs(side.x) < 0.75) {
+        vec2 largest = vec2(max(max(box_radii_x.x, box_radii_x.y), max(box_radii_x.z, box_radii_x.w)), max(max(box_radii_y.x, box_radii_y.y), max(box_radii_y.z, box_radii_y.w))) * size;
+        vec2 hole = inset ? vec2(0.0) : max(half_size - largest * cut - pixel, vec2(0.0));
+        local = clamp(sign(side) * hole, middle - reach, middle + reach);
+    }
     box_shadow = shadow_shape;
 #else
     vec2 local = (corner * 2.0 - 1.0) * (half_size + box_form.x);
@@ -257,7 +270,11 @@ float box_corner_inset(float height, float half_height, vec2 radius, float expon
         return 0.0;
     }
     float share = min(into / radius.y, 1.0);
+#ifdef HAYLEN_BOX_SHAPE
     return radius.x * (1.0 - pow(max(1.0 - pow(share, exponent), 0.0), 1.0 / exponent));
+#else
+    return radius.x * (1.0 - sqrt(1.0 - share * share));
+#endif
 }
 
 // How much of a row of the caster at a height the blur spreads onto a point across, the difference of two error functions from its left edge to its right edge, which the corners of the row move in.

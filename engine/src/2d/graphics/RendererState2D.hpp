@@ -90,6 +90,8 @@ struct RendererState2D {
     static constexpr std::size_t kParallelGrain = 4096;
     static constexpr int kLightTextureSize = 128;
     static constexpr int kMetaballTextureSize = 64;
+    static constexpr int kQuadCorners = 4;
+    static constexpr int kRingCorners = 10;
     static constexpr std::size_t kProgramCount = 27;
 
     // How the programs write the colors of a draw: straight for a blend that takes them so, premultiplied by the shader for a blend that expects them so, and as they are for a draw whose colors hold their alpha already, whose tint, coverage and fade then scale every channel.
@@ -168,6 +170,7 @@ struct RendererState2D {
     graphics::Texture metaball;
     // A transparent texel, which the composite of a canvas whose draws take the lights alike reads as its emission.
     graphics::Texture transparent;
+    // The corners of a quad in the order of a triangle strip, and after them the ones of a ring, which goes around the quad between its corners and the ones halfway to its middle.
     graphics::GpuObject<gpu::Device::Buffer> quad;
 
     // One instance that covers the unit square, which post-processing materials draw with.

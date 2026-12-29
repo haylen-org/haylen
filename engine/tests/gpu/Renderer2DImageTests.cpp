@@ -1367,6 +1367,33 @@ TEST_P(GpuRenderer2DTest, ShowsHowManyDrawsCoverEachPixel) {
     EXPECT_GT(picture->getPixel(80, 64).b, picture->getPixel(80, 64).r);
 }
 
+// The outer shadow of a box draws as a ring around it, so the pixels that the box covers draw the box alone.
+TEST_P(GpuRenderer2DTest, DrawsNoShadowUnderItsBox) {
+    // clang-format off
+    const auto draw = [](core::Engine& engine, graphics2d::Renderer2D& renderer, const graphics::RenderTarget& into) {
+        const math::Rect2D visible = engine.getService<graphics::Viewport>().getVisibleRect();
+        engine.getFrameComposer().beginCapture(into, math::Color::black());
+        renderer.beginScreen();
+        graphics2d::Box2D card;
+        card.background.color = math::Color::white();
+        card.setRadius(20.0F);
+        card.shadows = {{.offset = {0.0F, 10.0F}, .blur = 60.0F, .color = math::Color::black()}};
+        renderer.drawBox(math::Rect2D::fromCenter(visible.getCenter(), visible.getSize() * 0.5F), card);
+        engine.getFrameComposer().endCapture();
+    };
+    // clang-format on
+
+    graphics2d::Renderer2D& renderer = fixture->engine().getService<graphics2d::Renderer2D>();
+    renderer.setDebugView(graphics2d::DebugView2D::Overdraw);
+    std::optional<graphics::Image> counts;
+    readScene("shadow around its box", draw, counts);
+    renderer.setDebugView(graphics2d::DebugView2D::None);
+    ASSERT_TRUE(counts.has_value());
+    EXPECT_NEAR(counts->getPixel(64, 64).g, 0.8F, 0.02F) << "The middle of the box.";
+    EXPECT_NEAR(counts->getPixel(29, 64).g, 0.8F, 0.02F) << "The shadow beside the box.";
+    EXPECT_NEAR(counts->getPixel(4, 4).g, 1.0F, 0.02F) << "Past the shadow.";
+}
+
 // A mask and a group in a world canvas of a capture whose camera shows a viewport cut where the stage of the camera lies, as on the screen, and not in the coordinates of the whole visible area.
 TEST_P(GpuRenderer2DTest, MasksAndGroupsInAWorldCanvasWithAViewport) {
     std::optional<graphics::Image> image;

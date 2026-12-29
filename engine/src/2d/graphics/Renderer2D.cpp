@@ -204,7 +204,22 @@ void Renderer2D::start(graphics::Device& device, core::JobSystem& jobs, graphics
 
     state = std::make_unique<RendererState2D>(device, jobs, composer, *this);
     submitter = std::make_unique<FrameSubmitter2D>(*state, composer);
-    constexpr std::array<float, 8> kCorners = {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
+    constexpr std::array<math::Vec2, RendererState2D::kQuadCorners + RendererState2D::kRingCorners> kCorners{{
+        {0.0F, 0.0F},
+        {1.0F, 0.0F},
+        {0.0F, 1.0F},
+        {1.0F, 1.0F},
+        {0.0F, 0.0F},
+        {0.25F, 0.25F},
+        {1.0F, 0.0F},
+        {0.75F, 0.25F},
+        {1.0F, 1.0F},
+        {0.75F, 0.75F},
+        {0.0F, 1.0F},
+        {0.25F, 0.75F},
+        {0.0F, 0.0F},
+        {0.25F, 0.25F},
+    }};
     state->quad = device.makeBuffer({.data = std::as_bytes(std::span(kCorners)), .usage = {.vertex = true}, .label = "haylen-quad"});
 
     constexpr std::uint16_t kFull = 65535;
