@@ -16,14 +16,14 @@ graphics.addFontFamily('text', family)
 graphics.addFontFamily('alone', graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false}))
 ui.setTheme(ui.addTheme({name = 'localized', fonts = {body = {font = 'text'}, title = {font = 'text'}}}, 'dark'))
 ui.richText{text = '[b]日本語[/b] こんにちは', font = 'heading'}
-family:resolve(utf8.codepoint('語'))]]
+family:resolve(utf8.codepoint('語')).font]]
 
 Fonts.hint = 'Pick any language to see labels, buttons and rich text draw it through the fallbacks of one family, next to the same line in a family that has none and takes no font of the system.'
 Fonts.mixed = '[b]English[/b] Hello [b]Português[/b] Olá [b]日本語[/b] こんにちは'
 
 function Fonts:content()
     local character = utf8.codepoint('語')
-    local resolved = language.family:resolve(character)
+    local resolved = language.family:resolve(character).font
     graphics.addFontFamily('alone', graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false}), {owner = self})
     return {
         ui.panel{grow = 1, align = 'stretch',

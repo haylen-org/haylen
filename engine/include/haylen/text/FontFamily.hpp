@@ -35,7 +35,7 @@ class FontFamily final {
         Font* font = nullptr;
         bool syntheticBold = false;
         bool syntheticItalic = false;
-        bool waiting = false;
+        bool loading = false;
     };
 
     explicit FontFamily(Faces familyFaces);

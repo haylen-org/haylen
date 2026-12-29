@@ -275,7 +275,8 @@ local story = graphics.newFontFamily({
     mono = assets.font('fonts/mono.ttf'),
     fallbacks = {assets.font('fonts/cjk.ttf')},
 })
-local face, syntheticBold, syntheticItalic = story:select({bold = true, italic = true})
+local face = story:select({bold = true, italic = true})
+print(face.syntheticBold, face.syntheticItalic)
 ```
 
 A family can also live in a `.fontfamily` file of the package, which names each font by its path, as [font family files](../lua-api/graphics.md#font-family-files) describes. The function `assets.load` reads it, and its fonts load as the same assets that their files load as alone.

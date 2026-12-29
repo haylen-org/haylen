@@ -2111,27 +2111,27 @@ print(family.regular.nativeSize, family.bold, family.italic, family.boldItalic, 
 
 ### family:select(style)
 
-Returns the face that draws a style, followed by whether bold and whether italic are synthesized because the family lacks the real face, and `false`, since a face of the family never waits for the fonts of the system. The table `style` takes `bold`, `italic` and `mono`.
+Returns the face that draws a style as one table: the `font`, and `syntheticBold` and `syntheticItalic`, which tell whether bold and italic are synthesized because the family lacks the real face. Its `loading` is `false`, since a face of the family never waits for the fonts of the system. The table `style` takes `bold`, `italic` and `mono`.
 
 ```lua
 local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 
 local family = graphics.newFontFamily({regular = graphics2d.defaultFont()})
-local face, syntheticBold, syntheticItalic = family:select({bold = true})
-print(face == family.regular, syntheticBold, syntheticItalic)
+local face = family:select({bold = true})
+print(face.font == family.regular, face.syntheticBold, face.syntheticItalic) -- true true false
 ```
 
 ### family:resolve(character, style)
 
-Returns the font that draws `character` in a style, followed by whether bold and italic are synthesized and whether a font of the system that draws it is still loading. The font is the first of these that fits:
+Returns the font that draws `character` in a style, as the table `{font, syntheticBold, syntheticItalic, loading}` of [`family:select`](#familyselectstyle), whose `loading` tells whether a font of the system that draws it is still loading. The font is the first of these that fits:
 
 - For a character that shows as an emoji, by default or through U+FE0F, the first of the fonts below that draws it as a color glyph, and for one that U+FE0E asks to show as text, the first that draws it in the color of the text.
 - The selected face, when it has a glyph for every code point of the character.
 - The first fallback that has them, which synthesizes the styles asked for.
 - The first font of the system that arrived and has them, in a family that uses them.
 - The selected face or the first fallback that has the base letter of the character, without its marks.
-- The selected face again, which draws its missing glyph. A family that uses the fonts of the system asks them for the character then, once, and the fourth value is `true` until the answer comes. The character is a code point or a string, which may hold a letter with its marks. The table `style` takes `bold`, `italic` and `mono`, and an empty string raises a `bad argument` error that ends with `expected a character`.
+- The selected face again, which draws its missing glyph. A family that uses the fonts of the system asks them for the character then, once, and `loading` is `true` until the answer comes. The character is a code point or a string, which may hold a letter with its marks. The table `style` takes `bold`, `italic` and `mono`, and an empty string raises a `bad argument` error that ends with `expected a character`.
 
 ```lua
 local assets = require('haylen.assets')
@@ -2139,8 +2139,8 @@ local graphics = require('haylen.graphics')
 local graphics2d = require('haylen.graphics2d')
 
 local family = graphics.newFontFamily({regular = graphics2d.defaultFont(), fallbacks = {assets.font('fonts/cjk.ttf')}})
-local font, syntheticBold = family:resolve('世', {bold = true})
-print(font == family.fallbacks[1], syntheticBold)
+local face = family:resolve('世', {bold = true})
+print(face.font == family.fallbacks[1], face.syntheticBold)
 ```
 
 ### graphics.systemFonts()

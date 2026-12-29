@@ -124,7 +124,7 @@ FontFamily::Selection FontFamily::resolve(const Selection& face, std::u32string_
 
     // No font holds the letter, so the family asks the fonts of the system for one and draws the missing glyph of the face until it arrives.
     Selection missing = face;
-    missing.waiting = faces.systemFonts && faces.systemFonts->request(cluster.front());
+    missing.loading = faces.systemFonts && faces.systemFonts->request(cluster.front());
     return missing;
 }
 

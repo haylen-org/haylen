@@ -28,11 +28,11 @@ TEST(SystemFontTest, ReachesTheFontsOfTheSystemFromLua) {
     fixture.device().addSystemFont(U"日本語", (test::TestPaths::getData() / "fonts" / "mplus-1p-regular.ttf").string());
     fixture.runLua(R"(graphics = require('haylen.graphics') graphics2d = require('haylen.graphics2d') family = graphics.newFontFamily({regular = graphics2d.defaultFont()}) alone = graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = false}))");
     EXPECT_EQ(fixture.lua("return tostring(family.systemFonts) .. ' ' .. tostring(alone.systemFonts) .. ' ' .. #graphics.systemFonts()"), "true false 0");
-    EXPECT_EQ(fixture.lua("local font, bold, italic, waiting = family:resolve('日') return tostring(font == graphics2d.defaultFont()) .. ' ' .. tostring(waiting)"), "true true");
+    EXPECT_EQ(fixture.lua("local face = family:resolve('日') return tostring(face.font == graphics2d.defaultFont()) .. ' ' .. tostring(face.loading)"), "true true");
     const haylen::text::SystemFonts& fonts = *fixture.engine().getService<haylen::text::FontLibrary>().getSystemFonts();
     fixture.frames(1);
     ASSERT_TRUE(fixture.frameUntil([&fonts] { return !fonts.isWaiting(); }));
-    EXPECT_EQ(fixture.lua("local font, bold, italic, waiting = family:resolve('日') return tostring(font:hasGlyph('日')) .. ' ' .. tostring(waiting) .. ' ' .. #graphics.systemFonts()"), "true false 1");
+    EXPECT_EQ(fixture.lua("local face = family:resolve('日') return tostring(face.font:hasGlyph('日')) .. ' ' .. tostring(face.loading) .. ' ' .. #graphics.systemFonts()"), "true false 1");
     EXPECT_NE(fixture.lua("return graphics.systemFonts()[1]").find("mplus-1p-regular.ttf#0"), std::string::npos);
     EXPECT_NE(fixture.lua("graphics.newFontFamily({regular = graphics2d.defaultFont(), systemFonts = 'yes'})").find("systemFonts"), std::string::npos);
 }

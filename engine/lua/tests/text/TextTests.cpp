@@ -131,10 +131,10 @@ TEST_F(TextTest, InspectsFontsAndBuildsFamilies) {
 
     fixture.runLua("family = graphics.newFontFamily({regular = font, bold = pixel, fallbacks = {grid}})");
     EXPECT_EQ(lua("return tostring(family.regular == nil) .. ' ' .. tostring(family.italic == nil) .. ' ' .. #family.fallbacks .. ' ' .. tostring(family.bold.distanceField)"), "false true 1 false");
-    EXPECT_EQ(lua("local face, bold, italic = family:select({bold = true, italic = true}) return tostring(face.distanceField) .. ' ' .. tostring(bold) .. ' ' .. tostring(italic)"), "false false true");
-    EXPECT_EQ(lua("local face, bold = family:select({bold = true}) local regular, synthetic = family:select() return tostring(bold) .. ' ' .. tostring(synthetic) .. ' ' .. tostring(regular.distanceField)"), "false false true");
-    EXPECT_EQ(lua("local face, bold = family:resolve(0xE000) return tostring(face == nil) .. ' ' .. tostring(bold)"), "false false");
-    EXPECT_EQ(lua("local face, bold, italic = family:resolve('H', {italic = true}) return tostring(face.distanceField) .. ' ' .. tostring(italic)"), "true true");
+    EXPECT_EQ(lua("local face = family:select({bold = true, italic = true}) return tostring(face.font.distanceField) .. ' ' .. tostring(face.syntheticBold) .. ' ' .. tostring(face.syntheticItalic)"), "false false true");
+    EXPECT_EQ(lua("local bold, regular = family:select({bold = true}), family:select() return tostring(bold.syntheticBold) .. ' ' .. tostring(regular.syntheticBold) .. ' ' .. tostring(regular.font.distanceField)"), "false false true");
+    EXPECT_EQ(lua("local face = family:resolve(0xE000) return tostring(face.font == nil) .. ' ' .. tostring(face.syntheticBold)"), "false false");
+    EXPECT_EQ(lua("local face = family:resolve('H', {italic = true}) return tostring(face.font.distanceField) .. ' ' .. tostring(face.syntheticItalic)"), "true true");
     EXPECT_NE(lua("graphics.newFontFamily({bold = font})").find("A font family needs a regular face."), std::string::npos);
     EXPECT_NE(lua("graphics.newFontFamily({regular = font, heavy = font})").find("Unknown option \"heavy\""), std::string::npos);
 
@@ -212,7 +212,7 @@ TEST_F(TextTest, PlacesTheBlockByItsAnchorAndSpacesItsLines) {
 
 TEST_F(TextTest, SameFontsCompareEqual) {
     fixture.runLua("pixel = assets.font('fonts/pixel.fnt') family = graphics.newFontFamily({regular = font, fallbacks = {pixel}}) target = graphics.newRenderTarget(8, 8)");
-    EXPECT_EQ(lua("return tostring(family.fallbacks[1] == family.fallbacks[1]) .. ' ' .. tostring(family:resolve('A') == family.regular) .. ' ' .. tostring(family.regular == font) .. ' ' .. tostring(pixel == assets.font('fonts/pixel.fnt'))"), "true true true true");
+    EXPECT_EQ(lua("return tostring(family.fallbacks[1] == family.fallbacks[1]) .. ' ' .. tostring(family:resolve('A').font == family.regular) .. ' ' .. tostring(family.regular == font) .. ' ' .. tostring(pixel == assets.font('fonts/pixel.fnt'))"), "true true true true");
     EXPECT_EQ(lua("return tostring(pixel == font) .. ' ' .. tostring(family == graphics.newFontFamily({regular = font})) .. ' ' .. tostring(target == graphics.newRenderTarget(8, 8))"), "false false false");
 
     // Values of different types are never equal, and comparing them raises no error.

@@ -11,7 +11,7 @@ local Families = haylen.class('Families', TextTest)
 Families.code = [[
 local family = graphics.newFontFamily({regular = serif, bold = serifBold, italic = serifItalic, mono = mono})
 local line = graphics2d.newRichText('Regular [b]Bold[/b] [i]Italic[/i] [code]mono()[/code]', {family = family, size = 44})
-local face, syntheticBold, syntheticItalic = family:select({italic = true})
+local face = family:select({italic = true})
 graphics2d.drawText(family, 'Read the map carefully', x, y, {size = 36, underline = true})
 graphics2d.drawText(family, 'Old price 120 coins', x, y, {size = 36, strike = true})]]
 
@@ -39,8 +39,8 @@ end
 function Families.describe(family)
     local real, synthesized = {}, {}
     for _, style in ipairs(Families.styles) do
-        local _, syntheticBold, syntheticItalic = family:select(style[2])
-        local list = (syntheticBold or syntheticItalic) and synthesized or real
+        local face = family:select(style[2])
+        local list = (face.syntheticBold or face.syntheticItalic) and synthesized or real
         list[#list + 1] = style[1]
     end
     if #synthesized == 0 then

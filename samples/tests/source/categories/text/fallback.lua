@@ -14,7 +14,7 @@ local cjk = assets.font('text/fonts/mplus-1p-regular.ttf')
 local symbols = assets.font('text/fonts/noto-sans-symbols-2-regular.ttf')
 local family = graphics.newFontFamily({regular = serif, fallbacks = {cjk, symbols}})
 local line = graphics2d.newRichText(japanese, {family = family, size = 34})
-local font, syntheticBold = family:resolve(star, {bold = true})]]
+local face = family:resolve(star, {bold = true})]]
 
 Fallback.lines = {
     {'Japanese', '日本語のテキスト、ひらがなとカタカナと漢字。'},
@@ -49,8 +49,8 @@ function Fallback:init(entry)
                 drawn = candidate[2]
             end
         end
-        local _, syntheticBold = family:resolve(character, {bold = true})
-        local note = drawn and string.format('%s, %s', drawn, syntheticBold and 'bold synthesized' or 'with a real bold face') or 'No font has it, so the missing box shows'
+        local face = family:resolve(character, {bold = true})
+        local note = drawn and string.format('%s, %s', drawn, face.syntheticBold and 'bold synthesized' or 'with a real bold face') or 'No font has it, so the missing box shows'
         self.probes[index] = {glyph = graphics2d.newRichText(character, {family = family, size = size, color = Test.ink}), note = note}
     end
 end
