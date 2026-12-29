@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `d2248e11726a492e9298b0f2161cb2400ad65efb852d0e1bf274af7b218d18f4`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `026f8dec9ab4fee7b92052dae3066497e468c4da3679031dc4911d33f7ce06f0`.
 #pragma once
 
 #include <array>
@@ -292,6 +292,18 @@ class SystemStateClient final {
         haylen::core::ContractGuard::Collector failure;
         const HaylenResult code = table->receiveLink(self, haylen::core::ContractValues::toC(url), failure.getError());
         failure.check(code, kName, "receiveLink");
+    }
+
+    void moveFileDrag(haylen::math::Vec2 position) const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->moveFileDrag(self, haylen::core::ContractValues::toC(position), failure.getError());
+        failure.check(code, kName, "moveFileDrag");
+    }
+
+    void leaveFileDrag() const {
+        haylen::core::ContractGuard::Collector failure;
+        const HaylenResult code = table->leaveFileDrag(self, failure.getError());
+        failure.check(code, kName, "leaveFileDrag");
     }
 
     void receiveFileDrop(const SystemStateClient::FileDrop& drop) const {

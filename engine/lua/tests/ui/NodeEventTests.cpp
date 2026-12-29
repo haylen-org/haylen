@@ -1,16 +1,23 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <memory>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "haylen/core/Connection.hpp"
 #include "haylen/graphics/Viewport.hpp"
 #include "haylen/input/Key.hpp"
+#include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/FocusNavigator.hpp"
 #include "haylen/ui/Gui.hpp"
 #include "haylen/ui/NodeEvent.hpp"
+#include "platform/FileDropRelay.hpp"
+#include "platform/SystemStateService.hpp"
+#include "runtime/Process.hpp"
 #include "support/AllocationTracker.hpp"
 #include "support/LuaUiFixture.hpp"
 #include "ui/components/buttons/Button.hpp"
@@ -121,6 +128,54 @@ TEST_F(NodeEventTest, TellsTheEndOfADragWhoseSourceTheDropRemoves) {
     key(haylen::input::Key::Enter);
     frames(3);
     EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "drop:letter end:mail:letter:true");
+}
+
+// The files that the person drags from the system come over the innermost node that takes files, also through a control inside it, and drop there, while the app hears the ones that fall beside it.
+TEST_F(NodeEventTest, HandsTheFilesOfTheSystemToTheNodeUnderThem) {
+    // clang-format off
+    getFixture().lua(R"(
+        local ui = require('haylen.ui')
+        heard = {}
+        local function note(name)
+            return function(event) heard[#heard + 1] = name .. (event.files and ':' .. event.files[1].name .. ':' .. event.files[1].path or '') end
+        end
+        require('haylen.events').on('filesDropped', note('app'))
+        page = ui.mount(ui.column{padding = 20, gap = 20, onFilesDrop = note('page'),
+            ui.column{id = 'photos', width = 300, height = 200, onFilesEnter = note('enter'), onFilesOver = note('over'), onFilesLeave = note('leave'), onFilesDrop = note('photos'),
+                ui.button{id = 'add', text = 'Add'},
+            },
+        }, {placement = 'screen'})
+    )");
+    // clang-format on
+    frames(2);
+    using Kind = haylen::platform::FileDropRelay::News::Kind;
+    const haylen::graphics::Viewport& viewport = getEngine().getService<haylen::graphics::Viewport>();
+    // clang-format off
+    const auto report = [&](Kind kind, haylen::math::Vec2 point, std::vector<std::string> paths = {}) {
+        haylen::platform::Process::getCurrent().getSystemState().reportFiles({.kind = kind, .drop = {.paths = std::move(paths), .position = viewport.toFramebuffer(point)}});
+        frames(2);
+    };
+    // clang-format on
+    std::vector<std::shared_ptr<haylen::ui::Gui>> mounted;
+    getUi().collectMounted(mounted);
+    ASSERT_EQ(mounted.size(), 1U);
+    const haylen::ui::Gui& page = *mounted.front();
+    const haylen::math::Rect2D photos = getUi().getContext().toDesign(getBounds(page, "photos"));
+    const haylen::math::Vec2 button = getUi().getContext().toDesign(getBounds(page, "add").getCenter());
+    const haylen::math::Vec2 corner = photos.getMax() - haylen::math::Vec2{4.0F, 4.0F};
+    const haylen::math::Vec2 beside = photos.getMax() + haylen::math::Vec2{200.0F, 200.0F};
+
+    report(Kind::Moved, button);
+    report(Kind::Moved, corner);
+    report(Kind::Left, corner);
+    report(Kind::Moved, corner);
+    report(Kind::Dropped, corner, {"/photos/harbor.png"});
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "enter over leave enter photos:harbor.png:/photos/harbor.png");
+
+    getFixture().lua("heard = {}");
+    report(Kind::Dropped, photos.getMin() - haylen::math::Vec2{8.0F, 0.0F}, {"/photos/pier.png"});
+    report(Kind::Dropped, beside, {"/photos/boat.png"});
+    EXPECT_EQ(getFixture().lua("return table.concat(heard, ' ')"), "page:pier.png:/photos/pier.png app:boat.png:/photos/boat.png");
 }
 
 // A node that leaves its GUI with a motion still hears its end, although its other handlers end with it, and a label that takes its place hears where the layout puts it.

@@ -54,8 +54,8 @@ class Events final {
         return key < SDL_SCANCODE_COUNT && held.test(static_cast<std::size_t>(key));
     }
 
-    // Takes an event of a drop of files on a window and returns the files with where they fell, in framebuffer pixels, once the drop ended, or nothing for the other events and for a drop without a file, such as one of text. The files that SDL reports without a window are links and files that open the app, which reach it another way.
-    [[nodiscard]] std::optional<FileDropRelay::Drop> takeDrop(const SDL_DropEvent& source, float density);
+    // Takes an event of files that the person drags over a window and returns where they are, in framebuffer pixels, the files with where they fell once the drop ended, or that they left, also for what holds no file, such as a text. The other events bring no news. The files that SDL reports without a window are links and files that open the app, which reach it another way.
+    [[nodiscard]] std::optional<FileDropRelay::News> takeDrop(const SDL_DropEvent& source, float density);
 
   private:
     // The Apple TV remote reports its touch surface as touches, which the gamepad of the remote stands for instead. Apps of UIKit hear the states of the app, while desktop windows minimize.

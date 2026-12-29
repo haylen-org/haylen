@@ -266,6 +266,17 @@ class Engine final {
             type.name("FileOpened").category(TypeDescriptor::Category::Event).field<&FileOpened::path>("path").field<&FileOpened::name>("name");
         }
     };
+    // The files that the person drags from the system moved over the window of the app, where the point is in design units, or left it without falling there, where `over` is false and the point is the last one. A platform that tells of a drag only as it ends publishes none.
+    struct FilesDragged {
+        float x = 0.0F;
+        float y = 0.0F;
+        bool over = true;
+
+        static void describe(TypeBuilder<FilesDragged>& type) {
+            type.name("FilesDragged").category(TypeDescriptor::Category::Event).field<&FilesDragged::x>("x").field<&FilesDragged::y>("y").field<&FilesDragged::over>("over");
+        }
+    };
+
     // The files and folders that the person dropped on the window of the app together, with the paths that the app reads, and where they fell in design units.
     struct FilesDropped {
         struct File {

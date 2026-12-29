@@ -2165,6 +2165,22 @@
           ]
         },
         {
+          "name": "moveFileDrag",
+          "documentation": "Tells where the files lie that the person drags from the system over the window of the app, which the app hears as `filesDragged`. A platform that tells of a drag only as it ends calls it never.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": [
+            {"name": "position", "type": "vec2", "documentation": "The place in framebuffer pixels from the top left of the window."}
+          ]
+        },
+        {
+          "name": "leaveFileDrag",
+          "documentation": "Tells that the files that the person dragged over the window left it, or fell without one that the app takes, so no `receiveFileDrop` follows.",
+          "thread": "any",
+          "errors": ["failed"],
+          "parameters": []
+        },
+        {
           "name": "receiveFileDrop",
           "documentation": "Hands over the files that the person dropped on the window of the app, which the app that plays hears together as one `filesDropped`.",
           "thread": "any",

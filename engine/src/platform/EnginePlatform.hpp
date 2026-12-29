@@ -174,6 +174,9 @@ class EnginePlatform final {
     core::Engine& engine;
     core::EngineState& state;
 
+    // Where the files that the person drags over the window were last, in design units.
+    math::Vec2 draggedTo;
+
     NativeCallsClient nativeCalls;
     OutputsClient platformOutputs;
     DesktopClient desktop;

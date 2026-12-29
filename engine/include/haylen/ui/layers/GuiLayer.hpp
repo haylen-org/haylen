@@ -66,6 +66,12 @@ class GuiLayer final : public Layer {
         bool alone = false;
     };
 
+    // The node that takes the files that the person drags over the GUIs, or no node.
+    struct FileTarget {
+        std::shared_ptr<Gui> gui;
+        Component* node = nullptr;
+    };
+
     // Tells whether the UI answers a navigation action itself, such as accept while a control has the focus.
     using ActionAnswer = std::function<bool(NavigationInput::Action action)>;
 
@@ -124,6 +130,9 @@ class GuiLayer final : public Layer {
     void reset() noexcept;
 
     [[nodiscard]] Focused findFocused() const;
+
+    // The innermost node under a point in UI units that listens to `filesDrop` and is enabled, in what the GUIs drew in the last frame. What lies over it, such as a dialog, takes the point as it takes the pointer.
+    [[nodiscard]] FileTarget findFileTarget(math::Vec2 point) const;
 
     // The keys that a node holds, which the navigation of the UI and the game read as up meanwhile.
     [[nodiscard]] const std::bitset<input::Controls::kKeyCount>& getHeldKeys() const noexcept {
@@ -219,6 +228,9 @@ class GuiLayer final : public Layer {
 
     // Hands a key or an action to the node that holds it, or a press of one to the node with the focus and out from it until a node takes it, which then holds it, and returns whether a node had it.
     bool route(Target& holder, bool press, bool release, core::FunctionRef<bool(Component&, InputContext&)> take);
+
+    // The pane that the pointer lies over at a point, or none where an open overlay keeps the point from the panes under it.
+    [[nodiscard]] std::optional<Panes::Id> findReachedPane(math::Vec2 point) const;
 
     // Fills the targets under a point, from the innermost out, and returns how many there are: the nodes of the topmost GUI that takes the point in the pane under it, or the topmost region there. A node appears once, with the part the point lies on.
     std::size_t findPath(math::Vec2 point, std::span<Target> found) const;

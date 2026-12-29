@@ -1371,6 +1371,7 @@ set(HAYLEN_ENGINE_SOURCES
   src/ui/GuiHost.cpp
   src/ui/GuisService.cpp
   src/ui/ImageLibrary.cpp
+  src/ui/input/FileDrag.cpp
   src/ui/input/GestureArena.cpp
   src/ui/input/InputRouter.cpp
   src/ui/input/KeyState.cpp

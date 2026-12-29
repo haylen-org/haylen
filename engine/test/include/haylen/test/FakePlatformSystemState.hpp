@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `39c4972b7b1b656a0e4703a830f30c4e4c2da10424970705085cc59ceb1bb827`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `a0dca0652c8095bebcf06205935d7ef309eb91e65795a9accf8400fef2423cfa`.
 #pragma once
 
 #include <functional>
@@ -22,6 +22,8 @@ class FakePlatformSystemState final : public haylen::platform::SystemStateProvid
         std::function<void(const haylen::platform::SystemStateClient::AccessibilitySettings& settings)> setAccessibilitySettings;
         std::function<void(haylen::platform::SystemStateClient::MemoryLevel level)> raiseMemoryWarning;
         std::function<void(std::string_view url)> receiveLink;
+        std::function<void(haylen::math::Vec2 position)> moveFileDrag;
+        std::function<void()> leaveFileDrag;
         std::function<void(const haylen::platform::SystemStateClient::FileDrop& drop)> receiveFileDrop;
         std::function<void(const haylen::platform::SystemStateClient::AccessibilityAction& action)> performAccessibility;
         std::function<std::uint64_t()> getRevision;
@@ -97,6 +99,20 @@ class FakePlatformSystemState final : public haylen::platform::SystemStateProvid
         calls.emplace_back("receiveLink");
         if (answers.receiveLink) {
             answers.receiveLink(url);
+        }
+    }
+
+    void moveFileDrag(haylen::math::Vec2 position) override {
+        calls.emplace_back("moveFileDrag");
+        if (answers.moveFileDrag) {
+            answers.moveFileDrag(position);
+        }
+    }
+
+    void leaveFileDrag() override {
+        calls.emplace_back("leaveFileDrag");
+        if (answers.leaveFileDrag) {
+            answers.leaveFileDrag();
         }
     }
 

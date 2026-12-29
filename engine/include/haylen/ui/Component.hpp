@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <map>
 #include <memory>
 #include <optional>
 #include <ranges>
@@ -226,6 +227,10 @@ class Component {
         Layout,
         TransitionEnd,
         SelectionChange,
+        FilesEnter,
+        FilesOver,
+        FilesLeave,
+        FilesDrop,
         Load,
         Fail,
     };
@@ -638,6 +643,55 @@ class Component {
         }
 
         friend bool operator==(const SelectionChanged&, const SelectionChanged&) = default;
+    };
+
+    // The files that the person drags from the system come over the node, move over it, leave it or drop on it, for a node that listens to `filesDrop`, where the point is in design units. The innermost such node takes the files, which then reach no listener of `core::Engine::FilesDropped`.
+    struct FilesEntered {
+        static constexpr std::string_view kName = "filesEnter";
+
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(core::TypeBuilder<FilesEntered>& type) {
+            type.name("ComponentFilesEntered").category(core::TypeDescriptor::Category::Event).field<&FilesEntered::x>("x").field<&FilesEntered::y>("y");
+        }
+    };
+    struct FilesOver {
+        static constexpr std::string_view kName = "filesOver";
+
+        float x = 0.0F;
+        float y = 0.0F;
+
+        static void describe(core::TypeBuilder<FilesOver>& type) {
+            type.name("ComponentFilesOver").category(core::TypeDescriptor::Category::Event).field<&FilesOver::x>("x").field<&FilesOver::y>("y");
+        }
+    };
+    struct FilesLeft {
+        static constexpr std::string_view kName = "filesLeave";
+
+        static void describe(core::TypeBuilder<FilesLeft>& type) {
+            type.name("ComponentFilesLeft").category(core::TypeDescriptor::Category::Event);
+        }
+    };
+    struct FilesDropped {
+        static constexpr std::string_view kName = "filesDrop";
+
+        // A file or a folder of the drop, with the path that the app reads and the name that the person knows.
+        struct File {
+            std::string path;
+            std::string name;
+        };
+
+        std::vector<File> files;
+        float x = 0.0F;
+        float y = 0.0F;
+
+        // The files as the scripts and the plugins read them, each with its `path` and its `name`.
+        [[nodiscard]] std::vector<std::map<std::string, std::string>> describeFiles() const;
+
+        static void describe(core::TypeBuilder<FilesDropped>& type) {
+            type.name("ComponentFilesDropped").category(core::TypeDescriptor::Category::Event).property<&FilesDropped::describeFiles>("files").field<&FilesDropped::x>("x").field<&FilesDropped::y>("y");
+        }
     };
 
     // A picture or the video that the node shows arrived or could not load: the path or the name that the node gives it, with its natural size in units, or with the code and the sentence of the reason. A node tells each one once for as long as it shows it, and a picture that failed and arrives later tells both.
@@ -1597,7 +1651,7 @@ template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::C
 };
 
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 34> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}, {"selectionChange", Value::SelectionChange}, {"load", Value::Load}, {"fail", Value::Fail}}};
+    static constexpr std::array<Entry, 38> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}, {"open", Value::Open}, {"close", Value::Close}, {"enterView", Value::EnterView}, {"leaveView", Value::LeaveView}, {"layout", Value::Layout}, {"transitionEnd", Value::TransitionEnd}, {"selectionChange", Value::SelectionChange}, {"filesEnter", Value::FilesEnter}, {"filesOver", Value::FilesOver}, {"filesLeave", Value::FilesLeave}, {"filesDrop", Value::FilesDrop}, {"load", Value::Load}, {"fail", Value::Fail}}};
 };
 
 } // namespace haylen::core

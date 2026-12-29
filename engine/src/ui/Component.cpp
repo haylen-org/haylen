@@ -52,6 +52,16 @@ Component::~Component() {
     }
 }
 
+std::vector<std::map<std::string, std::string>> Component::FilesDropped::describeFiles() const {
+    std::vector<std::map<std::string, std::string>> described;
+    described.reserve(files.size());
+    for (const File& file : files) {
+        described.push_back({{"path", file.path}, {"name", file.name}});
+    }
+
+    return described;
+}
+
 float Component::align(Alignment alignment, float start, float available, float size) noexcept {
     switch (alignment) {
     case Alignment::Center:
@@ -165,6 +175,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.event<LaidOut>();
     builder.event<TransitionEnded>();
     builder.event<SelectionChanged>();
+    builder.event<FilesEntered>().event<FilesOver>().event<FilesLeft>().event<FilesDropped>();
     builder.event<Loaded>().event<LoadFailed>();
 }
 

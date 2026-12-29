@@ -1,5 +1,6 @@
 #include "support/RecordedEvent.hpp"
 
+#include <cstddef>
 #include <utility>
 
 #include "haylen/core/TypeDescriptor.hpp"
@@ -41,6 +42,14 @@ core::Json RecordedEvent::toJson(const core::Variant& value) {
         }
 
         return items;
+    }
+    case core::Variant::Kind::Map: {
+        core::Json entries = core::Json::object();
+        for (std::size_t index = 0; index < value.getKeys().size(); ++index) {
+            entries[value.getKeys()[index]] = toJson(value.getValues()[index]);
+        }
+
+        return entries;
     }
     default:
         return {};

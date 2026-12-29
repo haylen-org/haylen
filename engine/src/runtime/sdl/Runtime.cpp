@@ -554,8 +554,8 @@ SDL_AppResult Runtime::handle(const SDL_Event& event) {
     // Files dropped on the window of an output reach nothing, since their point lies in no design of the app.
     if (event.type >= SDL_EVENT_DROP_FILE && event.type <= SDL_EVENT_DROP_POSITION) {
         if (event.drop.windowID == SDL_GetWindowID(window.get())) {
-            if (std::optional<FileDropRelay::Drop> drop = events.takeDrop(event.drop, getContext().density)) {
-                Process::getCurrent().getSystemState().reportFileDrop(std::move(*drop));
+            if (std::optional<FileDropRelay::News> news = events.takeDrop(event.drop, getContext().density)) {
+                Process::getCurrent().getSystemState().reportFiles(std::move(*news));
             }
         }
 

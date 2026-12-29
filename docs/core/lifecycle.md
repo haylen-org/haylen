@@ -104,6 +104,7 @@ The engine names every moment of the system, of the app and of its screen with o
 | The app starts again after the system ended it in the background. | `appStarted` | [`storage.resumeState()`](../lua-api/storage.md#resume-state) |
 | Another app of the process launched it. | `appStarted` | [`haylen.launched()`](../lua-api/haylen.md#haylenlaunched) |
 | A file of a type that its plugins declare opened the app. | `fileOpened` | The path of a copy that the app reads comes as `path`, with the name of the file as `name`. |
+| The person drags files of the system over the window. | `filesDragged` | The point where they are comes as `x` and `y`, and `over` is `false` once they left. |
 | The person drops files of the system on the window. | `filesDropped` | The files come as `files`, each with its `path` and its `name`, and the point where they fell as `x` and `y`. |
 | A link opened the app, such as one of a URL scheme that its plugins declare. | `linkOpened` | The link comes as `url`. |
 | The system is short of memory. | `appLowMemory` with `'warning'` or `'critical'` | [`assets`](../lua-api/assets.md) holds only what something holds. |
@@ -266,7 +267,9 @@ events.on('filesDropped', function(drop)
 end, {owner = self})
 ```
 
-An app that does not listen to the event changes nothing, and a page keeps running, because the engine never lets the browser open the dropped file. Only the window of the app takes files, not the window of an output. The app receives files of every type, so check what a file is before you use it. In C++ the event is `core::Engine::FilesDropped`, and the runtime of a port hands a drop over with `receiveFileDrop` of `haylen.platform.SystemState`. An element of the page of a site or of a plugin that takes a drop for itself keeps it, once it calls `preventDefault` on the events `dragover` and `drop` of the browser. The test `PLT-018` of the test project shows the files with their size and their point.
+A part of the interface takes files by itself: a node with a handler of [`filesDrop`](../lua-api/ui.md#files-from-the-system) takes those that fall on it, which then never reach `filesDropped`. While the person still drags, `filesDragged` tells where the files are, so an app marks the place that takes them.
+
+An app that does not listen to the event changes nothing, and a page keeps running, because the engine never lets the browser open the dropped file. Only the window of the app takes files, not the window of an output. The app receives files of every type, so check what a file is before you use it. In C++ the event is `core::Engine::FilesDropped`, and the runtime of a port hands a drop over with `receiveFileDrop` of `haylen.platform.SystemState`, after it told of the drag with `moveFileDrag` and `leaveFileDrag`. An element of the page of a site or of a plugin that takes a drop for itself keeps it, once it calls `preventDefault` on the events `dragover` and `drop` of the browser. The test `PLT-018` of the test project shows the files with their size and their point.
 
 ### Covered by native UI
 
@@ -410,6 +413,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory pressure of the system, which a dispatch source follows, at the warning and at the critical level, as `'warning'` and `'critical'`. |
 | `appQuitRequested` | The close button of the window, Quit in the menu, Command+Q, the Dock and logging out, as the [desktop guide](../platform/desktop.md#menus-and-quitting) describes. |
 | `fileOpened` | The files of the types of `CFBundleDocumentTypes`, which the application delegate receives, for an app bundle. |
+| `filesDragged` | Where those files are while the person drags them over the window, and that they left it. |
 | `filesDropped` | The files and folders that a person drags from the Finder or another app and drops on the window of the app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes`, which the application delegate receives, for an app bundle. The desktop player has no bundle, so no scheme opens it. |
 | `windowResized`, `windowFocusGained`, `windowFocusLost`, `windowFullscreenChanged` | The window, resized by the player or the app, its key state and its full screen mode. |
@@ -437,6 +441,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory resource notification of the system, once each time the available memory falls below its low threshold, as `'warning'`, since Windows tells no critical level. |
 | `appQuitRequested` | The close button of the window and Alt+F4. |
 | `fileOpened` | The files of the types that the installer or `run` registers, whose path a new process of the app hands to the one that runs, as it hands a link. |
+| `filesDragged` | Where those files are while the person drags them over the window, and that they left it. |
 | `filesDropped` | The files and folders that a person drags from the Explorer or another app and drops on the window of the app. |
 | `linkOpened` | The links of the schemes that the installer or `run` registers, which a new process of the app hands to the one that runs through its named pipe, as the [distribution guide](../tools/distribution.md) describes. |
 | `windowResized`, `windowFocusGained`, `windowFocusLost`, `windowFullscreenChanged` | The window, resized by the player or the app, its focus and its full screen mode. |
@@ -464,6 +469,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory monitor of GIO, from GLib 2.64 on, whose low and medium levels arrive as `'warning'` and whose critical level as `'critical'`. |
 | `appQuitRequested` | The close button of the window and the close shortcut of the window manager, usually Alt+F4. |
 | `fileOpened` | The files of the MIME types of the desktop entry, which a new process of the app hands to the one that runs, as it hands a link. |
+| `filesDragged` | Where those files are while the person drags them over the window, and that they left it. |
 | `filesDropped` | The files and folders that a person drags from the file manager or another app and drops on the window of the app, on X11 and on Wayland. |
 | `linkOpened` | The links of the schemes of the desktop entry, which a new process of the app hands to the one that runs through the session bus, as the [distribution guide](../tools/distribution.md) describes. |
 | `windowResized`, `windowFocusGained`, `windowFocusLost`, `windowFullscreenChanged` | The window, resized by the player or the app, its focus and its full screen mode. |
@@ -491,6 +497,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | Never from the system, because iOS apps never quit on request: the system ends them in the background. |
 | `fileOpened` | The copies in `Documents/Inbox` of the files of the types of `CFBundleDocumentTypes`, which the scene of the app receives. |
+| `filesDragged` | Never. The app hears of the files as they fall. |
 | `filesDropped` | The files that a person drags from another app and drops on the app, of which the app gets copies in its temporary folder. On an iPad the other app sits beside this one. On an iPhone one finger holds the file while another finger opens this app. A text, a link or a folder that the person drags reaches no app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes` and the universal links, which the scene of the app receives. |
 | `windowResized` | The view of the app, such as a rotation or a new size of an iPad window. |
@@ -521,6 +528,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appBackground` | The scene in the background, such as after the TV button or another app. |
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | Never from the system, because tvOS apps never quit on request. |
+| `filesDragged` | Never, because an Apple TV shows people no files. |
 | `filesDropped` | Never, because an Apple TV shows people no files. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes`, which the scene of the app receives. |
 | `windowResized` | The view of the app. |
@@ -550,6 +558,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | Never from the system, because visionOS apps never quit on request. |
 | `fileOpened` | The copies in `Documents/Inbox` of the files of the types of `CFBundleDocumentTypes`, which the scene of the app receives. |
+| `filesDragged` | Never. The app hears of the files as they fall. |
 | `filesDropped` | The files that a person drags from the window of another app and drops on the window of the app, of which the app gets copies in its temporary folder. A text, a link or a folder that the person drags reaches no app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes` and the universal links, which the scene of the app receives. |
 | `windowResized` | The window of the app, which the person resizes in the space around them, and the sizes that the app asks for with [`window.setFrame`](../lua-api/window.md#windowsetframex-y-width-height). |
@@ -580,6 +589,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The memory warnings of UIKit. |
 | `appQuitRequested` | The close button of the window. A Mac Catalyst app draws in one window, so it quits when the window closes, as a Mac app of one window does, while UIKit would keep its process running without a window. Quit and Command+Q end the app without asking it, and the engine then stops the app through its [lifecycle](#start-frames-and-stop). |
 | `fileOpened` | The copies of the files of the types of `CFBundleDocumentTypes`, which the scene of the app receives. |
+| `filesDragged` | Never. The app hears of the files as they fall. |
 | `filesDropped` | The files that a person drags from the Finder or another app and drops on the window of the app, of which the app gets copies in its temporary folder. A text, a link or a folder that the person drags reaches no app. |
 | `linkOpened` | The links of the schemes of `CFBundleURLTypes` and the universal links, which the scene of the app receives. |
 | `windowResized` | The window, resized by the player. |
@@ -609,6 +619,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | The trim memory callbacks of the activity, at every level but the one that only says the interface is hidden. The levels at which Android ends processes soon, a running app on a device that is about to end background processes and a cached app that is next to end, arrive as `'critical'`, and the others as `'warning'`. Android 14 and later send only the level of the background. |
 | `appQuitRequested` | Never from the system, because back on the root screen and the recent apps close the activity, which stops the app through the [lifecycle](#start-frames-and-stop) unless a plugin holds the engine. |
 | `fileOpened` | The copies of the files of the MIME types that plugins declare, which `HaylenLinkActivity` makes in the cache of the app. |
+| `filesDragged` | Never. The app hears of the files as they fall. |
 | `filesDropped` | The files that a person drags from another app that shows beside this one, in split screen or in windows, and drops on the app, of which the app gets copies in its cache. The app reads them through the permissions of that one drop, so it declares none. A text that the person drags reaches no app. A TV and a watch show one app at a time, so no file falls there. |
 | `linkOpened` | The links that `HaylenLinkActivity` receives through the intent filters that plugins declare on it, the App Links among them. |
 | `windowResized` | The surface of the activity, such as a rotation, the split screen or a foldable that folds. |
@@ -642,6 +653,7 @@ The other events come from the engine itself and fire the same way everywhere: `
 | `appLowMemory` | Never, because browsers tell pages nothing about memory pressure. |
 | `appQuitRequested` | Never from the browser, because a page that closes cannot wait for the app. |
 | `fileOpened` | The copies of the files of the `file_handlers` of the manifest, which the page receives from the Launch Handler API of an installed web app. |
+| `filesDragged` | Never. The app hears of the files as they fall. |
 | `filesDropped` | The files that a person drops on the canvas, which the page copies into its memory. The page takes them in both of its modes, and a file that falls beside the canvas is refused, so the browser never opens it in the place of the app. A folder reaches no app, and the console names it. |
 | `linkOpened` | The links that the page or the web module of a plugin hands over with `openLink` of the [runtime API](../tools/build.md#runtime-api), such as a link of the scheme of a plugin that the hash of the page address stands in for, since a page is the link that opened it. |
 | `windowResized` | The size of the canvas, which a `ResizeObserver` follows. |

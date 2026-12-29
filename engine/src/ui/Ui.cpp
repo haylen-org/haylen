@@ -81,6 +81,7 @@
 #include "ui/editing/TextEditMenuView.hpp"
 #include "ui/editing/TextHandlesView.hpp"
 #include "ui/editing/TextSession.hpp"
+#include "ui/input/FileDrag.hpp"
 #include "ui/layers/DebugLayer.hpp"
 #include "ui/native/NativeViewCompositor.hpp"
 
@@ -124,6 +125,7 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     guiLayer = std::make_shared<ui::GuiLayer>(*backend, focus);
     guiLayer->setActionAnswer([this](ui::NavigationInput::Action action) { return answers(action); });
     guiLayer->setPlayAreasOpen(true);
+    fileDrag = std::make_unique<ui::FileDrag>();
     debugLayer = std::make_shared<ui::DebugLayer>(*guiLayer, *backend);
     layers.add(guiLayer);
     layers.add(debugLayer);
@@ -159,6 +161,24 @@ void Ui::start(core::Engine& engine, core::Lifetime value, platform::NativeViews
     // clang-format off
     listeners.add(bus.on<core::Engine::BackRequested>([this](const core::Engine::BackRequested&, core::EventBus::Event& event) {
         if (isTakingBack()) {
+            event.consume();
+        }
+    }, first));
+    // clang-format on
+
+    // The files that the person drags from the system belong to the innermost node under them that takes files, and to the app where none does.
+    // clang-format off
+    listeners.add(bus.on<core::Engine::FilesDragged>([this](const core::Engine::FilesDragged& dragged, core::EventBus::Event&) {
+        const math::Vec2 point{dragged.x, dragged.y};
+        if (dragged.over) {
+            fileDrag->move(guiLayer->findFileTarget(backend->toUi(point)), point);
+        } else {
+            fileDrag->leave();
+        }
+    }, first));
+    listeners.add(bus.on<core::Engine::FilesDropped>([this](const core::Engine::FilesDropped& dropped, core::EventBus::Event& event) {
+        const math::Vec2 point{dropped.x, dropped.y};
+        if (fileDrag->drop(guiLayer->findFileTarget(backend->toUi(point)), dropped.files, point)) {
             event.consume();
         }
     }, first));
@@ -283,6 +303,7 @@ void Ui::stop(core::Engine& engine) {
     nativeViewsService = {};
     router.reset();
     layers.clear();
+    fileDrag.reset();
     debugLayer.reset();
     guiLayer.reset();
     backend.reset();

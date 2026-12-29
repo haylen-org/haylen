@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `5b0cecef8fa1c179fe2f1f7ca5ab5fab7966f40d66180c088d071f21e82d23ab`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `7e66973ca89fb256969d333e6859fa7320552f96a206eb540062dedfbf947bb4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1918,6 +1918,10 @@ typedef struct HaylenPlatformSystemStateTable {
     void (*raiseMemoryWarning)(void* self, uint32_t level);
     // Hands over a link that opened the app or reached it while it runs, which the app hears as `linkOpened`.
     HaylenResult (*receiveLink)(void* self, HaylenString url, HaylenError* error);
+    // Tells where the files lie that the person drags from the system over the window of the app, which the app hears as `filesDragged`. A platform that tells of a drag only as it ends calls it never.
+    HaylenResult (*moveFileDrag)(void* self, HaylenVec2 position, HaylenError* error);
+    // Tells that the files that the person dragged over the window left it, or fell without one that the app takes, so no `receiveFileDrop` follows.
+    HaylenResult (*leaveFileDrag)(void* self, HaylenError* error);
     // Hands over the files that the person dropped on the window of the app, which the app that plays hears together as one `filesDropped`.
     HaylenResult (*receiveFileDrop)(void* self, const HaylenPlatformSystemStateFileDrop* drop, HaylenError* error);
     // Hands over an action of the screen reader, which the interface of the app takes at its next frame.

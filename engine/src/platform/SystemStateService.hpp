@@ -37,6 +37,11 @@ class SystemStateService final : public SystemStateProvider {
     void reportMemoryWarning(Event::MemoryLevel level) noexcept;
     void reportLink(std::string url);
     void reportFileDrop(FileDropRelay::Drop drop);
+
+    // Report where the files are that the person drags over the window, in framebuffer pixels, that they left it or fell without one that the app takes, or any of these news and the drop.
+    void reportFileDrag(math::Vec2 position);
+    void reportFileDragLeft();
+    void reportFiles(FileDropRelay::News news);
     void reportAccessibilityAction(const Accessibility::Request& request);
 
     [[nodiscard]] MemoryWarning& getMemoryWarning() noexcept {
@@ -64,6 +69,8 @@ class SystemStateService final : public SystemStateProvider {
     void setAccessibilitySettings(const SystemStateClient::AccessibilitySettings& settings) override;
     void raiseMemoryWarning(SystemStateClient::MemoryLevel level) noexcept override;
     void receiveLink(std::string_view url) override;
+    void moveFileDrag(math::Vec2 position) override;
+    void leaveFileDrag() override;
     void receiveFileDrop(const SystemStateClient::FileDrop& drop) override;
     void performAccessibility(const SystemStateClient::AccessibilityAction& action) override;
 

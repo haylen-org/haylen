@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `6ee2e6167d87d1c7e560eb5de9da0d3238486df46df2d9ae98715eb45e422c9b`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `bce511fbad7b7c76acf4c0af5f05a4d38cc1a18a71a343204add10bcffe158a4`.
 #pragma once
 
 #include <cstdint>
@@ -10,6 +10,7 @@
 #include "haylen/core/ContractChecks.hpp"
 #include "haylen/core/ContractGuard.hpp"
 #include "haylen/core/ContractValues.hpp"
+#include "haylen/math/Vec2.hpp"
 #include "haylen/platform/SystemStateClient.hpp"
 
 namespace haylen::platform {
@@ -50,6 +51,8 @@ class SystemStateProvider {
     virtual void setAccessibilitySettings(const SystemStateClient::AccessibilitySettings& settings) = 0;
     virtual void raiseMemoryWarning(SystemStateClient::MemoryLevel level) noexcept = 0;
     virtual void receiveLink(std::string_view url) = 0;
+    virtual void moveFileDrag(haylen::math::Vec2 position) = 0;
+    virtual void leaveFileDrag() = 0;
     virtual void receiveFileDrop(const SystemStateClient::FileDrop& drop) = 0;
     virtual void performAccessibility(const SystemStateClient::AccessibilityAction& action) = 0;
     [[nodiscard]] virtual std::uint64_t getRevision() noexcept = 0;
@@ -116,6 +119,14 @@ class SystemStateProvider {
         return haylen::core::ContractGuard::run(error, [&] { static_cast<SystemStateProvider*>(self)->receiveLink(haylen::core::ContractValues::fromC(url)); });
     }
 
+    static HaylenResult moveFileDragEntry(void* self, HaylenVec2 position, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<SystemStateProvider*>(self)->moveFileDrag(haylen::core::ContractValues::fromC(position)); });
+    }
+
+    static HaylenResult leaveFileDragEntry(void* self, HaylenError* error) noexcept {
+        return haylen::core::ContractGuard::run(error, [&] { static_cast<SystemStateProvider*>(self)->leaveFileDrag(); });
+    }
+
     static HaylenResult receiveFileDropEntry(void* self, const HaylenPlatformSystemStateFileDrop* drop, HaylenError* error) noexcept {
         // clang-format off
         return haylen::core::ContractGuard::run(error, {haylen::core::ContractChecks::Thread::Any, SystemStateClient::kName, "receiveFileDrop", {{drop == nullptr ? nullptr : &drop->header, HAYLEN_PLATFORM_SYSTEM_STATE_FILE_DROP_TYPE, "haylen.platform.SystemState.FileDrop"}}}, [&] {
@@ -167,7 +178,7 @@ class SystemStateProvider {
     }
 
     [[nodiscard]] static const HaylenPlatformSystemStateTable& getTable() noexcept {
-        static constexpr HaylenPlatformSystemStateTable table{.setTheme = &SystemStateProvider::setThemeEntry, .setBattery = &SystemStateProvider::setBatteryEntry, .setPowerSaving = &SystemStateProvider::setPowerSavingEntry, .setThermalState = &SystemStateProvider::setThermalStateEntry, .setTimeZone = &SystemStateProvider::setTimeZoneEntry, .setLanguages = &SystemStateProvider::setLanguagesEntry, .setAccessibilitySettings = &SystemStateProvider::setAccessibilitySettingsEntry, .raiseMemoryWarning = &SystemStateProvider::raiseMemoryWarningEntry, .receiveLink = &SystemStateProvider::receiveLinkEntry, .receiveFileDrop = &SystemStateProvider::receiveFileDropEntry, .performAccessibility = &SystemStateProvider::performAccessibilityEntry, .getRevision = &SystemStateProvider::getRevisionEntry, .getTheme = &SystemStateProvider::getThemeEntry, .getBattery = &SystemStateProvider::getBatteryEntry, .getPowerSaving = &SystemStateProvider::getPowerSavingEntry, .getThermalState = &SystemStateProvider::getThermalStateEntry, .getTimeZone = &SystemStateProvider::getTimeZoneEntry, .getLanguages = &SystemStateProvider::getLanguagesEntry, .getAccessibilitySettings = &SystemStateProvider::getAccessibilitySettingsEntry};
+        static constexpr HaylenPlatformSystemStateTable table{.setTheme = &SystemStateProvider::setThemeEntry, .setBattery = &SystemStateProvider::setBatteryEntry, .setPowerSaving = &SystemStateProvider::setPowerSavingEntry, .setThermalState = &SystemStateProvider::setThermalStateEntry, .setTimeZone = &SystemStateProvider::setTimeZoneEntry, .setLanguages = &SystemStateProvider::setLanguagesEntry, .setAccessibilitySettings = &SystemStateProvider::setAccessibilitySettingsEntry, .raiseMemoryWarning = &SystemStateProvider::raiseMemoryWarningEntry, .receiveLink = &SystemStateProvider::receiveLinkEntry, .moveFileDrag = &SystemStateProvider::moveFileDragEntry, .leaveFileDrag = &SystemStateProvider::leaveFileDragEntry, .receiveFileDrop = &SystemStateProvider::receiveFileDropEntry, .performAccessibility = &SystemStateProvider::performAccessibilityEntry, .getRevision = &SystemStateProvider::getRevisionEntry, .getTheme = &SystemStateProvider::getThemeEntry, .getBattery = &SystemStateProvider::getBatteryEntry, .getPowerSaving = &SystemStateProvider::getPowerSavingEntry, .getThermalState = &SystemStateProvider::getThermalStateEntry, .getTimeZone = &SystemStateProvider::getTimeZoneEntry, .getLanguages = &SystemStateProvider::getLanguagesEntry, .getAccessibilitySettings = &SystemStateProvider::getAccessibilitySettingsEntry};
         return table;
     }
 };

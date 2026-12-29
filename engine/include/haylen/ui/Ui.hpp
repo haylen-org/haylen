@@ -72,6 +72,7 @@ class EmbeddedRuntime;
 namespace haylen::ui {
 class DebugLayer;
 class DerivedThemes;
+class FileDrag;
 class GuiHost;
 class GuiLayer;
 class ImageLibrary;
@@ -492,6 +493,7 @@ class Ui final {
     ui::LanguageProviders languageProviders;
     ui::InputRouter router{layers};
     std::shared_ptr<ui::GuiLayer> guiLayer;
+    std::unique_ptr<ui::FileDrag> fileDrag;
     std::shared_ptr<ui::DebugLayer> debugLayer;
 
     // The backend of the layer of the GUIs, while the plugin runs.

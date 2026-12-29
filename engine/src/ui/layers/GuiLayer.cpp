@@ -4,6 +4,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
+#include <ranges>
 #include <span>
 #include <utility>
 
@@ -427,9 +429,8 @@ bool GuiLayer::handlePointer(const PointerEvent& event) {
 
 // What the GUIs and regions show lies from the bottom, so the topmost one that a point reaches in the pane under it is the one the person saw there. A GUI without input, such as one under a presentation, lets the pointer through, and a region that a GUI lies on, such as the surface of a sheet, takes the points where no node of that GUI takes the pointer. Only the nodes in the pane under the point hold it, so the nodes around a control whose popup the point lies on, such as the list that holds a combo box, never take the pointer from the popup, and while an overlay is open no pane but an overlay takes it.
 std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const {
-    const std::optional<Panes::Id> pane = backend.findPointerPane(point);
-    const OverlayCollector& overlays = focus.getOverlays();
-    if (!pane || (!overlays.isEmpty() && !overlays.isOverlayPane(*backend.findPointerBase(point)))) {
+    const std::optional<Panes::Id> pane = findReachedPane(point);
+    if (!pane) {
         return 0;
     }
 
@@ -466,6 +467,63 @@ std::size_t GuiLayer::findPath(math::Vec2 point, std::span<Target> found) const 
     }
 
     return count;
+}
+
+std::optional<Panes::Id> GuiLayer::findReachedPane(math::Vec2 point) const {
+    const std::optional<Panes::Id> pane = backend.findPointerPane(point);
+    const OverlayCollector& overlays = focus.getOverlays();
+    const bool covered = pane && !overlays.isEmpty() && !overlays.isOverlayPane(*backend.findPointerBase(point));
+    return covered ? std::nullopt : pane;
+}
+
+// A node that lets the pointer through, such as a column, still takes the files over it, while a node that takes the pointer hides what lies under it and leaves the files to the nodes around it.
+GuiLayer::FileTarget GuiLayer::findFileTarget(math::Vec2 point) const {
+    const std::optional<Panes::Id> pane = findReachedPane(point);
+    if (!pane) {
+        return {};
+    }
+
+    for (const Shown& entry : shown | std::views::reverse) {
+        if (entry.inert || (entry.clip && !entry.clip->contains(point))) {
+            continue;
+        }
+
+        if (!entry.region.expired()) {
+            if (entry.pane == pane && entry.area.contains(point)) {
+                return {};
+            }
+
+            continue;
+        }
+
+        const std::shared_ptr<Gui> gui = entry.gui.lock();
+        if (!gui) {
+            continue;
+        }
+
+        // clang-format off
+        const auto findTaker = [&gui](const DisplayList::Entry& drawn) {
+            Component* node = drawn.enabled ? gui->findNode(drawn.node) : nullptr;
+            return node != nullptr && node->isListening(Component::Notice::FilesDrop) ? node : nullptr;
+        };
+        // clang-format on
+        const DisplayList& list = gui->getDisplayList();
+        const std::optional<std::size_t> hit = list.findCovering(point, pane, [&findTaker](const DisplayList::Entry& drawn) { return findTaker(drawn) != nullptr; });
+        if (!hit) {
+            continue;
+        }
+
+        const std::span<const DisplayList::Entry> entries = list.getEntries();
+        for (auto index = static_cast<std::int32_t>(*hit); index != DisplayList::kNone; index = entries[static_cast<std::size_t>(index)].parent) {
+            if (Component* node = findTaker(entries[static_cast<std::size_t>(index)])) {
+                return {.gui = gui, .node = node};
+            }
+        }
+
+        return {};
+    }
+
+    return {};
 }
 
 bool GuiLayer::isOverOverlay(math::Vec2 point) const {

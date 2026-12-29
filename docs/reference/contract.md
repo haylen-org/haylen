@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 520 of the contract.
+The engine follows version 521 of the contract.
 
 ## The context ai
 
@@ -17298,6 +17298,8 @@ In Lua: the module `haylen.system` reaches it.
 | `setAccessibilitySettings(settings: struct<AccessibilitySettings>)` | Nothing | `any` | `invalid`, `unsupported` | Reports the accessibility settings. |
 | `raiseMemoryWarning(level: enum<MemoryLevel>)` | Nothing | `any` | None | Tells that the device runs short of memory, which the app hears at its next frame. |
 | `receiveLink(url: string)` | Nothing | `any` | `failed` | Hands over a link that opened the app or reached it while it runs, which the app hears as `linkOpened`. |
+| `moveFileDrag(position: vec2)` | Nothing | `any` | `failed` | Tells where the files lie that the person drags from the system over the window of the app, which the app hears as `filesDragged`. A platform that tells of a drag only as it ends calls it never. |
+| `leaveFileDrag()` | Nothing | `any` | `failed` | Tells that the files that the person dragged over the window left it, or fell without one that the app takes, so no `receiveFileDrop` follows. |
 | `receiveFileDrop(drop: struct<FileDrop>)` | Nothing | `any` | `invalid`, `failed`, `unsupported` | Hands over the files that the person dropped on the window of the app, which the app that plays hears together as one `filesDropped`. |
 | `performAccessibility(action: struct<AccessibilityAction>)` | Nothing | `any` | `failed`, `unsupported` | Hands over an action of the screen reader, which the interface of the app takes at its next frame. |
 | `getRevision()` | `u64` | `frame` | None | Answers a number that grows with every report that changes the theme, the battery, the power saving mode, the thermal state, the time zone, the languages or the accessibility settings, so the engine reads them again only when it grew. |

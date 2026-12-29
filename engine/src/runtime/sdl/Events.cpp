@@ -166,9 +166,15 @@ SDL_WindowID Events::getWindowId(const SDL_Event& source) noexcept {
     }
 }
 
-std::optional<FileDropRelay::Drop> Events::takeDrop(const SDL_DropEvent& source, float density) {
+// The end of a drag names no place, and one without a file left the window or carried something else, such as a text.
+std::optional<FileDropRelay::News> Events::takeDrop(const SDL_DropEvent& source, float density) {
+    using Kind = FileDropRelay::News::Kind;
     if (source.windowID == 0) {
         return std::nullopt;
+    }
+
+    if (source.type == SDL_EVENT_DROP_POSITION) {
+        return FileDropRelay::News{.kind = Kind::Moved, .drop = {.paths = {}, .position = {source.x * density, source.y * density}}};
     }
 
     if (source.type == SDL_EVENT_DROP_FILE) {
@@ -176,11 +182,15 @@ std::optional<FileDropRelay::Drop> Events::takeDrop(const SDL_DropEvent& source,
         return std::nullopt;
     }
 
-    if (source.type != SDL_EVENT_DROP_COMPLETE || dropped.empty()) {
+    if (source.type != SDL_EVENT_DROP_COMPLETE) {
         return std::nullopt;
     }
 
-    return FileDropRelay::Drop{.paths = std::exchange(dropped, {}), .position = {source.x * density, source.y * density}};
+    if (dropped.empty()) {
+        return FileDropRelay::News{.kind = Kind::Left, .drop = {}};
+    }
+
+    return FileDropRelay::News{.kind = Kind::Dropped, .drop = {.paths = std::exchange(dropped, {}), .position = {source.x * density, source.y * density}}};
 }
 
 bool Events::isOfClosedWindow(const SDL_Event& source) noexcept {

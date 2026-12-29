@@ -1167,6 +1167,7 @@ void Engine::addEvents(TypeRegistry& types) {
     types.add<BackgroundTaskStarted>();
     types.add<BackgroundTaskEnded>();
     types.add<FileOpened>();
+    types.add<FilesDragged>();
     types.add<FilesDropped>();
     types.add<LinkOpened>();
     types.add<Paused>();

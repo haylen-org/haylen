@@ -73,7 +73,19 @@ void SystemStateService::reportLink(std::string url) {
 }
 
 void SystemStateService::reportFileDrop(FileDropRelay::Drop drop) {
-    fileDrops.receive(std::move(drop));
+    reportFiles({.kind = FileDropRelay::News::Kind::Dropped, .drop = std::move(drop)});
+}
+
+void SystemStateService::reportFileDrag(math::Vec2 position) {
+    reportFiles({.kind = FileDropRelay::News::Kind::Moved, .drop = {.paths = {}, .position = position}});
+}
+
+void SystemStateService::reportFileDragLeft() {
+    reportFiles({.kind = FileDropRelay::News::Kind::Left, .drop = {}});
+}
+
+void SystemStateService::reportFiles(FileDropRelay::News news) {
+    fileDrops.receive(std::move(news));
 }
 
 void SystemStateService::reportAccessibilityAction(const Accessibility::Request& request) {
@@ -121,6 +133,14 @@ void SystemStateService::raiseMemoryWarning(SystemStateClient::MemoryLevel level
 
 void SystemStateService::receiveLink(std::string_view url) {
     reportLink(std::string(url));
+}
+
+void SystemStateService::moveFileDrag(math::Vec2 position) {
+    reportFileDrag(position);
+}
+
+void SystemStateService::leaveFileDrag() {
+    reportFileDragLeft();
 }
 
 void SystemStateService::receiveFileDrop(const SystemStateClient::FileDrop& drop) {

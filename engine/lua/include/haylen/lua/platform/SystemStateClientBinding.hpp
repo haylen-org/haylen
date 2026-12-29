@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b39a5cf4cd3e87ffe9d0e8282e030d27672b54d98ac9cfa134bf6011d1fcd435`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1d2f9f4d4a48ab936a2133f940384bbe26bdd9733f37dc55a8d77fe8c84a3fd0`.
 #pragma once
 
 #include <array>
@@ -23,8 +23,8 @@ class SystemStateClientBinding final {
 
     // The methods of the client, which `lua::ContractClients::install` puts in its metatable.
     [[nodiscard]] static const luaL_Reg* getMethods() noexcept {
-        static constexpr std::array<luaL_Reg, 20> methods{{
-            {"setTheme", &setTheme}, {"setBattery", &setBattery}, {"setPowerSaving", &setPowerSaving}, {"setThermalState", &setThermalState}, {"setTimeZone", &setTimeZone}, {"setLanguages", &setLanguages}, {"setAccessibilitySettings", &setAccessibilitySettings}, {"raiseMemoryWarning", &raiseMemoryWarning}, {"receiveLink", &receiveLink}, {"receiveFileDrop", &receiveFileDrop}, {"performAccessibility", &performAccessibility}, {"getRevision", &getRevision}, {"getTheme", &getTheme}, {"getBattery", &getBattery}, {"getPowerSaving", &getPowerSaving}, {"getThermalState", &getThermalState}, {"getTimeZone", &getTimeZone}, {"getLanguages", &getLanguages}, {"getAccessibilitySettings", &getAccessibilitySettings}, {nullptr, nullptr},
+        static constexpr std::array<luaL_Reg, 22> methods{{
+            {"setTheme", &setTheme}, {"setBattery", &setBattery}, {"setPowerSaving", &setPowerSaving}, {"setThermalState", &setThermalState}, {"setTimeZone", &setTimeZone}, {"setLanguages", &setLanguages}, {"setAccessibilitySettings", &setAccessibilitySettings}, {"raiseMemoryWarning", &raiseMemoryWarning}, {"receiveLink", &receiveLink}, {"moveFileDrag", &moveFileDrag}, {"leaveFileDrag", &leaveFileDrag}, {"receiveFileDrop", &receiveFileDrop}, {"performAccessibility", &performAccessibility}, {"getRevision", &getRevision}, {"getTheme", &getTheme}, {"getBattery", &getBattery}, {"getPowerSaving", &getPowerSaving}, {"getThermalState", &getThermalState}, {"getTimeZone", &getTimeZone}, {"getLanguages", &getLanguages}, {"getAccessibilitySettings", &getAccessibilitySettings}, {nullptr, nullptr},
         }};
         return methods.data();
     }
@@ -128,6 +128,27 @@ class SystemStateClientBinding final {
             haylen::lua::ContractValues::Storage storage;
             const auto url = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, 2));
             client.receiveLink(url);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int moveFileDrag(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::SystemStateClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            const auto position = haylen::lua::Stack::read<haylen::math::Vec2>(L, 2);
+            client.moveFileDrag(position);
+            return 0;
+        });
+        // clang-format on
+    }
+
+    static int leaveFileDrag(lua_State* L) {
+        // clang-format off
+        return haylen::lua::Binding::guarded(L, [L] {
+            const haylen::platform::SystemStateClient client(haylen::lua::ContractValues::checkObject(L, 1, kMetatable));
+            client.leaveFileDrag();
             return 0;
         });
         // clang-format on

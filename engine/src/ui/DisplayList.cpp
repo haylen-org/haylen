@@ -90,9 +90,14 @@ math::Rect2D DisplayList::getShownRect(const Entry& entry) const noexcept {
 
 // The list lies in paint order, so the last entry that takes the point is the one the person saw on top.
 std::optional<std::size_t> DisplayList::hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const {
+    return findCovering(point, pane, [](const Entry&) { return false; });
+}
+
+std::optional<std::size_t> DisplayList::findCovering(math::Vec2 point, std::optional<Panes::Id> pane, core::FunctionRef<bool(const Entry&)> wanted) const {
     for (std::size_t index = entries.size(); index > 0; --index) {
         const Entry& entry = entries[index - 1];
-        if (entry.pane != pane || entry.ignoresPointer || entry.coverage == PointerCoverage::Pass || !entry.rect.contains(point) || !isInsideClip(entry, point) || !isInsidePolygons(entry, point)) {
+        const bool covers = entry.pane == pane && !entry.ignoresPointer && entry.rect.contains(point);
+        if (!covers || (entry.coverage == PointerCoverage::Pass && !wanted(entry)) || !isInsideClip(entry, point) || !isInsidePolygons(entry, point)) {
             continue;
         }
 

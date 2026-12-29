@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "haylen/2d/graphics/PolygonShape2D.hpp"
+#include "haylen/core/FunctionRef.hpp"
 #include "haylen/math/Rect2D.hpp"
 #include "haylen/math/Vec2.hpp"
 #include "haylen/ui/NodeHandle.hpp"
@@ -67,6 +68,9 @@ class DisplayList final {
 
     // Returns the place of the topmost node that takes a point in UI units in a pane: a node of the last frame drawn in the pane that does not ignore the pointer, whose coverage takes or blocks the pointer, which covers the point inside its clips. Nodes that pass the pointer let it through to what lies under them.
     [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point, std::optional<Panes::Id> pane) const;
+
+    // Returns the place of the topmost node of a pane that covers a point as `hitTest` finds it, where the nodes that `wanted` picks count besides those that take the pointer, such as a column that waits for files.
+    [[nodiscard]] std::optional<std::size_t> findCovering(math::Vec2 point, std::optional<Panes::Id> pane, core::FunctionRef<bool(const Entry&)> wanted) const;
 
     // Returns the place of the topmost node that takes a point in any pane of the list, where the panes of its nodes, such as a popup, lie above the pane of the GUI, which its first node drew in.
     [[nodiscard]] std::optional<std::size_t> hitTest(math::Vec2 point) const;

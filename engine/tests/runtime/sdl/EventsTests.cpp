@@ -358,8 +358,9 @@ TEST_F(EventsTest, TranslatesTheWindowAndTheApp) {
     EXPECT_TRUE(translate(makeEvent(SDL_EVENT_WINDOW_MOVED)).empty());
 }
 
-// SDL reports a file of a drop at a time and ends every drag, also one that left the window or that carried text, and reports the links and files that open the app as files without a window.
+// SDL reports where a drag is, a file of a drop at a time and the end of every drag, also one that left the window or that carried text, and reports the links and files that open the app as files without a window.
 TEST_F(EventsTest, GathersTheFilesOfADropOnTheWindow) {
+    using Kind = FileDropRelay::News::Kind;
     // clang-format off
     const auto report = [this](SDL_EventType type, SDL_WindowID window, const char* data = nullptr) {
         SDL_DropEvent drop{};
@@ -372,19 +373,23 @@ TEST_F(EventsTest, GathersTheFilesOfADropOnTheWindow) {
     };
     // clang-format on
 
-    EXPECT_FALSE(report(SDL_EVENT_DROP_POSITION, 7).has_value());
-    EXPECT_FALSE(report(SDL_EVENT_DROP_COMPLETE, 7).has_value());
+    const std::optional<FileDropRelay::News> moved = report(SDL_EVENT_DROP_POSITION, 7);
+    ASSERT_TRUE(moved.has_value());
+    EXPECT_EQ(moved->kind, Kind::Moved);
+    EXPECT_EQ(moved->drop.position, math::Vec2(60.0F, 40.0F));
     EXPECT_FALSE(report(SDL_EVENT_DROP_TEXT, 7, "Harbor").has_value());
-    EXPECT_FALSE(report(SDL_EVENT_DROP_COMPLETE, 7).has_value());
+    const std::optional<FileDropRelay::News> left = report(SDL_EVENT_DROP_COMPLETE, 7);
+    ASSERT_TRUE(left.has_value());
+    EXPECT_EQ(left->kind, Kind::Left);
     EXPECT_FALSE(report(SDL_EVENT_DROP_FILE, 0, "/levels/opened.level").has_value());
 
     EXPECT_FALSE(report(SDL_EVENT_DROP_FILE, 7, "/levels/a.level").has_value());
     EXPECT_FALSE(report(SDL_EVENT_DROP_FILE, 7, "/levels/b.level").has_value());
-    const std::optional<FileDropRelay::Drop> drop = report(SDL_EVENT_DROP_COMPLETE, 7);
-    ASSERT_TRUE(drop.has_value());
-    EXPECT_EQ(drop->paths, (std::vector<std::string>{"/levels/a.level", "/levels/b.level"}));
-    EXPECT_EQ(drop->position, math::Vec2(60.0F, 40.0F));
-    EXPECT_FALSE(report(SDL_EVENT_DROP_COMPLETE, 7).has_value());
+    const std::optional<FileDropRelay::News> dropped = report(SDL_EVENT_DROP_COMPLETE, 7);
+    ASSERT_TRUE(dropped.has_value());
+    EXPECT_EQ(dropped->kind, Kind::Dropped);
+    EXPECT_EQ(dropped->drop.paths, (std::vector<std::string>{"/levels/a.level", "/levels/b.level"}));
+    EXPECT_EQ(dropped->drop.position, math::Vec2(60.0F, 40.0F));
 }
 
 TEST_F(EventsTest, ReportsEachStateOfTheAppOnce) {

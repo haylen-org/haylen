@@ -13,6 +13,10 @@ ui.card{id = 'photo', onPress = show, onRelease = show, onLongPress = show, onDr
 ui.scroll{onScrollStart = show, onOffsetChange = show, onScrollEnd = show, ui.column{children = rows}}
 function show(event) print(event.name, event.x, event.y) end]]
 
+-- Only the desktops tell where the files are that the person still drags, and elsewhere they come over the folder as they fall.
+local kDesktops = {macos = true, windows = true, linux = true}
+local kDrag = kDesktops[haylen.platform] and 'Drag files of the system over the folder.' or 'Drop files on the folder. Here they come over it only as they fall.'
+
 -- The events of the page in the order of its rows, each with how the person makes it, until the first one comes.
 EveryEvent.events = {
     {name = 'hover', how = 'Point at the photo with the mouse.'},
@@ -34,6 +38,10 @@ EveryEvent.events = {
     {name = 'layout', how = 'Press Grow.'},
     {name = 'transitionEnd', how = 'Press Grow and wait until it rests.'},
     {name = 'selectionChange', how = 'Move the caret in the note.'},
+    {name = 'filesEnter', how = kDrag},
+    {name = 'filesOver', how = 'Move the files over the folder.'},
+    {name = 'filesLeave', how = 'Drag the files out of the folder.'},
+    {name = 'filesDrop', how = 'Drop the files on the folder.'},
     {name = 'load', how = 'Press Next picture.'},
     {name = 'fail', how = 'Press Next picture twice.'},
 }
@@ -86,6 +94,9 @@ function EveryEvent:things()
         layout.section('A note', {align = 'stretch',
             self:hearing(ui.textArea{id = 'note', value = 'Meet at the harbor.', height = layout.grown(90)}, {'selectionChange'}),
         }),
+        layout.section('A folder for files of the system', {align = 'stretch',
+            self:hearing(ui.panel{id = 'folder', height = layout.grown(90), ui.label{text = 'Drop files here.'}}, {'filesEnter', 'filesOver', 'filesLeave', 'filesDrop'}),
+        }),
         layout.section('A picture', {
             self:hearing(ui.image{id = 'picture', image = EveryEvent.pictures[1], width = layout.grown(160), height = layout.grown(90), fit = 'contain'}, {'load', 'fail'}),
             ui.button{text = 'Next picture', onClick = function() self:turnPicture() end},
@@ -127,6 +138,9 @@ function EveryEvent:show(event)
         if value ~= nil then
             parts[#parts + 1] = key .. ' ' .. tostring(value)
         end
+    end
+    for _, file in ipairs(event.files or {}) do
+        parts[#parts + 1] = file.name
     end
     local text = table.concat(parts, ', ')
     self:set('last-' .. event.name, {text = text ~= '' and text:sub(1, 1):upper() .. text:sub(2) or 'From "' .. event.id .. '".', color = 'text'})

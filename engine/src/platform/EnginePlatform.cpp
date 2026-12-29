@@ -472,14 +472,24 @@ void EnginePlatform::publishLinks() {
     }
 }
 
-// The files belong to the app that plays, also one that another app launched, and wait until it started.
+// The files, and where the person drags them, belong to the app that plays, also one that another app launched, and wait until it started.
 bool EnginePlatform::publishFileDrops() {
     if (state.applicationPending) {
         return false;
     }
 
-    const std::vector<FileDropRelay::Drop> drops = state.systemState.getFileDrops().take();
-    for (const FileDropRelay::Drop& drop : drops) {
+    const std::vector<FileDropRelay::News> news = state.systemState.getFileDrops().take();
+    for (const FileDropRelay::News& entry : news) {
+        const FileDropRelay::Drop& drop = entry.drop;
+        if (entry.kind == FileDropRelay::News::Kind::Moved) {
+            draggedTo = engine.getService<graphics::Viewport>().toDesign(drop.position);
+        }
+
+        if (entry.kind != FileDropRelay::News::Kind::Dropped) {
+            state.events.emit(core::Engine::FilesDragged{.x = draggedTo.x, .y = draggedTo.y, .over = entry.kind == FileDropRelay::News::Kind::Moved});
+            continue;
+        }
+
         std::vector<core::Engine::FilesDropped::File> files;
         files.reserve(drop.paths.size());
         for (const std::string& path : drop.paths) {
@@ -490,7 +500,7 @@ bool EnginePlatform::publishFileDrops() {
         state.events.emit(core::Engine::FilesDropped{.files = files, .x = point.x, .y = point.y});
     }
 
-    return !drops.empty();
+    return !news.empty();
 }
 
 // A task that ran past its seconds ends in the frame that finds it, whether or not the app started. The app hears the tasks that started and ended once it started, so the listeners of its first script hear the task that started it, and an engine that starts while tasks last hears each of them start.

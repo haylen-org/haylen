@@ -5264,6 +5264,10 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `layout` | `x`, `y`, `width`, `height` (numbers) | The layout gave the node its first place, or another place or size, as [places, transitions and selections](#places-transitions-and-selections) describe. |
 | `transitionEnd` | `property`, `part` (strings), `cancelled` (boolean) | A transition of the node ended, or something broke it off. |
 | `selectionChange` | `from`, `to`, `anchor`, `head`, `carets` (integers) | The caret or the selection of a text that the node edits moved. |
+| `filesEnter` | `x`, `y` (numbers) | Files that the person drags from the system came over the node, as [files from the system](#files-from-the-system) describe. |
+| `filesOver` | `x`, `y` (numbers) | The files moved over the node. |
+| `filesLeave` | none | The files left the node without dropping on it. |
+| `filesDrop` | `files` (list of `{path, name}`), `x`, `y` (numbers) | The person dropped the files on the node. |
 | `load` | `path` (string), `width`, `height` (numbers) | A picture or the video that the node shows arrived, as [pictures that load](#pictures-that-load) describe. |
 | `fail` | `path`, `code`, `message` (strings) | A picture or the video that the node shows could not load. |
 
@@ -5325,6 +5329,32 @@ ui.mount(ui.column{gap = 12,
             if not event.cancelled then print('The ' .. event.property .. ' rests.') end
         end,
     },
+})
+```
+
+#### Files from the system
+
+A node with a handler of `filesDrop` takes the files that the person drags from the Finder, the Explorer or another app and drops on it. Of nodes inside each other, the innermost with the handler under the pointer takes them, also when the point lies on a control inside it that has none. A column or a label takes files too, although it lets the pointer through. What lies over the node, such as a dialog, keeps the files from it, and a disabled node takes none.
+
+Files that a node takes never reach [`filesDropped`](events.md#app-and-plugins). Files that fall beside every such node reach it as ever, so an app with both has one place for each file.
+
+The events `filesEnter`, `filesOver` and `filesLeave` let the node show that it takes the files, and they come only to a node with a handler of `filesDrop`. The event `filesDrop` ends the drag, so no `filesLeave` follows it. The files are known only as they fall. On iPhone, iPad, Vision Pro, Mac Catalyst, Android and the web, the app also hears of the drag only as the files fall, so `filesEnter` comes right before `filesDrop` there. Each entry of `files` holds the `path` that the app reads and the `name` that the person knows, as `filesDropped` describes.
+
+```lua
+local ui = require('haylen.ui')
+
+local function highlight(event, color)
+    event.gui:setStyle(event.id, {background = color})
+end
+
+ui.mount(ui.panel{id = 'photos', width = 400, height = 240, anchor = 'center',
+    ui.label{id = 'readout', text = 'Drop photos here.'},
+    onFilesEnter = function(event) highlight(event, 'selection') end,
+    onFilesLeave = function(event) highlight(event, 'panel') end,
+    onFilesDrop = function(event)
+        highlight(event, 'panel')
+        event.gui:set('readout', {text = 'Got ' .. #event.files .. ', first ' .. event.files[1].name .. '.'})
+    end,
 })
 ```
 

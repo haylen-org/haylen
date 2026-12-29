@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -123,6 +124,8 @@ class Variant final {
             return kindOf<typename Plain::value_type>();
         } else if constexpr (isVector<Plain>()) {
             return kindOf<typename Plain::value_type>().has_value() ? std::optional<Kind>(Kind::List) : std::nullopt;
+        } else if constexpr (isMap<Plain>()) {
+            return kindOf<typename Plain::mapped_type>().has_value() ? std::optional<Kind>(Kind::Map) : std::nullopt;
         } else if constexpr (std::is_same_v<Plain, bool>) {
             return Kind::Bool;
         } else if constexpr (std::is_floating_point_v<Plain>) {
@@ -166,6 +169,14 @@ class Variant final {
             }
 
             return fromList(std::move(items));
+        } else if constexpr (isMap<Plain>()) {
+            std::vector<std::pair<std::string, Variant>> entries;
+            entries.reserve(value.size());
+            for (const auto& [key, item] : value) {
+                entries.emplace_back(key, of(item));
+            }
+
+            return fromMap(std::move(entries));
         } else if constexpr (std::is_same_v<Plain, bool>) {
             return fromBool(value);
         } else if constexpr (std::is_floating_point_v<Plain>) {
@@ -210,6 +221,15 @@ class Variant final {
                 } catch (const std::invalid_argument& failure) {
                     throwWrongItem(index, *kindOf<Item>(), failure.what());
                 }
+            }
+
+            return result;
+        } else if constexpr (isMap<Plain>()) {
+            const std::span<const std::string> keys = getKeys();
+            const std::span<const Variant> values = getValues();
+            Plain result;
+            for (std::size_t index = 0; index < keys.size(); ++index) {
+                result.emplace(keys[index], values[index].to<typename Plain::mapped_type>());
             }
 
             return result;
@@ -260,6 +280,15 @@ class Variant final {
     template <typename Value> [[nodiscard]] static constexpr bool isVector() noexcept {
         if constexpr (requires { typename Value::value_type; }) {
             return std::is_same_v<Value, std::vector<typename Value::value_type>>;
+        } else {
+            return false;
+        }
+    }
+
+    // Whether the C++ type is a `std::map` from texts, which a variant holds as a map.
+    template <typename Value> [[nodiscard]] static constexpr bool isMap() noexcept {
+        if constexpr (requires { typename Value::mapped_type; }) {
+            return std::is_same_v<Value, std::map<std::string, typename Value::mapped_type>>;
         } else {
             return false;
         }
