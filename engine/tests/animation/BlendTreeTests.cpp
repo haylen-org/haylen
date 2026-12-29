@@ -166,6 +166,34 @@ TEST_F(BlendTreeTest, FiresAOneShotThatFadesInOverItsBaseAndOutBeforeItsClipEnds
     EXPECT_EQ(leaves.size(), 1U);
 }
 
+// A shot fired again while it plays keeps the part of the pose that it holds, whole or halfway through its fades, and rises from there.
+TEST_F(BlendTreeTest, KeepsThePartOfAOneShotThatFiresAgain) {
+    const BlendTree shot = parse(R"({"root": {"node": "oneShot", "base": "idle", "shot": "wave", "fire": "wave", "fadeIn": 0.2, "fadeOut": 0.2}})");
+    BlendTree::Playback playback = shot.makePlayback();
+    values[kWave] = 1.0F;
+    evaluate(shot, playback, 0.1F);
+    evaluate(shot, playback, 0.0F);
+    ASSERT_NEAR(getWeight("wave"), 0.5F, kTolerance);
+
+    values[kWave] = 1.0F;
+    evaluate(shot, playback, 0.1F);
+    EXPECT_NEAR(getWeight("wave"), 0.5F, kTolerance);
+    evaluate(shot, playback, 0.1F);
+    EXPECT_NEAR(getWeight("wave"), 0.75F, kTolerance);
+    evaluate(shot, playback, 0.3F);
+    EXPECT_FLOAT_EQ(getWeight("wave"), 1.0F);
+
+    values[kWave] = 1.0F;
+    evaluate(shot, playback, 0.1F);
+    EXPECT_FLOAT_EQ(getWeight("wave"), 1.0F);
+    evaluate(shot, playback, 0.8F);
+    EXPECT_FLOAT_EQ(getWeight("wave"), 1.0F);
+
+    values[kWave] = 1.0F;
+    evaluate(shot, playback, 0.1F);
+    EXPECT_NEAR(getWeight("wave"), 0.5F, kTolerance);
+}
+
 TEST_F(BlendTreeTest, CrossfadesThePickOfASelectAndRestartsTheNewInput) {
     const BlendTree select = parse(R"({"root": {"node": "select", "inputs": ["sword", "bow"], "by": "speed", "fade": 0.2}})");
     BlendTree::Playback playback = select.makePlayback();

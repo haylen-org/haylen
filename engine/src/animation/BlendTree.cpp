@@ -446,13 +446,28 @@ void BlendTree::visit(std::size_t index, const Reach& reach, Pass& pass) const {
     }
 }
 
-// A trigger fires the shot from its start, which comes in over the base and goes out again before the first clip under it ends, a pass of that clip counted in the time of the clip.
+// The part of a shot that shows, which rises from the part that it had as it fired and falls before the shot ends.
+float BlendTree::getShotShare(const Node& node, const Playback::Entry& entry) noexcept {
+    if (!entry.active || !(entry.duration > 0.0F)) {
+        return 0.0F;
+    }
+
+    float share = 1.0F;
+    if (node.fadeIn > 0.0F) {
+        share = std::min(1.0F, entry.entered + (1.0F - entry.entered) * (entry.elapsed / node.fadeIn));
+    }
+
+    return node.fadeOut > 0.0F ? std::min(share, (entry.duration - entry.elapsed) / node.fadeOut) : share;
+}
+
+// A trigger fires the shot from its start, which comes in over the base, from the part of the pose that it holds already when it fires again, and goes out again before the first clip under it ends, a pass of that clip counted in the time of the clip.
 void BlendTree::visitOneShot(std::size_t index, const Reach& reach, Pass& pass) const {
     const Node& node = nodes[index];
     Playback::Entry& entry = pass.playback.entries[index];
     const bool fired = pass.values[*node.by] != 0.0F;
     if (fired) {
         pass.answers.push_back({.slot = *node.by, .value = 0.0F});
+        entry.entered = getShotShare(node, entry);
         entry.active = true;
         entry.elapsed = 0.0F;
         entry.duration = pass.duration(nodes[node.firstClip].clip);
@@ -461,14 +476,7 @@ void BlendTree::visitOneShot(std::size_t index, const Reach& reach, Pass& pass) 
         entry.active = false;
     }
 
-    float share = 0.0F;
-    if (entry.active) {
-        share = node.fadeIn > 0.0F ? std::min(1.0F, entry.elapsed / node.fadeIn) : 1.0F;
-        if (node.fadeOut > 0.0F) {
-            share = std::min(share, (entry.duration - entry.elapsed) / node.fadeOut);
-        }
-    }
-
+    const float share = getShotShare(node, entry);
     visitShare(node.inputs[0], 1.0F - share, reach, pass);
     if (!entry.active) {
         return;

@@ -110,6 +110,9 @@ class BlendTree final {
             bool active = false;
             float elapsed = 0.0F;
             float duration = 0.0F;
+
+            // The part of the pose that a one-shot held as it fired, which its fade in starts from.
+            float entered = 0.0F;
             std::size_t current = 0;
             std::optional<std::size_t> previous{};
             bool restart = false;
@@ -163,6 +166,7 @@ class BlendTree final {
     };
 
     void visit(std::size_t index, const Reach& reach, Pass& pass) const;
+    [[nodiscard]] static float getShotShare(const Node& node, const Playback::Entry& entry) noexcept;
     void visitOneShot(std::size_t index, const Reach& reach, Pass& pass) const;
     void visitSelect(std::size_t index, const Reach& reach, Pass& pass) const;
     void visitLine(const Node& node, const Reach& reach, Pass& pass) const;
