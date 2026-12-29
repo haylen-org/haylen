@@ -36,8 +36,8 @@ class Stats final {
         double fps = 0.0;
         double time = 0.0;
         double average = 0.0;
-        double minimum = 0.0;
-        double maximum = 0.0;
+        double min = 0.0;
+        double max = 0.0;
         double onePercentLow = 0.0;
         std::uint32_t fixedSteps = 0;
         double droppedTime = 0.0;

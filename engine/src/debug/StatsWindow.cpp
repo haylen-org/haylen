@@ -249,7 +249,7 @@ void StatsWindow::hear(ui::Gui&, const ui::NodeEvent& event) {
 void StatsWindow::updateFrame(ui::Gui& gui) {
     const Stats::Frame& frame = stats.frame;
     showText(gui, "frame", formatLine("{:.0f} FPS, {:.2f} ms average, {:.2f} ms last frame", frame.fps, frame.average * 1000.0, frame.time * 1000.0));
-    showText(gui, "frameDetail", formatLine("Fastest {:.2f} ms, slowest {:.2f} ms, 1% low {:.2f} ms, {} fixed steps, {:.2f} ms of game time dropped", frame.minimum * 1000.0, frame.maximum * 1000.0, frame.onePercentLow * 1000.0, frame.fixedSteps, frame.droppedTime * 1000.0), "textMuted");
+    showText(gui, "frameDetail", formatLine("Fastest {:.2f} ms, slowest {:.2f} ms, 1% low {:.2f} ms, {} fixed steps, {:.2f} ms of game time dropped", frame.min * 1000.0, frame.max * 1000.0, frame.onePercentLow * 1000.0, frame.fixedSteps, frame.droppedTime * 1000.0), "textMuted");
     if (history != shownHistory) {
         shownHistory = history;
         std::vector<float> milliseconds(history.size());

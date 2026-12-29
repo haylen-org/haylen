@@ -135,10 +135,10 @@ void DebugBinding::pushStats(lua_State* L, const haylen::debug::Stats& snapshot)
     lua_setfield(L, -2, "time");
     lua::Stack::push(L, snapshot.frame.average);
     lua_setfield(L, -2, "average");
-    lua::Stack::push(L, snapshot.frame.minimum);
-    lua_setfield(L, -2, "minimum");
-    lua::Stack::push(L, snapshot.frame.maximum);
-    lua_setfield(L, -2, "maximum");
+    lua::Stack::push(L, snapshot.frame.min);
+    lua_setfield(L, -2, "min");
+    lua::Stack::push(L, snapshot.frame.max);
+    lua_setfield(L, -2, "max");
     lua::Stack::push(L, snapshot.frame.onePercentLow);
     lua_setfield(L, -2, "onePercentLow");
     lua::Stack::push(L, snapshot.frame.fixedSteps);

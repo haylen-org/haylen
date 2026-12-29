@@ -158,8 +158,8 @@ TEST(StatsTest, CapturesFramesCountersAndMemory) {
     EXPECT_EQ(stats.counts.sockets, 0U);
     EXPECT_EQ(stats.frame.fixedSteps, 1U);
     EXPECT_GT(stats.frame.fps, 0.0);
-    EXPECT_LE(stats.frame.minimum, stats.frame.average);
-    EXPECT_GE(stats.frame.maximum, stats.frame.onePercentLow);
+    EXPECT_LE(stats.frame.min, stats.frame.average);
+    EXPECT_GE(stats.frame.max, stats.frame.onePercentLow);
     EXPECT_GE(stats.frame.onePercentLow, stats.frame.average);
     EXPECT_GT(stats.memory.scripts, 0U);
     EXPECT_GT(stats.memory.textures, 0);

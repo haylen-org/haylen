@@ -42,8 +42,8 @@ void Stats::measureFrames(core::Engine& engine) {
     const std::size_t slowest = std::max<std::size_t>(1, frameTimes.size() / 100);
     frame.average = std::accumulate(frameTimes.begin(), frameTimes.end(), 0.0) / static_cast<double>(frameTimes.size());
     frame.fps = profiler.getFramesPerSecond();
-    frame.minimum = frameTimes.back();
-    frame.maximum = frameTimes.front();
+    frame.min = frameTimes.back();
+    frame.max = frameTimes.front();
     frame.onePercentLow = std::accumulate(frameTimes.begin(), frameTimes.begin() + static_cast<std::ptrdiff_t>(slowest), 0.0) / static_cast<double>(slowest);
 }
 
