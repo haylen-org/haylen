@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -52,9 +53,9 @@ class StateBytes final {
         }
 
         values.resize(static_cast<std::size_t>(count));
-        const std::size_t size = values.size() * sizeof(Value);
-        std::memcpy(values.data(), bytes.data(), size);
-        bytes = bytes.subspan(size);
+        const std::span<std::byte> raw = std::as_writable_bytes(std::span(values));
+        std::ranges::copy(bytes.first(raw.size()), raw.begin());
+        bytes = bytes.subspan(raw.size());
         return true;
     }
 
