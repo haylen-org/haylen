@@ -82,7 +82,7 @@ class PhysicsHelperLifetime3DTest : public ::testing::Test {
 
             local hanging = world('chain', false)
             weight = hanging:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
-            kept.chain = hanging:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, shape = physics3d.newBox({0.06, 0.3, 0.06}), mass = 0.2, pinStart = true, endBody = weight})
+            kept.chain = hanging:addChain({from = {0, 5.5, 0}, to = {0, 1.9, 0}, links = 12, shape = physics3d.newBox({0.06, 0.3, 0.06}), mass = 0.2, pinStart = true, endBody = weight})
 
             local breaking = world('fracture')
             vase = breaking:addBody({shape = physics3d.newBox({0.6, 0.6, 0.6}), position = {0, 6, 0}})

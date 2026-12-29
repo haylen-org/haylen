@@ -73,8 +73,8 @@ class SoftBodyShape3D {
 
     // A rope from `start` to `end` in `segments` links, whose vertices go from the start to the end.
     struct Rope {
-        math::Vec3 start{};
-        math::Vec3 end{0.0F, -1.0F, 0.0F};
+        math::Vec3 from{};
+        math::Vec3 to{0.0F, -1.0F, 0.0F};
         int segments = 10;
         bool pinStart = true;
         bool pinEnd = false;

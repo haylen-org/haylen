@@ -70,7 +70,7 @@ function StretchyJoints:build()
         self:showPart(function() return m.vec3(StretchyJoints.postX, (StretchyJoints.top + 0.2) / 2, 0), m.quat() end, {shape = StretchyJoints.post, pane = index, color = 'wood'})
         self:showPart(function() return m.vec3(StretchyJoints.postX / 2 + 0.08, top + 0.17, 0), m.quat() end, {shape = StretchyJoints.arm, pane = index, color = 'wood'})
         local weight = world:addBody({shape = self.ballShape, position = {0, bottom - StretchyJoints.radius, 0}, mass = self.weight})
-        local chain = world:addChain({start = {0, top, 0}, ['end'] = {0, bottom, 0}, links = StretchyJoints.links, shape = self.link, mass = 0.2, startBody = anchor, endBody = weight, tethers = tethered})
+        local chain = world:addChain({from = {0, top, 0}, to = {0, bottom, 0}, links = StretchyJoints.links, shape = self.link, mass = 0.2, startBody = anchor, endBody = weight, tethers = tethered})
         for number = 1, chain.linkCount do
             self:show(chain:link(number), {shape = self.link, pane = index})
         end
@@ -124,7 +124,7 @@ function StretchyJoints:source()
         string.format('world.velocitySteps = %d', self.passes),
         string.format('local weight = world:addBody({shape = physics3d.newSphere(0.25), mass = %d})', self.weight),
         '-- The tethers tie each link and the weight to the anchor, so the chain keeps its length.',
-        "local chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, mass = 0.2,",
+        "local chain = world:addChain({from = {0, 5.5, 0}, to = {0, 1.9, 0}, links = 12, mass = 0.2,",
         '    startBody = anchor, endBody = weight})',
         string.format('chain.tethered = %s', tostring(self.tethered)),
     }

@@ -874,7 +874,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld, {subSteps = 8})
 local anvil = world:addBody({position = {0, 400}, shape = physics2d.newCircle(24), density = 40})
-local chain = world:addRope({start = {0, 0}, ['end'] = {0, 380}, segments = 20, pinStart = true, endBody = anvil, limitLength = true})
+local chain = world:addRope({from = {0, 0}, to = {0, 380}, segments = 20, pinStart = true, endBody = anvil, limitLength = true})
 ```
 
 ### Stacks that jitter and bodies that fly apart

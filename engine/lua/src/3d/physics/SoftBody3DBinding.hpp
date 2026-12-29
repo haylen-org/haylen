@@ -48,7 +48,7 @@ class SoftBody3DBinding final {
   private:
     static constexpr std::array<std::string_view, 8> kTemplateFields{"mass", "stretchCompliance", "shearCompliance", "bend", "bendCompliance", "volumeCompliance", "tether", "tetherStretch"};
     static constexpr std::array<std::string_view, 5> kClothFields{"width", "height", "columns", "rows", "pin"};
-    static constexpr std::array<std::string_view, 5> kRopeFields{"start", "end", "segments", "pinStart", "pinEnd"};
+    static constexpr std::array<std::string_view, 5> kRopeFields{"from", "to", "segments", "pinStart", "pinEnd"};
     static constexpr std::array<std::string_view, 2> kBoxFields{"size", "resolution"};
     static constexpr std::array<std::string_view, 3> kSphereFields{"radius", "rings", "segments"};
     static constexpr std::array<std::string_view, 8> kMeshFields{"vertices", "faces", "edges", "bendEdges", "tetrahedra", "pinned", "inverseBinds", "skinned"};

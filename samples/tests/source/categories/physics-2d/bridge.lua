@@ -15,7 +15,7 @@ local Scenery = require('categories.physics-2d.scenery')
 local Bridge = haylen.class('Bridge', PhysicsTest)
 
 Bridge.code = [[
-local bridge = world:addBridge({start = {-560, -8}, ['end'] = {560, -8}, segments = 22, thickness = 16, density = 2, friction = 0.8})
+local bridge = world:addBridge({from = {-560, -8}, to = {560, -8}, segments = 22, thickness = 16, density = 2, friction = 0.8})
 for _, segment in ipairs(bridge:segments()) do
     plank(segment.position.x, segment.position.y, segment.rotation, segment.length)
 end
@@ -79,7 +79,7 @@ function Bridge:build()
     for _, outline in ipairs({Bridge.left, Bridge.right}) do
         self.world:addBody({type = 'static', shape = physics2d.newPolygon(outline)})
     end
-    self.bridge = self.world:addBridge({start = {-560, Bridge.deck}, ['end'] = {560, Bridge.deck}, segments = 22, thickness = Bridge.thickness, density = 2, friction = 0.8})
+    self.bridge = self.world:addBridge({from = {-560, Bridge.deck}, to = {560, Bridge.deck}, segments = 22, thickness = Bridge.thickness, density = 2, friction = 0.8})
 
     for index = 1, 3 do
         self:drop('crate', -300 + index * 150, -300)

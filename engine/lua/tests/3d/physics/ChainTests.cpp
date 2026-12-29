@@ -19,7 +19,7 @@ TEST_F(Chain3DTest, HoldsLightLinksAtTheirLengthUnderAHeavyWeightWithItsTethers)
         place = nodes.newWorld()
         world = physics3d.world(place)
         weight = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
-        chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, shape = physics3d.newBox({0.06, 0.3, 0.06}), mass = 0.2, pinStart = true, endBody = weight})
+        chain = world:addChain({from = {0, 5.5, 0}, to = {0, 1.9, 0}, links = 12, shape = physics3d.newBox({0.06, 0.3, 0.06}), mass = 0.2, pinStart = true, endBody = weight})
         for step = 1, 120 do world:step(1 / 60) end
     )");
     // clang-format on
@@ -38,7 +38,7 @@ TEST_F(Chain3DTest, RaisesOnBadOptionsAndOnceItIsGone) {
         nodes = require('haylen.nodes')
         place = nodes.newWorld()
         world = physics3d.world(place)
-        free = world:addChain({start = {0, 2, 0}, ['end'] = {1, 2, 0}, links = 2})
+        free = world:addChain({from = {0, 2, 0}, to = {1, 2, 0}, links = 2})
     )");
     // clang-format on
 

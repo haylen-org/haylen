@@ -33,7 +33,7 @@ class Chain3DBinding final {
     using ScriptedChain = ScriptedHelper3D<haylen::physics3d::Chain3D>;
     using Chain = haylen::physics3d::Chain3D;
 
-    static constexpr std::array<std::string_view, 17> kOptionFields{"start", "end", "links", "shape", "radius", "mass", "linearDamping", "angularDamping", "pinStart", "pinEnd", "startBody", "endBody", "tethers", "breakForce", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 17> kOptionFields{"from", "to", "links", "shape", "radius", "mass", "linearDamping", "angularDamping", "pinStart", "pinEnd", "startBody", "endBody", "tethers", "breakForce", "category", "mask", "group"};
 
     // Returns the chain at index 1, and raises an error once it or its world was destroyed.
     [[nodiscard]] static Chain& check(lua_State* L);

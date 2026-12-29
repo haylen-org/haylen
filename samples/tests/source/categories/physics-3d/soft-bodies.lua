@@ -81,7 +81,7 @@ function SoftBodies:build()
         half.jelly = world:addSoftBody({shape = physics3d.newSoftBox({size = {0.8, 0.8, 0.8}, resolution = 4, volumeCompliance = 0.0001}), position = {0, 3, 0}})
         half.balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 8, segments = 16, mass = 20}), position = {2, 1.5, 0}, pressure = self.pressure})
         half.crane = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.4, 0.2, 0.4}), position = self.craneBase})
-        half.rope = world:addSoftBody({shape = physics3d.newRope({start = {4, 5.9, 0}, ['end'] = {4, 3.9, 0}, segments = 12, pinStart = false}), vertexRadius = 0.05})
+        half.rope = world:addSoftBody({shape = physics3d.newRope({from = {4, 5.9, 0}, to = {4, 3.9, 0}, segments = 12, pinStart = false}), vertexRadius = 0.05})
         half.rope:attach(1, half.crane)
         self:show(half.crane, {pane = index, color = 'accent'})
         for _, body in ipairs({half.jelly, half.balloon, half.rope}) do

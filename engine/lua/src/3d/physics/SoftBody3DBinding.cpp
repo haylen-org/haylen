@@ -255,8 +255,8 @@ int SoftBody3DBinding::newRope(lua_State* L) {
 
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kRopeFields, kTemplateFields, Physics3DBinding::kBackendFields});
-    fields.read("start", rope.start);
-    fields.read("end", rope.end);
+    fields.read("from", rope.from);
+    fields.read("to", rope.to);
     fields.read("segments", rope.segments);
     fields.read("pinStart", rope.pinStart);
     fields.read("pinEnd", rope.pinEnd);

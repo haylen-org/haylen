@@ -15,11 +15,11 @@ local Scenery = require('categories.physics-2d.scenery')
 local Ropes = haylen.class('Ropes', PhysicsTest)
 
 Ropes.code = [[
-world:addRope({start = top, ['end'] = lampSpot, segments = 14, pinStart = true, endBody = lamp})
-world:addRope({start = top, ['end'] = {-380, -40}, segments = 16, pinStart = true})
-world:addRope({start = leftPost, ['end'] = rightPost, segments = 24, pinStart = true, pinEnd = true})
-world:addRope({start = top, ['end'] = crateTop, segments = 10, planks = true, pinStart = true, endBody = crate})
-world:addRope({start = {470, 300}, ['end'] = {690, 300}, startBody = left, endBody = right})
+world:addRope({from = top, to = lampSpot, segments = 14, pinStart = true, endBody = lamp})
+world:addRope({from = top, to = {-380, -40}, segments = 16, pinStart = true})
+world:addRope({from = leftPost, to = rightPost, segments = 24, pinStart = true, pinEnd = true})
+world:addRope({from = top, to = crateTop, segments = 10, planks = true, pinStart = true, endBody = crate})
+world:addRope({from = {470, 300}, to = {690, 300}, startBody = left, endBody = right})
 rope:joints()[7]:destroy()  -- Cuts the rope in the middle.]]
 
 Ropes.ground = 330
@@ -71,11 +71,11 @@ function Ropes:build()
     self:body({shape = physics2d.newCircle(34), restitution = 0.2, position = {-100, -100}}, 'blue')
 
     self.ropes = {
-        {rope = self.world:addRope({start = {-560, Ropes.beam + 12}, ['end'] = {-560, -60}, segments = 14, thickness = 6, pinStart = true, endBody = self.lamp}), width = 10, caption = 'A lamp'},
-        {rope = self.world:addRope({start = {-380, Ropes.beam + 12}, ['end'] = {-380, -40}, segments = 16, thickness = 6, pinStart = true}), width = 10, caption = 'A loose end'},
-        {rope = self.world:addRope({start = {-300, 170}, ['end'] = {100, 170}, segments = 24, thickness = 8, pinStart = true, pinEnd = true}), width = 12, caption = 'A tightrope'},
-        {rope = self.world:addRope({start = {300, Ropes.beam + 12}, ['end'] = {300, 0}, segments = 10, thickness = 14, planks = true, pinStart = true, endBody = crate}), width = 14, planks = true, caption = 'Planks'},
-        {rope = self.world:addRope({start = {470, 300}, ['end'] = {690, 300}, segments = 12, thickness = 5, startBody = left, endBody = right}), width = 9, caption = 'A bola'},
+        {rope = self.world:addRope({from = {-560, Ropes.beam + 12}, to = {-560, -60}, segments = 14, thickness = 6, pinStart = true, endBody = self.lamp}), width = 10, caption = 'A lamp'},
+        {rope = self.world:addRope({from = {-380, Ropes.beam + 12}, to = {-380, -40}, segments = 16, thickness = 6, pinStart = true}), width = 10, caption = 'A loose end'},
+        {rope = self.world:addRope({from = {-300, 170}, to = {100, 170}, segments = 24, thickness = 8, pinStart = true, pinEnd = true}), width = 12, caption = 'A tightrope'},
+        {rope = self.world:addRope({from = {300, Ropes.beam + 12}, to = {300, 0}, segments = 10, thickness = 14, planks = true, pinStart = true, endBody = crate}), width = 14, planks = true, caption = 'Planks'},
+        {rope = self.world:addRope({from = {470, 300}, to = {690, 300}, segments = 12, thickness = 5, startBody = left, endBody = right}), width = 9, caption = 'A bola'},
     }
     for _, entry in ipairs(self.ropes) do
         entry.points = {}

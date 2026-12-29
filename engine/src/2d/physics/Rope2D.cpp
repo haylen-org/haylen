@@ -9,7 +9,7 @@
 namespace haylen::physics2d {
 
 Rope2D Rope2D::create(PhysicsWorld2D& world, const Options& options) {
-    if (options.segments < 1 || options.segments > kMaxSegments || (options.end - options.start).isZero() || options.thickness <= 0.0F) {
+    if (options.segments < 1 || options.segments > kMaxSegments || (options.to - options.from).isZero() || options.thickness <= 0.0F) {
         throw std::invalid_argument("A rope needs from 1 to " + std::to_string(kMaxSegments) + " segments, two distinct ends and a positive thickness.");
     }
 
@@ -26,7 +26,7 @@ Rope2D Rope2D::create(PhysicsWorld2D& world, const Options& options) {
 }
 
 void Rope2D::build(PhysicsWorld2D& world, const Options& options) {
-    const math::Vec2 span = options.end - options.start;
+    const math::Vec2 span = options.to - options.from;
     const math::Vec2 direction = span.getNormalized();
     const float angle = span.getAngle();
     segmentLength = span.getLength() / static_cast<float>(options.segments);
@@ -45,7 +45,7 @@ void Rope2D::build(PhysicsWorld2D& world, const Options& options) {
     }
 
     for (int index = 0; index < options.segments; ++index) {
-        const math::Vec2 center = options.start + direction * (segmentLength * (static_cast<float>(index) + 0.5F));
+        const math::Vec2 center = options.from + direction * (segmentLength * (static_cast<float>(index) + 0.5F));
         const Body2D body = bodies.emplace_back(world.addBody({.shape = shape, .material = material, .filter = options.filter, .position = center, .rotation = angle, .linearDamping = options.linearDamping, .angularDamping = options.angularDamping}));
 
         if (bodies.size() > 1) {
@@ -69,14 +69,14 @@ void Rope2D::build(PhysicsWorld2D& world, const Options& options) {
         return segment;
     };
     // clang-format on
-    const std::optional<Body2D> first = attach(options.startBody, options.pinStart, options.start, bodies.front());
-    const std::optional<Body2D> last = attach(options.endBody, options.pinEnd, options.end, bodies.back());
+    const std::optional<Body2D> first = attach(options.startBody, options.pinStart, options.from, bodies.front());
+    const std::optional<Body2D> last = attach(options.endBody, options.pinEnd, options.to, bodies.back());
 
     // A distance joint with limits stays slack below its length, and stops the rope at its length until a link of the rope goes. An end that the world holds keeps the limit in the world.
     if (options.limitLength && (first || last) && first != last) {
         const float length = span.getLength();
         const Body2D& held = first ? *first : *last;
-        const Joint2D::Options slack{.point = first ? options.start : options.end, .secondPoint = first ? options.end : options.start, .lower = 0.0F, .upper = length, .restLength = length};
+        const Joint2D::Options slack{.point = first ? options.from : options.to, .secondPoint = first ? options.to : options.from, .lower = 0.0F, .upper = length, .restLength = length};
         const Joint2D limit = world.addJoint(Joint2D::Type::Distance, held, first ? last : std::nullopt, slack);
         world.tieToChain(limit, joints);
         joints.push_back(limit);

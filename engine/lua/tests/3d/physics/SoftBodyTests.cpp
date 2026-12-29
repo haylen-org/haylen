@@ -58,7 +58,7 @@ TEST(SoftBody3DTest, MakesBoxesBalloonsRopesAndMeshesFromTables) {
         world:addBody({type = 'static', shape = physics3d.newBox({20, 1, 20}), position = {0, -0.5, 0}})
         box = world:addSoftBody({shape = physics3d.newSoftBox({size = {1, 1, 1}, resolution = 3}), position = {0, 2, 0}, friction = 0.5})
         balloon = world:addSoftBody({shape = physics3d.newSoftSphere({radius = 0.5, rings = 6, segments = 12, stretchCompliance = 0.001}), position = {3, 2, 0}, pressure = 1000})
-        rope = physics3d.newRope({start = {0, 0, 0}, ['end'] = {0, -1, 0}, segments = 4, pinEnd = true})
+        rope = physics3d.newRope({from = {0, 0, 0}, to = {0, -1, 0}, segments = 4, pinEnd = true})
         mesh = physics3d.newSoftBodyShape({vertices = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}}, faces = {1, 3, 2, 1, 2, 4, 1, 4, 3, 2, 3, 4}, tetrahedra = {1, 2, 3, 4}, pinned = {1}})
         for step = 1, 120 do world:step(1 / 60) end
     )");
@@ -85,7 +85,7 @@ TEST(SoftBody3DTest, AttachesMovesAndBlowsItsVertices) {
         place = nodes.newWorld()
         world = physics3d.world(place)
         hook = world:addBody({type = 'kinematic', shape = physics3d.newBox({0.2, 0.2, 0.2}), position = {0, 2.1, 0}, linearVelocity = {1, 0, 0}})
-        rope = world:addSoftBody({shape = physics3d.newRope({start = {0, 2, 0}, ['end'] = {0, 0, 0}, segments = 8, pinStart = false})})
+        rope = world:addSoftBody({shape = physics3d.newRope({from = {0, 2, 0}, to = {0, 0, 0}, segments = 8, pinStart = false})})
         rope:attach(1, hook)
         flag = world:addSoftBody({shape = physics3d.newCloth({columns = 6, rows = 6, pin = 'topEdge'}), position = {10, 2, 0}})
         wind = world:addForceField({kind = 'wind', position = {10, 2, 0}, size = {4, 4, 4}, strength = 8, direction = {0, 0, 1}, airDrag = 2})

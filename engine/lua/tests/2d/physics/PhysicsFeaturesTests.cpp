@@ -24,8 +24,8 @@ TEST_F(PhysicsFeatures2DTest, BuildsRopesBridgesRagdollsAndVehicles) {
     // clang-format off
     fixture.runLua(R"(
         hook = world:addBody({type = 'static', position = {0, 0}})
-        rope = world:addRope({start = {0, 0}, ['end'] = {100, 0}, segments = 5, startBody = hook, linearDamping = 1})
-        bridge = world:addBridge({start = {200, 100}, ['end'] = {400, 100}, segments = 8, thickness = 6})
+        rope = world:addRope({from = {0, 0}, to = {100, 0}, segments = 5, startBody = hook, linearDamping = 1})
+        bridge = world:addBridge({from = {200, 100}, to = {400, 100}, segments = 8, thickness = 6})
         doll = world:addRagdoll({position = {600, 0}, height = 100, stiffness = 0.3, category = 2, mask = 1})
         ground = world:addBody({type = 'static', position = {1000, 300}, shape = physics2d.newBox({2000, 20})})
         car = world:addVehicle({position = {900, 250}, chassisWidth = 100, chassisHeight = 20, rearWheel = {-35, 15}, frontWheel = {35, 15}, drive = 'all'})
@@ -46,7 +46,7 @@ TEST_F(PhysicsFeatures2DTest, BuildsRopesBridgesRagdollsAndVehicles) {
     fixture.runLua("rope:destroy() doll:destroy() car:destroy() bridge:destroy()");
     EXPECT_EQ(lua("return tostring(rope.valid) .. ' ' .. tostring(doll.valid) .. ' ' .. tostring(car.valid) .. ' ' .. world.bodyCount"), "false false false 2");
     EXPECT_NE(lua("doll:body('tail')").find("unknown ragdoll part"), std::string::npos);
-    EXPECT_NE(lua("world:addRope({start = {0, 0}, ['end'] = {0, 0}})").find("two distinct ends"), std::string::npos);
+    EXPECT_NE(lua("world:addRope({from = {0, 0}, to = {0, 0}})").find("two distinct ends"), std::string::npos);
     EXPECT_NE(lua("world:addVehicle({drive = 'tracks'})").find("unknown value 'tracks'"), std::string::npos);
     EXPECT_NE(lua("world:addRagdoll({size = 2})").find("Unknown option \"size\""), std::string::npos);
     EXPECT_NE(lua("world:addRagdoll({stiffness = 2})").find("A ragdoll needs a positive height, a negative collision group and a stiffness from 0 to 1."), std::string::npos);
@@ -252,7 +252,7 @@ TEST_F(PhysicsFeatures2DTest, ReleasesTheDataOfBodiesHoweverTheyAreDestroyed) {
         local glass = world:addBody({position = {0, -500}, shape = physics2d.newBox({40, 40})})
         glass.data = {}
         released.glass = glass.data
-        local rope = world:addRope({start = {0, -800}, ['end'] = {100, -800}, segments = 2})
+        local rope = world:addRope({from = {0, -800}, to = {100, -800}, segments = 2})
         rope:bodies()[1].data = {}
         released.rope = rope:bodies()[1].data
         local doll = world:addRagdoll({position = {0, -1200}})

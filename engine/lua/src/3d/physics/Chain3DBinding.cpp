@@ -38,8 +38,8 @@ int Chain3DBinding::addChain(lua_State* L) {
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kOptionFields});
     Chain::Options options;
-    fields.read("start", options.start);
-    fields.read("end", options.end);
+    fields.read("from", options.from);
+    fields.read("to", options.to);
     fields.read("links", options.links);
     if (lua_getfield(L, 2, "shape") != LUA_TNIL) {
         options.shape = CollisionShape3DBinding::check(L, -1);

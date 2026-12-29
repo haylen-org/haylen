@@ -34,7 +34,7 @@ class Assembly2DTest : public ::testing::Test {
 
 TEST_F(Assembly2DTest, RopesChainTheirSegmentsAndHang) {
     Body2D hook = world.addBody({.type = Body2D::Type::Static, .position = {0.0F, 0.0F}});
-    Rope2D rope = Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {200.0F, 0.0F}, .segments = 10, .linearDamping = 1.0F, .startBody = hook});
+    Rope2D rope = Rope2D::create(world, {.from = {0.0F, 0.0F}, .to = {200.0F, 0.0F}, .segments = 10, .linearDamping = 1.0F, .startBody = hook});
     EXPECT_EQ(rope.getBodies().size(), 10U);
     // Nine joints between segments, one to the hook and the slack joint that limits the length.
     EXPECT_EQ(rope.getJoints().size(), 11U);
@@ -58,13 +58,13 @@ TEST_F(Assembly2DTest, RopesChainTheirSegmentsAndHang) {
     // A rope that fails halfway leaves no bodies behind.
     PhysicsWorld2D other{{}, backend};
     const Body2D stranger = other.addBody();
-    EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .segments = 4, .endBody = stranger})), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {100.0F, 0.0F}, .density = -1.0F, .pinStart = true})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.from = {0.0F, 0.0F}, .to = {100.0F, 0.0F}, .segments = 4, .endBody = stranger})), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(Rope2D::create(world, {.from = {0.0F, 0.0F}, .to = {100.0F, 0.0F}, .density = -1.0F, .pinStart = true})), std::invalid_argument);
     EXPECT_EQ(world.getBodyCount(), 1U);
 }
 
 TEST_F(Assembly2DTest, BridgesHoldLoadsBetweenPinnedEnds) {
-    Rope2D bridge = Rope2D::createBridge(world, {.start = {0.0F, 100.0F}, .end = {300.0F, 100.0F}, .segments = 12, .thickness = 8.0F});
+    Rope2D bridge = Rope2D::createBridge(world, {.from = {0.0F, 100.0F}, .to = {300.0F, 100.0F}, .segments = 12, .thickness = 8.0F});
     // Eleven joints between planks and one at each end, which the world holds, so the bridge needs no length limit.
     EXPECT_EQ(bridge.getJoints().size(), 13U);
     EXPECT_EQ(world.getBodyCount(), 12U);
@@ -173,7 +173,7 @@ TEST_F(Assembly2DTest, RopesWithALengthLimitHoldHeavyLoads) {
     for (const bool limited : {false, true}) {
         PhysicsWorld2D chain{{}, backend};
         const Body2D load = chain.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .material = {.density = 40.0F}, .position = {0.0F, 400.0F}});
-        const Rope2D rope = Rope2D::create(chain, {.start = {0.0F, 0.0F}, .end = {0.0F, 380.0F}, .segments = 20, .pinStart = true, .limitLength = limited, .endBody = load});
+        const Rope2D rope = Rope2D::create(chain, {.from = {0.0F, 0.0F}, .to = {0.0F, 380.0F}, .segments = 20, .pinStart = true, .limitLength = limited, .endBody = load});
 
         for (int step = 0; step < 300; ++step) {
             chain.step(1.0F / 60.0F);
@@ -192,9 +192,9 @@ TEST_F(Assembly2DTest, CutRopesFallApart) {
     // The length limit of a rope goes with the first link that is cut, broken or lost with its segment, so the loose pieces fall instead of hanging in the air at the length of the rope.
     ground({0.0F, 700.0F}, {2000.0F, 40.0F});
     const Body2D lamp = world.addBody({.shape = CollisionShape2D::make(CollisionShape2D::Circle{20.0F}), .position = {300.0F, 300.0F}});
-    const Rope2D loose = Rope2D::create(world, {.start = {0.0F, 0.0F}, .end = {0.0F, 300.0F}, .segments = 16, .pinStart = true});
-    const Rope2D hanging = Rope2D::create(world, {.start = {300.0F, 0.0F}, .end = {300.0F, 300.0F}, .segments = 16, .pinStart = true, .endBody = lamp});
-    Rope2D torn = Rope2D::create(world, {.start = {600.0F, 0.0F}, .end = {600.0F, 300.0F}, .segments = 16, .pinStart = true});
+    const Rope2D loose = Rope2D::create(world, {.from = {0.0F, 0.0F}, .to = {0.0F, 300.0F}, .segments = 16, .pinStart = true});
+    const Rope2D hanging = Rope2D::create(world, {.from = {300.0F, 0.0F}, .to = {300.0F, 300.0F}, .segments = 16, .pinStart = true, .endBody = lamp});
+    Rope2D torn = Rope2D::create(world, {.from = {600.0F, 0.0F}, .to = {600.0F, 300.0F}, .segments = 16, .pinStart = true});
     simulate(2.0F);
     ASSERT_EQ(loose.getJoints().size(), 17U);
     ASSERT_TRUE(loose.getJoints().back().isValid());

@@ -18,8 +18,8 @@ class Rope2D final {
     static constexpr int kMaxSegments = 4096;
     // Segments are capsules, or boxes with `planks` set. An end with a body hangs from it at the end point, and a pinned end without a body hangs from the world at the end point. With `limitLength`, a slack distance joint between the two ends keeps the rope from stretching past its length under heavy loads, and the next step after any other joint of the rope goes destroys it, so the pieces of a cut rope fall apart.
     struct Options {
-        math::Vec2 start{};
-        math::Vec2 end{};
+        math::Vec2 from{};
+        math::Vec2 to{};
         int segments = 10;
         float thickness = 4.0F;
         float density = 1.0F;

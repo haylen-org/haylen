@@ -79,7 +79,7 @@ Returns a table that says what the worlds of a backend offer besides bodies, the
 ```lua
 local world = physics2d.world(nodesWorld)
 if world.capabilities.joints then
-    world:addRope({start = {0, 0}, ['end'] = {200, 0}, segments = 12, pinStart = true})
+    world:addRope({from = {0, 0}, to = {200, 0}, segments = 12, pinStart = true})
 end
 ```
 
@@ -3214,13 +3214,13 @@ A `Rope2D`, named `haylen.Rope2D` in messages, is a chain of segments joined by 
 
 ### world:addRope(options)
 
-Builds a chain of segments from `start` to `end`, joined by hinges, and returns a `Rope2D`. An end can hang from a body. An end can also be pinned in place by a hinge to the world. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
+Builds a chain of segments from `from` to `to`, joined by hinges, and returns a `Rope2D`. An end can hang from a body. An end can also be pinned in place by a hinge to the world. The table `options` is required, and an unknown key raises `Unknown option "<key>".`.
 
 With `limitLength`, on by default, a slack distance joint between the two ends keeps the rope from stretching past its length. A chain of hinges alone stretches under a load much heavier than its segments. The limit goes in the next step after any other joint of the rope is destroyed, breaks or goes with its segment. So the pieces of a cut rope fall apart.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `start`, `end` | Vec2 | `{0, 0}` | Ends of the rope in world units. Lua names the key `end` as `['end']`. |
+| `from`, `to` | Vec2 | `{0, 0}` | Ends of the rope in world units. |
 | `segments` | integer | `10` | Number of segments. |
 | `thickness` | number | `4` | Width of each segment. |
 | `density`, `friction` | number | `1`, `0.6` | Material of the segments. |
@@ -3244,7 +3244,7 @@ local physics2d = require('haylen.physics2d')
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
 local lamp = world:addBody({position = {0, 150}, shape = physics2d.newCircle(12), density = 20})
-local rope = world:addRope({start = {0, 0}, ['end'] = {0, 150}, segments = 12, pinStart = true, endBody = lamp})
+local rope = world:addRope({from = {0, 0}, to = {0, 150}, segments = 12, pinStart = true, endBody = lamp})
 print(#rope:bodies(), #rope:joints()) -- 12 14
 ```
 
@@ -3258,7 +3258,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local bridge = world:addBridge({start = {-200, 100}, ['end'] = {200, 100}, segments = 16, thickness = 8})
+local bridge = world:addBridge({from = {-200, 100}, to = {200, 100}, segments = 16, thickness = 8})
 print(#bridge:joints()) -- 17
 ```
 
@@ -3272,7 +3272,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local rope = world:addRope({start = {0, 0}, ['end'] = {200, 0}, segments = 8, pinStart = true})
+local rope = world:addRope({from = {0, 0}, to = {200, 0}, segments = 8, pinStart = true})
 for _, segment in ipairs(rope:bodies()) do
     segment.data = {rope = true}
 end
@@ -3288,7 +3288,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local rope = world:addRope({start = {0, 0}, ['end'] = {0, 200}, segments = 10, pinStart = true})
+local rope = world:addRope({from = {0, 0}, to = {0, 200}, segments = 10, pinStart = true})
 -- Cuts the rope in the middle.
 rope:joints()[5]:destroy()
 ```
@@ -3308,7 +3308,7 @@ local world, rope, camera
 scene.push({
     enter = function(self)
         world = physics2d.world(scene.world(self))
-        rope = world:addRope({start = {0, 0}, ['end'] = {200, 0}, segments = 10, pinStart = true})
+        rope = world:addRope({from = {0, 0}, to = {200, 0}, segments = 10, pinStart = true})
         camera = graphics2d.newCamera()
     end,
     fixedUpdate = function(self, step)
@@ -3337,7 +3337,7 @@ local world, rope, camera
 scene.push({
     enter = function(self)
         world = physics2d.world(scene.world(self))
-        rope = world:addRope({start = {0, 0}, ['end'] = {200, 0}, segments = 10, pinStart = true})
+        rope = world:addRope({from = {0, 0}, to = {200, 0}, segments = 10, pinStart = true})
         camera = graphics2d.newCamera()
     end,
     fixedUpdate = function(self, step)
@@ -3360,7 +3360,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local rope = world:addRope({start = {0, 0}, ['end'] = {0, 120}, pinStart = true})
+local rope = world:addRope({from = {0, 0}, to = {0, 120}, pinStart = true})
 rope:destroy()
 print(rope.valid) -- false
 ```
@@ -3378,7 +3378,7 @@ local physics2d = require('haylen.physics2d')
 
 local nodesWorld = nodes.newWorld()
 local world = physics2d.world(nodesWorld)
-local rope = world:addRope({start = {0, 0}, ['end'] = {0, 200}, segments = 10})
+local rope = world:addRope({from = {0, 0}, to = {0, 200}, segments = 10})
 print(rope.segmentLength, rope.valid) -- 20.0 true
 ```
 

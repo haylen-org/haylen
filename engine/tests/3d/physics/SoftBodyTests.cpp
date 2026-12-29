@@ -201,7 +201,7 @@ TEST_F(SoftBody3DTest, CatchesARigidBodyOnAClothPinnedAtItsCorners) {
 
 TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
     PhysicsWorld3D world({}, backend);
-    SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.start = {0.0F, 2.0F, 0.0F}, .end = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false}))});
+    SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.from = {0.0F, 2.0F, 0.0F}, .to = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false}))});
     Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}, .linearVelocity = {1.0F, 0.0F, 0.0F}});
     rope.attach(0, hook);
     EXPECT_TRUE(rope.isPinned(0));
@@ -222,7 +222,7 @@ TEST_F(SoftBody3DTest, KeepsAnAttachedVertexOnItsMovingBody) {
 
 TEST_F(SoftBody3DTest, SleepsWhileItHangsFromABodyAtRest) {
     PhysicsWorld3D world({}, backend);
-    SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.start = {0.0F, 2.0F, 0.0F}, .end = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false})), .linearDamping = 2.0F});
+    SoftBody3D rope = world.addSoftBody({.shape = make(SoftBodyShape3D::Settings::rope({.from = {0.0F, 2.0F, 0.0F}, .to = {0.0F, 0.0F, 0.0F}, .segments = 10, .pinStart = false})), .linearDamping = 2.0F});
     Body3D hook = world.addBody({.type = Body3D::Type::Kinematic, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.2F, 0.2F, 0.2F}}}), .position = {0.0F, 2.1F, 0.0F}});
     rope.attach(0, hook);
     run(world, 600);

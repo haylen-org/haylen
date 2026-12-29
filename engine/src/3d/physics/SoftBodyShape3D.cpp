@@ -114,8 +114,8 @@ SoftBodyShape3D::Settings SoftBodyShape3D::Settings::cloth(const Cloth& cloth) {
 // A rope bends through an edge across each two links, which holds it as stiff as the bend compliance allows.
 SoftBodyShape3D::Settings SoftBodyShape3D::Settings::rope(const Rope& rope) {
     requireSide("segments of a rope", rope.segments, 1);
-    const bool finite = std::isfinite(rope.start.x) && std::isfinite(rope.start.y) && std::isfinite(rope.start.z) && std::isfinite(rope.end.x) && std::isfinite(rope.end.y) && std::isfinite(rope.end.z);
-    if (!finite || math::Vec3::distance(rope.start, rope.end) <= 0.0F) {
+    const bool finite = std::isfinite(rope.from.x) && std::isfinite(rope.from.y) && std::isfinite(rope.from.z) && std::isfinite(rope.to.x) && std::isfinite(rope.to.y) && std::isfinite(rope.to.z);
+    if (!finite || math::Vec3::distance(rope.from, rope.to) <= 0.0F) {
         throw std::invalid_argument("A 3D rope runs between two different points with finite coordinates.");
     }
 
@@ -125,7 +125,7 @@ SoftBodyShape3D::Settings SoftBodyShape3D::Settings::rope(const Rope& rope) {
     settings.vertices.reserve(segments + 1);
     for (std::uint32_t index = 0; index <= segments; ++index) {
         const float share = static_cast<float>(index) / static_cast<float>(segments);
-        settings.vertices.push_back(rope.start + (rope.end - rope.start) * share);
+        settings.vertices.push_back(rope.from + (rope.to - rope.from) * share);
     }
 
     for (std::uint32_t index = 0; index < segments; ++index) {

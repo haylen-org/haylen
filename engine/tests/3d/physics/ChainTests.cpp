@@ -34,7 +34,7 @@ class Chain3DTest : public ::testing::Test {
     [[nodiscard]] Run hang(bool pull) {
         PhysicsWorld3D world({}, backend);
         Body3D weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});
-        Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 12, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.06F, 0.3F, 0.06F}}}), .mass = 0.2F, .pinStart = true, .endBody = weight});
+        Chain3D chain(world, {.from = kTop, .to = kBottom, .links = 12, .shape = backend.createShape({.geometry = CollisionShape3D::Box{.size = {0.06F, 0.3F, 0.06F}}}), .mass = 0.2F, .pinStart = true, .endBody = weight});
         std::vector<math::Vec3> last(chain.getLinkCount());
         Run run;
         float change = 0.0F;
@@ -90,7 +90,7 @@ TEST_F(Chain3DTest, TethersHoldLightLinksAtTheirLengthUnderAHeavyWeightAndAHardP
 
 TEST_F(Chain3DTest, LaysItsLinksFromStartToEndAndTurnsItsTethersOffAndOn) {
     PhysicsWorld3D world({}, backend);
-    Chain3D chain(world, {.start = {0.0F, 4.0F, 0.0F}, .end = {2.0F, 4.0F, 0.0F}, .links = 4, .radius = 0.05F, .pinStart = true});
+    Chain3D chain(world, {.from = {0.0F, 4.0F, 0.0F}, .to = {2.0F, 4.0F, 0.0F}, .links = 4, .radius = 0.05F, .pinStart = true});
     ASSERT_EQ(chain.getLinkCount(), 4U);
     EXPECT_FLOAT_EQ(chain.getLinkLength(), 0.5F);
     EXPECT_FLOAT_EQ(chain.getLength(), 2.0F);
@@ -115,7 +115,7 @@ TEST_F(Chain3DTest, LaysItsLinksFromStartToEndAndTurnsItsTethersOffAndOn) {
 
 TEST_F(Chain3DTest, MeasuresItsStretchWithAMovedOriginAndPastAJointThatLeft) {
     PhysicsWorld3D world({}, backend);
-    const Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 6, .radius = 0.05F, .pinStart = true});
+    const Chain3D chain(world, {.from = kTop, .to = kBottom, .links = 6, .radius = 0.05F, .pinStart = true});
     world.shiftOrigin({1000.0F, 0.0F, 0.0F});
     EXPECT_NEAR(chain.getStretch(), 0.0F, 1.0e-3F);
 
@@ -133,7 +133,7 @@ TEST_F(Chain3DTest, MeasuresItsStretchWithAMovedOriginAndPastAJointThatLeft) {
 TEST_F(Chain3DTest, LetsThePiecesPastAJointThatBreaksFallApart) {
     PhysicsWorld3D world({}, backend);
     const Body3D weight = world.addBody({.shape = backend.createShape({.geometry = CollisionShape3D::Sphere{.radius = kRadius}}), .position = kBottom - math::Vec3{0.0F, kRadius, 0.0F}, .mass = 20.0F});
-    Chain3D chain(world, {.start = kTop, .end = kBottom, .links = 6, .radius = 0.05F, .mass = 1.0F, .pinStart = true, .endBody = weight});
+    Chain3D chain(world, {.from = kTop, .to = kBottom, .links = 6, .radius = 0.05F, .mass = 1.0F, .pinStart = true, .endBody = weight});
     for (int step = 0; step < 30; ++step) {
         world.step(kStep);
     }
@@ -152,7 +152,7 @@ TEST_F(Chain3DTest, LetsThePiecesPastAJointThatBreaksFallApart) {
 TEST_F(Chain3DTest, RefusesOptionsWithSentencesThatNameThem) {
     PhysicsWorld3D world({}, backend);
     EXPECT_EQ(refusal(world, {.links = 0}), "A 3D chain needs from 1 to 4096 \"links\", and it has 0.");
-    EXPECT_EQ(refusal(world, {.start = {}, .end = {}}), "A 3D chain needs a \"start\" and an \"end\" of finite numbers in two different places.");
+    EXPECT_EQ(refusal(world, {.from = {}, .to = {}}), "A 3D chain needs a \"from\" and a \"to\" of finite numbers in two different places.");
     EXPECT_EQ(refusal(world, {.radius = 0.0F}), "A 3D chain without a \"shape\" needs a \"radius\" above zero for the capsules of its links.");
     const Body3D anchor = world.addBody({.type = Body3D::Type::Static, .shape = backend.createShape({.geometry = CollisionShape3D::Box{}})});
     EXPECT_EQ(refusal(world, {.pinStart = true, .startBody = anchor}), "An end of a 3D chain hangs from a body or is pinned to the world, so give it \"startBody\" or \"pinStart\", and \"endBody\" or \"pinEnd\", but not both.");

@@ -21,15 +21,15 @@ namespace haylen::physics3d {
 
 class PhysicsWorld3D;
 
-// A chain of a 3D world, such as a chain, a rope of rigid segments or a cable: links of one shape in a line from `start` to `end`, each a dynamic body joined to the next by a point joint at the end they share. It hangs from `startBody` at `start`, or from the world there with `pinStart`, and holds `endBody` at `end`, or hangs from the world there too with `pinEnd`. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, since the solver moves them much more than the load, so with `tethers` a chain that hangs from something ties each link and the end body to its start with a distance joint that lets it come no farther than its length along the chain, as the long range attachments of cloth do, which holds the chain at its length under a heavy load and a hard pull along it. A joint of the chain that breaks or goes takes the tethers past it after that step, so the pieces of a broken chain fall apart. It owns its links and joints and takes them out of the world when it is destroyed, and it must go before its world.
+// A chain of a 3D world, such as a chain, a rope of rigid segments or a cable: links of one shape in a line from `from` to `to`, each a dynamic body joined to the next by a point joint at the end they share. It hangs from `startBody` at `from`, or from the world there with `pinStart`, and holds `endBody` at `to`, or hangs from the world there too with `pinEnd`. Light links that hold a heavy load or take a hard pull stretch, tremble and come apart, since the solver moves them much more than the load, so with `tethers` a chain that hangs from something ties each link and the end body to its start with a distance joint that lets it come no farther than its length along the chain, as the long range attachments of cloth do, which holds the chain at its length under a heavy load and a hard pull along it. A joint of the chain that breaks or goes takes the tethers past it after that step, so the pieces of a broken chain fall apart. It owns its links and joints and takes them out of the world when it is destroyed, and it must go before its world.
 class Chain3D final : public WorldHelper3D {
   public:
     static constexpr int kMaxLinks = 4096;
 
     // A link is `shape`, standing along its own `y` from one joint to the next, or a capsule of `radius` as long as a link. Each link weighs `mass` kilograms, or the mass of its shape, and the joints of the chain break at `breakForce` newtons.
     struct Options {
-        math::Vec3 start{};
-        math::Vec3 end{0.0F, -1.0F, 0.0F};
+        math::Vec3 from{};
+        math::Vec3 to{0.0F, -1.0F, 0.0F};
         int links = 10;
         std::shared_ptr<const CollisionShape3D> shape{};
         float radius = 0.05F;

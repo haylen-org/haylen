@@ -1885,16 +1885,16 @@ local flag = physics3d.newCloth({width = 2, height = 1.2, columns = 21, rows = 1
 
 ### physics3d.newRope(options)
 
-Makes a rope from `start` to `end` in `segments` links, whose vertices go from the start to the end. An edge across each two links holds its bend.
+Makes a rope from `from` to `to` in `segments` links, whose vertices go from the start to the end. An edge across each two links holds its bend.
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `start`, `end` | Vec3 | `{0, 0, 0}`, `{0, -1, 0}` | The two ends of the rope in its own space. Lua names the key `end` as `['end']`. |
+| `from`, `to` | Vec3 | `{0, 0, 0}`, `{0, -1, 0}` | The two ends of the rope in its own space. |
 | `segments` | integer | `10` | The links of the rope, from 1 to 1024. |
 | `pinStart`, `pinEnd` | boolean | `true`, `false` | Whether each end is pinned. |
 
 ```lua
-local rope = physics3d.newRope({start = {0, 0, 0}, ['end'] = {0, -3, 0}, segments = 24})
+local rope = physics3d.newRope({from = {0, 0, 0}, to = {0, -3, 0}, segments = 24})
 ```
 
 ### physics3d.newSoftBox(options)
@@ -2180,11 +2180,11 @@ A `Chain3D`, named `haylen.Chain3D` in messages, is a chain of rigid links, such
 
 ### world:addChain(options)
 
-Makes a chain of links from `start` to `end` and returns it. An unknown key raises `Unknown option "<key>".`.
+Makes a chain of links from `from` to `to` and returns it. An unknown key raises `Unknown option "<key>".`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
-| `start`, `end` | Vec3 or `{x, y, z}` | `{0, 0, 0}`, `{0, -1, 0}` | The ends of the chain, which it splits into links of one length. |
+| `from`, `to` | Vec3 or `{x, y, z}` | `{0, 0, 0}`, `{0, -1, 0}` | The ends of the chain, which it splits into links of one length. |
 | `links` | integer | `10` | The links, from 1 to 4096. |
 | `shape` | CollisionShape3D | a capsule | The shape of every link, which stands along its own `y` from one joint to the next. |
 | `radius` | number | `0.05` | The radius of the capsules of the links without a `shape`. |
@@ -2197,13 +2197,13 @@ Makes a chain of links from `start` to `end` and returns it. An unknown key rais
 | `category`, `mask`, `group` | as for bodies | as for bodies | The collision filter of every link. |
 
 - A count of links out of range raises `A 3D chain needs from 1 to 4096 "links", and it has <count>.`.
-- Ends in one place raise `A 3D chain needs a "start" and an "end" of finite numbers in two different places.`, and a capsule without a radius raises `A 3D chain without a "shape" needs a "radius" above zero for the capsules of its links.`.
+- Ends in one place raise `A 3D chain needs a "from" and a "to" of finite numbers in two different places.`, and a capsule without a radius raises `A 3D chain without a "shape" needs a "radius" above zero for the capsules of its links.`.
 - An end with a body that is also pinned raises `An end of a 3D chain hangs from a body or is pinned to the world, so give it "startBody" or "pinStart", and "endBody" or "pinEnd", but not both.`, and an end body of another world or a destroyed one raises `The "startBody" and "endBody" of a 3D chain must be live bodies of its world.`.
 - A value that a body or a joint refuses raises the sentence of [`world:addBody`](#worldaddbodyoptions) or of [`world:addJoint`](#worldaddjointtype-first-second-options).
 
 ```lua
 local weight = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
-local chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, mass = 0.2, pinStart = true, endBody = weight})
+local chain = world:addChain({from = {0, 5.5, 0}, to = {0, 1.9, 0}, links = 12, mass = 0.2, pinStart = true, endBody = weight})
 print(chain.stretch) -- about 0.0
 ```
 
@@ -3236,7 +3236,7 @@ Destroys the joint. Destroying a destroyed joint does nothing.
 | `The modifier of a 3D ragdoll joins only an animator of the skeleton of the ragdoll. Give the animator the skeleton of the ragdoll.` | Raised by `animator:addModifier` for the `modifier` of a ragdoll, as [Ragdoll3D properties](#ragdoll3d-properties) explains. |
 | `The 3D chain was destroyed.` | Raised by [Chain3D](#chain3d), as its section explains. |
 | `A 3D chain needs from 1 to 4096 "links", and it has <count>.` | Raised by `world:addChain`, as its section explains. |
-| `A 3D chain needs a "start" and an "end" of finite numbers in two different places.` | Raised by `world:addChain`, as its section explains. |
+| `A 3D chain needs a "from" and a "to" of finite numbers in two different places.` | Raised by `world:addChain`, as its section explains. |
 | `A 3D chain without a "shape" needs a "radius" above zero for the capsules of its links.` | Raised by `world:addChain`, as its section explains. |
 | `An end of a 3D chain hangs from a body or is pinned to the world, so give it "startBody" or "pinStart", and "endBody" or "pinEnd", but not both.` | Raised by `world:addChain`, as its section explains. |
 | `The "startBody" and "endBody" of a 3D chain must be live bodies of its world.` | Raised by `world:addChain`, as its section explains. |

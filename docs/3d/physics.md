@@ -525,7 +525,7 @@ A joint between a heavy body and a light one, such as a weight on a chain of thi
 
 ```lua
 local weight = world:addBody({shape = physics3d.newSphere(0.25), position = {0, 1.65, 0}, mass = 20})
-local chain = world:addChain({start = {0, 5.5, 0}, ['end'] = {0, 1.9, 0}, links = 12, mass = 0.2, pinStart = true, endBody = weight})
+local chain = world:addChain({from = {0, 5.5, 0}, to = {0, 1.9, 0}, links = 12, mass = 0.2, pinStart = true, endBody = weight})
 ```
 
 Joints that a chain does not hold, such as the parts of a machine, hold better with the masses of joined bodies within about ten times of each other, more `velocitySteps` and `positionSteps` of the joint or a higher `priority`, and fewer, longer links. Where no joint may ever open, under any load or pull, an [articulation](#articulations) holds the bodies instead.

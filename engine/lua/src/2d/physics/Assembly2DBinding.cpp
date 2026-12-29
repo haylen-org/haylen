@@ -37,14 +37,14 @@ void Assembly2DBinding::pushWorld(lua_State* L) {
     lua_getiuservalue(L, 1, 1);
 }
 
-// Builds a rope with `world:addRope({start, end, segments, thickness, density, friction, linearDamping, angularDamping, planks, pinStart, pinEnd, limitLength, startBody, endBody, category, mask, group})`.
+// Builds a rope with `world:addRope({from, to, segments, thickness, density, friction, linearDamping, angularDamping, planks, pinStart, pinEnd, limitLength, startBody, endBody, category, mask, group})`.
 int Assembly2DBinding::createRope(lua_State* L, bool bridge) {
     haylen::physics2d::PhysicsWorld2D& world = lua::Userdata::check<haylen::physics2d::PhysicsWorld2D>(L, 1);
     luaL_checktype(L, 2, LUA_TTABLE);
     const lua::Options fields(L, 2, {kRopeFields});
     haylen::physics2d::Rope2D::Options options;
-    fields.read("start", options.start);
-    fields.read("end", options.end);
+    fields.read("from", options.from);
+    fields.read("to", options.to);
     fields.read("segments", options.segments);
     fields.read("thickness", options.thickness);
     fields.read("density", options.density);

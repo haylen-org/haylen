@@ -20,7 +20,7 @@ class Assembly2DBinding final {
     static int addRagdoll(lua_State* L);
 
   private:
-    static constexpr std::array<std::string_view, 17> kRopeFields{"start", "end", "segments", "thickness", "density", "friction", "linearDamping", "angularDamping", "planks", "pinStart", "pinEnd", "limitLength", "startBody", "endBody", "category", "mask", "group"};
+    static constexpr std::array<std::string_view, 17> kRopeFields{"from", "to", "segments", "thickness", "density", "friction", "linearDamping", "angularDamping", "planks", "pinStart", "pinEnd", "limitLength", "startBody", "endBody", "category", "mask", "group"};
     static constexpr std::array<std::string_view, 9> kRagdollFields{"position", "height", "density", "friction", "stiffness", "category", "mask", "group", "linearVelocity"};
 
     static void pushWorld(lua_State* L);

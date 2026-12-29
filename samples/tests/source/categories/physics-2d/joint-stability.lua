@@ -14,7 +14,7 @@ local JointStability = haylen.class('JointStability', PhysicsTest)
 
 JointStability.code = [[
 local world = physics2d.world(nodes.newWorld({owner = self}), {subSteps = 8})
-world:addRope({start = top, ['end'] = bottom, startBody = beam, endBody = weight, limitLength = true})
+world:addRope({from = top, to = bottom, startBody = beam, endBody = weight, limitLength = true})
 world:addBody({shape = physics2d.newBox({10, 22}), density = 10})  -- Links closer in mass to the load.
 joint.constraintSpring = {frequency = 240, damping = 2}  -- Stiffer than the default of 60 hertz.]]
 
@@ -74,7 +74,7 @@ function JointStability:buildRope(case)
     local bottom = case.top + JointStability.ropeLength
     case.load = case.world:addBody({shape = physics2d.newBox({64, 60}), density = self.density, position = {case.x, bottom + 30}})
     Look.dress(case.load, 'iron')
-    case.rope = case.world:addRope({start = {case.x, case.top + 7}, ['end'] = {case.x, bottom}, segments = JointStability.ropeSegments, thickness = 6, startBody = case.anchor, endBody = case.load, limitLength = case.limit})
+    case.rope = case.world:addRope({from = {case.x, case.top + 7}, to = {case.x, bottom}, segments = JointStability.ropeSegments, thickness = 6, startBody = case.anchor, endBody = case.load, limitLength = case.limit})
     case.rest = bottom + 30
 end
 
