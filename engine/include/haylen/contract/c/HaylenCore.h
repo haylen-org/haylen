@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `9fb2b604e29cd23721ff30f60e7fdb542391daf19ddec8a73433eb11203b97fc`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5cc31eb00130c68f30f1e1f7939b933187e3fccbc6c2f1a1d5d8ec23475cf5b4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -235,8 +235,8 @@ enum HaylenCoreTypesMark { HAYLEN_CORE_TYPES_MARK_SERIALIZE = 0, HAYLEN_CORE_TYP
 // The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.
 typedef struct HaylenCoreTypesRange {
     HaylenStruct header;
-    double minimum;
-    double maximum;
+    double min;
+    double max;
     double step;
 } HaylenCoreTypesRange;
 

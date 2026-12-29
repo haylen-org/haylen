@@ -371,7 +371,7 @@ TEST_F(ContractServicesTest, DescribesTheRegisteredTypesToPlugins) {
     EXPECT_EQ(level.kind, TypesClient::Kind::Number);
     EXPECT_EQ(level.access, TypesClient::Access::ReadWrite);
     EXPECT_TRUE(std::ranges::equal(level.marks, std::array{static_cast<std::uint32_t>(TypesClient::Mark::Animate), static_cast<std::uint32_t>(TypesClient::Mark::Inspect)}));
-    EXPECT_DOUBLE_EQ(level.range.maximum, 10.0);
+    EXPECT_DOUBLE_EQ(level.range.max, 10.0);
     EXPECT_EQ(level.defaultValue, Variant::fromNumber(1.0));
     EXPECT_EQ(level.group, "Gauge");
     ASSERT_EQ(gauge.methods.size(), 1U);

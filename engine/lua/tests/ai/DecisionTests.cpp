@@ -146,11 +146,11 @@ TEST_F(DecisionTest, ChoosesByUtility) {
     fixture.runLua(R"(
         brain = ai.newUtilitySelector({
             {name = 'attack', considerations = {
-                {name = 'health', input = function(bot) return bot.health end, maximum = 100},
-                {name = 'near', input = function(bot) return bot.distance end, maximum = 200, curve = {slope = -1, offset = 1}},
+                {name = 'health', input = function(bot) return bot.health end, max = 100},
+                {name = 'near', input = function(bot) return bot.distance end, max = 200, curve = {slope = -1, offset = 1}},
             }},
             {name = 'flee', weight = 0.9, considerations = {
-                {name = 'danger', input = function(bot) return bot.health end, maximum = 100, curve = {shape = 'polynomial', slope = -1, exponent = 2, offset = 1}},
+                {name = 'danger', input = function(bot) return bot.health end, max = 100, curve = {shape = 'polynomial', slope = -1, exponent = 2, offset = 1}},
             }},
         })
         bot = {health = 100, distance = 50}
@@ -171,7 +171,7 @@ TEST_F(DecisionTest, ChoosesByUtility) {
     EXPECT_NE(lua("ai.newUtilitySelector({'attack'})").find("An option of a utility selector must be a table, not string."), std::string::npos);
     EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x'}})").find("The \"considerations\" of an option of a utility selector must be a table, not nil."), std::string::npos);
     EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x', considerations = {3}}})").find("A consideration of a utility selector must be a table, not number."), std::string::npos);
-    EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x', considerations = {{maximum = 3}}}})").find("The \"input\" of a consideration of a utility selector must be a function, not nil."), std::string::npos);
+    EXPECT_NE(lua("ai.newUtilitySelector({{name = 'x', considerations = {{max = 3}}}})").find("The \"input\" of a consideration of a utility selector must be a function, not nil."), std::string::npos);
 }
 
 TEST_F(DecisionTest, InputsScoreTheirOwnSelectorAgain) {

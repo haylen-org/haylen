@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `4fbe7762aba6e834abce61e37862fe58e05d08fc22288c82af5632ef24c4aa30`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b0fda3ce270c787f571d5ac8079f840e075c5ccc7ec896b1e8d19e1f969aa07c`.
 #pragma once
 
 #include <array>
@@ -258,10 +258,10 @@ class TypesClientBinding final {
 
     static void pushCoreTypesRange(lua_State* L, const haylen::core::TypesClient::Range& value) {
         lua_createtable(L, 0, 3);
-        haylen::lua::Stack::push(L, value.minimum);
-        lua_setfield(L, -2, "minimum");
-        haylen::lua::Stack::push(L, value.maximum);
-        lua_setfield(L, -2, "maximum");
+        haylen::lua::Stack::push(L, value.min);
+        lua_setfield(L, -2, "min");
+        haylen::lua::Stack::push(L, value.max);
+        lua_setfield(L, -2, "max");
         haylen::lua::Stack::push(L, value.step);
         lua_setfield(L, -2, "step");
     }
@@ -383,8 +383,8 @@ class TypesClientBinding final {
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::TypesClient::Range result;
-        haylen::lua::ContractValues::readField(L, table, "minimum", [&] { result.minimum = haylen::lua::Stack::read<double>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maximum", [&] { result.maximum = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "min", [&] { result.min = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "max", [&] { result.max = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "step", [&] { result.step = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }

@@ -381,30 +381,30 @@ Creates a [`UtilitySelector`](#utilityselector) from the list `options`, which h
 | --- | --- | --- | --- |
 | `name` | string | `''` | A label for debugging. |
 | `input` | function | required | Called with the context of `choose` or `score`, and returns a number. |
-| `minimum` | number | `0` | The input that maps to 0. |
-| `maximum` | number | `1` | The input that maps to 1. A `minimum` above the `maximum` turns the input around, so a low input maps near 1. |
+| `min` | number | `0` | The input that maps to 0. |
+| `max` | number | `1` | The input that maps to 1. A `min` above the `max` turns the input around, so a low input maps near 1. |
 | `curve` | table | linear | The [response curve](#response-curves) that shapes the mapped input. |
 
 The score of an option comes from these steps:
 
-1. Each input maps from its range between `minimum` and `maximum` to a value from 0 to 1, and values outside the range are clamped.
+1. Each input maps from its range between `min` and `max` to a value from 0 to 1, and values outside the range are clamped.
 2. The response curve turns that value into a factor, clamped between 0 and 1.
 3. A factor of 0 makes the score of the option 0.
 4. With `n` considerations, each factor `f` becomes `f + (1 - f) * (1 - 1 / n) * f`. This raises the factors toward 1 by a share that grows with `n`, so the product does not punish an option for having many considerations.
 5. The product of the factors, times the weight, is the score.
 
-An unknown key raises `Unknown option "<key>".`, and a key of the wrong type, such as a `weight` of `'high'`, raises `The option "<key>" of "newUtilitySelector" is invalid: <reason>.`. A consideration whose `minimum` equals its `maximum` raises `A consideration needs an input and a range with two different ends.`. An option that is not a table raises `An option of a utility selector must be a table, not <type>.`, and an option without a `considerations` table raises `The "considerations" of an option of a utility selector must be a table, not <type>.`. A consideration that is not a table raises `A consideration of a utility selector must be a table, not <type>.`, and a consideration without an `input` function raises `The "input" of a consideration of a utility selector must be a function, not <type>.`.
+An unknown key raises `Unknown option "<key>".`, and a key of the wrong type, such as a `weight` of `'high'`, raises `The option "<key>" of "newUtilitySelector" is invalid: <reason>.`. A consideration whose `min` equals its `max` raises `A consideration needs an input and a range with two different ends.`. An option that is not a table raises `An option of a utility selector must be a table, not <type>.`, and an option without a `considerations` table raises `The "considerations" of an option of a utility selector must be a table, not <type>.`. A consideration that is not a table raises `A consideration of a utility selector must be a table, not <type>.`, and a consideration without an `input` function raises `The "input" of a consideration of a utility selector must be a function, not <type>.`.
 
 ```lua
 local ai = require('haylen.ai')
 
 local brain = ai.newUtilitySelector({
     {name = 'attack', considerations = {
-        {name = 'health', input = function(bot) return bot.health end, maximum = 100},
-        {name = 'close', input = function(bot) return bot.distance end, maximum = 300, curve = {slope = -1, offset = 1}},
+        {name = 'health', input = function(bot) return bot.health end, max = 100},
+        {name = 'close', input = function(bot) return bot.distance end, max = 300, curve = {slope = -1, offset = 1}},
     }},
     {name = 'heal', weight = 0.8, considerations = {
-        {name = 'hurt', input = function(bot) return bot.health end, maximum = 100, curve = {shape = 'logistic', slope = -12, shift = 0.4}},
+        {name = 'hurt', input = function(bot) return bot.health end, max = 100, curve = {shape = 'logistic', slope = -12, shift = 0.4}},
     }},
 })
 local choice = brain:choose({health = 90, distance = 40})
@@ -439,7 +439,7 @@ local ai = require('haylen.ai')
 -- Hunger matters little at first and a lot near the end.
 local eat = ai.newUtilitySelector({
     {name = 'eat', considerations = {
-        {input = function(pet) return pet.hunger end, maximum = 10, curve = {shape = 'polynomial', exponent = 3}},
+        {input = function(pet) return pet.hunger end, max = 10, curve = {shape = 'polynomial', exponent = 3}},
     }},
 })
 print(eat:score('eat', {hunger = 5})) -- 0.125
@@ -776,7 +776,7 @@ Returns the score of one option for the context. The argument `option` is the na
 local ai = require('haylen.ai')
 
 local brain = ai.newUtilitySelector({
-    {name = 'eat', considerations = {{input = function(bot) return bot.hunger end, maximum = 10}}},
+    {name = 'eat', considerations = {{input = function(bot) return bot.hunger end, max = 10}}},
 })
 print(brain:score('eat', {hunger = 5}), brain:score(1, {hunger = 10})) -- 0.5 1.0
 ```
@@ -1115,7 +1115,7 @@ Takes `offset`, a `DVec3` such as `event.offset`, away from the place of every t
 | `The "considerations" of an option of a utility selector must be a table, not <type>.` | An option of `ai.newUtilitySelector` has no `considerations` table. |
 | `A consideration of a utility selector must be a table, not <type>.` | A consideration of `ai.newUtilitySelector` is not a table. |
 | `The "input" of a consideration of a utility selector must be a function, not <type>.` | A consideration of `ai.newUtilitySelector` has no `input` function. |
-| `A consideration needs an input and a range with two different ends.` | A consideration has the same `minimum` and `maximum`. |
+| `A consideration needs an input and a range with two different ends.` | A consideration has the same `min` and `max`. |
 | `A utility input must return a number, not <type>.` | An input returned something other than a number. |
 | `Weights must be finite and not negative.` | A random choice met a score that is not finite. |
 | `bad argument #1 to 'score' (unknown option)` | The method `selector:score` names an unknown option. |

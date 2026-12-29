@@ -610,14 +610,14 @@ bool MathBinding::pushCallback(lua_State* L, int index, const char* name) {
     return type == LUA_TFUNCTION;
 }
 
-// Samples points with `poissonDisk2d({area = rect, minimumDistance = 64, maximumDistance = 128, attempts = 30, random = rng or seed = n, accept = function(point), distance = function(point)})`.
+// Samples points with `poissonDisk2d({area = rect, minDistance = 64, maxDistance = 128, attempts = 30, random = rng or seed = n, accept = function(point), distance = function(point)})`.
 int MathBinding::poissonDisk2D(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kPoissonFields});
     haylen::math::PoissonDisk2D::Options options;
     fields.read("area", options.area);
-    fields.read("minimumDistance", options.minimumDistance);
-    fields.read("maximumDistance", options.maximumDistance);
+    fields.read("minDistance", options.minDistance);
+    fields.read("maxDistance", options.maxDistance);
     fields.read("attempts", options.attempts);
 
     haylen::math::Random local(0);
@@ -660,13 +660,13 @@ int MathBinding::poissonDisk2D(lua_State* L) {
     return 1;
 }
 
-// Takes `poissonDisk3d({volume = box, minimumDistance = 1, attempts = 30, random = generator, seed = 0, accept = function})`.
+// Takes `poissonDisk3d({volume = box, minDistance = 1, attempts = 30, random = generator, seed = 0, accept = function})`.
 int MathBinding::poissonDisk3D(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     const lua::Options fields(L, 1, {kPoisson3Fields});
     haylen::math::PoissonDisk3D::Options options;
     fields.read("volume", options.volume);
-    fields.read("minimumDistance", options.minimumDistance);
+    fields.read("minDistance", options.minDistance);
     fields.read("attempts", options.attempts);
 
     haylen::math::Random local(0);

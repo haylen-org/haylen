@@ -50,7 +50,7 @@ std::uint32_t UtilitySelectorsService::addConsideration(HaylenHandle selector, s
     float& input = held.inputs[option].emplace_back(0.0F);
 
     try {
-        return static_cast<std::uint32_t>(held.selector->addConsideration(option, {.name = std::string(consideration.name), .input = [&input] { return input; }, .minimum = consideration.minimum, .maximum = consideration.maximum, .curve = std::move(curve)}));
+        return static_cast<std::uint32_t>(held.selector->addConsideration(option, {.name = std::string(consideration.name), .input = [&input] { return input; }, .min = consideration.min, .max = consideration.max, .curve = std::move(curve)}));
     } catch (const std::invalid_argument& error) {
         held.inputs[option].pop_back();
         throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The consideration \"{}\" of a utility selector is wrong. {}", consideration.name, error.what()));

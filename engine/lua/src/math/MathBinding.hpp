@@ -41,8 +41,8 @@ class MathBinding final {
     static constexpr std::size_t kMaxGridSamples = std::size_t{1} << 24U;
     static constexpr int kMaxOctaves = 16;
     static constexpr std::size_t kGridGrain = 4096;
-    static constexpr std::array<std::string_view, 8> kPoissonFields{"area", "minimumDistance", "maximumDistance", "attempts", "random", "seed", "accept", "distance"};
-    static constexpr std::array<std::string_view, 6> kPoisson3Fields{"volume", "minimumDistance", "attempts", "random", "seed", "accept"};
+    static constexpr std::array<std::string_view, 8> kPoissonFields{"area", "minDistance", "maxDistance", "attempts", "random", "seed", "accept", "distance"};
+    static constexpr std::array<std::string_view, 6> kPoisson3Fields{"volume", "minDistance", "attempts", "random", "seed", "accept"};
 
     [[nodiscard]] static bool isWholeValue(lua_State* L);
     // Pushes the option `name` of the table at `index` and tells whether it is a function. Throws for a value of another type.

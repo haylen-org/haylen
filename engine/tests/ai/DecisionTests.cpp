@@ -180,8 +180,8 @@ TEST(UtilitySelectorTest, PicksTheOptionWithTheBestScore) {
     float health = 100.0F;
     float distance = 50.0F;
     UtilitySelector selector;
-    const std::size_t attack = selector.add({.name = "attack", .considerations = {{.name = "health", .input = [&health] { return health; }, .maximum = 100.0F}, {.name = "near", .input = [&distance] { return distance; }, .maximum = 200.0F, .curve = {.slope = -1.0F, .offset = 1.0F}}}});
-    const std::size_t flee = selector.add({.name = "flee", .considerations = {{.name = "danger", .input = [&health] { return health; }, .maximum = 100.0F, .curve = {.shape = ResponseCurve::Shape::Polynomial, .slope = -1.0F, .exponent = 2.0F, .offset = 1.0F}}}, .weight = 0.9F});
+    const std::size_t attack = selector.add({.name = "attack", .considerations = {{.name = "health", .input = [&health] { return health; }, .max = 100.0F}, {.name = "near", .input = [&distance] { return distance; }, .max = 200.0F, .curve = {.slope = -1.0F, .offset = 1.0F}}}});
+    const std::size_t flee = selector.add({.name = "flee", .considerations = {{.name = "danger", .input = [&health] { return health; }, .max = 100.0F, .curve = {.shape = ResponseCurve::Shape::Polynomial, .slope = -1.0F, .exponent = 2.0F, .offset = 1.0F}}}, .weight = 0.9F});
 
     const std::optional<UtilitySelector::Choice> healthy = selector.choose();
     ASSERT_TRUE(healthy.has_value());
@@ -211,7 +211,7 @@ TEST(UtilitySelectorTest, PicksTheOptionWithTheBestScore) {
     distance = 200.0F;
     EXPECT_FALSE(selector.choose().has_value());
     EXPECT_FALSE(selector.choose({.random = random, .tolerance = 0.5F}).has_value());
-    EXPECT_THROW(selector.add({.considerations = {{.input = [] { return 0.0F; }, .maximum = 0.0F}}}), std::invalid_argument);
+    EXPECT_THROW(selector.add({.considerations = {{.input = [] { return 0.0F; }, .max = 0.0F}}}), std::invalid_argument);
 }
 
 TEST(ResponseCurveTest, ShapesStayWithinZeroAndOne) {

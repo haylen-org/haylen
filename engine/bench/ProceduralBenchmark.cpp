@@ -30,11 +30,11 @@ class ProceduralBenchmark final {
         });
         BenchmarkTable::measure("Poisson disk 2048x2048, distance 16", 10, [] {
             math::Random random(2);
-            static_cast<void>(math::PoissonDisk2D::sample({.area = {0.0F, 0.0F, 2048.0F, 2048.0F}, .minimumDistance = 16.0F}, random));
+            static_cast<void>(math::PoissonDisk2D::sample({.area = {0.0F, 0.0F, 2048.0F, 2048.0F}, .minDistance = 16.0F}, random));
         });
         BenchmarkTable::measure("Poisson disk 2048x2048, distance 16 to 64", 10, [] {
             math::Random random(3);
-            math::PoissonDisk2D::Options options{.area = {0.0F, 0.0F, 2048.0F, 2048.0F}, .minimumDistance = 16.0F, .maximumDistance = 64.0F};
+            math::PoissonDisk2D::Options options{.area = {0.0F, 0.0F, 2048.0F, 2048.0F}, .minDistance = 16.0F, .maxDistance = 64.0F};
             options.distance = [](math::Vec2 point) { return 16.0F + point.x / 2048.0F * 48.0F; };
             static_cast<void>(math::PoissonDisk2D::sample(options, random));
         });

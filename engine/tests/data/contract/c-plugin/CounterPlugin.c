@@ -189,7 +189,7 @@ static HaylenResult counterRegister(CounterState* state, HaylenError* error) {
     level.marksCount = 2;
     level.unit = counterText("");
     level.range.header.type = HAYLEN_CORE_TYPES_RANGE_TYPE;
-    level.range.maximum = 10.0;
+    level.range.max = 10.0;
     level.defaultValue.kind = HAYLEN_VARIANT_NUMBER;
     level.defaultValue.value.number = 1.0;
     level.group = counterText("Gauge");

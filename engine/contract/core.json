@@ -925,12 +925,12 @@
           "documentation": "The values that a number property takes, which an editor offers as a slider. A range whose ends are both 0 is no range, and a step of 0 takes any value between the ends.",
           "fields": [
             {
-              "name": "minimum",
+              "name": "min",
               "type": "f64",
               "documentation": "The smallest value."
             },
             {
-              "name": "maximum",
+              "name": "max",
               "type": "f64",
               "documentation": "The largest value."
             },

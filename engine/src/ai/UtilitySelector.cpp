@@ -12,7 +12,7 @@ namespace haylen::ai {
 std::size_t UtilitySelector::add(Option option) {
     requireIdle();
     for (const Consideration& consideration : option.considerations) {
-        if (!consideration.input || consideration.minimum == consideration.maximum) {
+        if (!consideration.input || consideration.min == consideration.max) {
             throw std::invalid_argument("A consideration needs an input and a range with two different ends.");
         }
     }
@@ -30,7 +30,7 @@ void UtilitySelector::requireIdle() const {
 std::size_t UtilitySelector::addConsideration(std::size_t option, Consideration consideration) {
     requireIdle();
     Option& found = options.at(option);
-    if (!consideration.input || consideration.minimum == consideration.maximum) {
+    if (!consideration.input || consideration.min == consideration.max) {
         throw std::invalid_argument("A consideration needs an input and a range with two different ends.");
     }
 
@@ -47,7 +47,7 @@ float UtilitySelector::score(std::size_t index) const {
 
     float product = 1.0F;
     for (const Consideration& consideration : option.considerations) {
-        const float factor = consideration.curve.evaluate(math::Math::inverseLerp(consideration.minimum, consideration.maximum, consideration.input()));
+        const float factor = consideration.curve.evaluate(math::Math::inverseLerp(consideration.min, consideration.max, consideration.input()));
         if (factor <= 0.0F) {
             return 0.0F;
         }

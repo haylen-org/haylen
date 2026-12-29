@@ -72,10 +72,10 @@ std::vector<math::Vec2> Scatter2D::placeGrid(const Region2D& region, const Optio
 }
 
 std::vector<math::Vec2> Scatter2D::placePoisson(const Region2D& region, const Options& options, math::Random& random) {
-    math::PoissonDisk2D::Options poisson{.area = region.getBounds(), .minimumDistance = options.spacing, .attempts = options.attempts};
+    math::PoissonDisk2D::Options poisson{.area = region.getBounds(), .minDistance = options.spacing, .attempts = options.attempts};
     poisson.accept = [&](math::Vec2 point) { return region.contains(point) && !isExcluded(options, point); };
     if (options.densityMap) {
-        poisson.maximumDistance = options.maximumSpacing;
+        poisson.maxDistance = options.maximumSpacing;
         poisson.distance = [&](math::Vec2 point) { return math::Math::lerp(options.maximumSpacing, options.spacing, math::Math::saturate(options.densityMap(point))); };
     }
 

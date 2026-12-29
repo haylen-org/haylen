@@ -189,7 +189,7 @@ class GeneratorHashes3DTest : public ::testing::Test {
     static std::uint64_t hashPoissonPoints() {
         math::Random random(18);
         core::Fnv1a<std::uint64_t> hash;
-        for (const math::Vec3 point : math::PoissonDisk3D::sample({.volume = {.min = {-4.0F, 0.0F, -4.0F}, .max = {4.0F, 3.0F, 4.0F}}, .minimumDistance = 0.7F}, random)) {
+        for (const math::Vec3 point : math::PoissonDisk3D::sample({.volume = {.min = {-4.0F, 0.0F, -4.0F}, .max = {4.0F, 3.0F, 4.0F}}, .minDistance = 0.7F}, random)) {
             mix(hash, point);
         }
         return hash.getValue();

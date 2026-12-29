@@ -119,7 +119,7 @@ std::size_t UtilityBinding::readOption(lua_State* L, int index, const haylen::ai
     return option - 1;
 }
 
-// Builds a selector with `newUtilitySelector({{name, weight, considerations = {{name, input = function(context) end, minimum, maximum, curve}}}})`.
+// Builds a selector with `newUtilitySelector({{name, weight, considerations = {{name, input = function(context) end, min, max, curve}}}})`.
 int UtilityBinding::newSelector(lua_State* L) {
     luaL_checktype(L, 1, LUA_TTABLE);
     Scripted& self = lua::Userdata::emplace<Scripted>(L);
@@ -158,8 +158,8 @@ int UtilityBinding::newSelector(lua_State* L) {
             const lua::Options descriptionFields(L, description, {kConsiderationFields});
             haylen::ai::UtilitySelector::Consideration& consideration = option.considerations.emplace_back();
             descriptionFields.read("name", consideration.name);
-            descriptionFields.read("minimum", consideration.minimum);
-            descriptionFields.read("maximum", consideration.maximum);
+            descriptionFields.read("min", consideration.min);
+            descriptionFields.read("max", consideration.max);
             lua_getfield(L, description, "curve");
             consideration.curve = readCurve(L, -1);
             lua_pop(L, 1);

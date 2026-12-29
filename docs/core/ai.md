@@ -190,7 +190,7 @@ Time inside a tree is tree time, the sum of the `dt` of every tick. Waits, coold
 
 A utility selector picks the option that is worth the most right now. Each option, such as `eat`, `sleep` or `play`, lists its considerations. A consideration reads one input from the context, such as the hunger of a pet, and turns it into a factor from 0 to 1. The score of an option is the product of its factors, times its weight. So an option wins only when every fact that matters for it agrees.
 
-Each consideration first maps its input from its `minimum` and `maximum` to a value from 0 to 1. Then a [response curve](../lua-api/ai.md#response-curves) shapes that value. A straight line means the need grows evenly. A polynomial makes a need matter little at first and a lot near the end, as hunger does. A logistic curve makes a sharp switch around a threshold, as fear of low health does. Tuning the curves is most of the work of a utility AI, and it changes the character of an agent without touching its code.
+Each consideration first maps its input from its `min` and `max` to a value from 0 to 1. Then a [response curve](../lua-api/ai.md#response-curves) shapes that value. A straight line means the need grows evenly. A polynomial makes a need matter little at first and a lot near the end, as hunger does. A logistic curve makes a sharp switch around a threshold, as fear of low health does. Tuning the curves is most of the work of a utility AI, and it changes the character of an agent without touching its code.
 
 ```lua
 local ai = require('haylen.ai')
@@ -199,14 +199,14 @@ local pet = {hunger = 7, energy = 2, fun = 5}
 
 local mind = ai.newUtilitySelector({
     {name = 'eat', considerations = {
-        {name = 'hunger', input = function(p) return p.hunger end, maximum = 10, curve = {shape = 'polynomial', exponent = 2}},
+        {name = 'hunger', input = function(p) return p.hunger end, max = 10, curve = {shape = 'polynomial', exponent = 2}},
     }},
     {name = 'sleep', considerations = {
-        {name = 'tired', input = function(p) return p.energy end, minimum = 10, maximum = 0, curve = {shape = 'logistic', slope = 10, shift = 0.6}},
+        {name = 'tired', input = function(p) return p.energy end, min = 10, max = 0, curve = {shape = 'logistic', slope = 10, shift = 0.6}},
     }},
     {name = 'play', weight = 0.7, considerations = {
-        {name = 'bored', input = function(p) return p.fun end, minimum = 10, maximum = 0},
-        {name = 'awake', input = function(p) return p.energy end, maximum = 10},
+        {name = 'bored', input = function(p) return p.fun end, min = 10, max = 0},
+        {name = 'awake', input = function(p) return p.energy end, max = 10},
     }},
 })
 
@@ -214,7 +214,7 @@ local choice, score = mind:choose(pet)
 print(string.format('The pet chose to %s with a score of %.2f.', choice, score))
 ```
 
-A `minimum` above the `maximum` turns an input around, so a low energy maps near 1 for `sleep`. The score also corrects for the number of considerations, so an option with many facts does not lose only because it multiplies more factors.
+A `min` above the `max` turns an input around, so a low energy maps near 1 for `sleep`. The score also corrects for the number of considerations, so an option with many facts does not lose only because it multiplies more factors.
 
 The best option always wins by default, which can make agents predictable. Pass a [`Random`](../lua-api/math.md#random) to [`selector:choose`](../lua-api/ai.md#selectorchoosecontext-options) to pick among the options close to the best one instead, each with a chance that grows with its score. A seeded generator keeps that choice the same in every run, which helps replays and tests. The method [`selector:score`](../lua-api/ai.md#selectorscoreoption-context) gives the score of one option, which suits a debug readout that shows why an agent chose what it chose.
 
@@ -335,11 +335,11 @@ local function newSoldier(x, y)
 
     local combat = ai.newUtilitySelector({
         {name = 'shoot', considerations = {
-            {input = function(s) return s.ammo end, maximum = 6},
+            {input = function(s) return s.ammo end, max = 6},
         }},
         {name = 'retreat', considerations = {
-            {input = function(s) return danger:sample(s.x, s.y) end, maximum = 2},
-            {input = function(s) return s.health end, minimum = 100, maximum = 0},
+            {input = function(s) return danger:sample(s.x, s.y) end, max = 2},
+            {input = function(s) return s.health end, min = 100, max = 0},
         }},
     })
 

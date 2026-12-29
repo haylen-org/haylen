@@ -715,20 +715,20 @@ Returns random points spread evenly inside an area, as a list of `Vec2`. No two 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `area` | Rect | empty | The area to fill. An empty area gives no points. |
-| `minimumDistance` | number | `64` | The smallest distance between two points. A value of `0` or less gives no points. |
-| `maximumDistance` | number | `0` | The largest distance that a `distance` function may ask for. It must be at least `minimumDistance` when `distance` is set. |
-| `distance` | function | none | Called with each candidate `Vec2`, it returns the spacing wanted there, such as from a density map. The result is clamped between `minimumDistance` and `maximumDistance`, and two points stay at least the larger of their own spacings apart. |
+| `minDistance` | number | `64` | The smallest distance between two points. A value of `0` or less gives no points. |
+| `maxDistance` | number | `0` | The largest distance that a `distance` function may ask for. It must be at least `minDistance` when `distance` is set. |
+| `distance` | function | none | Called with each candidate `Vec2`, it returns the spacing wanted there, such as from a density map. The result is clamped between `minDistance` and `maxDistance`, and two points stay at least the larger of their own spacings apart. |
 | `attempts` | integer | `30` | The candidates tried around each point before it stops growing, from `1` to `1000`. More attempts fill the area more tightly. |
 | `random` | Random | none | The generator to draw from, which advances as it draws. |
 | `seed` | integer | `0` | The seed of a generator of its own, used when `random` is absent. |
-| `accept` | function | none | Called with each candidate `Vec2`, it keeps only the candidates for which it returns a true value. The points fill every part of the area that it accepts and that is at least `minimumDistance` wide, also parts far from each other, such as the two banks of a river. |
+| `accept` | function | none | Called with each candidate `Vec2`, it keeps only the candidates for which it returns a true value. The points fill every part of the area that it accepts and that is at least `minDistance` wide, also parts far from each other, such as the two banks of a river. |
 
 These errors come from wrong options:
 
 - An unknown key raises `Unknown option "<key>".`
 - A distance that is infinite or not a number raises `Poisson distances must be finite.`
 - An `area` with an edge that is infinite or not a number raises `Poisson sampling needs an area whose edges are finite.`
-- A `distance` function without a `maximumDistance` of at least `minimumDistance` raises `A varying Poisson distance needs a maximum distance of at least the minimum distance.`
+- A `distance` function without a `maxDistance` of at least `minDistance` raises `A varying Poisson distance needs a maximum distance of at least the minimum distance.`
 - An attempt count outside `1` to `1000` raises `Poisson sampling needs between 1 and 1000 attempts.`
 - A minimum distance so small that the sampling grid of the area would need more than 16777216 cells raises `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.`
 - An `accept` or a `distance` that is not a function raises `The option "<name>" must be a function, not <type>.`
@@ -741,7 +741,7 @@ local m = require('haylen.math')
 local lake = m.rect2d(600, 400, 300, 200)
 local trees = m.poissonDisk2d({
     area = {0, 0, 1920, 1080},
-    minimumDistance = 90,
+    minDistance = 90,
     seed = 12,
     accept = function(point)
         return not lake:contains(point)
@@ -757,8 +757,8 @@ local m = require('haylen.math')
 
 local woods = m.poissonDisk2d({
     area = {0, 0, 1920, 1080},
-    minimumDistance = 40,
-    maximumDistance = 160,
+    minDistance = 40,
+    maxDistance = 160,
     seed = 3,
     distance = function(point)
         return m.lerp(40, 160, point.x / 1920)
@@ -769,21 +769,21 @@ print(#woods)
 
 #### m.poissonDisk3d(options)
 
-Returns a list of `Vec3` points spread evenly through a box, no two closer than `minimumDistance`, such as trees, rocks or stars. The points come in a random order, and the same seed gives the same points. An empty box or a distance that is not above `0` gives an empty list. Attempts outside `1` to `1000` raise `Poisson sampling needs between 1 and 1000 attempts.`, a distance or a side of the box that is not finite raises `Poisson sampling in 3D needs a finite distance and a box whose sides are finite.`, and a distance so small that the sampling grid would need more than `16777216` cells raises `The minimum distance is too small for the box, whose sampling grid would need more than 16777216 cells.`. An `accept` that is not a function raises `The option "accept" must be a function, not <type>.`.
+Returns a list of `Vec3` points spread evenly through a box, no two closer than `minDistance`, such as trees, rocks or stars. The points come in a random order, and the same seed gives the same points. An empty box or a distance that is not above `0` gives an empty list. Attempts outside `1` to `1000` raise `Poisson sampling needs between 1 and 1000 attempts.`, a distance or a side of the box that is not finite raises `Poisson sampling in 3D needs a finite distance and a box whose sides are finite.`, and a distance so small that the sampling grid would need more than `16777216` cells raises `The minimum distance is too small for the box, whose sampling grid would need more than 16777216 cells.`. An `accept` that is not a function raises `The option "accept" must be a function, not <type>.`.
 
 | Option | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `volume` | `Box3D` | the point at the origin | The box that the points fill. |
-| `minimumDistance` | number | `1` | The smallest distance between two points. |
+| `minDistance` | number | `1` | The smallest distance between two points. |
 | `attempts` | integer | `30` | How many places each point tries for a neighbor before it gives up. |
 | `random` | `Random` | none | The generator that draws the points, in place of `seed`. |
 | `seed` | integer | `0` | The seed of the points when no `random` is given. |
-| `accept` | function | none | Receives each candidate `Vec3` and returns `false` to leave it out, such as points under the ground. The points fill every part of the box that it accepts and that is at least `minimumDistance` wide, also parts far from each other, such as two islands. |
+| `accept` | function | none | Receives each candidate `Vec3` and returns `false` to leave it out, such as points under the ground. The points fill every part of the box that it accepts and that is at least `minDistance` wide, also parts far from each other, such as two islands. |
 
 ```lua
 local m = require('haylen.math')
 
-local stars = m.poissonDisk3d({volume = m.box3d({-50, -50, -50}, {50, 50, 50}), minimumDistance = 8, seed = 3})
+local stars = m.poissonDisk3d({volume = m.box3d({-50, -50, -50}, {50, 50, 50}), minDistance = 8, seed = 3})
 print(#stars > 100) -- true
 ```
 
@@ -6684,7 +6684,7 @@ These messages come from the functions and methods of the module. Messages that 
 | `The buffer of "into" holds <size> floats, fewer than the <count> samples of the grid.` | The `into` buffer of a noise grid is too small. |
 | `Poisson distances must be finite.` | A distance of `m.poissonDisk2d` is infinite or not a number. |
 | `Poisson sampling needs an area whose edges are finite.` | The `area` of `m.poissonDisk2d` has an edge that is infinite or not a number. |
-| `A varying Poisson distance needs a maximum distance of at least the minimum distance.` | A `distance` function comes without a valid `maximumDistance`. |
+| `A varying Poisson distance needs a maximum distance of at least the minimum distance.` | A `distance` function comes without a valid `maxDistance`. |
 | `Poisson sampling needs between 1 and 1000 attempts.` | The `attempts` of `m.poissonDisk2d` are out of range. |
 | `The minimum distance is too small for the area, whose sampling grid would need more than 16777216 cells.` | The area of `m.poissonDisk2d` is too large for its distance. |
 | `The option "<name>" must be a function, not <type>.` | The `accept` or the `distance` of a Poisson sampling is another value. |

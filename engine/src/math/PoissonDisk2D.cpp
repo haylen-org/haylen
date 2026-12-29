@@ -93,13 +93,13 @@ class PoissonDisk2D::Grid final {
 
 std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) {
     std::vector<Vec2> samples;
-    if (options.area.isEmpty() || options.minimumDistance <= 0.0F) {
+    if (options.area.isEmpty() || options.minDistance <= 0.0F) {
         return samples;
     }
 
     const bool variable = static_cast<bool>(options.distance);
-    const float largest = variable ? options.maximumDistance : options.minimumDistance;
-    if (!std::isfinite(options.minimumDistance) || !std::isfinite(largest)) {
+    const float largest = variable ? options.maxDistance : options.minDistance;
+    if (!std::isfinite(options.minDistance) || !std::isfinite(largest)) {
         throw std::invalid_argument("Poisson distances must be finite.");
     }
 
@@ -107,7 +107,7 @@ std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) 
         throw std::invalid_argument("Poisson sampling needs an area whose edges are finite.");
     }
 
-    if (largest < options.minimumDistance) {
+    if (largest < options.minDistance) {
         throw std::invalid_argument("A varying Poisson distance needs a maximum distance of at least the minimum distance.");
     }
 
@@ -115,7 +115,7 @@ std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) 
         throw std::invalid_argument("Poisson sampling needs between 1 and 1000 attempts.");
     }
 
-    Grid grid(options.area, options.minimumDistance / std::sqrt(2.0F));
+    Grid grid(options.area, options.minDistance / std::sqrt(2.0F));
     const int reach = grid.reachOf(largest);
     std::vector<float> distances;
     std::vector<std::size_t> active;
@@ -126,7 +126,7 @@ std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) 
     };
     const auto distanceAt = [&](Vec2 point) {
         if (!variable) {
-            return options.minimumDistance;
+            return options.minDistance;
         }
 
         const float distance = options.distance(point);
@@ -134,7 +134,7 @@ std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) 
             throw std::invalid_argument("A Poisson distance function must return finite distances.");
         }
 
-        return std::clamp(distance, options.minimumDistance, largest);
+        return std::clamp(distance, options.minDistance, largest);
     };
     const auto addSample = [&](Vec2 point, float distance) {
         grid.insert(point, static_cast<int>(samples.size()));
@@ -187,12 +187,12 @@ std::vector<Vec2> PoissonDisk2D::sample(const Options& options, Random& random) 
     grow();
 
     // A part of the area that no sample can grow into, such as the far bank of a river, takes a sample of its own to grow from.
-    const int nearReach = grid.reachOf(options.minimumDistance * kGrowth);
+    const int nearReach = grid.reachOf(options.minDistance * kGrowth);
     const int farReach = grid.reachOf(largest * kGrowth);
     for (int row = 0; row < grid.getRows(); ++row) {
         for (int column = 0; column < grid.getColumns(); ++column) {
             const Vec2 center = grid.pointIn(column, row, {0.5F, 0.5F});
-            if (!grid.isFarEnough(center, options.minimumDistance, nearReach, samples, distances, kGrowth) || !accepted(center)) {
+            if (!grid.isFarEnough(center, options.minDistance, nearReach, samples, distances, kGrowth) || !accepted(center)) {
                 continue;
             }
 

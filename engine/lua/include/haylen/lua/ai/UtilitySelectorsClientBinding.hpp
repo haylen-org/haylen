@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `df6920b06200de18ad2f4dc72cb40c111805599e1cef137c477773dc56ad18ac`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `e49469c693bb47707ce19e688ffca9ccd7eb4febbb0db51ac7522f8fb914423a`.
 #pragma once
 
 #include <array>
@@ -152,8 +152,8 @@ class UtilitySelectorsClientBinding final {
         const int table = lua_absindex(L, index);
         haylen::ai::UtilitySelectorsClient::Consideration result;
         haylen::lua::ContractValues::readField(L, table, "name", [&] { result.name = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
-        haylen::lua::ContractValues::readField(L, table, "minimum", [&] { result.minimum = haylen::lua::Stack::read<float>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maximum", [&] { result.maximum = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "min", [&] { result.min = haylen::lua::Stack::read<float>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "max", [&] { result.max = haylen::lua::Stack::read<float>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "shape", [&] { result.shape = storage.keepText(haylen::lua::Stack::read<std::string_view>(L, -1)); });
         haylen::lua::ContractValues::readField(L, table, "curve", [&] { result.curve = readAiCurveShapeCurve(L, -1); });
         return result;

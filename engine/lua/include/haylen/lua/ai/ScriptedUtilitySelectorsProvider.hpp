@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `1380a06711847ab1e47365626b6886300df00100d2fc4acfcb91e5f480e89f59`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b7335433c21d8a37cad5ed24de35c9c16c31559f111e05fb1e8d1f3257a795fc`.
 #pragma once
 
 #include <lua.hpp>
@@ -133,10 +133,10 @@ class ScriptedUtilitySelectorsProvider final : public haylen::ai::UtilitySelecto
         lua_createtable(L, 0, 5);
         haylen::lua::Stack::push(L, value.name);
         lua_setfield(L, -2, "name");
-        haylen::lua::Stack::push(L, value.minimum);
-        lua_setfield(L, -2, "minimum");
-        haylen::lua::Stack::push(L, value.maximum);
-        lua_setfield(L, -2, "maximum");
+        haylen::lua::Stack::push(L, value.min);
+        lua_setfield(L, -2, "min");
+        haylen::lua::Stack::push(L, value.max);
+        lua_setfield(L, -2, "max");
         haylen::lua::Stack::push(L, value.shape);
         lua_setfield(L, -2, "shape");
         pushAiCurveShapeCurve(L, value.curve);

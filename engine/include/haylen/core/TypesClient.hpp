@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3a527bd8dac7bfe7b97fd097be397907395f1806f9befa462f76420e3a1f8af0`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `3a5df922ec9ff3caacef4f8e6c13a71a5e1f11f3406441ff1dd6425408be15f1`.
 #pragma once
 
 #include <array>
@@ -61,8 +61,8 @@ class TypesClient final {
         static constexpr std::uint64_t kType = HAYLEN_CORE_TYPES_RANGE_TYPE;
         static constexpr std::string_view kTypeName = "haylen.core.Types.Range";
 
-        double minimum{};
-        double maximum{};
+        double min{};
+        double max{};
         double step{};
         const HaylenStruct* next = nullptr;
 
@@ -70,15 +70,15 @@ class TypesClient final {
             HaylenCoreTypesRange result{};
             result.header.type = kType;
             result.header.next = value.next;
-            result.minimum = value.minimum;
-            result.maximum = value.maximum;
+            result.min = value.min;
+            result.max = value.max;
             result.step = value.step;
             return result;
         }
         [[nodiscard]] static Range fromC(const HaylenCoreTypesRange& value) noexcept {
             Range result;
-            result.minimum = value.minimum;
-            result.maximum = value.maximum;
+            result.min = value.min;
+            result.max = value.max;
             result.step = value.step;
             result.next = value.header.next;
             return result;

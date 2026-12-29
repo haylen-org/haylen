@@ -185,7 +185,7 @@ TEST_F(Noise3DTest, SpreadsRandomPointsInSpheresConesAndBoxes) {
 
 // Poisson points keep their distance, fill the box and repeat for the same seed.
 TEST_F(Noise3DTest, SpreadsPoissonPointsThroughABox) {
-    const PoissonDisk3D::Options options{.volume = {{0.0F, 0.0F, 0.0F}, {10.0F, 10.0F, 10.0F}}, .minimumDistance = 1.5F};
+    const PoissonDisk3D::Options options{.volume = {{0.0F, 0.0F, 0.0F}, {10.0F, 10.0F, 10.0F}}, .minDistance = 1.5F};
     Random random(4);
     const std::vector<Vec3> points = PoissonDisk3D::sample(options, random);
     ASSERT_GT(points.size(), 150U);
@@ -200,16 +200,16 @@ TEST_F(Noise3DTest, SpreadsPoissonPointsThroughABox) {
     EXPECT_EQ(PoissonDisk3D::sample(options, again), points);
 
     Random kept(4);
-    const std::vector<Vec3> upper = PoissonDisk3D::sample({.volume = options.volume, .minimumDistance = 1.5F, .accept = [](Vec3 point) { return point.y > 5.0F; }}, kept);
+    const std::vector<Vec3> upper = PoissonDisk3D::sample({.volume = options.volume, .minDistance = 1.5F, .accept = [](Vec3 point) { return point.y > 5.0F; }}, kept);
     ASSERT_FALSE(upper.empty());
     for (const Vec3 point : upper) {
         EXPECT_GT(point.y, 5.0F);
     }
 
-    EXPECT_TRUE(PoissonDisk3D::sample({.volume = {{1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 0.0F}}, .minimumDistance = 1.0F}, random).empty());
-    EXPECT_EQ(PoissonDisk3D::sample({.volume = {}, .minimumDistance = 1.0F}, random), (std::vector<Vec3>{Vec3{}}));
-    EXPECT_THROW(static_cast<void>(PoissonDisk3D::sample({.volume = options.volume, .minimumDistance = 1e-4F}, random)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(PoissonDisk3D::sample({.volume = options.volume, .minimumDistance = 1.0F, .attempts = 0}, random)), std::invalid_argument);
+    EXPECT_TRUE(PoissonDisk3D::sample({.volume = {{1.0F, 1.0F, 1.0F}, {0.0F, 0.0F, 0.0F}}, .minDistance = 1.0F}, random).empty());
+    EXPECT_EQ(PoissonDisk3D::sample({.volume = {}, .minDistance = 1.0F}, random), (std::vector<Vec3>{Vec3{}}));
+    EXPECT_THROW(static_cast<void>(PoissonDisk3D::sample({.volume = options.volume, .minDistance = 1e-4F}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk3D::sample({.volume = options.volume, .minDistance = 1.0F, .attempts = 0}, random)), std::invalid_argument);
 }
 
 // Two islands far apart both take points, also in a box without height, whichever of them the first point falls on.
@@ -217,7 +217,7 @@ TEST_F(Noise3DTest, FillsEveryPartOfABoxThatPoissonPointsFindSplit) {
     for (const float height : {0.0F, 6.0F}) {
         for (std::uint64_t seed = 0; seed < 10; ++seed) {
             Random random(seed);
-            const std::vector<Vec3> points = PoissonDisk3D::sample({.volume = {{0.0F, 0.0F, 0.0F}, {60.0F, height, 20.0F}}, .minimumDistance = 2.0F, .accept = [](Vec3 point) { return point.x < 20.0F || point.x > 40.0F; }}, random);
+            const std::vector<Vec3> points = PoissonDisk3D::sample({.volume = {{0.0F, 0.0F, 0.0F}, {60.0F, height, 20.0F}}, .minDistance = 2.0F, .accept = [](Vec3 point) { return point.x < 20.0F || point.x > 40.0F; }}, random);
             const auto left = std::ranges::count_if(points, [](Vec3 point) { return point.x < 20.0F; });
             EXPECT_GT(left, 15) << "The seed is " << seed << " and the height " << height << ".";
             EXPECT_GT(std::ssize(points) - left, 15) << "The seed is " << seed << " and the height " << height << ".";

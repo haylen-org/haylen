@@ -219,7 +219,7 @@ A plugin of any language registers its types through the service `haylen.core.Ty
 
 ```cpp
 const std::array marks{static_cast<std::uint32_t>(haylen::core::TypesClient::Mark::Inspect), static_cast<std::uint32_t>(haylen::core::TypesClient::Mark::Animate)};
-const std::array properties{haylen::core::TypesClient::Property::toC({.name = "zoom", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadWrite, .marks = marks, .unit = "", .range = {.minimum = 1.0, .maximum = 20.0, .step = 0.0, .next = nullptr}, .defaultValue = haylen::core::Variant::fromNumber(4.0), .group = "View", .hint = "How close the map shows its tiles.", .next = nullptr})};
+const std::array properties{haylen::core::TypesClient::Property::toC({.name = "zoom", .kind = haylen::core::TypesClient::Kind::Number, .access = haylen::core::TypesClient::Access::ReadWrite, .marks = marks, .unit = "", .range = {.min = 1.0, .max = 20.0, .step = 0.0, .next = nullptr}, .defaultValue = haylen::core::Variant::fromNumber(4.0), .group = "View", .hint = "How close the map shows its tiles.", .next = nullptr})};
 const std::uint32_t mapView = types.add({.name = "maps.MapView", .category = haylen::core::TypesClient::Category::Object, .properties = properties, .methods = {}, .next = nullptr}, accessors);
 
 // Any plugin reads a property of any registered type by its id, found once.

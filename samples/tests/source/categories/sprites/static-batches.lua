@@ -82,7 +82,7 @@ end
 function StaticBatches:plant(kindAt)
     local size = StaticBatches.tile
     local area = {size, size, (StaticBatches.columns - 2) * size, (StaticBatches.rows - 2) * size}
-    local points = m.poissonDisk2d({area = area, minimumDistance = 150, seed = 6, accept = function(point)
+    local points = m.poissonDisk2d({area = area, minDistance = 150, seed = 6, accept = function(point)
         local column, row = math.floor(point.x / size), math.floor(point.y / size)
         for dy = 0, 1 do
             for dx = 0, 1 do
@@ -107,7 +107,7 @@ function StaticBatches:sky()
     local texture = assets.texture('tiled/images/clouds.png', {filter = 'linear'})
     local clouds, shadows = graphics2d.newSpriteBatch(texture), graphics2d.newSpriteBatch(texture)
     local mapWidth, mapHeight = StaticBatches.columns * StaticBatches.tile, StaticBatches.rows * StaticBatches.tile
-    local points = m.poissonDisk2d({area = {0, -300, mapWidth, mapHeight * 1.6}, minimumDistance = 700, seed = 4})
+    local points = m.poissonDisk2d({area = {0, -300, mapWidth, mapHeight * 1.6}, minDistance = 700, seed = 4})
     for copy = -1, 1 do
         for index, point in ipairs(points) do
             local scale = 1.6 + (index % 4) * 0.35

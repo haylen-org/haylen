@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `1324161131778d9f55b3297023f603b167d4b257046dfc12b72717c2f8158fce`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `accf0b6c410d5a4c042d75c7e839d676ad6fb36992c7f04896dba7127af3b19a`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -146,12 +146,12 @@ typedef struct HaylenAiUtilitySelectorsOptions {
 // The id of the type of `HaylenAiUtilitySelectorsOptions`, the hash of `haylen.ai.UtilitySelectors.Options`.
 static const uint64_t HAYLEN_AI_UTILITY_SELECTORS_OPTIONS_TYPE = 0x817DC5E70068857CULL;
 
-// A consideration of an option, whose input runs from `minimum` to `maximum` before its curve.
+// A consideration of an option, whose input runs from `min` to `max` before its curve.
 typedef struct HaylenAiUtilitySelectorsConsideration {
     HaylenStruct header;
     HaylenString name;
-    float minimum;
-    float maximum;
+    float min;
+    float max;
     HaylenString shape;
     HaylenAiCurveShapeCurve curve;
 } HaylenAiUtilitySelectorsConsideration;

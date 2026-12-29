@@ -400,7 +400,7 @@ for index = 1, 20 do
     sparks[index] = random:inCone(m.up(), m.radians(25)) * random:range(4, 8)
 end
 
-local rocks = m.poissonDisk3d({volume = m.box3d({0, 0, 0}, {40, 2, 40}), minimumDistance = 5, random = random})
+local rocks = m.poissonDisk3d({volume = m.box3d({0, 0, 0}, {40, 2, 40}), minDistance = 5, random = random})
 print(#sparks, #rocks > 0)
 ```
 

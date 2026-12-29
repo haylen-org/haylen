@@ -16,8 +16,8 @@ class PoissonDisk2D final {
     // A distance function makes the spacing vary over the area, such as from a density or noise map. Its results are clamped between the minimum and maximum distances, and two points stay at least the larger of their own distances apart.
     struct Options {
         Rect2D area{};
-        float minimumDistance = 64.0F;
-        float maximumDistance = 0.0F;
+        float minDistance = 64.0F;
+        float maxDistance = 0.0F;
         int attempts = 30;
         std::function<bool(Vec2)> accept{};
         std::function<float(Vec2)> distance{};

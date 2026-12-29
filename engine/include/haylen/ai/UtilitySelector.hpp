@@ -17,12 +17,12 @@ namespace haylen::ai {
 // Utility AI: scores each option by the product of its considerations and picks the best one, such as attacking when the enemy is close and healthy or fleeing when health runs low.
 class UtilitySelector final {
   public:
-    // The input is mapped from `minimum` and `maximum` to 0 and 1 before the curve.
+    // The input is mapped from `min` and `max` to 0 and 1 before the curve.
     struct Consideration {
         std::string name{};
         std::function<float()> input;
-        float minimum = 0.0F;
-        float maximum = 1.0F;
+        float min = 0.0F;
+        float max = 1.0F;
         ResponseCurve curve{};
     };
 

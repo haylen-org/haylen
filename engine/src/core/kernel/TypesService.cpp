@@ -241,8 +241,8 @@ TypeDescriptor::Property TypesService::makeProperty(const TypesClient::Property&
         options.flags.asset = options.flags.asset || mark == static_cast<std::uint32_t>(TypesClient::Mark::Asset);
     }
 
-    if (property.range.minimum != 0.0 || property.range.maximum != 0.0) {
-        options.range = TypeDescriptor::Range{.min = property.range.minimum, .max = property.range.maximum, .step = property.range.step};
+    if (property.range.min != 0.0 || property.range.max != 0.0) {
+        options.range = TypeDescriptor::Range{.min = property.range.min, .max = property.range.max, .step = property.range.step};
     }
 
     const Accessor& context = accessors.emplace_back(place);
@@ -267,7 +267,7 @@ HaylenCoreTypesPropertyDescription TypesService::describeProperty(const TypeDesc
 
     TypesClient::Property declared{.name = property.getName(), .kind = toContract(property.getKind()), .access = property.isReadOnly() ? TypesClient::Access::ReadOnly : TypesClient::Access::ReadWrite, .marks = lists.marks, .unit = property.getUnit(), .range = {}, .defaultValue = {}, .group = property.getGroup(), .hint = property.getHint()};
     if (property.getRange().has_value()) {
-        declared.range = {.minimum = property.getRange()->min, .maximum = property.getRange()->max, .step = property.getRange()->step};
+        declared.range = {.min = property.getRange()->min, .max = property.getRange()->max, .step = property.getRange()->step};
     }
 
     const TypeDescriptor* object = property.getObjectType() == nullptr ? nullptr : types.find(*property.getObjectType());

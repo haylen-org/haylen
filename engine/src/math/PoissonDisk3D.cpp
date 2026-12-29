@@ -16,7 +16,7 @@ class PoissonDisk3D::Grid final {
   public:
     using Cell = std::array<int, 3>;
 
-    Grid(const Box3D& volume, float minimumDistance) : box(volume), distance(minimumDistance), side(minimumDistance / std::sqrt(3.0F)) {
+    Grid(const Box3D& volume, float minDistance) : box(volume), distance(minDistance), side(minDistance / std::sqrt(3.0F)) {
         const Vec3 size = box.getSize();
         const std::array<double, 3> counts{countCells(size.x), countCells(size.y), countCells(size.z)};
         if (counts[0] * counts[1] * counts[2] > kMaxCells) {
@@ -115,7 +115,7 @@ class PoissonDisk3D::Grid final {
 std::vector<Vec3> PoissonDisk3D::sample(const Options& options, Random& random) {
     std::vector<Vec3> samples;
     const Box3D& volume = options.volume;
-    if (!std::isfinite(options.minimumDistance) || !volume.min.isFinite() || !volume.max.isFinite()) {
+    if (!std::isfinite(options.minDistance) || !volume.min.isFinite() || !volume.max.isFinite()) {
         throw std::invalid_argument("Poisson sampling in 3D needs a finite distance and a box whose sides are finite.");
     }
 
@@ -123,11 +123,11 @@ std::vector<Vec3> PoissonDisk3D::sample(const Options& options, Random& random) 
         throw std::invalid_argument("Poisson sampling needs between 1 and 1000 attempts.");
     }
 
-    if (volume.isEmpty() || options.minimumDistance <= 0.0F) {
+    if (volume.isEmpty() || options.minDistance <= 0.0F) {
         return samples;
     }
 
-    Grid grid(volume, options.minimumDistance);
+    Grid grid(volume, options.minDistance);
     std::vector<std::size_t> active;
 
     // clang-format off
@@ -147,7 +147,7 @@ std::vector<Vec3> PoissonDisk3D::sample(const Options& options, Random& random) 
             const Vec3 origin = samples[active[slot]];
             bool placed = false;
             for (int attempt = 0; attempt < options.attempts; ++attempt) {
-                const float radius = options.minimumDistance * Math::pow(random.range(1.0F, kGrowth * kGrowth * kGrowth), 1.0F / 3.0F);
+                const float radius = options.minDistance * Math::pow(random.range(1.0F, kGrowth * kGrowth * kGrowth), 1.0F / 3.0F);
                 const Vec3 candidate = origin + random.onSphere(radius);
                 if (accepted(candidate) && grid.isFarEnough(candidate, samples)) {
                     addSample(candidate);

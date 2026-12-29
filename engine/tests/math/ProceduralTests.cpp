@@ -270,7 +270,7 @@ TEST(PoissonDiskTest, RefusesAnAreaWithEdgesThatAreNotFinite) {
 
     for (const Rect2D area : {Rect2D{-infinity, 0.0F, 100.0F, 100.0F}, Rect2D{0.0F, 0.0F, 100.0F, std::numeric_limits<float>::quiet_NaN()}}) {
         try {
-            static_cast<void>(PoissonDisk2D::sample({.area = area, .minimumDistance = 10.0F}, random));
+            static_cast<void>(PoissonDisk2D::sample({.area = area, .minDistance = 10.0F}, random));
             ADD_FAILURE() << "An area without finite edges must be refused.";
         } catch (const std::invalid_argument& error) {
             EXPECT_STREQ(error.what(), "Poisson sampling needs an area whose edges are finite.");
@@ -282,7 +282,7 @@ TEST(PoissonDiskTest, KeepsMinimumDistanceAndPredicate) {
     Random random(5);
     const PoissonDisk2D::Options options{
         .area = Rect2D{0.0F, 0.0F, 500.0F, 300.0F},
-        .minimumDistance = 40.0F,
+        .minDistance = 40.0F,
         .accept = [](Vec2 point) { return point.x < 400.0F; },
     };
     const std::vector<Vec2> points = PoissonDisk2D::sample(options, random);
@@ -304,13 +304,13 @@ TEST(PoissonDiskTest, FillsEveryPartOfAnAreaThatIsSplit) {
     for (std::uint64_t seed = 0; seed < 20; ++seed) {
         // A river far wider than the growth of a point keeps the two banks apart.
         Random random(seed);
-        const std::vector<Vec2> banks = PoissonDisk2D::sample({.area = area, .minimumDistance = 20.0F, .accept = [](Vec2 point) { return point.x < 200.0F || point.x > 400.0F; }}, random);
+        const std::vector<Vec2> banks = PoissonDisk2D::sample({.area = area, .minDistance = 20.0F, .accept = [](Vec2 point) { return point.x < 200.0F || point.x > 400.0F; }}, random);
         const auto left = std::ranges::count_if(banks, [](Vec2 point) { return point.x < 200.0F; });
         EXPECT_GT(left, 60);
         EXPECT_GT(static_cast<std::ptrdiff_t>(banks.size()) - left, 60);
 
         // A small clearing of a large area takes points whatever the first tries hit.
-        const std::vector<Vec2> clearing = PoissonDisk2D::sample({.area = area, .minimumDistance = 10.0F, .accept = [](Vec2 point) { return Vec2::distance(point, {500.0F, 80.0F}) < 15.0F; }}, random);
+        const std::vector<Vec2> clearing = PoissonDisk2D::sample({.area = area, .minDistance = 10.0F, .accept = [](Vec2 point) { return Vec2::distance(point, {500.0F, 80.0F}) < 15.0F; }}, random);
         EXPECT_GE(clearing.size(), 2U);
 
         for (std::size_t first = 0; first < banks.size(); ++first) {
@@ -324,11 +324,11 @@ TEST(PoissonDiskTest, FillsEveryPartOfAnAreaThatIsSplit) {
 TEST(PoissonDiskTest, RejectsDegenerateInput) {
     Random random(5);
     EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{}}, random).empty());
-    EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 10.0F, 10.0F}, .minimumDistance = 0.0F}, random).empty());
+    EXPECT_TRUE(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 10.0F, 10.0F}, .minDistance = 0.0F}, random).empty());
 
     const PoissonDisk2D::Options nothingAccepted{.area = Rect2D{0.0F, 0.0F, 10.0F, 10.0F}, .accept = [](Vec2) { return false; }};
     EXPECT_TRUE(PoissonDisk2D::sample(nothingAccepted, random).empty());
-    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 2000.0F, 2000.0F}, .minimumDistance = 0.01F}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = Rect2D{0.0F, 0.0F, 2000.0F, 2000.0F}, .minDistance = 0.01F}, random)), std::invalid_argument);
 }
 
 TEST(PoissonDiskTest, BoundsHugeDistancesAndRejectsOnesThatAreNotFinite) {
@@ -337,7 +337,7 @@ TEST(PoissonDiskTest, BoundsHugeDistancesAndRejectsOnesThatAreNotFinite) {
 
     // The largest distances reach far beyond any `int` number of cells, and the search stays within the grid.
     for (const float maximum : {1e30F, std::numeric_limits<float>::max()}) {
-        const std::vector<Vec2> points = PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = maximum, .distance = [](Vec2) { return 10.0F; }}, random);
+        const std::vector<Vec2> points = PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minDistance = 10.0F, .maxDistance = maximum, .distance = [](Vec2) { return 10.0F; }}, random);
         ASSERT_GT(points.size(), 10U);
 
         for (std::size_t first = 0; first < points.size(); ++first) {
@@ -348,8 +348,8 @@ TEST(PoissonDiskTest, BoundsHugeDistancesAndRejectsOnesThatAreNotFinite) {
     }
 
     const float infinity = std::numeric_limits<float>::infinity();
-    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = infinity, .distance = [](Vec2) { return 10.0F; }}, random)), std::invalid_argument);
-    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minimumDistance = 10.0F, .maximumDistance = 20.0F, .distance = [](Vec2) { return std::numeric_limits<float>::quiet_NaN(); }}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minDistance = 10.0F, .maxDistance = infinity, .distance = [](Vec2) { return 10.0F; }}, random)), std::invalid_argument);
+    EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(PoissonDisk2D::Options{.area = area, .minDistance = 10.0F, .maxDistance = 20.0F, .distance = [](Vec2) { return std::numeric_limits<float>::quiet_NaN(); }}, random)), std::invalid_argument);
 }
 
 TEST(NoiseTest, CellularMeasuresTheDistanceToFeaturePoints) {
@@ -390,7 +390,7 @@ TEST(NoiseTest, WarpMovesPointsWithinTheAmplitude) {
 
 TEST(PoissonDiskTest, VariesTheSpacingWithADistanceMap) {
     Random random(21);
-    PoissonDisk2D::Options options{.area = {0.0F, 0.0F, 400.0F, 200.0F}, .minimumDistance = 10.0F, .maximumDistance = 30.0F};
+    PoissonDisk2D::Options options{.area = {0.0F, 0.0F, 400.0F, 200.0F}, .minDistance = 10.0F, .maxDistance = 30.0F};
     // Points crowd on the left, where the map asks for the minimum distance, and spread out to the right.
     options.distance = [](Vec2 point) { return point.x < 200.0F ? 10.0F : 30.0F; };
     const std::vector<Vec2> points = PoissonDisk2D::sample(options, random);
@@ -407,7 +407,7 @@ TEST(PoissonDiskTest, VariesTheSpacingWithADistanceMap) {
 
     EXPECT_GT(left, (points.size() - left) * 4);
 
-    options.maximumDistance = 5.0F;
+    options.maxDistance = 5.0F;
     EXPECT_THROW(static_cast<void>(PoissonDisk2D::sample(options, random)), std::invalid_argument);
 }
 

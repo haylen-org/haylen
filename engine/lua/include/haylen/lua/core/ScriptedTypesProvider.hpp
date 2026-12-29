@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `68c023a134d0cf88aa9ee67413580b8c56634d07b4c163d71cb2ab3b0885c2dc`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `c8e78e17630f0c4a85484998e22cb211f94cbced9fc2fe90d919e4d7d558c989`.
 #pragma once
 
 #include <cstddef>
@@ -214,10 +214,10 @@ class ScriptedTypesProvider final : public haylen::core::TypesProvider, public h
 
     static void pushCoreTypesRange(lua_State* L, const haylen::core::TypesClient::Range& value) {
         lua_createtable(L, 0, 3);
-        haylen::lua::Stack::push(L, value.minimum);
-        lua_setfield(L, -2, "minimum");
-        haylen::lua::Stack::push(L, value.maximum);
-        lua_setfield(L, -2, "maximum");
+        haylen::lua::Stack::push(L, value.min);
+        lua_setfield(L, -2, "min");
+        haylen::lua::Stack::push(L, value.max);
+        lua_setfield(L, -2, "max");
         haylen::lua::Stack::push(L, value.step);
         lua_setfield(L, -2, "step");
     }
@@ -337,8 +337,8 @@ class ScriptedTypesProvider final : public haylen::core::TypesProvider, public h
         haylen::lua::ValueCheck::requireType(L, index, LUA_TTABLE);
         const int table = lua_absindex(L, index);
         haylen::core::TypesClient::Range result;
-        haylen::lua::ContractValues::readField(L, table, "minimum", [&] { result.minimum = haylen::lua::Stack::read<double>(L, -1); });
-        haylen::lua::ContractValues::readField(L, table, "maximum", [&] { result.maximum = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "min", [&] { result.min = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "max", [&] { result.max = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "step", [&] { result.step = haylen::lua::Stack::read<double>(L, -1); });
         return result;
     }

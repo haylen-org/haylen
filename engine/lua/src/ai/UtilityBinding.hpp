@@ -30,7 +30,7 @@ class UtilityBinding final {
     class CallerScope;
 
     static constexpr std::array<std::string_view, 3> kOptionFields{"name", "weight", "considerations"};
-    static constexpr std::array<std::string_view, 5> kConsiderationFields{"name", "input", "minimum", "maximum", "curve"};
+    static constexpr std::array<std::string_view, 5> kConsiderationFields{"name", "input", "min", "max", "curve"};
     static constexpr std::array<std::string_view, 2> kChoiceFields{"random", "tolerance"};
     static constexpr std::array<std::string_view, 5> kCurveFields{"shape", "slope", "exponent", "shift", "offset"};
 

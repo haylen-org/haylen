@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 556 of the contract.
+The engine follows version 557 of the contract.
 
 ## The context ai
 
@@ -312,13 +312,13 @@ How a selector chooses.
 
 #### The struct `UtilitySelectors.Consideration` of ai
 
-A consideration of an option, whose input runs from `minimum` to `maximum` before its curve.
+A consideration of an option, whose input runs from `min` to `max` before its curve.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `name` | `string` | The name of the consideration, such as `distance`. |
-| `minimum` | `f32` | The input that maps to 0. |
-| `maximum` | `f32` | The input that maps to 1, which differs from the minimum. |
+| `min` | `f32` | The input that maps to 0. |
+| `max` | `f32` | The input that maps to 1, which differs from the minimum. |
 | `shape` | `string` | The shape of the curve, `linear`, `polynomial`, `logistic`, `logit` or `normal`, or the name of a shape of `haylen.ai.CurveShapes`. |
 | `curve` | `struct<CurveShape.Curve>` | The numbers of the curve. |
 
@@ -3321,8 +3321,8 @@ The values that a number property takes, which an editor offers as a slider. A r
 
 | Field | Type | Description |
 | --- | --- | --- |
-| `minimum` | `f64` | The smallest value. |
-| `maximum` | `f64` | The largest value. |
+| `min` | `f64` | The smallest value. |
+| `max` | `f64` | The largest value. |
 | `step` | `f64` | The step between two values. |
 
 #### The struct `Types.Property` of core

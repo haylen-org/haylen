@@ -150,7 +150,7 @@ TEST_F(GeometryTest, CellularWarpAndVaryingPoisson) {
 
     // clang-format off
     fixture.runLua(R"(
-        points = m.poissonDisk2d({area = {0, 0, 200, 100}, minimumDistance = 5, maximumDistance = 20, seed = 2, distance = function(point) return point.x < 100 and 5 or 20 end})
+        points = m.poissonDisk2d({area = {0, 0, 200, 100}, minDistance = 5, maxDistance = 20, seed = 2, distance = function(point) return point.x < 100 and 5 or 20 end})
         left = 0
         for _, point in ipairs(points) do
             if point.x < 100 then left = left + 1 end
@@ -158,8 +158,8 @@ TEST_F(GeometryTest, CellularWarpAndVaryingPoisson) {
     )");
     // clang-format on
     EXPECT_EQ(lua("return tostring(left > (#points - left) * 4)"), "true");
-    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 10, 10}, minimumDistance = 5, distance = 30})").find("The option \"distance\" must be a function, not number."), std::string::npos);
-    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 10, 10}, minimumDistance = 5, maximumDistance = 1, distance = function() return 5 end})").find("maximum distance"), std::string::npos);
+    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 10, 10}, minDistance = 5, distance = 30})").find("The option \"distance\" must be a function, not number."), std::string::npos);
+    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 10, 10}, minDistance = 5, maxDistance = 1, distance = function() return 5 end})").find("maximum distance"), std::string::npos);
 }
 
 } // namespace haylen::lua::math

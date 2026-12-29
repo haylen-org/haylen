@@ -744,11 +744,11 @@
         },
         {
           "name": "Consideration",
-          "documentation": "A consideration of an option, whose input runs from `minimum` to `maximum` before its curve.",
+          "documentation": "A consideration of an option, whose input runs from `min` to `max` before its curve.",
           "fields": [
             {"name": "name", "type": "string", "documentation": "The name of the consideration, such as `distance`."},
-            {"name": "minimum", "type": "f32", "documentation": "The input that maps to 0."},
-            {"name": "maximum", "type": "f32", "documentation": "The input that maps to 1, which differs from the minimum."},
+            {"name": "min", "type": "f32", "documentation": "The input that maps to 0."},
+            {"name": "max", "type": "f32", "documentation": "The input that maps to 1, which differs from the minimum."},
             {"name": "shape", "type": "string", "documentation": "The shape of the curve, `linear`, `polynomial`, `logistic`, `logit` or `normal`, or the name of a shape of `haylen.ai.CurveShapes`."},
             {"name": "curve", "type": "struct<CurveShape.Curve>", "documentation": "The numbers of the curve."}
           ]

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `d0304c297939d2142e9eed09f2563bea2b4b2e998f2e4f73f5408ae684243ece`.
+// The command "haylen engine contract" generates this file from `engine/contract/ai.json`, and the digest of the rest of the file is `f8b8e0f73ef0a9dca555e4ede9cb6c821568b72b6cf8f667c6efa107f79c2ca4`.
 #pragma once
 
 #include <cstdint>
@@ -41,14 +41,14 @@ class UtilitySelectorsClient final {
         }
     };
 
-    // A consideration of an option, whose input runs from `minimum` to `maximum` before its curve.
+    // A consideration of an option, whose input runs from `min` to `max` before its curve.
     struct Consideration {
         static constexpr std::uint64_t kType = HAYLEN_AI_UTILITY_SELECTORS_CONSIDERATION_TYPE;
         static constexpr std::string_view kTypeName = "haylen.ai.UtilitySelectors.Consideration";
 
         std::string_view name{};
-        float minimum{};
-        float maximum{};
+        float min{};
+        float max{};
         std::string_view shape{};
         CurveShapeClient::Curve curve{};
         const HaylenStruct* next = nullptr;
@@ -58,8 +58,8 @@ class UtilitySelectorsClient final {
             result.header.type = kType;
             result.header.next = value.next;
             result.name = haylen::core::ContractValues::toC(value.name);
-            result.minimum = value.minimum;
-            result.maximum = value.maximum;
+            result.min = value.min;
+            result.max = value.max;
             result.shape = haylen::core::ContractValues::toC(value.shape);
             result.curve = CurveShapeClient::Curve::toC(value.curve);
             return result;
@@ -67,8 +67,8 @@ class UtilitySelectorsClient final {
         [[nodiscard]] static Consideration fromC(const HaylenAiUtilitySelectorsConsideration& value) noexcept {
             Consideration result;
             result.name = haylen::core::ContractValues::fromC(value.name);
-            result.minimum = value.minimum;
-            result.maximum = value.maximum;
+            result.min = value.min;
+            result.max = value.max;
             result.shape = haylen::core::ContractValues::fromC(value.shape);
             result.curve = CurveShapeClient::Curve::fromC(value.curve);
             result.next = value.header.next;

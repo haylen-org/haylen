@@ -15,7 +15,7 @@ class PoissonDisk3D final {
   public:
     struct Options {
         Box3D volume{};
-        float minimumDistance = 1.0F;
+        float minDistance = 1.0F;
         int attempts = 30;
         std::function<bool(Vec3)> accept{};
     };

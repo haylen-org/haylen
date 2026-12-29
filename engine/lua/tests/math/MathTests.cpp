@@ -283,15 +283,15 @@ TEST_F(MathTest, AnalyzesPolygons) {
 }
 
 TEST_F(MathTest, SamplesPoissonDisks) {
-    EXPECT_EQ(lua("local points = m.poissonDisk2d({area = m.rect2d(0, 0, 200, 200), minimumDistance = 30, seed = 9}) return #points > 10"), "true");
-    EXPECT_EQ(lua("local a = m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, seed = 2}) local b = m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, seed = 2}) return #a == #b and a[1] == b[1]"), "true");
-    EXPECT_EQ(lua("local points = m.poissonDisk2d({area = {0, 0, 200, 200}, minimumDistance = 20, random = m.random(4), accept = function(p) return p.x < 100 end}) for _, p in ipairs(points) do if p.x >= 100 then return false end end return #points > 0"), "true");
-    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, accept = function() error('rejected') end})").find("rejected"), std::string::npos);
-    EXPECT_EQ(lua("local options = {area = {0, 0, 200, 200}, minimumDistance = 20, random = m.random(4)} options.accept = function() if options.random then options.random = nil collectgarbage() end return true end local points = m.poissonDisk2d(options) local expected = m.poissonDisk2d({area = {0, 0, 200, 200}, minimumDistance = 20, random = m.random(4)}) return #points == #expected and points[#points] == expected[#expected]"), "true");
+    EXPECT_EQ(lua("local points = m.poissonDisk2d({area = m.rect2d(0, 0, 200, 200), minDistance = 30, seed = 9}) return #points > 10"), "true");
+    EXPECT_EQ(lua("local a = m.poissonDisk2d({area = {0, 0, 100, 100}, minDistance = 20, seed = 2}) local b = m.poissonDisk2d({area = {0, 0, 100, 100}, minDistance = 20, seed = 2}) return #a == #b and a[1] == b[1]"), "true");
+    EXPECT_EQ(lua("local points = m.poissonDisk2d({area = {0, 0, 200, 200}, minDistance = 20, random = m.random(4), accept = function(p) return p.x < 100 end}) for _, p in ipairs(points) do if p.x >= 100 then return false end end return #points > 0"), "true");
+    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minDistance = 20, accept = function() error('rejected') end})").find("rejected"), std::string::npos);
+    EXPECT_EQ(lua("local options = {area = {0, 0, 200, 200}, minDistance = 20, random = m.random(4)} options.accept = function() if options.random then options.random = nil collectgarbage() end return true end local points = m.poissonDisk2d(options) local expected = m.poissonDisk2d({area = {0, 0, 200, 200}, minDistance = 20, random = m.random(4)}) return #points == #expected and points[#points] == expected[#expected]"), "true");
     EXPECT_NE(lua("return m.poissonDisk2d('area')").find("error: "), std::string::npos);
-    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, attempts = 0})").find("Poisson sampling needs between 1 and 1000 attempts."), std::string::npos);
-    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 20, attempts = 1073741824})").find("Poisson sampling needs between 1 and 1000 attempts."), std::string::npos);
-    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minimumDistance = 10, maximumDistance = 20, distance = function() return 'far' end})").find("A Poisson distance function must return a number, not string."), std::string::npos);
+    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minDistance = 20, attempts = 0})").find("Poisson sampling needs between 1 and 1000 attempts."), std::string::npos);
+    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minDistance = 20, attempts = 1073741824})").find("Poisson sampling needs between 1 and 1000 attempts."), std::string::npos);
+    EXPECT_NE(lua("return m.poissonDisk2d({area = {0, 0, 100, 100}, minDistance = 10, maxDistance = 20, distance = function() return 'far' end})").find("A Poisson distance function must return a number, not string."), std::string::npos);
 }
 
 } // namespace haylen::lua::math
