@@ -1555,7 +1555,7 @@ The property `context.views` holds the views that the `nativeView` nodes of the 
 | `mode` | How the GUI shows the view: `layered` or `stream`. |
 | `interaction` | Who takes the pointer over the view: `cooperative`, `nativeFirst` or `none`. |
 | `focusable` | Whether the view takes the focus of the keyboard. |
-| `send:data:`, `send(_:data:)` in Swift | Sends the event of the plugin with the JSON of the data, which the app hears on the node. |
+| `emit:data:`, `emit(_:data:)` in Swift | Sends the event of the plugin with the JSON of the data, which the app hears on the node. |
 | `setPreferredSize:` | Tells the size in points that the content prefers, which a node that fits its content takes. |
 | `showStream:` | In the `stream` mode, names the video stream of the plugin that `openVideoStream:options:` opened, whose frames the node draws, and shows the view. |
 | `fail:` | Fails the view with the sentence that says why, so the node shows its placeholder. |
@@ -1569,7 +1569,7 @@ Every member of `HaylenView` is optional, and the runtime calls them on the main
 | `focus:` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`. Without it, the runtime moves the focus of the system into the view. |
 | `setVisible:` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer:`, `key:`, `text:` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
-| `dispose` | Lets the view go, once its node leaves the GUI. |
+| `releaseView`, `release()` in Swift | Ends the view, once its node left the GUI. |
 
 ```swift
 // Shows a web page in every node that names the view "page" of the plugin.
@@ -1598,7 +1598,7 @@ final class PageView: NSObject, HaylenView {
             return
         }
         web.load(URLRequest(url: address))
-        request.send("loaded", data: ["url": url])
+        request.emit("loaded", data: ["url": url])
     }
 
     func setParams(_ params: [String: Any]) {
@@ -1977,7 +1977,7 @@ The function `context.views().add(name, factory)` adds the view `name` that the 
 | `interaction()` | Who takes the pointer over the view: `cooperative`, `nativeFirst` or `none`. |
 | `focusable()` | Whether the view takes the focus of the keyboard. |
 | `context()` | The activity that shows the node, which the view takes as its context. |
-| `send(event, data)` | Sends the event of the plugin with the JSON of the data, a value of `org.json` or `null`, which the app hears on the node. |
+| `emit(event, data)` | Sends the event of the plugin with the JSON of the data, a value of `org.json` or `null`, which the app hears on the node. |
 | `setPreferredSize(width, height)` | Tells the size in pixels of the screen that the content prefers, which a node that fits its content takes. |
 | `showStream(name)` | In the `stream` mode, names the video stream of the plugin that `openVideoStream` opened, whose frames the node draws, and shows the view. |
 | `fail(message)` | Fails the view with the sentence that says why, so the node shows its placeholder. |
@@ -1991,7 +1991,7 @@ Every method of `HaylenView` has a default, and the runtime calls them on the ma
 | `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `first` or at its last control for `last`, and returns whether it did. Without it, the runtime gives the focus to the first or the last view inside the view that takes it. |
 | `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
-| `dispose()` | Lets the view go, once its node leaves the GUI. |
+| `release()` | Ends the view, once its node left the GUI. |
 
 ```kotlin
 // Shows a web page in every node that names the view "page" of the plugin.
@@ -2010,13 +2010,13 @@ class PageView(private val request: HaylenViewRequest) : HaylenView {
         load(params.optString("url", "about:blank"))
     }
 
-    override fun dispose() {
+    override fun release() {
         web.destroy()
     }
 
     private fun load(url: String) {
         web.loadUrl(url)
-        request.send("loaded", JSONObject().put("url", url))
+        request.emit("loaded", JSONObject().put("url", url))
     }
 }
 ```
@@ -2050,7 +2050,7 @@ The web module of a plugin exports the class of the plugin with `export default 
 | `context.openVideoStream(name)` | Opens the [video stream](#streams) `name` of the plugin once the runtime is ready, or takes the one that is open, and returns `{push(source, timestamp)}`. Its `push` returns `false` while it drops a frame, before the runtime is ready or while a video has no frame yet. |
 | `context.openAudioStream(name, options)` | Opens the [audio stream](#streams) `name` of the plugin, with `options.sampleRate`, `options.channels` and `options.capacity` in frames, once the runtime is ready, or takes the one that is open, and returns `{push(samples)}`. |
 | `context.overlay.add(element, placement)` | Places an HTML element over the canvas and returns `{update(placement), setVisible(visible), remove()}`, as [web overlays](#web-overlays) describes. |
-| `context.views.add(name, factory)` | Adds the native view `name` of the plugin, which a `nativeView` node of a GUI shows, and returns `{remove()}`, as [web native views](#web-native-views) describes. |
+| `context.views.add(name, factory)` | Adds the native view `name` of the plugin, which a `nativeView` node of a GUI shows, and returns a connection whose `disconnect()` removes it, as [web native views](#web-native-views) describes. |
 | `context.xr.addFeatures(names, {required})` | Adds features of WebXR to every session that the page asks for, and returns a connection whose `disconnect()` takes them out, as the [WebXR guide](../xr/webxr.md) describes. |
 | `context.xr.on('frame', listener)` | Calls the listener in every animation frame of a WebXR session, and returns a connection whose `disconnect()` ends it. |
 | `context.coverApp()` | Covers the app while native UI shows, and returns a cover whose `release()` ends it. |
@@ -2183,7 +2183,7 @@ The function `context.views.add(name, factory)` adds a view that the `nativeView
 | `interaction` | Who takes the pointer over the view: `'cooperative'`, `'nativeFirst'` or `'none'`. |
 | `focusable` | Whether the view takes the focus of the keyboard. |
 | `stream` | For the `stream` mode, the video stream whose `push(source, timestamp)` takes the frames of the view, as [streams](#streams) describes, and `null` otherwise. |
-| `send(event, data)` | Sends the event `event` of the plugin with the JSON of `data`, which the app hears on the node. |
+| `emit(event, data)` | Sends the event `event` of the plugin with the JSON of `data`, which the app hears on the node. |
 | `setPreferredSize(width, height)` | Tells the size that the content prefers in page pixels, which a node that fits its content takes. |
 | `fail(message)` | Fails the view with the sentence that says why, so the node shows its placeholder. |
 
@@ -2196,7 +2196,7 @@ The view is an object with these members, where only `element` is required, and 
 | `focus(entry)` | Takes the focus of the keyboard at the first control of the view for `'first'` or at its last control for `'last'`. Without it, the page focuses the first or the last element inside `element` that Tab reaches, or `element` itself. |
 | `setVisible(visible)` | Hears that the view hides or shows again, such as when its node scrolls out of sight. |
 | `pointer(event)`, `key(event)`, `text(text)` | In the `stream` mode, take the input that the node takes over the picture of the view, with positions in framebuffer pixels from the top left of the view. |
-| `dispose()` | Lets the view go, once its node leaves the GUI. |
+| `release()` | Ends the view, once its node left the GUI. |
 
 ```js
 // plugins/frame-kit/web/frame-kit.js
@@ -2206,7 +2206,7 @@ export default class FrameKit {
             const frame = document.createElement("iframe");
             frame.src = request.params.url;
             frame.style.border = "0";
-            frame.addEventListener("load", () => request.send("loaded", { url: frame.src }));
+            frame.addEventListener("load", () => request.emit("loaded", { url: frame.src }));
             return {
                 element: frame,
                 setParams: (params) => {

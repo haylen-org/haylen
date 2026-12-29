@@ -37,6 +37,6 @@ public interface HaylenView {
     // In the `stream` mode, takes the text that a key typed while the node holds the focus.
     default void text(String text) {}
 
-    // Lets the view go, once its node leaves the GUI.
-    default void dispose() {}
+    // Ends the view, once its node left the GUI.
+    default void release() {}
 }

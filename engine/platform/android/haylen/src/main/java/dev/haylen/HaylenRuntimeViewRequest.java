@@ -79,7 +79,7 @@ final class HaylenRuntimeViewRequest implements HaylenViewRequest {
     }
 
     @Override
-    public void send(String event, Object data) {
+    public void emit(String event, Object data) {
         if (ended) {
             return;
         }

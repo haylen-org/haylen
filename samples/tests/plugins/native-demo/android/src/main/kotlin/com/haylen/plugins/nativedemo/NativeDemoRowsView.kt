@@ -86,7 +86,7 @@ class NativeDemoRowsView private constructor(private val request: HaylenViewRequ
             val distance = abs(samples.last().way)
             val reached = samples.first { abs(it.way) >= distance * PART }
             val seconds = maxOf(0L, reached.time - start) / 1000.0
-            request.send("rested", JSONObject().put("heights", distance / height.toDouble()).put("seconds", seconds))
+            request.emit("rested", JSONObject().put("heights", distance / height.toDouble()).put("seconds", seconds))
         }
     }
 

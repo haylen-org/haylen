@@ -22,7 +22,7 @@ class NativeDemoPageView private constructor(private val request: HaylenViewRequ
 
     override fun view(): View = web
 
-    override fun dispose() {
+    override fun release() {
         web.removeJavascriptInterface("demo")
         web.destroy()
     }
@@ -31,7 +31,7 @@ class NativeDemoPageView private constructor(private val request: HaylenViewRequ
     private fun tapped() {
         web.post {
             taps += 1
-            request.send("tapped", JSONObject().put("mode", request.mode()).put("count", taps))
+            request.emit("tapped", JSONObject().put("mode", request.mode()).put("count", taps))
         }
     }
 
@@ -46,7 +46,7 @@ class NativeDemoPageView private constructor(private val request: HaylenViewRequ
     // Tells the app the title of the page once the page loaded.
     private class Client(private val owner: NativeDemoPageView) : WebViewClient() {
         override fun onPageFinished(view: WebView, url: String?) {
-            owner.request.send("loaded", JSONObject().put("title", view.title ?: ""))
+            owner.request.emit("loaded", JSONObject().put("title", view.title ?: ""))
         }
     }
 

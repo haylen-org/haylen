@@ -312,8 +312,8 @@ using haylen::platform::apple::Strings;
 #if !TARGET_OS_OSX
     [self returnKeys];
 #endif
-    if ([shown respondsToSelector:@selector(dispose)]) {
-        [shown dispose];
+    if ([shown respondsToSelector:@selector(releaseView)]) {
+        [shown releaseView];
     }
 
     shown = nil;
@@ -330,8 +330,8 @@ using haylen::platform::apple::Strings;
 #if !TARGET_OS_OSX
     [self returnKeys];
 #endif
-    if ([shown respondsToSelector:@selector(dispose)]) {
-        [shown dispose];
+    if ([shown respondsToSelector:@selector(releaseView)]) {
+        [shown releaseView];
     }
 
     shown = nil;

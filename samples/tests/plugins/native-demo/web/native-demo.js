@@ -176,14 +176,14 @@ export class NativeDemoViews {
         setVisible(true);
         play();
 
-        const view = { setVisible, dispose: () => setVisible(false) };
+        const view = { setVisible, release: () => setVisible(false) };
         if (request.mode === "stream") {
-            view.pointer = (event) => event.kind === "up" && request.send("tapped", { mode: request.mode });
+            view.pointer = (event) => event.kind === "up" && request.emit("tapped", { mode: request.mode });
             return view;
         }
 
         canvas.style.display = "block";
-        canvas.addEventListener("click", () => request.send("tapped", { mode: request.mode }));
+        canvas.addEventListener("click", () => request.emit("tapped", { mode: request.mode }));
         view.element = canvas;
         return view;
     }
@@ -203,9 +203,9 @@ export class NativeDemoViews {
         frame.addEventListener("load", () => {
             frame.contentDocument.getElementById("tap").addEventListener("click", () => {
                 taps.count += 1;
-                request.send("tapped", { mode: request.mode, count: taps.count });
+                request.emit("tapped", { mode: request.mode, count: taps.count });
             });
-            request.send("loaded", { title: frame.contentDocument.title });
+            request.emit("loaded", { title: frame.contentDocument.title });
         });
         return { element: frame };
     }

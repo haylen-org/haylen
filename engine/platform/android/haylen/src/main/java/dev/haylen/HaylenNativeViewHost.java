@@ -380,9 +380,9 @@ final class HaylenNativeViewHost extends FrameLayout {
             HaylenView ended = view;
             view = null;
             try {
-                ended.dispose();
+                ended.release();
             } catch (Exception | LinkageError error) {
-                Log.e(TAG, "The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" failed in \"dispose\".", error);
+                Log.e(TAG, "The native view \"" + request.name() + "\" of the plugin \"" + request.plugin() + "\" failed in \"release\".", error);
             }
         }
     }

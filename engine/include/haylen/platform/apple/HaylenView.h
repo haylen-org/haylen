@@ -43,8 +43,8 @@ NS_SWIFT_UI_ACTOR
 // In the `stream` mode, takes the text that a key typed while the node holds the focus.
 - (void)text:(NSString*)text NS_SWIFT_NAME(text(_:));
 
-// Lets the view go, once its node leaves the GUI.
-- (void)dispose;
+// Ends the view, once its node left the GUI. Swift calls it `release()`, a name that Objective-C keeps for reference counting.
+- (void)releaseView NS_SWIFT_NAME(release());
 
 @end
 

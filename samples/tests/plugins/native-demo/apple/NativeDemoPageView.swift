@@ -64,18 +64,18 @@ final class NativeDemoPageView: NSObject, HaylenView, WKScriptMessageHandler, WK
     }
     #endif
 
-    func dispose() {
+    func release() {
         web.configuration.userContentController.removeScriptMessageHandler(forName: "tapped")
         web.navigationDelegate = nil
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         taps += 1
-        request.send("tapped", data: ["mode": request.mode, "count": taps])
+        request.emit("tapped", data: ["mode": request.mode, "count": taps])
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        request.send("loaded", data: ["title": webView.title ?? ""])
+        request.emit("loaded", data: ["title": webView.title ?? ""])
     }
 }
 #else

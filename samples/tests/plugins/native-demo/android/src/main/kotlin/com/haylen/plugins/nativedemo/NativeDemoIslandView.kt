@@ -27,14 +27,14 @@ class NativeDemoIslandView private constructor(private val request: HaylenViewRe
         }
     }
 
-    override fun dispose() {
+    override fun release() {
         canvas?.setRunning(false)
         video?.stop()
         video = null
     }
 
     private fun tap() {
-        request.send("tapped", JSONObject().put("mode", request.mode()))
+        request.emit("tapped", JSONObject().put("mode", request.mode()))
     }
 
     // The island, which draws itself again at every frame of the display while it runs, with the time since it started, and clicks when a finger that landed on it lifts there.

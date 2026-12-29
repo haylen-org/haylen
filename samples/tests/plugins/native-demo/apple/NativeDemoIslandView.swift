@@ -68,7 +68,7 @@ final class NativeDemoIslandView: NSObject, HaylenView {
         }
     }
 
-    func dispose() {
+    func release() {
         timer?.invalidate()
         timer = nil
         video?.stop()
@@ -76,7 +76,7 @@ final class NativeDemoIslandView: NSObject, HaylenView {
     }
 
     private func tap() {
-        request.send("tapped", data: ["mode": request.mode])
+        request.emit("tapped", data: ["mode": request.mode])
     }
 
     @objc private func advance() {

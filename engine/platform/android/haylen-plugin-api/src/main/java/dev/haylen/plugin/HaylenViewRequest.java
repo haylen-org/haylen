@@ -22,7 +22,7 @@ public interface HaylenViewRequest {
     Context context();
 
     // Sends the event `event` of the plugin with the JSON of `data`, a value of `org.json` or `null`, which the app hears on the node as `nativeEvent`.
-    void send(String event, Object data);
+    void emit(String event, Object data);
 
     // Tells the size in pixels of the screen that the content of the view prefers, which a node that fits its content takes.
     void setPreferredSize(int width, int height);

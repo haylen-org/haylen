@@ -29,7 +29,7 @@ using haylen::platform::NativeViewsClient;
 }
 
 // The data travels as the JSON of the event, which a value that JSON cannot hold fails with the reason instead.
-- (void)send:(NSString*)event data:(id)data {
+- (void)emit:(NSString*)event data:(id)data {
     // clang-format off
     BoundaryGuard::run(__func__, [&] {
         HaylenNativeViewHost* target = host;

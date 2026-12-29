@@ -1090,7 +1090,7 @@ class HaylenPluginContext {
         // What the plugin added through the context and has not ended yet, which `close` ends.
         this.held = new HaylenHoldings();
         this.overlay = { add: (element, placement) => this.held.keep(this.page.overlays.add(id, element, placement), "remove") };
-        this.views = { add: (name, factory) => this.held.keep(this.page.nativeViews.add(id, name, factory), "remove") };
+        this.views = { add: (name, factory) => this.held.keep(this.page.nativeViews.add(id, name, factory), "disconnect") };
         // The features of WebXR that the plugin needs, which every session asks the browser for, and the frames of the sessions, which the plugin reads what the engine does not track from, such as the estimate of the light or the depth.
         this.xr = {
             addFeatures: (names, options) => this.held.keep(this.page.xr.addFeatures(id, names, options), "disconnect"),
@@ -5125,7 +5125,7 @@ class HaylenNativeViews {
         }
     }
 
-    // Adds the factory of the views of one name of a plugin, which receives the request of each view and returns, or settles as, its view: `{element, setParams, focus, setVisible, pointer, key, text, dispose}`, where only `element` is required, and only for a view of the `layered` mode, while a view without `setParams` fails once the app changes its parameters. The function `focus` takes `"first"` or `"last"`, the control of the view that the focus enters at.
+    // Adds the factory of the views of one name of a plugin, which receives the request of each view and returns, or settles as, its view: `{element, setParams, focus, setVisible, pointer, key, text, release}`, where only `element` is required, and only for a view of the `layered` mode, while a view without `setParams` fails once the app changes its parameters. The function `focus` takes `"first"` or `"last"`, the control of the view that the focus enters at.
     add(plugin, name, factory) {
         if (typeof factory !== "function") {
             throw new Error("The plugin \"" + plugin + "\" adds the native view \"" + name + "\" with a function that makes it.");
@@ -5137,7 +5137,7 @@ class HaylenNativeViews {
         }
 
         this.factories.set(key, factory);
-        return { remove: () => this.factories.delete(key) };
+        return new HaylenConnection(() => this.factories.delete(key));
     }
 
     report(id, kind, values) {
@@ -5163,7 +5163,7 @@ class HaylenNativeViews {
             interaction: HaylenNativeViews.kInteractions[entry.interaction],
             focusable: entry.focusable,
             stream: entry.stream === null ? null : entry.stream.stream,
-            send: (event, data) => this.views.get(id) === entry && this.report(id, HaylenNativeViews.kEvents.plugin, { name: event, data: JSON.stringify(data ?? null) }),
+            emit: (event, data) => this.views.get(id) === entry && this.report(id, HaylenNativeViews.kEvents.plugin, { name: event, data: JSON.stringify(data ?? null) }),
             setPreferredSize: (width, height) => this.views.get(id) === entry && this.report(id, HaylenNativeViews.kEvents.preferredSize, { width: width * entry.host.scale(), height: height * entry.host.scale() }),
             fail: (message) => this.fail(id, message),
         };
@@ -5226,11 +5226,11 @@ class HaylenNativeViews {
     }
 
     // Lets a view go that its node released, so no node hears its failure.
-    static dispose(entry, view) {
+    static release(entry, view) {
         try {
-            view?.dispose?.();
+            view?.release?.();
         } catch (error) {
-            console.error(HaylenNativeViews.describeFailure(entry, "dispose", error));
+            console.error(HaylenNativeViews.describeFailure(entry, "release", error));
         }
     }
 
@@ -5241,7 +5241,7 @@ class HaylenNativeViews {
     // A view that its node released while its factory ran leaves at once.
     made(entry, view) {
         if (this.views.get(entry.id) !== entry) {
-            HaylenNativeViews.dispose(entry, view);
+            HaylenNativeViews.release(entry, view);
             return;
         }
 
@@ -5487,7 +5487,7 @@ class HaylenNativeViews {
             this.giveBackStream(entry.plugin, entry.stream);
         }
 
-        HaylenNativeViews.dispose(entry, entry.view);
+        HaylenNativeViews.release(entry, entry.view);
         this.layout();
     }
 

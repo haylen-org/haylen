@@ -23,7 +23,7 @@ NS_SWIFT_UI_ACTOR
 + (instancetype)new NS_UNAVAILABLE;
 
 // Sends the event `event` of the plugin with the JSON of `data`, any value `NSJSONSerialization` accepts or `nil`, which the app hears on the node as `nativeEvent`.
-- (void)send:(NSString*)event data:(nullable id)data NS_SWIFT_NAME(send(_:data:));
+- (void)emit:(NSString*)event data:(nullable id)data NS_SWIFT_NAME(emit(_:data:));
 
 // Tells the size in points that the content of the view prefers, which a node that fits its content takes.
 - (void)setPreferredSize:(CGSize)size NS_SWIFT_NAME(setPreferredSize(_:));

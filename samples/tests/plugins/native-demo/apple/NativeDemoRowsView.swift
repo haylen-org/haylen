@@ -87,7 +87,7 @@ final class NativeDemoRowsView: NSObject, HaylenView, UIScrollViewDelegate {
         let distance = abs(last.offset - first.offset)
         let reached = samples.first { abs($0.offset - first.offset) >= distance * Self.part } ?? last
         samples = []
-        request.send("rested", data: ["heights": distance / scrollView.bounds.height, "seconds": max(0, reached.time - lifted)])
+        request.emit("rested", data: ["heights": distance / scrollView.bounds.height, "seconds": max(0, reached.time - lifted)])
     }
 
     private func add(_ scrollView: UIScrollView) {
