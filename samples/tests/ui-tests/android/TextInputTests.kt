@@ -3,6 +3,7 @@ package com.haylen.app.uitests
 import android.graphics.Rect
 import android.text.InputType
 import android.view.KeyEvent
+import androidx.test.uiautomator.UiObject2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -79,6 +80,24 @@ class TextInputTests : HaylenUiTestCase() {
         expectText("hello")
     }
 
+    // The text area takes autocorrection, so the keyboard composes each word there and one undo takes the whole word back. The keyboard then starts over on the text that the undo leaves and never types what it composed again.
+    @Test
+    fun anUndoTakesBackTheWordThatTheKeyboardStillComposes() {
+        device.pressBack()
+        assertTrue("The keyboard stays open after the back button.", poll { !isKeyboardShown() })
+        waitForDiary().click()
+        waitForKeyboard()
+        val before = labelOf(waitForDiary()) ?: ""
+
+        type("mar")
+        expectDiary("The diary does not take the word.") { text -> text.length == before.length + 3 }
+        pressHardwareKey(KeyEvent.KEYCODE_Z, KeyEvent.META_CTRL_ON)
+        expectDiary("The undo does not take back the word that the keyboard composes.") { text -> text == before }
+        type("n")
+        expectDiary("The letter after the undo does not come alone.") { text -> text.length == before.length + 1 }
+        saveScreenshot("composition-undone")
+    }
+
     @Test
     fun theKeyboardStaysOpenWhenTheFieldIsTappedAgain() {
         type("mar")
@@ -147,7 +166,7 @@ class TextInputTests : HaylenUiTestCase() {
 
         device.pressBack()
         assertTrue("The keyboard stays open after the back button.", poll { !isKeyboardShown() })
-        waitFor(Pattern.compile(Pattern.quote(DIARY) + ".*", Pattern.DOTALL)).click()
+        waitForDiary().click()
         waitForKeyboard()
         var area = 0
         assertTrue("The text area never edits with the keyboard of text areas.", poll {
@@ -190,6 +209,17 @@ class TextInputTests : HaylenUiTestCase() {
             assertTrue(message, isKeyboardShown())
             Thread.sleep(POLL)
         }
+    }
+
+    private fun waitForDiary(): UiObject2 = waitFor(Pattern.compile(Pattern.quote(DIARY) + ".*", Pattern.DOTALL))
+
+    private fun expectDiary(message: String, matches: (String) -> Boolean) {
+        var shown: String? = null
+        val settled = poll {
+            shown = labelOf(waitForDiary())
+            matches(shown ?: "")
+        }
+        assertTrue("$message It shows \"$shown\". ${describeScreen()}", settled)
     }
 
     // Waits until the field with the label, the address field by default, shows the text.
