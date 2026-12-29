@@ -35,10 +35,10 @@ bool GuiLayer::isActionTaken(NavigationInput::Action action, const InputRouter& 
     return heldAbove || !actionHolders[static_cast<std::size_t>(action)].isEmpty();
 }
 
-void GuiLayer::configure(float pointsPerUnit, float duration) noexcept {
-    longPressDuration = duration;
+void GuiLayer::configure(float pointsPerUnit, const Settings& value) noexcept {
+    settings = value;
     arena.setPointsPerUnit(pointsPerUnit);
-    arena.setLongPressDuration(duration);
+    arena.setLongPressDuration(settings.longPressDuration);
 }
 
 void GuiLayer::beginShowing() noexcept {
@@ -128,7 +128,7 @@ bool GuiLayer::awaitsRest(const Press& record) const {
 
 void GuiLayer::tellRests() {
     for (Press& record : presses) {
-        if (awaitsRest(record) && clock - record.started >= static_cast<double>(longPressDuration)) {
+        if (awaitsRest(record) && clock - record.started >= static_cast<double>(settings.longPressDuration)) {
             record.rested = true;
             rest(record.holder);
         }
@@ -525,6 +525,8 @@ GestureInterest GuiLayer::getInterest(const Target& target, const PointerEvent& 
         interest.tap = true;
     }
 
+    interest.swipes = node->isListening(Component::Notice::Swipe) && backend.getPressButton(down) == input::MouseButton::Left;
+
     // A source of drag and drop that hears long presses hears the one that lifts it, so the drag goes on from there.
     if (node->isListening(Component::Notice::LongPress) && backend.getPressButton(down) == input::MouseButton::Left) {
         interest.longPress = interest.longPress || !interest.dragSource;
@@ -546,6 +548,7 @@ std::size_t GuiLayer::addMembers(const GestureInterest& interest, const Target& 
         {interest.pansHorizontally, Gesture::PanHorizontal},
         {interest.pansVertically, Gesture::PanVertical},
         {interest.pinches, Gesture::Pinch},
+        {interest.swipes, Gesture::Swipe},
     }};
 
     for (const auto& [wants, gesture] : wanted) {
@@ -784,6 +787,7 @@ bool GuiLayer::end(const PointerEvent& event) {
     if (!record->holder.isEmpty()) {
         static_cast<void>(deliver(record->holder, lifted));
     } else {
+        endSwipe(*record, lifted);
         if (!record->pressed.isEmpty()) {
             static_cast<void>(deliver(record->pressed, lifted, findPart(record->pressed, lifted.position)));
         }
@@ -897,6 +901,19 @@ void GuiLayer::win(const Target& target, GestureArena::Gesture gesture) {
     }
 }
 
+void GuiLayer::endSwipe(const Press& record, const PointerEvent& lifted) {
+    const auto seconds = static_cast<float>(lifted.time - record.started);
+    const float distance = (lifted.position - record.start).getLength();
+    if (!record.swiping || lifted.kind != PointerEvent::Kind::Up || distance < settings.swipeMinDistance || seconds > settings.swipeMaxDuration) {
+        return;
+    }
+
+    const std::shared_ptr<Gui> gui = record.pressed.gui.lock();
+    if (Component* node = gui ? gui->findNode(record.pressed.node) : nullptr) {
+        node->getPointerState().swipe(seconds);
+    }
+}
+
 void GuiLayer::rest(const Target& target) {
     const std::shared_ptr<Gui> gui = target.gui.lock();
     if (Component* node = gui ? gui->findNode(target.node) : nullptr) {
@@ -986,6 +1003,7 @@ void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
     const Target* winner = made.winner && *made.winner < record.memberCount ? &record.members[*made.winner] : nullptr;
     if (winner != nullptr && !record.pressed.isEmpty() && winner->isSame(record.pressed)) {
         win(record.pressed, made.gesture);
+        record.swiping = made.gesture == GestureArena::Gesture::Swipe;
         if (made.reason == GestureArena::Reason::LongPress) {
             rest(record.pressed);
         }
@@ -1007,8 +1025,11 @@ void GuiLayer::follow(Press& record, const GestureArena::Decision& made) {
         return;
     }
 
+    // A swipe counts from where the pointer went down, while every other gesture takes the press over from where the pointer is.
     record.pressed = *winner;
-    const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = record.position, .clicks = record.clicks, .time = record.time, .precise = record.precise};
+    record.swiping = made.gesture == GestureArena::Gesture::Swipe;
+    const math::Vec2 from = record.swiping ? record.start : record.position;
+    const PointerEvent down{.id = record.id, .kind = PointerEvent::Kind::Down, .device = record.device, .position = from, .clicks = record.clicks, .time = record.time, .precise = record.precise};
     if (!deliver(record.pressed, down, findPart(record.pressed, record.position))) {
         record.pressed = {};
         return;

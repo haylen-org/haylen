@@ -13,7 +13,7 @@ namespace haylen::ui {
 // What a node, or an area of the UI that is no node, knows of the pointers that the GUI layer hands it, which its kind reads while it draws: whether the mouse or a pen hovers it and which of its parts, the press that went down on it, from the frame it went down to the frame it ended, and the second finger of a pinch on it. A part is a piece of the owner that a press presses on its own, such as the arrow of a stepper, named by the id the owner gives it, and 0 names the owner as a whole. The GUI layer applies every event it hands the owner, the owner settles the state once it drew, so a press that went down and ended between two frames still shows its tap once, and the state keeps no storage of its own, so a frame that changes it allocates nothing.
 class PointerState final {
   public:
-    // A press in UI units: the pointer that holds it, where it went down and where it is, the part it went down on and the part under it now, whether it went down since the owner last drew, whether it is still down, whether it ended as a tap, whether it was cancelled, such as by a drag that scrolls the area around the owner, the gesture of the arena that the owner won with it, such as a claim or a long press, whether it rested for the time of a long press on the owner since the owner last drew, and how many quick presses in one place it ends.
+    // A press in UI units: the pointer that holds it, where it went down and where it is, the part it went down on and the part under it now, whether it went down since the owner last drew, whether it is still down, whether it ended as a tap, whether it was cancelled, such as by a drag that scrolls the area around the owner, the gesture of the arena that the owner won with it, such as a claim or a long press, whether it rested for the time of a long press on the owner since the owner last drew, how many quick presses in one place it ends, and how long the swipe took that it ended as, in seconds.
     struct Press {
         PointerEvent::Device device = PointerEvent::Device::Mouse;
         std::uint64_t id = 0;
@@ -30,6 +30,7 @@ class PointerState final {
         std::optional<GestureArena::Gesture> won{};
         bool rested = false;
         int clicks = 1;
+        std::optional<float> swiped{};
 
         // Whether the pointer presses as a finger does, as a finger and a pen that scrolls the areas do.
         bool fingerLike = false;
@@ -47,6 +48,9 @@ class PointerState final {
 
     // Records that the owner won the arena of the pointer of its press with a gesture, and for a pinch the arenas of both fingers.
     void win(GestureArena::Gesture gesture) noexcept;
+
+    // Records that the press of the owner ends as a swipe that took a time in seconds.
+    void swipe(float seconds) noexcept;
 
     // Records that the press of the owner rested for the time of a long press.
     void rest() noexcept;

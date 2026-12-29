@@ -53,7 +53,8 @@ A pointer that goes down on a GUI opens a gesture arena. Its members are the ges
 - A finger that travels past the slop in any direction presses nothing. The mouse keeps its press, so a release back over the control still taps it.
 - The mouse and a precise pen drag a source of drag and drop once they travel past the slop. A finger drags it after a long press.
 - A pointer held still for the long press duration of the theme, the metric `longPressDuration`, goes to the innermost long press or source of drag and drop. A source that also listens to `longPress` lifts with a mouse at rest too, and any other source keeps the mouse for the drag that may follow.
-- A second finger that lands on a view that pinches while the first finger holds a press on that view makes a pinch. The view wins the arenas of both fingers, so nothing else presses or scrolls with them, and it reads both fingers until they lift.
+- A pointer that travels past the slop where no area scrolls, no surface pans and no source drags along its way goes to the innermost node that listens to `swipe`.
+- A second finger that lands on a view that pinches while the first finger holds a press on that view, or on a node inside it, makes a pinch. An image view pinches, and so does every node that listens to `pinchStart`, `pinch` or `pinchEnd`. The view wins the arenas of both fingers, so nothing else presses or scrolls with them, and it reads both fingers until they lift.
 - Any other second finger on the screen cancels the presses of every finger whose arena nobody won yet, so a pinch or a swipe with two fingers never taps. A finger that a control claimed does not count, so a stick under one thumb never cancels the tap of the other thumb.
 - A release before any of these makes the press a tap. A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
 

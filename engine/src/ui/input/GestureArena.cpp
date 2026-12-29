@@ -52,6 +52,11 @@ std::optional<std::size_t> GestureArena::findAxis(const Arena& arena, math::Vec2
     return std::nullopt;
 }
 
+std::optional<std::size_t> GestureArena::findSwipe(const Arena& arena, math::Vec2 travel) const noexcept {
+    const bool travelled = std::max(std::fabs(travel.x), std::fabs(travel.y)) >= getSlop();
+    return travelled ? findAlive(arena, {Gesture::Swipe}) : std::nullopt;
+}
+
 // A source that the mouse drags keeps it from the long presses around it, so a drag that starts after a rest still drags.
 std::optional<std::size_t> GestureArena::findHeld(const Arena& arena) noexcept {
     const std::optional<std::size_t> held = findAlive(arena, {Gesture::LongPress, Gesture::DragSource});
@@ -69,7 +74,8 @@ bool GestureArena::isPress(Gesture gesture) noexcept {
 
 void GestureArena::cancelPresses(Arena& arena) {
     for (std::size_t index = 0; index < arena.count; ++index) {
-        if (isPress(arena.members[index].gesture)) {
+        const Gesture gesture = arena.members[index].gesture;
+        if (isPress(gesture) || gesture == Gesture::Swipe) {
             arena.alive[index] = false;
         }
     }
@@ -212,6 +218,12 @@ void GestureArena::move(const PointerEvent& event) {
         return;
     }
 
+    // The areas and the surfaces had the first word on the way that the pointer took, so what is left of it is a swipe.
+    if (const std::optional<std::size_t> swipe = findSwipe(*arena, travel)) {
+        decide(*arena, swipe, Reason::Slop);
+        return;
+    }
+
     // A finger that travels presses nothing, while the mouse and a precise pen keep their press, so a release back over the control still taps it. Nothing that travelled is a long press.
     for (std::size_t index = 0; index < arena->count; ++index) {
         const Gesture gesture = arena->members[index].gesture;
@@ -235,10 +247,14 @@ void GestureArena::close(const PointerEvent& event) {
         decide(*arena, std::nullopt, Reason::Cancelled);
     } else if (!arena->decided) {
         // A flick that lifts past the slop before its area took it still gives the area the finger, so its content flings on.
-        const std::optional<std::size_t> axis = findAxis(*arena, event.position - arena->start);
+        const math::Vec2 travel = event.position - arena->start;
+        const std::optional<std::size_t> axis = findAxis(*arena, travel);
+        const std::optional<std::size_t> swipe = findSwipe(*arena, travel);
         const std::optional<std::size_t> tap = findAlive(*arena, {Gesture::Tap});
         if (axis) {
             decide(*arena, axis, Reason::Slop);
+        } else if (swipe) {
+            decide(*arena, swipe, Reason::Slop);
         } else {
             decide(*arena, tap, Reason::Released);
         }

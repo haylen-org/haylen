@@ -217,6 +217,7 @@ class Component {
         PinchStart,
         Pinch,
         PinchEnd,
+        Swipe,
     };
 
     // The events every kind reports while its node listens to them, which Lua hears by the names of their notices.
@@ -364,6 +365,30 @@ class Component {
 
         static void describe(core::TypeBuilder<Scrolled>& type) {
             type.name("ComponentScrolled").category(core::TypeDescriptor::Category::Event).field<&Scrolled::deltaX>("deltaX").field<&Scrolled::deltaY>("deltaY");
+        }
+    };
+
+    // A quick flick over the node that no area around it scrolled with: where the pointer let go in design units, the direction that it went along the most, how far it went, how fast in units per second and its device.
+    struct Swiped {
+        static constexpr std::string_view kName = "swipe";
+
+        enum class Direction : std::uint8_t {
+            Left,
+            Right,
+            Up,
+            Down,
+        };
+
+        float x = 0.0F;
+        float y = 0.0F;
+        Direction direction = Direction::Left;
+        float deltaX = 0.0F;
+        float deltaY = 0.0F;
+        float speed = 0.0F;
+        PointerEvent::Device device = PointerEvent::Device::Touch;
+
+        static void describe(core::TypeBuilder<Swiped>& type) {
+            type.name("ComponentSwiped").category(core::TypeDescriptor::Category::Event).field<&Swiped::x>("x").field<&Swiped::y>("y").field<&Swiped::direction>("direction").field<&Swiped::deltaX>("deltaX").field<&Swiped::deltaY>("deltaY").field<&Swiped::speed>("speed").field<&Swiped::device>("device");
         }
     };
 
@@ -1152,7 +1177,7 @@ class Component {
         return 1U << static_cast<unsigned>(notice);
     }
     [[nodiscard]] bool isListeningToPointer() const noexcept {
-        return isListeningToPinch() || (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::LongPress) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
+        return isListeningToPinch() || (listening & (toBit(Notice::Hover) | toBit(Notice::Move) | toBit(Notice::Press) | toBit(Notice::Release) | toBit(Notice::LongPress) | toBit(Notice::Swipe) | toBit(Notice::Drag) | toBit(Notice::Scroll))) != 0U;
     }
     void readAccepts(PropertyReader& reader, std::string_view name, Invalidation what);
     [[nodiscard]] core::Json writeAccepts(std::string_view name) const;
@@ -1176,6 +1201,9 @@ class Component {
     // Reports the two fingers that pinch the node, whose drag it keeps from the areas around it, and the end of the pinch.
     void reportPinch(Context& context);
     void endPinch(Context& context, bool cancelled);
+
+    // Reports a press that ended as a swipe.
+    void reportSwipe(Context& context);
 
     // Whether the node takes the focus itself so the keyboard, gamepads, remotes and screen readers reach the long press it listens to: it is no control and no touch control, and nothing inside it took the focus in the frame.
     [[nodiscard]] bool focusesForLongPress(const FocusNavigator& focus, std::size_t firstTarget) const;
@@ -1414,8 +1442,12 @@ template <> struct EnumNames<ui::Component::Direction> : EnumTable<ui::Component
     static constexpr std::array<Entry, 3> kNames{{{"inherit", Value::Inherit}, {"leftToRight", Value::LeftToRight}, {"rightToLeft", Value::RightToLeft}}};
 };
 
+template <> struct EnumNames<ui::Component::Swiped::Direction> : EnumTable<ui::Component::Swiped::Direction> {
+    static constexpr std::array<Entry, 4> kNames{{{"left", Value::Left}, {"right", Value::Right}, {"up", Value::Up}, {"down", Value::Down}}};
+};
+
 template <> struct EnumNames<ui::Component::Notice> : EnumTable<ui::Component::Notice> {
-    static constexpr std::array<Entry, 24> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}}};
+    static constexpr std::array<Entry, 25> kNames{{{"mount", Value::Mount}, {"unmount", Value::Unmount}, {"show", Value::Show}, {"hide", Value::Hide}, {"hover", Value::Hover}, {"move", Value::Move}, {"press", Value::Press}, {"release", Value::Release}, {"longPress", Value::LongPress}, {"drag", Value::Drag}, {"scroll", Value::Scroll}, {"key", Value::Key}, {"action", Value::Action}, {"dragEnter", Value::DragEnter}, {"dragOver", Value::DragOver}, {"dragLeave", Value::DragLeave}, {"drop", Value::Drop}, {"dragEnd", Value::DragEnd}, {"scrollStart", Value::ScrollStart}, {"offsetChange", Value::OffsetChange}, {"scrollEnd", Value::ScrollEnd}, {"pinchStart", Value::PinchStart}, {"pinch", Value::Pinch}, {"pinchEnd", Value::PinchEnd}, {"swipe", Value::Swipe}}};
 };
 
 } // namespace haylen::core

@@ -445,7 +445,8 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     const std::optional<platform::SystemColors>& forced = forcedColors ? forcedColors : settings.forcedColors;
     motionReduced = settings.reducedMotion;
     const input::GestureRecognizer* gestures = engine.findService<input::GestureRecognizer>();
-    backend->setPressSeries((gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{}).getPressSeries(settings.doubleClickInterval));
+    const input::GestureRecognizer::Settings recognized = gestures != nullptr ? gestures->getSettings() : input::GestureRecognizer::Settings{};
+    backend->setPressSeries(recognized.getPressSeries(settings.doubleClickInterval));
     if (settings.highContrast != shownHighContrast || settings.reducedTransparency != shownOpaque || forced != shownForcedColors) {
         applyTheme({.highContrast = settings.highContrast, .reducedTransparency = settings.reducedTransparency, .forcedColors = forced}, {});
     }
@@ -468,9 +469,9 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     router.setMapping(&viewport, backend->getOrigin(), backend->getScale());
     router.setTime(elapsed);
 
-    const float longPressDuration = getTheme().getMetric(ui::Theme::Metric::LongPressDuration);
-    guiLayer->configure(backend->getPointsPerUnit(), longPressDuration);
-    focus.setLongPressDuration(longPressDuration);
+    const ui::GuiLayer::Settings made{.longPressDuration = getTheme().getMetric(ui::Theme::Metric::LongPressDuration), .swipeMinDistance = recognized.swipeMinDistance, .swipeMaxDuration = recognized.swipeMaxDuration};
+    guiLayer->configure(backend->getPointsPerUnit(), made);
+    focus.setLongPressDuration(made.longPressDuration);
 
     noticeLayoutSources();
     inspector.beginFrame();
@@ -485,7 +486,7 @@ void Ui::beginFrame(core::Engine& engine, const core::Plugin::StageContext&) {
     context->setBaseWriting(resolved, std::string(language));
     focus.update(screenNavigation, backend->getKeys(), guiLayer->getWithheldActions(), engine.getService<input::Input>().getLastDevice(), engine.getWindow().hasPointerDevice(), backend->getPointer());
 
-    const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = language, .longPressDuration = longPressDuration};
+    const ui::SurfaceRunner::Frame frame{.delta = delta, .elapsed = elapsed, .navigation = navigationInput, .textCurve = textCurve, .conditions = conditions, .direction = resolved, .language = language, .gestures = made};
     forEachSurface([this, &engine, &frame](ui::SurfaceRunner& runner) { runner.beginFrame(engine, frame, &runner == focusedSurface); });
 
     // The actions of screen readers reach the elements of the last frame, of the screen and of the surfaces, once the focus of each started its frame, and the trees forget them once they start the elements of this one.

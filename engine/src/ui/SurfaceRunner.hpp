@@ -59,7 +59,7 @@ class SurfaceRunner final {
         StyleKey conditions;
         text::Direction direction = text::Direction::LeftToRight;
         std::string_view language;
-        float longPressDuration = 0.0F;
+        GuiLayer::Settings gestures{};
     };
 
     // The native views of the platform, which the GUIs of the surface show in the window of its output or as pictures in its render target, and the counter that numbers every view of the UI.

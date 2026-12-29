@@ -151,7 +151,7 @@ void Component::describe(KindBuilder<Component>& builder) {
     builder.property<&Component::common, &Common::accessibilityHidden>("accessibilityHidden", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityRole>("accessibilityRole", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
     builder.choice<&Component::common, &Common::accessibilityLive>("accessibilityLive", {.invalidation = Invalidation::kAccessibility, .flags = inspected});
-    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
+    builder.event<Mounted>().event<Unmounted>().event<Shown>().event<Hidden>().event<Hovered>().event<Moved>().event<Pressed>().event<Released>().event<LongPressed>().event<Swiped>().event<PinchStarted>().event<Pinched>().event<PinchEnded>().event<Dragged>().event<Scrolled>().event<KeyPressed>().event<ActionPressed>().event<Focused>().event<Blurred>().event<Cancelled>().event<AccessibilityActed>();
     builder.event<DragEntered>().event<DraggedOver>().event<DragLeft>().event<Dropped>().event<DragEnded>();
 }
 
@@ -1643,6 +1643,7 @@ void Component::reportPointer(Context& context) {
     }
 
     reportPinch(context);
+    reportSwipe(context);
 
     // A press comes before its long press, and its release after it.
     const bool held = pressedButton.has_value();
@@ -1746,6 +1747,21 @@ void Component::reportPinch(Context& context) {
     const math::Vec2 center = context.toDesign(pinch->getCenter());
     const math::Vec2 moved = pinch->getCenter() - before.getCenter();
     context.emit(*this, Pinched{.x = center.x, .y = center.y, .deltaX = moved.x, .deltaY = moved.y, .scale = pinch->getScale(), .rotation = pinch->getRotation()});
+}
+
+void Component::reportSwipe(Context& context) {
+    const std::optional<PointerState::Press>& press = pointerState.getPress();
+    if (!press || !press->swiped || press->cancelled || press->down || !isListening(Notice::Swipe)) {
+        return;
+    }
+
+    using Direction = Swiped::Direction;
+    const math::Vec2 way = press->position - press->start;
+    const Direction across = way.x < 0.0F ? Direction::Left : Direction::Right;
+    const Direction along = way.y < 0.0F ? Direction::Up : Direction::Down;
+    const math::Vec2 point = context.toDesign(press->position);
+    const float speed = way.getLength() / std::max(*press->swiped, 1.0F / 1000.0F);
+    context.emit(*this, Swiped{.x = point.x, .y = point.y, .direction = std::fabs(way.x) > std::fabs(way.y) ? across : along, .deltaX = way.x, .deltaY = way.y, .speed = speed, .device = press->device});
 }
 
 void Component::endPinch(Context& context, bool cancelled) {

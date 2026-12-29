@@ -75,6 +75,12 @@ void PointerState::win(GestureArena::Gesture gesture) noexcept {
     }
 }
 
+void PointerState::swipe(float seconds) noexcept {
+    if (press && press->down) {
+        press->swiped = seconds;
+    }
+}
+
 void PointerState::rest() noexcept {
     if (press && press->down) {
         press->rested = true;

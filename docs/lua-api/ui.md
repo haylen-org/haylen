@@ -4248,7 +4248,7 @@ Returns how the [gesture arenas](../ui/pointer.md#the-gesture-arena) of the last
 | `pointer` | integer | The id of the pointer among those of its device. The mouse is `0`. |
 | `device` | string | The value `'mouse'`, `'touch'` or `'pen'`. |
 | `reason` | string | Why the arena ended: `'claimed'` by a control that claims the pointer, `'caught'` by a finger on content that glides, `'slop'` once the pointer travelled past the slop, `'longPress'` once it was held still, `'released'` when it went up, `'cancelled'` when its presses ended without a winner, `'unwanted'` when no node wanted it and `'pinched'` when two fingers started a pinch. |
-| `gesture` | string | The gesture that won: `'tap'`, `'longPress'`, `'dragSource'`, `'claim'`, `'scrollHorizontal'`, `'scrollVertical'`, `'panHorizontal'`, `'panVertical'` or `'pinch'`. It is absent when no gesture won. |
+| `gesture` | string | The gesture that won: `'tap'`, `'longPress'`, `'dragSource'`, `'claim'`, `'scrollHorizontal'`, `'scrollVertical'`, `'panHorizontal'`, `'panVertical'`, `'pinch'` or `'swipe'`. It is absent when no gesture won. |
 | `id`, `kind` | string | The id and kind of the node whose gesture won, absent when no gesture won or the node is gone. |
 | `time` | number | The real time of the UI when the arena ended, in seconds. |
 
@@ -5246,6 +5246,7 @@ Every node reports these events. The events `focus`, `blur` and `accessibilityAc
 | `longPress` | `x`, `y` (numbers), `button`, `item` (string), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | A press rested on the node for the theme `longPressDuration`, or the keyboard, a gamepad, a remote or a screen reader gave it a long press, as [long presses and double clicks](#long-presses-and-double-clicks) describe. |
 | `drag` | `x`, `y`, `deltaX`, `deltaY` (numbers), `button`, `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The pointer moved while the press that started on the node holds, wherever the pointer is. |
 | `release` | `x`, `y` (numbers), `button`, `inside` (boolean), `device`, `pressure`, `tiltX`, `tiltY`, `rotation` | The press that started on the node let go. The value `inside` tells whether the pointer was still over the node. |
+| `swipe` | `x`, `y` (numbers), `direction` (`'left'`, `'right'`, `'up'` or `'down'`), `deltaX`, `deltaY`, `speed` (numbers), `device` | A pointer flicked over the node and let go. The direction is the one that it went along the most, `deltaX` and `deltaY` are how far it went, and `speed` is how fast, in units per second. |
 | `pinchStart` | `x`, `y` (numbers) | A second finger landed on the node, or on a node inside it, while the first one still pressed. The point is the middle between the two. |
 | `pinch` | `x`, `y`, `deltaX`, `deltaY`, `scale`, `rotation` (numbers) | A finger of the pinch moved, at most once per frame. The value `scale` is how far the fingers are apart as a share of where they started, always above `0`, `rotation` is how far they turned since then, in radians from -π to π and positive clockwise on the screen, and `deltaX` and `deltaY` are how far their middle moved since the last event of the pinch. |
 | `pinchEnd` | `x`, `y`, `scale`, `rotation` (numbers), `cancelled` (boolean) | A finger lifted. The value `cancelled` is `true` when the system or a node that went away took the fingers instead. |
@@ -5332,6 +5333,26 @@ ui.mount(ui.column{
 })
 ```
 
+#### Swipes
+
+A swipe is a pointer that goes at least `swipeMinDistance` within `swipeMaxDuration`, the settings of the [gestures](input.md#gestures) of the app, with a finger, a pen or the left button of the mouse. The innermost node under the place where it went down that listens to `swipe` hears it once the pointer lets go.
+
+An area that scrolls along the way of the pointer, or a surface that it moves, such as a sheet, always comes first. So a row of a list that scrolls up and down hears the swipes to its sides, and the list keeps scrolling. A control that the swipe started on lets go without a click, and a second finger ends the swipe.
+
+A keyboard, a gamepad or a screen reader makes no swipe, so offer what it does in another way too, such as a button or a [context menu](#uicontextmenuproperties).
+
+```lua
+local ui = require('haylen.ui')
+
+ui.mount(ui.scroll{height = 400, ui.column{id = 'mail', gap = 8,
+    ui.card{id = 'letter', onSwipe = function(event)
+        if event.direction == 'left' then
+            event.gui:replaceChildren('mail', {ui.label{text = 'The letter is gone.'}})
+        end
+    end, ui.label{text = 'Swipe this letter to the left.'}},
+}})
+```
+
 #### Pinches
 
 Two fingers pinch the innermost node under both of them that listens to `pinchStart`, `pinch` or `pinchEnd`. Both fingers then belong to that node until one lifts: a button that the first finger pressed lets go without a click, and no area around the node scrolls. A finger that already scrolls, drags or holds a touch control starts no pinch. The gestures of the game in [`haylen.input`](input.md#gestures) report the same `scale` and `rotation` for a pinch outside the GUIs.
@@ -5339,14 +5360,13 @@ Two fingers pinch the innermost node under both of them that listens to `pinchSt
 A pinch needs a touch screen. Offer the wheel, a slider or buttons for the same change on the other devices.
 
 ```lua
+local math2d = require('haylen.math')
 local ui = require('haylen.ui')
 
 local size = 1
 ui.mount(ui.card{id = 'map', width = 400, height = 300, anchor = 'center',
     onPinch = function(event)
-        local shape = event.gui:transform('map')
-        shape.scale = size * event.scale
-        shape.rotation = event.rotation
+        event.gui:transform('map').scale = math2d.vec2(size * event.scale, size * event.scale)
     end,
     onPinchEnd = function(event) size = size * event.scale end,
 })

@@ -34,6 +34,9 @@ struct GestureInterest {
     // A view that two fingers scale and move together, such as an image view or a map. A second finger that lands on it while the first finger holds a press on it makes a pinch of the two, so the node also wants a tap, which holds the press of the first finger.
     bool pinches = false;
 
+    // A swipe in any direction along which no area around the node scrolls and no surface pans, such as a row that a swipe throws away or a page that it turns.
+    bool swipes = false;
+
     // Whether a pen that touches the screen scrolls the area as a finger does. An area that turns it off, such as one that holds a canvas to draw on, makes a pen that goes down inside it a precise pointer for every node under it, which presses at once and drags a source of drag and drop past the slop.
     bool penScrolls = true;
 
@@ -41,7 +44,7 @@ struct GestureInterest {
     bool appPress = false;
 
     [[nodiscard]] bool isEmpty() const noexcept {
-        return !tap && !longPress && !dragSource && !claim && !slideIn && !scrollsHorizontally && !scrollsVertically && !pansHorizontally && !pansVertically && !pinches;
+        return !tap && !longPress && !dragSource && !claim && !slideIn && !scrollsHorizontally && !scrollsVertically && !pansHorizontally && !pansVertically && !pinches && !swipes;
     }
 };
 

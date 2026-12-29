@@ -87,4 +87,36 @@ TEST_F(NodeGestureTest, HoldsTheScrollAroundAPinchAndEndsItWithTheNode) {
     EXPECT_EQ(findLastEvent("pinchEnd").value.at("cancelled"), true);
 }
 
+// A row of a list that scrolls up and down hears the flick to its side, also one that starts on its button, while a flick along the list scrolls it, and a slow or a short way is no swipe.
+TEST_F(NodeGestureTest, SwipesARowOfAList) {
+    auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "scroll", "id": "page", "height": 300, "width": 600, "children": [{"kind": "column", "children": [{"kind": "card", "id": "row", "children": [{"kind": "button", "id": "open", "text": "Open", "width": 500}]}, )" + labels(40) + "]}]}]}", "row", {Notice::Swipe});
+    const math::Vec2 center = getBounds(*gui, "open").getCenter();
+    const float top = getBounds(*gui, "row").y;
+    const auto flick = [this, center](math::Vec2 way, int steps) {
+        touch(Type::TouchBegan, 1, center);
+        frames();
+        for (int step = 1; step <= steps; ++step) {
+            move(1, center + way * (static_cast<float>(step) / static_cast<float>(steps)));
+        }
+
+        touch(Type::TouchEnded, 1, center + way);
+        frames(3);
+    };
+
+    flick({-160.0F, 30.0F}, 6);
+    ASSERT_EQ(countEvents("row:swipe"), 1U);
+    EXPECT_EQ(findLastEvent("swipe").value.at("direction"), "left");
+    EXPECT_NEAR(findLastEvent("swipe").value.at("deltaX").get<float>(), -160.0F, 0.01F);
+    EXPECT_GT(findLastEvent("swipe").value.at("speed").get<float>(), 500.0F);
+    EXPECT_EQ(countEvents("open:click"), 0U);
+    EXPECT_FLOAT_EQ(getBounds(*gui, "row").y, top);
+
+    clearEvents();
+    flick({160.0F, 0.0F}, 60);
+    flick({40.0F, 0.0F}, 4);
+    flick({0.0F, -160.0F}, 6);
+    EXPECT_EQ(countEvents("row:swipe"), 0U);
+    EXPECT_LT(getBounds(*gui, "row").y, top);
+}
+
 } // namespace haylen::ui

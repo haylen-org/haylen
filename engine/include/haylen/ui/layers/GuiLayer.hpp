@@ -41,6 +41,13 @@ class InputRouter;
 // The layer of the GUIs of the app, which owns the input of the backend of the UI, so the backend hears every event that reaches the layer once, and hit tests what the GUIs drew in the last frame, from the top, in the pane that the pointer is over, so a popup or a sheet takes the pointer from the GUIs under it. A pointer that goes down on a GUI opens a gesture arena with the gestures that the nodes under it want, from the innermost node out, and the areas of the UI that are no node, such as the surface of a sheet or a message, take the pointer through their pointer regions where they lie on top. A node that wins the pointer at once, such as a touch control or a slider that claims it, hears every later event of the pointer until it goes up. A press goes down on the innermost node that wants a press, which hears the pointer until it goes up or until the arena gives it to another member, such as an area that scrolls once the finger travels past the slop, which cancels the press. Every other pointer reaches the pointer frame of the UI, which the areas that scroll read, and the layer takes it only over what the GUIs drew, besides the play areas of the screen, where what the app shows under them, such as a panel of a 3D world, comes next. A pointer that slides onto a node that takes sliding pointers goes to that node until it slides off, and the mouse and a pen that hover tell the nodes under them that they enter and leave, from the common ancestor of where they were and where they are, and tell the innermost node which of its parts they are over. Keys, text and navigation actions go to the node with the focus and out from it to the root of its GUI, and a node that takes a key or an action that goes down hears it until it goes up. The keys and the text that no node takes reach the backend, which keeps them while a field edits.
 class GuiLayer final : public Layer {
   public:
+    // What makes the gestures of the nodes: how long a pointer rests for a long press in seconds, and the least distance of a swipe with the longest time that it takes, which the gestures of the game share.
+    struct Settings {
+        float longPressDuration = 0.0F;
+        float swipeMinDistance = 0.0F;
+        float swipeMaxDuration = 0.0F;
+    };
+
     // How an arena ended, the GUI and node of the member that won, and the real time of the UI when it ended.
     struct Decision {
         GestureArena::Decision arena;
@@ -91,8 +98,8 @@ class GuiLayer final : public Layer {
     // Whether a point lies on what the GUIs drew in the last frame. A play area that leaves the pointers to the layers under it shows the world of the app, so a point on it lies on no GUI.
     [[nodiscard]] bool hitTest(math::Vec2 point) const override;
 
-    // The points of the screen in one UI unit and how long a pointer is held for a long press, which the UI sets at every frame.
-    void configure(float pointsPerUnit, float duration) noexcept;
+    // The points of the screen in one UI unit and what makes the gestures, which the UI sets at every frame.
+    void configure(float pointsPerUnit, const Settings& value) noexcept;
 
     // The UI lists what it draws in a frame between these calls, from the bottom: each GUI with the clip it drew in and whether it took no input, and each region with its area and the pane it drew in. The layer hit tests them until the next frame. The end lets go of the pointers, keys and actions whose nodes stopped drawing in the frame.
     void beginShowing() noexcept;
@@ -148,7 +155,7 @@ class GuiLayer final : public Layer {
         [[nodiscard]] bool isSame(const Target& other) const noexcept;
     };
 
-    // A pointer that went down on the layer: the targets of the members of its arena with the place of the innermost pinch among them, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it went down and is now, whether it travelled past the slop and whether the holder heard that it rests. The pointer frame of the UI hears every other pointer.
+    // A pointer that went down on the layer: the targets of the members of its arena with the place of the innermost pinch among them, the target that claimed it or that it slid onto, whether that target takes sliding pointers, the target that its press went down on, whether the press stays the app's, whether the layer took the press, whether the pointer belongs to the targets alone, and where it went down and is now, whether it travelled past the slop whether the holder heard that it rests and whether a node won it for a swipe. The pointer frame of the UI hears every other pointer.
     struct Press {
         bool active = false;
         PointerEvent::Device device = PointerEvent::Device::Mouse;
@@ -172,6 +179,7 @@ class GuiLayer final : public Layer {
         double time = 0.0;
         bool travelled = false;
         bool rested = false;
+        bool swiping = false;
 
         // Whether another button of the pointer went down or up while a node holds the press of its first button.
         [[nodiscard]] bool isJoinedBy(const PointerEvent& event) const noexcept {
@@ -275,6 +283,9 @@ class GuiLayer final : public Layer {
     // Whether the node of a target listens to long presses.
     [[nodiscard]] static bool hearsLongPress(const Target& target);
 
+    // Tells the node that won the pointer for a swipe that the pointer let go far and quickly enough for one.
+    void endSwipe(const Press& record, const PointerEvent& lifted);
+
     // Tells a target that the pointer of its press rested for the time of a long press.
     void rest(const Target& target);
 
@@ -314,7 +325,7 @@ class GuiLayer final : public Layer {
     std::array<Press, GestureArena::kMaxPointers> presses{};
     std::array<Hover, kMaxHovers> hovers{};
     std::array<std::array<input::PressCounter, PointerFrame::kButtonCount>, core::EnumNames<PointerEvent::Device>::kNames.size()> counters{};
-    float longPressDuration = 0.0F;
+    Settings settings;
     std::vector<Decision> decisions;
     std::array<GestureArena::Member, GestureArena::kMaxMembers> members{};
     std::array<Target, GestureArena::kMaxMembers> memberTargets{};
