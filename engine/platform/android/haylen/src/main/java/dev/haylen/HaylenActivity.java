@@ -424,16 +424,17 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
         HaylenPlugins.trimMemory(level);
     }
 
-    // A controller connects as soon as Android adds it, with its name, while remotes and keyboards stay keys.
+    // A controller connects as soon as Android adds it, with its name, while remotes and keyboards stay keys, and so does a device that Android only lists as a controller.
     @Override
     public void onInputDeviceAdded(int deviceId) {
         InputDevice device = InputDevice.getDevice(deviceId);
-        if (device == null) {
+        if (device == null || !HaylenGamepads.isListed(device)) {
             return;
         }
 
-        int sources = device.getSources();
-        if ((sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (sources & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
+        if (!HaylenGamepads.isController(device)) {
+            nativeControllerRefused(deviceId);
+        } else {
             nativeControllerAdded(deviceId, device.getName().getBytes(StandardCharsets.UTF_8), device.getVendorId(), device.getProductId(), HaylenGamepads.hasAnalogTriggers(device));
         }
     }
@@ -732,6 +733,8 @@ public class HaylenActivity extends GameActivity implements InputManager.InputDe
     private static native void nativeSafeArea(int left, int top, int right, int bottom, int statusBar);
 
     private static native void nativeControllerAdded(int deviceId, byte[] name, int vendorId, int productId, boolean analogTriggers);
+
+    private static native void nativeControllerRefused(int deviceId);
 
     private static native void nativeControllerRemoved(int deviceId);
 

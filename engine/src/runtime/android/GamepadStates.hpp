@@ -7,6 +7,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <vector>
 
 #include "haylen/input/GamepadButton.hpp"
 #include "haylen/input/GamepadState.hpp"
@@ -56,6 +57,10 @@ class GamepadStates final {
     void add(std::int32_t device, Controller controller);
     void remove(std::int32_t device);
 
+    // Keeps a device out of the slots until Android removes it, such as the fingerprint reader of a phone, whose events call themselves those of a controller.
+    void refuse(std::int32_t device);
+    [[nodiscard]] bool isRefused(std::int32_t device) const noexcept;
+
     // Writes every slot for this frame, with the presses and the pulls of the triggers that ended since the last one.
     void copyTo(std::span<input::GamepadState> states);
 
@@ -75,6 +80,7 @@ class GamepadStates final {
     [[nodiscard]] std::optional<std::size_t> claim(std::int32_t device);
 
     std::array<std::optional<std::int32_t>, input::Input::kMaxGamepads> devices{};
+    std::vector<std::int32_t> refused;
     std::array<input::GamepadState, input::Input::kMaxGamepads> gamepads{};
     std::array<GamepadPresses, input::Input::kMaxGamepads> buttons{};
 

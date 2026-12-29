@@ -83,6 +83,26 @@ TEST_F(AndroidGamepadStatesTest, ConnectsAControllerThatAndroidAddsBeforeItsFirs
     EXPECT_FALSE(states[1].connected);
 }
 
+// A fingerprint reader calls its swipes the buttons of a controller, which must not hide the touch controls of an app or push a controller into the second slot.
+TEST_F(AndroidGamepadStatesTest, LeavesTheSlotsToTheControllersWhenAReaderSendsTheirKeys) {
+    GamepadStates controllers;
+    controllers.press(3, input::GamepadButton::DpadUp, true);
+    controllers.refuse(3);
+    controllers.press(3, input::GamepadButton::DpadUp, true);
+    controllers.pressTrigger(3, true, true);
+    controllers.move(3, {.leftX = 1.0F});
+    EXPECT_TRUE(controllers.isRefused(3));
+    EXPECT_FALSE(read(controllers)[0].connected);
+
+    controllers.add(12, {.name = "Wireless Controller"});
+    EXPECT_EQ(controllers.getDevice(0), 12);
+
+    // Android may give the id of a device that it removed to a controller.
+    controllers.remove(3);
+    controllers.press(3, input::GamepadButton::South, true);
+    EXPECT_EQ(controllers.getDevice(1), 3);
+}
+
 TEST_F(AndroidGamepadStatesTest, KeepsTheDirectionalPadKeysWhileTheSticksMove) {
     GamepadStates controllers;
     controllers.press(4, input::GamepadButton::DpadUp, true);

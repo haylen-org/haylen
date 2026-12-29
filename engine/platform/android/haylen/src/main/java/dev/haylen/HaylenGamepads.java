@@ -11,9 +11,22 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import dev.haylen.plugin.HaylenRequirements;
 
-// What `android::Gamepads` of the native side takes from the controllers themselves: their vibrators, which it runs, and the kind of their triggers.
+// What `android::Gamepads` of the native side takes from the controllers themselves: whether a device is one, their vibrators, which it runs, and the kind of their triggers.
 final class HaylenGamepads {
+    // The drivers of fingerprint readers make their input devices through the `uinput` of Linux and name them after it, such as `uinput-egis`.
+    private static final String READER_NAME = "uinput-";
+
     private HaylenGamepads() {}
+
+    // Whether Android lists a device among the controllers, which it does for every device with a single button of one, such as the fingerprint reader of a phone.
+    static boolean isListed(InputDevice device) {
+        return device.supportsSource(InputDevice.SOURCE_GAMEPAD) || device.supportsSource(InputDevice.SOURCE_JOYSTICK);
+    }
+
+    // Whether a person can play with a device. Android gives a controller number only to a device that has the buttons of a controller together with a stick, a hat or a whole directional pad. A reader that announces every key there is gets a number too, so a device without a stick or a hat also tells itself apart by its name.
+    static boolean isController(InputDevice device) {
+        return device.getControllerNumber() > 0 && (device.supportsSource(InputDevice.SOURCE_JOYSTICK) || !device.getName().startsWith(READER_NAME));
+    }
 
     // Whether the triggers of a controller report how far they are pressed, on one of the axes that Android gives them.
     static boolean hasAnalogTriggers(InputDevice device) {

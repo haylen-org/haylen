@@ -26,11 +26,11 @@ void Gamepads::enableAxes() {
 
 bool Gamepads::takesKey(const GameActivityKeyEvent& event) {
     input::GamepadButton button{};
-    return isController(event.source) && (isTrigger(event.keyCode) || toButton(event.keyCode, button));
+    return isController(event.deviceId, event.source) && (isTrigger(event.keyCode) || toButton(event.keyCode, button));
 }
 
 bool Gamepads::handleMotion(const GameActivityMotionEvent& event) {
-    if (!isController(event.source)) {
+    if (!isController(event.deviceId, event.source)) {
         return false;
     }
 
@@ -66,14 +66,24 @@ void Gamepads::remove(std::int32_t device) {
     controllers.remove(device);
 }
 
+void Gamepads::refuse(std::int32_t device) {
+    const std::scoped_lock lock(mutex);
+    controllers.refuse(device);
+}
+
 void Gamepads::releaseAxes() {
     const std::scoped_lock lock(mutex);
     controllers.releaseAxes();
 }
 
-bool Gamepads::isController(std::int32_t source) noexcept {
+bool Gamepads::isController(std::int32_t device, std::int32_t source) {
     const auto origin = static_cast<std::uint32_t>(source);
-    return (origin & AINPUT_SOURCE_GAMEPAD) == AINPUT_SOURCE_GAMEPAD || (origin & AINPUT_SOURCE_JOYSTICK) == AINPUT_SOURCE_JOYSTICK;
+    if ((origin & AINPUT_SOURCE_GAMEPAD) != AINPUT_SOURCE_GAMEPAD && (origin & AINPUT_SOURCE_JOYSTICK) != AINPUT_SOURCE_JOYSTICK) {
+        return false;
+    }
+
+    const std::scoped_lock lock(mutex);
+    return !controllers.isRefused(device);
 }
 
 bool Gamepads::handleKey(const GameActivityKeyEvent& event) {

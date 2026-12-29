@@ -188,6 +188,10 @@ JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeControllerAdded(JNIE
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Gamepads>().add(device, haylen::platform::android::Jni::toString(*env, name), static_cast<std::uint16_t>(vendor), static_cast<std::uint16_t>(product), analogTriggers == JNI_TRUE); });
 }
 
+JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeControllerRefused(JNIEnv*, jclass, jint device) {
+    haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Gamepads>().refuse(device); });
+}
+
 JNIEXPORT void JNICALL Java_dev_haylen_HaylenActivity_nativeControllerRemoved(JNIEnv*, jclass, jint device) {
     haylen::platform::BoundaryGuard::run(__func__, [&] { haylen::platform::Process::getCurrent().getCapabilities().get<haylen::platform::android::Gamepads>().remove(device); });
 }
