@@ -283,13 +283,13 @@ class AnimatorComponent2D final : public nodes::ComponentType {
         void sample();
 
         // Queues the events that a player passed in its last move and the end of its clip when it completes.
-        void queuePassed(const ClipPlayer2D& played, bool completes);
+        void queuePassed(const ClipPlayer2D& played, bool shows, bool completes);
 
         // Takes back the clips of the blend trees of a state whose clips and masks the caller checked, and lets go of the clips that the state does not hold.
         void restoreTree(const Animator2D::State& state);
 
         // Moves a clip and its crossfade by the time, or to the share of a pass of the leader for a layer that syncs, queuing the events that the playing clip passed.
-        void advancePlayback(Playback& played, float step, const ClipPlayer2D* leader);
+        void advancePlayback(Playback& played, float step, const ClipPlayer2D* leader, bool shows);
 
         // Mixes a clip with its crossfade over the pose, or adds both by their shares of the fade for an additive layer, unless it played once to its end without holding its last pose.
         void samplePlayback(const Playback& played, float weight, const BoneMask2D& mask, bool holds, animation::LayerMode mode);

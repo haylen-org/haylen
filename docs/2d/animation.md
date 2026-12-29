@@ -305,6 +305,7 @@ A layer plays one more clip of the skeleton over the clip of the animator, with 
 
 - **Mask.** A mask keeps a layer to some bones even when its clip keys the whole body. So `{clip = 'shoot', mask = {upperArm = 1, forearm = 1, head = 0.5}}` plays the arms and half the head of a full-body clip over the walk, with the slots on those bones and the inverse kinematics constraints whose chains start at them.
 - **Fades.** The method `animator:fadeLayer(name, weight, seconds)` moves the weight of a layer over some seconds, so a layer comes in and goes out smoothly.
+- **Events.** A layer reports the events of its clip while its weight is above 0, so a walk that is blended to nothing under a run starts no sound of its steps. The end of a clip of `'once'` counts at any weight.
 - **Sync.** A layer with `sync = true` plays its clip at the share of one pass of the clip of the animator, so a run layer over a walk keeps the strides together.
 - **Holding.** A clip of `'once'`, of the animator or of a layer, holds its last pose once it ends. With `holding = false` it hands the parts it moved back to the rest pose and the layers under it.
 - **Additive.** A layer with `mode = 'additive'` adds its clip over the layers under it instead of moving the parts toward it. A 2D clip keys its turns, moves and scales as differences from the rest pose, so a breath or a flinch adds its motion to whatever the walk does, by the weight and the mask of the layer.

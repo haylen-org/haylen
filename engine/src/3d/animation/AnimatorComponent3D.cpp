@@ -1236,21 +1236,28 @@ void AnimatorComponent3D::Animator::advanceSpeed(float deltaSeconds) {
     player->setSpeed(moved);
 }
 
-// A clip that follows another moves only in an update that moves the time, so a held animator holds both.
+// A clip that follows another moves only in an update that moves the time, so a held animator holds both. The events of a layer that shows nothing of its clip are left out, while the end of the clip still counts.
 void AnimatorComponent3D::Animator::advanceLayers(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
     for (Layer& layer : layers) {
-        if (layer.player && layer.settings.sync && player && step > 0.0F) {
-            layer.player->follow(player->getShare());
-        } else if (layer.player) {
-            layer.player->update(step);
-        }
-
         float& weight = layer.settings.weight;
         if (weight < layer.target) {
             weight = std::min(layer.target, weight + layer.rate * step);
         } else if (weight > layer.target) {
             weight = std::max(layer.target, weight - layer.rate * step);
+        }
+        if (!layer.player) {
+            continue;
+        }
+
+        const auto before = static_cast<std::ptrdiff_t>(passed.size());
+        if (layer.settings.sync && player && step > 0.0F) {
+            layer.player->follow(player->getShare());
+        } else {
+            layer.player->update(step);
+        }
+        if (weight <= 0.0F) {
+            passed.erase(std::remove_if(passed.begin() + before, passed.end(), [](const Pending& each) { return each.event != nullptr; }), passed.end());
         }
     }
 }

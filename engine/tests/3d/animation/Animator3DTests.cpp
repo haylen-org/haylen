@@ -498,6 +498,29 @@ TEST_F(Animator3DTest, ChangesItsSpeedEvenlyAcrossItsClips) {
     EXPECT_EQ(animator.getSpeed(), 1.0F);
 }
 
+// A layer that shows nothing of its clip moves it without its events, so a run that is blended to nothing starts no sound of a step, while a layer at any weight tells the end of its clip.
+TEST_F(Animator3DTest, KeepsTheEventsOfALayerAtWeightZeroToItself) {
+    const nodes3d::Node3D character = getTree()->add({.name = "Character"});
+    Animator3D animator = addAnimator(character);
+    animator.setSkeleton(arm());
+    animator.addClip(reach());
+    for (const char* name : {"walk", "run"}) {
+        std::vector<Track3D> tracks;
+        tracks.push_back(Track3D({.target = "Hand", .property = "position", .type = Track3D::Type::Vec3, .times = {0.0F, 1.0F}, .values = {1.0F, 0.0F, 0.0F, 2.0F, 0.0F, 0.0F}}));
+        animator.addClip(std::make_shared<const Clip3D>(Clip3D({.name = name, .tracks = std::move(tracks), .events = {{.time = 0.5F, .name = name}}})));
+    }
+    animator.setClip("reach");
+    std::vector<std::string> heard;
+    std::vector<std::string> ended;
+    static_cast<void>(animator.onEvent([&heard](const animation::Event& event) { heard.push_back(event.name); }));
+    static_cast<void>(animator.onComplete([&ended](const animation::Event& event) { ended.push_back(event.name); }));
+    animator.addLayer("walk", {.clip = "walk", .weight = 1.0F, .loop = animation::Loop::Once});
+    animator.addLayer("run", {.clip = "run", .weight = 0.0F, .loop = animation::Loop::Once});
+    app.frames(90, 1.0 / 60.0);
+    EXPECT_EQ(heard, (std::vector<std::string>{"walk"}));
+    EXPECT_EQ(ended, (std::vector<std::string>{"walk", "run"}));
+}
+
 TEST_F(Animator3DTest, UpdatesItsLayersWithoutAllocating) {
     const std::shared_ptr<nodes3d::NodeTree3D> tree = getTree();
     const nodes3d::Node3D character = tree->add({.name = "Character"});

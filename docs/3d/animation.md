@@ -388,6 +388,7 @@ An animator stacks layers over its clip, so a character walks on its base clip, 
 - An additive layer, the mode `'additive'`, adds a clip that `clip:toAdditive(reference)` made, as [additive layers](#additive-layers) explain.
 - The `mask` names the bones that the layer moves, each with a weight from 0 to 1, and a bone it leaves out keeps what the layers under it wrote. Without a mask the layer moves every bone.
 - `animator:fadeLayer(name, weight, seconds)` moves the weight evenly over the seconds, so a wave comes in and goes out without a jump, and a paused animator holds the fade with the clips.
+- A layer reports the events of its clip while its weight is above 0, so a walk that is blended to nothing under a run starts no sound of its steps. The end of a clip of `'once'` counts at any weight.
 - A layer with `sync = true` plays its clip at the share of one pass of the clip of the animator, so a run layer over a walk keeps the strides together, and a layer of `'once'` with `holding = false` hands the bones back to the layers under it once its clip ends.
 - Layers move bones alone. The tracks of nodes follow the clip of the animator.
 

@@ -607,7 +607,7 @@ Adds a layer over the clip of the animator and the layers it holds, which plays 
 | --- | --- | --- | --- |
 | `clip` | string | required | The name of a clip of the animator. |
 | `mode` | string | `'override'` | `'override'` moves each bone toward the clip by the weight, and `'additive'` adds a clip that [`clip:toAdditive`](#cliptoadditivereference-options) made, as a wave over a walk. |
-| `weight` | number | `1` | How much of the layer shows, from 0 to 1. |
+| `weight` | number | `1` | How much of the layer shows, from 0 to 1. A layer at weight 0 plays on without its events, so a clip that is blended to nothing starts no sound of a step, and still reports the end of a clip of `'once'`. |
 | `mask` | table | every bone | The bones that the layer moves by their names, each with a weight from 0 to 1 that multiplies `weight`, such as `{RightArm = 1, RightHand = 1}`. A bone that the mask leaves out keeps what the layers under it wrote. |
 | `loop` | string | `'loop'` | `'loop'`, `'once'` or `'pingPong'`. |
 | `speed` | number | `1` | How fast the clip of the layer plays, negative to play it backward. |

@@ -699,27 +699,28 @@ void AnimatorComponent2D::Entry::advanceSpeed(float step) {
 void AnimatorComponent2D::Entry::advance(float deltaSeconds) {
     const float step = isHeld() ? 0.0F : deltaSeconds;
     advanceSpeed(step);
-    advancePlayback(playback, step, nullptr);
+    advancePlayback(playback, step, nullptr, true);
     advanceTree(step);
     for (Layer& layer : layers) {
-        advancePlayback(layer.playback, step, layer.settings.sync ? playback.player.get() : nullptr);
         float& weight = layer.settings.weight;
         if (weight < layer.target) {
             weight = std::min(layer.target, weight + layer.rate * step);
         } else if (weight > layer.target) {
             weight = std::max(layer.target, weight - layer.rate * step);
         }
+
+        advancePlayback(layer.playback, step, layer.settings.sync ? playback.player.get() : nullptr, weight > 0.0F);
     }
 }
 
-// The events point into the clips of the skeleton, which each pending event keeps alive until its delivery. A clip that follows another moves only in an update that moves the time, so a held animator holds both.
-void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, const ClipPlayer2D* leader) {
+// The events point into the clips of the skeleton, which each pending event keeps alive until its delivery. A clip that follows another moves only in an update that moves the time, so a held animator holds both. The events of a layer that shows nothing of its clip are left out, while the end of the clip still counts.
+void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, const ClipPlayer2D* leader, bool shows) {
     if (!played.player) {
         return;
     }
 
     const bool completes = leader != nullptr && step > 0.0F ? played.player->advanceToShare(leader->getShare()) : played.player->advance(step);
-    queuePassed(*played.player, completes);
+    queuePassed(*played.player, shows, completes);
 
     // Each clip that fades out moves after the clip that follows it, whose share of a pass a fade that syncs gives it.
     const ClipPlayer2D* next = played.player.get();
@@ -736,9 +737,9 @@ void AnimatorComponent2D::Entry::advancePlayback(Playback& played, float step, c
     played.leaving.removeOldest(played.leaving.advance(step));
 }
 
-void AnimatorComponent2D::Entry::queuePassed(const ClipPlayer2D& played, bool completes) {
+void AnimatorComponent2D::Entry::queuePassed(const ClipPlayer2D& played, bool shows, bool completes) {
     const Clip2D& playing = played.getClip();
-    for (const std::size_t event : played.getPassed()) {
+    for (const std::size_t event : shows ? played.getPassed() : std::span<const std::size_t>{}) {
         queue->pending.push_back({.listeners = listeners, .skeleton = skeleton, .clip = &playing, .event = &playing.events[event]});
     }
     if (completes) {
@@ -855,7 +856,7 @@ void AnimatorComponent2D::Entry::advanceTree(float step) {
     for (const std::unique_ptr<TreeLeaf>& leaf : treeLeaves) {
         if (leaf->shows && leaf->leader == nullptr) {
             const bool completes = leaf->player->advance(step);
-            queuePassed(*leaf->player, completes);
+            queuePassed(*leaf->player, true, completes);
         }
     }
 

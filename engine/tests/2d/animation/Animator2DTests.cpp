@@ -199,6 +199,21 @@ TEST_F(Animator2DTest, PlaysTheClipItNamesOnThePoseOfItsSkeleton) {
     EXPECT_THROW(animator.setClip("wave"), std::invalid_argument);
 }
 
+// A layer that shows nothing of its clip moves it without its events, while it still tells the end of its clip.
+TEST_F(Animator2DTest, KeepsTheEventsOfALayerAtWeightZeroToItself) {
+    Animator2D animator = addAnimator(getTree()->add({.name = "Hero"}));
+    animator.setSkeleton(hero());
+    int heard = 0;
+    int ended = 0;
+    static_cast<void>(animator.onEvent([&heard](const animation::Event&) { ++heard; }));
+    static_cast<void>(animator.onComplete([&ended](const animation::Event&) { ++ended; }));
+    animator.addLayer("shown", {.clip = "wave", .loop = animation::Loop::Once});
+    animator.addLayer("muted", {.clip = "wave", .weight = 0.0F, .loop = animation::Loop::Once});
+    app.frames(90, 1.0 / 60.0);
+    EXPECT_EQ(heard, 1);
+    EXPECT_EQ(ended, 2);
+}
+
 TEST_F(Animator2DTest, ReportsTheEventsOfItsClipsAfterTheUpdatePhase) {
     const std::shared_ptr<nodes2d::NodeTree2D> tree = getTree();
     Animator2D animator = addAnimator(tree->add({.name = "Hero"}));

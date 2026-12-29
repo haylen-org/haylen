@@ -900,7 +900,7 @@ Adds a layer over the clip of the animator and the layers it holds, which plays 
 | --- | --- | --- | --- |
 | `clip` | string | required | The name of a clip of the skeleton. |
 | `mode` | string | `'override'` | `'override'` moves each part toward the clip by the weight, and `'additive'` adds the difference of the clip from the rest pose, as [`player:sampleAdditive`](#playersampleadditivepose-weight-mask) does, such as a breath over any pose. |
-| `weight` | number | `1` | How much of the layer shows, from 0 to 1. |
+| `weight` | number | `1` | How much of the layer shows, from 0 to 1. A layer at weight 0 plays on without its events, so a clip that is blended to nothing starts no sound of a step, and still reports the end of a clip of `'once'`. |
 | `mask` | table | every bone | The bones that the layer moves by their names, each with a weight from 0 to 1 that multiplies `weight`, such as `{upperArm = 1, forearm = 0.5}`. The slots on a bone and the inverse kinematics constraints whose chains start at it take its weight, while a bone that the mask leaves out, the draw order and the targets of the tracks of plugins keep what the layers under it wrote. |
 | `loop` | string | `'loop'` | `'loop'`, `'once'` or `'pingPong'`. |
 | `speed` | number | `1` | How fast the clip of the layer plays, negative to play it backward. |
