@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -27,7 +28,7 @@ class Device;
 
 namespace haylen::graphics2d {
 
-// Keeps the rasters of vector images in pages of one dynamic texture each, so the draws of many images at many sizes share a few textures and batch together. Scales come in steps a quarter of an octave apart, and every draw takes the raster of the step that covers its scale. The first raster of an image is made at once on the frame thread, so the image shows from its first draw, and every other step is made on the task pool while the nearest step the atlas holds draws in its place. Pages pack their rasters in shelves, and a raster larger than a page takes a page of its own. No page is larger than `kMaxPageSize` pixels on a side, so an image drawn larger than that draws the raster of the largest step that fits, stretched. A page that fills up starts another one, and once the atlas holds as many pages as it may, the page that drew longest ago starts over with a new texture.
+// Keeps the rasters of vector images in pages of one dynamic texture each, so the draws of many images at many sizes share a few textures and batch together. Scales come in steps a quarter of an octave apart, and every draw takes the raster of the step that covers its scale. The first raster of an image is made at once on the frame thread, so the image shows from its first draw, and every other step is made on the task pool while the nearest step the atlas holds draws in its place. Pages pack their rasters in shelves, and a raster larger than a page takes a page of its own, no larger than the raster, which leaves once no frame drew it for a while, so a slow zoom keeps no step that it passed. No page is larger than `kMaxPageSize` pixels on a side, so an image drawn larger than that draws the raster of the largest step that fits, stretched. A page that fills up starts another one, and once the atlas holds as many pages as it may, the page that drew longest ago starts over with a new texture.
 class VectorAtlas2D final {
   public:
     struct Raster {
@@ -40,6 +41,9 @@ class VectorAtlas2D final {
     static constexpr int kMaxPageSize = 4096;
     static constexpr std::size_t kMaxPages = 8;
 
+    // The frames after the last draw of a raster with a page of its own that the page stays.
+    static constexpr std::uint64_t kIdleFrames = 600;
+
     VectorAtlas2D(graphics::Device& graphicsDevice, core::JobSystem& jobSystem);
     ~VectorAtlas2D();
 
@@ -49,7 +53,7 @@ class VectorAtlas2D final {
     // Returns the raster of an image for a scale in pixels per unit of the image, marking its page as drawn in the frame.
     [[nodiscard]] Raster find(const graphics::VectorImage& image, float scale, std::uint64_t frame);
 
-    // Hands the pages whose pixels changed to the device, which sends them with the next upload.
+    // Hands the pages whose pixels changed to the device, which sends them with the next upload, and lets the large pages go that no frame drew for a while.
     void stage();
 
     // Returns the step whose scale covers a scale, and the scale of a step.
@@ -57,7 +61,7 @@ class VectorAtlas2D final {
     [[nodiscard]] static float scaleOf(int step) noexcept;
 
     [[nodiscard]] std::size_t getPageCount() const noexcept {
-        return pages.size();
+        return static_cast<std::size_t>(std::ranges::count_if(pages, [](const Page& page) { return page.width > 0; }));
     }
     [[nodiscard]] std::size_t getPendingCount() const noexcept {
         return pending.size();
@@ -69,6 +73,7 @@ class VectorAtlas2D final {
         math::Rect2D source;
     };
 
+    // A page without a size holds nothing, and the next page that starts takes its place, since the entries name pages by their places.
     struct Page {
         graphics::Texture texture{};
         std::vector<std::uint8_t> pixels;
@@ -95,7 +100,10 @@ class VectorAtlas2D final {
     static void receive(const std::weak_ptr<Link>& owner, std::uint32_t id, int step, const graphics::Image& raster);
     const Entry& place(std::uint32_t image, int step, const graphics::Image& raster, std::uint64_t frame);
     [[nodiscard]] std::size_t findRoom(int width, int height, std::uint64_t frame);
-    void clearPage(std::size_t index, int side);
+    void startPage(std::size_t index, int width, int height);
+
+    // Forgets the rasters of a page and lets its texture and its pixels go.
+    void clearPage(std::size_t index);
 
     // Hands every page to the device again, for a GPU device that replaced a lost one.
     void refill();

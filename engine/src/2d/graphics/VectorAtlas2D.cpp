@@ -125,8 +125,8 @@ std::size_t VectorAtlas2D::findRoom(int width, int height, std::uint64_t frame) 
         }
     }
 
-    std::size_t index = pages.size();
-    if (pages.size() >= kMaxPages) {
+    auto index = static_cast<std::size_t>(std::ranges::find(pages, 0, &Page::width) - pages.begin());
+    if (index == pages.size() && pages.size() >= kMaxPages) {
         const auto oldest = std::min_element(pages.begin(), pages.end(), [](const Page& lhs, const Page& rhs) { return lhs.frame < rhs.frame; });
         if (oldest->frame != frame) {
             index = static_cast<std::size_t>(oldest - pages.begin());
@@ -137,12 +137,22 @@ std::size_t VectorAtlas2D::findRoom(int width, int height, std::uint64_t frame) 
         pages.emplace_back();
     }
 
-    clearPage(index, std::min(device.getMaxTextureSize(), std::max({kPageSize, width + 2, height + 2})));
+    const bool large = width + 2 > kPageSize || height + 2 > kPageSize;
+    startPage(index, large ? width + 2 : kPageSize, large ? height + 2 : kPageSize);
     return index;
 }
 
 // A page that starts over takes a new texture, so the draws of the frame keep the image their rasters were placed on.
-void VectorAtlas2D::clearPage(std::size_t index, int side) {
+void VectorAtlas2D::startPage(std::size_t index, int width, int height) {
+    clearPage(index);
+    Page& page = pages[index];
+    page.pixels.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height) * 4U, 0);
+    page.width = width;
+    page.height = height;
+    page.texture = device.createDynamicTexture(graphics::Image(width, height, page.pixels), {.filter = graphics::Texture::Filter::Linear, .announcesLoss = false});
+}
+
+void VectorAtlas2D::clearPage(std::size_t index) {
     Page& page = pages[index];
     for (const auto& [image, step] : page.rasters) {
         const auto found = images.find(image);
@@ -159,13 +169,14 @@ void VectorAtlas2D::clearPage(std::size_t index, int side) {
         }
     }
 
-    page = Page{.pixels = std::vector<std::uint8_t>(static_cast<std::size_t>(side) * static_cast<std::size_t>(side) * 4U, 0), .width = side, .height = side};
-    page.texture = device.createDynamicTexture(graphics::Image(side, side, page.pixels), {.filter = graphics::Texture::Filter::Linear, .announcesLoss = false});
+    page = Page{};
 }
 
 void VectorAtlas2D::refill() {
     for (Page& page : pages) {
-        page.changed = graphics::Device::Region{0, 0, page.width, page.height};
+        if (page.width > 0) {
+            page.changed = graphics::Device::Region{0, 0, page.width, page.height};
+        }
     }
 
     stage();
@@ -173,8 +184,12 @@ void VectorAtlas2D::refill() {
 
 // Each page sends only the region of the rasters that it took since the last upload.
 void VectorAtlas2D::stage() {
-    for (Page& page : pages) {
-        if (page.changed) {
+    for (std::size_t index = 0; index < pages.size(); ++index) {
+        Page& page = pages[index];
+        const bool large = page.width > kPageSize || page.height > kPageSize;
+        if (large && page.frame + kIdleFrames < currentFrame) {
+            clearPage(index);
+        } else if (page.changed) {
             device.updateTexture(page.texture, page.pixels, *page.changed);
             page.changed.reset();
         }

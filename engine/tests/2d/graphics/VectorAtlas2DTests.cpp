@@ -131,6 +131,27 @@ TEST_F(VectorAtlas2DTest, KeepsOnePlaceForARasterThatCameBackWhileItWasMade) {
     EXPECT_TRUE(atlas.find(image, larger, ++frame).texture.isValid());
 }
 
+// A divider as wide as the screen takes a page of its own size and not a square as wide as itself, and the page goes once no frame drew it for ten seconds.
+TEST_F(VectorAtlas2DTest, GivesAWideImageAPageOfItsSizeUntilNothingDrawsIt) {
+    VectorAtlas2D atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
+    const graphics::VectorImage divider = parse(R"(<svg xmlns="http://www.w3.org/2000/svg" width="3600" height="60"><rect width="3600" height="60" fill="#FF8000"/></svg>)");
+    const graphics::VectorImage icon = makeSquare();
+    const VectorAtlas2D::Raster wide = atlas.find(divider, 1.0F, 1);
+    EXPECT_EQ(wide.texture.getSize(), math::Vec2(3602.0F, 62.0F));
+    EXPECT_EQ(wide.source, math::Rect2D(1.0F, 1.0F, 3600.0F, 60.0F));
+    static_cast<void>(atlas.find(icon, 4.0F, 1));
+    atlas.stage();
+    EXPECT_EQ(atlas.getPageCount(), 2U);
+
+    static_cast<void>(atlas.find(icon, 4.0F, VectorAtlas2D::kIdleFrames + 2));
+    atlas.stage();
+    EXPECT_EQ(atlas.getPageCount(), 1U);
+
+    // The divider that shows again makes its raster again, in the place that its page left.
+    EXPECT_EQ(atlas.find(divider, 1.0F, VectorAtlas2D::kIdleFrames + 3).texture.getSize(), wide.texture.getSize());
+    EXPECT_EQ(atlas.getPageCount(), 2U);
+}
+
 // An image drawn far larger than the largest page draws the largest raster that fits in one, so no page outgrows the bound, whatever the device holds.
 TEST_F(VectorAtlas2DTest, BoundsThePagesOfImagesDrawnHuge) {
     VectorAtlas2D atlas(fixture.engine().getGraphics(), fixture.engine().getJobs());
