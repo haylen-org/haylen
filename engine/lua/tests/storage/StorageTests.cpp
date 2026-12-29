@@ -173,8 +173,8 @@ TEST(StorageTest, SavesSlotsPreferencesAndEngineState) {
     EXPECT_NE(fixture.lua("preferences.load()").find("The preferences file \"preferences.json\" is damaged."), std::string::npos);
 }
 
-// An app whose platform keeps the user data from it, such as on a web page whose user data another tab holds, starts and runs, while every call of its storage fails with the sentence of the platform and nothing reaches the folder.
-TEST(StorageTest, RefusesTheUserDataThatThePlatformKeepsFromTheApp) {
+// An app whose platform keeps the user data from it, such as on a web page whose user data another tab holds, starts and runs as in its first run and reads why nothing is kept, while every write fails with the code and the sentence of the platform and nothing reaches the folder.
+TEST(StorageTest, GoesOnWithoutTheUserDataThatThePlatformKeepsFromTheApp) {
     const std::string refusal = "Another tab of this site uses its user data, so this page keeps no user data. Close the other tab and load this page again.";
     test::LuaFixture fixture;
     const std::filesystem::path folder = fixture.engine().getStorage().getRoot();
@@ -185,10 +185,12 @@ TEST(StorageTest, RefusesTheUserDataThatThePlatformKeepsFromTheApp) {
     EXPECT_EQ(fixture.engine().getError(), nullptr);
     EXPECT_FALSE(fixture.engine().getStorage().isAvailable());
 
-    for (const std::string call : {"storage.writeText('note.txt', 'kept')", "storage.readText('note.txt')", "storage.exists('note.txt')", "storage.list()", "storage.remove('note.txt')", "storage.flush()", "storage.root()", "storage.writeSlot('one', {day = 1})"}) {
+    EXPECT_EQ(fixture.lua("local refusal = storage.refusal() return refusal.code .. ' ' .. refusal.message"), "unavailable " + refusal);
+    EXPECT_EQ(fixture.lua("return tostring(storage.exists('note.txt')) .. #storage.list() .. tostring(storage.slotExists('one')) .. tostring(storage.readSlot('one')) .. #storage.listSlots()"), "false0falsenil0");
+
+    for (const std::string call : {"storage.writeText('note.txt', 'kept')", "storage.readText('note.txt')", "storage.readJson('note.json')", "storage.remove('note.txt')", "storage.flush()", "storage.root()", "storage.writeSlot('one', {day = 1})", "storage.removeSlot('one')", "preferences.save()"}) {
         SCOPED_TRACE(call);
-        const std::string answer = fixture.lua("local ok, failure = pcall(function() return " + call + " end) return tostring(ok) .. ' ' .. tostring(failure)");
-        EXPECT_TRUE(answer.starts_with("false ") && answer.find(refusal) != std::string::npos) << answer;
+        EXPECT_EQ(fixture.lua("local ok, failure = pcall(function() return " + call + " end) return tostring(ok) .. ' ' .. failure.code .. ' ' .. failure.message"), "false unavailable " + refusal);
     }
 
     fixture.runLua("preferences.set('volume', 0.5)");

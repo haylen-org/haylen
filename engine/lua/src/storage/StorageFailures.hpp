@@ -8,7 +8,7 @@
 
 namespace haylen::lua::storage {
 
-// Runs a call of the storage and raises a failure that has a code, such as a device that is full or a slot of a newer version of the app, as the table `{code, message}`, also one that reached the binding through a service of the plugin contract. A failure of the code `failed`, which nothing tells apart, raises its sentence.
+// Runs a call of the storage and raises a failure that has a code, such as a device that is full, user data that the platform keeps from the app or a slot of a newer version of the app, as the table `{code, message}`, also one that reached the binding through a service of the plugin contract. A failure of the code `failed`, which nothing tells apart, raises its sentence.
 class StorageFailures final {
   public:
     StorageFailures() = delete;

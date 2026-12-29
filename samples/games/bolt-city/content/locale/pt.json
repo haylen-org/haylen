@@ -8,6 +8,7 @@
         "fresh": "Novo jogo",
         "settings": "Configurações",
         "quit": "Sair",
+        "unsaved": "Nada é salvo nesta aba. Feche as outras abas do jogo e carregue a página de novo.",
         "relays": "{done} de {all} relés funcionam"
     },
     "fresh": {

@@ -6,6 +6,7 @@
         "play": "Set sail",
         "settings": "Settings",
         "quit": "Quit",
+        "unsaved": "Nothing is saved in this tab. Close the other tabs of the game and load the page again.",
         "best": {
             "zero": "No voyage finished yet",
             "one": "Best voyage: {count} day",

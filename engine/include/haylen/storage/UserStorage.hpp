@@ -33,7 +33,7 @@ class PackageReader;
 
 namespace haylen::storage {
 
-// Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens, once they are old enough that no other process still writes them. Every call may run on any thread, and two writes of the same file never mix, also from another process, such as another app of an app group. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, refuses every call with the sentence of the platform. Each operation has an asynchronous form, which runs on the I/O pool one at a time in the order it was queued and answers on the frame thread, so the frame thread never waits for the disk.
+// Private, writable files of the current user and app. Writes are atomic, and `flush` makes them durable on platforms that buffer storage, such as the browser. A durable write also flushes the file and its folder to the disk before and after it replaces the file, so a loss of power leaves the old file or the new one, never an empty one. Temporary files that a crash left behind go when the storage opens, once they are old enough that no other process still writes them. Every call may run on any thread, and two writes of the same file never mix, also from another process, such as another app of an app group. A storage whose platform keeps the user data from the app, such as a web page whose user data another tab of the site holds, holds no file, so `exists` and `list` find none and the app goes on as in its first run, while every read, write, removal and flush throws `UnavailableError` with the sentence of the platform, so no save that is lost looks kept. Each operation has an asynchronous form, which runs on the I/O pool one at a time in the order it was queued and answers on the frame thread, so the frame thread never waits for the disk.
 class UserStorage final {
   public:
     enum class Durability : std::uint8_t {
@@ -49,9 +49,14 @@ class UserStorage final {
     UserStorage(const UserStorage&) = delete;
     UserStorage& operator=(const UserStorage&) = delete;
 
-    // Whether the app may use the user data, which a storage that refuses its calls answers with false.
+    // Whether the app may use the user data, which the storage of an app whose platform keeps it answers with false.
     [[nodiscard]] bool isAvailable() const noexcept {
         return refusalReason.empty();
+    }
+
+    // The sentence of the platform that says why the app cannot use its user data, or an empty text while it can.
+    [[nodiscard]] std::string_view getRefusal() const noexcept {
+        return refusalReason;
     }
 
     // Encodes every file that the storage writes and decodes every file that it reads from now on, or keeps their bytes as they are for a client without an object. It changes only while no operation runs, as the storage plugin starts and once it stopped.
@@ -59,7 +64,7 @@ class UserStorage final {
         codec = value;
     }
 
-    // The folder of the files, where Lua writes through the `fs` module of Varn too, so a storage that refuses its calls refuses to name it.
+    // The folder of the files, where Lua writes through the `fs` module of Varn too, so a storage without the user data refuses to name it.
     [[nodiscard]] const std::filesystem::path& getRoot() const;
     [[nodiscard]] bool exists(std::string_view path) const;
     [[nodiscard]] std::vector<std::uint8_t> read(std::string_view path) const;
@@ -117,7 +122,7 @@ class UserStorage final {
     [[nodiscard]] static std::string makeWriter();
     [[nodiscard]] std::filesystem::path resolve(std::string_view path) const;
 
-    // Throws `std::runtime_error` with the sentence of the platform while it keeps the user data from the app.
+    // Throws `UnavailableError` with the sentence of the platform while it keeps the user data from the app.
     void requireAvailable() const;
 
     // Writes the bytes to the temporary sibling and moves it over the file, and returns why a step failed, or nothing once the file holds the bytes.

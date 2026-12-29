@@ -27,6 +27,7 @@
 #include "haylen/storage/ResumeState.hpp"
 #include "haylen/storage/SaveCopy.hpp"
 #include "haylen/storage/SaveSlots.hpp"
+#include "haylen/storage/UnavailableError.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "haylen/storage/WriteError.hpp"
 #include "support/TemporaryDirectory.hpp"
@@ -65,32 +66,33 @@ TEST(UserStorageTest, WritesReadsListsAndRemoves) {
     EXPECT_EQ(persisted, 1);
 }
 
-TEST(UserStorageTest, RefusesEveryCallWhileThePlatformKeepsTheUserData) {
+TEST(UserStorageTest, HoldsNothingAndRefusesWritesWhileThePlatformKeepsTheUserData) {
     const test::TemporaryDirectory directory;
     const std::string refusal = "Another tab of this site uses its user data, so this page keeps none.";
     int persisted = 0;
     core::JobSystem jobs{[](const std::string& error) { ADD_FAILURE() << error; }};
     UserStorage storage(jobs, directory.getPath() / "saves", [&] { ++persisted; }, refusal);
     EXPECT_FALSE(storage.isAvailable());
+    EXPECT_EQ(storage.getRefusal(), refusal);
+    EXPECT_FALSE(storage.exists("note.txt"));
+    EXPECT_TRUE(storage.list("").empty());
 
     std::vector<std::string> failures;
     // clang-format off
     const auto attempt = [&failures](const std::function<void()>& call) {
         try {
             call();
-        } catch (const std::runtime_error& error) {
+        } catch (const UnavailableError& error) {
             failures.emplace_back(error.what());
         }
     };
     // clang-format on
     attempt([&] { storage.writeText("note.txt", "kept"); });
     attempt([&] { static_cast<void>(storage.readText("note.txt")); });
-    attempt([&] { static_cast<void>(storage.exists("note.txt")); });
-    attempt([&] { static_cast<void>(storage.list("")); });
     attempt([&] { static_cast<void>(storage.remove("note.txt")); });
     attempt([&] { storage.flush(); });
     attempt([&] { static_cast<void>(storage.getRoot()); });
-    EXPECT_EQ(failures, std::vector<std::string>(7, refusal));
+    EXPECT_EQ(failures, std::vector<std::string>(5, refusal));
     EXPECT_EQ(persisted, 0);
     EXPECT_FALSE(std::filesystem::exists(directory.getPath() / "saves"));
 }

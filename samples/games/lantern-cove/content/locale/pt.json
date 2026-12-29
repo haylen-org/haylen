@@ -6,6 +6,7 @@
         "play": "Zarpar",
         "settings": "Configurações",
         "quit": "Sair",
+        "unsaved": "Nada é salvo nesta aba. Feche as outras abas do jogo e carregue a página de novo.",
         "best": {
             "zero": "Nenhuma viagem concluída",
             "one": "Melhor viagem: {count} dia",

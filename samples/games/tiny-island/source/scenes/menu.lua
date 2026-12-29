@@ -55,6 +55,7 @@ function menu:enter()
         widgets.caption('best', widgets.text('menu.best', {count = best and best.days or 0})),
     })
     self.gui:command('play', 'focus')
+    widgets.tellUnsaved()
 end
 
 function menu:exit()

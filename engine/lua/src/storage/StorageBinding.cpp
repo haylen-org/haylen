@@ -21,6 +21,7 @@
 #include "haylen/core/JsonValidator.hpp"
 #include "haylen/lua/Binding.hpp"
 #include "haylen/lua/ClassBuilder.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/JsonConverter.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
@@ -31,6 +32,7 @@
 #include "haylen/storage/ResumeStoreClient.hpp"
 #include "haylen/storage/StoragePlugin.hpp"
 #include "haylen/storage/StoredJson.hpp"
+#include "haylen/storage/UnavailableError.hpp"
 #include "haylen/storage/UserStorage.hpp"
 #include "storage/StorageFailures.hpp"
 
@@ -112,7 +114,8 @@ const char* StorageBinding::describe(Target target, const char* module, const ch
 
 template <StorageBinding::Target Where> int StorageBinding::readText(lua_State* L) {
     const Located located = locate(L, Where);
-    lua::Stack::push(L, located.storage.readText(lua::Stack::read<std::string_view>(L, located.first)));
+    const auto path = lua::Stack::read<std::string_view>(L, located.first);
+    lua::Stack::push(L, StorageFailures::run([&] { return located.storage.readText(path); }));
     return 1;
 }
 
@@ -127,7 +130,7 @@ template <StorageBinding::Target Where> int StorageBinding::writeText(lua_State*
 template <StorageBinding::Target Where> int StorageBinding::readJson(lua_State* L) {
     const Located located = locate(L, Where);
     const auto path = lua::Stack::read<std::string_view>(L, located.first);
-    lua::JsonConverter::push(L, haylen::core::JsonValidator::parse(located.storage.readText(path), path));
+    lua::JsonConverter::push(L, haylen::core::JsonValidator::parse(StorageFailures::run([&] { return located.storage.readText(path); }), path));
     return 1;
 }
 
@@ -147,7 +150,8 @@ template <StorageBinding::Target Where> int StorageBinding::exists(lua_State* L)
 
 template <StorageBinding::Target Where> int StorageBinding::remove(lua_State* L) {
     const Located located = locate(L, Where);
-    lua::Stack::push(L, located.storage.remove(lua::Stack::read<std::string_view>(L, located.first)));
+    const auto path = lua::Stack::read<std::string_view>(L, located.first);
+    lua::Stack::push(L, StorageFailures::run([&] { return located.storage.remove(path); }));
     return 1;
 }
 
@@ -159,13 +163,27 @@ template <StorageBinding::Target Where> int StorageBinding::list(lua_State* L) {
 }
 
 template <StorageBinding::Target Where> int StorageBinding::flush(lua_State* L) {
-    locate(L, Where).storage.flush();
+    const Located located = locate(L, Where);
+    StorageFailures::run([&] { located.storage.flush(); });
     return 0;
 }
 
 // Returns the absolute path of the storage folder, where Varn's `fs` module reads and writes asynchronously.
 template <StorageBinding::Target Where> int StorageBinding::root(lua_State* L) {
-    lua::Stack::push(L, locate(L, Where).storage.getRoot().generic_string());
+    const Located located = locate(L, Where);
+    lua::Stack::push(L, StorageFailures::run([&] { return located.storage.getRoot().generic_string(); }));
+    return 1;
+}
+
+// Returns the failure that every write of the app meets while the platform keeps the user data from it, or `nil` while the storage keeps what the app writes.
+int StorageBinding::refusal(lua_State* L) {
+    const haylen::storage::UserStorage& storage = getUserStorage(L);
+    if (storage.isAvailable()) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua::CodedError::push(L, haylen::storage::UnavailableError::kCode, storage.getRefusal(), {});
     return 1;
 }
 
@@ -255,7 +273,7 @@ int StorageBinding::clearMigrations(lua_State* L) {
 int StorageBinding::exportSlot(lua_State* L) {
     const auto slot = lua::Stack::read<std::string_view>(L, 1);
     const std::optional<std::string> bytes = StorageFailures::run([&] { return getSaveSlots(L).exportSlot(slot); });
-    getUserStorage(L).flush();
+    StorageFailures::run([L] { getUserStorage(L).flush(); });
     if (!bytes) {
         lua_pushnil(L);
         return 1;
@@ -320,7 +338,8 @@ int StorageBinding::slotExists(lua_State* L) {
 }
 
 int StorageBinding::removeSlot(lua_State* L) {
-    const bool removed = getSaveSlots(L).remove(lua::Stack::read<std::string_view>(L, 1));
+    const auto slot = lua::Stack::read<std::string_view>(L, 1);
+    const bool removed = StorageFailures::run([&] { return getSaveSlots(L).remove(slot); });
     if (removed) {
         getUserStorage(L).flush();
     }
@@ -683,7 +702,7 @@ int StorageBinding::open(lua_State* L) {
     constexpr Target target = Target::App;
     installSharedStorage(L);
     const auto functions = std::to_array<luaL_Reg>({
-        {"readText", &lua::Binding::native<&readText<target>>}, {"writeText", &lua::Binding::native<&writeText<target>>}, {"readJson", &lua::Binding::native<&readJson<target>>}, {"writeJson", &lua::Binding::native<&writeJson<target>>}, {"exists", &lua::Binding::native<&exists<target>>}, {"remove", &lua::Binding::native<&remove<target>>}, {"list", &lua::Binding::native<&list<target>>}, {"flush", &lua::Binding::native<&flush<target>>}, {"root", &lua::Binding::native<&root<target>>}, {"shared", &lua::Binding::native<&shared>}, {"setSaveVersion", &lua::Binding::native<&setSaveVersion>}, {"saveVersion", &lua::Binding::native<&saveVersion>}, {"addMigration", &lua::Binding::native<&addMigration>}, {"clearMigrations", &lua::Binding::native<&clearMigrations>}, {"exportSlot", &lua::Binding::native<&exportSlot>}, {"importSlot", &lua::Binding::native<&importSlot>}, {"writeSlot", &lua::Binding::native<&writeSlot>}, {"readSlot", &lua::Binding::native<&readSlot>}, {"slotInfo", &lua::Binding::native<&slotInfo>}, {"slotExists", &lua::Binding::native<&slotExists>}, {"removeSlot", &lua::Binding::native<&removeSlot>}, {"listSlots", &lua::Binding::native<&listSlots>}, {"readTextAsync", &lua::Binding::native<&readTextAsync<target>>}, {"writeTextAsync", &lua::Binding::native<&writeTextAsync<target>>}, {"readJsonAsync", &lua::Binding::native<&readJsonAsync<target>>}, {"writeJsonAsync", &lua::Binding::native<&writeJsonAsync<target>>}, {"removeAsync", &lua::Binding::native<&removeAsync<target>>}, {"listAsync", &lua::Binding::native<&listAsync<target>>}, {"writeSlotAsync", &lua::Binding::native<&writeSlotAsync>}, {"readSlotAsync", &lua::Binding::native<&readSlotAsync>}, {"slotInfoAsync", &lua::Binding::native<&slotInfoAsync>}, {"removeSlotAsync", &lua::Binding::native<&removeSlotAsync>}, {"listSlotsAsync", &lua::Binding::native<&listSlotsAsync>}, {"pushSlotAsync", &lua::Binding::native<&pushSlotAsync>}, {"pullSlotAsync", &lua::Binding::native<&pullSlotAsync>}, {"resolveSlotAsync", &lua::Binding::native<&resolveSlotAsync>}, {"readRemoteSlotAsync", &lua::Binding::native<&readRemoteSlotAsync>}, {"listRemoteSlotsAsync", &lua::Binding::native<&listRemoteSlotsAsync>}, {"removeRemoteSlotAsync", &lua::Binding::native<&removeRemoteSlotAsync>}, {"setResumeState", &lua::Binding::native<&setResumeState>}, {"resumeState", &lua::Binding::native<&resumeState>}, {nullptr, nullptr},
+        {"readText", &lua::Binding::native<&readText<target>>}, {"writeText", &lua::Binding::native<&writeText<target>>}, {"readJson", &lua::Binding::native<&readJson<target>>}, {"writeJson", &lua::Binding::native<&writeJson<target>>}, {"exists", &lua::Binding::native<&exists<target>>}, {"remove", &lua::Binding::native<&remove<target>>}, {"list", &lua::Binding::native<&list<target>>}, {"flush", &lua::Binding::native<&flush<target>>}, {"root", &lua::Binding::native<&root<target>>}, {"refusal", &lua::Binding::native<&refusal>}, {"shared", &lua::Binding::native<&shared>}, {"setSaveVersion", &lua::Binding::native<&setSaveVersion>}, {"saveVersion", &lua::Binding::native<&saveVersion>}, {"addMigration", &lua::Binding::native<&addMigration>}, {"clearMigrations", &lua::Binding::native<&clearMigrations>}, {"exportSlot", &lua::Binding::native<&exportSlot>}, {"importSlot", &lua::Binding::native<&importSlot>}, {"writeSlot", &lua::Binding::native<&writeSlot>}, {"readSlot", &lua::Binding::native<&readSlot>}, {"slotInfo", &lua::Binding::native<&slotInfo>}, {"slotExists", &lua::Binding::native<&slotExists>}, {"removeSlot", &lua::Binding::native<&removeSlot>}, {"listSlots", &lua::Binding::native<&listSlots>}, {"readTextAsync", &lua::Binding::native<&readTextAsync<target>>}, {"writeTextAsync", &lua::Binding::native<&writeTextAsync<target>>}, {"readJsonAsync", &lua::Binding::native<&readJsonAsync<target>>}, {"writeJsonAsync", &lua::Binding::native<&writeJsonAsync<target>>}, {"removeAsync", &lua::Binding::native<&removeAsync<target>>}, {"listAsync", &lua::Binding::native<&listAsync<target>>}, {"writeSlotAsync", &lua::Binding::native<&writeSlotAsync>}, {"readSlotAsync", &lua::Binding::native<&readSlotAsync>}, {"slotInfoAsync", &lua::Binding::native<&slotInfoAsync>}, {"removeSlotAsync", &lua::Binding::native<&removeSlotAsync>}, {"listSlotsAsync", &lua::Binding::native<&listSlotsAsync>}, {"pushSlotAsync", &lua::Binding::native<&pushSlotAsync>}, {"pullSlotAsync", &lua::Binding::native<&pullSlotAsync>}, {"resolveSlotAsync", &lua::Binding::native<&resolveSlotAsync>}, {"readRemoteSlotAsync", &lua::Binding::native<&readRemoteSlotAsync>}, {"listRemoteSlotsAsync", &lua::Binding::native<&listRemoteSlotsAsync>}, {"removeRemoteSlotAsync", &lua::Binding::native<&removeRemoteSlotAsync>}, {"setResumeState", &lua::Binding::native<&setResumeState>}, {"resumeState", &lua::Binding::native<&resumeState>}, {nullptr, nullptr},
     });
     lua::Binding::newModule(L, functions.data());
     return 1;

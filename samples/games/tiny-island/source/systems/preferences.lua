@@ -30,8 +30,11 @@ function preferences.set(key, value)
     end
 end
 
+-- Nothing is written while the storage holds no user data, as in a second tab of a browser, which the title tells the player.
 function preferences.save()
-    stored.save()
+    if not storage.refusal() then
+        stored.save()
+    end
 end
 
 -- How each preference that lives in the engine applies. The game reads the others where it needs them.
@@ -91,7 +94,7 @@ end
 -- Keeps the run when it beats the best one and returns whether it did.
 function preferences.record(days, kills, class)
     local best = preferences.best()
-    if best and best.days >= days then
+    if storage.refusal() or best and best.days >= days then
         return false
     end
     storage.writeSlot('record', {days = days, kills = kills, class = class}, {days = days})

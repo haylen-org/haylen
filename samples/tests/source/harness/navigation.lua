@@ -5,6 +5,7 @@ local input = require('haylen.input')
 local log = require('haylen.log')
 local preferences = require('haylen.preferences')
 local scene = require('haylen.scene')
+local storage = require('haylen.storage')
 
 local catalog = require('harness.catalog')
 
@@ -108,10 +109,12 @@ function navigation.openCategory(category)
     scene.push(require('harness.category')(category), navigation.transition)
 end
 
--- Opens a test, or the page that says why it cannot run here, and remembers it for the next launch.
+-- Opens a test, or the page that says why it cannot run here, and remembers it for the next launch where the storage keeps it, which a second tab of a browser does not.
 function navigation.openTest(test)
     preferences.set('tests.last', test.code)
-    preferences.save()
+    if not storage.refusal() then
+        preferences.save()
+    end
     scene.push(navigation.testScene(test), navigation.transition)
 end
 

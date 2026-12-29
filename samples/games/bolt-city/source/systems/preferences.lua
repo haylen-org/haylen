@@ -4,6 +4,7 @@ local events = require('haylen.events')
 local haylen = require('haylen')
 local localization = require('haylen.localization')
 local log = require('haylen.log')
+local storage = require('haylen.storage')
 local stored = require('haylen.preferences')
 local window = require('haylen.window')
 
@@ -39,8 +40,11 @@ function Preferences.set(key, value)
     end
 end
 
+-- Nothing is written while the storage holds no user data, as in a second tab of a browser, which the title tells the player.
 function Preferences.save()
-    stored.save()
+    if not storage.refusal() then
+        stored.save()
+    end
 end
 
 -- How each choice that lives in the engine applies. The game reads the others where it needs them.

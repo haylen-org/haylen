@@ -122,7 +122,7 @@ class StoragePlugin final : public core::Plugin {
     HaylenOwner owner = 0;
     core::ConnectionScope listeners;
 
-    // Whether the storage of the app takes files, which the storage of a screen that belongs to no app and of a page that another tab holds refuse, so the plugin neither loads nor saves.
+    // Whether the storage of the app takes files, which the storage of a screen that belongs to no app and of a page whose user data another tab holds does not, so the plugin neither loads nor saves.
     bool available = false;
     bool away = false;
     std::unique_ptr<SaveSlots> saveSlots;

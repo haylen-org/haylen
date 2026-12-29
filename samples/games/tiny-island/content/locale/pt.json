@@ -4,6 +4,7 @@
         "play": "Jogar",
         "settings": "Configurações",
         "quit": "Sair",
+        "unsaved": "Nada é salvo nesta aba. Feche as outras abas do jogo e carregue a página de novo.",
         "best": {
             "zero": "Nenhum recorde ainda",
             "one": "Recorde: {count} dia",

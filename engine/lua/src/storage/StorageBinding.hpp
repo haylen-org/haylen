@@ -180,6 +180,7 @@ class StorageBinding final {
     static int removeRemoteSlotAsync(lua_State* L);
     static int setResumeState(lua_State* L);
     static int resumeState(lua_State* L);
+    static int refusal(lua_State* L);
     static int shared(lua_State* L);
     static int group(lua_State* L);
     static void installSharedStorage(lua_State* L);

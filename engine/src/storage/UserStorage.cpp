@@ -17,11 +17,12 @@
 #include "haylen/io/MemoryReader.hpp"
 #include "haylen/io/PackageReader.hpp"
 #include "haylen/io/Path.hpp"
+#include "haylen/storage/UnavailableError.hpp"
 #include "storage/StorageFileReader.hpp"
 
 namespace haylen::storage {
 
-// A storage that refuses its calls leaves the folder as it is, since the platform keeps it from the app.
+// A storage without the user data leaves the folder as it is, since the platform keeps it from the app.
 UserStorage::UserStorage(core::JobSystem& owningJobs, std::filesystem::path folder, std::function<void()> onFlush, std::string refusal) : jobs(owningJobs), root(std::move(folder)), persist(std::move(onFlush)), refusalReason(std::move(refusal)), operations(owningJobs, core::JobSystem::Pool::Io) {
     if (!isAvailable()) {
         return;
@@ -43,7 +44,7 @@ const std::filesystem::path& UserStorage::getRoot() const {
 
 void UserStorage::requireAvailable() const {
     if (!isAvailable()) {
-        throw std::runtime_error(refusalReason);
+        throw UnavailableError(refusalReason);
     }
 }
 
@@ -70,7 +71,6 @@ void UserStorage::removeTemporaryFiles() noexcept {
 }
 
 std::filesystem::path UserStorage::resolve(std::string_view path) const {
-    requireAvailable();
     const std::string relative = io::Path::normalize(path);
     if (relative.empty()) {
         throw std::invalid_argument("A storage path cannot be empty.");
@@ -85,11 +85,13 @@ std::filesystem::path UserStorage::resolve(std::string_view path) const {
 }
 
 bool UserStorage::exists(std::string_view path) const {
+    const std::filesystem::path file = resolve(path);
     std::error_code error;
-    return std::filesystem::is_regular_file(resolve(path), error);
+    return isAvailable() && std::filesystem::is_regular_file(file, error);
 }
 
 std::vector<std::uint8_t> UserStorage::read(std::string_view path) const {
+    requireAvailable();
     const std::filesystem::path file = resolve(path);
     std::error_code error;
     if (!std::filesystem::is_regular_file(file, error)) {
@@ -132,6 +134,7 @@ std::string UserStorage::readText(std::string_view path) const {
 }
 
 std::unique_ptr<io::PackageReader> UserStorage::openReader(std::string_view path) const {
+    requireAvailable();
     if (codec.isPresent()) {
         return std::make_unique<io::MemoryReader>(std::make_shared<const std::vector<std::uint8_t>>(read(path)));
     }
@@ -147,6 +150,7 @@ std::unique_ptr<io::PackageReader> UserStorage::openReader(std::string_view path
 
 // A failed write leaves the previous file and no temporary file behind, and its error names the relative path rather than the folder of the user.
 void UserStorage::write(std::string_view path, std::span<const std::uint8_t> bytes, Durability durability) {
+    requireAvailable();
     const std::filesystem::path file = resolve(path);
     std::vector<std::uint8_t> encoded;
     if (codec.isPresent()) {
@@ -238,6 +242,7 @@ void UserStorage::writeText(std::string_view path, std::string_view text, Durabi
 }
 
 bool UserStorage::remove(std::string_view path) {
+    requireAvailable();
     const std::filesystem::path file = resolve(path);
     std::error_code error;
     const std::scoped_lock lock(mutex);
@@ -251,13 +256,12 @@ bool UserStorage::remove(std::string_view path) {
 }
 
 std::vector<std::string> UserStorage::list(std::string_view directory) const {
-    requireAvailable();
     const std::string relative = io::Path::normalize(directory);
     const std::filesystem::path start = root / relative;
     std::vector<std::string> files;
 
     std::error_code error;
-    if (!std::filesystem::is_directory(start, error)) {
+    if (!isAvailable() || !std::filesystem::is_directory(start, error)) {
         return files;
     }
 

@@ -13,8 +13,12 @@ function Saves.exists()
     return storage.slotExists(Saves.slot)
 end
 
--- Writes a game without holding the frame up. The summary carries the relays that work.
+-- Writes a game without holding the frame up. The summary carries the relays that work. Nothing is written while the storage holds no user data, as in a second tab of a browser, which the title tells the player.
 function Saves.write(data, owner)
+    if storage.refusal() then
+        return
+    end
+
     storage.writeSlotAsync(Saves.slot, data, {relays = data.story.index - 1}, {owner = owner}):catch(function(message)
         log.warning('The game was not saved: ' .. message)
     end)

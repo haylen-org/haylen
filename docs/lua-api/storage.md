@@ -87,6 +87,7 @@ A write that the system refuses for a reason that the app may act on raises a ta
 | `diskFull` | The device has no room for the file, or the person has used up their share of it. |
 | `permissionDenied` | The system does not let the app write there, such as in a folder without the right to it. On Windows it is also a file that another program holds open. |
 | `folderMissing` | The folder of the file is gone, or the path leads through a file. |
+| `unavailable` | The app cannot use its user data, such as in a [tab without its user data](#a-tab-without-its-user-data). |
 
 Every other failure, such as a write over a folder, raises the sentence `The storage file "<path>" could not be written.`, and rejects with the code `failed`. A page of the web learns nothing of a full browser storage from a write, since the browser copies the files after the call, and the console of the browser shows that failure.
 
@@ -280,15 +281,31 @@ print(shared:exists('widget/today.json')) -- true
 
 ### A tab without its user data
 
-On the web, one tab of a site uses the user data of a page at a time, as the [web runtime](../tools/build.md#the-user-data-of-a-tab) describes. In a tab whose user data another tab holds, the app still runs, but every function of this module, the save slots and `haylen.preferences` included, raises the sentence that says so, such as `Another tab of this site uses the storage namespace "com.example.sky", so this page keeps no user data. Close the other tab and load this page again.`. The functions on the I/O pool reject their promises with it, and `storage.root()` raises it too.
+On the web, one tab of a site uses the user data of a page at a time, as the [web runtime](../tools/build.md#the-user-data-of-a-tab) describes. In a tab whose user data another tab holds, and in one whose browser does not load it, the app still runs, as if the player opened it for the first time:
+
+- The storage holds no file and no save slot. `storage.exists` and `storage.slotExists` return `false`, `storage.list` and `storage.listSlots` return an empty table, and `storage.readSlot` and `storage.slotInfo` return `nil`.
+- [`haylen.preferences`](preferences.md) starts empty and keeps what the app sets until the page closes.
+- Everything that needs the user data raises the table `{code, message}` with the code `unavailable`: every write and removal, `storage.flush`, `storage.root`, `preferences.save` and a read of a file. So a save that is lost never looks kept. The functions on the I/O pool reject with the same table.
+
+#### storage.refusal()
+
+Returns that table while the app cannot use its user data, and `nil` while the storage keeps what the app writes. The answer stays the same for the whole run of the app, so an app asks once, tells the player and leaves its saves out. The `message` says why, such as `Another tab of this site uses the storage namespace "com.example.sky", so this page keeps no user data. Close the other tab and load this page again.`. On every platform but the web it returns `nil`.
 
 ```lua
 local storage = require('haylen.storage')
+local ui = require('haylen.ui')
 
-local saved, failure = pcall(storage.writeText, 'notes.txt', 'Day 4')
-if not saved then
-    print('Not saved: ' .. failure)
+local function save(progress)
+    if not storage.refusal() then
+        storage.writeSlot('auto', progress)
+    end
 end
+
+if storage.refusal() then
+    ui.showMessage{text = 'Nothing is saved in this tab.', tone = 'warning', indicator = 'icon'}
+end
+
+save({day = 4})
 ```
 
 ### Files on the I/O pool

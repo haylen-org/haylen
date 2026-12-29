@@ -1,4 +1,5 @@
 -- Building blocks shared by the screens, so every button sounds the same and every caption over the cove has the same outline.
+local storage = require('haylen.storage')
 local ui = require('haylen.ui')
 
 local sound = require('systems.sound')
@@ -38,6 +39,14 @@ function Widgets.logo()
         ui.icon{image = Widgets.icon('flame'), size = 128, align = 'center'},
         ui.label{text = Widgets.text('title'), textAlign = 'center', align = 'center', gradient = {colors = {'#FFFFF0B8', '#FFFFB436'}}, outline = Widgets.ink, outlineWidth = 9, style = {font = 'title', size = 128}},
     }
+end
+
+-- Tells the player once that the game keeps nothing in this visit, as in a second tab of a browser, whose first one holds the saves.
+function Widgets.tellUnsaved()
+    if storage.refusal() and not Widgets.toldUnsaved then
+        Widgets.toldUnsaved = true
+        ui.showMessage{text = Widgets.text('menu.unsaved'), tone = 'warning', indicator = 'icon', duration = 10, owner = Widgets}
+    end
 end
 
 return Widgets

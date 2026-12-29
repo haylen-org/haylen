@@ -40,8 +40,11 @@ function Preferences.set(key, value)
     end
 end
 
+-- Nothing is written while the storage holds no user data, as in a second tab of a browser, which the title tells the player.
 function Preferences.save()
-    stored.save()
+    if not storage.refusal() then
+        stored.save()
+    end
 end
 
 -- How each choice that lives in the engine applies. The game reads the others where it needs them.
@@ -102,7 +105,7 @@ end
 -- Keeps a voyage when it took fewer days than the best one, and returns whether it did.
 function Preferences.record(days)
     local best = Preferences.best()
-    if best and best.days <= days then
+    if storage.refusal() or best and best.days <= days then
         return false
     end
     storage.writeSlot('record', {days = days}, {days = days})

@@ -31,6 +31,7 @@ function Title:init(voyage)
         widgets.caption('best', widgets.text('menu.best', {count = best and best.days or 0}), 'button'),
     }, {owner = self})
     self.gui:command('play', 'focus')
+    widgets.tellUnsaved()
 end
 
 function Title:setVisible(visible)

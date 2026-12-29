@@ -33,6 +33,7 @@ function Title:init(streets)
         widgets.caption('relays', widgets.text('menu.relays', {done = streets.city.missions:repaired(), all = #config.districts}), 'button'),
     }, {owner = self})
     self.gui:command('play', 'focus')
+    widgets.tellUnsaved()
 end
 
 -- Asks before the saved game goes away.

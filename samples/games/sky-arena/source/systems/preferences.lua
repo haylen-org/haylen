@@ -1,6 +1,7 @@
 -- What the player chose, kept in `haylen.preferences` and applied to the sound and the language.
 local audio = require('haylen.audio')
 local localization = require('haylen.localization')
+local storage = require('haylen.storage')
 local stored = require('haylen.preferences')
 local system = require('haylen.system')
 
@@ -24,8 +25,11 @@ function Preferences.set(key, value)
     Preferences.apply()
 end
 
+-- Nothing is written while the storage holds no user data, as in a second tab of a browser, where the choices last until the page closes.
 function Preferences.save()
-    stored.save()
+    if not storage.refusal() then
+        stored.save()
+    end
 end
 
 function Preferences.apply()

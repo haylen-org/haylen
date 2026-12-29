@@ -8,6 +8,7 @@
         "fresh": "New game",
         "settings": "Settings",
         "quit": "Quit",
+        "unsaved": "Nothing is saved in this tab. Close the other tabs of the game and load the page again.",
         "relays": "{done} of {all} relays work"
     },
     "fresh": {

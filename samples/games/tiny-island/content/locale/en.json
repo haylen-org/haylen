@@ -4,6 +4,7 @@
         "play": "Play",
         "settings": "Settings",
         "quit": "Quit",
+        "unsaved": "Nothing is saved in this tab. Close the other tabs of the game and load the page again.",
         "best": {
             "zero": "No record yet",
             "one": "Best: {count} day",
