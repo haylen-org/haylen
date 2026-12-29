@@ -112,13 +112,13 @@ int SpriteAnimator2DBinding::paused(lua_State* L) {
 }
 
 int SpriteAnimator2DBinding::setPaused(lua_State* L) {
-    check(L).setPaused(lua::Stack::read<bool>(L, 2));
+    check(L).setPaused(lua::Stack::read<bool>(L, 3));
     return 0;
 }
 
 // Moves the current animation to a time and shows its frame there, without events.
 int SpriteAnimator2DBinding::setTime(lua_State* L) {
-    check(L).setTime(lua::Stack::read<double>(L, 2));
+    check(L).setTime(lua::Stack::read<double>(L, 3));
     show(L);
     return 0;
 }
