@@ -255,13 +255,13 @@ TEST(TileMapRenderer2DTest, LetsGoOfTheBlocksThatLeftTheViewLongAgo) {
     map->width = 512;
     map->height = 512;
     map->addLayer({.name = "wide"});
-    map->fill("wide", spatial2d::CellGrid2D(512, 512, 0), 1);
+    map->fill("wide", 0, 0, spatial2d::CellGrid2D(512, 512, 0), {.firstGid = 1});
     TileMapRenderer2D drawing(map);
     // clang-format off
     const auto draw = [&](math::Vec2 center) {
         return test::FrameRenderer::renderOnce(fixture, [&](core::Engine& engine) {
             engine.getService<Renderer2D>().beginWorld(Camera2D{});
-            drawing.draw(engine.getService<Renderer2D>(), {.visible = math::Rect2D::fromCenter(center, {700.0F, 700.0F})}, {.ysort = true});
+            drawing.draw(engine.getService<Renderer2D>(), {.visible = math::Rect2D::fromCenter(center, {700.0F, 700.0F})}, {.ySort = true});
         }).sprites;
     };
     // clang-format on
