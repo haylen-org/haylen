@@ -44,6 +44,7 @@ void GamepadStates::releaseAxes() {
 }
 
 void GamepadStates::add(std::int32_t device, Controller controller) {
+    std::erase(refused, device);
     if (const std::optional<std::size_t> slot = claim(device)) {
         input::GamepadState& state = gamepads[*slot];
         state.name = std::move(controller.name);
@@ -58,7 +59,17 @@ std::optional<std::int32_t> GamepadStates::getDevice(std::size_t slot) const noe
     return slot < devices.size() ? devices[slot] : std::nullopt;
 }
 
+void GamepadStates::refuse(std::int32_t device) {
+    remove(device);
+    refused.push_back(device);
+}
+
+bool GamepadStates::isRefused(std::int32_t device) const noexcept {
+    return std::ranges::find(refused, device) != refused.end();
+}
+
 void GamepadStates::remove(std::int32_t device) {
+    std::erase(refused, device);
     for (std::size_t index = 0; index < devices.size(); ++index) {
         if (devices[index] == device) {
             devices[index].reset();
@@ -107,6 +118,10 @@ void GamepadStates::holdDirections(std::size_t slot) {
 }
 
 std::optional<std::size_t> GamepadStates::claim(std::int32_t device) {
+    if (isRefused(device)) {
+        return std::nullopt;
+    }
+
     for (std::size_t index = 0; index < devices.size(); ++index) {
         if (devices[index] == device) {
             return index;

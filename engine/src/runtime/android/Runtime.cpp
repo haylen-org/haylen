@@ -236,7 +236,7 @@ bool Runtime::onKey(GameActivity* gameActivity, const GameActivityKeyEvent* even
         }
 
         Runtime& runtime = from(gameActivity);
-        if (!runtime.keys.take(event->keyCode, action, InputEvents::wantsKey(*event))) {
+        if (!runtime.keys.take(event->keyCode, action, InputEvents::wantsKey(*event, *runtime.parts.gamepads))) {
             return false;
         }
 

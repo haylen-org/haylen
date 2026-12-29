@@ -18,8 +18,8 @@
 
 namespace haylen::platform::android {
 
-bool InputEvents::wantsKey(const GameActivityKeyEvent& event) {
-    return toKey(event.keyCode) != input::Key::Unknown || typesCharacter(event) || Gamepads::takesKey(event);
+bool InputEvents::wantsKey(const GameActivityKeyEvent& event, Gamepads& gamepads) {
+    return toKey(event.keyCode) != input::Key::Unknown || typesCharacter(event) || gamepads.takesKey(event);
 }
 
 // A hardware keyboard types through the characters of its key events.

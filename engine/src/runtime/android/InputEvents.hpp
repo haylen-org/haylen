@@ -19,7 +19,7 @@ class Gamepads;
 class InputEvents final {
   public:
     // Answers on the UI thread whether the app wants a new press of a key, which it does for the keys it knows, the keys that type a character and the buttons of controllers. Every other key, such as back and the volume keys, goes on to the views and the system.
-    [[nodiscard]] static bool wantsKey(const GameActivityKeyEvent& event);
+    [[nodiscard]] static bool wantsKey(const GameActivityKeyEvent& event, Gamepads& gamepads);
 
     // GameActivity copies the axes of pens, their pressure, tilt and orientation, only once they are enabled.
     static void enableAxes();
