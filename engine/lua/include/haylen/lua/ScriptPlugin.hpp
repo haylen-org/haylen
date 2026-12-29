@@ -28,6 +28,7 @@ namespace haylen::lua {
 
 class Autoloads;
 class AutoloadsService;
+class Collector;
 class Jobs;
 class ModulesService;
 class PublishedServices;
@@ -56,6 +57,7 @@ class ScriptPlugin final : public haylen::core::Plugin {
     void render(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void ui(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
     void overlay(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
+    void endFrame(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
 
     // Asks an app that redraws on change for the next frame in the stage `haylen.stage.platform` while what the plugin shows moves.
     void requestFrames(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext& context);
@@ -109,11 +111,15 @@ class ScriptPlugin final : public haylen::core::Plugin {
 
     // Installs a module whose plugin the plugin set holds, and otherwise leaves a loader that raises an error naming the plugin, or the module of the engine that a replacement would replace.
     void install(Module& module);
+    void startCollector(haylen::core::Engine& engine);
     void refuseUnlinked(lua_State* L);
     [[nodiscard]] bool hasModule(std::string_view name) const;
     static int refuseModule(lua_State* L);
     void attachBudget(haylen::core::Engine& engine, lua_State* L, development::ExecutionBudget& budget);
     static int refuseHook(lua_State* L);
+
+    // The refreshes of a display that tells none.
+    static constexpr double kPlainRefresh = 60.0;
 
     haylen::core::Engine* owner = nullptr;
     HaylenObject pluginsObject{};
@@ -130,6 +136,9 @@ class ScriptPlugin final : public haylen::core::Plugin {
     std::unique_ptr<Warnings> warnings;
     std::unique_ptr<varn::runtime::Runtime> runtime;
     Modules modules;
+
+    // Frees what the scripts no longer reach, or none in an app that takes the collector over.
+    std::unique_ptr<Collector> collector;
 
     // The modules that plugins add through the contract, whose loaders live in the Lua state while it runs.
     std::unique_ptr<ModulesService> addedModules;

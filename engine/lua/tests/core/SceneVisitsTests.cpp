@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
 
+#include <string>
+
 #include "support/LuaFixture.hpp"
 
 namespace haylen::lua::core {
@@ -99,6 +101,64 @@ TEST_F(SceneVisitsTest, KeepsNothingOfTheScenesThatEnded) {
     collect();
     EXPECT_EQ(fixture.lua("return growth(first, census())"), "");
     EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
+// Both changes play the same effect, which draws the scenes into images of its own, so the two counts differ only by what the gallery held. The generational mode of the collector of Lua never frees an object that lived through two of its small collections, so the gallery holds its pictures for that long before it leaves.
+TEST_F(SceneVisitsTest, FreesWhatAReplacedSceneHeldBeforeTheNextOneLoads) {
+    // clang-format off
+    fixture.runLua(R"(
+        debug, graphics, scene = require('haylen.debug'), require('haylen.graphics'), require('haylen.scene')
+        function alive() return debug.stats().objects.RenderTarget.alive end
+        gallery = {pictures = {}, load = function(self)
+            before = alive()
+            for index = 1, 5 do self.pictures[index] = graphics.newRenderTarget(64, 64) end
+            shown = alive() - before
+        end}
+        game = {load = function() left = alive() - before end}
+        scene.push({})
+        scene.replace(gallery, {duration = 0.1})
+    )");
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(scene.state(gallery))") == "active"; }));
+    fixture.runLua("for _ = 1, 3 do collectgarbage('step') end gallery = nil");
+    fixture.runLua("scene.replace(game, {duration = 0.1})");
+    // clang-format on
+
+    ASSERT_TRUE(fixture.frameUntil([this] { return fixture.lua("return tostring(left ~= nil)") == "true"; }));
+    EXPECT_EQ(fixture.lua("return shown .. ' ' .. left"), "5 0");
+}
+
+TEST_F(SceneVisitsTest, FreesWhatNothingReachesAsTheSystemRunsShortOfMemory) {
+    // clang-format off
+    fixture.runLua(R"(
+        debug, events, graphics = require('haylen.debug'), require('haylen.events'), require('haylen.graphics')
+        function alive() return debug.stats().objects.RenderTarget.alive end
+        before = alive()
+        picture = graphics.newRenderTarget(64, 64)
+        for _ = 1, 3 do collectgarbage('step') end
+        picture = nil
+        events.on('appLowMemory', function() left = alive() - before end)
+    )");
+    // clang-format on
+    EXPECT_EQ(fixture.lua("return alive() - before"), "1");
+    fixture.engine().handleEvent({.type = haylen::platform::Event::Type::LowMemory});
+    EXPECT_EQ(fixture.lua("return left"), "0");
+}
+
+// An app that never changes its scene, such as a feed of pictures, makes hardly any garbage of Lua, so the bytes of its pictures have to start the collector.
+TEST_F(SceneVisitsTest, FreesThePicturesOfAnAppThatStaysInOneScene) {
+    // clang-format off
+    fixture.runLua(R"(
+        debug, graphics, scene = require('haylen.debug'), require('haylen.graphics'), require('haylen.scene')
+        function alive() return debug.stats().objects.RenderTarget.alive end
+        before, most = alive(), 0
+        scene.push({update = function()
+            picture = graphics.newRenderTarget(1024, 1024)
+            most = math.max(most, alive() - before)
+        end})
+    )");
+    // clang-format on
+    fixture.frames(200);
+    EXPECT_LT(std::stoi(fixture.lua("return most")), 60);
 }
 
 } // namespace haylen::lua::core

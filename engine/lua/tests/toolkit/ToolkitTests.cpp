@@ -225,9 +225,9 @@ TEST(EnvironmentTest, LoadsChunksOnlyAsText) {
     EXPECT_NE(fixture.lua("return dofile(folder .. '/binary.lua')").find("attempt to load a binary chunk (mode is 't')"), std::string::npos);
 }
 
-TEST(EnvironmentTest, CollectsGarbageInGenerations) {
+TEST(EnvironmentTest, CollectsGarbageInSteps) {
     test::LuaFixture fixture;
-    EXPECT_EQ(fixture.lua("local previous = collectgarbage('incremental') collectgarbage('generational') return previous"), "generational");
+    EXPECT_EQ(fixture.lua("local previous = collectgarbage('generational') collectgarbage('incremental') return previous"), "incremental");
 }
 
 TEST(EnvironmentTest, KeepsEngineMetatablesOutOfReach) {

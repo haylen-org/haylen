@@ -2,6 +2,7 @@
 
 #include <lua.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <limits>
 #include <stdexcept>
@@ -12,6 +13,7 @@
 #include "development/ExecutionBudget.hpp"
 #include "development/ModuleHotReload.hpp"
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/EventBus.hpp"
 #include "haylen/core/Frames.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/LifetimesClient.hpp"
@@ -31,9 +33,12 @@
 #include "haylen/lua/TypeTable.hpp"
 #include "haylen/net/HttpInterceptorChain.hpp"
 #include "haylen/platform/DevelopmentSession.hpp"
+#include "haylen/platform/Displays.hpp"
+#include "haylen/platform/Window.hpp"
 #include "modules/BuiltInModules.hpp"
 #include "runtime/Autoloads.hpp"
 #include "runtime/AutoloadsService.hpp"
+#include "runtime/Collector.hpp"
 #include "runtime/Config.hpp"
 #include "runtime/Environment.hpp"
 #include "runtime/Jobs.hpp"
@@ -66,6 +71,7 @@ void ScriptPlugin::define(haylen::core::PluginDefinition& definition) {
     definition.hook<&ScriptPlugin::lateUpdate>(haylen::core::Stages::kLateUpdate);
     definition.hook<&ScriptPlugin::render>(haylen::core::Stages::kRender);
     definition.hook<&ScriptPlugin::ui>(haylen::core::Stages::kUi);
+    definition.hook<&ScriptPlugin::endFrame>(haylen::core::Stages::kEndFrame);
     definition.hook<&ScriptPlugin::overlay>(haylen::core::Stages::kOverlay, {.before = {"haylen.content", "haylen.platform.return-hold", "haylen.debug"}, .after = {}});
 }
 
@@ -90,6 +96,7 @@ void ScriptPlugin::releaseObjects() noexcept {
         Environment::withdrawEngine(runtime->luaState());
     }
 
+    collector.reset();
     runtime.reset();
 
     if (const std::shared_ptr<development::ExecutionBudget> budget = getBudget()) {
@@ -149,6 +156,30 @@ void ScriptPlugin::start(haylen::core::Engine& engine) {
     }
 
     Environment::checkModules(engine);
+    if (config->collector == Config::Collector::Engine) {
+        startCollector(engine);
+    } else {
+        lua_gc(L, LUA_GCINC);
+    }
+}
+
+// The memory that a scene held is free before the next one loads, and what only dead values of scripts held leaves with the assets that nothing holds as the system runs short of memory.
+void ScriptPlugin::startCollector(haylen::core::Engine& engine) {
+    collector = std::make_unique<Collector>(runtime->luaState());
+    engine.getEvents().on<haylen::core::Engine::MemoryReclaim>([this](const haylen::core::Engine::MemoryReclaim&, haylen::core::EventBus::Event&) { collector->collect(); }, {.owner = getLifetime()});
+}
+
+// The steps of the collector take a part of the time that the frame has left once the GPU took it.
+void ScriptPlugin::endFrame(haylen::core::Engine& engine, const haylen::core::Plugin::StageContext&) {
+    if (!collector) {
+        return;
+    }
+
+    const float refresh = engine.getDisplays().getWindowDisplay().refreshRate;
+    const int asked = engine.getWindow().getFrameRate();
+    const double shown = refresh > 0.0F ? static_cast<double>(refresh) : kPlainRefresh;
+    const double interval = 1.0 / (asked > 0 ? std::min(shown, static_cast<double>(asked)) : shown);
+    collector->step(Collector::Duration(interval - engine.getProfiler().getElapsedSeconds()));
 }
 
 void ScriptPlugin::install(Module& module) {

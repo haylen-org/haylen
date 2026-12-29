@@ -702,6 +702,30 @@ The [execution budget](#the-execution-budget) stops Lua code, but it cannot stop
 
 Lists that a function reads from a table take the length of the table as Lua stores it, never a `__len` metamethod, so a table cannot claim more items than it holds. Noise grids, particles, paths, strokes, meshes, node trees, GUIs and the other systems keep the limits their guides and reference pages describe.
 
+## The garbage collector
+
+Lua frees a value once no script reaches it anymore. The engine runs that work, so no frame pays for all of it at once:
+
+- **In each frame.** A cycle starts once the heap of Lua grew by half since the last cycle, or once the textures, sounds, meshes and other objects of the engine grew by 64 MB or by half, whichever is more. Lua counts a texture as a few bytes, however large its picture is, so the engine counts those bytes for it. A cycle then runs a little at the end of each frame, after the GPU took the frame, for 0.5 to 2 milliseconds by the time that the frame has left. It takes up to 4 milliseconds as the heap comes close to twice what the last cycle left.
+- **At a change of scenes.** All of it runs at once when the scenes that leave unloaded. An effect that covers the screen hides it, and the memory of the old scene is free before the next one loads.
+- **When memory runs short.** All of it runs at once before the event `appLowMemory`, so the assets that only dead values held leave too.
+
+An iPad of the sixth generation shows what the steps give. A script holds a number of megabytes in small tables, throws 1000 tables away in each of 400 frames and replaces a few of those it holds. Each cell gives the longest work of Lua in a frame and the largest heap:
+
+| Held by the script | Steps of the engine | Generational mode | Incremental mode alone |
+| --- | --- | --- | --- |
+| 5 MB | 3.0 ms, 13 MB | 9.7 ms, 16 MB | 2.3 ms, 21 MB |
+| 20 MB | 4.5 ms, 39 MB | 21.7 ms, 41 MB | 6.3 ms, 61 MB |
+| 60 MB | 11.8 ms, 99 MB | 51.6 ms, 99 MB | 0.5 ms, 125 MB, since no cycle ended |
+
+The test keeps all its values in one list, which Lua reads in one piece, so the largest list of an app sets the longest step. All the work at once takes 3.6 milliseconds there for 10 MB and 13.8 for 50 MB, which fits behind a covered screen and never into a frame of play.
+
+The function `collectgarbage` of Lua still works. `collectgarbage()` frees everything at once, such as after a level that an app builds without a change of scenes. `collectgarbage('stop')` turns every collection off, those of the engine too, until `collectgarbage('restart')`. `collectgarbage('count')` and the `memory` statistics of `debug.stats()` show how much Lua holds.
+
+An app that wants to decide all of it sets `lua.collector` of `haylen.json` to `"app"`. The engine then never touches the collector, and Lua works in its incremental mode until the app picks another with `collectgarbage('incremental')`, `collectgarbage('generational')` or `collectgarbage('param', name, value)`. The generational mode suits a tool more than a game: each of its small collections runs in one piece, and a value that lived through two of them stays until a large one.
+
+The moment at which a value leaves is never the same on two machines. Listeners, timers and tasks whose owner is a table end when the collector frees that table, so an app that must behave the same everywhere, such as a [game with rollback](../network/architecture.md#deterministic-lua), ends them itself with `disconnect`, `cancel` or the end of a scene.
+
 ## Performance
 
 Scripts run on the frame thread, so the Lua work spent on each item decides how many items an app can move every frame. A call from Lua into the engine costs far more than plain Lua arithmetic. A table that C++ reads field by field costs more still. So the fast paths avoid both for every item and let C++ do the work for each item.
@@ -710,7 +734,7 @@ Scripts run on the frame thread, so the Lua work spent on each item decides how 
 - **Numbers over values.** A number field such as `sprite.x` reads and writes a float, while `sprite.position` creates a new `Vec2` for every read. Hot loops read numbers.
 - **Float buffers.** A float buffer of [`haylen.collections`](../lua-api/collections.md#float-buffers) holds numbers that Lua and C++ share without copying. The expression `buffer[index]` reads and writes one value, and `buffer:set(first, list)` copies a whole Lua array in one call.
 - **Bulk APIs.** These calls handle many objects at once. `graphics2d.drawBatch(texture, buffer, layout)` draws the sprites that a buffer holds without a table for each one. `SpriteBatch2D:resize` fills a large batch in one call, and `SpriteBatch2D:writeFields` moves every sprite of a batch from a buffer. `world:readTransforms` and `world:writeTransforms` of [`haylen.physics2d`](../lua-api/physics2d.md) move the transforms of many bodies, those of [`haylen.physics3d`](../lua-api/physics3d.md) do it for the bodies of a list that the engine reads in place, and `emitter:readPositions` of [`haylen.particles2d`](../lua-api/particles2d.md) and [`haylen.particles3d`](../lua-api/particles3d.md) reads every particle.
-- **Garbage.** The Lua state collects garbage in generational mode. It frees the short-lived tables and closures of a frame in small, frequent steps instead of long pauses. The standard `collectgarbage` still controls it: `collectgarbage('incremental')` and `collectgarbage('generational')` switch the mode, `collectgarbage('step')` runs a step at a moment the app picks, such as behind a loading screen, and `collectgarbage('count')` and the `memory` statistics of `debug.stats()` show how much Lua holds. Hot paths that create nothing, through pools, buffers and bulk APIs, give the collector nothing to do.
+- **Garbage.** The engine frees what no script reaches in small steps at the end of each frame, as [the garbage collector](#the-garbage-collector) describes. Hot paths that create nothing, through pools, buffers and bulk APIs, give it nothing to do.
 - **Measure.** The functions `debug.profile` and `debug.beginScope` of [`haylen.debug`](../lua-api/debug.md) time a piece of script, and `debug.stats()` counts objects and memory. While the app runs, the compact statistics show the frame time, the draw calls and the counts that the app picks.
 
 This example keeps the math in plain Lua arrays, copies them into the shared buffer once, and moves every sprite with one call.

@@ -1131,7 +1131,7 @@ Going past a bound of the headless platform throws an error that names it, such 
 
 ### Assets and Lua values
 
-Assets live while something holds them, a preload group included. The asset manager keeps only weak references. On a `LowMemory` event of the platform it drops the entries of released assets before the event `appLowMemory` reaches the app.
+Assets live while something holds them, a preload group included. The asset manager keeps only weak references. On a `LowMemory` event of the platform the engine publishes `memoryReclaim`, on which the Lua layer runs a full collection, and then drops the entries of released assets before the event `appLowMemory` reaches the app.
 
 C++ code that keeps a Lua value alive uses `lua::Reference`. Userdata keep their Lua callbacks in a table stored as their user value, so a callback that refers back to its owner never keeps it alive forever.
 

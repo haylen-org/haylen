@@ -46,6 +46,10 @@ void Profiler::resumeFrame() {
     pausedSeconds += clock() - pauseStart;
 }
 
+double Profiler::getElapsedSeconds() const {
+    return inFrame ? clock() - frameStart - pausedSeconds : 0.0;
+}
+
 void Profiler::endFrame() {
     if (!inFrame) {
         throw std::logic_error("The \"endFrame\" call has no matching \"beginFrame\".");

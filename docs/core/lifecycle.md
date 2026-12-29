@@ -229,7 +229,7 @@ The [screens](../lua-api/bridge.md#screens) of plugins follow the same rules on 
 
 The engine publishes other moments of the app and the device as events too.
 
-- **Low memory.** A warning of the system publishes `appLowMemory` with its `level`, after the engine has dropped every asset that nothing holds anymore, the [streamed textures and meshes](../graphics/rendering.md#streaming) give back at least half of their memory and the UI let go of the [pictures](../ui/ui.md#pictures) that no screen shows. That is the moment to unload preload groups and caches that the app can rebuild. The level `'warning'` asks the app to free what it can, and `'critical'` says that the system is about to end apps, so the app also saves its progress. A platform that tells no level, such as iOS, sends `'warning'`.
+- **Low memory.** A warning of the system publishes `appLowMemory` with its `level`, after the Lua state collected what no script reaches anymore and the engine dropped every asset that nothing holds, the [streamed textures and meshes](../graphics/rendering.md#streaming) give back at least half of their memory and the UI let go of the [pictures](../ui/ui.md#pictures) that no screen shows. That is the moment to unload preload groups and caches that the app can rebuild. The level `'warning'` asks the app to free what it can, and `'critical'` says that the system is about to end apps, so the app also saves its progress. A platform that tells no level, such as iOS, sends `'warning'`.
 - **Quit requests.** A request to close the window publishes `appQuitRequested`. It also comes from Quit in the menu of a Mac app, Command+Q and the Dock, as the [desktop guide](../platform/desktop.md#menus-and-quitting) describes. The app then stops through its lifecycle and its process ends, however the person closed it. The function `haylen.quit()` ends the app.
 - **The on-screen keyboard.** The events `keyboardShown` and `keyboardHidden` follow it. The UI already avoids it by lifting the focused text field above it, as the [text input guide](../ui/text-input.md) explains.
 - **The network.** The events `networkOnline` and `networkOffline` follow the network on every platform: browsers, Android, Apple platforms, Windows and Linux. The first report publishes the state that the app starts in, usually on its first frame, and later reports publish each change. The function `haylen.networkState()` returns the last state at any time.
@@ -743,7 +743,7 @@ A scene that unloaded can load again, since the same scene table may be pushed a
 
 The fade and the other effects that show one scene at a time work in three phases. Their out phase hides the current scene. Then they keep the screen covered while the next scene loads. Their in phase shows the next scene.
 
-- The next scene of a `replace` loads only once the replaced scene unloaded at full cover, for a lower peak of memory.
+- The next scene of a `replace` loads only once the replaced scene unloaded at full cover, for a lower peak of memory. The engine lets go of the scene then and frees what only its fields held, such as its textures, before that load starts.
 - The next scene of a `push` starts loading when the out phase starts, and so does the next scene of a `replace` whose `unloadBeforeLoad` is `false`. Such a replaced scene stays until the next scene loaded, and exits right before the next scene enters.
 
 This timeline shows a `replace` with a fade and a loading view.

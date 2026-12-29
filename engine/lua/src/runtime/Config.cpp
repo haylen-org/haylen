@@ -28,6 +28,7 @@ Config Config::fromJson(const haylen::core::Json& section) {
     }
 
     reader.readInto("reload", config.reload);
+    reader.readInto("collector", config.collector);
     reader.readInto("hashSeed", config.hashSeed);
     return config;
 }
@@ -38,7 +39,7 @@ Config Config::fromConfig(const haylen::core::AppConfig& config) {
 }
 
 haylen::core::Json Config::toJson() const {
-    haylen::core::Json json{{"autoloads", autoloads}, {"reload", haylen::core::EnumNames<haylen::lua::Config::Reload>::name(reload)}, {"executionBudget", static_cast<double>(executionBudget.count()) / 1000.0}, {"memoryBudget", static_cast<double>(memoryBudget) / (1024.0 * 1024.0)}};
+    haylen::core::Json json{{"autoloads", autoloads}, {"reload", haylen::core::EnumNames<haylen::lua::Config::Reload>::name(reload)}, {"collector", haylen::core::EnumNames<haylen::lua::Config::Collector>::name(collector)}, {"executionBudget", static_cast<double>(executionBudget.count()) / 1000.0}, {"memoryBudget", static_cast<double>(memoryBudget) / (1024.0 * 1024.0)}};
     if (hashSeed) {
         json["hashSeed"] = *hashSeed;
     }

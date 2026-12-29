@@ -211,6 +211,7 @@
             "properties": {
                 "autoloads": {"type": "array", "items": {"type": "string", "minLength": 1}},
                 "reload": {"enum": ["module", "restart"]},
+                "collector": {"enum": ["engine", "app"]},
                 "executionBudget": {"type": "number", "minimum": 0.1, "maximum": 600},
                 "memoryBudget": {"type": "number", "minimum": 16, "maximum": 4096},
                 "hashSeed": {"type": "integer", "minimum": 0, "maximum": 4294967295}

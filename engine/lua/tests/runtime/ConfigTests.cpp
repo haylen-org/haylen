@@ -41,11 +41,12 @@ class ConfigTest : public ::testing::Test {
 };
 
 TEST_F(ConfigTest, ReadsTheLuaSectionOfTheApp) {
-    const haylen::core::AppConfig app = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"lua": {"autoloads": ["state.player"], "reload": "restart", "executionBudget": 2.5, "memoryBudget": 64, "hashSeed": 4294967295}})"), kSections);
+    const haylen::core::AppConfig app = haylen::core::AppConfig::fromJson(haylen::core::Json::parse(R"({"lua": {"autoloads": ["state.player"], "reload": "restart", "collector": "app", "executionBudget": 2.5, "memoryBudget": 64, "hashSeed": 4294967295}})"), kSections);
     const Config config = Config::fromConfig(app);
 
     EXPECT_EQ(config.autoloads, std::vector<std::string>{"state.player"});
     EXPECT_EQ(config.reload, Config::Reload::Restart);
+    EXPECT_EQ(config.collector, Config::Collector::App);
     EXPECT_EQ(config.executionBudget, std::chrono::milliseconds(2500));
     EXPECT_EQ(config.memoryBudget, std::size_t{64} * 1024 * 1024);
     EXPECT_EQ(config.hashSeed, std::optional<std::uint32_t>(4294967295U));
@@ -54,13 +55,14 @@ TEST_F(ConfigTest, ReadsTheLuaSectionOfTheApp) {
     const Config defaults = Config::fromConfig(haylen::core::AppConfig::fromJson(haylen::core::Json::object(), kSections));
     EXPECT_TRUE(defaults.autoloads.empty());
     EXPECT_EQ(defaults.reload, Config::Reload::Module);
+    EXPECT_EQ(defaults.collector, Config::Collector::Engine);
     EXPECT_EQ(defaults.executionBudget, std::chrono::milliseconds(5000));
     EXPECT_EQ(defaults.memoryBudget, std::size_t{1024} * 1024 * 1024);
     EXPECT_FALSE(defaults.hashSeed.has_value());
 }
 
 TEST_F(ConfigTest, RefusesWrongValuesWithTheirKey) {
-    EXPECT_EQ(refusal(R"({"autoload": ["state"]})"), "The key \"lua\" of \"haylen.json\" has the unknown key \"autoload\". It takes \"autoloads\", \"reload\", \"executionBudget\", \"memoryBudget\" or \"hashSeed\".");
+    EXPECT_EQ(refusal(R"({"autoload": ["state"]})"), "The key \"lua\" of \"haylen.json\" has the unknown key \"autoload\". It takes \"autoloads\", \"reload\", \"collector\", \"executionBudget\", \"memoryBudget\" or \"hashSeed\".");
     EXPECT_EQ(refusal(R"({"autoloads": "state"})"), "The key \"lua.autoloads\" of \"haylen.json\" needs a list, not \"state\".");
     EXPECT_EQ(refusal(R"({"autoloads": ["state.player", ""]})"), "The key \"lua.autoloads[1]\" of \"haylen.json\" needs the name of a module, not \"\".");
     EXPECT_EQ(refusal(R"({"reload": "always"})"), "The key \"lua.reload\" of \"haylen.json\" needs \"module\" or \"restart\", not \"always\".");

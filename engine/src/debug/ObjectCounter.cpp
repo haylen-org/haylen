@@ -38,6 +38,7 @@ struct ObjectCounter::ObserverEntry final : core::Connection::Link {
 };
 
 std::atomic<bool> ObjectCounter::observed{false};
+std::atomic<std::int64_t> ObjectCounter::total{0};
 
 // The registry is never destroyed, so it outlives every counter, and an `exit()` on another thread, which runs the destructors of static objects, leaves it to the threads that still count.
 ObjectCounter::Registry& ObjectCounter::getRegistry() {
@@ -77,6 +78,7 @@ void ObjectCounter::remove(std::size_t count) noexcept {
 
 void ObjectCounter::addBytes(std::int64_t delta) noexcept {
     bytes.fetch_add(delta, std::memory_order_relaxed);
+    total.fetch_add(delta, std::memory_order_relaxed);
 }
 
 ObjectCounter::Snapshot ObjectCounter::getSnapshot() const {

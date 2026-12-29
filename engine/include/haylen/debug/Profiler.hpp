@@ -67,6 +67,8 @@ class Profiler final {
     [[nodiscard]] std::span<const ProfileSample> getLastFrame() const noexcept {
         return {finished.data(), finishedCount};
     }
+    // The seconds that the running frame has worked so far, or 0 between frames.
+    [[nodiscard]] double getElapsedSeconds() const;
     [[nodiscard]] double getLastFrameMilliseconds() const noexcept {
         return lastFrameMilliseconds;
     }

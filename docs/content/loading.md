@@ -490,26 +490,29 @@ local assets = require('haylen.assets')
 local scene = require('haylen.scene')
 
 assets.defineGroups('preload.json')
-scene.push((require('scenes.menu')))
+scene.push(require('scenes.menu')())
 ```
 
 ```lua
 -- The file `source/scenes/menu.lua`.
 local assets = require('haylen.assets')
+local haylen = require('haylen')
 
-local menu = {}
+local Menu = haylen.class('Menu')
 
-function menu:load(context)
+function Menu:load(context)
     context:preloadAsync({'boot', 'menu'}):await()
     self.background = assets.load('images/menu/background.png')
 end
 
-function menu:unload()
+function Menu:unload()
     assets.unloadGroup('menu')
 end
 
-return menu
+return Menu
 ```
+
+The module returns a class, and the app pushes a new scene of it, so the background leaves with the scene. A scene that is the table of its module lives as long as the module, which `require` keeps for the whole app, and so does every asset in its fields.
 
 The `boot` group stays loaded for the whole app, while the menu releases its own group when it unloads. The function `assets.unloadGroup` releases the hold of the group, so assets that nothing else holds leave memory, and the group stays defined for a later preload. The [assets reference](../lua-api/assets.md#preload-groups) lists the format of groups and every function and error.
 

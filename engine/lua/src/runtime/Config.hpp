@@ -27,10 +27,17 @@ struct Config {
         Restart,
     };
 
+    // Who frees the memory that no script reaches: the engine, in small steps at the end of each frame and in whole at a change of scenes and as the system runs short of memory, or the app, through `collectgarbage`.
+    enum class Collector : std::uint8_t {
+        Engine,
+        App,
+    };
+
     // Lua modules that load before the first scene and live for the whole app.
     std::vector<std::string> autoloads;
 
     Reload reload = Reload::Module;
+    Collector collector = Collector::Engine;
 
     // The time that the code of an app in development may run in each entry of the host, such as one frame, before the engine cancels the app.
     std::chrono::milliseconds executionBudget{5000};
@@ -45,7 +52,7 @@ struct Config {
     static constexpr std::string_view kSection = "lua";
 
     // The keys that the section takes.
-    static constexpr std::array<std::string_view, 5> kSectionKeys{"autoloads", "reload", "executionBudget", "memoryBudget", "hashSeed"};
+    static constexpr std::array<std::string_view, 6> kSectionKeys{"autoloads", "reload", "collector", "executionBudget", "memoryBudget", "hashSeed"};
 
     // The bounds of `lua.executionBudget` in seconds.
     static constexpr double kMinExecutionBudget = 0.1;
@@ -73,6 +80,10 @@ namespace haylen::core {
 
 template <> struct EnumNames<haylen::lua::Config::Reload> : EnumTable<haylen::lua::Config::Reload> {
     static constexpr std::array<Entry, 2> kNames{{{"module", Value::Module}, {"restart", Value::Restart}}};
+};
+
+template <> struct EnumNames<haylen::lua::Config::Collector> : EnumTable<haylen::lua::Config::Collector> {
+    static constexpr std::array<Entry, 2> kNames{{{"engine", Value::Engine}, {"app", Value::App}}};
 };
 
 } // namespace haylen::core

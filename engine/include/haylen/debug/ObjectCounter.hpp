@@ -53,6 +53,11 @@ class ObjectCounter final {
     static void readAll(std::vector<Snapshot>& snapshots);
     [[nodiscard]] static std::optional<Snapshot> find(std::string_view counterName);
 
+    // The memory that all counted objects of the process hold.
+    [[nodiscard]] static std::int64_t getTotalBytes() noexcept {
+        return total.load(std::memory_order_relaxed);
+    }
+
     // Hands every creation and destruction of the process to the observer until the connection disconnects, which waits for a call that runs on another thread.
     static core::Connection addObserver(Observer value);
     [[nodiscard]] static bool isObserved() noexcept {
@@ -70,6 +75,7 @@ class ObjectCounter final {
     void readSnapshot(Snapshot& snapshot) const;
 
     static std::atomic<bool> observed;
+    static std::atomic<std::int64_t> total;
 
     std::string name;
     Kind kind;

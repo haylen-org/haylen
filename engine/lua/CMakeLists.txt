@@ -289,6 +289,7 @@ set(HAYLEN_LUA_SOURCES
   src/platform/WindowBinding.cpp
   src/runtime/Autoloads.cpp
   src/runtime/AutoloadsService.cpp
+  src/runtime/Collector.cpp
   src/runtime/Config.cpp
   src/runtime/Environment.cpp
   src/runtime/ErrorReader.cpp
