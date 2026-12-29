@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `f586b2c6460555b4a11cea0f362daaad4cf4e3b1be80aad02f8c792fb74bcfd7`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `33f3488c42dd3819e1cd35d6deb84b9f35ebd43e90a67def64c79afd9eff8104`.
 #pragma once
 
 #include <array>
@@ -90,7 +90,7 @@ class EmbeddedAppsClient final {
         std::span<const HaylenString> arguments{};
         bool nativeAccess{};
         double executionBudget{};
-        std::uint64_t memoryBudget{};
+        double memoryBudget{};
         std::string_view bus{};
         std::string_view developmentServer{};
         EmbeddedAppsClient::Console console{};

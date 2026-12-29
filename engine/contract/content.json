@@ -1059,9 +1059,9 @@
               "documentation": "The validator of the response that sent the bytes held, empty for a download that does not resume."
             },
             {
-              "name": "timeoutMilliseconds",
-              "type": "u64",
-              "documentation": "The deadline of the whole download."
+              "name": "timeout",
+              "type": "f64",
+              "documentation": "The seconds that the whole download takes at most."
             }
           ]
         },

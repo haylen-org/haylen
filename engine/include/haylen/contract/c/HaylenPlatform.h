@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b21adee67f3e9319859c24e02f695e8e783c60072732c64c443899e8986cbd62`.
+// The command "haylen engine contract" generates this file from `engine/contract/platform.json`, and the digest of the rest of the file is `b4dc7709be577f234bb33e385922ae8813ef88324a03edb4dafb65c0632a1116`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -1011,7 +1011,7 @@ typedef struct HaylenPlatformEmbeddedAppsOptions {
     size_t argumentsCount;
     bool nativeAccess;
     double executionBudget;
-    uint64_t memoryBudget;
+    double memoryBudget;
     HaylenString bus;
     HaylenString developmentServer;
     uint32_t console;

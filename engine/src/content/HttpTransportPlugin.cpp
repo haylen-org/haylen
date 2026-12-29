@@ -1,12 +1,15 @@
 #include "content/HttpTransportPlugin.hpp"
 
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <span>
 #include <string>
 #include <utility>
 
+#include "haylen/core/ContractError.hpp"
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/JobSystem.hpp"
 #include "haylen/core/Result.hpp"
@@ -73,6 +76,10 @@ void HttpTransportPlugin::HttpTransfer::release() noexcept {
 }
 
 Transport::Request HttpTransportPlugin::HttpTransfer::toRequest(const TransportClient::Request& request) {
+    if (!(request.timeout > 0.0) || !std::isfinite(request.timeout)) {
+        throw core::ContractError(HAYLEN_RESULT_INVALID, std::format("The timeout of the download of \"{}\" needs to be a number of seconds above 0.", request.url));
+    }
+
     return {
         .url = std::string(request.url),
         .offset = request.offset,
@@ -81,7 +88,7 @@ Transport::Request HttpTransportPlugin::HttpTransfer::toRequest(const TransportC
         .fileSize = request.fileSize == 0 ? std::nullopt : std::optional(request.fileSize),
         .held = request.held,
         .validator = std::string(request.validator),
-        .timeout = std::chrono::milliseconds(request.timeoutMilliseconds),
+        .timeout = std::chrono::ceil<std::chrono::milliseconds>(std::chrono::duration<double>(request.timeout)),
     };
 }
 

@@ -169,7 +169,7 @@ std::shared_ptr<io::Package> EmbeddedAppsService::openPackage(const EmbeddedApps
     return io::Package::open(path, options.location.empty() ? std::nullopt : std::optional(std::string(options.location)));
 }
 
-// A time that no budget takes becomes 0, which the runtime refuses with the times that it takes.
+// A time or a memory that no budget takes becomes 0, which the runtime refuses with what it takes.
 EmbeddedRuntime::Options EmbeddedAppsService::readOptions(const EmbeddedAppsClient::Options& options) {
     const Shape shape = readSurface(options.surface);
     EmbeddedRuntime::Options settings{.size = shape.size, .pixelDensity = shape.pixelDensity, .safeArea = shape.safeArea, .nativeAccess = options.nativeAccess, .developmentServer = std::string(options.developmentServer)};
@@ -183,8 +183,10 @@ EmbeddedRuntime::Options EmbeddedAppsService::readOptions(const EmbeddedAppsClie
         settings.budget.time = taken ? std::chrono::round<std::chrono::milliseconds>(time) : std::chrono::milliseconds{0};
     }
 
-    if (options.memoryBudget != 0) {
-        settings.budget.memory = options.memoryBudget;
+    if (options.memoryBudget != 0.0) {
+        const double bytes = options.memoryBudget * 1024.0 * 1024.0;
+        const bool taken = bytes >= static_cast<double>(EmbeddedRuntime::kMinBudgetMemory) && bytes <= static_cast<double>(EmbeddedRuntime::kMaxBudgetMemory);
+        settings.budget.memory = taken ? static_cast<std::uint64_t>(bytes) : 0;
     }
 
     if (!options.bus.empty()) {

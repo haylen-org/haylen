@@ -77,7 +77,7 @@ class ContentContractTest : public ::testing::Test {
 
             url = std::string(request.url);
             size = request.size;
-            timeout = std::chrono::milliseconds(request.timeoutMilliseconds);
+            timeout = std::chrono::round<std::chrono::milliseconds>(std::chrono::duration<double>(request.timeout));
             listener = core::ContractCallback(events);
             return transfer.getClient();
         }

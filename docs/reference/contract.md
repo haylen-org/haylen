@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 570 of the contract.
+The engine follows version 571 of the contract.
 
 ## The context ai
 
@@ -2728,7 +2728,7 @@ What one download asks for.
 | `fileSize` | `u64` | The size of the whole file when the caller knows it, such as for a shard, so an answer with the whole file must have that size, or 0. |
 | `held` | `u64` | The bytes of the range that a download that resumes holds already. |
 | `validator` | `string` | The validator of the response that sent the bytes held, empty for a download that does not resume. |
-| `timeoutMilliseconds` | `u64` | The deadline of the whole download. |
+| `timeout` | `f64` | The seconds that the whole download takes at most. |
 
 #### The struct `Transport.Event` of content
 
@@ -18116,7 +18116,7 @@ How an embedded app runs.
 | `arguments` | `list<string>` | The launch arguments of the app. |
 | `nativeAccess` | `bool` | Whether the scripts of the app reach native code. They do only when those of this app do too. |
 | `executionBudget` | `f64` | The seconds that the scripts of the app may run each time the engine enters them, from 0.1 to 600, or 0, with which no app runs, for 5. |
-| `memoryBudget` | `u64` | The bytes that the scripts of the app may hold, from 16 to 4096 megabytes, or 0, with which no app runs, for 256 megabytes. |
+| `memoryBudget` | `f64` | The megabytes that the scripts of the app may hold, from 16 to 4096, or 0, with which no app runs, for 256. |
 | `bus` | `string` | The bus of the mixer of this app that the sound of the app plays through, or an empty text for `master`. |
 | `developmentServer` | `string` | The address of the development server that gives the app a development session of its own, or an empty text for none. |
 | `console` | `enum<Console>` | Whether the console of the app takes lines. |

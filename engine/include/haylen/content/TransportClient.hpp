@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `32c4240d6917e88ee3250952dc434cc0b9978c34100502baf07f38f2a5488a5b`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `04c9359a60492b1ca6f15ef10af9c235a8cbeb3b42a4d3e97b5614546cab85a0`.
 #pragma once
 
 #include <array>
@@ -51,7 +51,7 @@ class TransportClient final {
         std::uint64_t fileSize{};
         std::uint64_t held{};
         std::string_view validator{};
-        std::uint64_t timeoutMilliseconds{};
+        double timeout{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenContentTransportRequest toC(const Request& value) noexcept {
@@ -65,7 +65,7 @@ class TransportClient final {
             result.fileSize = value.fileSize;
             result.held = value.held;
             result.validator = haylen::core::ContractValues::toC(value.validator);
-            result.timeoutMilliseconds = value.timeoutMilliseconds;
+            result.timeout = value.timeout;
             return result;
         }
         [[nodiscard]] static Request fromC(const HaylenContentTransportRequest& value) noexcept {
@@ -77,7 +77,7 @@ class TransportClient final {
             result.fileSize = value.fileSize;
             result.held = value.held;
             result.validator = haylen::core::ContractValues::fromC(value.validator);
-            result.timeoutMilliseconds = value.timeoutMilliseconds;
+            result.timeout = value.timeout;
             result.next = value.header.next;
             return result;
         }

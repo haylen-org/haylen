@@ -386,7 +386,8 @@ TEST_F(EmbeddedRuntimeTest, RefusesTheOptionsOfAPluginThatNoAppRunsWith) {
     const std::shared_ptr<io::MemoryPackage> files = makePackage();
     test::PluginPackage package(*files);
     EXPECT_EQ(refuse({.package = package.getClient(), .executionBudget = 1e300}), HAYLEN_RESULT_INVALID);
-    EXPECT_EQ(refuse({.package = package.getClient(), .memoryBudget = 1}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.package = package.getClient(), .memoryBudget = 15}), HAYLEN_RESULT_INVALID);
+    EXPECT_EQ(refuse({.package = package.getClient(), .memoryBudget = 1e300}), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(refuse({.package = package.getClient(), .bus = "missing"}), HAYLEN_RESULT_INVALID);
     EXPECT_EQ(package.getReleases(), 3);
 }

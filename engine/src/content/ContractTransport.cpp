@@ -60,7 +60,7 @@ TransportClient::Request ContractTransport::ask(const Request& request) {
         .fileSize = request.fileSize.value_or(0),
         .held = request.held,
         .validator = request.validator,
-        .timeoutMilliseconds = static_cast<std::uint64_t>(timeout.count()),
+        .timeout = std::chrono::duration<double>(timeout).count(),
     };
 }
 

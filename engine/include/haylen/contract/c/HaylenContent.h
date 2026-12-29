@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `aeeb0a8fd74ee7e17a055a240e93ac9c45787eaff78a453d1eec63f838d32683`.
+// The command "haylen engine contract" generates this file from `engine/contract/content.json`, and the digest of the rest of the file is `a1a089b93ddcc2529d9d199c0110e3ad7fd38daed13add554d8e1eb01d0e0ae4`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -125,7 +125,7 @@ typedef struct HaylenContentTransportRequest {
     uint64_t fileSize;
     uint64_t held;
     HaylenString validator;
-    uint64_t timeoutMilliseconds;
+    double timeout;
 } HaylenContentTransportRequest;
 
 // The id of the type of `HaylenContentTransportRequest`, the hash of `haylen.content.Transport.Request`.
