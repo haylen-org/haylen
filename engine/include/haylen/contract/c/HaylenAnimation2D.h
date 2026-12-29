@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `3f3dd5a3d5d9cfe1ac8153ef81ca8ce3cf83379aca9b2e92d78edbbfd0291c5c`.
+// The command "haylen engine contract" generates this file from `engine/contract/animation2d.json`, and the digest of the rest of the file is `f0ec2277e55ab0588c060a7fc694122d578333858c8876343787991dbc1d2030`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"

@@ -118,7 +118,7 @@ TEST_F(DebugDrawingTest, KeepsTheDrawingsOutOfCanvasesThatTurnThemOff) {
         debugging = require('haylen.debug') graphics2d = require('haylen.graphics2d') scene = require('haylen.scene') ui = require('haylen.ui')
         camera = graphics2d.newCamera()
         calls = 0
-        debugging.addDrawer('marks', function() calls = calls + 1 end)
+        graphics2d.addDebugDrawer('marks', function() calls = calls + 1 end)
         debugging.setDrawing('marks', true)
         ui.mount(ui.column{ui.label{text = 'Score'}})
         scene.push({render = function()
@@ -147,7 +147,7 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     fixture.runLua(R"(
         kinds = {}
         owner = {}
-        connection = debugging.addDrawer('paths', function(kind)
+        connection = graphics2d.addDebugDrawer('paths', function(kind)
             kinds[#kinds + 1] = kind
             graphics2d.drawLine(0, 0, 10, 10, 1, '#FFFF0000')
         end, {owner = owner})
@@ -158,8 +158,8 @@ TEST_F(DebugDrawingTest, SwitchesDrawingsFromLua) {
     fixture.frames(1);
     EXPECT_EQ(fixture.lua("return kinds[1] .. ' ' .. tostring(table.concat(debugging.drawingNames(), ' '):find('%f[%w]paths%f[%W]') ~= nil)"), "screen true");
     EXPECT_EQ(fixture.lua("connection:disconnect() return tostring(table.concat(debugging.drawingNames(), ' '):find('%f[%w]paths%f[%W]'))"), "nil");
-    EXPECT_NE(fixture.lua("debugging.addDrawer('', function() end)").find("a drawing needs a name"), std::string::npos);
-    EXPECT_NE(fixture.lua("debugging.addDrawer('x', function() end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics2d.addDebugDrawer('', function() end)").find("a drawing needs a name"), std::string::npos);
+    EXPECT_NE(fixture.lua("graphics2d.addDebugDrawer('x', function() end, {after = 1})").find("Unknown option \"after\""), std::string::npos);
 }
 
 // The overlay names every scene of the stack after its class, or after its own name, or calls it a scene.

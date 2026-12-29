@@ -41,7 +41,6 @@ class DebugBinding final {
     static int drawingNames(lua_State* L);
     static int setDrawKey(lua_State* L);
     static int drawKey(lua_State* L);
-    static int addDrawer(lua_State* L);
     static int setObjectEvents(lua_State* L);
     static int objectEvents(lua_State* L);
     static int setPassTiming(lua_State* L);

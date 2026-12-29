@@ -215,7 +215,7 @@ Drawings show what the app draws and simulates. They draw over every canvas that
 | `'cameras3d'` | The space that every camera component of the nodes of the world of each view of 3D sees, with the name of its node. |
 | `'paths3d'` | The curve of every `path3d` component of the world of each view of 3D, with its up, the name of its node and an arrow at its start, as the [guide of paths](../3d/paths.md#marking-places) describes. |
 | `'markers3d'` | The axes, a ball and the name of every `marker3d` component of the world of each view of 3D. |
-| Any other name | The drawers that the app or a plugin adds with [`debug.addDrawer`](#debugadddrawername-fn-options) for the canvases of 2D and with [`graphics3d.addDebugDrawer`](graphics3d.md#graphics3dadddebugdrawername-fn-options) for the views of 3D. |
+| Any other name | The drawers that the app or a plugin adds with [`graphics2d.addDebugDrawer`](graphics2d.md#graphics2dadddebugdrawername-fn-options) for the canvases of 2D and with [`graphics3d.addDebugDrawer`](graphics3d.md#graphics3dadddebugdrawername-fn-options) for the views of 3D. |
 
 The key F4 turns every drawing off while any is on, and otherwise turns on every drawing that the engine and the app know, and so does the key `p` in the terminal of `haylen app run`. The function `debug.setDrawKey` picks another key, and `debug.setDrawing` switches one drawing from Lua. The setting `"debug": {"drawings": ["physics2d", "bounds2d"]}` in `haylen.json` starts the app with drawings on, as the [Lua guide](../core/lua.md#haylenjson) lists. When an app gives both shortcuts the same key, the key of the statistics wins.
 
@@ -279,33 +279,6 @@ Returns the name of the key that switches the drawings, or `nil` when the shortc
 local debug = require('haylen.debug')
 
 print(debug.drawKey()) -- f4
-```
-
-#### debug.addDrawer(name, fn, options)
-
-Adds a drawer to the drawing named `name`. While the drawing is on, the drawer calls `fn(kind)` in every canvas of 2D just before the canvas closes, where `kind` is `'world'`, `'screen'` or `'target'`. The function draws with [`haylen.graphics2d`](graphics2d.md) in the coordinates of the canvas, such as the path of an enemy or the cells of a navigation grid.
-
-It returns the [`Connection`](signal.md#connection) of the drawer. Its method `disconnect` removes the drawer, and its property `blocked` holds it. The argument `options` is an optional table whose `owner`, a table or a userdata such as a scene, removes the drawer when the owner ends, as the [owners of `haylen.events`](events.md#owners) describe. Without an `owner`, the drawer takes the default owner.
-
-An empty name raises a bad argument error with `a drawing needs a name`. An owner of another type raises `An owner must be a table or a userdata, not <type>.`, and an unknown option raises `Unknown option "<key>".`.
-
-```lua
-local debug = require('haylen.debug')
-local graphics2d = require('haylen.graphics2d')
-local scene = require('haylen.scene')
-
-local level = {enemies = {{x = 100, y = 200, range = 120}}}
-function level:enter()
-    debug.addDrawer('ranges', function(kind)
-        if kind ~= 'world' then
-            return
-        end
-        for _, enemy in ipairs(self.enemies) do
-            graphics2d.drawRing(enemy.x, enemy.y, enemy.range, 2 * graphics2d.canvasUnitSize(), '#C0FF4040')
-        end
-    end, {owner = self})
-end
-scene.push(level)
 ```
 
 ### Object counts and events
@@ -1282,9 +1255,8 @@ end)
 | Message | Raised by |
 | --- | --- |
 | An error that ends with `(unknown value '<name>')` | `debug.setStatsMode` with an unknown name, and `debug.setToggleKey`, `debug.setDrawKey` and `debug.setInspectorKey` with an unknown key. |
-| `a drawing needs a name` | `debug.addDrawer` with an empty name, inside a bad argument error. |
 | `A monitor needs a name and a function that samples its value.` | `debug.addMonitor` with an empty name. |
-| `An owner must be a table or a userdata, not <type>.` | `debug.addDrawer`, `debug.addMonitor` and `debug.addCommand` with an owner of another type. |
+| `An owner must be a table or a userdata, not <type>.` | `debug.addMonitor` and `debug.addCommand` with an owner of another type. |
 | `Unknown option "<key>".` | Every function that takes options, with an unknown key. |
 | `The option "args" of "addCommand" is invalid: table expected, got <type>.` | The `args` of `debug.addCommand` is not a list. |
 | `A debug window needs a "title".` | `debug.addWindow` with an empty title. |

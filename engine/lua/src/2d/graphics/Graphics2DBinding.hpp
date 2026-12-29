@@ -99,6 +99,7 @@ class Graphics2DBinding final {
     [[nodiscard]] static haylen::debug::Picking::Placement placeRect(const haylen::math::Rect2D& rect, float rotation);
 
     static int addCanvasOverlay(lua_State* L);
+    static int addDebugDrawer(lua_State* L);
     static void runOverlay(const lua::Owners::Function& function, lua_State* L, haylen::graphics2d::Renderer2D& renderer);
 
     static int beginWorld(lua_State* L);

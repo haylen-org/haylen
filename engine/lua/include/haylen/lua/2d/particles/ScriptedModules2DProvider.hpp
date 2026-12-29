@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `50944c1370badf7c62b572338117823cce4e3943b2641c7962ae621145415dff`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `bd5cb4ff89aceb411901df3d26878278b3dc3c17e5bcab03e4aad9997e0d75d8`.
 #pragma once
 
 #include <lua.hpp>

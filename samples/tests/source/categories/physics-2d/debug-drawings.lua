@@ -28,7 +28,7 @@ DebugDrawings.modes = {{id = 'off', text = 'Off'}, {id = 'compact', text = 'Comp
 DebugDrawings.names = {physics2d = 'the physics shapes', bounds2d = 'the sprite bounds', centers = 'the centers'}
 DebugDrawings.code = [[
 debugging.setDrawing('physics2d', true)  -- Or press F4, or list it in "debug.drawings" of "haylen.json".
-debugging.addDrawer('centers', function(kind) graphics2d.drawCircle(x, y, 6, '#FFFF4080') end, {owner = self})
+graphics2d.addDebugDrawer('centers', function(kind) graphics2d.drawCircle(x, y, 6, '#FFFF4080') end, {owner = self})
 debugging.setStatsMode('full')  -- The overlay lists the scenes and the drawings.]]
 
 function DebugDrawings:enter()
@@ -38,7 +38,7 @@ function DebugDrawings:enter()
     self.results = Results(self.entry.code)
     self.drawings = debugging.drawings()
     self.mode = debugging.statsMode()
-    debugging.addDrawer(DebugDrawings.drawer, function(kind)
+    graphics2d.addDebugDrawer(DebugDrawings.drawer, function(kind)
         if kind ~= 'world' then
             return
         end

@@ -22,9 +22,7 @@
 #include "haylen/core/Engine.hpp"
 #include "haylen/core/EnumNames.hpp"
 #include "haylen/core/Names.hpp"
-#include "haylen/debug/DebugDrawClient.hpp"
 #include "haylen/debug/DebugPlugin.hpp"
-#include "haylen/debug/DrawingDestination.hpp"
 #include "haylen/debug/ProfileScope.hpp"
 #include "haylen/debug/Profiler.hpp"
 #include "haylen/debug/Stats.hpp"
@@ -114,29 +112,6 @@ int DebugBinding::setDrawKey(lua_State* L) {
 
 int DebugBinding::drawKey(lua_State* L) {
     lua::Stack::push(L, getPlugin(L).getDrawKey());
-    return 1;
-}
-
-// Adds a drawer with `addDrawer(name, function(kind) ... end[, {owner = owner}])`, which draws into every canvas of 2D while the drawing is on, and receives the kind of the canvas. The views of 3D take the drawers of `graphics3d.addDebugDrawer`.
-int DebugBinding::addDrawer(lua_State* L) {
-    std::string name = lua::Stack::read<std::string>(L, 1);
-    luaL_argcheck(L, !name.empty(), 1, "a drawing needs a name");
-    luaL_checktype(L, 2, LUA_TFUNCTION);
-    const int owner = lua::Owners::pushOwner(L, lua::Options::find(L, 3, {kOwnerFields}));
-
-    auto function = std::make_shared<lua::Owners::Function>(L, 2, owner);
-    lua_State* main = lua::Runtime::getMainThread(L);
-    // clang-format off
-    haylen::core::Connection connection = getPlugin(L).addDrawer(std::move(name), [function, main](const haylen::debug::DebugDrawClient& target) {
-        const haylen::debug::DrawingDestination destination = target.getDestination();
-        if (destination != haylen::debug::DrawingDestination::View && function->push(main)) {
-            lua::Stack::push(main, haylen::core::EnumNames<haylen::debug::DrawingDestination>::name(destination));
-            lua::Runtime::protectedCall(main, 1, 0);
-        }
-    });
-    // clang-format on
-
-    lua::Owners::pushConnection(L, owner, std::move(connection));
     return 1;
 }
 
@@ -507,7 +482,7 @@ int DebugBinding::breakpoint(lua_State* L) {
 
 int DebugBinding::open(lua_State* L) {
     const auto functions = std::to_array<luaL_Reg>({
-        {"setStatsMode", &lua::Binding::native<&setStatsMode>}, {"statsMode", &lua::Binding::native<&statsMode>}, {"setStatsItem", &lua::Binding::native<&setStatsItem>}, {"statsItem", &lua::Binding::native<&statsItem>}, {"statsItems", &lua::Binding::native<&statsItems>}, {"setToggleKey", &lua::Binding::native<&setToggleKey>}, {"toggleKey", &lua::Binding::native<&toggleKey>}, {"setDrawing", &lua::Binding::native<&setDrawing>}, {"drawing", &lua::Binding::native<&drawing>}, {"drawings", &lua::Binding::native<&drawings>}, {"drawingNames", &lua::Binding::native<&drawingNames>}, {"setDrawKey", &lua::Binding::native<&setDrawKey>}, {"drawKey", &lua::Binding::native<&drawKey>}, {"addDrawer", &lua::Binding::native<&addDrawer>}, {"setObjectEvents", &lua::Binding::native<&setObjectEvents>}, {"objectEvents", &lua::Binding::native<&objectEvents>}, {"setPassTiming", &lua::Binding::native<&setPassTiming>}, {"passTiming", &lua::Binding::native<&passTiming>}, {"stats", &lua::Binding::native<&stats>}, {"addMonitor", &lua::Binding::native<&addMonitor>}, {"removeMonitor", &lua::Binding::native<&removeMonitor>}, {"monitors", &lua::Binding::native<&monitors>}, {"frame", &lua::Binding::native<&frame>}, {"frameHistory", &lua::Binding::native<&frameHistory>}, {"beginScope", &lua::Binding::native<&beginScope>}, {"endScope", &lua::Binding::native<&endScope>}, {"profile", &lua::Binding::native<&profile>}, {"recentLog", &lua::Binding::native<&recentLog>}, {"breakpoint", &lua::Binding::native<&breakpoint>}, {nullptr, nullptr},
+        {"setStatsMode", &lua::Binding::native<&setStatsMode>}, {"statsMode", &lua::Binding::native<&statsMode>}, {"setStatsItem", &lua::Binding::native<&setStatsItem>}, {"statsItem", &lua::Binding::native<&statsItem>}, {"statsItems", &lua::Binding::native<&statsItems>}, {"setToggleKey", &lua::Binding::native<&setToggleKey>}, {"toggleKey", &lua::Binding::native<&toggleKey>}, {"setDrawing", &lua::Binding::native<&setDrawing>}, {"drawing", &lua::Binding::native<&drawing>}, {"drawings", &lua::Binding::native<&drawings>}, {"drawingNames", &lua::Binding::native<&drawingNames>}, {"setDrawKey", &lua::Binding::native<&setDrawKey>}, {"drawKey", &lua::Binding::native<&drawKey>}, {"setObjectEvents", &lua::Binding::native<&setObjectEvents>}, {"objectEvents", &lua::Binding::native<&objectEvents>}, {"setPassTiming", &lua::Binding::native<&setPassTiming>}, {"passTiming", &lua::Binding::native<&passTiming>}, {"stats", &lua::Binding::native<&stats>}, {"addMonitor", &lua::Binding::native<&addMonitor>}, {"removeMonitor", &lua::Binding::native<&removeMonitor>}, {"monitors", &lua::Binding::native<&monitors>}, {"frame", &lua::Binding::native<&frame>}, {"frameHistory", &lua::Binding::native<&frameHistory>}, {"beginScope", &lua::Binding::native<&beginScope>}, {"endScope", &lua::Binding::native<&endScope>}, {"profile", &lua::Binding::native<&profile>}, {"recentLog", &lua::Binding::native<&recentLog>}, {"breakpoint", &lua::Binding::native<&breakpoint>}, {nullptr, nullptr},
     });
     DebugWindowBinding::install(L);
     lua::Binding::newModule(L, functions.data());

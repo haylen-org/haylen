@@ -682,7 +682,7 @@ The services `haylen.graphics3d.Meshes3D`, `Materials3D`, `Models3D`, `RenderWor
 | Registry | What a plugin adds | Lua | Example |
 | --- | --- | --- | --- |
 | `haylen.debug.ConsoleCommands` | Commands of the developer console. | `debug.addCommand`, `contributes` | [`haylen.debug`](../lua-api/debug.md#debugaddcommandname-fn-options) |
-| `haylen.debug.Drawings` | Debug drawings. | `debug.addDrawer`, `contributes` | [`haylen.debug`](../lua-api/debug.md#debugadddrawername-fn-options) |
+| `haylen.debug.Drawings` | Debug drawings. | `graphics2d.addDebugDrawer`, `graphics3d.addDebugDrawer`, `contributes` | [`haylen.debug`](../lua-api/debug.md#drawings) |
 | `haylen.debug.InspectorRoots` | Trees of the inspector. | - | [The inspector](../tools/developer-tools.md#the-inspector) |
 | `haylen.debug.Monitors` | Numbers of the statistics. | `debug.addMonitor`, `contributes` | [`haylen.debug`](../lua-api/debug.md#debugaddmonitorname-fn-options) |
 | `haylen.debug.Windows` | Windows of the debug tools. | `debug.addWindow`, `contributes` | [`haylen.debug`](../lua-api/debug.md#debugaddwindowdescription-options) |

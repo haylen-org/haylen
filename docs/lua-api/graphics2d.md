@@ -113,6 +113,7 @@ The module has these functions. Each one is described in the section of what it 
 | [`graphics2d.stats()`](#graphics2dstats) | The counters of the renderer | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.drawn()`](#graphics2ddrawn) | The quads and text blocks of the open canvas | [Statistics and inspection](#statistics-and-inspection) |
 | [`graphics2d.addCanvasOverlay(fn, options)`](#graphics2daddcanvasoverlayfn-options) | A connection | [Statistics and inspection](#statistics-and-inspection) |
+| [`graphics2d.addDebugDrawer(name, fn, options)`](#graphics2dadddebugdrawername-fn-options) | A connection | [Statistics and inspection](#statistics-and-inspection) |
 
 ### Values
 
@@ -2123,6 +2124,38 @@ graphics2d.addCanvasOverlay(function(kind)
         graphics2d.drawLine(0, -1000, 0, 1000, 2, '#FF40FF40')
     end
 end, {owner = axes})
+```
+
+#### graphics2d.addDebugDrawer(name, fn, options)
+
+Adds a drawer to the [debug drawing](debug.md#drawings) named `name`, as [`graphics3d.addDebugDrawer`](graphics3d.md#graphics3dadddebugdrawername-fn-options) does for the views of 3D. While the drawing is on, the engine calls `fn(kind)` in every canvas just before the canvas closes, where `kind` is `'world'`, `'screen'` or `'target'`. The function draws in the coordinates of the canvas, such as the path of an enemy or the cells of a navigation grid. The canvas of the UI and a canvas with `debugDrawings = false` never call it.
+
+It returns the [`Connection`](signal.md#connection) of the drawer. Its method `disconnect` removes the drawer, and its property `blocked` holds it.
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `owner` | The default owner | The table or userdata whose end removes the drawer. |
+
+An empty name raises a bad argument error with `a drawing needs a name`.
+
+```lua
+local debug = require('haylen.debug')
+local graphics2d = require('haylen.graphics2d')
+local scene = require('haylen.scene')
+
+local level = {enemies = {{x = 100, y = 200, range = 120}}}
+function level:enter()
+    graphics2d.addDebugDrawer('ranges', function(kind)
+        if kind ~= 'world' then
+            return
+        end
+        for _, enemy in ipairs(self.enemies) do
+            graphics2d.drawRing(enemy.x, enemy.y, enemy.range, 2 * graphics2d.canvasUnitSize(), '#C0FF4040')
+        end
+    end, {owner = self})
+    debug.setDrawing('ranges', true)
+end
+scene.push(level)
 ```
 
 #### Picks of the inspector
@@ -5540,6 +5573,7 @@ These messages come from the functions and methods of the module, besides the er
 | `The frames of a rectangle of a tile layer are whole numbers from 0 to 1048576.` | The buffer of `layer:setCells` holds another value. |
 | `A rectangle of a tile layer reaches past the cell 2147483647.` | The rectangle of `layer:setCells` ends past the last cell of a 32-bit integer. |
 | `A stroke needs at least two points.` | A stroke has fewer than two points. |
+| `a drawing needs a name` | `graphics2d.addDebugDrawer` got an empty name, inside a bad argument error. |
 | `The type "haylen.<Type>" has no member "<key>".` | A script read a key that the value does not have. |
 | `The type "haylen.<Type>" has no writable property "<key>".` | A script wrote a key that the value does not have or that is read only. |
 | `The map has no layer named "<name>".` | The method `renderer:drawLayer` got an unknown layer. |

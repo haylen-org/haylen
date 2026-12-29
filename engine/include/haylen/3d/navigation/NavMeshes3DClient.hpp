@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `e70ae18d4d768def11216ccc7082135676036e64da67a1d02b2d596561c06134`.
+// The command "haylen engine contract" generates this file from `engine/contract/navigation3d.json`, and the digest of the rest of the file is `3527fcb7ac0608527c1a21f3695b4f3409193aa4fa3987d319b06c92c5d56c61`.
 #pragma once
 
 #include <cstdint>

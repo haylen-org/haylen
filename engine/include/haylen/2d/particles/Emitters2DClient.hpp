@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `bb507272ecfc1c53776fd403bbe94f60b499267120efa0474303fdb90f80d9ea`.
+// The command "haylen engine contract" generates this file from `engine/contract/particles2d.json`, and the digest of the rest of the file is `661fbab5aeef8425743add08c546ba4745ee11bb4bb87f1e02f2b93e9c8ff326`.
 #pragma once
 
 #include <cstdint>

@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `6d0e1049df0fb34f00c1f448637166af31451ed03133fe3e377c03ac2b436304`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `8583fe3b5d4f253d6e115a6709fd5b0490cad0c51940d887a8142f524c7308c4`.
 #pragma once
 
 #include <array>
