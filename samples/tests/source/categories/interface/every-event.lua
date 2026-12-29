@@ -99,7 +99,7 @@ function EveryEvent:things()
             self:hearing(ui.textArea{id = 'note', value = 'Meet at the harbor.', height = layout.grown(90)}, {'selectionChange'}),
         }),
         layout.section('A code of digits', {align = 'stretch',
-            self:hearing(ui.textField{id = 'code', placeholder = 'Six digits', allowedCharacters = '0-9', maxLength = 6, keyboard = 'number', accessibilityLabel = 'Code'}, {'refuse'}),
+            self:hearing(ui.textField{id = 'digits', placeholder = 'Six digits', allowedCharacters = '0-9', maxLength = 6, keyboard = 'number', accessibilityLabel = 'Code'}, {'refuse'}),
         }),
         layout.section('A folder for files of the system', {align = 'stretch',
             self:hearing(ui.panel{id = 'folder', height = layout.grown(90), ui.label{text = 'Drop files here.'}}, {'filesEnter', 'filesOver', 'filesLeave', 'filesDrop'}),
