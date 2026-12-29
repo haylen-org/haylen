@@ -9,7 +9,7 @@ inputs:
 runs:
   using: composite
   steps:
-    # Every SDK but the web SDK keeps the prebuilt packages of its dependencies under its own name, the web SDK saves the tools that it alone downloads, and only Linux installs the packages that the engine builds with.
+    # Every SDK but the web SDK keeps the prebuilt packages of its dependencies under its own name, the web SDK saves the tools that it alone downloads, and the Linux SDK the sysroot that it builds against, while only Linux installs the packages that the engine builds with.
     - name: Set up the build
       uses: ./.github/actions/build-environment
       with:
@@ -17,7 +17,7 @@ runs:
         engine-packages: ${{ inputs.platform == 'linux' }}
         emscripten: ${{ inputs.platform == 'web' }}
         shaders: ${{ inputs.platform }}-release
-        save-tools: ${{ inputs.platform == 'web' && 'emscripten' || '' }}
+        save-tools: ${{ inputs.platform == 'web' && 'emscripten' || inputs.platform == 'linux' && 'linux-sysroot' || '' }}
 
     # The desktops build the target `player` and the web its own target, each into the release folder of its engine port. Windows runs the step in PowerShell, since its Bash puts the Perl of Git, which lacks modules that the configure of OpenSSL loads, before the Perl of the image.
     - name: Build the SDK

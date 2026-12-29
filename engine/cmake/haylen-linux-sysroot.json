@@ -1,0 +1,565 @@
+{
+    "glibc": "2.28",
+    "mirrors": [
+        "https://repo.almalinux.org/",
+        "https://vault.almalinux.org/"
+    ],
+    "packages": {
+        "x86_64": [
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/dbus-devel-1.12.8-29.el8_10.x86_64.rpm",
+                "sha256": "0d00e2721b4748b7a131a24c313776060cd76bac71f59aa3c514e5232250ebd5"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/dbus-libs-1.12.8-29.el8_10.x86_64.rpm",
+                "sha256": "e55c87618487036bda0a165a2f95adf54e9baec2925e148658eb4097af292580"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/gcc-toolset-15-gcc-15.2.1-7.3.el8_10.x86_64.rpm",
+                "sha256": "9eae9b28286c4022ba3daf1a3ff48b18858c6b9b04887c4b7fda3c725328fc09"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/gcc-toolset-15-libstdc++-devel-15.2.1-7.3.el8_10.x86_64.rpm",
+                "sha256": "573e57d9524156b1a9711ed628d133ae4a7cfecc92b7071475c8aecbd5f54344"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/glib2-2.56.4-179.el8_10.x86_64.rpm",
+                "sha256": "e4e292214c3f6806650b5e44b2a8dcce1d0f7cf1e9508eb34ab9186b57848d1d"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/glib2-devel-2.56.4-179.el8_10.x86_64.rpm",
+                "sha256": "e3daa287bbba9c1bd602b43e63e85887e5947cbd230cf7d62a2440e80ea0ef0f"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/glibc-2.28-251.el8_10.55.1.x86_64.rpm",
+                "sha256": "18f2d4d93c041cba118ab5e5a7a4c5f0aa6e63213a24e1d703bff664026daf04"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/glibc-devel-2.28-251.el8_10.55.1.x86_64.rpm",
+                "sha256": "42e1c480cfc1f9910b88630749e1a356fae66c17c94e78943a1967473bb88e1d"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/glibc-headers-2.28-251.el8_10.55.1.x86_64.rpm",
+                "sha256": "d263805b18591869690384411976bff3d5265092dd7fe46b324690f185a8d318"
+            },
+            {
+                "path": "almalinux/8/PowerTools/x86_64/os/Packages/ibus-devel-1.5.19-15.el8_10.x86_64.rpm",
+                "sha256": "9a1ed1bdb7db9805c3070646b07db65425c72bd0cd9732c7fbdd283cc48ff1bd"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/ibus-libs-1.5.19-15.el8_10.x86_64.rpm",
+                "sha256": "8800b3458de63d037f60ae3aa384a05bb55401abec01e0198be7d079187034db"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/kernel-headers-4.18.0-553.201.1.el8_10.x86_64.rpm",
+                "sha256": "f3a97f68495fb4d897d7440f2412c74c45416929419662e30c0e79a4f46464cc"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libX11-1.6.8-10.el8_10.x86_64.rpm",
+                "sha256": "546e4ebafdab665fc9db63c26e8c54ffae02a0660aa1109100c2e42f685807fa"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libX11-devel-1.6.8-10.el8_10.x86_64.rpm",
+                "sha256": "d08a5f9152938db3fab27f9baac7ec7bb1daaee7e7c7bc0bfef8e3916f204104"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXScrnSaver-1.2.3-1.el8.x86_64.rpm",
+                "sha256": "38109a2d7b01bdf956f5f31e91b703ff1c9445831eae5c8535db6a127769587c"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXScrnSaver-devel-1.2.3-1.el8.x86_64.rpm",
+                "sha256": "18aa29d14c6ba33b666c248fe75622e8d3e310aab32baed9f1a4a677ea323a8d"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXau-1.0.9-3.el8.x86_64.rpm",
+                "sha256": "09c85c9941434b51302e2818d1739931219342e21a62803ca2a221ac4be0caec"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXau-devel-1.0.9-3.el8.x86_64.rpm",
+                "sha256": "cc9be7d1b83589c4fa32575f0b9bde52855c50d55928f9ea0c1a6123f55295ba"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXcursor-1.1.15-3.el8.x86_64.rpm",
+                "sha256": "95d697c6ef50f9ac5ba6ddea5daf0996b5147407c37bb5a3472ea1e4be59ed58"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXcursor-devel-1.1.15-3.el8.x86_64.rpm",
+                "sha256": "32ca7621a315314c2d82a58be35ae62a9e74b9cd4c5bfe9432538048f5a9a073"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXext-1.3.4-1.el8.x86_64.rpm",
+                "sha256": "b03e8d7031242d901ff9d39144e720d2a417d45cb82eb1feced1d99138c10178"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXext-devel-1.3.4-1.el8.x86_64.rpm",
+                "sha256": "4d3cd2cc19dcaf5bcbcc64760ab66a229c01c3147e4a924ec2bfd42aebf400f6"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXfixes-5.0.3-7.el8.x86_64.rpm",
+                "sha256": "969af8d997a567f590472cf28086838fd5a17cdb7eb2d69fe948a735bc8ee5df"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXfixes-devel-5.0.3-7.el8.x86_64.rpm",
+                "sha256": "5435482b4805712b4ba4dcfb366770b658ab72f652eb0b1c99f0cacd12eac064"
+            },
+            {
+                "path": "almalinux/10/AppStream/x86_64/os/Packages/libXi-1.8.1-7.el10_3.3.x86_64.rpm",
+                "sha256": "c16396608aa844965cb66de325bea11a8e6219703a56059bf3a8458a53766492"
+            },
+            {
+                "path": "almalinux/10/AppStream/x86_64/os/Packages/libXi-devel-1.8.1-7.el10_3.3.x86_64.rpm",
+                "sha256": "94dade0ce44a671332fe2d204a914354b2716436dd8a496d11bc77dda7b7b754"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXrandr-1.5.2-1.el8.x86_64.rpm",
+                "sha256": "6e74e9e0b2daa00dfbb0ece5b43733bd962fc3c1eb44b4edcd9f899fdd66e932"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXrandr-devel-1.5.2-1.el8.x86_64.rpm",
+                "sha256": "b9361bde4c9ee04bba44dd5a2bfa546f7cebaa6e237f1ccd0e6d0afb2c08b386"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXrender-0.9.10-8.el8_10.x86_64.rpm",
+                "sha256": "a64e8c0887e2c085b6ae5d969ca7d0d53b117047aad1cbd0347f609d98f98c8c"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXrender-devel-0.9.10-8.el8_10.x86_64.rpm",
+                "sha256": "ed87a43a4d1bd7e00a7e37ed4abe52a033c859c550e9576915331cddfb2e5e59"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXtst-1.2.3-8.el8_10.x86_64.rpm",
+                "sha256": "4e3a08d81221d8a4c9158dc76ab26a4f25643c9220762e7cf2bc41b26d0956f2"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libXtst-devel-1.2.3-8.el8_10.x86_64.rpm",
+                "sha256": "5cc094ecdf766eb9f3f8a96bb176b5f4da40d26ad5dc83153b4262e7f2c54485"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libblkid-devel-2.32.1-50.el8_10.x86_64.rpm",
+                "sha256": "f9f77cccf6e8b59f5ebbe109cf2de2efe5b42bacac5052cca75eaee46b779c4b"
+            },
+            {
+                "path": "almalinux/10/AppStream/x86_64/os/Packages/libdecor-0.2.2-5.el10.x86_64.rpm",
+                "sha256": "ee16553a43e7d3ab24897fb32f168862645a290067b9420aef3ed3fc920bf5b7"
+            },
+            {
+                "path": "almalinux/10/CRB/x86_64/os/Packages/libdecor-devel-0.2.2-5.el10.x86_64.rpm",
+                "sha256": "d1924aef1bf07ee1bd4ed480c7d94c28d797a2cae5ddd9f5976fd35286bff1b0"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libffi-3.1-24.el8.x86_64.rpm",
+                "sha256": "baa22d471c0ab0d17ab1ba372a262df3c50d6430af4259a4065dfccf0529324a"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libffi-devel-3.1-24.el8.x86_64.rpm",
+                "sha256": "8f5458bc961d226a0383575823f04d89989d801d11b1eeece2fe5498df49f186"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libgcc-8.5.0-31.el8_10.alma.1.x86_64.rpm",
+                "sha256": "e8b074a637599d81db4886f28899394588024e56b03c9c2f43b1e8c519d725c4"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libglvnd-1.3.4-2.el8.x86_64.rpm",
+                "sha256": "e41e68e6f2dd145e723e7fedb61383e8f8a378f0e101a3e765e0fdb4fd227906"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libglvnd-core-devel-1.3.4-2.el8.x86_64.rpm",
+                "sha256": "95209a4f14020969beb8c94f1118abd3a921f33bb0172163a2956c8e19e1fb5a"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libglvnd-devel-1.3.4-2.el8.x86_64.rpm",
+                "sha256": "336445ce401eb2598335ee09458fe11673b162eb6868c57083a634715e691b39"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libglvnd-egl-1.3.4-2.el8.x86_64.rpm",
+                "sha256": "cb29ea7158aed0107cb7fe15e06072182ab8528390641f84a687df83abbdd26a"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libglvnd-gles-1.3.4-2.el8.x86_64.rpm",
+                "sha256": "c942e8cb6955d85c938f74942d80a86153407359f180f0032be98b36246ad842"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libglvnd-glx-1.3.4-2.el8.x86_64.rpm",
+                "sha256": "328f838c07c88456f8076e05b5702468eb22ae5a1e9e3b26472a752d987105b9"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libglvnd-opengl-1.3.4-2.el8.x86_64.rpm",
+                "sha256": "e1fca1d70134ddd0e250268fad772993d1000043b22de0807b26fd807fa8979b"
+            },
+            {
+                "path": "almalinux/8/PowerTools/x86_64/os/Packages/libmount-devel-2.32.1-50.el8_10.x86_64.rpm",
+                "sha256": "3be93726c3fd50b1d0377c327bfd4ec74dd103fcdba189ed019e8afea6d66136"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libselinux-devel-2.9-11.el8_10.x86_64.rpm",
+                "sha256": "d9a772b1a2bbe83b41ffd27c19946e675abc096df6950d3540f00baf7dae1e84"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libsepol-devel-2.9-3.el8.x86_64.rpm",
+                "sha256": "bf7296b0ec33968e01014c1b5097b51c085bf393e11574b85d194c0f5555c292"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libstdc++-8.5.0-31.el8_10.alma.1.x86_64.rpm",
+                "sha256": "b41f7a2ee398970b73c3da8accf7973646b658a3ebdd0cc5f9a51e03a5f4a900"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libuuid-devel-2.32.1-50.el8_10.x86_64.rpm",
+                "sha256": "32a8a2044a1f3731fc912d883a5c81bd6f515c93929347569355e71c230f840f"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libwayland-client-1.21.0-1.el8.x86_64.rpm",
+                "sha256": "16c44ab640f10510f1e94b00631334520bffa9e7fab2a33eb841302a2878f4d3"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libwayland-cursor-1.21.0-1.el8.x86_64.rpm",
+                "sha256": "c96e1cbd48628deac27c0ae52e5288d0ae743b7a06fb6ce564bea285cae81230"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libwayland-egl-1.21.0-1.el8.x86_64.rpm",
+                "sha256": "230408ce9857f17041530db92cfc9056830c4dce72a388b908abf17b5f881fb5"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libwayland-server-1.21.0-1.el8.x86_64.rpm",
+                "sha256": "47519d9d416d2bf63d90a41fb8743d600e991b040739051982bb0ca293b661a1"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libxcb-1.13.1-1.el8.x86_64.rpm",
+                "sha256": "bf18a9ee30ac538bee0a737f91aaaf160e8570be11e1795ecf5082032ee14fdc"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/libxcb-devel-1.13.1-1.el8.x86_64.rpm",
+                "sha256": "682e6dd6ff261364718a76a26cb708223b93a0a53aa5b478e871a2994abb82ff"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libxcrypt-4.1.1-6.el8.x86_64.rpm",
+                "sha256": "d47f375a7902f3059a8690edc5949bbfd4708d53762c53414ff8747b7b409809"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/libxcrypt-devel-4.1.1-6.el8.x86_64.rpm",
+                "sha256": "c370e6338926c45830f0451be2666da2a2aafca18468d2a30304fc8f20736798"
+            },
+            {
+                "path": "almalinux/10/AppStream/x86_64/os/Packages/libxkbcommon-1.7.0-4.el10.x86_64.rpm",
+                "sha256": "e41b7b961f659df6e28f04c8003ea70a7cbf9f54308a409fadaf8db9c84a7185"
+            },
+            {
+                "path": "almalinux/10/AppStream/x86_64/os/Packages/libxkbcommon-devel-1.7.0-4.el10.x86_64.rpm",
+                "sha256": "6854b88896acc93b8937848d82522fe072caea74c5659899ef670622683574df"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/mesa-libEGL-devel-23.1.4-4.el8_10.alma.1.x86_64.rpm",
+                "sha256": "972fcfe37be66c5194c59dfb14e5c417344a39a8b32a5eb48e6fa5fab133571a"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/mesa-libGL-devel-23.1.4-4.el8_10.alma.1.x86_64.rpm",
+                "sha256": "7126dcd362410e2b5aa54174cb0923d76d20560a6c86a477d3c2c8d87f23c426"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/pcre-devel-8.42-6.el8.x86_64.rpm",
+                "sha256": "4fb81ec8f29e0ed5aa97fd21564867e078866310ea4f21debc9457a283d2f9d7"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/pcre2-devel-10.32-4.el8_10.x86_64.rpm",
+                "sha256": "d5079d72795952ecaef15941569133cf6b96c7314ab31421a2b44763c0155848"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/systemd-devel-239-82.el8_10.21.x86_64.rpm",
+                "sha256": "d50fa9861ef031799c7c14ef325d0dedd5ffff101f7c268ec1da8429c15d50d3"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/systemd-libs-239-82.el8_10.21.x86_64.rpm",
+                "sha256": "a1e94924c9b44b67d79dbec784bd5e9d955a6d37581554af7e1ee1e16901134a"
+            },
+            {
+                "path": "almalinux/8/AppStream/x86_64/os/Packages/wayland-devel-1.21.0-1.el8.x86_64.rpm",
+                "sha256": "3bee4e328e08d81a043b5f2758a9dae4f080337772986129238a656c6c6d24a8"
+            },
+            {
+                "path": "almalinux/10/AppStream/x86_64/os/Packages/xorg-x11-proto-devel-2024.1-3.el10.noarch.rpm",
+                "sha256": "2bea35b7beb98d163c08e8c37bf95788ac663edee1a96ef0a653ce6e9b96c30e"
+            },
+            {
+                "path": "almalinux/8/BaseOS/x86_64/os/Packages/zlib-devel-1.2.11-25.el8.x86_64.rpm",
+                "sha256": "d9f02bdc784903f20f86c7d311e23d9487a2a7f84a3e58d35885ce5e337000ea"
+            }
+        ],
+        "arm64": [
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/dbus-devel-1.12.8-29.el8_10.aarch64.rpm",
+                "sha256": "68ad12bbf3549fba1ebff61f468c9f25c4493d2a110b35e523dcf26539038990"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/dbus-libs-1.12.8-29.el8_10.aarch64.rpm",
+                "sha256": "06484f75373f6ecc36553e63d5485b62cc3fe22021cd18320e0ed28591134a6f"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/gcc-toolset-15-gcc-15.2.1-7.3.el8_10.aarch64.rpm",
+                "sha256": "45bd6e6d394dbaf9cee1d2f63853a7c146f92da912169352656f9d3d5310d796"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/gcc-toolset-15-libstdc++-devel-15.2.1-7.3.el8_10.aarch64.rpm",
+                "sha256": "f78a6bd5c792df9410c6be3cfeb0018080ddea286aaad91d7d5c9cae349c0ee1"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/glib2-2.56.4-179.el8_10.aarch64.rpm",
+                "sha256": "24e5c567363049a95ae06d617151637daddccdf556e4284839a8f32c10aea164"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/glib2-devel-2.56.4-179.el8_10.aarch64.rpm",
+                "sha256": "224ed60b25be3f877eb3cc9a78e3465e601d8077bf67162b8dbaf572910b700e"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/glibc-2.28-251.el8_10.55.1.aarch64.rpm",
+                "sha256": "3f4e21d5eb80f7fe50248931834650ed4fd7b5dbcae9c4f38b6fc91ca8069f2e"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/glibc-devel-2.28-251.el8_10.55.1.aarch64.rpm",
+                "sha256": "c119b651df5f41d239a03a967d3142cd6a26d40a1a850a5dbfaa9066a08008df"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/glibc-headers-2.28-251.el8_10.55.1.aarch64.rpm",
+                "sha256": "81931ea3eb623406937aedde66175bfd16c0c946951560fdf6b9324a38c0b00f"
+            },
+            {
+                "path": "almalinux/8/PowerTools/aarch64/os/Packages/ibus-devel-1.5.19-15.el8_10.aarch64.rpm",
+                "sha256": "71736894d1483be9ad4de23d7709b1f9c831f917e4cf38c04229f8b1e37264fa"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/ibus-libs-1.5.19-15.el8_10.aarch64.rpm",
+                "sha256": "a4d3756bdebe059b2bc22cefdc8d4dfe6e95b85fab81097c7735f6eabeb5470c"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/kernel-headers-4.18.0-553.201.1.el8_10.aarch64.rpm",
+                "sha256": "9bbfae0c75c5081a3a5a5735bde558e1ab81218416faae00d07ff9285dfaddbe"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libX11-1.6.8-10.el8_10.aarch64.rpm",
+                "sha256": "9e3f016f60737be3173e740c279bc6cb944f65e61a56b93ea8063cc937e43b82"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libX11-devel-1.6.8-10.el8_10.aarch64.rpm",
+                "sha256": "2c8c68ef3c0bb63f2ce51a812a8c37031b8c03b1dee6b3fd3d3f9610d79c59a4"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXScrnSaver-1.2.3-1.el8.aarch64.rpm",
+                "sha256": "98ce81a4130b44d5e1ca68f2fb282b4c7639ee638cfb3b42e425b6582d6567a6"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXScrnSaver-devel-1.2.3-1.el8.aarch64.rpm",
+                "sha256": "7375f387bfcd4626d008167ce3e6f69a8b6f0298ea5d57799bff10c7b59039fd"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXau-1.0.9-3.el8.aarch64.rpm",
+                "sha256": "dcfacfd8dd2efd427498e2142b07176002ea73675308346fcecdc5a9d3f5bb5a"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXau-devel-1.0.9-3.el8.aarch64.rpm",
+                "sha256": "58967d8a37812734eb68b286faf48ec227d32cd27a79aff09676586a7af80f24"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXcursor-1.1.15-3.el8.aarch64.rpm",
+                "sha256": "f0ab787e81f1e26443cacadf239e8f650526a54b3c108691d5e0f66102f4c3a1"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXcursor-devel-1.1.15-3.el8.aarch64.rpm",
+                "sha256": "906fd4798cfc263e9bdf55c1f04316053e653297cf9131cbd274e25e2f6ade26"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXext-1.3.4-1.el8.aarch64.rpm",
+                "sha256": "dfd22b1131ae5d40169ef9e09d584adfc744791f147f6b76b18e021c511dab99"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXext-devel-1.3.4-1.el8.aarch64.rpm",
+                "sha256": "803320dcb88cd36211c4f925dc8bb11864c82aab230af8cc80ebea52711fac92"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXfixes-5.0.3-7.el8.aarch64.rpm",
+                "sha256": "400821cbff9518d3d68c42ab56ddfb2a646e2ce60222f08e781286cf7cf1d756"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXfixes-devel-5.0.3-7.el8.aarch64.rpm",
+                "sha256": "41927848cc27839de147aec6496a8e6930457792172689338a120f467ab0c4a8"
+            },
+            {
+                "path": "almalinux/10/AppStream/aarch64/os/Packages/libXi-1.8.1-7.el10_3.3.aarch64.rpm",
+                "sha256": "173e11aa536655621a35aa8e1771325d7d82ffb364ee6db3556669368c1664af"
+            },
+            {
+                "path": "almalinux/10/AppStream/aarch64/os/Packages/libXi-devel-1.8.1-7.el10_3.3.aarch64.rpm",
+                "sha256": "8bb4bc10c7c4edff3fad5d773aea944d275a9d13758e02d493f252cb1396997a"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXrandr-1.5.2-1.el8.aarch64.rpm",
+                "sha256": "bf0c4adf3ebd91d06ddb28675d35771794b19c929b458e9d2bda0139686fe82f"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXrandr-devel-1.5.2-1.el8.aarch64.rpm",
+                "sha256": "e9af79f604839c1b64006a40bfdabc844642fc7c63a0c74ce6b8885f2e6c3d5a"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXrender-0.9.10-8.el8_10.aarch64.rpm",
+                "sha256": "7c5c3213be34fcd2da690a91f6a02ce6d3a9865a88736d7b152d7f4ad0bed768"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXrender-devel-0.9.10-8.el8_10.aarch64.rpm",
+                "sha256": "e1e0352d72ab1ac8a03cb4b34fe0999b2a69236261511100b31f73aec1dbdc6a"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXtst-1.2.3-8.el8_10.aarch64.rpm",
+                "sha256": "13a71ce4acbd9e2d3f5c49885f91e962f3a93c944244edd95e9f7b3dc6c9d18a"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libXtst-devel-1.2.3-8.el8_10.aarch64.rpm",
+                "sha256": "fa3b1d93e8f80909935bb0fec5e0691a174f617fbed9ba9f23be56f37d1e20aa"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libblkid-devel-2.32.1-50.el8_10.aarch64.rpm",
+                "sha256": "e622bb96bea1baddd665133b0042e3bfa7c889cc2723af8d42f6c3262db789a0"
+            },
+            {
+                "path": "almalinux/10/AppStream/aarch64/os/Packages/libdecor-0.2.2-5.el10.aarch64.rpm",
+                "sha256": "a6a113399f305cb1491537bb8112a3b8eb3dcd5c3e87886cd4a94afce30f8b1f"
+            },
+            {
+                "path": "almalinux/10/CRB/aarch64/os/Packages/libdecor-devel-0.2.2-5.el10.aarch64.rpm",
+                "sha256": "9fe630567bf644e3a0b6afbe1cdb55659b4e5288c7a3a4d427fb230d27acb83b"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libffi-3.1-24.el8.aarch64.rpm",
+                "sha256": "336298e8cf86b9fa2c191f0370b3715716cde8b2de6cc7b4cbe4dcc6fcc270e4"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libffi-devel-3.1-24.el8.aarch64.rpm",
+                "sha256": "86ff1a0f494861e2be57f1ed3d9bb11684158ea95382a5e334430230b4a24b96"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libgcc-8.5.0-31.el8_10.alma.1.aarch64.rpm",
+                "sha256": "be7b0977ef68c2e2fbfa9153a95c06404d90ad5fa4f2534a31f13dc30ad43398"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libglvnd-1.3.4-2.el8.aarch64.rpm",
+                "sha256": "98297fad941b337cc3e2550380f4cee08a76ced53a2b44476cc47adbe0704363"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libglvnd-core-devel-1.3.4-2.el8.aarch64.rpm",
+                "sha256": "fa5da9cccc787b1b8208439fb7ee66b888f88c9cdccec08ca59604d90e64a482"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libglvnd-devel-1.3.4-2.el8.aarch64.rpm",
+                "sha256": "e6a6ccf0aa14f9f0fc0854d8e4dee8c0e942515b8f65bde0df767d6e66053755"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libglvnd-egl-1.3.4-2.el8.aarch64.rpm",
+                "sha256": "8b1b1bbe19600e9c450660801aea49a29f0b17692e728c97ba2472c06d115747"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libglvnd-gles-1.3.4-2.el8.aarch64.rpm",
+                "sha256": "79ecb75bab1c0bc9052df0ff482e3c4514c18ea694201555a5dd9b80636b07e5"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libglvnd-glx-1.3.4-2.el8.aarch64.rpm",
+                "sha256": "289e2e531d8c75b2643cc10a3635cdef8014e166d49c5ef873a0220f272c4570"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libglvnd-opengl-1.3.4-2.el8.aarch64.rpm",
+                "sha256": "2b3ed07bd6a55c361d5b3a83b580a6027b8f3ac50313fc6b0b291a76278e2f69"
+            },
+            {
+                "path": "almalinux/8/PowerTools/aarch64/os/Packages/libmount-devel-2.32.1-50.el8_10.aarch64.rpm",
+                "sha256": "06e5ac6de9e7f6c6cdf97a4e16675bf58e223d95ed227d11c74276e1a1efc932"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libselinux-devel-2.9-11.el8_10.aarch64.rpm",
+                "sha256": "4bedd99cadb297ee2d6587d52320a73e571771a35195f69a9893c03af574d952"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libsepol-devel-2.9-3.el8.aarch64.rpm",
+                "sha256": "22861e6970e9753327ad9b27fb8f51d08918d5eb2da0252d3ed5e394c32b4c45"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libstdc++-8.5.0-31.el8_10.alma.1.aarch64.rpm",
+                "sha256": "a247f6de9f6dcd8bcfe967b9a334638ab7463d5ce525c2c89ef912d1f2f68a21"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libuuid-devel-2.32.1-50.el8_10.aarch64.rpm",
+                "sha256": "50467b7c6d7b59b74c723f826946596712433250bfb80db3b8be6372e266c92b"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libwayland-client-1.21.0-1.el8.aarch64.rpm",
+                "sha256": "942c713a2cc25bef5e17aabdaf7dd93afd819918ee65f560ca1fd92e4fbd8f12"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libwayland-cursor-1.21.0-1.el8.aarch64.rpm",
+                "sha256": "8ff6742ad10fc3e35232d1dd48ac079a6adeca3506ef4117fc714b7aa4b3b2e4"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libwayland-egl-1.21.0-1.el8.aarch64.rpm",
+                "sha256": "3347050ea157e1d2f1833b9837a42c7c41ec790f1599f1e416bb2a10262cd48f"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libwayland-server-1.21.0-1.el8.aarch64.rpm",
+                "sha256": "60119c95dd4236b938099368022807a3d57978a96b31d6564aa94ea4d2babb8f"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libxcb-1.13.1-1.el8.aarch64.rpm",
+                "sha256": "3117a1a12822052039861fa4a53551fbf681981f2ed206589c3f39b38c605f38"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/libxcb-devel-1.13.1-1.el8.aarch64.rpm",
+                "sha256": "31710d8e60331de266fc3a68925650f3f17e9d66b44fb483394cd843fe93685e"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libxcrypt-4.1.1-6.el8.aarch64.rpm",
+                "sha256": "b574668ace5378e9c18d278aa776e51c9e65961f1c796c4583783900c87d5bf7"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/libxcrypt-devel-4.1.1-6.el8.aarch64.rpm",
+                "sha256": "fc5023f66f92382b9124e6ddf3f810a09ce6354f9e59414fa286c2c1e2ab2e24"
+            },
+            {
+                "path": "almalinux/10/AppStream/aarch64/os/Packages/libxkbcommon-1.7.0-4.el10.aarch64.rpm",
+                "sha256": "3cf06b8dc99ec8660497a4b9d93b37b69d73ff187162f4e7e84e38fc405d65ee"
+            },
+            {
+                "path": "almalinux/10/AppStream/aarch64/os/Packages/libxkbcommon-devel-1.7.0-4.el10.aarch64.rpm",
+                "sha256": "d7bccd63fdd233b17a036014d5efa72947c472221f0d963df162f18a824bb478"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/mesa-libEGL-devel-23.1.4-4.el8_10.alma.1.aarch64.rpm",
+                "sha256": "2b2331fee0f7ec0615d5234c9f805aec6a6f76ac3589a11c9ebb69084c90a942"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/mesa-libGL-devel-23.1.4-4.el8_10.alma.1.aarch64.rpm",
+                "sha256": "47023d278bdddd67e577713d38eff6fa709ba02e2432d3a8cf8ee1d2c6606615"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/pcre-devel-8.42-6.el8.aarch64.rpm",
+                "sha256": "28fa5e6f9709b613f44d9630b67127d63d471355f547221b2229caff049c08c9"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/pcre2-devel-10.32-4.el8_10.aarch64.rpm",
+                "sha256": "e619d71371793111344acd2d0c6da0232cd0aae3710cbcb4016c337ebe895566"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/systemd-devel-239-82.el8_10.21.aarch64.rpm",
+                "sha256": "c4e5c98657e2463f2dcb4294521cbc503e481ef8f5723bf45e68989efba81bea"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/systemd-libs-239-82.el8_10.21.aarch64.rpm",
+                "sha256": "dc1a82b3cb8aeeea713483d6e0164988c00aa0a7accffb5d1bce60264ecd843b"
+            },
+            {
+                "path": "almalinux/8/AppStream/aarch64/os/Packages/wayland-devel-1.21.0-1.el8.aarch64.rpm",
+                "sha256": "b91705123bec998dd4fa01595e25ad8fd0cf64d9352bdf6d4d4c4e49129b382d"
+            },
+            {
+                "path": "almalinux/10/AppStream/aarch64/os/Packages/xorg-x11-proto-devel-2024.1-3.el10.noarch.rpm",
+                "sha256": "2bea35b7beb98d163c08e8c37bf95788ac663edee1a96ef0a653ce6e9b96c30e"
+            },
+            {
+                "path": "almalinux/8/BaseOS/aarch64/os/Packages/zlib-devel-1.2.11-25.el8.aarch64.rpm",
+                "sha256": "d1ac05204a909d73eabf34914bbdcf516426221fa48781ff9b66ed42f36cb729"
+            }
+        ]
+    }
+}

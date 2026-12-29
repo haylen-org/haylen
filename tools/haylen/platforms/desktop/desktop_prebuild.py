@@ -9,6 +9,7 @@ from haylen.native.elf_static_part import ElfStaticPart
 from haylen.native.library_build import LibraryBuild
 from haylen.native.prefix_maps import PrefixMaps
 from haylen.native.shared_engine_part import SharedEnginePart
+from haylen.toolchains.linux_build import LinuxBuild
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
@@ -31,9 +32,9 @@ class DesktopPrebuild:
         return tuple(built)
 
     def linux(self, request: PrebuildRequest, target: Target, folder: Path, options: list[object]) -> PrebuiltLibrary:
-        compilers = LinuxToolchain.compilers()
-        options = [*options, *LinuxToolchain.cmake_options(compilers)]
-        output = LibraryBuild.build(self.context, request.source, f"haylen-plugin-{request.id}", f'{request.title} for "{target.architecture}"', folder, options, static=True, compilers=compilers)
+        linux = LinuxBuild.of(self.context)
+        options = [*options, *linux.options]
+        output = LibraryBuild.build(self.context, request.source, f"haylen-plugin-{request.id}", f'{request.title} for "{target.architecture}"', folder, options, static=True, linux=linux)
         elf = ElfStaticPart(
             self.context.process,
             LinuxToolchain.tool(LinuxToolchain.LLD),

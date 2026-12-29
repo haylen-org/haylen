@@ -10,6 +10,7 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
+from haylen.native.c_library_check import CLibraryCheck
 from haylen.native.elf_file import ElfFile
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.machine_folders import MachineFolders
@@ -23,7 +24,7 @@ from haylen.platforms.desktop.windows_libraries import WindowsLibraries
 
 
 class DesktopVerifier:
-    """Checks an installed Windows or Linux app: the protected release and the symbols of a Release build, and what only a desktop knows, the executable, the package and the native libraries where the engine finds them, the application manifest of a Windows executable with what the engine needs from it, the DLLs that a Windows release needs, and the desktop entry of a Linux app named after its identifier."""
+    """Checks an installed Windows or Linux app: the protected release and the symbols of a Release build, and what only a desktop knows, the executable, the package and the native libraries where the engine finds them, the application manifest of a Windows executable with what the engine needs from it, the DLLs that a Windows release needs, the C library that a Linux release needs, and the desktop entry of a Linux app named after its identifier."""
 
     SOURCE = "desktop"
     # What the engine needs from the application manifest of a Windows executable, each with the text that shows it in the manifest.
@@ -51,6 +52,8 @@ class DesktopVerifier:
             if resolved.platform == "windows":
                 engine = resolved.request.engine_configuration
                 checks.append(DesktopVerifier.libraries(layout.folder, WindowsLibraries.of(self.context.environment), engine))
+            else:
+                checks.append(CLibraryCheck.verify(layout.folder, str(resolved.primary.minimum_system_version.value), DesktopVerifier.SOURCE))
         return VerificationReport(checks=tuple(checks))
 
     @staticmethod

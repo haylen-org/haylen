@@ -1,4 +1,4 @@
-# The maps of the folder of the toolchain, whose headers every compile includes, for the engine and for the apps that `haylen_add_app` builds. The Android NDK lies in the folder of the Android SDK of the person, which it names as `ndk/`. Emscripten builds its system libraries with its own sources named under `/emsdk/emscripten`, so the folder that holds Emscripten, its sysroot and the headers of its Clang takes `/emsdk`, and the source map of a page names every file of Emscripten the same way. Other toolchains lie in folders of the system, such as `/usr` or the folder of Xcode.
+# The maps of the folder of the toolchain, whose headers every compile includes, for the engine and for the apps that `haylen_add_app` builds. The Android NDK lies in the folder of the Android SDK of the person, which it names as `ndk/`. Emscripten builds its system libraries with its own sources named under `/emsdk/emscripten`, so the folder that holds Emscripten, its sysroot and the headers of its Clang takes `/emsdk`, and the source map of a page names every file of Emscripten the same way. The sysroot of Linux lies in the folder of the tools of the checkout and takes `/sysroot`. Other toolchains lie in folders of the system, such as `/usr` or the folder of Xcode.
 function(haylen_toolchain_prefix_maps variable)
   set(maps "")
   if(ANDROID)
@@ -6,6 +6,8 @@ function(haylen_toolchain_prefix_maps variable)
   elseif(EMSCRIPTEN)
     get_filename_component(emscripten_folder "${EMSCRIPTEN_ROOT_PATH}/.." ABSOLUTE)
     list(APPEND maps "-ffile-prefix-map=${emscripten_folder}/=/emsdk/")
+  elseif(CMAKE_SYSROOT AND HAYLEN_PLATFORM STREQUAL "linux")
+    list(APPEND maps "-ffile-prefix-map=${CMAKE_SYSROOT}/=/sysroot/")
   endif()
   set(${variable} "${maps}" PARENT_SCOPE)
 endfunction()

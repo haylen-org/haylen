@@ -159,7 +159,7 @@ Amazon rents GPU machines by the hour and real Android and iOS devices by the mi
 - The Japanese input method of Linux is IBus with Mozc, `ibus-mozc`, which starts in direct input, so a test presses the key `Hiragana` after `ibus engine mozc-jp` before it types kana.
 - Give the disk at least 80 GB on Windows, where the driver installer needs room.
 - Windows builds the engine with what [Building](build.md#requirements) lists for the target `windows`, which a fresh machine lacks: Visual Studio Build Tools, Git for Windows, and Strawberry Perl with its NASM. Run the windowed checks from a scheduled task of the session that autologon opens, with its console hidden so it never takes the keyboard from the app.
-- The desktop SDK that continuous integration builds needs the glibc of its runner, so a machine with an older Ubuntu builds its own SDK with `haylen sdk build --target linux`.
+- The desktop SDK that continuous integration builds runs on every machine with glibc 2.28 or newer, while its test programs need the glibc of its runner, so a machine with an older Ubuntu builds the test programs itself.
 - Ubuntu empties `/tmp` at every boot, so keep downloads in the home folder. A `shutdown` in the `bootcmd` of cloud-init runs before systemd takes it, so arm the shutdown timer from a systemd unit that runs after `multi-user.target`, which also arms it again after a reboot.
 
 #### Macs on EC2

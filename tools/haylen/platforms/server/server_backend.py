@@ -45,6 +45,7 @@ from haylen.platforms.server.server_launcher import ServerLauncher
 from haylen.platforms.server.server_project import ServerProject
 from haylen.platforms.server.server_verifier import ServerVerifier
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_build import LinuxBuild
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
@@ -163,9 +164,8 @@ class ServerBackend(PlatformBackend):
         folders = prepared.folders
         configuration = prepared.product.configuration.value
         tree = CMakeTree.of_product(self.context, folders)
-        # A Linux server compiles with Clang and links with lld, as its SDK does, and a tree of other compilers starts again from nothing.
-        compilers = LinuxToolchain.compilers()
-        tree.clear_for(compilers)
+        linux = LinuxBuild.of(self.context)
+        tree.clear_for(linux.compilers, linux.toolchain)
         if not tree.configured:
             tree.configure(
                 [
@@ -177,7 +177,7 @@ class ServerBackend(PlatformBackend):
                     *CMakeTree.generator(),
                     f"-DCMAKE_BUILD_TYPE={configuration}",
                     CMakeTree.WITHOUT_MODULE_SCAN,
-                    *LinuxToolchain.cmake_options(compilers),
+                    *linux.options,
                 ]
             )
         self.context.process.run(["cmake", "--build", tree.folder, "--config", configuration, "--parallel", str(self.context.jobs)])

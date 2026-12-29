@@ -9,6 +9,7 @@ from haylen.model.build_product import BuildProduct
 from haylen.model.configuration import Configuration
 from haylen.model.verification_check import VerificationCheck
 from haylen.model.verification_report import VerificationReport
+from haylen.native.c_library_check import CLibraryCheck
 from haylen.native.elf_file import ElfFile
 from haylen.native.host_native_libraries import HostNativeLibraries
 from haylen.native.machine_folders import MachineFolders
@@ -18,7 +19,7 @@ from haylen.platforms.server.server_project import ServerProject
 
 
 class ServerVerifier:
-    """Checks an installed server: its executable, the package of a Debug build in `app`, the native libraries and the files of the plugins next to the executable, and for a Release build, which only Linux builds, the protected release, an executable without its symbols and a debug file that resolves the engine, with no folder of this machine in what ships."""
+    """Checks an installed server: its executable, the package of a Debug build in `app`, the native libraries and the files of the plugins next to the executable, and for a Release build, which only Linux builds, the protected release, an executable without its symbols, a debug file that resolves the engine and no need of a newer C library than the server runs on, with no folder of this machine in what ships."""
 
     SOURCE = "server"
     PACKAGE = "app"
@@ -52,6 +53,7 @@ class ServerVerifier:
             source = ReleasePackage.of(resolved)
             checks += ReleaseTool.of(self.context, resolved).inspection(source, resolved.platform).checks(ReleaseEntry.of_folder(product.path), ServerVerifier.PACKAGE)
             checks += self.symbols(product, executable)
+            checks.append(CLibraryCheck.verify(product.path, str(resolved.primary.minimum_system_version.value), ServerVerifier.SOURCE))
         return VerificationReport(checks=tuple(checks))
 
     def symbols(self, product: BuildProduct, executable: Path) -> list[VerificationCheck]:

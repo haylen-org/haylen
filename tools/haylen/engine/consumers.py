@@ -15,7 +15,7 @@ from haylen.model.sdk_manifest import SdkManifest
 from haylen.sdk.sdk_catalog import SdkCatalog
 from haylen.sdk.sdk_selector import SdkSelector
 from haylen.toolchains.apple_sdk import AppleSdk
-from haylen.toolchains.linux_toolchain import LinuxToolchain
+from haylen.toolchains.linux_build import LinuxBuild
 from haylen.toolchains.shader_compiler import ShaderCompiler
 
 
@@ -58,7 +58,7 @@ class Consumers:
             else:
                 options += [f"-DHAYLEN_SHADERC={ShaderCompiler.path(self.context).as_posix()}", f"-DCPM_SOURCE_CACHE={CMakeTree.cpm_cache(self.context.environment)}"]
             self.context.terminal.step(f"Building a project that adds the engine through {Consumers.MODES[mode]}")
-            tree = self.build(Consumers.PROJECT, mode, configuration, LinuxToolchain.compilers(), options)
+            tree = self.build(Consumers.PROJECT, mode, configuration, LinuxBuild.of(self.context), options)
 
             if mode == "package":
                 plugins = self.build_library(sdk, Configuration(configuration))
@@ -77,19 +77,19 @@ class Consumers:
     def build_library(self, sdk: Path, configuration: Configuration) -> Path:
         """Builds the shared library with other compiler options than the SDK of the configuration and returns the list that names it."""
         other = Configuration.DEBUG if configuration is Configuration.RELEASE else Configuration.RELEASE
-        compilers = (GccCheck.GCC.require(), GccCheck.GXX.require()) if Host.system() == "linux" else None
+        gcc = LinuxBuild((GccCheck.GCC.require(), GccCheck.GXX.require())) if Host.system() == "linux" else LinuxBuild()
         self.context.terminal.step("Building the library of a plugin with other compiler options than the SDK")
-        tree = self.build(Consumers.LIBRARY, "library", other.value, compilers, [f"-Dhaylen_DIR={sdk.as_posix()}"])
+        tree = self.build(Consumers.LIBRARY, "library", other.value, gcc, [f"-Dhaylen_DIR={sdk.as_posix()}"])
         return tree.folder / "bin" / Consumers.LIBRARY_LIST
 
-    def build(self, project: Path, name: str, configuration: str, compilers: tuple[Path, Path] | None, options: list[str]) -> CMakeTree:
+    def build(self, project: Path, name: str, configuration: str, linux: LinuxBuild, options: list[str]) -> CMakeTree:
         tree = CMakeTree(self.context, Repository.ENGINE_BUILDS / "consumers" / f"{name}-{configuration.lower()}")
         command: list[object] = ["cmake", "-S", project, "-B", tree.folder, *CMakeTree.generator(), f"-DCMAKE_BUILD_TYPE={configuration}", *options]
         if Host.system() == "macos":
             command.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
-        command += LinuxToolchain.cmake_options(compilers)
+        command += linux.options
 
-        tree.clear_for(compilers)
+        tree.clear_for(linux.compilers, linux.toolchain)
         tree.configure(command)
         tree.build((), configuration)
         return tree

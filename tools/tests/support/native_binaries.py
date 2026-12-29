@@ -17,6 +17,9 @@ class NativeBinaries:
     NOTE = 7
     DYNAMIC_SYMBOLS = 11
     NEEDED = 1
+    # The types of the sections of the versions of symbols, the ones that the file needs and the one of each symbol.
+    VERSIONS_NEEDED = 0x6FFFFFFE
+    SYMBOL_VERSIONS = 0x6FFFFFFF
     # A constant of a long, which takes two entries of the constant pool, and an attribute, so the reader skips both.
     LONG = 5
 
@@ -67,7 +70,7 @@ class NativeBinaries:
     def sections(sections: Sequence[tuple[str, int, bytes, int]], wide: bool = True) -> bytes:
         """An ELF file of 64-bit or 32-bit in little endian with these sections, each a name, a type, its content and the index of the section it links, after the empty section and before the table of the names."""
         layout = "<IIQQQQIIQQ" if wide else "<IIIIIIIIII"
-        entry_sizes = {NativeBinaries.SYMBOLS: 24 if wide else 16, NativeBinaries.DYNAMIC_SYMBOLS: 24 if wide else 16, NativeBinaries.DYNAMIC: 16 if wide else 8}
+        entry_sizes = {NativeBinaries.SYMBOL_VERSIONS: 2, NativeBinaries.SYMBOLS: 24 if wide else 16, NativeBinaries.DYNAMIC_SYMBOLS: 24 if wide else 16, NativeBinaries.DYNAMIC: 16 if wide else 8}
         named = [*sections, (".shstrtab", NativeBinaries.STRINGS, b"", 0)]
         names = b"\0"
         positions = []
@@ -80,7 +83,7 @@ class NativeBinaries:
         offset = header_size
         headers = [struct.pack(layout, *([0] * 10))]
         for (_, kind, _, link), content, position in zip(named, contents, positions, strict=True):
-            headers.append(struct.pack(layout, position, kind, 0, 0, offset, len(content), link, 0, 1, entry_sizes.get(kind, 0)))
+            headers.append(struct.pack(layout, position, kind, 0, 0, offset, len(content), link, 1 if kind == NativeBinaries.VERSIONS_NEEDED else 0, 1, entry_sizes.get(kind, 0)))
             offset += len(content)
         section_size = struct.calcsize(layout)
         identification = b"\x7fELF" + bytes([2 if wide else 1, 1, 1]) + bytes(9)
@@ -107,6 +110,30 @@ class NativeBinaries:
         entry_format = "<qQ" if wide else "<iI"
         dynamic = b"".join(struct.pack(entry_format, NativeBinaries.NEEDED, offsets[name]) for name in libraries) + struct.pack(entry_format, 0, 0)
         return NativeBinaries.sections([(".dynstr", NativeBinaries.STRINGS, strings, 0), (".dynsym", NativeBinaries.DYNAMIC_SYMBOLS, table, 1), (".dynamic", NativeBinaries.DYNAMIC, dynamic, 1)], wide)
+
+    @staticmethod
+    def versioned(library: str, symbols: Mapping[str, str]) -> bytes:
+        """A 64-bit shared library that needs symbols of versions of a library, such as `fmod` of `GLIBC_2.38`."""
+        strings = b"\0"
+        offsets = {}
+        for name in [library, *symbols, *symbols.values()]:
+            offsets[name] = len(strings)
+            strings += name.encode("utf-8") + b"\0"
+
+        numbers = {version: index + 2 for index, version in enumerate(dict.fromkeys(symbols.values()))}
+        table = bytes(24) + b"".join(struct.pack("<IBBHQQ", offsets[name], 0x12, 0, 0, 0, 0) for name in symbols)
+        needed = struct.pack("<HHIII", 1, len(numbers), offsets[library], 16, 0)
+        for index, (version, number) in enumerate(numbers.items()):
+            needed += struct.pack("<IHHII", 0, 0, number, offsets[version], 16 if index + 1 < len(numbers) else 0)
+        of_symbols = struct.pack(f"<{len(symbols) + 1}H", 0, *(numbers[version] for version in symbols.values()))
+        return NativeBinaries.sections(
+            [
+                (".dynstr", NativeBinaries.STRINGS, strings, 0),
+                (".dynsym", NativeBinaries.DYNAMIC_SYMBOLS, table, 1),
+                (".gnu.version", NativeBinaries.SYMBOL_VERSIONS, of_symbols, 2),
+                (".gnu.version_r", NativeBinaries.VERSIONS_NEEDED, needed, 1),
+            ]
+        )
 
     @staticmethod
     def build_id(identity: bytes) -> tuple[str, int, bytes, int]:

@@ -329,7 +329,7 @@ jobs:
       # The command "doctor" lists the package of the SDK Manager of every part of the Android SDK that the engine pins, the NDK and the platform.
       - run: android --sdk="$ANDROID_HOME" sdk install $(haylen/haylen --json doctor --target android | jq -r '.result.targets[].tools[].package // empty')
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm make patch
       - uses: actions/cache@v6
         id: engine
         with:
@@ -428,7 +428,7 @@ jobs:
           ref: ${{ env.HAYLEN_REF }}
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
-      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev dpkg-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm make patch dpkg-dev
       - uses: actions/cache@v6
         id: engine
         with:
@@ -468,7 +468,7 @@ jobs:
           path: haylen
       - uses: astral-sh/setup-uv@v10.3.3
       # The desktop SDK of this system holds the content tool of the release.
-      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm libclang-rt-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libgl1-mesa-dev libegl-dev libwayland-dev libxkbcommon-dev libdecor-0-dev libdbus-1-dev libibus-1.0-dev libudev-dev
+      - run: sudo apt-get update && sudo apt-get install -y clang lld llvm make patch
       - uses: actions/cache@v6
         id: engine
         with:
@@ -519,7 +519,7 @@ jobs:
 
 **Android.** The job installs the NDK and the platform that the [build guide](build.md#requirements) lists for Android, and builds the Android SDK and the desktop SDK of the runner. The command `app package --format bundle` builds the app in the Release configuration, with the protected release and the library of the app for every ABI, verifies it and copies the App Bundle into `dist`. Gradle, which the tooling downloads, keeps the Android dependencies that it downloads in `~/.gradle/caches/modules-2`, which a cache of their own keeps under a key of the engine at `HAYLEN_REF` and of the manifest, the lock and the plugins of the app, so a run asks Maven Central for them only after one of those changed. Maven Central answers a runner that asks too often with the status 429, Too Many Requests, which fails the build. Gradle signs the bundle with the upload key that the variables `HAYLEN_RELEASE_STORE_FILE`, `HAYLEN_RELEASE_STORE_PASSWORD`, `HAYLEN_RELEASE_KEY_ALIAS` and `HAYLEN_RELEASE_KEY_PASSWORD` describe, which never reach a file of the generated project.
 
-**Windows and Linux.** The command `app package --format installer` generates the project of the platform, builds it in the Release configuration, stops on anything a release never ships and runs CPack. The Windows project signs the executable, the installer and its uninstaller with the certificate of `HAYLEN_WINDOWS_CERTIFICATE`. The packages of Linux link the system libraries of the runner, so they run on that distribution and newer ones.
+**Windows and Linux.** The command `app package --format installer` generates the project of the platform, builds it in the Release configuration, stops on anything a release never ships and runs CPack. The Windows project signs the executable, the installer and its uninstaller with the certificate of `HAYLEN_WINDOWS_CERTIFICATE`. The packages of Linux start on every distribution with glibc 2.28 or newer, whatever runner builds them.
 
 **Steam.** A job of Windows or Linux stages the depots of Steam with the format `steam` of the same command, such as `app package <app> --target windows --format steam --option appId=480 --option depots=windows=481 -o dist/steam`, with a depot for every named pack of the app, and uploads them with `steamcmd` and the app build script it writes. The [distribution guide](distribution.md) lists its options.
 

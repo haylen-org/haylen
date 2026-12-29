@@ -28,9 +28,9 @@ class SharedEnginePart:
     def build(self, request: PrebuildRequest, target: Target, sdk: SelectedSdk) -> PrebuiltLibrary:
         folder = request.folder / f"shared-{target.architecture}"
         maps = PrefixMaps.of_plugin(sdk.manifest.folder, request.plugin, request.id, request.folder)
-        options, compilers = DesktopProjectOptions.of(target, sdk, maps, folder)
+        options, linux = DesktopProjectOptions.of(self.context, target, sdk, maps, folder)
         name = f"haylen-plugin-{request.id}"
-        output = LibraryBuild.build(self.context, request.source, name, f'{request.title} for "{target.system}" on "{target.architecture}"', folder, options, static=False, compilers=compilers)
+        output = LibraryBuild.build(self.context, request.source, name, f'{request.title} for "{target.system}" on "{target.architecture}"', folder, options, static=False, linux=linux)
 
         file = HostNativeLibraries.SHARED_LIBRARIES[target.system].format(name=name)
         title = f'shared library of {request.title} for "{target.system}" on "{target.architecture}"'

@@ -9,7 +9,7 @@ inputs:
     description: The other Linux packages that the job installs.
     default: ""
   save-tools:
-    description: The tools whose caches the job saves, from "sccache", "shader-compiler", "xcodegen", "emscripten", "gradle" and "software-adapter", one job for each tool and system, which saves them with the action "caches" at its end, in any run of the repository for a tool that a pinned SHA-256 checks and in the runs of the default branch for Emscripten, while the other jobs that use them only read them.
+    description: The tools whose caches the job saves, from "sccache", "shader-compiler", "xcodegen", "emscripten", "gradle", "linux-sysroot" and "software-adapter", one job for each tool and system, which saves them with the action "caches" at its end, in any run of the repository for a tool that a pinned SHA-256 checks and in the runs of the default branch for Emscripten, while the other jobs that use them only read them.
     default: ""
   gradle:
     description: The name of the Android dependencies that the Gradle builds of the job download, such as "android-sdk", for a job that builds with Gradle. The job restores them with the pinned Gradle before it builds and, in any run of the repository, saves those that the bucket lacks with the action "caches" at its end, since Gradle checks every artifact and every POM against the SHA-256 of its verification metadata.
@@ -227,6 +227,10 @@ runs:
         fi
         bash "$caches" restore "tools/sccache-$system-${{ inputs.sccache-version }}" "$(downloads "${{ contains(inputs.save-tools, 'sccache') }}")" ".tools/sccache-*"
         bash "$caches" restore "tools/shader-compiler-$system-${{ hashFiles('engine/cmake/haylen-shader-compiler.json', 'engine/cmake/haylen-shader-compiler.cmake') }}" "$(downloads "${{ contains(inputs.save-tools, 'shader-compiler') }}")" ".tools/haylen-shaderc-*"
+        # The sysroot that the SDK, the apps and the native libraries of Linux build against, whose packages the pins check by their SHA-256.
+        if [ "${{ runner.os }}" = "Linux" ] && [ "${{ inputs.engine-packages }}" = "true" ]; then
+          bash "$caches" restore "tools/linux-sysroot-$system-${{ hashFiles('engine/cmake/haylen-linux-sysroot.json', 'engine/cmake/haylen-linux.toolchain.cmake', 'tools/haylen/toolchains/linux_sysroot.py', 'tools/haylen/toolchains/rpm_package.py') }}" "$(downloads "${{ contains(inputs.save-tools, 'linux-sysroot') }}")" ".tools/linux-sysroot-*"
+        fi
         # Only the jobs that draw the GPU tests of Windows take the software adapter of Direct3D, and they save it.
         if [ "${{ contains(inputs.save-tools, 'software-adapter') }}" = "true" ]; then
           bash "$caches" restore "tools/software-adapter-$system-${{ hashFiles('tools/haylen/toolchains/software_adapter.py') }}" missing ".tools/warp-*"

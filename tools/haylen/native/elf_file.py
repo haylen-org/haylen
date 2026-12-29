@@ -7,6 +7,7 @@ from elftools.common.exceptions import ELFError, ELFParseError
 from elftools.dwarf.dwarfinfo import DWARFInfo
 from elftools.elf.dynamic import DynamicSection
 from elftools.elf.elffile import ELFFile
+from elftools.elf.gnuversions import GNUVerNeedSection, GNUVerSymSection
 from elftools.elf.sections import NoteSection, SymbolTableSection
 
 from haylen.core.errors.build_error import BuildError
@@ -15,7 +16,7 @@ from haylen.native.symbol_resolution import SymbolResolution
 
 
 class ElfFile:
-    """An ELF file, such as the executable of a Linux app, its debug file or a library of an Android app, read with pyelftools: the sections that only an unstripped file holds, the symbols that its dynamic symbol table defines, which the dynamic linker and the `System.loadLibrary` of Java find, the libraries that its dynamic section needs, and the function of the engine that the verification resolves through its symbol table and the DWARF line program of the unit that covers it, as crash reporting tools of Python read them. The file is hostile input, so a damaged one fails with its origin instead of giving a wrong answer.
+    """An ELF file, such as the executable of a Linux app, its debug file or a library of an Android app, read with pyelftools: the sections that only an unstripped file holds, the symbols that its dynamic symbol table defines, which the dynamic linker and the `System.loadLibrary` of Java find, the libraries that its dynamic section needs with the versions of their symbols, and the function of the engine that the verification resolves through its symbol table and the DWARF line program of the unit that covers it, as crash reporting tools of Python read them. The file is hostile input, so a damaged one fails with its origin instead of giving a wrong answer.
 
     ```python
     library = ElfFile(apk.read("lib/arm64-v8a/libhaylen-app.so"), '"lib/arm64-v8a/libhaylen-app.so" of the APK')
@@ -90,6 +91,26 @@ class ElfFile:
         try:
             sections = [section for section in self.elf.iter_sections() if isinstance(section, DynamicSection)]
             return {tag.needed for section in sections for tag in section.iter_tags() if tag.entry.d_tag == "DT_NEEDED"}
+        except ElfFile.DAMAGED as error:
+            raise self.damaged() from error
+
+    def needed_versions(self, prefix: str) -> dict[str, list[str]]:
+        """The versions of a library that the symbols of the file come from, such as `2.28` for the prefix `GLIBC_` of the C library, each with the names of those symbols, since the dynamic linker refuses a file that needs a newer version than the system holds."""
+        try:
+            sections = list(self.elf.iter_sections())
+            named = {}
+            for section in sections:
+                if isinstance(section, GNUVerNeedSection):
+                    named |= {entry["vna_other"]: entry.name for _, entries in section.iter_versions() for entry in entries}
+            symbols = next((section for section in sections if isinstance(section, SymbolTableSection) and section["sh_type"] == "SHT_DYNSYM"), None)
+            versions = next((section for section in sections if isinstance(section, GNUVerSymSection)), None)
+            # A version without a symbol, such as the one that marks the format of the relocations, counts too.
+            found: dict[str, list[str]] = {name.removeprefix(prefix): [] for name in named.values() if name.startswith(prefix)}
+            for index, symbol in enumerate(symbols.iter_symbols() if symbols is not None and versions is not None else ()):
+                name = named.get(versions.get_symbol(index)["ndx"], "")
+                if name.startswith(prefix):
+                    found[name.removeprefix(prefix)].append(symbol.name)
+            return found
         except ElfFile.DAMAGED as error:
             raise self.damaged() from error
 

@@ -3,7 +3,6 @@ from collections.abc import Callable, Mapping
 from haylen.cmake.cmake_tree import CMakeTree
 from haylen.content.release_package import ReleasePackage
 from haylen.content.release_tool import ReleaseTool
-from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.core.errors.invalid_option_error import InvalidOptionError
 from haylen.core.folders import Folders
 from haylen.core.host import Host
@@ -52,6 +51,7 @@ from haylen.platforms.desktop.desktop_ui_tests import DesktopUiTests
 from haylen.platforms.desktop.desktop_verifier import DesktopVerifier
 from haylen.resolution.toolchain_requirements import ToolchainRequirements
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_build import LinuxBuild
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 
 
@@ -94,12 +94,7 @@ class DesktopBackend(PlatformBackend):
         )
 
     def check_app(self, app: AppManifest, target: str) -> None:
-        """Refuses an oldest system version of Linux, where an app runs on every distribution whose C library is as new as the one of the SDK that builds it."""
-        if "minimumSystemVersion" in app.platforms.get("linux", {}):
-            raise InvalidManifestError(
-                f'A Linux app runs on every distribution whose C library is as new as the one of the SDK that builds it, so "platforms.linux.minimumSystemVersion" of `{app.origin}` has nothing to set. Remove it, and build the SDK on the oldest distribution that the app supports.',
-                origin=app.origin,
-            )
+        """Every app suits the targets of this backend, whatever `haylen.json` chooses."""
 
     def check_environment(self, target: Target) -> EnvironmentReport:
         problems = []
@@ -150,9 +145,8 @@ class DesktopBackend(PlatformBackend):
         folders = prepared.folders
         configuration = prepared.product.configuration.value
         tree = CMakeTree.of_product(self.context, folders)
-        # A Linux app compiles with Clang and links with lld, as its SDK does, and a tree of other compilers starts again from nothing.
-        compilers = LinuxToolchain.compilers()
-        tree.clear_for(compilers)
+        linux = LinuxBuild.of(self.context)
+        tree.clear_for(linux.compilers, linux.toolchain)
         if not tree.configured:
             tree.configure(
                 [
@@ -164,7 +158,7 @@ class DesktopBackend(PlatformBackend):
                     *CMakeTree.generator(),
                     f"-DCMAKE_BUILD_TYPE={configuration}",
                     CMakeTree.WITHOUT_MODULE_SCAN,
-                    *LinuxToolchain.cmake_options(compilers),
+                    *linux.options,
                 ]
             )
         ToolchainRequirements.check(prepared.product.primary, DesktopContributions.toolchain(prepared.product.platform, tree.folder))

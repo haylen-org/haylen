@@ -53,9 +53,9 @@ class PluginTests:
         ((target, sdk),) = ReleaseSdks(self.context, self.registry).of(PluginTests.TARGET, (Host.architecture(),))
         work = Repository.BUILD / "plugins" / manifest.id / "tests"
         maps = PrefixMaps.of_plugin(sdk.manifest.folder, manifest.folder, manifest.id, work)
-        options, compilers = DesktopProjectOptions.of(target, sdk, maps, work)
+        options, linux = DesktopProjectOptions.of(self.context, target, sdk, maps, work)
         name = PluginTests.program_name(manifest.id)
-        output = LibraryBuild.build(self.context, tests, name, f'the tests of the plugin "{manifest.id}"', work, options, static=True, compilers=compilers)
+        output = LibraryBuild.build(self.context, tests, name, f'the tests of the plugin "{manifest.id}"', work, options, static=True, linux=linux)
         program = output / Host.executable(name)
         if not program.is_file():
             raise BuildError(f'The project `{Repository.shown(tests)}` of the tests of the plugin "{manifest.id}" builds no program "{name}". Name the executable of its tests "{name}".')

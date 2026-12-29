@@ -1,4 +1,3 @@
-import platform
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -10,6 +9,7 @@ from haylen.model.target import Target
 from haylen.model.target_environment import TargetEnvironment
 from haylen.model.xr_runtime import XrRuntime
 from haylen.toolchains.apple_sdk import AppleSdk
+from haylen.toolchains.linux_sysroot import LinuxSysroot
 
 
 @dataclass(frozen=True)
@@ -20,8 +20,6 @@ class DesktopSystem:
     CAPABILITIES = frozenset(Capability)
     # Windows applies the UTF-8 code page of the application manifest, through which the engine reads its command line, from Windows 10 version 1903 on.
     WINDOWS_MINIMUM = "10.0.18362"
-    # A Linux app runs on the glibc of the machine that built it or a newer one, which only a Linux machine tells, so another machine declares no floor.
-    NO_FLOOR = "0"
 
     name: str
     architectures: Mapping[str, str]
@@ -89,12 +87,12 @@ class DesktopSystem:
 
     @property
     def minimum_system_version(self) -> str:
+        """The oldest system that the engine runs on, which Linux counts by the version of its C library, the one of the sysroot."""
         if self.name == "macos":
             return AppleSdk.MINIMUM_VERSIONS["macOS"]
         if self.name == "windows":
             return DesktopSystem.WINDOWS_MINIMUM
-        library, version = platform.libc_ver()
-        return version if self.is_host and library == "glibc" and version else DesktopSystem.NO_FLOOR
+        return LinuxSysroot.c_library()
 
     def target(self, name: str) -> Target:
         """The target of this system under the name that a backend or the engine port gives it."""

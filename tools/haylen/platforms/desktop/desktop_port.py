@@ -19,6 +19,7 @@ from haylen.native.desktop_system import DesktopSystem
 from haylen.sdk.sdk_folder import SdkFolder
 from haylen.toolchains.apple_sdk import AppleSdk
 from haylen.toolchains.build_tools import BuildTools
+from haylen.toolchains.linux_build import LinuxBuild
 from haylen.toolchains.linux_toolchain import LinuxToolchain
 from haylen.toolchains.shader_compiler import ShaderCompiler
 from haylen.toolchains.xcode_tools import XcodeTools
@@ -123,12 +124,12 @@ class DesktopPort(EnginePort):
         return folder.save(added, tools)
 
     def configure(self, tree: EngineSdkTree, configuration: str) -> None:
-        """Configures the engine tree when it was never configured, its configure failed or the shader compiler of another pin configured it, and starts it again from nothing when other compilers or another toolchain configured it. Linux builds compile with the toolchain of Linux."""
-        compilers = LinuxToolchain.compilers()
-        tree.tree.clear_for(compilers)
+        """Configures the engine tree when it was never configured, its configure failed or the shader compiler of another pin configured it, and starts it again from nothing when other compilers or another toolchain configured it. Linux builds compile with the toolchain of Linux against its sysroot."""
+        linux = LinuxBuild.of(self.context)
+        tree.tree.clear_for(linux.compilers, linux.toolchain)
         if tree.is_current():
             return
-        options: list[object] = [*CMakeTree.generator(), "-DHAYLEN_BUILD_TOOLS=ON", *LinuxToolchain.cmake_options(compilers)]
+        options: list[object] = [*CMakeTree.generator(), "-DHAYLEN_BUILD_TOOLS=ON", *linux.options]
         if Host.system() == "macos":
             options.append(f"-DCMAKE_OSX_DEPLOYMENT_TARGET={AppleSdk.MINIMUM_VERSIONS['macOS']}")
         self.context.terminal.step(f"Configuring the engine of this machine in `{Repository.shown(tree.folder)}`")

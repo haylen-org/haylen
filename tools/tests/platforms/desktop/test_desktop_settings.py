@@ -6,6 +6,7 @@ import pytest
 from haylen.core.errors.invalid_manifest_error import InvalidManifestError
 from haylen.platforms.desktop.desktop_backend import DesktopBackend
 from haylen.platforms.desktop.desktop_project import DesktopProject
+from haylen.toolchains.linux_sysroot import LinuxSysroot
 from tests.platforms.desktop.desktop_fixture import DesktopFixture
 
 
@@ -60,10 +61,10 @@ class DesktopSettingsTest:
         with pytest.raises(InvalidManifestError, match=re.escape('asks for the level "highestAvailable", while "platforms.windows.executionLevel" of')):
             DesktopSettingsTest.project(fixture, conflicting, "windows")
 
-    def test_a_linux_app_takes_its_executable_and_no_oldest_system_version(self, fixture):
+    def test_a_linux_app_takes_its_executable_and_the_oldest_c_library_that_it_runs_on(self, fixture):
         project = DesktopSettingsTest.project(fixture, fixture.app({"platforms": {"linux": {"executableName": "sky-tool"}}}, "garden"), "linux")
         assert "Exec=sky-tool" in (project / "resources" / "app.desktop").read_text(encoding="utf-8").splitlines()
 
-        app = fixture.app({"platforms": {"linux": {"minimumSystemVersion": "2.31"}}}, "versioned")
-        with pytest.raises(InvalidManifestError, match=re.escape('so "platforms.linux.minimumSystemVersion" of')):
-            fixture.resolve(app, "linux")
+        assert fixture.resolve(fixture.app({}, "plain"), "linux").primary.minimum_system_version.value == LinuxSysroot.c_library()
+        app = fixture.app({"platforms": {"linux": {"minimumSystemVersion": "2.34"}}}, "versioned")
+        assert fixture.resolve(app, "linux").primary.minimum_system_version.value == "2.34"

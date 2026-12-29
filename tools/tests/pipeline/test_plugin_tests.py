@@ -28,7 +28,7 @@ class PluginTestsTest:
             self.status = status
             self.calls: list[dict[str, object]] = []
 
-        def build(self, context, source, target, title, folder, options, *, static, web=False, compilers=None) -> Path:
+        def build(self, context, source, target, title, folder, options, *, static, web=False, linux=None) -> Path:
             output = folder / "out"
             output.mkdir(parents=True, exist_ok=True)
             (output / Host.executable(target)).write_text("", encoding="utf-8")
