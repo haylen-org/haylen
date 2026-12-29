@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `61a9539cd296f9930fec1afe55bc335322ba8b52af64cd143c48c085c05a513c`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `d2d877e138d799cbf1f1893301bb1c9dd37cf4306d063b90b1ebaffca6c122d2`.
 #pragma once
 
 #include <array>
@@ -45,6 +45,7 @@ class StageHookClientBinding final {
         haylen::lua::ContractValues::readField(L, table, "frame", [&] { result.frame = haylen::lua::Stack::read<std::uint64_t>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "delta", [&] { result.delta = haylen::lua::Stack::read<double>(L, -1); });
         haylen::lua::ContractValues::readField(L, table, "step", [&] { result.step = haylen::lua::Stack::read<double>(L, -1); });
+        haylen::lua::ContractValues::readField(L, table, "drawing", [&] { result.drawing = haylen::lua::Stack::read<bool>(L, -1); });
         return result;
     }
 };

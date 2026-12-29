@@ -630,8 +630,12 @@ void EnginePlatform::shutdown() {
     displays.reset();
 }
 
-// A capture of the screen draws the frame that it reads also while native UI hides or covers the app, so whoever waits for it never waits for the person to close that UI.
+// A capture of the screen draws the frame that it reads also while native UI hides or covers the app, so whoever waits for it never waits for the person to close that UI. An app that nobody sees draws until its first complete frame, which tells that it loaded.
 bool EnginePlatform::canDraw() const noexcept {
+    if (state.unseen && state.frameRunner->isFrameComplete()) {
+        return false;
+    }
+
     const bool shown = !hiddenByScreen && !(covered && coveredFrameDrawn);
     return appState != core::Engine::AppState::Background && isTakingFrames() && (shown || state.composer->isReadingScreen()) && hasWindowArea();
 }

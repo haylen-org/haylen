@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `5f16935a07b6049a4bc4f3e724fb237275985a85c4f20645d6d3b1b08363e89b`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `1d8d092ad3bb0d5e9e2e2513889d342793e70f7b02cd864db4acef1146411ee6`.
 #pragma once
 
 #include <cstdint>
@@ -22,6 +22,7 @@ class StageHookClient final {
         std::uint64_t frame{};
         double delta{};
         double step{};
+        bool drawing{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreStageHookContext toC(const Context& value) noexcept {
@@ -32,6 +33,7 @@ class StageHookClient final {
             result.frame = value.frame;
             result.delta = value.delta;
             result.step = value.step;
+            result.drawing = value.drawing;
             return result;
         }
         [[nodiscard]] static Context fromC(const HaylenCoreStageHookContext& value) noexcept {
@@ -40,6 +42,7 @@ class StageHookClient final {
             result.frame = value.frame;
             result.delta = value.delta;
             result.step = value.step;
+            result.drawing = value.drawing;
             result.next = value.header.next;
             return result;
         }

@@ -81,7 +81,7 @@ class PluginHarness final {
         started = true;
     }
 
-    // Runs the hooks that the plugin adds to a stage, in the order of its definition, as one frame that lasts `delta` seconds. Only the hooks of `haylen.stage.fixedUpdate` and of the stages that the plugin adds inside it receive a fixed step, of `delta` seconds too, as in an engine.
+    // Runs the hooks that the plugin adds to a stage, in the order of its definition, as one frame that lasts `delta` seconds and draws the app. Only the hooks of `haylen.stage.fixedUpdate` and of the stages that the plugin adds inside it receive a fixed step, of `delta` seconds too, as in an engine.
     void run(std::string_view stage, double delta = 1.0 / 60.0) {
         if (!started) {
             throw std::runtime_error(describe() + " has not started, so it runs no stage. Call \"start\" first.");
@@ -93,6 +93,7 @@ class PluginHarness final {
         context.frame = frame;
         context.delta = delta;
         context.step = isFixed(stage) ? delta : 0.0;
+        context.drawing = true;
 
         bool hooked = false;
         for (std::size_t index = 0; index < definition.stageCount; ++index) {

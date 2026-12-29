@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "haylen/contract/HaylenContract.h"
+#include "haylen/core/Failure.hpp"
 #include "haylen/core/Lifetime.hpp"
 #include "haylen/core/Signal.hpp"
 #include "haylen/debug/StatsSource.hpp"
@@ -93,7 +94,8 @@ class FrameComposer final : public debug::StatsSource {
         std::shared_ptr<const void> owner{};
     };
 
-    FrameComposer(Device& device, core::JobSystem& jobs);
+    // A composer of an app that nobody sees, as on a dedicated server, reads no screen.
+    FrameComposer(Device& device, core::JobSystem& jobs, bool unseen = false);
     ~FrameComposer();
 
     FrameComposer(const FrameComposer&) = delete;
@@ -135,7 +137,16 @@ class FrameComposer final : public debug::StatsSource {
     // Shows a render target in the swapchain of a surface beyond the window, such as an output on another display, once the frame drew, as large as it fits with bars of the clear color around it. A transparent surface takes the premultiplied colors of the target with their alpha, such as an overlay that the platform stacks over a native view, and any other keeps alpha 1.
     void present(const RenderTarget& target, int surface, math::Vec2 size, math::Color clear, bool transparent);
 
-    // Reads the visible area of the next frame back as an image, once the GPU finished it. The end of the owner drops the call.
+    // Whether nobody sees the app, as `core::Engine::isUnseen` tells, so nothing may wait for a frame that draws.
+    [[nodiscard]] bool isUnseen() const noexcept;
+
+    // The failure of what needs a picture of an app that nobody sees, with the code `unsupported`.
+    [[nodiscard]] static core::Failure makeUnseenFailure();
+
+    // Lets go of what an update drew outside the stages that draw, which a frame that draws would show and an app that nobody sees never does.
+    void dropDraws();
+
+    // Reads the visible area of the next frame back as an image, once the GPU finished it. The end of the owner drops the call, and an app that nobody sees fails it at once.
     void readScreen(Device::ReadCallback done, core::Lifetime owner = {});
     [[nodiscard]] bool isReadingScreen() const noexcept;
 

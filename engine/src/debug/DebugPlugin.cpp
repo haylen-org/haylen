@@ -1070,9 +1070,11 @@ void DebugPlugin::drawLabels(core::Engine& engine) {
 }
 
 // The composer has just submitted the frame, so the counters of the composer and of every renderer are complete, and monitors sample what the frame left behind. A monitor may add or remove monitors while it samples, so the loop walks a copy, kept in a member like the copy of the drawers, and skips the ones removed meanwhile.
-void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext& stage) {
     lastRendering.clear();
-    engine.getFrameComposer().reportStats(lastRendering);
+    if (stage.drawing) {
+        engine.getFrameComposer().reportStats(lastRendering);
+    }
 
     if ((logChanged.exchange(false) || std::exchange(breadcrumbsChanged, false)) && crashReports.isPresent()) {
         publishCrashContext(engine);
@@ -1083,7 +1085,10 @@ void DebugPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContex
     }
 
     if (tracing) {
-        recordGpuTimes(engine);
+        if (stage.drawing) {
+            recordGpuTimes(engine);
+        }
+
         if (traceFramesLeft) {
             --*traceFramesLeft;
         }

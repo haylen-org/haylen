@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 606 of the contract.
+The engine follows version 607 of the contract.
 
 ## The context ai
 
@@ -2884,7 +2884,7 @@ The Lua modules that bind the context through its clients, whose names follow th
 | `haylen.stage.render` | Yes | Runs once for each view of the frame, after the scenes of the view drew, with the view. A frame has several views during a transition or under a loading view, so a drawing of the current scenes belongs in the view that is current. |
 | `haylen.stage.ui` | Yes | Runs once for each view of the frame, after the interface of its scenes, with the view. An interface of the current scenes belongs in the view that is current, as a drawing does. |
 | `haylen.stage.overlay` | No | Runs once in each frame that draws, above every view, the error screen and the status bar. |
-| `haylen.stage.endFrame` | No | Runs once in each frame that draws, after the frame was submitted to the GPU. |
+| `haylen.stage.endFrame` | No | Runs once at the end of each frame, after a frame that draws was submitted to the GPU. The context tells whether the frame drew. |
 
 #### The enum `ProcessMode` of core
 
@@ -2992,6 +2992,7 @@ What a run of a hook receives.
 | `frame` | `u64` | The number of the frame. |
 | `delta` | `f64` | The seconds since the last frame. |
 | `step` | `f64` | The seconds of the fixed step of the app, by which the stage `haylen.stage.fixedUpdate` advances. |
+| `drawing` | `bool` | Whether the frame draws the app, which a frame in the background or on a dedicated server does not. With 0, the frame draws nothing. |
 
 ### `haylen.core.ProcessModeSource`
 
@@ -3754,6 +3755,7 @@ How the player of the process starts, and what the runtime that drives it allows
 | `keepsWindowAfterFailure` | `bool` | Whether the window stays on the error screen after a failure that no app recovers from, such as a GPU that keeps no device, as the page of a browser does, instead of closing with the exit status 1. |
 | `overlaysEveryPackage` | `bool` | Whether every package that plays takes an overlay whose files the embedder replaces one by one, as the page of a web editor does. |
 | `canHaltFrames` | `bool` | Whether the Lua debugger may hold the frame thread inside a frame while it halts the app, which a page of a browser, whose one thread delivers every message, never allows. |
+| `unseen` | `bool` | Whether nobody sees the apps, as on a dedicated server. Each app draws until its first complete frame, which tells that it loaded, and no picture after it, and what needs a picture, such as a capture of the screen, fails with `unsupported`. With 0, somebody sees the apps, which draw as long as their window takes frames. |
 
 #### The struct `Embedding.Report` of core
 

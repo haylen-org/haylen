@@ -408,7 +408,11 @@ void TextPlugin::retrySystemFonts(std::span<const char32_t> codePoints) {
 }
 
 // The splash screen covers the frames whose glyphs still show their first pictures, and the first frame that the app shows is sharp.
-void TextPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
+void TextPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext& stage) {
+    if (!stage.drawing) {
+        return;
+    }
+
     appShown = appShown || engine.isFrameComplete();
     if (!appShown && glyphFields->isWaiting()) {
         engine.getFrames().markIncomplete();

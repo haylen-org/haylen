@@ -180,6 +180,9 @@ struct MixerState {
 
     static constexpr ma_uint64 kSilentBlockFrames = 1024;
 
+    // How long a mix that nobody hears goes on after its last voice, longer than any room rings.
+    static constexpr float kSettleSeconds = 10.0F;
+
     // The corner of the high shelf of a positional voice, the frequency that the gain of its highs refers to.
     static constexpr float kHighShelfCutoff = 5000.0F;
 
@@ -294,8 +297,11 @@ struct MixerState {
 
     [[nodiscard]] EffectChain& getEffects(Voice& voice);
 
-    // Mixes and discards the frames of the elapsed seconds while the output runs without a device to play it, so voices, fades and effect tails move on in real time without sound.
+    // Mixes and discards the frames of the elapsed seconds while the output runs without a device to play it, so voices, fades and effect tails move on in real time without sound. While none of them moves, only the time of the mix goes on.
     void advance(float deltaSeconds);
+
+    // Keeps the mix without a device going for the seconds of a fade and until the effects of the buses rang out.
+    void stayAwake(float seconds) noexcept;
 
     // Releases the voices that finished and the tails that rang out, and a voice that ends while it buffers ends its buffering.
     void releaseFinished();
@@ -337,6 +343,7 @@ struct MixerState {
     std::vector<ZoneEntry> zones;
     Mixer::ZoneId nextZone = 1;
     double clock = 0.0;
+    double restsAt = 0.0;
     Mixer::VoiceId nextVoice = 1;
 
     // Whether `play` starts nothing, while the snapshots play steps again.

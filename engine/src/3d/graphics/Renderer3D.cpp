@@ -708,23 +708,49 @@ void Renderer3D::requireRunning() const {
     }
 }
 
+// Fails at once what waits for a frame that draws, which never comes in an app that nobody sees.
+template <typename Callback> bool Renderer3D::refuseUnseen(Callback& done, const core::Lifetime& owner) const {
+    if (!state->shared.composer.isUnseen()) {
+        return false;
+    }
+
+    owner.guard(std::move(done))(graphics::FrameComposer::makeUnseenFailure());
+    return true;
+}
+
 void Renderer3D::capture(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const CaptureOptions& options, CaptureCallback done, core::Lifetime owner) {
     requireRunning();
+    if (refuseUnseen(done, owner)) {
+        return;
+    }
+
     state->viewCaptures.capture(std::move(world), camera, options, std::move(done), owner);
 }
 
 void Renderer3D::capturePanorama(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PanoramaOptions& options, CaptureCallback done, core::Lifetime owner) {
     requireRunning();
+    if (refuseUnseen(done, owner)) {
+        return;
+    }
+
     PanoramaCapture3D::start(*this, state->shared.jobs, std::move(world), camera, options, std::move(done), std::move(owner));
 }
 
 void Renderer3D::captureSky(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, lighting3d::Environment3D environment, const SkyOptions& options, SkyCallback done, core::Lifetime owner) {
     requireRunning();
+    if (refuseUnseen(done, owner)) {
+        return;
+    }
+
     state->viewCaptures.captureSky(std::move(world), camera, std::move(environment), options, std::move(done), owner);
 }
 
 void Renderer3D::bakeImpostor(const Mesh3D& mesh, std::vector<Material3D> materials, const Impostor3D::Options& options, ImpostorCallback done, core::Lifetime owner) {
     requireRunning();
+    if (refuseUnseen(done, owner)) {
+        return;
+    }
+
     state->impostorCaptures.bakeImpostor(mesh, std::move(materials), options, std::move(done), std::move(owner));
 }
 
@@ -734,6 +760,10 @@ bool Renderer3D::canBakeLightmaps() const noexcept {
 
 void Renderer3D::bakeLightmap(std::shared_ptr<RenderWorld3D> world, MeshInstance3D instance, LightmapBake3D options, LightmapCallback done, LightmapProgress progress, core::Lifetime owner) {
     requireRunning();
+    if (refuseUnseen(done, owner)) {
+        return;
+    }
+
     State& current = *state;
     if (!world) {
         throw std::invalid_argument("A lightmap bakes in the world that holds its mesh.");
@@ -753,11 +783,20 @@ void Renderer3D::bakeLightmap(std::shared_ptr<RenderWorld3D> world, MeshInstance
 
 void Renderer3D::prepareWorld(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, PrepareCallback done, core::Lifetime owner) {
     requireRunning();
+    if (state->shared.composer.isUnseen()) {
+        owner.guard(std::move(done))(core::Result<void>());
+        return;
+    }
+
     state->viewPreparations.prepareWorld(std::move(world), camera, std::move(done), owner);
 }
 
 void Renderer3D::pick(std::shared_ptr<RenderWorld3D> world, const Camera3D& camera, const PickOptions& options, PickCallback done, core::Lifetime owner) {
     requireRunning();
+    if (refuseUnseen(done, owner)) {
+        return;
+    }
+
     state->surfacePicks.pick(std::move(world), camera, options, std::move(done), owner);
 }
 
@@ -1951,6 +1990,12 @@ void Renderer3D::setQuality(const Quality3D& value, QualityCallback done, core::
     current.viewPreparations.dropQualityJobs();
     if (replaced && replaced->done) {
         replaced->done(false);
+    }
+
+    // No view of an app that nobody sees prepares its programs, so the change takes effect at once.
+    if (current.shared.composer.isUnseen()) {
+        current.shared.qualityChange->collected = true;
+        current.qualityChanges.finishQualityChange();
     }
 }
 

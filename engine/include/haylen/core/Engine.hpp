@@ -524,7 +524,7 @@ class Engine final {
         std::function<void(const std::function<void()>& work)> run;
     };
 
-    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, which product of the app the process runs, as `getAppVariant` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, the budget of its Lua and the app around it.
+    // What the player of the platform hands every engine that it makes and the plugin set of each one: the kernel of the process, the window of the app, the apps that launched the app that plays with what it started with, the native views of plugins over the app, the state of the system, the native replies, the console requests, the native API, the handlers of the bridge and the openers of screens that plugins add, the native libraries, the plugin streams and the provided displays of the process, which carry the links, the actions of screen readers, the answers, handlers, libraries, streams and displays of native code and the lines of the console to the app, why the engine starts, as `getLaunchReason` tells, which product of the app the process runs, as `getAppVariant` tells, whether the mix may play through the audio device of the system where the platform provides no audio output, whether nobody sees the app, as `isUnseen` tells, whether the engine is an app that another app runs inside it through `platform::EmbeddedRuntime`, which reaches only the services of the process that `platform::EmbeddedScope` shares, the budget of its Lua and the app around it.
     struct Setup {
         Kernel& kernel;
         platform::Window& window;
@@ -541,6 +541,7 @@ class Engine final {
         std::string_view launchReason = kWindowLaunchReason;
         AppVariant appVariant = AppVariant::App;
         bool audioDevice = false;
+        bool unseen = false;
         bool embedded = false;
         std::optional<Budget> budget{};
         std::optional<Outer> outer{};
@@ -826,6 +827,9 @@ class Engine final {
 
     // Whether the frame that rendered last drew the app complete, which no frame did before the first one rendered: the error screen or the update screen, or the app with its first scene loaded and nothing that a plugin draws still loading. A frame that renders nothing, such as one of an app in the background or covered by native UI, leaves the answer of the frame before. The platform shows the app for the first time with such a frame, so a splash screen hands over to the first real frame of the app.
     [[nodiscard]] bool isFrameComplete() const noexcept;
+
+    // Whether nobody sees the app, as on a dedicated server, so it draws no picture after its first complete frame.
+    [[nodiscard]] bool isUnseen() const noexcept;
 
     // Whether the current frame draws the app, which it does unless the app is in the background, an opaque screen of a plugin hides it, a covered app already drew the frame that stays on screen under the cover, the window has no area or an app that redraws on change skips the frame. Plugins that prepare drawing before `haylen.stage.render` skip a frame that draws nothing.
     [[nodiscard]] bool isDrawing() const noexcept;

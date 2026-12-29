@@ -787,6 +787,7 @@ set(HAYLEN_TEST_SOURCES
   platform/SystemTests.cpp
   platform/TextCurveTests.cpp
   platform/TakingFramesTests.cpp
+  platform/UnseenAppTests.cpp
   platform/SystemVideoDecodersServiceTests.cpp
   platform/BoundaryGuardTests.cpp
   platform/MouseModeTests.cpp

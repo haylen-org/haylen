@@ -58,6 +58,9 @@ class EngineFixture {
 
         // Whether the debugger may halt the frames, which a fixture turns off to play the way a web page does.
         bool haltable = true;
+
+        // Whether nobody sees the app, as on a dedicated server.
+        bool unseen = false;
         audio::OutputClient audioOutput{};
         platform::AudioRouteClient audioRoute{};
 

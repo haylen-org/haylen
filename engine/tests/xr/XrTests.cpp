@@ -719,6 +719,28 @@ TEST_F(XrTest, OffersTheSimulatorOnlyInDevelopmentAndWhileTheAppKeepsIt) {
     EXPECT_NE(answer->state, platform::SystemAnswer::State::Granted);
 }
 
+// A runtime waits for the end of every frame that the engine began, also of one that draws nothing.
+TEST_F(XrTest, EndsEachFrameThatItBeganAlsoWithoutDrawing) {
+    test::TestXrRuntime runtime;
+    test::EngineFixture fixture;
+    core::Engine& engine = fixture.engine();
+    runtime.grant(Session::Mode::ImmersiveVr);
+    add(engine, runtime);
+    request(engine, {.mode = Session::Mode::ImmersiveVr});
+    ASSERT_NE(runtime.getSession(), nullptr);
+    runtime.getSession()->report(Session::State::Focused);
+    fixture.frames(3);
+    EXPECT_GT(runtime.begins, 0);
+    EXPECT_EQ(runtime.ends, runtime.begins);
+
+    const auto drawn = runtime.begins;
+    fixture.device().setTakingFrames(false);
+    fixture.frames(3);
+    EXPECT_EQ(runtime.begins, drawn + 3);
+    EXPECT_EQ(runtime.ends, runtime.begins);
+    EXPECT_FALSE(engine.isDrawing());
+}
+
 TEST_F(XrTest, LetsTheRuntimeGoOnceTheOwnerOfTheSessionEnds) {
     test::TestXrRuntime runtime;
     test::EngineFixture fixture;

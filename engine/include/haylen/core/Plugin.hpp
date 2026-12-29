@@ -23,12 +23,13 @@ class Kernel;
 // The face of C++ of a plugin of the contract, which the built-in plugins and the plugins of C++ apps derive from. It fills its definition in `define`, through the same contract that plugins of C and other languages fill in their entry, and runs its functions on the frame thread, while `startProcess` and `stopProcess` of a plugin of the process run on the main thread of the platform.
 class Plugin {
   public:
-    // What a hook of a stage receives: the number of the frame, the seconds since the last frame, the seconds of the fixed step in `haylen.stage.fixedUpdate`, and the view of `haylen.scenes.Views` that the frame renders in `haylen.stage.render` and `haylen.stage.ui`.
+    // What a hook of a stage receives: the number of the frame, the seconds since the last frame, the seconds of the fixed step in `haylen.stage.fixedUpdate`, the view of `haylen.scenes.Views` that the frame renders in `haylen.stage.render` and `haylen.stage.ui`, and whether the frame draws the app.
     struct StageContext {
         std::uint64_t frame = 0;
         float delta = 0.0F;
         float step = 0.0F;
         std::optional<scenes::ViewsClient::View> view{};
+        bool drawing = false;
     };
 
     virtual ~Plugin() = default;
@@ -80,7 +81,7 @@ class Plugin {
     template <auto Method> void runHook(const HaylenStageContext& context) {
         using Class = typename FunctionTraits<decltype(Method)>::Class;
         const auto* view = static_cast<const HaylenScenesViewsView*>(context.view);
-        const StageContext stage{.frame = context.frame, .delta = static_cast<float>(context.delta), .step = static_cast<float>(context.step), .view = view != nullptr ? std::optional(scenes::ViewsClient::View::fromC(*view)) : std::nullopt};
+        const StageContext stage{.frame = context.frame, .delta = static_cast<float>(context.delta), .step = static_cast<float>(context.step), .view = view != nullptr ? std::optional(scenes::ViewsClient::View::fromC(*view)) : std::nullopt, .drawing = context.drawing};
         keep([this, &stage] { (static_cast<Class&>(*this).*Method)(*startedEngine, stage); });
     }
 

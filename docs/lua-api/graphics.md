@@ -1211,7 +1211,7 @@ end)
 
 ### graphics.captureScreenAsync(options)
 
-Returns a promise of an `Image` of everything the screen shows in the next frame the app renders, the interface and the debug overlay included. It reads the pixels back the same way as `graphics.readTargetAsync`. Save the image as a PNG file with `image:encodePngAsync()` and [`storage.writeTextAsync`](storage.md).
+Returns a promise of an `Image` of everything the screen shows in the next frame the app renders, the interface and the debug overlay included. On a [dedicated server](../network/dedicated-server.md#what-the-server-is), which draws no picture, the promise rejects at once with the code `unsupported`. It reads the pixels back the same way as `graphics.readTargetAsync`. Save the image as a PNG file with `image:encodePngAsync()` and [`storage.writeTextAsync`](storage.md).
 
 The table `options` is optional, and an unknown option raises `Unknown option "<key>".`. A call that its owner or its cancellation gives up rejects with the message `The call "graphics.captureScreenAsync" was cancelled.`, while the capture of the next frame goes on without reaching the app.
 

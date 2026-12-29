@@ -224,7 +224,7 @@ typedef struct HaylenServiceRequirement {
     HaylenObject* resolved;
 } HaylenServiceRequirement;
 
-// What a hook of a stage receives: the stage, the number of the frame, the seconds since the last frame in `delta`, the seconds of the fixed step in `step`, which is 0 outside `haylen.stage.fixedUpdate`, and in the stages that run once per view the `HaylenScenesViewsView` of `haylen.scenes.Views` that the frame renders.
+// What a hook of a stage receives: the stage, the number of the frame, the seconds since the last frame in `delta`, the seconds of the fixed step in `step`, which is 0 outside `haylen.stage.fixedUpdate`, in the stages that run once per view the `HaylenScenesViewsView` of `haylen.scenes.Views` that the frame renders, and whether the frame draws the app, which a frame in the background, under an opaque screen of a plugin or of a dedicated server does not.
 typedef struct HaylenStageContext {
     HaylenStruct header;
     HaylenName stage;
@@ -232,6 +232,7 @@ typedef struct HaylenStageContext {
     double delta;
     double step;
     const void* view;
+    bool drawing;
 } HaylenStageContext;
 
 // The id of the type of `HaylenStageContext`, the hash of `haylen.StageContext`.

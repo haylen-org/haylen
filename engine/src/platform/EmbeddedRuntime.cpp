@@ -185,7 +185,7 @@ struct EmbeddedRuntime::Internals {
     }
 
     [[nodiscard]] core::Engine::Setup getSetup() {
-        return {.kernel = host.getKernel(), .window = window, .launches = launches, .nativeOverlays = overlays, .systemState = systemState, .nativeReplies = nativeReplies, .console = console, .bridgeHandlers = bridgeHandlers, .screenOpeners = screenOpeners, .nativeLibraries = nativeLibraries, .pluginStreams = pluginStreams, .providedDisplays = providedDisplays, .launchReason = core::Engine::kWindowLaunchReason, .appVariant = host.getAppVariant(), .audioDevice = false, .embedded = true, .budget = options.budget, .outer = core::Engine::Outer{.composer = host.getFrameComposer(), .run = [this](const std::function<void()>& work) { runInScope(work); }}};
+        return {.kernel = host.getKernel(), .window = window, .launches = launches, .nativeOverlays = overlays, .systemState = systemState, .nativeReplies = nativeReplies, .console = console, .bridgeHandlers = bridgeHandlers, .screenOpeners = screenOpeners, .nativeLibraries = nativeLibraries, .pluginStreams = pluginStreams, .providedDisplays = providedDisplays, .launchReason = core::Engine::kWindowLaunchReason, .appVariant = host.getAppVariant(), .audioDevice = false, .unseen = host.isUnseen(), .embedded = true, .budget = options.budget, .outer = core::Engine::Outer{.composer = host.getFrameComposer(), .run = [this](const std::function<void()>& work) { runInScope(work); }}};
     }
 
     core::Engine& host;

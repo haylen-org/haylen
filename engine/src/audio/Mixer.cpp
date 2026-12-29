@@ -749,6 +749,7 @@ void Mixer::setBusVolume(BusId id, float volume, float fadeSeconds) {
     MixerState::Bus& bus = state->getBus(id);
     bus.volume = std::max(0.0F, volume);
     bus.fader->fadeTo(state->getFaderVolume(bus), fadeSeconds);
+    state->stayAwake(fadeSeconds);
 }
 
 float Mixer::getBusVolume(BusId bus) const {
@@ -775,6 +776,7 @@ void Mixer::setYield(Session::Yield value) {
 
     MixerState::Bus& master = state->getBus(kMaster);
     master.fader->fadeTo(state->getFaderVolume(master), kDuckSeconds);
+    state->stayAwake(kDuckSeconds);
     const bool paused = value == Session::Yield::Pause;
     if (paused == (previous == Session::Yield::Pause)) {
         return;
@@ -802,6 +804,7 @@ void Mixer::setBusMuted(BusId id, bool muted) {
     MixerState::Bus& bus = state->getBus(id);
     bus.muted = muted;
     bus.fader->setMuted(muted);
+    state->stayAwake(0.0F);
 }
 
 bool Mixer::isBusMuted(BusId bus) const {

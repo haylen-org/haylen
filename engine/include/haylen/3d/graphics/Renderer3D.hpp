@@ -506,6 +506,7 @@ class Renderer3D final : public graphics::FrameSource {
     struct State;
 
     void requireRunning() const;
+    template <typename Callback> [[nodiscard]] bool refuseUnseen(Callback& done, const core::Lifetime& owner) const;
 
     // Renders the passes of a view in a step of the render graph, and draws an entry into the pass of its destination.
     void renderView(graphics::FrameComposer& composer, std::size_t entry);

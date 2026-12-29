@@ -131,7 +131,7 @@ void FrameRunner::runPreUpdateStage(double delta) {
 }
 
 HaylenStageContext FrameRunner::makeStageContext(double delta, double step, const HaylenScenesViewsView* view) const noexcept {
-    return {.header = {}, .stage = 0, .frame = state.clock.getFrameIndex(), .delta = delta, .step = step, .view = view};
+    return {.header = {}, .stage = 0, .frame = state.clock.getFrameIndex(), .delta = delta, .step = step, .view = view, .drawing = drawing};
 }
 
 void FrameRunner::drawFrame() {
@@ -189,7 +189,7 @@ void FrameRunner::render() {
     }
 }
 
-// The steps of simulations that waited for their programs go on as they do in a frame that draws.
+// The steps of simulations that waited for their programs go on as they do in a frame that draws, and what an update of an app that nobody sees drew leaves with its frame.
 void FrameRunner::submitWork() {
     graphics::FrameComposer& composer = *state.composer;
     if (composer.isHoldingWork()) {
@@ -198,6 +198,10 @@ void FrameRunner::submitWork() {
 
     try {
         const debug::ProfileScope scope(state.profiler, "submit");
+        if (composer.isUnseen()) {
+            composer.dropDraws();
+        }
+
         static_cast<void>(composer.advanceSimulations());
         composer.submitWork();
     } catch (const std::exception& exception) {
@@ -236,14 +240,17 @@ void FrameRunner::finishDrawing() {
         engine.reportError(exception);
     }
 
+    runEndFrameStage();
+    state.platform->markFrameDrawn();
+    frameComplete = checkFrameComplete();
+}
+
+void FrameRunner::runEndFrameStage() {
     try {
         state.plugins->runStage(PluginScope::Stage::EndFrame, makeStageContext(0.0, 0.0, nullptr));
     } catch (const std::exception& exception) {
         engine.reportError(exception);
     }
-
-    state.platform->markFrameDrawn();
-    frameComplete = checkFrameComplete();
 }
 
 // Each view of `haylen.scenes.Views` runs the drawing and then the interface of the plugins, which the provider opens and closes around them, so the views before the last one of a transition render into their own images. Without a provider the frame has one view, the current one.

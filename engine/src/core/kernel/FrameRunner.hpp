@@ -40,6 +40,9 @@ class FrameRunner final {
     // Answers the reads and hands the GPU device the programs that decoded, after a frame of the GPU.
     void finishWork();
 
+    // Runs the hooks of the end of the frame, which a frame that draws runs in `finishDrawing`, before it records whether it is complete.
+    void runEndFrameStage();
+
     void requestRedraw() noexcept;
     void setRedraw(platform::Window::Redraw value) noexcept;
     [[nodiscard]] platform::Window::Redraw getRedraw() const noexcept;

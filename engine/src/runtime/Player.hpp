@@ -55,12 +55,13 @@ class Player final {
         App,
     };
 
-    // What the runtime that drives the player allows: whether the audio library of the engine plays through the device of the system while the runtime provides no audio output, whether the window stays on the error screen after a failure that no app recovers from, whether every package plays under an overlay that the embedder edits file by file, and whether the Lua debugger may halt the frame thread inside a frame, with the reporter of the platform that hears what every batch of changes of a development session did, such as the web page, or none.
+    // What the runtime that drives the player allows: whether the audio library of the engine plays through the device of the system while the runtime provides no audio output, whether the window stays on the error screen after a failure that no app recovers from, whether every package plays under an overlay that the embedder edits file by file, whether the Lua debugger may halt the frame thread inside a frame, and whether nobody sees the apps, as on a dedicated server, with the reporter of the platform that hears what every batch of changes of a development session did, such as the web page, or none.
     struct Options {
         bool audioDevice = false;
         bool keepsWindowAfterFailure = false;
         bool overlaysEveryPackage = false;
         bool canHaltFrames = false;
+        bool unseen = false;
         DevelopmentSession::Reporter reportReloaded{};
     };
 

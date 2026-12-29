@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `b8473142020e32735d52691971417cea9ff55958922d6550e4fb9e4559ac6944`.
+// The command "haylen engine contract" generates this file from `engine/contract`, and the digest of the rest of the file is `5fbd32b43fb2963ea3388563373f334213a6b0cb382ecf1ee3bca7c03029a3c6`.
 #pragma once
 
 #include <lua.hpp>
@@ -39,7 +39,7 @@ class ScriptedStageHookProvider final : public haylen::core::StageHookProvider, 
 
   private:
     static void pushCoreStageHookContext(lua_State* L, const haylen::core::StageHookClient::Context& value) {
-        lua_createtable(L, 0, 4);
+        lua_createtable(L, 0, 5);
         haylen::lua::ContractValues::pushName(L, value.stage);
         lua_setfield(L, -2, "stage");
         haylen::lua::Stack::push(L, value.frame);
@@ -48,6 +48,8 @@ class ScriptedStageHookProvider final : public haylen::core::StageHookProvider, 
         lua_setfield(L, -2, "delta");
         haylen::lua::Stack::push(L, value.step);
         lua_setfield(L, -2, "step");
+        haylen::lua::Stack::push(L, value.drawing);
+        lua_setfield(L, -2, "drawing");
     }
 };
 

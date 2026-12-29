@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `c4ffe6c383dfc28405f530035a403fb2dbbcc4da05da0d60ea5fffec6db1f6da`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `e1e406029fa80bd8c4cb13ea1ad5d26d4876c7192b236f0e4f8227861a745b06`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -39,7 +39,7 @@ static const char HAYLEN_STAGE_UI[] = "haylen.stage.ui";
 // Runs once in each frame that draws, above every view, the error screen and the status bar.
 static const char HAYLEN_STAGE_OVERLAY[] = "haylen.stage.overlay";
 
-// Runs once in each frame that draws, after the frame was submitted to the GPU.
+// Runs once at the end of each frame, after a frame that draws was submitted to the GPU. The context tells whether the frame drew.
 static const char HAYLEN_STAGE_END_FRAME[] = "haylen.stage.endFrame";
 
 // How something behaves while the engine is paused. Scenes, autoloads, timers, tweens and sounds each have one. The mode `inherit` takes the mode of the parent, such as the scene below on the stack or the scene that owns a tween, and resolves to `pausable` at the root.
@@ -72,6 +72,7 @@ typedef struct HaylenCoreStageHookContext {
     uint64_t frame;
     double delta;
     double step;
+    bool drawing;
 } HaylenCoreStageHookContext;
 
 // The id of the type of `HaylenCoreStageHookContext`, the hash of `haylen.core.StageHook.Context`.
@@ -487,6 +488,7 @@ typedef struct HaylenCoreEmbeddingOptions {
     bool keepsWindowAfterFailure;
     bool overlaysEveryPackage;
     bool canHaltFrames;
+    bool unseen;
 } HaylenCoreEmbeddingOptions;
 
 // The id of the type of `HaylenCoreEmbeddingOptions`, the hash of `haylen.core.Embedding.Options`.

@@ -144,8 +144,8 @@ void Particles2DPlugin::stop(core::Engine&) {
 }
 
 // A frame whose emitters wait for their programs shows them without what they will draw.
-void Particles2DPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (gpuSimulation->takeWaiting()) {
+void Particles2DPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext& stage) {
+    if (stage.drawing && gpuSimulation->takeWaiting()) {
         engine.getFrames().markIncomplete();
     }
 }

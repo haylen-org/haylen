@@ -220,7 +220,9 @@ void UiPlugin::renderUi(core::Engine& engine, const core::Plugin::StageContext& 
 }
 
 void UiPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext& stage) {
-    ui.endFrame(engine, stage);
+    if (stage.drawing) {
+        ui.endFrame(engine, stage);
+    }
 }
 
 } // namespace haylen::ui

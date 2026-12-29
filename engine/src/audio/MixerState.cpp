@@ -681,6 +681,15 @@ void MixerState::advance(float deltaSeconds) {
     silentFrames += static_cast<double>(std::max(deltaSeconds, 0.0F)) * static_cast<double>(ma_engine_get_sample_rate(&engine));
     auto frames = static_cast<ma_uint64>(silentFrames);
     silentFrames -= static_cast<double>(frames);
+    if (!voices.empty() || !tails.empty() || taps.size() > 0) {
+        stayAwake(0.0F);
+    }
+
+    if (clock >= restsAt) {
+        ma_engine_set_time_in_pcm_frames(&engine, ma_engine_get_time_in_pcm_frames(&engine) + frames);
+        return;
+    }
+
     silentBlock.resize(kSilentBlockFrames * ma_engine_get_channels(&engine));
     while (frames > 0) {
         const ma_uint64 block = std::min(frames, kSilentBlockFrames);
@@ -688,6 +697,10 @@ void MixerState::advance(float deltaSeconds) {
         taps.deliver(silentBlock.data(), block);
         frames -= block;
     }
+}
+
+void MixerState::stayAwake(float seconds) noexcept {
+    restsAt = std::max(restsAt, clock + static_cast<double>(seconds + kSettleSeconds));
 }
 
 void MixerState::releaseFinished() {

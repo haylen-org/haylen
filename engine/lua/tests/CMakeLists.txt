@@ -162,6 +162,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   core/TaskTests.cpp
   core/TweenTests.cpp
   core/TypesTests.cpp
+  core/UnseenAppTests.cpp
   debug/ConsoleTests.cpp
   debug/DebugTests.cpp
   debug/DebugWindowTests.cpp

@@ -149,6 +149,7 @@ struct FrameComposer::State {
     GpuAlgorithms algorithms;
     // The range and the colors of the swapchains, which the device settles when it is made. The screen of a swapchain of Display P3 draws in the colors of sRGB into an image of half floats, which keeps the colors beyond sRGB below 0 and above 1, and a swapchain of standard range takes them as encoded colors of Display P3 as the image reaches it.
     bool extendedRange = false;
+    bool unseen = false;
     bool displayP3 = false;
     bool convertsToDisplayP3 = false;
 
@@ -226,7 +227,9 @@ struct FrameComposer::State {
     Stats stats;
 };
 
-FrameComposer::FrameComposer(Device& device, core::JobSystem& jobs) : state(std::make_unique<State>(*this, device, jobs)) {}
+FrameComposer::FrameComposer(Device& device, core::JobSystem& jobs, bool unseen) : state(std::make_unique<State>(*this, device, jobs)) {
+    state->unseen = unseen;
+}
 
 FrameComposer::~FrameComposer() = default;
 
@@ -379,7 +382,30 @@ void FrameComposer::present(const RenderTarget& target, int surface, math::Vec2 
     state->presentations.push_back({.target = target, .surface = surface, .size = size, .clear = clear, .transparent = transparent});
 }
 
+bool FrameComposer::isUnseen() const noexcept {
+    return state->unseen;
+}
+
+core::Failure FrameComposer::makeUnseenFailure() {
+    return {.code = "unsupported", .message = "Nobody sees this app, as on a dedicated server, so it draws no picture to take. Take the picture in an app with a window."};
+}
+
+void FrameComposer::dropDraws() {
+    State& current = *state;
+    if (current.entries.empty() && current.captures.empty() && current.presentations.empty()) {
+        return;
+    }
+
+    beginFrame(Viewport(current.viewport), current.clearColor);
+    endSources();
+}
+
 void FrameComposer::readScreen(Device::ReadCallback done, core::Lifetime owner) {
+    if (state->unseen) {
+        owner.guard(std::move(done))(makeUnseenFailure());
+        return;
+    }
+
     state->waitingReads.push_back(owner.guard(std::move(done)));
 }
 

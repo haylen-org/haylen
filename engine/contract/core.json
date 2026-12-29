@@ -93,7 +93,7 @@
     },
     {
       "name": "endFrame",
-      "documentation": "Runs once in each frame that draws, after the frame was submitted to the GPU."
+      "documentation": "Runs once at the end of each frame, after a frame that draws was submitted to the GPU. The context tells whether the frame drew."
     }
   ],
   "services": [
@@ -2570,6 +2570,12 @@
               "name": "canHaltFrames",
               "type": "bool",
               "documentation": "Whether the Lua debugger may hold the frame thread inside a frame while it halts the app, which a page of a browser, whose one thread delivers every message, never allows."
+            },
+            {
+              "name": "unseen",
+              "type": "bool",
+              "documentation": "Whether nobody sees the apps, as on a dedicated server. Each app draws until its first complete frame, which tells that it loaded, and no picture after it, and what needs a picture, such as a capture of the screen, fails with `unsupported`.",
+              "zero": "With 0, somebody sees the apps, which draw as long as their window takes frames."
             }
           ]
         },
@@ -3272,6 +3278,12 @@
               "name": "step",
               "type": "f64",
               "documentation": "The seconds of the fixed step of the app, by which the stage `haylen.stage.fixedUpdate` advances."
+            },
+            {
+              "name": "drawing",
+              "type": "bool",
+              "documentation": "Whether the frame draws the app, which a frame in the background or on a dedicated server does not.",
+              "zero": "With 0, the frame draws nothing."
             }
           ]
         }

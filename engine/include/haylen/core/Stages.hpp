@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `de659f545f9b26b7f14c341a6688d9d08995d939eeee2583822f87911ba0ce51`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `a9b4fcef680a1a4ee22faac9cf3c3ab01bd281961c85160cef298bceef7405ee`.
 #pragma once
 
 #include <string_view>
@@ -38,7 +38,7 @@ class Stages final {
     // Runs once in each frame that draws, above every view, the error screen and the status bar.
     static constexpr std::string_view kOverlay = "haylen.stage.overlay";
 
-    // Runs once in each frame that draws, after the frame was submitted to the GPU.
+    // Runs once at the end of each frame, after a frame that draws was submitted to the GPU. The context tells whether the frame drew.
     static constexpr std::string_view kEndFrame = "haylen.stage.endFrame";
 };
 

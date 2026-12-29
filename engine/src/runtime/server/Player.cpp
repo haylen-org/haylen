@@ -122,7 +122,7 @@ int Player::play(const Options& options) {
     }), {.owner = process.getKernel().getOwner()});
     // clang-format on
 
-    embedding.create({.arguments = arguments, .canHaltFrames = true});
+    embedding.create({.arguments = arguments, .canHaltFrames = true, .unseen = true});
     embedding.start();
 
     const bool development = options.development || options.developmentServer.has_value();

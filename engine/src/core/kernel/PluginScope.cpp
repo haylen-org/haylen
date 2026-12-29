@@ -220,7 +220,7 @@ void PluginScope::runAdded(HaylenHandle handle, const HaylenStageContext& contex
     }
 
     const StageHookClient hook = added->hook;
-    hook.run({.stage = context.stage, .frame = context.frame, .delta = context.delta, .step = context.step, .next = nullptr});
+    hook.run({.stage = context.stage, .frame = context.frame, .delta = context.delta, .step = context.step, .drawing = context.drawing, .next = nullptr});
 }
 
 // A plugin of C++ keeps its failure with its own type, which goes on as it was thrown, so an error of a script keeps its stack, and every other plugin fails with the sentence it wrote.

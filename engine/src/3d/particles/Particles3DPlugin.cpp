@@ -167,8 +167,8 @@ void Particles3DPlugin::requestFrames(core::Engine& engine, const core::Plugin::
 }
 
 // A frame whose emitters wait for their programs shows them without what they will draw.
-void Particles3DPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext&) {
-    if (kit->getGpuSimulation()->takeWaiting()) {
+void Particles3DPlugin::endFrame(core::Engine& engine, const core::Plugin::StageContext& stage) {
+    if (stage.drawing && kit->getGpuSimulation()->takeWaiting()) {
         engine.getFrames().markIncomplete();
     }
 }

@@ -4,7 +4,14 @@ This guide shows how the same app, in Lua or in C++, runs as a dedicated server:
 
 ## What the server is
 
-The server is the program `haylen-server`. It plays an app package the way the player does, through the same engine and the same Lua API, but on a device that has no screen. The app draws nothing that a person sees and plays no sound, so the server spends its time on the code of the app, its physics and its network. A match on a server usually opens a [WebSocket server](../lua-api/net.md#netnewwebsocketserveroptions), a [UDP session](../lua-api/net.md#netnewudpsessionoptions) or a WebTransport server, which the [network architecture guide](architecture.md) describes, and the clients of every platform connect to it.
+The server is the program `haylen-server`. It plays an app package the way the player does, through the same engine and the same Lua API, but on a device that has no screen. The server spends its time on the code of the app, its physics and its network. A match on a server usually opens a [WebSocket server](../lua-api/net.md#netnewwebsocketserveroptions), a [UDP session](../lua-api/net.md#netnewudpsessionoptions) or a WebTransport server, which the [network architecture guide](architecture.md) describes, and the clients of every platform connect to it.
+
+Nobody sees or hears a server, so it draws and mixes nothing:
+
+- **No picture.** The app draws until its first complete frame, which tells the health checks that it loaded. From then on, the hooks `render` and `ui` of [scenes](../lua-api/scene.md#scene-tables) and autoloads never run, no GUI lays out, the stages `prepareRender`, `render`, `ui` and `overlay` of plugins never run, and what needs a picture, such as [`graphics.captureScreenAsync`](../lua-api/graphics.md#graphicscapturescreenasyncoptions), the captures and picks of 3D and the bakes of lightmaps and impostors, rejects at once with the code `unsupported`, from the start of the app on. What only prepares a picture, such as `graphics3d.prepareAsync` and `graphics3d.setQualityAsync`, resolves at once. Everything else runs in every tick: `fixedUpdate`, `update`, `lateUpdate`, timers, tweens, animations, physics, scene changes, the network and the stage `endFrame`. So move the match in `fixedUpdate` or `update`, never in `render`, and keep in `render` only what draws.
+- **No sound.** A voice plays its length without a device, so its event `complete` comes in the same tick as anywhere else. The mixer mixes only while a voice, a fade or a recording of the mix needs it, and ten seconds longer for the echoes, and otherwise only its time goes on.
+
+An app that restarts, such as one that reloads in development, draws again until it loaded.
 
 Run the server with the folder or the zip file of the app. Without one, it plays the app that ships next to it, in the folder `app` beside the program.
 

@@ -28,13 +28,15 @@ A scene is any Lua table. It may define hooks, which are functions that the engi
 | `fixedUpdate` | On the top scene, once for each fixed step of the frame, which may be zero or several times. It runs only while its process mode runs and no scene covers it. | `self` and the length of a fixed step in seconds, which [`haylen.fixedStep()`](haylen.md#haylenfixedstep) returns. |
 | `update` | On the top scene, once per frame, while its process mode runs and no scene covers it. | `self` and the scaled time of the frame in seconds. |
 | `lateUpdate` | On the top scene, once per frame after every scene and plugin updated and the bodies placed their nodes, and before anything draws, such as for a camera that follows what moved. It runs when `update` runs. | `self` and the scaled time of the frame in seconds. |
-| `render` | On every visible scene, from the bottom up. | `self` |
+| `render` | On every visible scene, from the bottom up, in each frame that draws. | `self` |
 | `ui` | On every visible scene, from the bottom up, after every `render`. | `self` |
 | `transparent` | Read every frame. When it is `true`, the scene below renders too. | Not a function. |
 | `processMode` | Read every frame. It is `'inherit'`, the default, `'pausable'`, `'whenPaused'`, `'always'` or `'disabled'`, as [process modes](../core/lifecycle.md#pause-and-process-modes) explain. | Not a function. |
 | `name` | Read by the debug overlay, which lists the scenes of the stack by name. Without a name, the overlay shows `Scene`. | Not a function. |
 
 The visible scenes are the top scene and every scene below it, down to the first scene that is not transparent. So a transparent pause menu keeps the level under it on the screen.
+
+The hooks `render` and `ui` run only in the frames that somebody sees. They never run while the app is in the background, and on a [dedicated server](../network/dedicated-server.md#what-the-server-is) they stop for good after the first complete frame. So a scene moves its game in `fixedUpdate` or `update`, which run on a server in every tick, and only draws in `render` and `ui`.
 
 A wrong `processMode` raises `The "processMode" must be "inherit", "pausable", "whenPaused", "always" or "disabled".`. The functions `push`, `replace` and `preloadAsync` check it at once. A field that turns wrong later stops the app with the same message.
 

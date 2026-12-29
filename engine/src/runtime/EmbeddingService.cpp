@@ -42,7 +42,7 @@ void EmbeddingService::create(const core::EmbeddingClient::Options& options) {
         argv.push_back(argument.data());
     }
 
-    const Player::Options allowed{.audioDevice = options.audioDevice, .keepsWindowAfterFailure = options.keepsWindowAfterFailure, .overlaysEveryPackage = options.overlaysEveryPackage, .canHaltFrames = options.canHaltFrames};
+    const Player::Options allowed{.audioDevice = options.audioDevice, .keepsWindowAfterFailure = options.keepsWindowAfterFailure, .overlaysEveryPackage = options.overlaysEveryPackage, .canHaltFrames = options.canHaltFrames, .unseen = options.unseen};
     Player::create(static_cast<int>(argv.size()), argv.data(), allowed);
 }
 

@@ -168,7 +168,7 @@ Engine::Engine(const Setup& setup, std::unique_ptr<gpu::Device> device, std::sha
     }
 
     current.platform = std::make_unique<platform::EnginePlatform>(*this, current);
-    current.composer = std::make_unique<graphics::FrameComposer>(*current.graphics, *current.jobs);
+    current.composer = std::make_unique<graphics::FrameComposer>(*current.graphics, *current.jobs, current.unseen);
     if (current.outer) {
         current.composer->joinFrames(current.outer->composer, [this] { renderInOuter(); });
     }
@@ -601,6 +601,9 @@ void Engine::completeFrame() {
 
 void Engine::endFrame(double frameSeconds) {
     EngineState& current = *state;
+    if (!current.frameRunner->isDrawing()) {
+        current.frameRunner->runEndFrameStage();
+    }
 
     // Deferred signal slots and queued events run last, after everything the frame did, so what they change shows in the next frame.
     try {
@@ -848,6 +851,10 @@ void Engine::requestRedraw() noexcept {
 
 bool Engine::isFrameComplete() const noexcept {
     return state->frameRunner->isFrameComplete();
+}
+
+bool Engine::isUnseen() const noexcept {
+    return state->unseen;
 }
 
 bool Engine::isDrawing() const noexcept {

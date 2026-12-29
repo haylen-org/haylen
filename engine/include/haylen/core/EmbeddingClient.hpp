@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `948bc96f86597b2976896e13537cc641f5b5187be0ae0085855eaa877270fe0c`.
+// The command "haylen engine contract" generates this file from `engine/contract/core.json`, and the digest of the rest of the file is `748a36ea44d697519e3e9c9028a669f4fa7a69c884458a3aff8811b33f332f36`.
 #pragma once
 
 #include <array>
@@ -43,6 +43,7 @@ class EmbeddingClient final {
         bool keepsWindowAfterFailure{};
         bool overlaysEveryPackage{};
         bool canHaltFrames{};
+        bool unseen{};
         const HaylenStruct* next = nullptr;
 
         [[nodiscard]] static HaylenCoreEmbeddingOptions toC(const Options& value) noexcept {
@@ -55,6 +56,7 @@ class EmbeddingClient final {
             result.keepsWindowAfterFailure = value.keepsWindowAfterFailure;
             result.overlaysEveryPackage = value.overlaysEveryPackage;
             result.canHaltFrames = value.canHaltFrames;
+            result.unseen = value.unseen;
             return result;
         }
         [[nodiscard]] static Options fromC(const HaylenCoreEmbeddingOptions& value) noexcept {
@@ -64,6 +66,7 @@ class EmbeddingClient final {
             result.keepsWindowAfterFailure = value.keepsWindowAfterFailure;
             result.overlaysEveryPackage = value.overlaysEveryPackage;
             result.canHaltFrames = value.canHaltFrames;
+            result.unseen = value.unseen;
             result.next = value.header.next;
             return result;
         }

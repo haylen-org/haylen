@@ -95,7 +95,7 @@ EngineFixture::EngineFixture(std::map<std::string, std::string> files, std::uniq
         arguments.push_back(core::ContractValues::toC(std::string_view(argument)));
     }
 
-    embedding.create({.arguments = arguments, .keepsWindowAfterFailure = true, .canHaltFrames = options.haltable});
+    embedding.create({.arguments = arguments, .keepsWindowAfterFailure = true, .canHaltFrames = options.haltable, .unseen = options.unseen});
     embedding.start();
 }
 

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -13,15 +14,91 @@
 #include <vector>
 
 #include "audio/MixerFixture.hpp"
+#include "haylen/audio/Effect.hpp"
 #include "haylen/audio/Emitter.hpp"
 #include "haylen/audio/FilterEffect.hpp"
 #include "haylen/audio/Mixer.hpp"
+#include "haylen/audio/Tap.hpp"
 #include "haylen/core/Connection.hpp"
 #include "haylen/core/LifetimeSource.hpp"
 
 namespace haylen::audio {
 
-class MixerTest : public MixerFixture {};
+class MixerTest : public MixerFixture {
+  protected:
+    // Counts the frames that the mix hands the effects of a bus.
+    class Counter final : public Effect {
+      public:
+        std::uint64_t frames = 0;
+
+        [[nodiscard]] float getTail() const noexcept override {
+            return 0.0F;
+        }
+
+      private:
+        std::uint32_t channels = 0;
+
+        void prepare(std::uint32_t, std::uint32_t count) override {
+            channels = count;
+        }
+        void process(const float* input, float* output, std::uint32_t count) noexcept override {
+            std::copy_n(input, static_cast<std::size_t>(count) * channels, output);
+            frames += count;
+        }
+    };
+
+    static constexpr float kUpdate = 0.05F;
+
+    // The updates until a voice of half a second ends.
+    [[nodiscard]] static int countUpdatesOfAVoice(Mixer& timed) {
+        const Mixer::VoiceId voice = timed.play(makeTone(toFrames(0.5F)));
+        int updates = 0;
+        while (timed.isActive(voice) && updates < 100) {
+            timed.update(kUpdate);
+            ++updates;
+        }
+
+        return updates;
+    }
+};
+
+// A server plays no sound, so its mixer costs nothing until something plays, and a voice then ends after the same updates as in a mix that never rested.
+TEST_F(MixerTest, RestsWithoutADeviceWhileNothingMoves) {
+    Mixer timed({.device = false, .keepsTime = true, .sampleRate = kRate, .maxVoices = 4}, jobs);
+    const auto counter = std::make_shared<Counter>();
+    timed.addBusEffect(Mixer::kMaster, counter);
+    const int updates = countUpdatesOfAVoice(timed);
+    EXPECT_GE(updates, 10);
+    EXPECT_LE(updates, 12);
+    for (int index = 0; index < 400; ++index) {
+        timed.update(kUpdate);
+    }
+
+    const std::uint64_t rested = counter->frames;
+    EXPECT_LT(rested, toFrames(12.0F));
+    timed.update(kUpdate);
+    EXPECT_EQ(counter->frames, rested);
+    EXPECT_EQ(countUpdatesOfAVoice(timed), updates);
+    EXPECT_GT(counter->frames, rested);
+
+    // A fade without a voice moves too, so the next voice starts where the fade ended.
+    for (int index = 0; index < 400; ++index) {
+        timed.update(kUpdate);
+    }
+
+    const std::uint64_t still = counter->frames;
+    timed.setBusVolume(Mixer::kSfx, 0.5F, 20.0F);
+    for (int index = 0; index < 400; ++index) {
+        timed.update(kUpdate);
+    }
+
+    EXPECT_NEAR(static_cast<double>(counter->frames - still), static_cast<double>(toFrames(20.0F)), static_cast<double>(toFrames(0.1F)));
+
+    // A tap hears every frame, also when nothing plays.
+    const std::shared_ptr<Tap> tap = timed.tapMaster(kRate);
+    timed.update(kUpdate);
+    EXPECT_EQ(tap->getAvailableFrames(), toFrames(kUpdate));
+}
 
 TEST_F(MixerTest, MixesVoicesThroughBuses) {
     const Sound sound = makeTone(toFrames(1.0F));

@@ -434,6 +434,22 @@ TEST_F(ScenesTest, PlaysATransitionByTheNameOfItsEffect) {
     EXPECT_EQ(scenes.getDepth(), 1U);
 }
 
+// A change of scenes goes on in frames that nobody sees, such as those of a dedicated server.
+TEST_F(ScenesTest, PlaysATransitionInFramesThatDrawNothing) {
+    static_cast<void>(scenes.push("test.Journal", change()));
+    fixture.frames(1);
+    fixture.device().setTakingFrames(false);
+
+    ScenesClient::Change options = recorded();
+    options.transition = "fade";
+    options.seconds = 0.5F;
+    static_cast<void>(scenes.replace("test.Journal", options));
+    fixture.frames(9, 0.1);
+    EXPECT_FALSE(fixture.engine().isDrawing());
+    EXPECT_FALSE(scenes.isTransitioning());
+    EXPECT_EQ(endings, std::vector<std::string>{"completed "});
+}
+
 TEST_F(ScenesTest, RefusesWhatItCannotPlay) {
     EXPECT_EQ(resultOf([&] { static_cast<void>(scenes.push("test.Missing", recorded())); }), HAYLEN_RESULT_NOT_FOUND);
 

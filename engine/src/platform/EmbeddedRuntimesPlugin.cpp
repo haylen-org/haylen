@@ -115,7 +115,11 @@ void EmbeddedRuntimesPlugin::run(core::Engine& engine, const core::Plugin::Stage
     running.clear();
 }
 
-void EmbeddedRuntimesPlugin::complete(core::Engine&, const core::Plugin::StageContext&) {
+void EmbeddedRuntimesPlugin::complete(core::Engine&, const core::Plugin::StageContext& stage) {
+    if (!stage.drawing) {
+        return;
+    }
+
     running = getRuntimes();
     for (const std::shared_ptr<EmbeddedRuntime>& runtime : running) {
         runtime->completeFrame();
