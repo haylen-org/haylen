@@ -509,7 +509,7 @@
         },
         {
           "name": "ease",
-          "documentation": "Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `easing` instead.",
+          "documentation": "Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `ease` instead.",
           "thread": "frame",
           "errors": [
             "failed"
@@ -745,7 +745,7 @@
               "type": "object<Transition>",
               "optional": true,
               "taken": true,
-              "documentation": "A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `easing`, or none for a change that names its effect."
+              "documentation": "A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `ease`, or none for a change that names its effect."
             },
             {
               "name": "inputDuringChange",

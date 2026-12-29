@@ -12,7 +12,7 @@ local CustomEffects = haylen.class('CustomEffects', TextTest)
 
 CustomEffects.code = [[
 text.addEffect('bounce', {stagger = 0.08, keys = {
-    {time = 0, easing = 'sineOut'}, {time = 0.3, offsetY = -20, easing = 'sineIn'}, {time = 0.6}, {time = 1.2}}}, {owner = self})
+    {time = 0, ease = 'sineOut'}, {time = 0.3, offsetY = -20, ease = 'sineIn'}, {time = 0.6}, {time = 1.2}}}, {owner = self})
 text.addIcon('coin', assets.texture('text/coin.png', {filter = 'linear'}), {owner = self})
 local line = text.newRichText('[bounce]Treasure found[/bounce] [icon=coin]', {family = family, size = 52})]]
 
@@ -34,7 +34,7 @@ CustomEffects.lines = {
 -- Letters hop one after another and rest before the next hop, which the engine plays from these keys without Lua.
 CustomEffects.bounce = {
     stagger = 0.08,
-    keys = {{time = 0, easing = 'sineOut'}, {time = 0.3, offsetY = -20, easing = 'sineIn'}, {time = 0.6}, {time = 1.2}},
+    keys = {{time = 0, ease = 'sineOut'}, {time = 0.3, offsetY = -20, ease = 'sineIn'}, {time = 0.6}, {time = 1.2}},
 }
 
 -- A ghost fades along the word between a third and its full opacity and floats up as it shows.

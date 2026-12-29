@@ -70,7 +70,7 @@ class RichTextBinding final {
     };
 
     static constexpr std::array<std::string_view, 3> kKeyframeFields{"keys", "stagger", "loop"};
-    static constexpr std::array<std::string_view, 5> kKeyFields{"time", "offsetX", "offsetY", "color", "easing"};
+    static constexpr std::array<std::string_view, 5> kKeyFields{"time", "offsetX", "offsetY", "color", "ease"};
 
     // Runs a Lua effect once over the glyphs of a tag: the buffers of the run table take the glyphs, the function reads and writes them, and the glyphs read back their offset, color and visibility.
     static void runEffect(lua_State* main, ScriptedEffect& effect, const haylen::text::Effect::Run& run, const haylen::text::Effect::Parameters& parameters);

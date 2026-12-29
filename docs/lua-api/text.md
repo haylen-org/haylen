@@ -180,7 +180,7 @@ A function runs as `effect(run, attributes)`. The table `run` holds `count`, the
 
 The table `attributes` holds the attributes of the tag, with numbers as numbers, and `[name=value]` as `attributes.value`. The run, its buffers and the attributes table are the same tables every frame, and the buffers grow only for a tag longer than any before, so a frame of the effect allocates nothing.
 
-A table plays keys without Lua. It takes `keys`, a list of keys in order of their time, `stagger`, the seconds each glyph starts after the glyph before it, 0 by default, and `loop`, whether the keys play again from the first once the last one passed, `true` by default, or hold the last key. Each key takes `time` in seconds, 0 by default, `offsetX` and `offsetY`, 0 by default, `color`, which multiplies the color of the glyph and is white by default, and `easing`, the [easing curve](tween.md#easing) to the next key, `'linear'` by default. A glyph holds the first key until its time comes, and the attribute `speed` of the tag multiplies the time, such as `[hop speed=2]`.
+A table plays keys without Lua. It takes `keys`, a list of keys in order of their time, `stagger`, the seconds each glyph starts after the glyph before it, 0 by default, and `loop`, whether the keys play again from the first once the last one passed, `true` by default, or hold the last key. Each key takes `time` in seconds, 0 by default, `offsetX` and `offsetY`, 0 by default, `color`, which multiplies the color of the glyph and is white by default, and `ease`, the [easing curve](tween.md#easing) to the next key, `'linear'` by default. A glyph holds the first key until its time comes, and the attribute `speed` of the tag multiplies the time, such as `[hop speed=2]`.
 
 An effect that takes the name of one of the engine, such as `wave`, answers that name, and the full name, such as `[haylen.wave]`, always runs the effect of the engine, so an effect that a later version of the engine adds breaks no app. The effect added last under a name answers it, and the one before it answers again once that one leaves, because its connection ends or is blocked or its owner ends. Text that already shows the tag follows from its next frame. While no effect answers the name, that text shows plain glyphs in the tag, and new markup cannot name it. An error inside the effect stops the app like any script error. An effect runs while its text builds the picture of the moment, so changing or measuring that text from inside the effect raises `A text effect cannot change or lay out the rich text it runs on.`. These raise an error:
 
@@ -209,7 +209,7 @@ end)
 text.addEffect('rise', {
     stagger = 0.05,
     loop = false,
-    keys = {{time = 0, offsetY = 20, color = '#00FFFFFF', easing = 'cubicOut'}, {time = 0.4}},
+    keys = {{time = 0, offsetY = 20, color = '#00FFFFFF', ease = 'cubicOut'}, {time = 0.4}},
 })
 
 local title = text.newRichText('[bounce height=12]Jump![/bounce] [rise]Level 2[/rise]', {size = 64})

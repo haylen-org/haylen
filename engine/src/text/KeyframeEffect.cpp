@@ -69,7 +69,7 @@ KeyframeEffect::Key KeyframeEffect::sample(float time) const noexcept {
 
     const Key& from = *std::prev(later);
     const float progress = (time - from.time) / (later->time - from.time);
-    const float eased = math::Easing::apply(from.easing, progress);
+    const float eased = math::Easing::apply(from.ease, progress);
     return {.time = time, .offset = math::Vec2::lerp(from.offset, later->offset, eased), .color = math::Color::lerp(from.color, later->color, eased)};
 }
 

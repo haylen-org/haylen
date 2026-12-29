@@ -16,7 +16,7 @@ class KeyframeEffect final {
         float time = 0.0F;
         math::Vec2 offset{};
         math::Color color = math::Color::white();
-        math::Easing::Type easing = math::Easing::Type::Linear;
+        math::Easing::Type ease = math::Easing::Type::Linear;
     };
 
     // The keys in order of their time, the seconds each glyph starts after the glyph before it, and whether the keys play again from the first once the last one passed, or hold the last one.

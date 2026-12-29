@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 609 of the contract.
+The engine follows version 610 of the contract.
 
 ## The context ai
 
@@ -20173,7 +20173,7 @@ In Lua: scripts call its objects and implement none. Scripts describe their tran
 | Function | Returns | Thread | Errors | Description |
 | --- | --- | --- | --- | --- |
 | `getNeeds()` | `struct<Needs>` | `frame` | `failed` | Tells what the transition needs, which the service asks once as it takes the transition. |
-| `ease(progress: f32)` | `f32` | `frame` | `failed` | Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `easing` instead. |
+| `ease(progress: f32)` | `f32` | `frame` | `failed` | Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `ease` instead. |
 | `render(frames: struct<Frames>)` | Nothing | `frame` | `failed`, `unsupported` | Draws the transition over the frame, after every scene drew into its image, with the canvases or the passes of a renderer. |
 | `release()` | Nothing | `frame` | None | Lets go of the transition, which the service calls once it refused the transition or the change that plays it ended. |
 
@@ -20283,7 +20283,7 @@ How a change of the stack plays.
 | `transition` | `string` | The name of the effect of the transition, or an empty text for a change without one or whose `custom` transition gives it. |
 | `seconds` | `f32` | How long the transition plays, on real time. |
 | `ease` | `string` | The name of the easing curve of the transition, or an empty text for a straight line or for a `custom` transition, which has its own. |
-| `custom` | `taken object<Transition> or none` | A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `easing`, or none for a change that names its effect. |
+| `custom` | `taken object<Transition> or none` | A transition that its maker built whole, of the engine, a plugin or a script, which takes the place of `transition` and `ease`, or none for a change that names its effect. |
 | `inputDuringChange` | `bool` | Whether the scenes and the action map hear input while the change plays, including the load of the next scene. Without it, a change holds the input back until the next scene entered and the effect begins to reveal it, or until its end for an effect that shows both scenes. |
 | `motionReduction` | `enum<core.MotionReduction>` | What the transition does while the system asks for reduced motion, which the change reads when it starts. |
 | `owner` | `owner` | The owner whose end drops the callback of the change, or 0. |

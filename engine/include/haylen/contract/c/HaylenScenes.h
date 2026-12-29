@@ -1,4 +1,4 @@
-// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `6fbde7a56a6c99300f4884a06366b7f13fa8101373a6618bb8e4919c129aac33`.
+// The command "haylen engine contract" generates this file from `engine/contract/scenes.json`, and the digest of the rest of the file is `51f544bbb07f40239e7acb2beebf69ff9c9a3793667fc44ab40417bd573130dc`.
 #pragma once
 
 #include "haylen/contract/HaylenContract.h"
@@ -193,7 +193,7 @@ typedef struct HaylenScenesSceneTable {
 typedef struct HaylenScenesTransitionTable {
     // Tells what the transition needs, which the service asks once as it takes the transition.
     HaylenResult (*getNeeds)(void* self, HaylenScenesTransitionNeeds* result, HaylenError* error);
-    // Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `easing` instead.
+    // Eases the progress of the time that passed. A change that names the effect in `transition` takes the curve of its own `ease` instead.
     HaylenResult (*ease)(void* self, float progress, float* result, HaylenError* error);
     // Draws the transition over the frame, after every scene drew into its image, with the canvases or the passes of a renderer.
     HaylenResult (*render)(void* self, const HaylenScenesTransitionFrames* frames, HaylenError* error);

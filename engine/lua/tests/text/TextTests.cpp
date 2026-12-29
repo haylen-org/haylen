@@ -438,7 +438,7 @@ TEST_F(TextTest, RunsTextEffectsOverBuffersAndKeys) {
         EXPECT_EQ(allocations.getTotal(), 0U);
     }
 
-    fixture.runLua("text.addEffect('hop', {stagger = 0.5, loop = false, keys = {{time = 0}, {time = 1, offsetY = -10, color = '#80FFFFFF', easing = 'linear'}}})");
+    fixture.runLua("text.addEffect('hop', {stagger = 0.5, loop = false, keys = {{time = 0}, {time = 1, offsetY = -10, color = '#80FFFFFF', ease = 'linear'}}})");
     EXPECT_EQ(lua("local hopping, still = text.newRichText('[hop]ab[/hop]'), text.newRichText('ab') hopping:update(0.5) local moved, plain = hopping:frame(), still:frame() return string.format('%.1f %.1f', moved.glyphs[1].rect.y - plain.glyphs[1].rect.y, moved.glyphs[2].rect.y - plain.glyphs[2].rect.y)"), "-5.0 0.0");
     EXPECT_NE(lua("text.addEffect('late', {keys = {{time = 1}, {time = 0}}})").find("The keys of a keyframe text effect need times of zero or more seconds, in order."), std::string::npos);
     EXPECT_NE(lua("text.addEffect('odd', {keys = {{time = 0, scale = 2}}})").find("Unknown option \"scale\"."), std::string::npos);

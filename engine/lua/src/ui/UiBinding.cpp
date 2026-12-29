@@ -973,7 +973,7 @@ int UiBinding::moduleIndex(lua_State* L) {
     return 1;
 }
 
-// Switches the theme with `setTheme(name[, {transition = ...}])`, at once or through a transition that names a duration of the theme such as `motion.medium`, a number of seconds, `none`, or a table with its `duration` and its `easing`, an easing of the theme such as `motion.emphasized` or the four numbers of a cubic Bézier.
+// Switches the theme with `setTheme(name[, {transition = ...}])`, at once or through a transition that names a duration of the theme such as `motion.medium`, a number of seconds, `none`, or a table with its `duration` and its `ease`, an easing of the theme such as `motion.emphasized` or the four numbers of a cubic Bézier.
 int UiBinding::setTheme(lua_State* L) {
     const std::string name = lua::Stack::read<std::string>(L, 1);
     haylen::ui::Ui& plugin = getUi(L);

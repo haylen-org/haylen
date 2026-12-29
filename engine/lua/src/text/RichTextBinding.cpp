@@ -222,7 +222,7 @@ void RichTextBinding::runEffect(lua_State* main, ScriptedEffect& effect, const h
     // clang-format on
 }
 
-// Reads `{keys = {{time = 0, offsetX = 0, offsetY = 0, color = 'white', easing = 'linear'}, ...}, stagger = 0, loop = true}`.
+// Reads `{keys = {{time = 0, offsetX = 0, offsetY = 0, color = 'white', ease = 'linear'}, ...}, stagger = 0, loop = true}`.
 haylen::text::KeyframeEffect RichTextBinding::readKeyframes(lua_State* L, int index) {
     const lua::Options indexFields(L, index, {kKeyframeFields});
     haylen::text::KeyframeEffect::Options options;
@@ -243,7 +243,7 @@ haylen::text::KeyframeEffect RichTextBinding::readKeyframes(lua_State* L, int in
         keyFields.read("offsetX", read.offset.x);
         keyFields.read("offsetY", read.offset.y);
         keyFields.read("color", read.color);
-        keyFields.read("easing", read.easing);
+        keyFields.read("ease", read.ease);
         options.keys.push_back(read);
         lua_pop(L, 1);
     }

@@ -834,7 +834,7 @@ end)
 
 text.addEffect('hop', {
     stagger = 0.06,
-    keys = {{time = 0, easing = 'sineOut'}, {time = 0.25, offsetY = -12, easing = 'sineIn'}, {time = 0.5}, {time = 1.5}},
+    keys = {{time = 0, ease = 'sineOut'}, {time = 0.25, offsetY = -12, ease = 'sineIn'}, {time = 0.5}, {time = 1.5}},
 })
 
 local whisper = text.newRichText('Did you hear [ghost speed=3]that[/ghost]? [hop]Run![/hop]', {size = 32})
