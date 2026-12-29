@@ -8,7 +8,7 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
     using Kind = PointerEvent::Kind;
     switch (event.kind) {
     case Kind::Down: {
-        const Press pressed{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .clicks = std::max(1, event.clicks), .fingerLike = event.isFingerLike()};
+        const Press pressed{.device = event.device, .id = event.id, .button = event.button, .start = event.position, .position = event.position, .startTime = event.time, .part = part, .over = part, .clicks = std::max(1, event.clicks), .fingerLike = event.isFingerLike(), .inScroll = event.inScroll};
         if (!isPressed()) {
             press = pressed;
         } else if (event.device == PointerEvent::Device::Touch && press->device == PointerEvent::Device::Touch && !press->isFrom(event)) {
@@ -39,6 +39,11 @@ void PointerState::apply(const PointerEvent& event, std::uint32_t part) noexcept
         ended->down = false;
         ended->cancelled = ended->cancelled || event.kind == Kind::Cancel;
         ended->tapped = !ended->cancelled && (!ended->won || ended->won == GestureArena::Gesture::Tap);
+        if (ended->tapped && ended->inScroll && ended->over == ended->part && event.time - ended->startTime < kPressDelay) {
+            tappedPart = ended->part;
+            tapLookEnd = event.time + kTapLook;
+        }
+
         return;
     }
     case Kind::Enter:
@@ -87,6 +92,15 @@ void PointerState::rest() noexcept {
     }
 }
 
+PointerState::Look PointerState::getLook(std::uint32_t part, double now) const noexcept {
+    if (press && press->isHeld() && press->part == part) {
+        const double shown = press->startTime + kPressDelay;
+        return press->inScroll && now < shown ? Look{.change = shown - now} : Look{.pressed = true};
+    }
+
+    return tappedPart == part && now < tapLookEnd ? Look{.pressed = true, .change = tapLookEnd - now} : Look{};
+}
+
 // The finger that stays once the first finger of a pinch lifts holds the owner on its own, still won by the pinch, so it never taps.
 void PointerState::settle() noexcept {
     if (partner && !partner->down) {
@@ -120,6 +134,7 @@ void PointerState::cancelPresses() noexcept {
 void PointerState::clear() noexcept {
     press.reset();
     partner.reset();
+    tappedPart.reset();
     hoverCount = 0;
     hoveredPart = 0;
     over = false;

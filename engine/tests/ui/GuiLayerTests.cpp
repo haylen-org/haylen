@@ -19,6 +19,7 @@
 #include "haylen/ui/Component.hpp"
 #include "haylen/ui/ComponentRegistry.hpp"
 #include "haylen/ui/Gui.hpp"
+#include "haylen/ui/InteractionState.hpp"
 #include "haylen/ui/KindBuilder.hpp"
 #include "haylen/ui/Navigation.hpp"
 #include "haylen/ui/NavigationStack.hpp"
@@ -233,6 +234,54 @@ TEST_F(GuiLayerTest, AButtonHoldsThePressOfTheMouseInItsNode) {
     pointer(platform::Event::Type::MouseUp, away);
     frames(3);
     EXPECT_FALSE(hasEvent("save:click"));
+}
+
+// A control inside an area that scrolls looks pressed only once a finger rested on it, since a finger that starts to scroll presses nothing, while a tap shorter than that clicks at once and shows its press for a moment. The mouse and a control outside such an area look pressed at once.
+TEST_F(GuiLayerTest, LooksPressedOnceAFingerRestsInsideAnAreaThatScrolls) {
+    // clang-format off
+    auto gui = mount(R"({"kind": "column", "children": [
+        {"kind": "button", "id": "outside", "text": "Outside", "height": 60},
+        {"kind": "scroll", "id": "area", "width": 400, "height": 300, "children": [{"kind": "column", "children": [{"kind": "button", "id": "row", "text": "Row", "height": 60}, {"kind": "spacer", "height": 900}]}]}
+    ]})");
+    const auto looksPressed = [&](std::string_view id) {
+        return getComponent(*gui, id).getInteraction().has(InteractionState::State::Pressed);
+    };
+    // clang-format on
+    frames(2);
+    const math::Vec2 row = getBounds(*gui, "row").getCenter();
+
+    touch(platform::Event::Type::TouchBegan, 1, row);
+    frames(3);
+    EXPECT_TRUE(getComponent(*gui, "row").getPointerState().isPressed());
+    EXPECT_FALSE(looksPressed("row"));
+    frames(5);
+    EXPECT_TRUE(looksPressed("row"));
+    touch(platform::Event::Type::TouchMoved, 1, row - math::Vec2{0.0F, 60.0F});
+    frames();
+    EXPECT_FALSE(looksPressed("row")) << "The area took the finger.";
+    touch(platform::Event::Type::TouchEnded, 1, row - math::Vec2{0.0F, 60.0F});
+    frames(120);
+
+    clearEvents();
+    gui->command(getUi().getContext(), "area", "scrollTo", {{"offset", 0}, {"animated", false}});
+    frames(2);
+    touch(platform::Event::Type::TouchBegan, 1, row);
+    frames();
+    touch(platform::Event::Type::TouchEnded, 1, row);
+    frames(2);
+    EXPECT_TRUE(hasEvent("row:click")) << "The click never waits.";
+    EXPECT_TRUE(looksPressed("row"));
+    frames(6);
+    EXPECT_FALSE(looksPressed("row"));
+
+    pointer(platform::Event::Type::MouseMove, row);
+    pointer(platform::Event::Type::MouseDown, row);
+    frames();
+    EXPECT_TRUE(looksPressed("row"));
+    pointer(platform::Event::Type::MouseUp, row);
+    touch(platform::Event::Type::TouchBegan, 1, getBounds(*gui, "outside").getCenter());
+    frames();
+    EXPECT_TRUE(looksPressed("outside"));
 }
 
 // A second finger on the screen cancels the press of a finger that nobody won yet, so a pinch that starts on a button never clicks it.

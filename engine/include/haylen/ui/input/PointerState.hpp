@@ -35,6 +35,9 @@ class PointerState final {
         // Whether the pointer presses as a finger does, as a finger and a pen that scrolls the areas do.
         bool fingerLike = false;
 
+        // Whether the press went down inside an area that scrolls, which may still take it.
+        bool inScroll = false;
+
         [[nodiscard]] bool isHeld() const noexcept {
             return down && !cancelled;
         }
@@ -42,6 +45,16 @@ class PointerState final {
             return device == event.device && id == event.id;
         }
     };
+
+    // How a part shows its press: whether it looks pressed now, and after how many seconds that changes by itself.
+    struct Look {
+        bool pressed = false;
+        std::optional<double> change{};
+    };
+
+    // The seconds that a finger rests on a part inside an area that scrolls before the part looks pressed, since a finger that starts to scroll presses nothing, and the seconds that a part looks pressed after a tap that ended before that.
+    static constexpr double kPressDelay = 0.1;
+    static constexpr double kTapLook = 0.064;
 
     // Takes an event of a pointer that the GUI layer hands the owner with the part of the owner under the pointer. A press that ends with an up that nothing cancelled is a tap, unless the owner won it with another gesture, such as a long press, a claim or a scroll. A press that goes down while another one holds the owner leaves the first one in place, so a second finger on the same control never takes it over, and a second finger becomes the partner of the first, which a pinch reads.
     void apply(const PointerEvent& event, std::uint32_t part = 0) noexcept;
@@ -95,6 +108,9 @@ class PointerState final {
         return press && press->isHeld();
     }
 
+    // How the press of a part looks at a time of the UI, in seconds. The press itself never waits, so a tap ends it at once.
+    [[nodiscard]] Look getLook(std::uint32_t part, double now) const noexcept;
+
     // Ends the frame of the owner once it drew: the presses no longer count as new, a press that ended or was cancelled leaves, and the partner of a first finger that lifted becomes the press.
     void settle() noexcept;
 
@@ -109,6 +125,10 @@ class PointerState final {
 
     std::optional<Press> press;
     std::optional<Press> partner;
+
+    // The part that a short tap pressed and the time of the UI at which it stops looking pressed.
+    std::optional<std::uint32_t> tappedPart;
+    double tapLookEnd = 0.0;
     int hoverCount = 0;
     std::uint32_t hoveredPart = 0;
     bool over = false;

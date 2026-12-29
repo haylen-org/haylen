@@ -125,8 +125,13 @@ Widgets::Interaction Widgets::interactPart(Context& context, const math::Rect2D&
         const PointerState& pointer = node->getPointerState();
         const std::optional<PointerState::Press>& press = pointer.getPress();
         const bool pressed = press && press->part == id;
-        held = pressed && press->isHeld();
-        hovered = pointer.getHoveredPart() == id || (held && press->over == id);
+        const PointerState::Look look = pointer.getLook(id, context.getTime());
+        held = look.pressed;
+        hovered = pointer.getHoveredPart() == id || (held && (!pressed || press->over == id));
+        if (look.change) {
+            context.requestFrameAfter(*look.change);
+        }
+
         if (pressed && press->tapped && press->over == id) {
             interaction.clicked = true;
             interaction.clicks = press->clicks;

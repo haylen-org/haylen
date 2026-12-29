@@ -710,6 +710,7 @@ bool GuiLayer::press(const PointerEvent& event) {
         }
     }
 
+    down.inScroll = down.isFingerLike() && std::ranges::any_of(std::span(members.data(), count), [](const GestureArena::Member& member) { return member.gesture == GestureArena::Gesture::ScrollHorizontal || member.gesture == GestureArena::Gesture::ScrollVertical; });
     if (!record.pressed.isEmpty() && !deliver(record.pressed, down, record.pressed.part)) {
         record.pressed = {};
     }
