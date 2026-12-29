@@ -43,6 +43,9 @@ StageInput.tourArrowFrames = 8
 StageInput.tourTravel = m.vec2(90, 40)
 StageInput.tourArrowTravel = 40
 
+-- The seconds that each frame of the automatic run moves the stick for, so the stick carries a handle as far on a slow machine as on a fast one.
+StageInput.tourStep = 1 / 60
+
 -- The steps that lay the gizmo where the first grip of its arrow meets the marker of another handle, each one taking the arrow on the screen where the step before left the gizmo.
 StageInput.overMarkerSteps = 3
 
@@ -598,7 +601,7 @@ function StageInput:update(dt)
         test:act(ray, pane)
     end
     if runner.current == test then
-        self:followTour(dt)
+        self:followTour()
     end
     if not self.moves then
         return
@@ -665,7 +668,7 @@ function StageInput:isTouring()
 end
 
 -- Takes each handle in turn through a drag of a press over the screen, a move of the stick and a drag of an arrow of its gizmo, one frame at a time, once the play area has a size. The drag of the marker of the last handle ends with Back instead of a lift, which lets go of the handle and keeps the test.
-function StageInput:followTour(dt)
+function StageInput:followTour()
     if #self.handles == 0 or not self.test.stage then
         return
     end
@@ -699,7 +702,7 @@ function StageInput:followTour(dt)
             self:drop(at.x, at.y)
         end
     elseif tour.frame <= dragFrames + steerFrames + 1 then
-        self:steer(handle, -1, 0.5, dt)
+        self:steer(handle, -1, 0.5, StageInput.tourStep)
     elseif tour.frame <= arrowTo and handle.plane ~= 'sky' then
         self:followTourArrow(handle, tour, tour.frame - arrowFrom)
     else
