@@ -313,8 +313,11 @@ struct ViewState3D {
     gpu::Device::Image additive;
     StepImages cleared;
 
-    // The count of the draws of surfaces without tone mapping in the frame, which draw after every other surface of the view into the last color of its image, through the block of the view whose projection holds no jitter of the antialiasing, and the image of one sample that the output lays over the toned light of the view, empty while the view draws none.
+    // The count of the draws of surfaces without tone mapping in the frame, which draw after every other surface of the view into an image of their own, with the frames that drew none since and the format it was made with, through the block of the view whose projection holds no jitter of the antialiasing, and the image of one sample that the output lays over the toned light of the view, empty while the view draws none.
     std::size_t untonedDraws = 0;
+    graphics::RenderTarget untonedTarget;
+    int untonedUnused = 0;
+    gpu::Device::PixelFormat untonedFormat = gpu::Device::PixelFormat::Rgba16Float;
     ViewBlock3D steadyBlock{};
     gpu::Device::Image untoned;
 
@@ -358,6 +361,9 @@ struct ViewState3D {
     graphics::GpuObject<gpu::Device::Image> sampleDepth;
     bool weighted = false;
     bool transientDepth = false;
+
+    // Whether the frame reads the samples or the depth of the image of the view after its one pass.
+    bool keepsSamples = false;
     std::vector<DrawItem3D> draws;
     std::vector<MaterialPass> passes;
 
@@ -804,7 +810,7 @@ struct ViewState3D {
     // Whether the light throws shadows that show in the view, through maps, volumes or onto a plane.
     [[nodiscard]] static bool throwsShadows(const ViewState3D& view, const lighting3d::Light3D& light) noexcept;
 
-    // The frames that the images of the G-buffer and of the effects that read it stay after the last one that drew them.
+    // The frames that the images of the G-buffer, of the effects that read it and of the surfaces without tone mapping stay after the last one that drew them.
     static constexpr int kKeptSurfaceFrames = 120;
     void releaseSurfaces();
     [[nodiscard]] static std::array<float, 4> getBackgroundFit(const Camera3D::Background& background, float viewAspect) noexcept;

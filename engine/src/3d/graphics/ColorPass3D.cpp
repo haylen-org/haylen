@@ -165,9 +165,9 @@ void ColorPass3D::drawView(ViewState3D& view) {
     }
 
     if (view.weighted) {
-        viewImages.resolveView(view, 0);
+        viewImages.resolveView(view, view.target, 0);
         if (view.blendsAdded) {
-            viewImages.resolveView(view, 1);
+            viewImages.resolveView(view, view.target, 1);
         }
     }
 }

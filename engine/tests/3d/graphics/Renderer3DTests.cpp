@@ -2522,6 +2522,31 @@ TEST_F(Renderer3DTest, DrawsTheSurfacesWithoutToneMappingInAPassOfTheirOwn) {
     EXPECT_THROW(static_cast<void>(Material3D::create({.transmission = 0.5F, .toneMapped = false})), std::invalid_argument);
 }
 
+// A surface without tone mapping that leaves the view and comes back, such as a label at the edge of the screen, makes no image again, whatever the samples of the view, and its image leaves once none drew for a while.
+TEST_F(Renderer3DTest, KeepsTheImagesOfAViewWhileASurfaceWithoutToneMappingComesAndLeaves) {
+    static_cast<void>(addAt({-0.5F, 0.0F, 0.0F}, Material3D::create()));
+    const MeshInstance3D label = addAt({0.5F, 0.0F, 0.0F}, Material3D::create({.model = Material3D::Model::Unlit, .toneMapped = false}));
+    renderWorldEachFrame();
+    for (const int samples : {1, 4}) {
+        camera.samples = samples;
+        world->setVisible(label, true);
+        fixture.frames(4);
+        const std::uint64_t made = getGpu().getMadeImageCount();
+        const std::size_t held = getGpu().getImageCount();
+        for (const bool visible : {false, true, false, true}) {
+            world->setVisible(label, visible);
+            fixture.frames(2);
+        }
+
+        EXPECT_EQ(getGpu().getMadeImageCount(), made) << samples;
+        world->setVisible(label, false);
+        fixture.frames(200);
+        EXPECT_LT(getGpu().getImageCount(), held) << samples;
+    }
+
+    EXPECT_EQ(fixture.engine().getError(), nullptr);
+}
+
 // A camera with logarithmic depth draws every kind of surface through the programs that write their own depth, whose blocks match what the view sends them.
 TEST_F(Renderer3DTest, DrawsAViewWithLogarithmicDepthThroughProgramsOfItsOwn) {
     static_cast<void>(addAt({-1.0F, 0.0F, 0.0F}, Material3D::create()));

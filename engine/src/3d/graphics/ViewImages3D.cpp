@@ -84,15 +84,17 @@ gpu::Device::PixelFormat ViewImages3D::chooseFormat(const Camera3D& camera) cons
     return *camera.colorFormat;
 }
 
-// The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too, and a view that keeps the light that its blended surfaces add holds it in a second color, which its blended surfaces draw in a pass of their own.
+// The image of a view keeps its size, its format and its samples while the view does, so a frame that draws what the frame before drew makes nothing. A view that weighs its samples keeps them for the pass that resolves them, with a depth of its own that lives only inside the pass of a view that clears, and the samples of a view that the hardware resolves live only inside its pass when it clears, which a tile GPU keeps in the memory of its tiles. A view that keeps what it drew before keeps its samples and its depth too, in images that it then holds on to, so surfaces that take a pass of their own come and go without an image made again. A view that keeps the light that its blended surfaces add holds it in a second color, which they draw in a pass of their own.
 void ViewImages3D::prepareTarget(ViewState3D& view) {
     const bool cleared = view.camera.clear != Camera3D::Clear::None && !view.split && view.untonedDraws == 0;
     const bool weighted = view.samples > 1 && shared.deviceSupport.weighsSamples(view.samples, view.format);
     shared.degradations.add(Degradation3D::Kind::SampleResolve, view.samples > 1 && !weighted ? 1 : 0, shared.deviceSupport.getReason(Degradation3D::Kind::SampleResolve), core::Log::Level::Info);
     const bool memoryless = view.samples > 1 && !weighted && cleared;
     const bool transientDepth = weighted && cleared;
-    const std::size_t colors = 1 + (view.blendsAdded ? 1U : 0U) + (view.untonedDraws > 0 ? 1U : 0U);
-    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.targetDepthFormat == view.depthFormat && view.target.getOptions().memoryless == memoryless && view.weighted == weighted && view.transientDepth == transientDepth && view.target.getColorCount() == colors;
+    const std::size_t colors = 1 + (view.blendsAdded ? 1U : 0U);
+    view.keepsSamples = !cleared;
+    prepareUntoned(view, weighted);
+    const bool kept = view.target.isValid() && view.target.getWidth() == view.width && view.target.getHeight() == view.height && view.target.getOptions().samples == view.samples && view.targetFormat == view.format && view.targetDepthFormat == view.depthFormat && (memoryless || !view.target.getOptions().memoryless) && view.weighted == weighted && (transientDepth || !view.transientDepth) && view.target.getColorCount() == colors;
     if (kept) {
         return;
     }
@@ -110,6 +112,29 @@ void ViewImages3D::prepareTarget(ViewState3D& view) {
 
     view.target = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = std::move(formats), .samples = view.samples, .announcesLoss = false});
     view.sampleDepth = shared.device.makeImage({.width = view.width, .height = view.height, .sampleCount = view.samples, .format = view.depthFormat, .kind = gpu::Device::ImageKind::DepthStencil, .transient = transientDepth, .label = "haylen-view3d-depth"});
+}
+
+// The surfaces without tone mapping draw into an image of their own, which a view keeps for a while after the last of them left, so a label at the edge of the screen makes no image each time it comes back.
+void ViewImages3D::prepareUntoned(ViewState3D& view, bool weighted) {
+    if (view.untonedDraws == 0) {
+        ++view.untonedUnused;
+        if (view.untonedUnused == ViewState3D::kKeptSurfaceFrames) {
+            view.untonedTarget = {};
+        }
+
+        return;
+    }
+
+    view.untonedUnused = 0;
+    const bool memoryless = view.samples > 1 && !weighted;
+    const graphics::RenderTarget& target = view.untonedTarget;
+    const bool kept = target.isValid() && target.getWidth() == view.width && target.getHeight() == view.height && target.getOptions().samples == view.samples && target.getOptions().memoryless == memoryless && view.untonedFormat == view.format;
+    if (kept) {
+        return;
+    }
+
+    view.untonedFormat = view.format;
+    view.untonedTarget = shared.device.createRenderTarget(view.width, view.height, {.filter = graphics::Texture::Filter::Nearest}, {.colors = {view.format}, .samples = view.samples, .memoryless = memoryless, .announcesLoss = false});
 }
 
 // A view keeps the light that its blended surfaces and effects add where its camera clears only its depth, and lets its transmissive surfaces read the light behind them on a device that samples the depth images it draws into. Either one draws the surfaces of the view in more than one pass, as weighted transparency and clouds of splats do, and the images of a pair of eyes follow them.
@@ -460,9 +485,9 @@ int ViewImages3D::scaleSide(int side, float scale) noexcept {
 }
 
 // The samples of the view resolve into its image of one sample through a pass that weighs each sample by 1 / (1 + luma), which equals the average of the samples tone mapped by x / (1 + luma) and mapped back by x / (1 - luma), so a very bright sample on an edge does not wash the dark samples of its pixel out, while a pixel of one light keeps it.
-void ViewImages3D::resolveView(const ViewState3D& view, std::size_t index) {
+void ViewImages3D::resolveView(const ViewState3D& view, const graphics::RenderTarget& target, std::size_t index) {
     gpu::Device& gpu = shared.device.getGpu();
-    const gpu::Device::ColorAttachment color{.image = view.target.getTexture(index).getResource()->getImage(), .load = gpu::Device::Load::DontCare};
+    const gpu::Device::ColorAttachment color{.image = target.getTexture(index).getResource()->getImage(), .load = gpu::Device::Load::DontCare};
     shared.composer.beginPass({.colors = std::span(&color, 1), .label = "haylen-resolve3d-pass"});
     ++shared.stats.passes;
 
@@ -478,7 +503,7 @@ void ViewImages3D::resolveView(const ViewState3D& view, std::size_t index) {
     gpu.applyPipeline(pipeline);
 
     gpu::Device::Bindings bindings;
-    bindings.textures[0] = view.target.getColorAttachment(index);
+    bindings.textures[0] = target.getColorAttachment(index);
     bindings.samplers[0] = shared.device.getSampler({.filter = graphics::Texture::Filter::Nearest});
     gpu.applyBindings(bindings);
 

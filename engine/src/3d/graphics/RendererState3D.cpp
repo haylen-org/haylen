@@ -148,7 +148,7 @@ gpu::Device::ColorAttachment RendererState3D::getViewColor(const ViewState3D& vi
     const gpu::Device::Image image = view.eyeLayer == 0 ? view.stereoColor.get() : view.target.getColorAttachment(0);
     gpu::Device::ColorAttachment color{.image = image, .load = first && clear != Camera3D::Clear::None ? gpu::Device::Load::Clear : gpu::Device::Load::Keep, .clear = background};
     if (view.samples > 1 && !view.weighted && (last || resolves)) {
-        color.store = last && view.target.getOptions().memoryless ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
+        color.store = last && !view.keepsSamples ? gpu::Device::Store::Discard : gpu::Device::Store::Store;
         color.resolve = view.target.getTexture().getResource()->getImage();
     }
 

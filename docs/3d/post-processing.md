@@ -41,7 +41,7 @@ The clear color of a view lies behind its surfaces in the same light, so the cur
 
 ### Surfaces without tone mapping
 
-A material whose `toneMapped` is `false` keeps its light out of the exposure, the grading and the curve of its view. Its surfaces draw after every other surface of the view, in the order of their queues, into a layer of their own in the pass `haylen-untoned3d-pass`, and the output of the view lays that layer over the toned image by its alpha, in the colors of the output. An unlit base color of `#E8402A` thus shows as `#E8402A` whatever the camera does to the rest of the view, as the labels, screens and markers of an interface in the world need.
+A material whose `toneMapped` is `false` keeps its light out of the exposure, the grading and the curve of its view. Its surfaces draw after every other surface of the view, in the order of their queues, into a layer of their own in the pass `haylen-untoned3d-pass`, and the output of the view lays that layer over the toned image by its alpha, in the colors of the output. An unlit base color of `#E8402A` thus shows as `#E8402A` whatever the camera does to the rest of the view, as the labels, screens and markers of an interface in the world need. A view that shows such a surface draws its whole size twice more, once for the layer and, with several samples, once to resolve it, however many surfaces share it, so a name tag that needs no exact color keeps its tone mapping.
 
 ```lua
 local graphics3d = require('haylen.graphics3d')

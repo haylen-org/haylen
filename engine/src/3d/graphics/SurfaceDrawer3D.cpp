@@ -154,7 +154,7 @@ void SurfaceDrawer3D::drawDepthSurface(const ViewState3D& view, const DrawItem3D
     binder.drawRange(shared.getStream(view), draw, *range, copies, joins);
 }
 
-// The surfaces without tone mapping draw after every other surface of the view, in the order of their queues, into the last color of its image, which their pass clears, over the depth of the view, which they test and write as their materials say, through the projection without the jitter of the antialiasing, so their edges hold still while the antialiasing gathers frames. The samples of that color resolve as the pass ends, or by their weights in a pass of their own on a device that reads them one by one.
+// The surfaces without tone mapping draw after every other surface of the view, in the order of their queues, into an image of their own, which their pass clears, over the depth of the view, which they test and write as their materials say, through the projection without the jitter of the antialiasing, so their edges hold still while the antialiasing gathers frames. The samples of that color resolve as the pass ends, or by their weights in a pass of their own on a device that reads them one by one.
 void SurfaceDrawer3D::drawUntoned(ViewState3D& view) {
     if (view.untonedDraws == 0) {
         view.untoned = {};
@@ -163,10 +163,10 @@ void SurfaceDrawer3D::drawUntoned(ViewState3D& view) {
 
     view.steadyBlock = view.block;
     view.steadyBlock.viewProjection = (view.steadyProjection * view.viewMatrix).values;
-    const std::size_t index = view.target.getColorCount() - 1;
-    const gpu::Device::Image resolved = view.target.getTexture(index).getResource()->getImage();
-    gpu::Device::ColorAttachment color{.image = view.target.getColorAttachment(index), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
+    const gpu::Device::Image resolved = view.untonedTarget.getTexture().getResource()->getImage();
+    gpu::Device::ColorAttachment color{.image = view.untonedTarget.getColorAttachment(0), .load = gpu::Device::Load::Clear, .clear = math::Color::transparent()};
     if (view.samples > 1 && !view.weighted) {
+        color.store = gpu::Device::Store::Discard;
         color.resolve = resolved;
     }
 
@@ -208,7 +208,7 @@ void SurfaceDrawer3D::drawUntoned(ViewState3D& view) {
 
     shared.composer.endPass();
     if (view.samples > 1 && view.weighted) {
-        viewImages.resolveView(view, index);
+        viewImages.resolveView(view, view.untonedTarget, 0);
     }
 
     view.untoned = resolved;

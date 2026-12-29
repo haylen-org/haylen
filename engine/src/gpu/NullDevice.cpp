@@ -190,6 +190,7 @@ Device::Image NullDevice::makeImage(const ImageDesc& desc) {
     requireRoom(images.size(), kImagePoolSize, "The graphics device has no room for another texture. At most {} textures and render targets can exist at once.");
     std::vector<AccessState> levels(desc.kind == ImageKind::Storage ? static_cast<std::size_t>(desc.mipLevels) : 0);
     spare -= std::min(spare, getImageBytes(description));
+    ++madeImages;
     return {images.add(ImageState{.description = description, .views = {}, .levels = std::move(levels)}, desc.kept.id)};
 }
 

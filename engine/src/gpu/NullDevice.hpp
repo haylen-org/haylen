@@ -275,7 +275,12 @@ class NullDevice final : public Device {
         return static_cast<std::size_t>(images.size());
     }
 
-    // How many of those images belong to another owner, such as the runtime of an XR session, which `importImage` hands the device.
+    // How many images the device made since it started, so a test sees an image that leaves and comes again.
+    [[nodiscard]] std::uint64_t getMadeImageCount() const noexcept {
+        return madeImages;
+    }
+
+    // How many of the images that exist belong to another owner, such as the runtime of an XR session, which `importImage` hands the device.
     [[nodiscard]] std::size_t getExternalImageCount() const noexcept {
         return externalImages;
     }
@@ -603,6 +608,8 @@ class NullDevice final : public Device {
     // The bytes of the first level of the images and of the buffers that the device destroyed since the last trim, and the trims so far.
     std::size_t spare = 0;
     int trims = 0;
+
+    std::uint64_t madeImages = 0;
 
     // The images of other owners that exist now.
     std::size_t externalImages = 0;

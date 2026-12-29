@@ -257,7 +257,7 @@ gpu::Device::Pipeline TransparencyDrawer3D::getRevealPipeline(const graphics::Sh
 // Copies the light of the view, resolved into one sample, into the copy that transmissive surfaces read, both eyes at once in a pass of two views, and fills its smaller mip levels, which blur it for rough surfaces.
 void TransparencyDrawer3D::copyLight(const ViewState3D& view) {
     if (view.weighted) {
-        viewImages.resolveView(view, 0);
+        viewImages.resolveView(view, view.target, 0);
     }
 
     const int passViews = ViewState3D::getViews(view);

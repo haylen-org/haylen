@@ -55,6 +55,7 @@ class ViewImages3D final {
     [[nodiscard]] static int scaleSide(int side, float scale) noexcept;
     void chooseSceneDepths();
     void prepareTarget(ViewState3D& view);
+    void prepareUntoned(ViewState3D& view, bool weighted);
     void measureSurfaces(ViewState3D& view);
     void prepareShadingRates(ViewState3D& view);
     void measureShadingRates(ViewState3D& view);
@@ -68,7 +69,7 @@ class ViewImages3D final {
     static void writeStereoBlock(ViewState3D& view, const ViewState3D& second);
     void applyViewBlock(const ViewState3D& view);
     [[nodiscard]] gpu::Device::PixelFormat chooseFormat(const Camera3D& camera) const;
-    void resolveView(const ViewState3D& view, std::size_t index);
+    void resolveView(const ViewState3D& view, const graphics::RenderTarget& target, std::size_t index);
     [[nodiscard]] gpu::Device::Image getAdded(const ViewState3D& view);
 
     [[nodiscard]] std::optional<graphics::Shader>& getScaleShader() noexcept {
