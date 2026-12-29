@@ -2,10 +2,9 @@
 
 #include <lua.hpp>
 
-#include <format>
 #include <memory>
 #include <new>
-#include <stdexcept>
+#include <string_view>
 #include <utility>
 
 #include "haylen/debug/ObjectCounter.hpp"
@@ -38,14 +37,14 @@ class Userdata final {
         auto* storage = checkStorage<T>(L, index);
         if constexpr (SharedBound<T>) {
             if (!*storage) {
-                throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
+                failReleased(Type<T>::kName);
             }
 
             return **storage;
         } else if constexpr (WeakBound<T>) {
             T* object = storage->lock().get();
             if (object == nullptr) {
-                throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
+                failReleased(Type<T>::kName);
             }
 
             return *object;
@@ -57,7 +56,7 @@ class Userdata final {
     template <SharedBound T> [[nodiscard]] static const std::shared_ptr<T>& checkShared(lua_State* L, int index) {
         auto* storage = checkStorage<T>(L, index);
         if (!*storage) {
-            throw std::runtime_error(std::format("This \"{}\" was already released.", Type<T>::kName));
+            failReleased(Type<T>::kName);
         }
 
         return *storage;
@@ -100,6 +99,9 @@ class Userdata final {
     static bool pushFunction(lua_State* L, int index, const char* name);
 
   private:
+    // Throws the failure of a call with an object that the app released before.
+    [[noreturn]] static void failReleased(std::string_view type);
+
     template <Bound T> [[nodiscard]] static typename Type<T>::Storage* testStorage(lua_State* L, int index) {
         return TypeTable::matches<T>(L, index) ? static_cast<typename Type<T>::Storage*>(lua_touserdata(L, index)) : nullptr;
     }

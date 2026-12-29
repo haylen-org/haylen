@@ -1,8 +1,13 @@
 #include "haylen/lua/Userdata.hpp"
 
+#include <format>
 #include <stdexcept>
 
 namespace haylen::lua {
+
+void Userdata::failReleased(std::string_view type) {
+    throw std::runtime_error(std::format("This \"{}\" was already released.", type));
+}
 
 bool Userdata::newMetatable(lua_State* L, const char* name) {
     if (luaL_newmetatable(L, name) == 0) {

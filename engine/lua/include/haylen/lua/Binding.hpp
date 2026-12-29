@@ -4,16 +4,11 @@
 
 #include <cstddef>
 #include <exception>
-#include <new>
-#include <optional>
-#include <string>
 #include <tuple>
 #include <type_traits>
 #include <utility>
 
-#include "haylen/core/ExceptionText.hpp"
 #include "haylen/core/FunctionTraits.hpp"
-#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/Stack.hpp"
 #include "haylen/lua/Type.hpp"
 #include "haylen/lua/Userdata.hpp"
@@ -25,22 +20,13 @@ class Binding final {
   public:
     // Runs `body` and turns a C++ exception into a Lua error with the same message, a `CodedError` into the table of its failure, and an exception of the standard library into the sentence of `core::ExceptionText`. Lua errors raised inside `body` pass through untouched.
     template <typename Body> static int guarded(lua_State* L, Body&& body) {
-        std::string message;
-        std::optional<CodedError> coded;
         try {
             return body();
-        } catch (const CodedError& failure) {
-            coded.emplace(failure);
-        } catch (const std::exception& exception) {
-            message = haylen::core::ExceptionText::describe(exception);
+        } catch (const std::exception& failure) {
+            pushFailure(L, failure);
         }
 
-        if (coded) {
-            CodedError::push(L, coded->getCode(), coded->what(), coded->getData());
-            return lua_error(L);
-        }
-
-        return luaL_error(L, "%s", message.c_str());
+        return lua_error(L);
     }
 
     // Exposes a function whose parameters and result convert automatically.
@@ -128,6 +114,9 @@ class Binding final {
     static void newModule(lua_State* L, const luaL_Reg* functions);
 
   private:
+    // Pushes the error that Lua raises for a failure. Every entry holds the call alone, so an app with thousands of them stays small, and a call that does not fail pays nothing for it.
+    static void pushFailure(lua_State* L, const std::exception& failure);
+
     // Pushes the function that opens a module, which holds the name and the opener.
     static void pushOpener(lua_State* L, const char* name, lua_CFunction opener);
     static int openModule(lua_State* L);

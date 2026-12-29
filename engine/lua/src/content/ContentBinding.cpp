@@ -18,6 +18,7 @@
 #include "haylen/core/Log.hpp"
 #include "haylen/core/Result.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/Options.hpp"
 #include "haylen/lua/Promise.hpp"
 #include "haylen/lua/Runtime.hpp"

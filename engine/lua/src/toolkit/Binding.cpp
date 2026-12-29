@@ -1,15 +1,30 @@
 #include "haylen/lua/Binding.hpp"
 
+#include <exception>
 #include <stdexcept>
 #include <string>
 
 #include "haylen/core/Engine.hpp"
+#include "haylen/core/ExceptionText.hpp"
+#include "haylen/lua/CodedError.hpp"
 #include "haylen/lua/MissingMember.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "haylen/lua/ScriptPlugin.hpp"
 #include "varn/runtime/Runtime.h"
 
 namespace haylen::lua {
+
+void Binding::pushFailure(lua_State* L, const std::exception& failure) {
+    if (const auto* coded = dynamic_cast<const CodedError*>(&failure)) {
+        CodedError::push(L, coded->getCode(), coded->what(), coded->getData());
+        return;
+    }
+
+    const std::string message = haylen::core::ExceptionText::describe(failure);
+    luaL_where(L, 1);
+    lua_pushlstring(L, message.data(), message.size());
+    lua_concat(L, 2);
+}
 
 void Binding::preload(lua_State* L, const char* name, lua_CFunction opener) {
     if (!Runtime::getEngine(L).getService<ScriptPlugin>().getRuntime().addModule(name, opener)) {
