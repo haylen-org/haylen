@@ -72,7 +72,7 @@ std::vector<lighting2d::Occluder2D> BodyOccluders2D::build(const PhysicsWorld2D&
         occluders.push_back(std::move(occluder));
     }
 
-    OutlineJoiner2D::join(occluders);
+    OutlineJoiner2D::join(occluders, OutlineJoiner2D::kGap * world.getPixelsPerMeter());
     return occluders;
 }
 

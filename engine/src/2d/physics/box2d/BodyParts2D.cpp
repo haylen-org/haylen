@@ -409,7 +409,7 @@ std::vector<Body2D::Outline> BodyParts2D::getOutlines(std::uint64_t body, float 
         }
     }
 
-    OutlineJoiner2D::join(outlines);
+    OutlineJoiner2D::join(outlines, OutlineJoiner2D::kGap * scale);
     return outlines;
 }
 

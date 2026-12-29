@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -19,6 +20,7 @@
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/2d/tiled/Map2D.hpp"
 #include "haylen/math/Geometry2D.hpp"
+#include "haylen/math/Math.hpp"
 #include "haylen/math/Polygon2D.hpp"
 #include "haylen/math/Random.hpp"
 #include "haylen/math/Vec2.hpp"
@@ -72,11 +74,51 @@ class TileLayerCollision2DTest : public ::testing::Test {
         return area;
     }
 
-    // The cells of an orthogonal map, whose corner lies at the origin.
-    [[nodiscard]] static TileLattice2D makeCells(math::Vec2 size) {
+    // Counts the places inside and beside the shapes where the outlines of the body say the opposite of the shapes, which alone tell what is solid. A place counts only when the points around it agree, since some shapes leave slits thinner than a pixel. Fails for an outline that does not close.
+    [[nodiscard]] int countWrongPlaces(const std::vector<math::Polygon2D::Outline>& shapes) const {
+        constexpr std::array<math::Vec2, 5> kAround{{{0.0F, 0.0F}, {1.5F, 0.0F}, {-1.5F, 0.0F}, {0.0F, 1.5F}, {0.0F, -1.5F}}};
+        const std::vector<Body2D::Outline> lines = floor.getOutlines();
+        for (const Body2D::Outline& line : lines) {
+            EXPECT_TRUE(line.closed);
+        }
+
+        int wrong = 0;
+        for (const math::Polygon2D::Outline& shape : shapes) {
+            const math::Vec2 center = math::Geometry2D::centroid(shape);
+            for (int turn = 0; turn < 6; ++turn) {
+                const math::Vec2 place = center + math::Vec2::fromAngle(math::Math::kTau * static_cast<float>(turn) / 6.0F, 14.0F);
+                // clang-format off
+                const auto isWrong = [&](math::Vec2 offset) {
+                    const math::Vec2 point = place + offset;
+                    const bool solid = std::ranges::any_of(shapes, [point](const math::Polygon2D::Outline& outline) { return math::Geometry2D::contains(outline, point); });
+                    const auto around = std::ranges::count_if(lines, [point](const Body2D::Outline& line) { return math::Geometry2D::contains(line.points, point); });
+                    return solid != (around % 2 != 0);
+                };
+                // clang-format on
+                wrong += std::ranges::all_of(kAround, isWrong) ? 1 : 0;
+            }
+        }
+
+        return wrong;
+    }
+
+    // The most area that the outlines gain from the hair by which drawn shapes are wider, which moves each side by up to two thousandths of a unit.
+    [[nodiscard]] float getHair() const {
+        float length = 0.0F;
+        for (const Body2D::Outline& outline : floor.getOutlines()) {
+            for (std::size_t index = 0; index < outline.points.size(); ++index) {
+                length += math::Vec2::distance(outline.points[index], outline.points[(index + 1) % outline.points.size()]);
+            }
+        }
+
+        return length * 0.002F;
+    }
+
+    // The cells of an orthogonal map, whose corner lies at the origin that a test names.
+    [[nodiscard]] static TileLattice2D makeCells(math::Vec2 size, math::Vec2 origin = {}) {
         tiled::Map2D map;
         map.tileSize = size;
-        return {map, {}};
+        return {map, origin};
     }
 
     void fillRow(int row, int first, int last) {
@@ -194,7 +236,7 @@ TEST_F(TileLayerCollision2DTest, MergesSlopesWithTheGround) {
     const std::vector<Body2D::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 1U);
     EXPECT_EQ(loops[0].points.size(), 7U);
-    EXPECT_NEAR(math::Geometry2D::signedArea(loops[0].points), 3.5F * kCell * kCell, 0.1F);
+    EXPECT_NEAR(math::Geometry2D::signedArea(loops[0].points), 3.5F * kCell * kCell, 0.1F + getHair());
 
     // A lone triangle has too few corners for a loop and stays a polygon.
     collision.setCell(8, 0, {.outlines = {{{8.0F * kCell, kCell}, {9.0F * kCell, 0.0F}, {9.0F * kCell, kCell}}}});
@@ -385,11 +427,11 @@ TEST_F(TileLayerCollision2DTest, KeepsTheWholeOutlineOfACornerBesideALineBetween
         }
 
         tiles.update();
-        EXPECT_NEAR(filledArea() / cell, area / cell, 0.001F) << ground.name;
+        EXPECT_NEAR(filledArea() / cell, area / cell, 0.001F + getHair() / cell) << ground.name;
     }
 }
 
-// Grounds of full tiles, slopes and shapes whose corners stand a little beside the sides of their cells fill what the union of their shapes fills, around a corner where four blocks meet.
+// Grounds of full tiles, slopes and shapes whose corners stand a little beside the sides of their cells are solid exactly where their shapes are, around a corner where four blocks meet.
 TEST_F(TileLayerCollision2DTest, FillsWhatTheShapesOfRandomGroundsFill) {
     constexpr std::array<math::Vec2, 3> kSizes{{{32.0F, 32.0F}, {64.0F, 32.0F}, {64.0F, 64.0F}}};
     constexpr std::array<float, 4> kLeans{0.05F, 0.06F, 0.03F, 0.008F};
@@ -423,9 +465,7 @@ TEST_F(TileLayerCollision2DTest, FillsWhatTheShapesOfRandomGroundsFill) {
         }
 
         tiles.update();
-        // The points of the thinnest shapes stand closer than the physics keeps apart, so it merges them.
-        const float area = math::Polygon2D::getArea(math::Polygon2D::unite(all));
-        EXPECT_NEAR(filledArea() / area, 1.0F, lean < 0.01F ? 2e-3F : 1e-4F) << seed;
+        EXPECT_EQ(countWrongPlaces(all), 0) << seed;
     }
 }
 
@@ -443,6 +483,26 @@ TEST_F(TileLayerCollision2DTest, LeavesOutWhatIsTooThinForThePhysics) {
     const std::vector<Body2D::Outline> loops = outlines();
     ASSERT_EQ(loops.size(), 1U);
     EXPECT_NEAR(math::Geometry2D::signedArea(loops[0].points), 9.0F * kCell * kCell, 0.1F);
+}
+
+// Where two drawn tiles cross on a line between two blocks, their union leaves a first side of a hair on the outline, whose direction says nothing about the ground behind it. Both blocks still find the same owner for each piece, so the outline closes.
+TEST_F(TileLayerCollision2DTest, ClosesAnOutlineThatStartsWithATinySideOnALineBetweenBlocks) {
+    constexpr math::Vec2 kOrigin{5.0F, -3.0F};
+    constexpr float kSide = 48.0F;
+    TileLayerCollision2D tiles(floor, 1, makeCells({kSide, kSide}, kOrigin));
+    // clang-format off
+    const auto put = [&](int column, int row, math::Polygon2D::Outline outline) {
+        for (math::Vec2& point : outline) {
+            point = kOrigin + (point + math::Vec2{static_cast<float>(column), static_cast<float>(row)}) * kSide;
+        }
+
+        tiles.setCell(column, row, {.outlines = {std::move(outline)}});
+    };
+    // clang-format on
+    put(69, 64, {{0.0F, 0.25F}, {1.0F, 0.0F}, {1.0F, 0.75F}, {0.0F, 1.0F}});
+    put(70, 64, {{1.0F, 1.0F}, {0.0F, 1.0F}, {-0.03F, 0.0F}});
+    tiles.update();
+    EXPECT_GT(filledArea(), kSide * kSide);
 }
 
 // Six squares around an empty half cell above a slope, with corners drawn a sixteenth of a tile past their cells, as a hand in a map editor leaves them. The half cell stays open and the slope stands under it.
@@ -466,7 +526,7 @@ TEST_F(TileLayerCollision2DTest, KeepsTheRoomBesideTilesWhoseCornersLeanOver) {
     put(2, 0, {{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {kLean, 1.0F}});
     collision.update();
 
-    EXPECT_NEAR(filledArea() / (kCell * kCell), 6.53F, 0.001F);
+    EXPECT_NEAR(filledArea() / (kCell * kCell), 6.53F, 0.001F + getHair() / (kCell * kCell));
     const math::Vec2 inside = math::Vec2{static_cast<float>(kFirst) + 1.3F, static_cast<float>(kFirst) + 1.3F} * kCell;
     const std::optional<RaycastHit2D> slope = world.raycast({.origin = inside, .direction = {0.0F, 1.0F}, .length = kCell});
     ASSERT_TRUE(slope);
@@ -538,6 +598,98 @@ TEST_F(TileLayerCollision2DTest, MergesTheCellsOfEveryOrientation) {
                 }
             }
         }
+    }
+}
+
+// The hair by which drawn shapes overlap closes a gap that is as thin as itself, which the physics would close too, and nothing else: a gap that a body feels stays open, the edge of the ground stays where it was drawn, and neither another layer nor a part with a material of its own takes part.
+TEST_F(TileLayerCollision2DTest, OverlapsOnlyTheShapesThatTouch) {
+    for (const float gap : {0.0F, 0.003F, 0.6F}) {
+        floor = world.addBody({.type = Body2D::Type::Static});
+        TileLayerCollision2D tiles(floor, 1, makeCells({kCell, kCell}));
+        tiles.setCell(0, 0, {.outlines = {{{0.0F, 16.0F}, {kCell - gap, 16.0F}, {kCell - gap, kCell}, {0.0F, kCell}}}});
+        tiles.setCell(1, 0, {.outlines = {{{kCell, 16.0F}, {kCell * 2.0F, 16.0F}, {kCell * 2.0F, kCell}, {kCell, kCell}}}});
+        tiles.update();
+        EXPECT_EQ(outlines().size(), gap < 0.1F ? 1U : 2U) << gap;
+        EXPECT_NEAR(filledArea(), (kCell * 2.0F - gap) * 16.0F, 0.5F) << gap;
+
+        const std::optional<RaycastHit2D> top = world.raycast({.origin = {8.0F, 0.0F}, .direction = {0.0F, 1.0F}, .length = kCell});
+        ASSERT_TRUE(top);
+        EXPECT_NEAR(top->hit.distance, 16.0F, 0.003F) << gap;
+        floor.remove();
+    }
+
+    const std::shared_ptr<const CollisionShape2D> ice = CollisionShape2D::make(CollisionShape2D::Box{{kCell, 16.0F}});
+    floor = world.addBody({.type = Body2D::Type::Static});
+    const Body2D above = world.addBody({.type = Body2D::Type::Static});
+    TileLayerCollision2D ground(floor, 1, makeCells({kCell, kCell}));
+    TileLayerCollision2D second(above, 2, makeCells({kCell, kCell}));
+    ground.setCell(0, 0, {.outlines = {{{0.0F, 16.0F}, {kCell, 16.0F}, {kCell, kCell}, {0.0F, kCell}}}});
+    ground.setCell(1, 0, {.parts = {{.shape = ice, .position = {kCell * 1.5F, 24.0F}, .material = PhysicsMaterial2D{.friction = 0.0F}}}});
+    second.setCell(1, 0, {.outlines = {{{kCell, 16.0F}, {kCell * 2.0F, 16.0F}, {kCell * 2.0F, kCell}, {kCell, kCell}}}});
+    ground.update();
+    second.update();
+    EXPECT_EQ(floor.getOutlines().size(), 2U);
+    EXPECT_EQ(above.getOutlines().size(), 1U);
+}
+
+// Grounds of every orientation, with halves and smaller tiles whose corners stand a little beside those of their cells, are solid exactly where their shapes are, around a corner where four blocks meet.
+TEST_F(TileLayerCollision2DTest, KeepsEveryShapeAndEveryHoleOfEveryOrientation) {
+    constexpr int kSide = 120;
+    constexpr int kReach = 9;
+    for (int seed = 3945; seed < 4105; ++seed) {
+        const auto orientation = static_cast<tiled::Map2D::Orientation>(seed % 5);
+        const int stagger = seed / 5 % 4;
+        const float lean = std::array{0.026F, 0.03F, 0.05F, 0.06F}[static_cast<std::size_t>(seed) / 20 % 4];
+        tiled::Map2D map;
+        map.orientation = orientation;
+        map.width = kSide;
+        map.height = kSide;
+        map.tileSize = seed / 80 % 2 == 0 ? math::Vec2{64.0F, 32.0F} : math::Vec2{48.0F, 48.0F};
+        map.hexSideLength = 14;
+        map.staggerAxis = stagger % 2 != 0 ? spatial2d::Stagger2D::Axis::X : spatial2d::Stagger2D::Axis::Y;
+        map.staggerIndex = stagger > 1 ? spatial2d::Stagger2D::Index::Even : spatial2d::Stagger2D::Index::Odd;
+        map.skew = {stagger > 1 ? -20.0F : 20.0F, 6.0F};
+        const TileLattice2D lattice(map, {5.0F, -3.0F});
+        // The middle of the ground is the corner of four blocks that lies the closest to the middle of the map.
+        const math::Vec2 middle = (lattice.getBounds(kSide / 2, kSide / 2).getCenter() - lattice.getOrigin()) / lattice.getBlockSize();
+        const std::array<int, 2> corner = map.worldToCell(lattice.getBlockSize() * math::Vec2{std::round(middle.x), std::round(middle.y)});
+        math::Random random(static_cast<std::uint64_t>(seed) + 1);
+        floor.remove();
+        floor = world.addBody({.type = Body2D::Type::Static});
+        TileLayerCollision2D tiles(floor, 1, lattice);
+        std::vector<math::Polygon2D::Outline> shapes;
+        for (int row = corner[1] - kReach; row <= corner[1] + kReach; ++row) {
+            for (int column = corner[0] - kReach; column <= corner[0] + kReach; ++column) {
+                math::Polygon2D::Outline shape;
+                const TileLattice2D::Outline outline = lattice.getOutline(column, row);
+                for (const TileLattice2D::Corner point : outline.get()) {
+                    shape.push_back(lattice.place(point));
+                }
+
+                // Four cells of ten are full, one is empty, one is a little smaller, and the others are halves with one corner moved.
+                const int kind = random.range(0, 9);
+                if (kind == 9) {
+                    continue;
+                }
+
+                if (kind > 4) {
+                    std::ranges::rotate(shape, shape.begin() + random.range(0, static_cast<int>(shape.size()) - 1));
+                    shape.resize(shape.size() / 2 + 1);
+                    shape[static_cast<std::size_t>(random.range(0, static_cast<int>(shape.size()) - 1))].x += map.tileSize.x * (random.range(0, 1) == 0 ? lean : -lean);
+                } else if (kind == 4) {
+                    const math::Vec2 center = math::Geometry2D::centroid(shape);
+                    for (math::Vec2& point : shape) {
+                        point = math::Vec2::lerp(point, center, lean);
+                    }
+                }
+
+                tiles.setCell(column, row, kind < 4 ? TileLayerCollision2D::Cell{.full = true} : TileLayerCollision2D::Cell{.outlines = {shape}});
+                shapes.push_back(std::move(shape));
+            }
+        }
+
+        tiles.update();
+        EXPECT_EQ(countWrongPlaces(shapes), 0) << seed;
     }
 }
 

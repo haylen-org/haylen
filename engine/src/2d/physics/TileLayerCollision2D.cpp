@@ -7,6 +7,7 @@
 #include <utility>
 #include <variant>
 
+#include "2d/physics/OutlineJoiner2D.hpp"
 #include "haylen/2d/physics/PhysicsWorld2D.hpp"
 #include "haylen/core/Fnv1a.hpp"
 #include "haylen/math/Geometry2D.hpp"
@@ -14,7 +15,7 @@
 
 namespace haylen::physics2d {
 
-TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, TileLattice2D cellLattice) : body(owner), layer(layerId), lattice(cellLattice), shortest(owner.getWorld()->getPixelsPerMeter() * kShortestPiece) {}
+TileLayerCollision2D::TileLayerCollision2D(Body2D owner, std::uint32_t layerId, TileLattice2D cellLattice) : body(owner), layer(layerId), lattice(cellLattice), shortest(owner.getWorld()->getPixelsPerMeter() * OutlineJoiner2D::kGap) {}
 
 std::int64_t TileLayerCollision2D::key(int column, int row) noexcept {
     return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(row)) << 32U | static_cast<std::uint32_t>(column));
@@ -71,6 +72,8 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
         if (math::Geometry2D::signedArea(outline) < 0.0F) {
             std::reverse(outline.begin(), outline.end());
         }
+
+        widen(outline);
     }
 
     // Shapes that stand out of their cell widen the area that a block looks at around it.
@@ -86,6 +89,35 @@ void TileLayerCollision2D::setCell(int column, int row, Cell value) {
     for (const CollisionShape2D::Child& part : stored.cell.parts) {
         attach(part, stored.children);
     }
+}
+
+void TileLayerCollision2D::dropRepeats(math::Polygon2D::Outline& outline) {
+    outline.erase(std::ranges::unique(outline).begin(), outline.end());
+    while (outline.size() > 1 && outline.front() == outline.back()) {
+        outline.pop_back();
+    }
+}
+
+// Rounding cannot tell whether two shapes that only touch leave a gap between them, cross or share a side, and shapes that overlap by a hair leave it no such choice.
+void TileLayerCollision2D::widen(math::Polygon2D::Outline& outline) {
+    dropRepeats(outline);
+
+    const std::size_t count = outline.size();
+    if (count < 3) {
+        return;
+    }
+
+    math::Polygon2D::Outline wide;
+    wide.reserve(count);
+    for (std::size_t index = 0; index < count; ++index) {
+        const math::Vec2 before = outline[index] - outline[(index + count - 1) % count];
+        const math::Vec2 after = outline[(index + 1) % count] - outline[index];
+        const math::Vec2 first = math::Vec2{before.y, -before.x} / before.getLength();
+        const math::Vec2 second = math::Vec2{after.y, -after.x} / after.getLength();
+        wide.push_back(outline[index] + (first + second) * (kOverlap / std::max(1.0F + math::Vec2::dot(first, second), kSharpest)));
+    }
+
+    outline = std::move(wide);
 }
 
 void TileLayerCollision2D::attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children) {
@@ -337,9 +369,19 @@ std::optional<std::int64_t> TileLayerCollision2D::findBlock(const math::Rect2D& 
 }
 
 std::int64_t TileLayerCollision2D::findPieceBlock(std::span<const math::Vec2> piece) const noexcept {
-    const math::Vec2 way = piece[1] - piece[0];
-    const math::Vec2 solid = math::Vec2{-way.y, way.x} * (std::min(lattice.getTileSize().x, lattice.getTileSize().y) * 0.25F / way.getLength());
-    const math::Vec2 inside = math::Vec2::lerp(piece[0], piece[1], 0.5F) + solid;
+    // The longest segment tells the solid side, since rounding may leave two points of a piece so close that the way between them tells nothing.
+    std::size_t start = 0;
+    float longest = 0.0F;
+    for (std::size_t index = 0; index + 1 < piece.size(); ++index) {
+        if (const float length = math::Vec2::distance(piece[index], piece[index + 1]); length > longest) {
+            longest = length;
+            start = index;
+        }
+    }
+
+    const math::Vec2 way = piece[start + 1] - piece[start];
+    const math::Vec2 solid = math::Vec2{-way.y, way.x} * (std::min(lattice.getTileSize().x, lattice.getTileSize().y) * 0.25F / longest);
+    const math::Vec2 inside = math::Vec2::lerp(piece[start], piece[start + 1], 0.5F) + solid;
     if (const std::optional<std::int64_t> block = findBlock(math::Geometry2D::bounds(piece), inside)) {
         return *block;
     }
@@ -350,6 +392,9 @@ std::int64_t TileLayerCollision2D::findPieceBlock(std::span<const math::Vec2> pi
 
 // An outline that stays within a block is one loop. A longer one is cut where it leaves a block into open chains that know how the outline goes on, so a change of a cell makes only the chains near it again, and what rests on the others sleeps on with its contacts. An outline with a part that the block across a line holds, such as a hole along that line, is cut too, since that block sees no more of it.
 void TileLayerCollision2D::place(math::Polygon2D::Outline points, std::int64_t block) {
+    // Far from the origin two points of an outline may round to the same place.
+    dropRepeats(points);
+
     const math::Rect2D bounds = math::Geometry2D::bounds(points);
     const std::optional<std::int64_t> holder = findBlock(bounds, bounds.getCenter());
     std::vector<Piece> pieces = cut(points);
@@ -462,6 +507,11 @@ void TileLayerCollision2D::mergePoints(std::vector<math::Vec2>& points, bool clo
 
     if (!closed && math::Vec2::distance(kept.back(), end) > shortest) {
         kept.push_back(end);
+    }
+
+    // A piece that goes to one place and back is a slit without width.
+    if (!closed && kept.size() < 4 && math::Vec2::distance(kept.front(), end) <= shortest) {
+        kept.clear();
     }
 
     points = std::move(kept);

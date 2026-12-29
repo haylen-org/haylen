@@ -88,8 +88,11 @@ class TileLayerCollision2D final {
 
     // A shape stands out of its cell once it passes the side of the cell by more than this many world units.
     static constexpr float kTouch = 0.01F;
-    // Points of a traced outline that stray less than this many world units from a straight line are dropped.
-    static constexpr float kStraightness = 0.001F;
+    // The world units by which the shapes of the cells are wider than drawn, two steps of the grid that their union rounds to, and the least that a sharp corner divides its way out by, so it never moves far.
+    static constexpr float kOverlap = 0.002F;
+    static constexpr float kSharpest = 0.2F;
+    // Points of a traced outline that stray less than this many world units from a straight line are dropped, so the wider shapes leave no steps in it.
+    static constexpr float kStraightness = 0.005F;
 
     // The share of a cell within which a point counts as on a line between two blocks, where long outlines are cut, and the share of a tile that a cell beside a block lies away from it at most.
     static constexpr float kCutMargin = 0.0625F;
@@ -97,9 +100,6 @@ class TileLayerCollision2D final {
 
     // The places on a unit of the world where an outline may cross a line between two blocks, so both blocks cut it at the same point.
     static constexpr float kCrossingSteps = 1024.0F;
-
-    // The shortest piece of an outline in meters, just over the 5 millimeters within which the physics merges two points of a chain.
-    static constexpr float kShortestPiece = 0.006F;
 
     [[nodiscard]] static std::int64_t key(int column, int row) noexcept;
     [[nodiscard]] static int columnOf(std::int64_t cell) noexcept;
@@ -111,6 +111,10 @@ class TileLayerCollision2D final {
     [[nodiscard]] math::Rect2D getArea(std::int64_t block) const noexcept;
     void markBlocks(int column, int row);
     void release(std::int64_t block);
+    // Takes out the points of an outline that equal the one before them.
+    static void dropRepeats(math::Polygon2D::Outline& outline);
+    // Moves the sides of an outline outward until it overlaps the shapes that it touches.
+    static void widen(math::Polygon2D::Outline& outline);
     // Lists children that join the body or leave it with the next `changeBody`.
     void detach(std::vector<std::uint64_t>& children);
     void attach(const CollisionShape2D::Child& child, std::vector<std::uint64_t>& children);
