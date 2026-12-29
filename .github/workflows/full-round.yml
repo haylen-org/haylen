@@ -214,6 +214,14 @@ jobs:
       platform: all
       jobs: dependent
 
+  # The apps of Linux whose project compiles the engine from its sources.
+  desktop:
+    name: Desktop Devices
+    uses: ./.github/workflows/desktop-devices.yml
+    secrets: inherit
+    with:
+      jobs: independent
+
   # The GPU tests on the Android emulator.
   android:
     name: Android Devices

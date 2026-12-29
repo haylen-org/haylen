@@ -141,7 +141,7 @@ jobs:
       - name: Save the caches
         uses: ./.github/actions/caches
 
-  # A project that finds the desktop SDK of the run with `find_package`, the same project built from the sources of the engine, whose C++ app without Lua runs on the headless platform, the starter app with a plugin from the plugin template, packaged as the installers of the system, the starter C++ app in Debug and in its protected Release, and the test of the engine part of the test project, PLG-030, on the headless player with the binaries of the part that `haylen plugin package` builds in place of its source, for the player and as the static library of Linux apps, whose symbols the packaging checks.
+  # A project that finds the desktop SDK of the run with `find_package`, the starter app with a plugin from the plugin template, packaged as the installers of the system, the starter C++ app in Debug and in its protected Release, and the test of the engine part of the test project, PLG-030, on the headless player with the binaries of the part that `haylen plugin package` builds in place of its source, for the player and as the static library of Linux apps, whose symbols the packaging checks.
   linux-apps:
     name: Linux Apps
     needs: linux-sdk
@@ -162,8 +162,6 @@ jobs:
           name: linux-sdk
       - name: Build a project that finds the SDK
         run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine consumers --mode package
-      - name: Run a C++ app without Lua on the headless platform
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine consumers --mode subdirectory
       - name: Create the starter apps and a plugin
         uses: ./.github/actions/starter-apps
         with:
@@ -195,6 +193,27 @@ jobs:
           PLUGINS: ${{ steps.app.outputs.plugins }}
           PACKAGE: ${{ steps.app.outputs.package }}
         run: '"$(dirname "$PLAYER")/haylen-headless" --native "$NATIVE" --plugins "$PLUGINS" "$PACKAGE" --frames 6000 -- --test PLG-030'
+      - name: Report the compiler cache
+        uses: ./.github/actions/compiler-cache
+        if: always()
+      - name: Save the caches
+        uses: ./.github/actions/caches
+
+  # The project of the job "linux-apps" built from the sources of the engine with `add_subdirectory`, as another repository may add it, whose C++ app without Lua runs on the headless platform. The project compiles the whole engine in a build tree of its own and takes no SDK, so the job waits for none and has the time that a compile without a cached object needs.
+  linux-source-apps:
+    name: Linux Apps from Sources
+    if: ${{ inputs.jobs != 'dependent' && (!inputs.system || inputs.system == 'linux') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/build-environment
+        with:
+          engine-packages: "true"
+      - name: Build a project from the sources of the engine and run its apps
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine consumers --mode subdirectory
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()
