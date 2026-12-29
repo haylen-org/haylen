@@ -104,11 +104,11 @@ bool InputEvents::dispatchHover(const GameActivityMotionEvent& event) {
     return true;
 }
 
-// Fingers, pens and the buttons of mice all reach the app as touches, at positions that the scale of the window turns into framebuffer pixels, and a pen with what it reports. A finger that goes down or up while others stay is the only one that changed. The samples that Android batched into a move since the last one reach the app first, each with its own time, so the speed of a finger reads every sample of the screen.
+// Fingers, pens and the buttons of mice all reach the app as touches, at positions that the scale of the window turns into framebuffer pixels, and a pen with what it reports. A finger that goes down or up while others stay is the only one that changed. The samples that Android batched into a move since the last one reach the app first, each with its own time, so the speed of a finger reads every sample of the screen. A finger that Android takes back while others stay, such as a palm beside a pen, goes up with the flag that cancels it.
 void InputEvents::dispatchTouches(const MessageQueue::Motion& motion) {
     const GameActivityMotionEvent& event = motion.event;
     const std::int32_t action = event.action & AMOTION_EVENT_ACTION_MASK;
-    const std::optional<Event::Type> type = toTouchType(action);
+    const std::optional<Event::Type> type = toTouchType(action, event.flags);
     if ((event.source & AINPUT_SOURCE_CLASS_POINTER) == 0 || !type) {
         return;
     }
@@ -296,7 +296,7 @@ input::KeyModifiers InputEvents::toModifiers(std::int32_t metaState) noexcept {
     return {.shift = (metaState & AMETA_SHIFT_ON) != 0, .control = (metaState & AMETA_CTRL_ON) != 0, .alt = (metaState & AMETA_ALT_ON) != 0, .super = (metaState & AMETA_META_ON) != 0};
 }
 
-std::optional<Event::Type> InputEvents::toTouchType(std::int32_t action) noexcept {
+std::optional<Event::Type> InputEvents::toTouchType(std::int32_t action, std::int32_t flags) noexcept {
     switch (action) {
     case AMOTION_EVENT_ACTION_DOWN:
     case AMOTION_EVENT_ACTION_POINTER_DOWN:
@@ -305,7 +305,7 @@ std::optional<Event::Type> InputEvents::toTouchType(std::int32_t action) noexcep
         return Event::Type::TouchMoved;
     case AMOTION_EVENT_ACTION_UP:
     case AMOTION_EVENT_ACTION_POINTER_UP:
-        return Event::Type::TouchEnded;
+        return (flags & kCanceledFlag) != 0 ? Event::Type::TouchCancelled : Event::Type::TouchEnded;
     case AMOTION_EVENT_ACTION_CANCEL:
         return Event::Type::TouchCancelled;
     default:

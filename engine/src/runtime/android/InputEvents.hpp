@@ -41,6 +41,9 @@ class InputEvents final {
   private:
     static constexpr std::int64_t kNanosecondsPerSecond = 1'000'000'000;
 
+    // The flag `MotionEvent.FLAG_CANCELED` of Android 13 and later, which the headers of the NDK do not name.
+    static constexpr std::int32_t kCanceledFlag = 0x20;
+
     static void dispatchTouches(const MessageQueue::Motion& motion);
     static void dispatchSamples(const MessageQueue::Motion& motion, const Event& current, float scale);
     [[nodiscard]] static bool dispatchHover(const GameActivityMotionEvent& event);
@@ -48,7 +51,7 @@ class InputEvents final {
     [[nodiscard]] static Pen readPen(const GameActivityPointerAxes& pointer) noexcept;
     [[nodiscard]] static bool typesCharacter(const GameActivityKeyEvent& event) noexcept;
     [[nodiscard]] static input::KeyModifiers toModifiers(std::int32_t metaState) noexcept;
-    [[nodiscard]] static std::optional<Event::Type> toTouchType(std::int32_t action) noexcept;
+    [[nodiscard]] static std::optional<Event::Type> toTouchType(std::int32_t action, std::int32_t flags) noexcept;
 };
 
 } // namespace haylen::platform::android

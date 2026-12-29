@@ -138,8 +138,10 @@ final class HaylenOutputs {
         }
     }
 
+    // A finger that Android 13 and later take back while others stay, such as a palm, goes up with the flag that cancels it, and `ACTION_CANCEL` takes back every finger.
     private static void deliver(int number, MotionEvent event, float density) {
         int type;
+        boolean every = false;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN:
@@ -147,13 +149,15 @@ final class HaylenOutputs {
                 break;
             case MotionEvent.ACTION_MOVE:
                 type = TOUCH_MOVED;
+                every = true;
                 break;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_POINTER_UP:
-                type = TOUCH_ENDED;
+                type = (event.getFlags() & MotionEvent.FLAG_CANCELED) != 0 ? TOUCH_CANCELLED : TOUCH_ENDED;
                 break;
             case MotionEvent.ACTION_CANCEL:
                 type = TOUCH_CANCELLED;
+                every = true;
                 break;
             default:
                 return;
@@ -168,7 +172,7 @@ final class HaylenOutputs {
             points[index * 2 + 1] = event.getY(index) / density;
         }
 
-        int changed = type == TOUCH_MOVED ? -1 : event.getActionIndex();
+        int changed = every ? -1 : event.getActionIndex();
         nativeTouch(number, type, ids, points, changed);
     }
 
