@@ -427,6 +427,7 @@ int ModuleGraph::load(lua_State* L, const std::string& name, const std::string& 
     lua_pushvalue(L, result);
     lua_setfield(L, 2, name.c_str());
     lua_pushvalue(L, result);
+    ModuleLoader::guardPlugin(L, name);
     lua_pushvalue(L, 4);
     return 2;
 }

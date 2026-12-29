@@ -517,7 +517,8 @@ The function [`bridge.plugin(id)`](../lua-api/bridge.md#nativeplugin) returns th
 - Methods and events of plugins use camelCase names. The native parts register and send them under the same names, and their contexts put the id in front.
 - A platform without the native part of a plugin answers its calls with the code `noHandler`. The field `handle.native` tells the Lua API whether the native part exists at all.
 - A native part that cannot offer a method on its platform fails the call with the code `unsupported` and a message that says why. So the Lua API stays the same everywhere.
-- The Lua API wraps every method, screen and event in a function of its own, so apps never write method names.
+- The Lua API wraps every method and screen in a function of its own, so apps never write method names.
+- A name that the table of `source/init.lua` does not have raises an error where a script reads it, such as `The plugin "camera-scanner" has no member "scann". Did you mean "scan"?`, so a call of an earlier or a misspelled name never reads `nil` in silence. It holds for the table that `require('<id>')` returns, of every plugin, a closed one and one in the folder of the app included. `rawget` reads a name that may be missing, and a table with a metatable or an `__index` of its own answers its names itself.
 - The Android part of a plugin logs under its id as the tag of `android.util.Log`, such as `Log.i("camera-scanner", ...)`. So the log that `haylen app run` streams from an Android device shows its lines next to those of the engine.
 
 ```lua

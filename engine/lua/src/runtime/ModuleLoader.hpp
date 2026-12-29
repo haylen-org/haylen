@@ -41,6 +41,9 @@ class ModuleLoader final {
     // Calls the loader that `findLoader` left, keeps what it returns as the module and returns the module and the data of the loader to the script.
     static int run(lua_State* L, const char* name);
 
+    // Guards the value of the module on the top of the stack through `MissingMember::guardPlugin` where its name is the id of a plugin of the app.
+    static void guardPlugin(lua_State* L, const std::string& name);
+
   private:
     static int require(lua_State* L);
     static int searchPreloaded(lua_State* L);

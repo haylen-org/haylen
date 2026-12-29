@@ -209,6 +209,11 @@ TEST_F(HotReloadPluginTest, ReloadsTheLuaOfAPluginInPlace) {
     touch(directory.getPath() / "hot/plugins/ads/source/init.lua", 5);
     EXPECT_TRUE(watched.runUntil([&shows] { return shows() == "v2"; }));
     EXPECT_FALSE(watched.get().isRestartRequested());
+
+    // The module still refuses the names that it does not have after its table changed in place.
+    ASSERT_EQ(luaL_dostring(L, "return ads.hide"), 1);
+    EXPECT_NE(std::string(lua_tostring(L, -1)).find("The plugin \"ads\" has no member \"hide\"."), std::string::npos) << lua_tostring(L, -1);
+    lua_pop(L, 1);
 }
 
 } // namespace haylen::lua::development

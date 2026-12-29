@@ -6,7 +6,11 @@
 #include <string>
 #include <string_view>
 
+#include "haylen/core/AppConfig.hpp"
+#include "haylen/core/Engine.hpp"
 #include "haylen/lua/Binding.hpp"
+#include "haylen/lua/MissingMember.hpp"
+#include "haylen/lua/Runtime.hpp"
 
 namespace haylen::lua {
 
@@ -129,8 +133,15 @@ int ModuleLoader::run(lua_State* L, const char* name) {
         lua_setfield(L, 2, name);
     }
 
+    guardPlugin(L, name);
     lua_pushvalue(L, 4);
     return 2;
+}
+
+void ModuleLoader::guardPlugin(lua_State* L, const std::string& name) {
+    if (Runtime::getEngine(L).getConfig().plugins.contains(name)) {
+        MissingMember::guardPlugin(L, name);
+    }
 }
 
 // The modules of the engine, of Varn and of plugins wait in the preload table of the state until a script requires them.

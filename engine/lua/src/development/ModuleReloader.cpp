@@ -11,8 +11,10 @@
 #include "development/ValueRemap.hpp"
 #include "haylen/core/Log.hpp"
 #include "haylen/io/Package.hpp"
+#include "haylen/lua/MissingMember.hpp"
 #include "haylen/lua/Runtime.hpp"
 #include "runtime/ErrorReader.hpp"
+#include "runtime/ModuleLoader.hpp"
 #include "runtime/Owners.hpp"
 
 namespace haylen::lua::development {
@@ -170,6 +172,11 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
     created.pushValues(state);
     const int freshUpvalues = top + 14;
 
+    // The guard of the module of a plugin is no part of what the plugin wrote, so it stands aside while the tables join.
+    lua_pushvalue(state, live);
+    MissingMember::unguardPlugin(state);
+    lua_pop(state, 1);
+
     if (tables && lua_rawequal(state, live, fresh) != 0) {
         mapReplaced(live, baseValue, 0);
     } else if (tables) {
@@ -181,6 +188,9 @@ ModuleReloader::Result ModuleReloader::reload(const std::string& file) {
     joinVariables(previous, created, baseUpvalues);
     mergeGlobals(staging, baseGlobals);
     mergeDeferred();
+    lua_pushvalue(state, live);
+    ModuleLoader::guardPlugin(state, name);
+    lua_pop(state, 1);
     lua_pushglobaltable(state);
     ModuleGraph::setEnvironment(state, chunk);
 

@@ -1092,7 +1092,7 @@ A binding throws a C++ exception when it fails, whose sentence Lua gets as the e
 throw haylen::lua::CodedError("empty", "The wallet holds no coins.", {{"coins", 0}});
 ```
 
-Reading a member that the type does not have raises `The type "app.Wallet" has no member "<name>".`. Assigning one without a setter raises `The type "app.Wallet" has no writable property "<name>".`. A module that `Binding::preload` adds refuses the names it does not have the same way, with `The module "<module>" has no member "<name>".`. Each of these errors ends with the closest name, such as `Did you mean "coins"?`, when one is close.
+Reading a member that the type does not have raises `The type "app.Wallet" has no member "<name>".`. Assigning one without a setter raises `The type "app.Wallet" has no writable property "<name>".`. A module that `Binding::preload` adds refuses the names it does not have the same way, with `The module "<module>" has no member "<name>".`, and so does the module that `require('<id>')` of a plugin of the app returns, with `The plugin "<id>" has no member "<name>".`. Each of these errors ends with the closest name, such as `Did you mean "coins"?`, when one is close.
 
 ### A function that finishes later
 

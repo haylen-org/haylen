@@ -253,6 +253,7 @@ set(HAYLEN_LUA_TEST_SOURCES
   platform/WindowTests.cpp
   runtime/CollectorTests.cpp
   runtime/ConfigTests.cpp
+  runtime/ModuleLoaderTests.cpp
   runtime/ScriptedPluginTests.cpp
   runtime/YieldTests.cpp
   storage/CloudSavesTests.cpp
