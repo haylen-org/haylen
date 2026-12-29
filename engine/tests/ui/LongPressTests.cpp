@@ -271,6 +271,12 @@ TEST_F(LongPressTest, PressesNothingWhenTheWindowLosesTheFocus) {
 // A text field keeps accept for itself inside a card that listens, so it starts to edit as accept goes down and the card hears nothing.
 TEST_F(LongPressTest, LeavesAcceptToTheControlsThatUseIt) {
     auto gui = mountListening(R"({"kind": "column", "children": [{"kind": "card", "id": "card", "children": [{"kind": "textField", "id": "name", "autofocus": true}]}]})", {"card"});
+
+    // A field that takes the focus edits at once, and escape ends that and leaves the focus on it.
+    key(input::Key::Escape);
+    frames(2);
+    ASSERT_TRUE(isFocused(*gui, "name"));
+    ASSERT_EQ(getUi().getContext().getItems().getActive(), 0U);
     clearEvents();
     send(Type::KeyDown, input::Key::Enter);
     frames(2);
