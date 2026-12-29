@@ -178,7 +178,7 @@ The paravirtual GPU of a virtual Mac is not the GPU of a real one, while an EC2 
 Device Farm runs in `us-west-2` and costs about US$ 0.17 per device minute. The UI tests of an app run there through the tooling, on the phones that `--device-farm` names by the names that Device Farm gives them:
 
 ```sh
-haylen app test samples/tests --target android --device-farm "Google Pixel 9,Samsung Galaxy S24"
+haylen app test samples/tests --target android --device-farm "Google Pixel 9" --device-farm "Samsung Galaxy S24"
 haylen app test samples/tests --target ios --device-farm "Apple iPhone 16"
 ```
 

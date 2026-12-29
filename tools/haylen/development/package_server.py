@@ -79,4 +79,4 @@ class PackageServer:
             session.end(failed=False)
             development.close()
             server.server_close()
-        return {"address": served}
+        return {"url": served}

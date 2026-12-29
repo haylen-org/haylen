@@ -21,7 +21,7 @@ void FractureBaker::Options::describe(core::TypeBuilder<Options>& type) {
     type.name("FractureBake");
     type.field<&Options::pieces>("pieces", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 2.0, .max = most, .step = 1.0}, .unit = "pieces", .hint = "The pieces to split the node into."});
     type.field<&Options::seed>("seed", {.flags = {.serialize = true, .inspect = true}, .hint = "The seed of the points of the pieces, which another seed places another way."});
-    type.field<&Options::minPieceMillimeters>("minPieceMillimeters", {.flags = {.serialize = true, .inspect = true}, .unit = "millimeters", .hint = "The thinnest piece, below which a cell gives no piece."});
+    type.field<&Options::minPieceSize>("minPieceSize", {.flags = {.serialize = true, .inspect = true}, .range = core::TypeDescriptor::Range{.min = 0.001, .max = 100.0}, .unit = "meters", .hint = "The thinnest piece, below which a cell gives no piece."});
     type.defaults();
 }
 
@@ -37,10 +37,9 @@ FractureBaker::Result FractureBaker::bake(const std::filesystem::path& app, std:
 
     const physics3d::jolt::Backend3D backend;
     const std::shared_ptr<const physics3d::CollisionShape3D> hull = makeSolid(backend, document, target);
-    const float thinnest = static_cast<float>(options.minPieceMillimeters) / 1000.0F;
-    const std::vector<physics3d::Fracture3D::Piece> pieces = physics3d::Fracture3D::splitVoronoi(backend, *hull, options.pieces, options.seed, thinnest);
+    const std::vector<physics3d::Fracture3D::Piece> pieces = physics3d::Fracture3D::splitVoronoi(backend, *hull, options.pieces, options.seed, options.minPieceSize);
     if (pieces.size() < 2) {
-        throw std::invalid_argument(std::format("The mesh of the node \"{}\" of the glTF file \"{}\" is too thin to split into pieces of {} millimeters. Lower the thinnest piece.", node, document.file, options.minPieceMillimeters));
+        throw std::invalid_argument(std::format("The mesh of the node \"{}\" of the glTF file \"{}\" is too thin to split into pieces of {} meters. Lower the thinnest piece.", node, document.file, options.minPieceSize));
     }
 
     GltfFileWriter writer(*package, model);

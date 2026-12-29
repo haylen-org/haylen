@@ -35,7 +35,7 @@ class ToolTasks:
             "plugin": {"id": extension.plugin.id, "version": extension.plugin.manifest.version.text, "folder": str(extension.plugin.folder)},
             "app": {"folder": str(app.folder), "name": app.name, "identifier": app.identifier},
             "target": target,
-            "configuration": configuration.value.lower() if configuration is not None else None,
+            "configuration": configuration.value if configuration is not None else None,
             "parameters": Frozen.thaw(extension.plugin.parameters),
             "secrets": secrets,
             "request": dict(request),

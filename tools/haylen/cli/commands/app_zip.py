@@ -25,4 +25,4 @@ class AppZipCommand(Command):
         output = Path(arguments.output).expanduser().resolve()
         layout.zip(output)
         session.terminal.success(f"Zipped the package of `{Repository.shown(layout.folder)}` into `{Repository.shown(output)}`.")
-        return {"output": str(output), "files": len(layout.files())}
+        return {"output": str(output), "fileCount": len(layout.files())}

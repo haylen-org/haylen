@@ -733,7 +733,7 @@ jobs:
           own-packages: "true"
           engine-packages: "true"
       - name: Port under ThreadSanitizer
-        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --port --sanitizer thread
+        run: uv run --locked haylen --verbose --jobs ${{ env.JOBS }} engine test --keep-going --engine-port --sanitizer thread
       - name: Report the compiler cache
         uses: ./.github/actions/compiler-cache
         if: always()

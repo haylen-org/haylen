@@ -86,7 +86,7 @@ else:
         start = result["start"]
         assert result["backwards"] == ToolTasksTest.SECRET[::-1]
         assert ToolProtocol.engine().validator("message", "start").problems(start) == []
-        assert (start["kind"], start["name"], start["plugin"]["id"], start["target"], start["configuration"]) == ("command", "tiles", "tiles", "fake", "debug")
+        assert (start["kind"], start["name"], start["plugin"]["id"], start["target"], start["configuration"]) == ("command", "tiles", "tiles", "fake", "Debug")
         assert (start["parameters"], start["secrets"], start["request"]["arguments"]) == ({"style": "dark"}, {"token": "******"}, ["ok"])
         assert "Tiles of tiles." in fixture.output.getvalue()
 

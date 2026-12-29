@@ -469,7 +469,7 @@ class CommandsTest:
         result = CommandsTest.run(session, ["app", "zip", str(app), "-o", str(tmp_path / "app.zip")])
         with zipfile.ZipFile(tmp_path / "app.zip") as archive:
             assert archive.read("content/ui/coin.png") == b"texture"
-            assert len(archive.namelist()) == result["files"]
+            assert len(archive.namelist()) == result["fileCount"]
 
     def test_the_plugin_list_names_the_plugin_folders_that_the_app_does_not_list(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
         fixture = ToolingFixture(tmp_path)

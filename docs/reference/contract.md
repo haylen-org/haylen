@@ -2,7 +2,7 @@
 
 This page lists every service, interface, enum and struct of the plugin contract, which the command `haylen engine contract` writes from the description in `engine/contract/`. The [guide of the contract](../tools/contract.md) explains the description, the boundary and the layers that the tooling generates.
 
-The engine follows version 571 of the contract.
+The engine follows version 572 of the contract.
 
 ## The context ai
 
@@ -24103,7 +24103,7 @@ The [guide of tool extensions](../tools/extensions.md) explains how a plugin dec
 | `app.name` | `string` | Yes | The name of the app. |
 | `app.identifier` | `string` | Yes | The identifier of the app. |
 | `target` | `string` or `null` | Yes | The target that the task builds for, such as `ios`, or null for a task of no target, such as a command. |
-| `configuration` | `"debug"`, `"release"`, `null` | Yes | The configuration of the build, or null for a task of no build. |
+| `configuration` | `"Debug"`, `"Release"`, `null` | Yes | The configuration of the build, or null for a task of no build. |
 | `parameters` | `object` | Yes | The values of the parameters of the plugin for the platform of the target, with their defaults, without its secret parameters. |
 | `secrets` | `object` | Yes | The values of the secret parameters of the plugin that the environment holds, by name, which reach no other place. |
 | `request` | `object` | Yes | What the kind of the task asks for, as the kind describes. |

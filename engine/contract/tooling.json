@@ -37,7 +37,7 @@
             }
           },
           "target": {"type": ["string", "null"], "description": "The target that the task builds for, such as `ios`, or null for a task of no target, such as a command."},
-          "configuration": {"enum": ["debug", "release", null], "description": "The configuration of the build, or null for a task of no build."},
+          "configuration": {"enum": ["Debug", "Release", null], "description": "The configuration of the build, or null for a task of no build."},
           "parameters": {"type": "object", "description": "The values of the parameters of the plugin for the platform of the target, with their defaults, without its secret parameters."},
           "secrets": {"type": "object", "additionalProperties": {"type": "string"}, "description": "The values of the secret parameters of the plugin that the environment holds, by name, which reach no other place."},
           "request": {"type": "object", "description": "What the kind of the task asks for, as the kind describes."}

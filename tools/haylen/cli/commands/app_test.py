@@ -31,5 +31,5 @@ class AppTestCommand(Command):
             raise InvalidOptionError('Device Farm runs every class of the UI tests, so "--device-farm" takes no "--ui-test".')
         if arguments.device_farm and arguments.device:
             raise InvalidOptionError('Device Farm picks its devices by the names of "--device-farm", so it takes no "--device".')
-        request = UiTestRequest(Arguments.request(arguments, session), arguments.device, arguments.device_farm, tuple(arguments.ui_tests), arguments.watch)
+        request = UiTestRequest(Arguments.request(arguments, session), arguments.device, tuple(arguments.device_farm), tuple(arguments.ui_tests), arguments.watch)
         return session.pipeline.test(request)

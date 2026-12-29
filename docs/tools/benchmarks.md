@@ -123,7 +123,7 @@ A simulator draws through the GPU of the Mac, so its numbers say nothing about a
 The phones of AWS Device Farm run the benchmarks without a phone at hand. The option `--device-farm` names them by the names that Device Farm gives them:
 
 ```sh
-haylen engine bench --suite physics2d --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
+haylen engine bench --suite physics2d --target android --device-farm "Google Pixel 9" --device-farm "Samsung Galaxy S25"
 haylen engine bench --suite lua --target ios --device-farm "Apple iPhone 16"
 ```
 

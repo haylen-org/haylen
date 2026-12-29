@@ -28,7 +28,7 @@ from haylen.model.graphics_api import GraphicsApi
 
 class EngineTestCommand(Command):
     PATH = ("engine", "test")
-    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, with "--port" the app of the test port, and with "--gltf" the proof of glTF 2.0 on its official sample models.'
+    HELP = 'Build and run the engine tests on this machine. With "--gpu" it runs the GPU tests on this machine, the web, Android, the Apple simulators, Mac Catalyst or Apple devices instead, with "--target web" alone the checks of the web in headless browsers, or in Firefox or in Safari of an iOS simulator with "--browser", with "--dynamic-runtime" the check of the runtime that loads plugins in a page, with "--libraries" the tests of the Android libraries of the engine, with "--engine-port" the app of the test port, and with "--gltf" the proof of glTF 2.0 on its official sample models.'
 
     DESKTOPS = ("macos", "windows", "linux")
     # The targets of the tests, with the names that the app commands and `haylen devices` use.
@@ -98,7 +98,7 @@ class EngineTestCommand(Command):
             help='Run the tests of the Android libraries of the engine with "--target android", those of the Java of this machine and the instrumented ones on the device of "--device" or an emulator that it starts, instead of the GPU tests.',
         )
         parser.add_argument(
-            "--port",
+            "--engine-port",
             action="store_true",
             help='Build the engine with the test port of "engine/tests/data/port", whose platform and GPU device come from outside the engine, and play its app on it, instead of the engine tests.',
         )
@@ -115,9 +115,9 @@ class EngineTestCommand(Command):
         gpu = arguments.gpu or arguments.graphics_api is not None
         # On the web `--graphics-api` names the API of the pages of the checks, and on a desktop it asks for the GPU tests, and both split into shards, as the GPU tests of Android do.
         shardable = target in ("web", *EngineTestCommand.DESKTOPS) or (target == "android" and gpu)
-        if arguments.shard and (not shardable or arguments.port or arguments.gltf):
+        if arguments.shard and (not shardable or arguments.engine_port or arguments.gltf):
             raise UnsupportedTargetError(
-                'The option "--shard" splits the engine tests or the GPU tests of this machine, the checks or the GPU tests of the web, or the GPU tests of Android, so it takes neither "--port", "--gltf" nor another "--target", and "--target android" only with "--gpu".'
+                'The option "--shard" splits the engine tests or the GPU tests of this machine, the checks or the GPU tests of the web, or the GPU tests of Android, so it takes neither "--engine-port", "--gltf" nor another "--target", and "--target android" only with "--gpu".'
             )
         # The engine tests of this machine build and run apart too, with the options that name their tree.
         if (arguments.build_only or arguments.run_only) and target == Host.system() and not gpu:
@@ -127,7 +127,7 @@ class EngineTestCommand(Command):
                 arguments.graphics_api
                 or (arguments.device and target != "android")
                 or arguments.sanitizer
-                or arguments.port
+                or arguments.engine_port
                 or arguments.gltf
                 or arguments.libraries
                 or arguments.dynamic_runtime
@@ -150,7 +150,7 @@ class EngineTestCommand(Command):
             others = (
                 (arguments.device and target != "android")
                 or arguments.sanitizer
-                or arguments.port
+                or arguments.engine_port
                 or arguments.gltf
                 or arguments.libraries
                 or arguments.dynamic_runtime
@@ -166,20 +166,20 @@ class EngineTestCommand(Command):
                 return DesktopGpuTests(context).run_built(arguments.config, arguments.graphics_api, arguments.shard)
             return WebGpuTests(context).run_built(arguments.config, arguments.graphics_api, arguments.shard)
         if arguments.libraries:
-            others = gpu or arguments.port or arguments.sanitizer
+            others = gpu or arguments.engine_port or arguments.sanitizer
             if target != "android" or others:
                 raise UnsupportedTargetError(
                     'The option "--libraries" runs the tests of the Android libraries of the engine alone, so it takes "--target android" with "--config" and "--device", and no option of the other tests.'
                 )
             return AndroidLibraryTests(context).run(arguments.config, arguments.device)
         if arguments.dynamic_runtime:
-            others = arguments.gpu or arguments.port or arguments.sanitizer or arguments.shard or arguments.browser != "chrome"
+            others = arguments.gpu or arguments.engine_port or arguments.sanitizer or arguments.shard or arguments.browser != "chrome"
             if target != "web" or others:
                 raise UnsupportedTargetError('The option "--dynamic-runtime" runs one check of the web alone, so it takes "--target web" with "--graphics-api", and no option of the other tests.')
             return PluginLibraryCheck(context, session.pipeline).run(arguments.graphics_api)
-        if arguments.port:
+        if arguments.engine_port:
             if gpu or target != Host.system():
-                raise UnsupportedTargetError('The option "--port" builds the test port for this machine, so it takes neither "--gpu", "--graphics-api" nor "--target".')
+                raise UnsupportedTargetError('The option "--engine-port" builds the test port for this machine, so it takes neither "--gpu", "--graphics-api" nor "--target".')
             return PortTest(context).run(arguments.config, arguments.sanitizer)
         if arguments.gltf:
             others = arguments.gpu or arguments.sanitizer or arguments.cmake_target or arguments.device or arguments.browser != "chrome"
@@ -212,7 +212,7 @@ class EngineTestCommand(Command):
     @staticmethod
     def run_apart(arguments: argparse.Namespace, context: ToolingContext) -> Mapping[str, object]:
         """Builds the engine tests of this machine without running their shards, or runs the ones that are built already."""
-        others = arguments.device or arguments.port or arguments.gltf or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
+        others = arguments.device or arguments.engine_port or arguments.gltf or arguments.libraries or arguments.dynamic_runtime or arguments.browser != "chrome"
         if others or (arguments.build_only and (arguments.run_only or arguments.shard)) or (arguments.run_only and arguments.cmake_target):
             raise UnsupportedTargetError(
                 'The engine tests of this machine take "--build-only" with "--config", "--sanitizer" and "--cmake-target", or "--run-only" with "--config", "--sanitizer" and "--shard", and no other option.'

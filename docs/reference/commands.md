@@ -121,7 +121,7 @@ Result, once the app ends: `product` and `verification`, as for `app build`, and
 ### app test
 
 ```sh
-haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--profile <name>] [--device <identifier>] [--watch <identifier>] [--ui-test <class>] [--device-farm <devices>]
+haylen app test [app] --target <name> [--config] [--engine-config] [--architecture] [--profile <name>] [--device <identifier>] [--watch <identifier>] [--ui-test <class>] [--device-farm <device>]
 ```
 
 Checks that the backend of the target runs UI tests, then builds the SDK that the target lacks, as for `app prepare`, prepares, builds and verifies the app for the device that the tests run on, unless `--architecture` names the architectures, and runs the UI tests of the app through the backend of the target. The [testing guide](../tools/testing.md#the-ui-tests) explains each runner. An app with a package in `ui-tests/server` has it play as [the server of the tests](../tools/testing.md#the-server-of-the-tests) meanwhile.
@@ -142,7 +142,7 @@ Checks that the backend of the target runs UI tests, then builds the SDK that th
 | `--device` | The simulator, emulator or device, by an identifier that `haylen devices` lists. The default device of the target otherwise. |
 | `--watch` | The watch of the tests of the watch app of a companion, by an identifier that `haylen devices` lists. The watch paired with the iPhone simulator otherwise, or on Android the only Wear OS watch that adb reaches. |
 | `--ui-test` | A class of the UI tests to run alone, such as `CameraTests`, which repeats, so a device runs only the tests that need its hardware. A class whose file is in the folder of the tests of the watch runs there. Every class runs by default. |
-| `--device-farm` | Runs the UI tests on the phones of AWS Device Farm that this list names, separated by commas, with `--target android` or `ios`, instead of a device of this machine. It takes neither `--device` nor `--ui-test`. |
+| `--device-farm` | Runs the UI tests on the phones of AWS Device Farm that the option names, once for each phone, with `--target android` or `ios`, instead of a device of this machine. It takes neither `--device` nor `--ui-test`. |
 
 Result: `app`, `target`, `device`, `screenshots`, the folder of the screenshots of the tests, and `watch`, the watch that the tests of the watch app ran on, when they ran. A run whose classes are all tests of the watch has no `device`. A run on Device Farm gives `target`, `devices`, the names of the phones, and `output`, the folder of the files of its jobs.
 
@@ -220,7 +220,7 @@ haylen app zip [app] [--profile <name>] [--output <file>]
 
 Zips the package of the app: `haylen.json`, `content/` and the `plugin.json` of every plugin under `plugins/<id>/`, wherever the plugin comes from, with `source/` and the `source/` of every plugin for an app that runs Lua. It compiles the shaders and encodes the images of the profiles of `textures` first, with the tools of the SDK of this machine. The zip belongs to no platform, so its textures take the formats that every device reads, and a format that a profile lists for one platform shows only in a build of that platform. The zip goes to `app.zip` in the current folder unless `--output`, or `-o` for short, names another file. Any player and the web runtime run it as it is. It holds no [shader packages of 3D](../3d/rendering.md#features-of-3d) of the engine, which belong to a device, so an app that draws in 3D plays from the zip in a player of the SDK, or inside an app that [launches or embeds](../platform/embedded-apps.md#the-shaders-of-3d) it and carries them.
 
-Result: `output`, the path of the zip, and `files`, the number of files it holds.
+Result: `output`, the path of the zip, and `fileCount`, the number of files it holds.
 
 ### app bake boolean
 
@@ -245,10 +245,10 @@ Result: `model`, `output`, the file it wrote, and `report`, the lines of the mod
 ### app bake fracture
 
 ```sh
-haylen app bake fracture [app] --model <file> --node <name> [--output <file>] [--pieces <count>] [--seed <number>] [--min-piece-millimeters <millimeters>]
+haylen app bake fracture [app] --model <file> --node <name> [--output <file>] [--pieces <count>] [--seed <number>] [--min-piece-size <meters>]
 ```
 
-Splits the convex hull of the mesh of the node named by `--node` in a glTF file of the content of the app into the pieces that it breaks into, the cells of random points inside it, and writes them into the file, as the [3D physics guide](../3d/physics.md#fracture) describes. Each piece is a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own named after the node, which nothing that shows the scenes of the file shows and which `physics3d.piecesFromGltf` reads. It writes the model itself unless `--output` names another file of the content of the same form, which lies in the folder of the model when the model names files beside it, such as the buffer of a `.gltf` file. The option `--pieces`, from 2 to 256, is 12 by default, `--seed`, 1 by default, splits the node another way, and `--min-piece-millimeters`, 50 by default, leaves out the cells thinner than it. A name that no node or several nodes of the file have, a node without a mesh or a file that already holds the pieces of the node fails with a sentence that says what to change. The model tool reads the options of both bakes through the types `CollisionBake` and `FractureBake` of its [type registry](../core/types.md), which give each option its default, its unit, its hint and its range, so a value outside the range, such as 300 pieces, fails with a sentence that names the option and its range.
+Splits the convex hull of the mesh of the node named by `--node` in a glTF file of the content of the app into the pieces that it breaks into, the cells of random points inside it, and writes them into the file, as the [3D physics guide](../3d/physics.md#fracture) describes. Each piece is a mesh with flat normals and the material of the mesh of the node, and a root node of a scene of its own named after the node, which nothing that shows the scenes of the file shows and which `physics3d.piecesFromGltf` reads. It writes the model itself unless `--output` names another file of the content of the same form, which lies in the folder of the model when the model names files beside it, such as the buffer of a `.gltf` file. The option `--pieces`, from 2 to 256, is 12 by default, `--seed`, 1 by default, splits the node another way, and `--min-piece-size` in meters, 0.05 by default, leaves out the cells thinner than it. A name that no node or several nodes of the file have, a node without a mesh or a file that already holds the pieces of the node fails with a sentence that says what to change. The model tool reads the options of both bakes through the types `CollisionBake` and `FractureBake` of its [type registry](../core/types.md), which give each option its default, its unit, its hint and its range, so a value outside the range, such as 300 pieces, fails with a sentence that names the option and its range.
 
 Result: `model`, `node`, `output`, the file it wrote, and `report`, the lines of the model tool.
 
@@ -372,7 +372,7 @@ haylen app serve [app] [--profile <name>] [--host <address>] [--port <port>]
 
 Serves the zipped package of a Lua app and its development server on the local network, until the key `q` or Ctrl+C. A player on another device downloads the package from the address that the command prints and plays it with hot reload. The server listens on every address of this machine unless `--host` names one, on the port `8000`, or the next free one, unless `--port` names another. The zip is the one of [`app zip`](#app-zip), so its textures take the formats that every device reads, not those that a profile lists for one platform, and an app that draws in 3D takes the shaders of 3D of the app that plays it on the device.
 
-Result: `address`, the address of the zip.
+Result: `url`, the address of the zip.
 
 ### app capture
 
@@ -784,7 +784,7 @@ Result: `tree` and `targets`, or with `--compiler` `tree`, `compiler` and `confi
 ### engine test
 
 ```sh
-haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--build-only] [--run-only] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--port] [--gltf] [--keep-going]
+haylen engine test [--target <target>] [--config Debug|Release|RelWithDebInfo] [--sanitizer address|thread] [--cmake-target <cmake target>] [--shard <index>/<count>] [--gpu] [--build-only] [--run-only] [--graphics-api <api>] [--device <identifier>] [--browser chrome|firefox|safari] [--dynamic-runtime] [--libraries] [--engine-port] [--gltf] [--keep-going]
 ```
 
 Builds and runs the engine tests of this machine by default. The [testing guide](../tools/testing.md#running-the-tests) explains each mode.
@@ -804,7 +804,7 @@ Builds and runs the engine tests of this machine by default. The [testing guide]
 | `--browser` | The browser of the checks of the web with `--target web`, `chrome` by default, a headless Chrome that runs every check. With `firefox` a headless Firefox and with `safari` Safari of an iOS simulator on a Mac run [the clipboard check](../tools/testing.md#the-clipboard-check-of-the-web), whose outcome their own rules decide, without a shard or the GPU tests, and Safari without `--graphics-api`. |
 | `--dynamic-runtime` | With `--target web`, runs [the plugin library check](../tools/testing.md#the-plugin-library-check-of-the-web) instead of the other checks, whose page and whose editor load the engine part of a plugin at run time. The dynamic runtime comes from [`haylen sdk build`](#sdk-build) with `--dynamic-runtime`. |
 | `--libraries` | With `--target android`, runs the tests of the Android libraries of the engine instead: the tests of `src/test` on the Java of this machine and the instrumented tests of `src/androidTest` on the device of `--device` or on an emulator that it starts. Gradle installs the test app, runs it and uninstalls it. |
-| `--port` | Builds the engine with the test port and plays its app instead. |
+| `--engine-port` | Builds the engine with the test port and plays its app instead. |
 | `--gltf` | Runs [the proof of glTF](../tools/testing.md#the-proof-of-gltf) instead, on this machine, with `--config` and `--graphics-api` alone. Its first run downloads the official sample models of glTF, more than a gigabyte, and their validator into `.tools/`. |
 | `--keep-going` | Lets the build before the tests go on after a failed source and name every one at its end, as [`engine build`](#engine-build) describes. A failed build runs no test. |
 
@@ -823,7 +823,7 @@ Result: the build tree with what ran, which depends on what the command ran:
 ### engine bench
 
 ```sh
-haylen engine bench [--suite <suite>] [--graphics-api <api>] [--gpu] [--target <target>] [--device <device>] [--device-farm <devices>] [-- <options>]
+haylen engine bench [--suite <suite>] [--graphics-api <api>] [--gpu] [--target <target>] [--device <device>] [--device-farm <device>] [-- <options>]
 ```
 
 Builds a benchmark in Release and runs it, on this machine by default. The [benchmarks guide](../tools/benchmarks.md) lists the suites and what they measure. The words after `--` are the options of the benchmark itself, which only the `physics2d` suite takes: `--bodies`, `--threads` and `--parallel-bodies`, as [the physics guide](../2d/physics.md#tuning-the-threads) describes.
@@ -835,7 +835,7 @@ Builds a benchmark in Release and runs it, on this machine by default. The [benc
 | `--gpu` | Runs a benchmark that draws once on every graphics API of the build. |
 | `--target` | Where the benchmark runs: this machine by default, `android`, `ios-simulator`, `ios`, `tvos-simulator` or `tvos`. |
 | `--device` | The Android device, the simulator, or the iOS or tvOS device, which `haylen devices` lists. |
-| `--device-farm` | The names of the phones of AWS Device Farm, separated by commas, with `--target android` or `ios`. |
+| `--device-farm` | The name of a phone of AWS Device Farm, once for each phone, with `--target android` or `ios`. |
 
 Each run prints the rows of the benchmark with their percentiles, and the command ends with the result of every graphics API, where an API whose device cannot start there shows a hollow dot.
 

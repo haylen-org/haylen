@@ -487,7 +487,7 @@ The tooling keeps every build tree of the engine under `build/engine/`, apart fr
 | Tree | What builds there |
 | --- | --- |
 | `build/engine/<host>-<config>` | The engine of this machine with its tests, benchmarks, tools and players, such as `build/engine/macos-debug`, which [engine configure](#engine-configure) and `haylen engine test` use. A tree with sanitizers, the Xcode generator or GCC gets its own, such as `macos-debug-thread`, `macos-debug-xcode` or the `linux-debug-gcc` of [the check of GCC](testing.md#the-check-of-gcc). |
-| `build/engine/<host>-port-<config>` | The engine with the test port, which `haylen engine test --port` builds, with a tree of its own for each sanitizer, such as `<host>-port-<config>-thread`. |
+| `build/engine/<host>-port-<config>` | The engine with the test port, which `haylen engine test --engine-port` builds, with a tree of its own for each sanitizer, such as `<host>-port-<config>-thread`. |
 | `build/engine/coverage`, `build/engine/fuzz` | The trees of coverage and fuzzing. |
 | `build/engine/web-gpu-tests-<config>`, `build/engine/android-gpu-tests-<abi>-<config>`, `build/engine/<platform>-gpu-tests-<config>` | The GPU tests of the web, of Android and of the Apple platforms. |
 | `build/engine/<platform>-ui-tests`, `build/engine/android-ui-tests` | The runner of the UI tests on an Apple simulator or device, and the test APK of the UI tests on Android. |
@@ -570,7 +570,7 @@ haylen engine bench --suite nodes2d --target android --gpu
 haylen engine bench --suite core --target ios-simulator
 haylen engine bench --suite render2d --target ios --device <udid>
 haylen engine bench --suite render3d --target tvos --graphics-api metal --device <udid>
-haylen engine bench --suite physics2d --target android --device-farm "Google Pixel 9,Samsung Galaxy S25"
+haylen engine bench --suite physics2d --target android --device-farm "Google Pixel 9" --device-farm "Samsung Galaxy S25"
 haylen engine bench --suite lua --target ios --device-farm "Apple iPhone 16"
 ```
 

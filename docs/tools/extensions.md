@@ -41,7 +41,7 @@ The tooling starts the extension in the folder of the app for one task and write
 
 | Message | From | What it carries |
 | --- | --- | --- |
-| `start` | The tooling | The version of the contract, the kind, the plugin with its folder, the app, the target and the configuration, the values of the parameters of the plugin, its secrets and the `request` of the kind. |
+| `start` | The tooling | The version of the contract, the kind, the plugin with its folder, the app, the target and the configuration, `Debug` or `Release`, the values of the parameters of the plugin, its secrets and the `request` of the kind. |
 | `cancel` | The tooling | Nothing. The extension stops its task and writes a `failure`. |
 | `log` | The extension | A `level`, `info`, `warning` or `error`, and a `text` that the terminal shows. |
 | `progress` | The extension | A `fraction` from 0 to 1 and an optional `text`. |

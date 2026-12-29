@@ -44,7 +44,7 @@ class EngineTestCommandTest:
         devices = ("ios-simulator", "tvos-simulator", "visionos-simulator", "catalyst", "android", "ios", "tvos", "visionos")
         refusals = [(["--target", target], f'The target "{target}" runs only the GPU tests') for target in devices]
         refusals.append((["--target", "web", "--graphics-api", "metal"], 'draw through "webGpu" or "webGl2", not "metal"'))
-        refusals.append((["--port", "--gpu"], 'The option "--port" builds the test port for this machine, so it takes neither "--gpu"'))
+        refusals.append((["--engine-port", "--gpu"], 'The option "--engine-port" builds the test port for this machine, so it takes neither "--gpu"'))
         refusals += [(["--gltf", *words], 'The option "--gltf" runs the proof of glTF alone on this machine') for words in (["--gpu"], ["--target", "web"], ["--sanitizer", "address"])]
         refusals += [
             (["--build-only", *words], 'The option "--build-only" builds the engine tests of this machine, or with "--gpu"')
@@ -56,7 +56,7 @@ class EngineTestCommandTest:
         ]
         refusals += [
             (words, 'The engine tests of this machine take "--build-only" with "--config"')
-            for words in (["--build-only", "--run-only"], ["--build-only", "--shard", "1/2"], ["--run-only", "--cmake-target", "haylen-tests"], ["--run-only", "--port"])
+            for words in (["--build-only", "--run-only"], ["--build-only", "--shard", "1/2"], ["--run-only", "--cmake-target", "haylen-tests"], ["--run-only", "--engine-port"])
         ]
         for words, reason in refusals:
             with pytest.raises(UnsupportedTargetError, match=reason):
@@ -173,7 +173,7 @@ class EngineTestCommandTest:
             with pytest.raises(InvalidOptionError, match=f'The shard "{text}" {problem} of the tests.'):
                 SuiteShard.parse(text)
         with pytest.raises(UnsupportedTargetError, match='"--shard" splits the engine tests'):
-            EngineTestCommandTest.run(tmp_path, "--port", "--shard", "1/2")
+            EngineTestCommandTest.run(tmp_path, "--engine-port", "--shard", "1/2")
         with pytest.raises(UnsupportedTargetError, match='"--shard" splits the engine tests'):
             EngineTestCommandTest.run(tmp_path, "--target", "android", "--shard", "1/2")
         with pytest.raises(UnsupportedTargetError, match='"--shard" splits the engine tests'):

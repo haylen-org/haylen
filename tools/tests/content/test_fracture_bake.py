@@ -31,9 +31,9 @@ class FractureBakeTest:
     def test_hands_the_tool_the_model_the_node_and_the_options(self, tmp_path: Path):
         app = FractureBakeTest.app(tmp_path)
         tool = FractureBakeTest.RecordingTool()
-        report = FractureBake(tool).bake(app, "models/statue.glb", "Statue", None, 16, 3, 20)
+        report = FractureBake(tool).bake(app, "models/statue.glb", "Statue", None, 16, 3, 0.02)
         assert report.startswith("Split the node")
-        assert tool.calls == [["fracture", "--app", app, "--model", "models/statue.glb", "--node", "Statue", "--pieces", 16, "--seed", 3, "--min-piece-millimeters", 20]]
+        assert tool.calls == [["fracture", "--app", app, "--model", "models/statue.glb", "--node", "Statue", "--pieces", 16, "--seed", 3, "--min-piece-size", 0.02]]
 
     @pytest.mark.parametrize(
         ("model", "node", "pieces", "seed", "message"),
