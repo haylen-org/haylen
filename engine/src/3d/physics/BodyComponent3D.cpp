@@ -1,7 +1,6 @@
 #include "3d/physics/BodyComponent3D.hpp"
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -411,7 +410,7 @@ void BodyComponent3D::Pool::follow(float stepSeconds) const {
         return;
     }
 
-    const auto owedSteps = clock != nullptr ? static_cast<float>(std::floor(clock->getInterpolation())) : 0.0F;
+    const auto owedSteps = clock != nullptr ? static_cast<float>(clock->getOwedFixedSteps()) : 0.0F;
     const float seconds = stepSeconds * (1.0F + owedSteps);
     for (const std::uint64_t id : following) {
         const Entry& entry = entries[byBody.at(id)];

@@ -462,6 +462,7 @@ set(HAYLEN_TEST_SOURCES
   core/ExceptionTextTests.cpp
   core/FloatBufferTests.cpp
   core/Fnv1aTests.cpp
+  core/FrameClockTests.cpp
   core/FrameOrderTests.cpp
   core/FrameThreadTests.cpp
   core/FunctionTests.cpp

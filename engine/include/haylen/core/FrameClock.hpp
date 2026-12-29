@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 
 #include "haylen/core/ProcessMode.hpp"
@@ -7,6 +8,7 @@
 namespace haylen::core {
 
 // Converts variable frame durations into scaled frame time and fixed simulation steps, and holds the pause state that decides which process modes run. Pausing does not change the frame times, but no fixed steps accumulate while paused.
+// The time of a frame often lasts exactly one fixed step, or a share of it such as a half, so some frames end right on the edge of a step, where a microsecond more or less would decide whether the step runs in this frame or in the next one and the steps would come as 0 and 2 in turns. Within `kEdgeShare` of an edge the clock therefore goes on as it did when it came there: a step that ran on time keeps running up to that much early, and one that waited for the next frame keeps waiting up to that much late. The steps never lead or trail the time by more than that, so their number over any time stays right.
 // A frame runs at most `maxFixedSteps` fixed steps. When it owes more, because a frame took long or the steps cost more than the time they simulate, the clock drops the time beyond them, and the scaled time of the frame shrinks with it, so the whole game slows down instead of the frames growing longer and longer.
 class FrameClock final {
   public:
@@ -67,6 +69,11 @@ class FrameClock final {
         return fixedSteps;
     }
 
+    // Counts the fixed steps that the frame still runs, after the one that runs now.
+    [[nodiscard]] std::uint32_t getOwedFixedSteps() const noexcept {
+        return owedSteps;
+    }
+
     [[nodiscard]] std::uint32_t getMaxFixedSteps() const noexcept {
         return maxSteps;
     }
@@ -76,12 +83,18 @@ class FrameClock final {
         return dropped;
     }
 
-    // Returns how far the simulation is between the previous and the next fixed step, in [0, 1).
+    // Returns how far the frame is between the last two fixed steps, from 0 to 1.
     [[nodiscard]] double getInterpolation() const noexcept {
-        return accumulator / fixedStep;
+        return std::clamp(accumulator / fixedStep, 0.0, 1.0);
     }
 
   private:
+    // How close to the edge of a step a frame goes on as the frames before, as a share of a step, and how close to it the clock learns whether that step runs on time. The first covers the noise in the times of a display and stays under a thousandth of a second at 60 steps per second, and the second stays under the distance between two frames of a display of 144 refreshes, 1/12 of such a step, so each step learns from its own frames.
+    static constexpr double kEdgeShare = 0.03;
+    static constexpr double kNearShare = 0.05;
+
+    [[nodiscard]] std::uint32_t countOwedSteps() noexcept;
+
     double fixedStep;
     double maxFrameTime;
     std::uint32_t maxSteps;
@@ -94,6 +107,9 @@ class FrameClock final {
     double elapsed = 0.0;
     std::uint64_t frameIndex = 0;
     std::uint32_t fixedSteps = 0;
+    std::uint32_t owedSteps = 0;
+    // Whether a step whose edge the frame ends on runs in this frame.
+    bool runsAtEdge = true;
     bool paused = false;
     bool skipNext = false;
 };

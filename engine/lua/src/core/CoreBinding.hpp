@@ -63,6 +63,7 @@ class CoreBinding final {
     static int rootSetTimeScale(lua_State* L);
     static int rootFixedStep(lua_State* L);
     static int rootInterpolation(lua_State* L);
+    static int rootOwedSteps(lua_State* L);
     static int rootReportError(lua_State* L);
     static int rootRecoverable(lua_State* L);
     static int rootSetRecoverable(lua_State* L);

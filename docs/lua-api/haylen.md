@@ -218,7 +218,7 @@ print('A dash lasts ' .. dashSteps .. ' fixed steps.')
 
 #### haylen.interpolation()
 
-Returns how far app time has moved from the last fixed step toward the next one, from `0` up to, but not including, `1`. Draw a position between its value before and after the last fixed step with this factor. Motion then stays smooth when the frame rate and the fixed rate differ.
+Returns how far app time has moved from the last fixed step toward the next one, from `0` to `1`. Draw a position between its value before and after the last fixed step with this factor. Motion then stays smooth when the frame rate and the fixed rate differ.
 
 ```lua
 local haylen = require('haylen')
@@ -236,6 +236,26 @@ scene.push({
         local x = ball.previous + (ball.current - ball.previous) * haylen.interpolation()
         graphics2d.beginScreen()
         graphics2d.drawCircle(x, 540, 24, '#FFFFFFFF')
+    end,
+})
+```
+
+#### haylen.owedSteps()
+
+Returns how many fixed steps the current frame still runs, `0` in its last step and outside the steps. A frame runs more than one step when the display is slower than the fixed rate. Use it in `fixedUpdate` for something that has to arrive where the frame puts it, so its steps share the way instead of the first one taking all of it.
+
+```lua
+local haylen = require('haylen')
+local scene = require('haylen.scene')
+
+local hand = {x = 0, target = 0}
+
+scene.push({
+    update = function(self, dt)
+        hand.target = hand.target + 90 * dt
+    end,
+    fixedUpdate = function(self, step)
+        hand.x = hand.x + (hand.target - hand.x) / (1 + haylen.owedSteps())
     end,
 })
 ```

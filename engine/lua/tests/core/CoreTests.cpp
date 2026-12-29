@@ -358,6 +358,14 @@ TEST(CoreTest, ReportsTheFixedStepClock) {
     EXPECT_EQ(fixture.lua("return haylen.interpolation()"), "0.0");
 }
 
+TEST(CoreTest, CountsTheFixedStepsThatTheFrameStillRuns) {
+    test::LuaFixture fixture;
+    fixture.runLua("haylen = require('haylen') owed = {} require('haylen.scene').push({fixedUpdate = function() owed[#owed + 1] = haylen.owedSteps() end})");
+    fixture.frames(2, 0.0);
+    fixture.frames(1, 3.0 / 60.0);
+    EXPECT_EQ(fixture.lua("return table.concat(owed, ',')"), "2,1,0");
+}
+
 TEST(CoreTest, WritesLogsAtTheCurrentLevel) {
     test::LuaFixture fixture;
     std::vector<std::pair<haylen::core::Log::Level, std::string>> lines;
