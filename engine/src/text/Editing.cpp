@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <iterator>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -267,10 +268,11 @@ bool Editing::isWordCharacter(char32_t codePoint) noexcept {
 }
 
 std::pair<std::size_t, std::size_t> Editing::findWord(const Document& content, std::size_t position) {
+    CharacterWalk walk(content);
     std::size_t begin = std::min(position, content.size());
     std::size_t end = begin;
     while (begin > 0) {
-        const std::size_t previous = stepCharacter(content, begin, false);
+        const std::size_t previous = walk.step(begin, false);
         if (!isWordCharacter(content.getCodePoint(previous))) {
             break;
         }
@@ -279,66 +281,81 @@ std::pair<std::size_t, std::size_t> Editing::findWord(const Document& content, s
     }
 
     while (end < content.size() && isWordCharacter(content.getCodePoint(end))) {
-        end = stepCharacter(content, end, true);
+        end = walk.step(end, true);
     }
 
     return {begin, end};
 }
 
-// A character is a grapheme cluster, a letter with its marks or a whole emoji, found among the clusters of its line, and a line feed is one character.
 std::size_t Editing::stepCharacter(const Document& content, std::size_t position, bool forward) {
-    const std::size_t line = content.getLineOf(position);
-    const std::size_t start = content.getLineStart(line);
-    const std::size_t end = content.getLineEnd(line);
-    if (forward && position >= end) {
+    return CharacterWalk(content).step(position, forward);
+}
+
+// A character is a grapheme cluster, a letter with its marks or a whole emoji, found among the clusters of its line, and a line feed is one character.
+std::size_t Editing::CharacterWalk::step(std::size_t position, bool forward) {
+    const bool inside = !bounds.empty() && position >= bounds.front() && position <= bounds.back();
+    if (!inside) {
+        enterLine(position);
+    }
+
+    if (forward && position >= bounds.back()) {
         return std::min(position + 1, content.size());
     }
 
-    if (!forward && position <= start) {
+    if (!forward && position <= bounds.front()) {
         return position == 0 ? 0 : position - 1;
     }
 
-    const std::u32string codePoints = core::Utf8::decode(content.getText(start, end));
+    return forward ? *std::ranges::upper_bound(bounds, position) : *std::prev(std::ranges::lower_bound(bounds, position));
+}
+
+void Editing::CharacterWalk::enterLine(std::size_t position) {
+    const std::size_t line = content.getLineOf(position);
+    const std::string text = content.getLine(line);
     std::vector<bool> starts;
-    Segmenter().findGraphemeStarts(codePoints, starts);
-    const std::size_t index = core::Utf8::countCodePoints(content.getText(start, position));
-    std::size_t reached = index;
-    if (forward) {
-        do {
-            ++reached;
-        } while (reached < starts.size() && !starts[reached]);
-    } else {
-        do {
-            --reached;
-        } while (reached > 0 && !starts[reached]);
+    Segmenter().findGraphemeStarts(core::Utf8::decode(text), starts);
+
+    const std::size_t lineStart = content.getLineStart(line);
+    bounds.clear();
+    std::size_t offset = 0;
+    for (const bool startsCharacter : starts) {
+        if (startsCharacter) {
+            bounds.push_back(lineStart + offset);
+        }
+
+        static_cast<void>(core::Utf8::decode(text, offset));
     }
 
-    return content.convert(content.convert(start, Document::Unit::Byte, Document::Unit::CodePoint) + reached, Document::Unit::CodePoint, Document::Unit::Byte);
+    bounds.push_back(lineStart + text.size());
 }
 
 // Backward moves reach the start of the word before the position. Forward moves reach the end of the next word on Apple platforms and the start of the word after it elsewhere.
 std::size_t Editing::stepWord(const Document& content, std::size_t position, bool forward, bool toWordEnd) {
+    CharacterWalk walk(content);
     std::size_t at = position;
-    if (!forward) {
-        while (at > 0 && !isWordCharacter(content.getCodePoint(stepCharacter(content, at, false)))) {
-            at = stepCharacter(content, at, false);
-        }
-
-        while (at > 0 && isWordCharacter(content.getCodePoint(stepCharacter(content, at, false)))) {
-            at = stepCharacter(content, at, false);
-        }
-
-        return at;
+    if (forward) {
+        at = skipForward(walk, content, at, !toWordEnd);
+        return skipForward(walk, content, at, toWordEnd);
     }
 
-    at = skipForward(content, at, !toWordEnd);
-    return skipForward(content, at, toWordEnd);
+    for (const bool word : {false, true}) {
+        while (at > 0) {
+            const std::size_t previous = walk.step(at, false);
+            if (isWordCharacter(content.getCodePoint(previous)) != word) {
+                break;
+            }
+
+            at = previous;
+        }
+    }
+
+    return at;
 }
 
-std::size_t Editing::skipForward(const Document& content, std::size_t position, bool word) {
+std::size_t Editing::skipForward(CharacterWalk& walk, const Document& content, std::size_t position, bool word) {
     std::size_t at = position;
     while (at < content.size() && isWordCharacter(content.getCodePoint(at)) == word) {
-        at = stepCharacter(content, at, true);
+        at = walk.step(at, true);
     }
 
     return at;

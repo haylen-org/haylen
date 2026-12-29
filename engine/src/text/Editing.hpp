@@ -6,6 +6,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "haylen/text/ChangeSet.hpp"
 #include "haylen/text/Document.hpp"
@@ -192,10 +193,27 @@ class Editing final {
         std::vector<float> across;
     };
 
+    // Steps over the characters of a document, whose starts it finds once for each line it comes to, so a walk over a long word costs what its line costs once.
+    class CharacterWalk {
+      public:
+        explicit CharacterWalk(const Document& walked) noexcept : content(walked) {}
+
+        // Returns where the character after the position ends, or where the one before it starts.
+        [[nodiscard]] std::size_t step(std::size_t position, bool forward);
+
+      private:
+        void enterLine(std::size_t position);
+
+        const Document& content;
+
+        // The offsets where the characters of the line start, with the end of the line after them, which is empty before the first step.
+        std::vector<std::size_t> bounds;
+    };
+
     [[nodiscard]] static bool isWordCharacter(char32_t codePoint) noexcept;
     [[nodiscard]] static std::size_t stepCharacter(const Document& content, std::size_t position, bool forward);
     [[nodiscard]] static std::size_t stepWord(const Document& content, std::size_t position, bool forward, bool toWordEnd);
-    [[nodiscard]] static std::size_t skipForward(const Document& content, std::size_t position, bool word);
+    [[nodiscard]] static std::size_t skipForward(CharacterWalk& walk, const Document& content, std::size_t position, bool word);
     [[nodiscard]] static std::size_t toBytes(const Document& content, std::size_t codePoint);
     [[nodiscard]] static std::size_t toCodePoints(const Document& content, std::size_t offset);
 

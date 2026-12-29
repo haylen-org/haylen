@@ -6,6 +6,7 @@
 
 #include "haylen/text/Selection.hpp"
 #include "haylen/text/Transaction.hpp"
+#include "support/AllocationTracker.hpp"
 #include "text/Editing.hpp"
 
 namespace haylen::text {
@@ -108,6 +109,21 @@ TEST_F(EditingTest, MovesAndDeletesByWords) {
     EXPECT_EQ(getText(), "open the file.txt ");
     run(Command::DeleteWordBackward);
     EXPECT_EQ(getText(), "open the file.");
+}
+
+// A pasted token is one long word, whose line a double click and a delete split into characters a few times and not once for each letter.
+TEST_F(EditingTest, TakesALongWordInOneWalkOverItsLine) {
+    std::string token(5000, 'a');
+    token.insert(2500, "e\xCC\x81");
+    editing.reset(token + " end");
+
+    const test::AllocationTracker tracker;
+    editing.press({1000}, 2, false);
+    EXPECT_EQ(editing.getSelection().getMain(), (Selection::Range{.anchor = 0, .head = token.size()}));
+    run(Command::MoveDocumentStart);
+    run(Command::DeleteWordForward);
+    EXPECT_EQ(getText(), " end");
+    EXPECT_LT(tracker.getAllocations(), 1000U);
 }
 
 // A move without Shift collapses a selection to the side it goes to, and with Shift it moves the head and keeps the anchor.
